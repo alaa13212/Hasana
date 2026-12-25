@@ -101,6 +101,7 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
     [InlineData(BadToken.Signature)]
     [InlineData(BadToken.Time)]
     [InlineData(BadToken.Subject)]
+    [InlineData(BadToken.TimeOfIssue)]
     public async Task An_ID_token_that_fails_a_check_of_the_sign_in_ends_the_session_and_changes_no_role(BadToken fault)
     {
         CookieContainer sara = await SignInAsync(SARA);
@@ -153,6 +154,199 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
 
         Server.Clock.Advance(SECOND);
         Assert.False(await IsLiveAsync(sara));
+    }
+
+    [Fact]
+    public async Task An_old_ID_token_sent_again_gives_no_more_time_than_its_own_24_hours()
+    {
+        DateTime signedInAt = Server.Clock.GetUtcNow().UtcDateTime;
+        CookieContainer sara = await SignInAsync(SARA);
+        Server.Provider.RefreshedAccount = SARA;
+        Server.Provider.ChangeRefreshedIdToken = token =>
+        {
+            token.IssuedAt = signedInAt;
+            token.NotBefore = signedInAt;
+        };
+        Server.Clock.Advance(TimeSpan.FromHours(10));
+        Assert.True(await IsLiveAsync(sara));
+
+        Server.Clock.Advance(TimeSpan.FromHours(14) - SECOND);
+        Assert.True(await IsLiveAsync(sara));
+        Server.Clock.Advance(SECOND);
+
+        Assert.False(await IsLiveAsync(sara));
+    }
+
+    [Fact]
+    public async Task An_ID_token_from_a_provider_whose_clock_is_ahead_counts_from_when_Hasana_asked()
+    {
+        CookieContainer sara = await SignInAsync(SARA);
+        Server.Provider.RefreshedAccount = SARA;
+        Server.Provider.ChangeRefreshedIdToken = token => token.IssuedAt += TimeSpan.FromMinutes(4);
+        Server.Clock.Advance(RECHECK);
+        Assert.True(await IsLiveAsync(sara));
+        Server.Provider.RefreshedAccount = null;
+
+        Server.Clock.Advance(DAY);
+
+        Assert.False(await IsLiveAsync(sara));
+    }
+
+    [Fact]
+    public async Task Two_requests_that_re_check_at_once_share_one_reading_of_the_groups()
+    {
+        CookieContainer sara = await SignInAsync(SARA);
+        CookieContainer saraAgain = new();
+        saraAgain.Add(sara.GetAllCookies());
+        Server.Provider.RefreshedAccount = SARA with { Groups = ["artists"] };
+        Server.Clock.Advance(RECHECK);
+        Task<SignInState>? second = null;
+        Server.Provider.WhileConfigurationIsRead = async () =>
+        {
+            Server.Provider.WhileConfigurationIsRead = null;
+            second = StateAsync(saraAgain);
+            await Server.WaitForBlockedAsync(1);
+        };
+
+        SignInState first = await StateAsync(sara);
+
+        Assert.False(first.Person?.IsWorkspaceAdmin);
+        Assert.False((await second!).Person?.IsWorkspaceAdmin);
+        Assert.Equal(1, Server.Provider.RefreshCount);
+        Assert.Equal(["Sara Al-Qahtani"], await MembersOfArtAsync());
+        Server.Provider.RefreshedAccount = null;
+        Server.Clock.Advance(DAY - SECOND);
+        Assert.True(await IsLiveAsync(sara));
+        Assert.True(await IsLiveAsync(saraAgain));
+    }
+
+    [Fact]
+    public async Task Two_sessions_of_one_person_that_re_check_at_once_both_follow_the_groups()
+    {
+        CookieContainer desk = await SignInAsync(SARA with { Groups = [] });
+        CookieContainer phone = await SignInAsync(SARA with { Groups = [] });
+        long id = (await StateAsync(desk)).Person!.Id;
+        Server.Provider.RefreshedAccount = SARA;
+        Server.Clock.Advance(RECHECK);
+        RivalChange holding = new($"SELECT 1 FROM people WHERE id = {id} FOR NO KEY UPDATE", _ => Server.WaitForBlockedAsync(2));
+
+        await holding.GoFirstAsync(Server, async () => Assert.All(await Task.WhenAll(StateAsync(desk), StateAsync(phone)), state => Assert.True(state.Person?.IsWorkspaceAdmin)));
+
+        Assert.Equal(["Sara Al-Qahtani"], await MembersOfArtAsync());
+        Assert.Equal(2, Server.Provider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task A_re_check_holds_the_groups_it_has_seen_in_the_order_of_their_names()
+    {
+        CookieContainer sara = await SignInAsync(SARA with { Groups = ["zebras", "artists"] });
+        Server.Provider.RefreshedAccount = SARA with { Groups = ["zebras", "artists"] };
+        Server.Clock.Advance(RECHECK);
+        RivalChange other = new($"SELECT 1 FROM seen_groups WHERE name = 'artists' FOR UPDATE",
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM seen_groups WHERE name = 'zebras' FOR UPDATE NOWAIT", Ct));
+
+        await other.GoFirstAsync(Server, async () => Assert.True(await IsLiveAsync(sara)));
+    }
+
+    [Theory]
+    [InlineData(TeamSource.Hasana)]
+    [InlineData(TeamSource.ProviderGroups)]
+    public async Task A_re_check_follows_the_Team_source_as_it_is_once_the_provider_has_answered(TeamSource switchedTo)
+    {
+        await SetSourceAsync(TeamSource.ProviderGroups);
+        CookieContainer sara = await SignInAsync(SARA);
+        await SetSourceAsync(switchedTo == TeamSource.Hasana ? TeamSource.ProviderGroups : TeamSource.Hasana);
+        Server.Provider.RefreshedAccount = SARA with { Groups = [] };
+        Server.Clock.Advance(RECHECK);
+        Server.Provider.WhileTokensAreSent = () =>
+        {
+            Server.Provider.WhileTokensAreSent = null;
+            return SetSourceAsync(switchedTo);
+        };
+
+        SignInState state = await StateAsync(sara);
+
+        Assert.Equal(switchedTo == TeamSource.Hasana, state.Person?.IsWorkspaceAdmin);
+        Assert.Equal(switchedTo == TeamSource.Hasana ? ["Sara Al-Qahtani"] : [], await MembersOfArtAsync());
+    }
+
+    [Theory]
+    [InlineData(TeamSource.Hasana)]
+    [InlineData(TeamSource.ProviderGroups)]
+    public async Task A_person_deactivated_while_the_provider_answers_loses_the_session_and_gets_no_role(TeamSource source)
+    {
+        CookieContainer sara = await SignInAsync(SARA with { Groups = [] });
+        long id = (await StateAsync(sara)).Person!.Id;
+        await SetSourceAsync(source);
+        Server.Provider.RefreshedAccount = SARA;
+        Server.Clock.Advance(RECHECK);
+        Server.Provider.WhileTokensAreSent = () => DeactivateDirectlyAsync(id);
+
+        Assert.False(await IsLiveAsync(sara));
+
+        await AssertNoRoleAsync(id);
+    }
+
+    [Fact]
+    public async Task A_person_deactivated_while_the_re_check_waits_for_them_gets_no_role()
+    {
+        CookieContainer sara = await SignInAsync(SARA with { Groups = [] });
+        long id = (await StateAsync(sara)).Person!.Id;
+        Server.Provider.RefreshedAccount = SARA;
+        Server.Clock.Advance(RECHECK);
+        RivalChange deactivating = new($"SELECT 1 FROM people WHERE id = {id} FOR NO KEY UPDATE", db => DeactivateAsync(db, id));
+
+        await deactivating.GoFirstAsync(Server, async () => Assert.False(await IsLiveAsync(sara)));
+
+        await AssertNoRoleAsync(id);
+    }
+
+    [Theory]
+    [InlineData(TeamSource.Hasana)]
+    [InlineData(TeamSource.ProviderGroups)]
+    public async Task An_agent_whose_person_is_deactivated_while_the_provider_answers_ends(TeamSource source)
+    {
+        CookieContainer sara = await SignInAsync(SARA);
+        long id = (await StateAsync(sara)).Person!.Id;
+        Connected agent = await ConnectThroughProviderAsync(sara);
+        await SetSourceAsync(source);
+        Server.Provider.RefreshedAccount = SARA with { Groups = [] };
+        Server.Provider.WhileTokensAreSent = () => DeactivateDirectlyAsync(id);
+
+        Assert.Equal("invalid_grant", (await Server.Agents.PostTokenAsync(RefreshForm(agent))).Text("error"));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.NotNull((await db.AgentConnections.SingleAsync(Ct)).EndedAt);
+        Assert.True(await db.TeamMemberships.AnyAsync(membership => membership.PersonId == id, Ct));
+    }
+
+    [Theory]
+    [InlineData(TeamSource.Hasana)]
+    [InlineData(TeamSource.ProviderGroups)]
+    public async Task An_admin_who_deactivates_a_person_while_their_agent_refreshes_ends_the_agent(TeamSource source)
+    {
+        CookieContainer sara = await SignInAsync(SARA);
+        long id = (await StateAsync(sara)).Person!.Id;
+        Connected agent = await ConnectThroughProviderAsync(sara);
+        await SetSourceAsync(source);
+        Server.Provider.RefreshedAccount = SARA;
+        Task? deactivating = null;
+        Server.Provider.WhileTokensAreSent = async () =>
+        {
+            Server.Provider.WhileTokensAreSent = null;
+            deactivating = Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(id, Ct);
+            await Server.WaitForBlockedAsync(1);
+        };
+
+        Answer refreshed = await Server.Agents.PostTokenAsync(RefreshForm(agent));
+        await deactivating!;
+
+        Assert.Contains(refreshed.Status, new[] { HttpStatusCode.OK, HttpStatusCode.BadRequest });
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.NotNull((await db.AgentConnections.SingleAsync(Ct)).EndedAt);
+        Assert.NotNull((await db.People.SingleAsync(person => person.Id == id, Ct)).DeactivatedAt);
+        if (refreshed.Status == HttpStatusCode.OK)
+            Assert.Equal(HttpStatusCode.Unauthorized, await Server.Agents.CallMcpAsync(refreshed.Text("access_token")));
     }
 
     [Theory]
@@ -343,6 +537,9 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
             case BadToken.Signature:
                 token.SigningCredentials = new SigningCredentials(new RsaSecurityKey(RSA.Create(2048)) { KeyId = "fake-key" }, SecurityAlgorithms.RsaSha256);
                 break;
+            case BadToken.TimeOfIssue:
+                token.IssuedAt = null;
+                break;
             case BadToken.Time:
                 token.NotBefore -= TimeSpan.FromHours(1);
                 token.Expires -= TimeSpan.FromHours(1);
@@ -364,6 +561,23 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
     private async Task<string[]> MembersOfArtAsync() =>
         (await _workspace.Admin.Teams.GetMembersAsync(_art, Ct)).Select(member => member.Name).ToArray();
 
+    private static Task DeactivateAsync(HasanaDbContext db, long personId) => db.People.Where(person => person.Id == personId)
+        .ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, HasanaServer.START), Ct);
+
+    private async Task DeactivateDirectlyAsync(long personId)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await DeactivateAsync(db, personId);
+    }
+
+    /// <summary>Fails when the person with <paramref name="personId" /> is in a team or a workspace admin.</summary>
+    private async Task AssertNoRoleAsync(long personId)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.TeamMemberships.AnyAsync(membership => membership.PersonId == personId, Ct));
+        Assert.False((await db.People.SingleAsync(person => person.Id == personId, Ct)).IsWorkspaceAdmin);
+    }
+
     private Task SetSourceAsync(TeamSource source) =>
         Server.Api<ITeamSourceService>(_workspace.Admin.Browser).SwitchAsync(new TeamSourceSwitch { Source = source }, Ct);
 
@@ -383,6 +597,7 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         Audience,
         Signature,
         Time,
+        TimeOfIssue,
         Subject,
     }
 

@@ -92,12 +92,10 @@ internal sealed class HasanaSession : IAsyncDisposable
     public HasanaDbContext OpenDatabase() => TestDatabase.Open(_server.ConnectionString);
 
     /// <summary>Waits until <paramref name="count" /> calls wait for a lock in this session's database, which must be its own.</summary>
-    public async Task WaitForBlockedAsync(int count)
-    {
-        await using HasanaDbContext db = OpenDatabase();
-        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(TestContext.Current.CancellationToken) < count)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
-    }
+    public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count);
+
+    /// <summary>Waits until no call waits for a lock in this session's database, which must be its own.</summary>
+    public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0);
 
     /// <summary>Signs <paramref name="account" /> in through the fake provider using this session's clock.</summary>
     public async Task<SignedInPerson?> SignInThroughProviderAsync(CookieContainer cookies, ProviderAccount account)
@@ -127,6 +125,13 @@ internal sealed class HasanaSession : IAsyncDisposable
         _clients.Clear();
         if (_onDispose is not null)
             await _onDispose();
+    }
+
+    private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        while (!isEnough(await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(TestContext.Current.CancellationToken)))
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
     }
 
     private IServiceScope BuildClientScope((CookieContainer Cookies, DelegatingHandler? Language) client)

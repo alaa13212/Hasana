@@ -795,6 +795,9 @@
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>إدارة الفرق في Hasana</value>
   </data>
+  <data name="SwitchToProviderGroupsHint" xml:space="preserve">
+    <value>إن كان مزوّدك لا يرسل مجموعات الأشخاص إلا عند تسجيل دخولهم، فالتبديل يُسجّل خروج كل من دخل عبره ويُنهي ارتباطات وكلائه خلال 30 دقيقة.</value>
+  </data>
   <data name="SwitchToHasanaHint" xml:space="preserve">
     <value>العودة تُبقي العضويات كما هي الآن، ويستطيع مسؤولو مساحة العمل والقادة تعديلها من جديد.</value>
   </data>

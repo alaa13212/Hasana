@@ -43,6 +43,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>What happens while Hasana waits for the provider's configuration, or null for nothing.</summary>
     public Func<Task>? WhileConfigurationIsRead { get; set; }
 
+    /// <summary>What happens between the provider making its answer at the token endpoint and Hasana getting it, or null for nothing.</summary>
+    public Func<Task>? WhileTokensAreSent { get; set; }
+
     /// <summary>The email_verified claim as the provider writes it, for providers that send it as text.</summary>
     public bool ShouldSendEmailVerifiedAsText { get; set; }
 
@@ -64,6 +67,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         HasRefreshTokens = true;
         IsDown = false;
         WhileConfigurationIsRead = null;
+        WhileTokensAreSent = null;
         RefreshedAccount = null;
         ChangeRefreshedIdToken = null;
         ShouldSendEmailVerifiedAsText = false;
@@ -94,9 +98,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
         return request.RequestUri!.AbsolutePath switch
         {
-            "/.well-known/openid-configuration" => await ConfigurationAsync(),
+            "/.well-known/openid-configuration" => await ConfigurationAsync(cancellationToken),
             "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(SIGNING_KEY) } }),
-            "/token" => await TokenAsync(request, cancellationToken),
+            "/token" => await SendTokensAsync(request, cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
     }
@@ -105,11 +109,12 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
     private static string ChallengeOf(string verifier) => Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
 
-    private async Task<HttpResponseMessage> ConfigurationAsync()
-    {
-        if (WhileConfigurationIsRead is { } happening)
-            await happening();
+    /// <summary>Lets <paramref name="happening" /> happen, unless Hasana stops waiting first.</summary>
+    private static Task HappenAsync(Func<Task>? happening, CancellationToken cancellationToken) => happening?.Invoke().WaitAsync(cancellationToken) ?? Task.CompletedTask;
 
+    private async Task<HttpResponseMessage> ConfigurationAsync(CancellationToken cancellationToken)
+    {
+        await HappenAsync(WhileConfigurationIsRead, cancellationToken);
         return Json(Configuration());
     }
 
@@ -125,6 +130,13 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         scopes_supported = new[] { "openid", "email", "profile", "groups" },
         grant_types_supported = HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
     };
+
+    private async Task<HttpResponseMessage> SendTokensAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage answer = await TokenAsync(request, cancellationToken);
+        await HappenAsync(WhileTokensAreSent, cancellationToken);
+        return answer;
+    }
 
     private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -171,7 +183,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             Claims = claims,
         };
         change?.Invoke(token);
-        return new JsonWebTokenHandler().CreateToken(token);
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(token);
     }
 
     private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)

@@ -110,7 +110,7 @@ A group of people that owns work; a person may belong to several teams, all equa
 _Avoid_: Home team, group (a group is the sign-in provider's)
 
 **Team source**:
-Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them.
+Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them; otherwise its person is signed out, or the agent ends, within 30 minutes.
 
 **Group mapping**:
 A workspace admin's rule that members of one sign-in provider group hold a given role in a given team, or are workspace admins.

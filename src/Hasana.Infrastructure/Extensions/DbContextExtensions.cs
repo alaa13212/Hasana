@@ -178,9 +178,9 @@ internal static class DbContextExtensions
     public static Task HoldGoalNestingAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({GOAL_NESTING_LOCK_KEY})", cancellationToken);
 
-    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else trades the provider refresh token with <paramref name="tokenHash" />.</summary>
-    public static Task ChangeHoldingProviderTokenAsync(this DbContext db, string tokenHash, Func<Task> change) =>
-        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({PROVIDER_TOKEN_LOCK_CLASS}, hashtext({tokenHash}))", change);
+    /// <summary>Keeps other trades of the provider refresh token with <paramref name="tokenHash" /> waiting until the open transaction ends.</summary>
+    public static Task HoldProviderTokenAsync(this DbContext db, string tokenHash, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({PROVIDER_TOKEN_LOCK_CLASS}, hashtext({tokenHash}))", cancellationToken);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>
