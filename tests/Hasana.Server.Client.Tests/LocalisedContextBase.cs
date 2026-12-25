@@ -101,6 +101,10 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary><paramref name="text" /> with each run of whitespace, such as markup's line breaks, made one space.</summary>
     protected static string Flat(string text) => Whitespace().Replace(text, " ");
 
+    /// <summary>The words that tell which question of a Form shows on <paramref name="page" />, without the marks that keep their direction.</summary>
+    protected static string Step<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent =>
+        page.Find("#form-step").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
+
     /// <summary>Opens the Views menu of <paramref name="page" />, which holds what saves, resets and manages its views.</summary>
     protected static void OpenViewMenu<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent => page.Find("#view-menu-toggle").Click();
 

@@ -387,6 +387,9 @@ internal static class DefaultServerAnswers
         server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
         server.Answer<IDraftService>(service => service.DiscardDraftAsync(0, default));
         server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
+        server.Answer<IFormDraftService, FoundFormDraft>(service => service.GetFormDraftAsync(Guid.Empty, default), new FoundFormDraft(null));
+        server.Answer<IFormDraftService, long>(service => service.SaveFormDraftAsync(default!, default), 1);
+        server.Answer<IFormDraftService>(service => service.DiscardFormDraftAsync(0, default));
         server.Answer<IDeletionService>(service => service.DeleteProjectAsync(0, default));
         server.Answer<IDeletionService>(service => service.RestoreAsync(default!, default));
         server.Answer<IDeletionService>(service => service.PurgeAsync(default!, default));

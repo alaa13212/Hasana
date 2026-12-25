@@ -113,7 +113,7 @@ internal sealed class FormTasks(
         db.Attachments.AddRange(links);
         List<Attachment> files = [.. uploads, .. links];
         foreach (Attachment file in files)
-            (file.Task, file.FormId, file.IsDraft) = (filled.Task, null, false);
+            (file.Task, file.FormId, file.IsDraft, file.DraftId) = (filled.Task, null, false, null);
 
         return files;
     }

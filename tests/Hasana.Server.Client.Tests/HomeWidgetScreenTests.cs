@@ -262,8 +262,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you typed and have not posted", "Every widget is on your Home.")]
-    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم تنشره بعد", "كل الأدوات موجودة في الرئيسية.")]
+    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you wrote and have not sent yet", "Every widget is on your Home.")]
+    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم ترسله بعد", "كل الأدوات موجودة في الرئيسية.")]
     public void Add_widget_lists_what_Home_is_without_and_puts_it_last(string code, string title, string add, string about, string none)
     {
         UseLanguage(code);
@@ -410,6 +410,30 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         Assert.Equal(7, home.FindAll("#draft-list > li").Count);
         Assert.Equal("draft-6-open", _elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", "Form", "Closed, so it can’t be sent now")]
+    [InlineData("ar", "نموذج", "مغلق، فلا يمكن إرساله الآن")]
+    public void Drafts_of_forms_are_listed_with_the_others_and_open_the_form(string code, string form, string closed)
+    {
+        UseLanguage(code);
+        Guid key = Guid.NewGuid();
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+        [
+            new DraftSummary(null, null, "A banner", 2, NOW) { Form = new DraftedForm(71, key, "Banner request", IsOpen: true) },
+            new DraftSummary(71, "Logo", "Words", 0, NOW),
+            new DraftSummary(null, null, string.Empty, 0, NOW) { Form = new DraftedForm(72, Guid.NewGuid(), "Video request", IsOpen: false) },
+        ]);
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal((("Banner request", $"/forms/{key}")), (home.Find("#draft-form-71-open").TextContent.Trim(), home.Find("#draft-form-71-open").GetAttribute("href")));
+        Assert.Contains(form, home.Find("#draft-form-71").TextContent);
+        Assert.DoesNotContain(closed, home.Find("#draft-form-71").TextContent);
+        Assert.Contains(closed, home.Find("#draft-form-72").TextContent);
+        Assert.Equal("Logo", home.Find("#draft-71-open").TextContent.Trim());
+        home.Find("#discard-form-71-dialog .btn-error, #discard-form-71-confirm").Click();
+        Assert.Equal([71], Server.Sent<IFormDraftService, long>(service => service.DiscardFormDraftAsync(0, default)));
     }
 
     private static List<string?> Order(IRenderedComponent<Home> home) => home.FindAll(".widget").Select(widget => widget.Id).ToList();

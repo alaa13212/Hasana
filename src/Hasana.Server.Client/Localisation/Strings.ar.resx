@@ -3043,7 +3043,7 @@
     <value>يظهر أول {0} من {1}.</value>
   </data>
   <data name="RefusalDraftGone" xml:space="preserve">
-    <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
+    <value>تم تجاهل هذه المسودة أو إرسالها في مكان آخر.</value>
   </data>
   <data name="DraftKept" xml:space="preserve">
     <value>حُفظت المسودة، ولا يراها غيرك.</value>
@@ -6972,12 +6972,6 @@
   <data name="TemplateFor" xml:space="preserve">
     <value>قالب لـ: {0}</value>
   </data>
-  <data name="TemplateMadeBy" xml:space="preserve">
-    <value>أُنشئ بواسطة {0}،</value>
-  </data>
-  <data name="TemplateChangedBy" xml:space="preserve">
-    <value>آخر تعديل بواسطة {0}،</value>
-  </data>
   <data name="UseTemplate" xml:space="preserve">
     <value>استخدام القالب</value>
   </data>
@@ -8902,7 +8896,7 @@
     <value>لا شيء بانتظار الآخرين. تظهر هنا المهمة التي ترسلها للمراجعة حتى يصل الرد.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
-    <value>لا توجد مسودات. يظهر هنا ما تكتبه في مهمة ولم تنشره بعد.</value>
+    <value>لا توجد مسودات. يظهر هنا ما تكتبه في مهمة أو تعبئه في نموذج ولم ترسله بعد.</value>
   </data>
   <data name="WidgetKindTodayStrip" xml:space="preserve">
     <value>اليوم</value>
@@ -8926,7 +8920,7 @@
     <value>مهامك التي تنتظر غيرك، الأطول انتظارًا أولًا</value>
   </data>
   <data name="AboutWidgetKindDrafts" xml:space="preserve">
-    <value>ما كتبته ولم تنشره بعد</value>
+    <value>ما كتبته ولم ترسله بعد</value>
   </data>
   <data name="RefusalUnknownWidget" xml:space="preserve">
     <value>لا توجد أداة كهذه.</value>
@@ -12323,5 +12317,83 @@
   </data>
   <data name="AcceptTellsRequester" xml:space="preserve">
     <value>يُبلَّغ طالب المهمة إذا تغيّر تاريخ الاستحقاق إلى يوم غير التاريخ المطلوب، {0}.</value>
+  </data>
+  <data name="MadeBy" xml:space="preserve">
+    <value>أُنشئ بواسطة {0}،</value>
+  </data>
+  <data name="ChangedBy" xml:space="preserve">
+    <value>آخر تعديل بواسطة {0}،</value>
+  </data>
+  <data name="RefusalFormSavedMeanwhile" xml:space="preserve">
+    <value>حفظ أحدهم هذا النموذج منذ فتحته. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="DraftOfForm" xml:space="preserve">
+    <value>نموذج</value>
+  </data>
+  <data name="DraftFormClosed" xml:space="preserve">
+    <value>مغلق، فلا يمكن إرساله الآن</value>
+  </data>
+  <data name="FormStep" xml:space="preserve">
+    <value>السؤال {0} من {1}</value>
+  </data>
+  <data name="CheckAnswers" xml:space="preserve">
+    <value>راجع إجاباتك</value>
+  </data>
+  <data name="CheckAnswersHint" xml:space="preserve">
+    <value>غيّر ما تشاء هنا قبل الإرسال.</value>
+  </data>
+  <data name="NextQuestion" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="PreviousQuestion" xml:space="preserve">
+    <value>السابق</value>
+  </data>
+  <data name="PreviewForm" xml:space="preserve">
+    <value>معاينة</value>
+  </data>
+  <data name="PreviewSendsNothing" xml:space="preserve">
+    <value>هذه معاينة، فلا يُرسل ما تعبئه ولا يُحفظ.</value>
+  </data>
+  <data name="PreviewSendsNothingTakesLinks" xml:space="preserve">
+    <value>هذه معاينة، فلا يُرسل ما تعبئه ولا يُحفظ، ولا تقبل أسئلة الملفات هنا إلا الروابط.</value>
+  </data>
+  <data name="FormDraftKept" xml:space="preserve">
+    <value>حُفظت المسودة، ولا يراها غيرك، وتجدها في الرئيسية.</value>
+  </data>
+  <data name="FormDraftWaits" xml:space="preserve">
+    <value>إجاباتك محفوظة كمسودة، ويمكنك إرسالها حين يُفتح النموذج من جديد.</value>
+  </data>
+  <data name="FormDraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تعبئه هنا. إرسال النموذج يحذف المسودة المحفوظة. افتح النموذج من جديد لتحميلها.</value>
+  </data>
+  <data name="FormPace" xml:space="preserve">
+    <value>طريقة عرض النموذج</value>
+  </data>
+  <data name="FormPaceOnePage" xml:space="preserve">
+    <value>صفحة واحدة</value>
+  </data>
+  <data name="FormPaceOnePageHint" xml:space="preserve">
+    <value>كل الأسئلة معًا.</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATime" xml:space="preserve">
+    <value>سؤال واحد في كل مرة</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATimeHint" xml:space="preserve">
+    <value>مع صفحة أخيرة لمراجعة الإجابات وتغييرها.</value>
+  </data>
+  <data name="CopyFormElsewhere" xml:space="preserve">
+    <value>نسخ إلى مشروع آخر</value>
+  </data>
+  <data name="CopyForm" xml:space="preserve">
+    <value>نسخ النموذج</value>
+  </data>
+  <data name="CopyFormNowhere" xml:space="preserve">
+    <value>لا يوجد مشروع آخر يمكنك إنشاء نماذج فيه.</value>
+  </data>
+  <data name="CopyFormProjectsUnread" xml:space="preserve">
+    <value>تعذّر تحميل مشاريعك. أغلق هذه النافذة وحاول من جديد.</value>
+  </data>
+  <data name="CopyFormHint" xml:space="preserve">
+    <value>تبدأ النسخة مغلقة وبرابط خاص بها. وتُترك الحقول والوسوم والأقسام التي ليست في المشروع.</value>
   </data>
 </root>

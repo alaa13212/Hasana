@@ -1,6 +1,7 @@
 using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
@@ -281,7 +282,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         IRenderedComponent<FormBuilderPage> page = ShowForm();
         page.Find("#form-name").Change("Mine");
         Server.Refuse<IProjectTemplatePartService>(service => service.SaveFormAsync(default!, default), Refusal.TemplatePartSavedMeanwhile);
-        _form = _form with { Version = 5, LastSave = new RuleSave("Omar", TemplateAnswers.CHANGED) };
+        _form = _form with { Version = 5, LastSave = new LastSave("Omar", TemplateAnswers.CHANGED) };
 
         page.Find("#form-builder").Submit();
         Assert.StartsWith(who, Flat(page.Find("#form-saved-meanwhile span").TextContent), StringComparison.Ordinal);
@@ -326,7 +327,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
             Teams = TemplateAnswers.CHOICES.Teams,
             Roles = TemplateAnswers.CHOICES.Roles,
         };
-        return new TemplateFormDetail(TemplateAnswers.RELEASE, form, FormContentForm.From(form), 4, new RuleSave("Sara", TemplateAnswers.CHANGED));
+        return new TemplateFormDetail(TemplateAnswers.RELEASE, form, FormContentForm.From(form), 4, new LastSave("Sara", TemplateAnswers.CHANGED));
     }
 
     private static IEnumerable<string> NamesIn(IRenderedComponent<ProjectTemplatePage> page, string list) => page.FindAll($"#{list} a.row-link").Select(link => link.TextContent.Trim());

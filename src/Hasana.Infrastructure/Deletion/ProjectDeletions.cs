@@ -72,7 +72,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             await changes.DeleteInBulkAsync(db.Rules.IgnoreQueryFilters().Where(rule => rule.ProjectId == id), [], cancellationToken);
             await removal.RemoveAsync(taskIds, cancellationToken);
             await ruleNames.KeepProjectAsync(id, cancellationToken);
-            await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => (attachment.ProjectId == id || attachment.TaskTemplate!.ProjectId == id) && attachment.StorageKey != null)
+            await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => (attachment.ProjectId == id || attachment.TaskTemplate!.ProjectId == id || attachment.Form!.ProjectId == id) && attachment.StorageKey != null)
                 .Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken), cancellationToken);
             await changes.DeleteInBulkAsync(db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id), [], cancellationToken);
             await changes.DeleteInBulkAsync(db.Projects.IgnoreQueryFilters().Where(project => project.Id == id), [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, id)], cancellationToken);

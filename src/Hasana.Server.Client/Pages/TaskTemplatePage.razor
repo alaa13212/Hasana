@@ -1,6 +1,7 @@
 @attribute [Route(TaskTemplatePage.ROUTE)]
 @attribute [Route(TaskTemplatePage.TEMPLATE_ROUTE)]
 @inherits TemplatePageBase<TaskTemplateDetail>
+@using Hasana.Application.Changes
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
@@ -16,7 +17,7 @@
         <Facts>
             @if (template.LastChange is { } change)
             {
-                <TemplateLastChange Change="LatestOf(change)"/>
+                <LastChangeLine Change="LatestOf(change)"/>
             }
         </Facts>
         <Actions>

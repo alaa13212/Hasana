@@ -12,7 +12,7 @@
         <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
             @if (!Form.IsInTemplate)
             {
-                <div class="flex flex-col gap-2">
+                <div class="flex flex-col gap-2" @oninput:stopPropagation>
                     <DescribedChoice TValue="FormAudience" Id="form-audience" Label="@Localizer["WhoFillsForm"]" Items="Audiences" ItemText="Localizer.Name" ItemDescription="DescriptionOf"
                                      Value="Form.Audience" ValueChanged="OnAudiencePicked"/>
                     @if (Form.Audience == FormAudience.Anyone)
@@ -43,6 +43,8 @@
                     <EnumField TEnum="ContactAsk" Id="form-email-ask" Label="@Localizer["Email"]" @bind-Value="Content.EmailAsk"/>
                 </section>
             }
+            <DescribedChoice TValue="FormPace" Id="form-pace" Label="@Localizer["FormPace"]" Items="Enum.GetValues<FormPace>()" ItemText="Localizer.Name" ItemDescription="@(pace => Localizer[$"{EnumStringExtensions.KeyOf(pace)}Hint"])"
+                             Value="Content.Pace" ValueChanged="PickPaceAsync"/>
             <FormOffer Form="Form" Target="Content.Target" OnToggled="OnOfferToggled"/>
             <FormDestination Form="Form" Content="Content" OnChanged="OnChanged"/>
             <FormNaming Content="Content" NameQuestion="@Form.NameQuestion" OnChanged="OnChanged"/>
@@ -81,7 +83,7 @@
     [Parameter, EditorRequired]
     public EventCallback OnOfferToggled { get; set; }
 
-    /// <summary>Runs once tasks are named another way or go elsewhere.</summary>
+    /// <summary>Runs once the pace changes, or tasks are named another way or go elsewhere.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
@@ -90,6 +92,12 @@
 
     private IReadOnlyList<FormAudience> Audiences =>
         CanPickAnyone || Form.Audience == FormAudience.Anyone ? Enum.GetValues<FormAudience>() : [FormAudience.Nobody, FormAudience.Organisation];
+
+    private Task PickPaceAsync(FormPace pace)
+    {
+        Content.Pace = pace;
+        return OnChanged.InvokeAsync();
+    }
 
     private string DescriptionOf(FormAudience audience) => Localizer[$"{EnumStringExtensions.KeyOf(audience)}Hint"];
 }

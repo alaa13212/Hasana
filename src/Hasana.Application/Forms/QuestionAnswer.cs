@@ -116,7 +116,10 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     public IEnumerable<FormOptionView> PickedOptions => Question.Options.Where(option => Picked.Contains(option.Id));
 
     /// <summary>Whether the question is asked and answered.</summary>
-    public bool IsGiven => IsShown && !IsSettled && Question.Kind switch
+    public bool IsGiven => IsShown && !IsSettled && IsFilled;
+
+    /// <summary>Whether there is an answer, to a question that shows or not.</summary>
+    public bool IsFilled => Question.Kind switch
     {
         FormQuestionKind.ShortText => !string.IsNullOrWhiteSpace(Line),
         FormQuestionKind.LongText => !string.IsNullOrWhiteSpace(Text),
@@ -155,6 +158,9 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         Files = answer.Files ?? [];
         return true;
     }
+
+    /// <summary>Takes the answer <paramref name="kept" />, less the options the question no longer has.</summary>
+    public void Restore(SubmittedAnswer kept) => Take(kept.WithOptions(kept.OptionIds?.Where(IsOffered).ToList()));
 
     /// <summary>Takes over the answer <paramref name="earlier" /> to the same question as it was, less options it no longer has and a date that was the task's.</summary>
     public void Keep(QuestionAnswer earlier)

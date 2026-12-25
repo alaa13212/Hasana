@@ -3043,7 +3043,7 @@
     <value>Showing the first {0} of {1}.</value>
   </data>
   <data name="RefusalDraftGone" xml:space="preserve">
-    <value>This draft was discarded or posted somewhere else.</value>
+    <value>This draft was discarded or sent somewhere else.</value>
   </data>
   <data name="DraftKept" xml:space="preserve">
     <value>Draft saved. Only you can see it.</value>
@@ -6972,12 +6972,6 @@
   <data name="TemplateFor" xml:space="preserve">
     <value>Template for: {0}</value>
   </data>
-  <data name="TemplateMadeBy" xml:space="preserve">
-    <value>Made by {0},</value>
-  </data>
-  <data name="TemplateChangedBy" xml:space="preserve">
-    <value>Changed by {0},</value>
-  </data>
   <data name="UseTemplate" xml:space="preserve">
     <value>Use template</value>
   </data>
@@ -8902,7 +8896,7 @@
     <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
-    <value>No drafts. What you type on a task and don't post yet shows here.</value>
+    <value>No drafts. What you type on a task or fill in on a form and don't send yet shows here.</value>
   </data>
   <data name="WidgetKindTodayStrip" xml:space="preserve">
     <value>Today</value>
@@ -8926,7 +8920,7 @@
     <value>Your tasks that wait on someone else, longest first</value>
   </data>
   <data name="AboutWidgetKindDrafts" xml:space="preserve">
-    <value>What you typed and have not posted</value>
+    <value>What you wrote and have not sent yet</value>
   </data>
   <data name="RefusalUnknownWidget" xml:space="preserve">
     <value>There is no such widget.</value>
@@ -12323,5 +12317,83 @@
   </data>
   <data name="AcceptTellsRequester" xml:space="preserve">
     <value>The Requester is told when the Due date changes to another day than the Requested date, {0}.</value>
+  </data>
+  <data name="MadeBy" xml:space="preserve">
+    <value>Made by {0},</value>
+  </data>
+  <data name="ChangedBy" xml:space="preserve">
+    <value>Changed by {0},</value>
+  </data>
+  <data name="RefusalFormSavedMeanwhile" xml:space="preserve">
+    <value>Someone saved this form since you opened it. Reload the page.</value>
+  </data>
+  <data name="DraftOfForm" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="DraftFormClosed" xml:space="preserve">
+    <value>Closed, so it can’t be sent now</value>
+  </data>
+  <data name="FormStep" xml:space="preserve">
+    <value>Question {0} of {1}</value>
+  </data>
+  <data name="CheckAnswers" xml:space="preserve">
+    <value>Check your answers</value>
+  </data>
+  <data name="CheckAnswersHint" xml:space="preserve">
+    <value>Change anything here before you send.</value>
+  </data>
+  <data name="NextQuestion" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="PreviousQuestion" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="PreviewForm" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="PreviewSendsNothing" xml:space="preserve">
+    <value>This is a preview. Nothing you fill in is sent or saved.</value>
+  </data>
+  <data name="PreviewSendsNothingTakesLinks" xml:space="preserve">
+    <value>This is a preview. Nothing you fill in is sent or saved, and questions for files take only links here.</value>
+  </data>
+  <data name="FormDraftKept" xml:space="preserve">
+    <value>Draft saved. Only you can see it, and you can find it on Home.</value>
+  </data>
+  <data name="FormDraftWaits" xml:space="preserve">
+    <value>Your answers are kept as a draft. You can send them once the form opens again.</value>
+  </data>
+  <data name="FormDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you fill in here is not kept. Sending the form removes the saved draft. Open the form again to load it.</value>
+  </data>
+  <data name="FormPace" xml:space="preserve">
+    <value>How the form is shown</value>
+  </data>
+  <data name="FormPaceOnePage" xml:space="preserve">
+    <value>One page</value>
+  </data>
+  <data name="FormPaceOnePageHint" xml:space="preserve">
+    <value>All questions together.</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATime" xml:space="preserve">
+    <value>One question at a time</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATimeHint" xml:space="preserve">
+    <value>With a last page to check and change every answer.</value>
+  </data>
+  <data name="CopyFormElsewhere" xml:space="preserve">
+    <value>Copy to another project</value>
+  </data>
+  <data name="CopyForm" xml:space="preserve">
+    <value>Copy form</value>
+  </data>
+  <data name="CopyFormNowhere" xml:space="preserve">
+    <value>There is no other project you can make forms in.</value>
+  </data>
+  <data name="CopyFormProjectsUnread" xml:space="preserve">
+    <value>Your projects could not be loaded. Close this and try again.</value>
+  </data>
+  <data name="CopyFormHint" xml:space="preserve">
+    <value>The copy starts closed, with a link of its own. Fields, tags and sections the project doesn’t have are left out.</value>
   </data>
 </root>

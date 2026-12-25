@@ -331,6 +331,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<IDraftClearing, DraftClearing>();
         services.AddScoped<IDraftService, DraftService>();
+        services.AddScoped<IFormDraftService, FormDraftService>();
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();

@@ -1,5 +1,5 @@
+using Hasana.Application.Changes;
 using Hasana.Application.SignIn;
-using Hasana.Application.Templates;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
@@ -7,7 +7,7 @@ namespace Hasana.Server.Client.Components;
 /// <summary>The page of one template, which knows who changed it last.</summary>
 public abstract class TemplatePageBase<TTemplate> : LoadOnParametersComponentBase where TTemplate : class
 {
-    private TemplateChange? _described;
+    private LastChange? _described;
 
     /// <summary>The id of the template the page shows.</summary>
     [Parameter]
@@ -31,8 +31,8 @@ public abstract class TemplatePageBase<TTemplate> : LoadOnParametersComponentBas
     protected abstract Task<TTemplate> ReadTemplateAsync(CancellationToken cancellationToken);
 
     /// <summary>The last change of the template: <paramref name="read" />, as it was read, or a description saved here since.</summary>
-    protected TemplateChange LatestOf(TemplateChange read) => _described ?? read;
+    protected LastChange LatestOf(LastChange read) => _described ?? read;
 
     /// <summary>Has the person show as who changed the template last, now that a description of it was saved.</summary>
-    protected void NoteChange() => _described = Me is { } me ? new TemplateChange(me.Name, Clock.GetUtcNow(), false) : null;
+    protected void NoteChange() => _described = Me is { } me ? new LastChange(me.Name, Clock.GetUtcNow(), false) : null;
 }

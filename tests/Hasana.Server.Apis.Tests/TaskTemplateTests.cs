@@ -1,9 +1,9 @@
+using Hasana.Application.Changes;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.TaskTemplates;
-using Hasana.Application.Templates;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -310,11 +310,11 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
         Cast.Workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
         await Templates.UseAsync(Sami, id);
 
-        Assert.Equal(new TemplateChange("Mona Al-Saud", madeAt, true), (await Templates.Of(Sami).GetTemplateAsync(id, Ct)).LastChange);
+        Assert.Equal(new LastChange("Mona Al-Saud", madeAt, true), (await Templates.Of(Sami).GetTemplateAsync(id, Ct)).LastChange);
 
         await Templates.Of(Sami).ChangeTemplateAsync(await Templates.FormAsync(Sami, id), Ct);
 
-        Assert.Equal(new TemplateChange("Sami Nasser", Cast.Workspace.Server.Clock.GetUtcNow(), false), (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).LastChange);
+        Assert.Equal(new LastChange("Sami Nasser", Cast.Workspace.Server.Clock.GetUtcNow(), false), (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).LastChange);
     }
 
     [Fact]

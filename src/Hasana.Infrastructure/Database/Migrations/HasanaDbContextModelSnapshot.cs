@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225173525_SlackMessages";
+    public override string LastMigrationId => "20261225174339_FormDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -892,15 +892,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<string>("Answers")
+                    .HasColumnType("json")
+                    .HasColumnName("answers");
+
                 b.Property<long>("AuthorId")
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
+
+                b.Property<long?>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
 
                 b.Property<bool>("IsTaskClosedAtStart")
                     .HasColumnType("boolean")
                     .HasColumnName("is_task_closed_at_start");
 
-                b.Property<long>("TaskId")
+                b.Property<long?>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
@@ -921,8 +929,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_drafts");
 
+                b.HasIndex("FormId")
+                    .HasDatabaseName("ix_drafts_form_id");
+
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_drafts_task_id");
+
+                b.HasIndex("AuthorId", "FormId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_drafts_author_id_form_id");
 
                 b.HasIndex("AuthorId", "TaskId")
                     .IsUnique()
@@ -1009,9 +1024,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("name_ask");
 
+                b.Property<int>("Pace")
+                    .HasColumnType("integer")
+                    .HasColumnName("pace");
+
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<DateTimeOffset>("SavedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved_at");
+
+                b.Property<long>("SavedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("saved_by_id");
+
+                b.Property<int>("Saves")
+                    .HasColumnType("integer")
+                    .HasColumnName("saves");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -1038,6 +1069,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_forms_project_id");
+
+                b.HasIndex("SavedById")
+                    .HasDatabaseName("ix_forms_saved_by_id");
 
                 b.HasIndex("SectionId")
                     .HasDatabaseName("ix_forms_section_id");
@@ -9783,11 +9817,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_drafts_people_author_id");
 
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_drafts_forms_form_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
                     .WithMany()
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_drafts_tasks_task_id");
 
                 b.OwnsMany("Hasana.Domain.Drafts.DraftLink", "Links", b1 =>
@@ -9819,6 +9858,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.Navigation("Author");
+
+                b.Navigation("Form");
 
                 b.Navigation("Links");
 
@@ -9861,6 +9902,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_forms_projects_project_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "SavedBy")
+                    .WithMany()
+                    .HasForeignKey("SavedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_forms_people_saved_by_id");
+
                 b.HasOne("Hasana.Domain.Projects.Section", "Section")
                     .WithMany()
                     .HasForeignKey("SectionId")
@@ -9870,6 +9918,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("IntakeTeam");
 
                 b.Navigation("Project");
+
+                b.Navigation("SavedBy");
 
                 b.Navigation("Section");
             });

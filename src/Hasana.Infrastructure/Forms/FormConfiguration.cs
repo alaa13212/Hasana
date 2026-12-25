@@ -10,6 +10,7 @@ internal sealed class FormConfiguration : IEntityTypeConfiguration<Form>
     public void Configure(EntityTypeBuilder<Form> builder)
     {
         builder.HasQueryFilter(form => form.Project != null!);
+        builder.HasOne(form => form.SavedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(form => form.IntakeTeam).WithMany().OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(form => form.Section).WithMany().OnDelete(DeleteBehavior.SetNull);
     }

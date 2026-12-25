@@ -17,7 +17,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
+<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="@(_keeper.Shown is { IsTaskClosedSince: true })" IsUnread="_keeper.IsUnread" UnreadKey="CommentDraftUnreadNote"/>
 <div class="composer-line">
     @if (Me is { } me)
     {
@@ -47,7 +47,7 @@
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>
@@ -60,7 +60,7 @@
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private LiveWatches _watches = null!;
-    private DraftKeeper _keeper = null!;
+    private DraftKeeper<SaveDraftForm, DraftView> _keeper = null!;
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
     private NewCommentForm _sent = new();
@@ -99,7 +99,7 @@
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
-        _keeper = new DraftKeeper(new DraftEditor(TaskId, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _keeper = new DraftKeeper<SaveDraftForm, DraftView>(new DraftEditor<SaveDraftForm, DraftView>(Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), new CommentDraftStore(Drafts, TaskId), Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshFilesAsync));

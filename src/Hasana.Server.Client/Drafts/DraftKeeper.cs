@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.Browser;
@@ -7,14 +6,10 @@ using Hasana.Server.Client.Saving;
 namespace Hasana.Server.Client.Drafts;
 
 /// <summary>Restores one editor's draft and autosaves it, one call at a time, a moment after the person stops typing.</summary>
-public sealed class DraftKeeper : IAsyncDisposable
+public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : class, IKeptDraft
 {
-    /// <summary>How long after the last change the draft is saved.</summary>
-    public static readonly TimeSpan IDLE = TimeSpan.FromMilliseconds(1500);
-
-
-    private readonly DraftEditor _editor;
-    private readonly IDraftService _drafts;
+    private readonly DraftEditor<TForm, TView> _editor;
+    private readonly IDraftStore<TForm, TView> _drafts;
     private readonly SavePause _pause;
     private long _changes;
     private long _reads;
@@ -29,8 +24,8 @@ public sealed class DraftKeeper : IAsyncDisposable
     /// <summary>The version of the draft the editor shows; 0 when none stands.</summary>
     public long Version { get; private set; }
 
-    /// <summary>Whether the task closed after the shown draft was started.</summary>
-    public bool IsTaskClosedSince { get; private set; }
+    /// <summary>The draft as it was last put in the editor; null when none stands or it was started here.</summary>
+    public TView? Shown { get; private set; }
 
     /// <summary>Whether the stored draft could not be read, so nothing typed is kept.</summary>
     public bool IsUnread { get; private set; }
@@ -44,23 +39,23 @@ public sealed class DraftKeeper : IAsyncDisposable
     /// <summary>Whether a draft stands or the last autosave was refused.</summary>
     public bool IsKeptOrRefused => Version > 0 || NotKept is not null;
 
-    private bool IsChanged => _isStarted && Print(_editor.Snapshot()) != _standing;
+    private bool IsChanged => _isStarted && _drafts.PrintOf(_editor.Snapshot()) != _standing;
 
-    public DraftKeeper(DraftEditor editor, IDraftService drafts, TimeProvider clock)
+    public DraftKeeper(DraftEditor<TForm, TView> editor, IDraftStore<TForm, TView> drafts, TimeProvider clock)
     {
         _editor = editor;
         _drafts = drafts;
-        _pause = new SavePause(clock, IDLE, SaveAsync);
+        _pause = new SavePause(clock, DraftPause.IDLE, SaveAsync);
     }
 
     /// <summary>Puts the stored draft in the editor, which takes no typing meanwhile.</summary>
     public async Task RestoreAsync()
     {
         Stop();
-        FoundDraft found;
+        TView? found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+            found = await _drafts.ReadAsync();
         }
         catch (Exception)
         {
@@ -69,7 +64,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         }
 
         Start(0);
-        if (found.Draft is { } draft)
+        if (found is { } draft)
             Show(draft);
     }
 
@@ -78,12 +73,12 @@ public sealed class DraftKeeper : IAsyncDisposable
     {
         _pause.Cancel();
         Version = version;
-        _standing = Print(_editor.Snapshot());
+        _standing = _drafts.PrintOf(_editor.Snapshot());
         _noticed = _standing;
         _pause.Reset();
         _isStarted = true;
         IsUnread = false;
-        IsTaskClosedSince = false;
+        Shown = null;
         NotKept = null;
     }
 
@@ -100,7 +95,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         _pause.Cancel();
         _isStarted = false;
         IsUnread = false;
-        IsTaskClosedSince = false;
+        Shown = null;
         NotKept = null;
         Version = 0;
     }
@@ -111,7 +106,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         if (!_isStarted || _isHeld)
             return;
 
-        string print = Print(_editor.Snapshot());
+        string print = _drafts.PrintOf(_editor.Snapshot());
         if (print == _noticed)
             return;
 
@@ -166,7 +161,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         await HoldAsync();
         try
         {
-            await _drafts.DiscardDraftAsync(_editor.TaskId, CancellationToken.None);
+            await _drafts.DiscardAsync();
             Empty();
         }
         finally
@@ -184,20 +179,20 @@ public sealed class DraftKeeper : IAsyncDisposable
         if (!_isStarted)
             return;
 
-        string before = Print(_editor.Snapshot());
+        string before = _drafts.PrintOf(_editor.Snapshot());
         await _saving;
         if (_isHeld || !_isStarted)
             return;
 
         (long, long) asked = (++_reads, _changes);
-        FoundDraft found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+        TView? found = await _drafts.ReadAsync();
         if (_isHeld || !_isStarted || asked != (_reads, _changes))
             return;
 
-        if (found.Draft is { } draft)
+        if (found is { } draft)
         {
             if (!IsChanged)
-                Show(draft.Version == Version ? draft.Holding(_editor.Snapshot().Text) : draft);
+                Show(draft.Version == Version ? _drafts.Holding(draft, _editor.Snapshot()) : draft);
         }
         else if (Version > 0)
         {
@@ -233,32 +228,29 @@ public sealed class DraftKeeper : IAsyncDisposable
         _pause.Dispose();
     }
 
-    private static string Print(SaveDraftForm form) =>
-        JsonSerializer.Serialize((object[])[form.Text, form.AttachmentIds, form.Links.Select(link => new[] { link.Url, link.Name })]);
-
-    private void Show(DraftView draft)
+    private void Show(TView draft)
     {
         _editor.Show(draft);
         Start(draft.Version);
-        IsTaskClosedSince = draft.IsTaskClosedSince;
+        Shown = draft;
     }
 
     /// <summary>Shows the stored draft when it is another than the one shown, or that it is gone; one that cannot be read stays as it is shown.</summary>
     private async Task ReadAgainAsync()
     {
-        FoundDraft found;
+        TView? found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+            found = await _drafts.ReadAsync();
         }
         catch (Exception)
         {
             return;
         }
 
-        if (found.Draft is { } draft && draft.Version != Version)
+        if (found is { } draft && draft.Version != Version)
             Show(draft);
-        else if (found.Draft is null && Version > 0)
+        else if (found is null && Version > 0)
             Empty();
     }
 
@@ -279,7 +271,7 @@ public sealed class DraftKeeper : IAsyncDisposable
     private void Forsake(string before)
     {
         Version = 0;
-        IsTaskClosedSince = false;
+        Shown = null;
         _standing = before;
         _noticed = string.Empty;
         Notice();
@@ -308,14 +300,13 @@ public sealed class DraftKeeper : IAsyncDisposable
         if (_isHeld || !IsChanged)
             return;
 
-        SaveDraftForm form = _editor.Snapshot();
-        form.BaseVersion = Version;
-        string print = Print(form);
+        TForm form = _editor.Snapshot();
+        string print = _drafts.PrintOf(form);
         _pause.Reset();
         _changes++;
         try
         {
-            Version = await _drafts.SaveDraftAsync(form, CancellationToken.None);
+            Version = await _drafts.SaveAsync(form, Version);
             _standing = print;
             NotKept = null;
         }

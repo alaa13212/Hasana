@@ -42,7 +42,7 @@ internal sealed class TemplateParts(
     public async Task<SetupIds> KeepAsync(SetupCarry carry, CancellationToken cancellationToken)
     {
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
-        List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
+        List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Include(form => form.SavedBy).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
         Dictionary<long, ProjectTemplatePart> kept = [];
         foreach (Form form in forms)
         {
@@ -88,6 +88,7 @@ internal sealed class TemplateParts(
             form.Introduce(StoredText.Of(content.Introduction.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             form.SendTo(content.Target, project.TeamId);
             form.Offer(part.IsOn);
+            form.MarkSaved(session.RequirePersonId(), clock.GetUtcNow());
             db.Forms.Add(form);
             made[part.FormId] = form;
             if (isForRole && form.IsAssigningNobody)

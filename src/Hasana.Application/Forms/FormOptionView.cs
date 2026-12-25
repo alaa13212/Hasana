@@ -19,6 +19,9 @@ public sealed record FormOptionView(long Id, string Name, bool? IsYes = null)
         .Select(option => new FormOptionView(option.Id, option.Name, option.IsYes) { FieldOptionId = option.FieldOptionId, TagId = option.TagId, SectionId = option.SectionId })
         .ToList();
 
+    /// <summary>The option <paramref name="option" />, not saved yet, with <paramref name="id" /> and without what it fills.</summary>
+    public static FormOptionView From(FormOptionForm option, long id) => new(id, option.Name.Trim(), option.IsYes);
+
     /// <summary>The option without what it fills.</summary>
     public FormOptionView WithoutLinks() => this with { FieldOptionId = null, TagId = null, SectionId = null };
 }
