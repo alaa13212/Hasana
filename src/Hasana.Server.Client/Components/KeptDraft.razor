@@ -51,7 +51,7 @@
     [Parameter, EditorRequired]
     public DraftContent Empty { get; set; } = null!;
 
-    /// <summary>What the editor holds of the stored draft as the page opens, given that draft; null for the draft as it is.</summary>
+    /// <summary>What the editor holds as it opens, given the stored draft, or what it held before when none is stored; null for just that.</summary>
     [Parameter]
     public Func<DraftContent, DraftContent>? Restored { get; set; }
 
@@ -107,7 +107,7 @@
     private async Task RestoreAsync()
     {
         await _keeper.RestoreAsync();
-        if (_keeper.Version > 0 && Restored is not null)
+        if (Restored is not null)
             _held = Restored(_held);
     }
 

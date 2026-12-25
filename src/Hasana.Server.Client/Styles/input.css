@@ -12855,8 +12855,8 @@
         }
     }
 
-    /* A comment left half-written shows its first line until the person goes on with it. */
-    .composer-box:not(:focus-within, :has(#comment-files, .editor-uploads, [role=alert])):has(#comment-draft) {
+    /* A comment left half-written shows its first line until the person goes on with it or presses to send it, which in Safari takes the focus out of the box. */
+    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])):has(#comment-draft) {
         > .composer .editor-bar {
             display: none;
         }

@@ -43,7 +43,7 @@
 @code {
     private KeptDraft? _draft;
     private StatusUpdateContentBase<TValue>? _started;
-    private DraftContent _opened = null!;
+    private DraftContent? _opened;
     private DraftContent _empty = null!;
     private bool _isSaved;
 
@@ -164,8 +164,13 @@
         Form.NextSteps = update.NextSteps;
     }
 
-    /// <summary>The stored draft with the status the page was opened with, if any, in place of its own.</summary>
-    private DraftContent KeepPicked(DraftContent stored) => stored with { Update = stored.Update?.Picking(_opened.Update) };
+    /// <summary>The stored draft with the status the page was opened with, if any, in place of its own, the first time.</summary>
+    private DraftContent KeepPicked(DraftContent stored)
+    {
+        DraftUpdateView? picked = _opened?.Update;
+        _opened = null;
+        return stored with { Update = stored.Update?.Picking(picked) };
+    }
 
     private Task SendAsync(StatusUpdateContentBase<TValue> form) => _draft is null ? Send(form) : _draft.PostAsync(() => Send(form));
 
