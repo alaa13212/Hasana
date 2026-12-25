@@ -14,8 +14,11 @@ namespace Hasana.Application.Goals;
 [RemoteService]
 public interface IGoalService
 {
-    /// <summary>The goals of the Organisation, of one team or of the caller, as far as the caller may read them, the period that ends first leading, then by name; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
-    Task<IReadOnlyList<GoalSummary>> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken);
+    /// <summary>
+    ///     The goals of the Organisation, of one team or of the caller, open ones alone unless asked otherwise, narrowed by period, status and owner, with the sub-goals of those folded
+    ///     open that pass the same filters, whichever team they are of; a goal folded open that the caller may not read lists none. Refuses with <see cref="Refusal.UnknownTeam" />.
+    /// </summary>
+    Task<GoalList> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken);
 
     /// <summary>What making a goal needs, apart from the teams the caller leads.</summary>
     Task<GoalChoices> GetChoicesAsync(CancellationToken cancellationToken);

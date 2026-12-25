@@ -1,0 +1,25 @@
+@using Hasana.Application.Goals
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Goal.Status is { } status)
+{
+    <StatusUpdateValueBadge Value="status"/>
+}
+else if (IsNoneTold)
+{
+    <span class="goal-no-status text-muted text-sm">@Localizer["NoGoalStatus"]</span>
+}
+@if (Goal.IsOverdue)
+{
+    <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
+}
+
+@code {
+    /// <summary>The goal whose status shows, with a mark while it is open past its period.</summary>
+    [Parameter, EditorRequired]
+    public GoalSummary Goal { get; set; } = null!;
+
+    /// <summary>Whether a goal without a status says so.</summary>
+    [Parameter]
+    public bool IsNoneTold { get; set; }
+}

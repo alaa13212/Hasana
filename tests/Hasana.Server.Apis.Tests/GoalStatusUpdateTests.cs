@@ -36,7 +36,7 @@ public sealed class GoalStatusUpdateTests(PostgresContainer postgres) : GoalStat
         Assert.Equal(new GoalStanding(new GoalMeasure(GoalMeasureKind.Number, "hours", 0, 200), 50), opened.Progress);
         Assert.Equal((string.Empty, true), (opened.CurrentProgress, opened.CurrentProgressHtml.Contains("<strong>Half</strong>", StringComparison.Ordinal)));
         Assert.Equal((GoalStatus.AtRisk, false), await StandingAsync(Goal));
-        GoalSummary listed = Assert.Single(await Goals(Mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct));
+        GoalSummary listed = Assert.Single((await Goals(Mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Goals).Goal;
         Assert.Equal((GoalStatus.AtRisk, false), (listed.Status, listed.IsClosed));
     }
 

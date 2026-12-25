@@ -6369,6 +6369,9 @@
   <data name="MoreFields" xml:space="preserve">
     <value>حقول أخرى</value>
   </data>
+  <data name="PortfolioColumnGoals" xml:space="preserve">
+    <value>الأهداف</value>
+  </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>الأعمدة</value>
   </data>
@@ -7538,6 +7541,69 @@
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>لا تملك أي هدف بعد.</value>
+  </data>
+  <data name="GoalsAnyPeriod" xml:space="preserve">
+    <value>أي فترة</value>
+  </data>
+  <data name="GoalsAnyStatus" xml:space="preserve">
+    <value>أي حالة</value>
+  </data>
+  <data name="GoalsAnyOwner" xml:space="preserve">
+    <value>أي مالك</value>
+  </data>
+  <data name="NoGoalStatus" xml:space="preserve">
+    <value>بلا حالة</value>
+  </data>
+  <data name="ShowClosedGoals" xml:space="preserve">
+    <value>إظهار المغلقة</value>
+  </data>
+  <data name="ShowSubgoals" xml:space="preserve">
+    <value>إظهار الأهداف الفرعية للهدف {0}</value>
+  </data>
+  <data name="NoGoalsMatchFilter" xml:space="preserve">
+    <value>لا توجد أهداف تطابق عوامل التصفية.</value>
+  </data>
+  <data name="OnlyClosedGoals" xml:space="preserve">
+    <value>كل الأهداف هنا مغلقة. فعّل «إظهار المغلقة» لرؤيتها.</value>
+  </data>
+  <data name="GoalStatusCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SubgoalCountZero" xml:space="preserve">
+    <value>لا أهداف فرعية</value>
+  </data>
+  <data name="SubgoalCountOne" xml:space="preserve">
+    <value>هدف فرعي واحد</value>
+  </data>
+  <data name="SubgoalCountTwo" xml:space="preserve">
+    <value>هدفان فرعيان</value>
+  </data>
+  <data name="SubgoalCountFew" xml:space="preserve">
+    <value>{0} أهداف فرعية</value>
+  </data>
+  <data name="SubgoalCountMany" xml:space="preserve">
+    <value>{0} هدفًا فرعيًا</value>
+  </data>
+  <data name="SubgoalCountOther" xml:space="preserve">
+    <value>{0} هدف فرعي</value>
+  </data>
+  <data name="PortfolioGoalsZero" xml:space="preserve">
+    <value>لا أهداف</value>
+  </data>
+  <data name="PortfolioGoalsOne" xml:space="preserve">
+    <value>هدف واحد: {1}</value>
+  </data>
+  <data name="PortfolioGoalsTwo" xml:space="preserve">
+    <value>هدفان: {1}</value>
+  </data>
+  <data name="PortfolioGoalsFew" xml:space="preserve">
+    <value>{0} أهداف: {1}</value>
+  </data>
+  <data name="PortfolioGoalsMany" xml:space="preserve">
+    <value>{0} هدفًا: {1}</value>
+  </data>
+  <data name="PortfolioGoalsOther" xml:space="preserve">
+    <value>{0} هدف: {1}</value>
   </data>
   <data name="GoalNotFound" xml:space="preserve">
     <value>هذا الهدف غير موجود.</value>

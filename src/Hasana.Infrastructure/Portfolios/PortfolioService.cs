@@ -1,9 +1,11 @@
+using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
+using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -11,12 +13,13 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Goals;
 using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Portfolios;
 
-internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, IPortfolioFieldReader fieldReader, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
+internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, IPortfolioFieldReader fieldReader, IConnectedGoalReader goals, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
 {
     public async Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken)
     {
@@ -70,11 +73,13 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         IReadOnlyList<NestedPortfolioReadout> nested = await tree.ReadNestedAsync(portfolioId, cancellationToken);
         int hiddenCount = await access.HiddenItemsOf(portfolioId, scope).CountAsync(cancellationToken);
 
+        ILookup<GoalItem, GoalSummary> goalsOf = await goals.ReadListedInAsync(portfolioId, cancellationToken);
+
         return PortfolioDetail.From(portfolio, new PortfolioReadout(await access.CanChangeAsync(portfolio.TeamId, cancellationToken),
             await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), people.Select(PersonSummary.From).ToList(),
-            nested.Join(listed, readout => readout.Portfolio.Id, item => item.NestedPortfolioId, (readout, item) => NestedPortfolioRow.From(item, readout)).ToList(),
-            read.Join(listed, readout => readout.Project.Id, item => item.ProjectId, (readout, item) => PortfolioProjectRow.From(item, readout)).ToList(),
-            hiddenCount, fields));
+            nested.Join(listed, readout => readout.Portfolio.Id, item => item.NestedPortfolioId, (readout, item) => NestedPortfolioRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Portfolio, readout.Portfolio.Id)].ToList()), readout)).ToList(),
+            read.Join(listed, readout => readout.Project.Id, item => item.ProjectId, (readout, item) => PortfolioProjectRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Project, readout.Project.Id)].ToList()), readout)).ToList(),
+            hiddenCount, fields, await goals.ReadAsync(new GoalItem(GoalItemKind.Portfolio, portfolioId), cancellationToken)));
     }
 
     public async Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken) =>

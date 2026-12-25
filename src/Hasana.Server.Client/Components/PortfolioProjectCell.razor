@@ -41,6 +41,9 @@
     case PortfolioColumn.WaitingInIntake:
         <PortfolioTaskCount Text="@Localizer.Name(Column)" Count="Facts.WaitingInIntakeCount" ProjectId="Row.ProjectId" Filter="OverviewCounts.IntakeFilter()"/>
         break;
+    case PortfolioColumn.Goals:
+        <PortfolioGoalsCell Goals="Row.Goals"/>
+        break;
 }
 
 @code {

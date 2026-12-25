@@ -357,7 +357,7 @@ public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUp
     }
 
     /// <summary>The ids of Art's goals as its list shows them.</summary>
-    private async Task<IReadOnlyList<long>> ListedAsync() => (await Goals(Lina).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = Art }, Ct)).Select(goal => goal.Id).ToList();
+    private async Task<IReadOnlyList<long>> ListedAsync() => (await Goals(Lina).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = Art }, Ct)).Goals.Select(row => row.Goal.Id).ToList();
 
     /// <summary>Which of the goals with <paramref name="goalIds" /> the database still holds, deleted ones included.</summary>
     private async Task<IReadOnlyList<long>> StoredAsync(params long[] goalIds)

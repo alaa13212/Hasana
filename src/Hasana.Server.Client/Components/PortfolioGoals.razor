@@ -1,0 +1,20 @@
+@using Hasana.Application.Goals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Goals.Count > 0)
+{
+    <FoldedSection Id="portfolio-goals" Class="portfolio-goals" Heading="@Localizer["PortfolioGoals".PluralKey(Goals.Count), Goals.Count, Localizer.ListOfWords(Counts)]">
+        <ConnectedGoalList Id="portfolio-goal-list" Label="@Localizer["Goals"]" Goals="Goals"/>
+    </FoldedSection>
+}
+
+@code {
+    /// <summary>The goals the portfolio is connected to; nothing shows without any.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalRow> Goals { get; set; } = [];
+
+    /// <summary>How many goals have each status, in the order of the statuses, then how many have none.</summary>
+    private IEnumerable<string> Counts => Goals.GroupBy(row => row.Goal.Status).OrderBy(group => group.Key is null).ThenBy(group => group.Key)
+        .Select(group => Localizer["GoalStatusCount", group.Count(), group.Key is { } status ? Localizer.Name(status) : Localizer["NoGoalStatus"]].Value);
+}

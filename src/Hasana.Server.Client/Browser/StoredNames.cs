@@ -9,6 +9,9 @@ public sealed class StoredNames(IBrowserStorage storage, string key)
 
     private HashSet<string> _names = [];
 
+    /// <summary>The names in the set.</summary>
+    public IReadOnlyCollection<string> Names => _names;
+
     /// <summary>Whether <paramref name="name" /> is in the set.</summary>
     public bool Contains(string name) => _names.Contains(name);
 

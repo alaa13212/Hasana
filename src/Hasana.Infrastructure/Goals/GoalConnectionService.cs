@@ -31,8 +31,9 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         if (!tree.Holds(goalId))
             throw new RefusedException(Refusal.UnknownGoal);
 
+        Dictionary<long, int> subgoalCounts = await db.CountSubgoalsAsync(goals.Select(goal => goal.Id).ToList(), db.Goals.Where(scope.Goals), cancellationToken);
         List<ConnectedGoalRow> subgoals = connections.Join(goals, connection => connection.SubgoalId, goal => goal.Id, (connection, goal) =>
-            ConnectedGoalRow.From(connection, new ConnectedGoalReadout(goal, tree.StandingOf(goal.Id), tree.ContributionOf(connection).Counting))).ToList();
+            ConnectedGoalRow.From(connection, new ConnectedGoalReadout(goal, tree.StandingOf(goal.Id), tree.ContributionOf(connection).Counting, subgoalCounts.GetValueOrDefault(goal.Id)))).ToList();
         List<ConnectedWorkRow> work = connections
             .SelectMany(connection => projects.Where(project => project.Id == connection.ProjectId).Select(project => ConnectedWorkRow.From(connection, new ConnectedProjectReadout(project, tree.ContributionOf(connection).Counting, tree.MilestonesOf(connection))))
                 .Concat(portfolios.Where(portfolio => portfolio.Id == connection.PortfolioId).Select(portfolio => ConnectedWorkRow.From(connection, portfolio))))

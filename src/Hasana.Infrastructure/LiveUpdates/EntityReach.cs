@@ -353,6 +353,13 @@ internal static class EntityReach
         AddCountedGoal(connection.GoalId, reach);
         if (connection.SubgoalId is { } subgoalId)
             reach.Add(LiveItemKind.Goal, subgoalId);
+
+        AddProject(connection.ProjectId, reach);
+        if (connection.ProjectId is { } projectId)
+            reach.ListedProjectIds.Add(projectId);
+
+        if (connection.PortfolioId is { } portfolioId)
+            reach.ShownPortfolioIds.Add(portfolioId);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)

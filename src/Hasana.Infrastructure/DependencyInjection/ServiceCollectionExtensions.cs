@@ -282,6 +282,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGoalConnectionService, GoalConnectionService>();
         services.AddScoped<IGoalProgressService, GoalProgressService>();
         services.AddScoped<IGoalStatusUpdateService, GoalStatusUpdateService>();
+        services.AddScoped<IGoalListReader, GoalListReader>();
+        services.AddScoped<IConnectedGoalReader, ConnectedGoalReader>();
         services.AddScoped<IGoalStandings, GoalStandings>();
         services.AddScoped<IGoalTrees, GoalTrees>();
         services.AddScoped<IGoalAccess, GoalAccess>();

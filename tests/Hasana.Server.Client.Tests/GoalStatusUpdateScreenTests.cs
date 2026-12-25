@@ -237,14 +237,14 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         GoalSummary goal = new(90, "Triage daily", null, null, DefaultServerAnswers.HUDA, DefaultServerAnswers.GROWTH_DETAIL.Period, false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true };
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [goal]);
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop(goal));
         Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([new ConnectedGoalRow(goal, 1, null, GoalItemCounting.Related)], [], [goal], false, false));
 
-        IRenderedComponent<GoalsPage> list = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> list = Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
         list.WaitForAssertion(() => Assert.Equal(status, list.Find("#goals [data-update=Missed]").TextContent));
         AssertFitsAPhone(list);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
-        Assert.Equal([status, status], page.FindAll("#sub-goals [data-update=Missed], #parent-goals [data-update=Missed]").Select(badge => badge.TextContent));
+        Assert.Equal([status, status], page.FindAll("#sub-goals .is-table-only [data-update=Missed], #parent-goals [data-update=Missed]").Select(badge => badge.TextContent));
         AssertFitsAPhone(page);
     }
 

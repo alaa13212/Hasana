@@ -6549,6 +6549,32 @@
         background: var(--color-base-100);
     }
 
+    /* A goal a project or portfolio is connected to: its name, then its status and progress. */
+    .connected-goal {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .connected-goal-name,
+    .connected-goal-facts,
+    .portfolio-goals-cell > span {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.6rem;
+        min-inline-size: 0;
+    }
+
+    .portfolio-goals-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 11rem;
+        max-inline-size: 18rem;
+        white-space: normal;
+    }
+
     .portfolio-value-refusal {
         inline-size: 14rem;
         white-space: normal;
@@ -7078,7 +7104,7 @@
         min-inline-size: 0;
     }
 
-    .decision-filters {
+    .filter-fold {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -7086,24 +7112,28 @@
         margin-inline-start: auto;
     }
 
-    .decision-filters .input {
+    .filter-fold .input {
         inline-size: 13rem;
     }
 
-    .decision-filters .select {
+    .filter-fold .select {
         inline-size: auto;
     }
 
     @media (width < 40rem) {
-        .decision-filters {
+        .view-toolbar:has(> .filter-fold) {
+            flex-wrap: wrap;
+        }
+
+        .filter-fold {
             flex-basis: 100%;
         }
 
-        .decision-filters:not(.is-open) {
+        .filter-fold:not(.is-open) {
             display: none;
         }
 
-        .decision-filters :is(.input, .select) {
+        .filter-fold :is(.input, .select) {
             inline-size: 100%;
         }
     }
@@ -8557,7 +8587,7 @@
         border-inline-start: 0;
     }
 
-    :is(.item-table, .portfolio-table) .badge.status-badge {
+    :is(.item-table, .portfolio-table, .connected-goal) .badge.status-badge {
         font-weight: 400;
     }
 
@@ -8629,7 +8659,8 @@
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
-    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 13.5rem 11rem var(--team,) 9rem 11rem; --item-indent: 0rem; }
+    .goal-list.has-team { --team: 9rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
     .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
@@ -8659,6 +8690,54 @@
 
         :is(.project-table, .found-task-table) .is-wide {
             display: none;
+        }
+    }
+
+    /* A goal's place under those folded open above it, and room for the button that folds it, so names line up. */
+    .goal-fold {
+        display: grid;
+        align-items: center;
+        justify-content: end;
+        inline-size: calc(1.5rem + min(var(--depth), 8) * 1.5rem);
+        margin-inline-end: -0.35rem;
+    }
+
+    .goal-status {
+        flex-wrap: wrap;
+        gap: 0 0.5rem;
+        padding-block: 0.25rem;
+    }
+
+    .is-table-only {
+        display: contents;
+    }
+
+    .is-card-only {
+        display: none;
+    }
+
+    /* A long name is cut at its own end, whichever way it reads. */
+    .goal-list .row-link > bdi {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @container item-table (width < 78rem) {
+        .goal-list.has-team > .item-table-head,
+        .goal-list.has-team .list-row {
+            --item-columns: minmax(0, 1fr) 13.5rem 11rem 9rem 11rem;
+        }
+
+        .goal-list .goal-team {
+            display: none;
+        }
+    }
+
+    @container item-table (width < 62rem) {
+        .goal-list.goal-list > .item-table-head,
+        .goal-list.goal-list .list-row {
+            --item-columns: minmax(0, 1fr) 8rem 9rem 7rem 9.5rem;
         }
     }
 
@@ -8724,6 +8803,35 @@
             position: absolute;
             inset-block: 0;
             inset-inline-end: 0;
+        }
+
+        /* A goal is a card, whose page lists the goals under it. */
+        .goal-cards .list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .item-table.item-table.goal-cards .list-row {
+            padding-block: 0.6rem;
+            padding-inline: 0.75rem max(var(--item-end, 0rem), 0.75rem);
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+            background: var(--color-base-100);
+        }
+
+        .item-table.goal-cards .is-card-only,
+        .goal-cards .goal-team {
+            display: flex;
+        }
+
+        .goal-cards .goal-subgoals {
+            order: 1;
+        }
+
+        .item-table.item-table.goal-cards .is-nested,
+        .goal-cards :is(.goal-fold, .is-table-only) {
+            display: none;
         }
 
         .goal-weight-refusal {

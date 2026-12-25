@@ -1,11 +1,13 @@
 using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
+using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -84,6 +86,53 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         AngleSharp.Dom.IElement waiting = Cell(page, PortfolioColumn.WaitingInIntake).QuerySelector("a")!;
         Assert.Equal(("4", count), (waiting.TextContent, waiting.GetAttribute("aria-label")));
         Assert.Contains(FilterField.Intake.ToString(), waiting.GetAttribute("href"), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Goals", "On track", "No status")]
+    [InlineData("ar", "الأهداف", "على المسار", "بلا حالة")]
+    public void The_Goals_column_links_the_goals_of_a_project_and_of_a_nested_portfolio_under_More_fields(string code, string name, string status, string none)
+    {
+        UseLanguage(code);
+        PortfolioDetail roadmap = DefaultServerAnswers.ROADMAP_DETAIL;
+        GoalSummary growth = DefaultServerAnswers.GOALS[0] with { Status = GoalStatus.OnTrack };
+        Answer(roadmap with
+        {
+            Columns = [PortfolioColumn.OwningTeam, PortfolioColumn.Goals],
+            Projects = [.. roadmap.Projects.Select(row => row.ProjectId == DefaultServerAnswers.LAUNCH ? row with { Goals = [growth] } : row)],
+            Portfolios = [new NestedPortfolioRow(NESTED_ITEM, NESTED, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(1, 0, 0, null), []) { Goals = [DefaultServerAnswers.GOALS[1]] }],
+        });
+
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Equal(name, page.Find("#portfolio-table thead th[data-column=Goals]").TextContent);
+        AngleSharp.Dom.IElement cell = Cell(page, PortfolioColumn.Goals);
+        Assert.Contains("is-more", cell.ParentElement!.ClassList);
+        Assert.Equal(GoalLink.PathOf(DefaultServerAnswers.GROWTH), cell.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal(status, cell.QuerySelector(".status-badge")!.TextContent);
+        Assert.Equal(["Art", "Faster renders"], page.FindAll($"#portfolio-portfolio-{NESTED} td[data-column] bdi").Select(text => text.TextContent));
+        Assert.Equal(none, page.Find($"#portfolio-portfolio-{NESTED} .goal-no-status").TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "3 goals: 1 On track, 1 At risk, 1 No status")]
+    [InlineData("ar", "3 أهداف: 1 على المسار، 1 معرّض للخطر، 1 بلا حالة")]
+    public void One_folded_line_above_the_list_counts_the_portfolios_goals_and_opens_to_each(string code, string words)
+    {
+        UseLanguage(code);
+        GoalSummary goal = DefaultServerAnswers.GOALS[1];
+        Assert.Empty(Show().FindAll("#portfolio-goals"));
+        Answer(DefaultServerAnswers.ROADMAP_DETAIL with
+        {
+            Goals = [new GoalRow(goal, null), new GoalRow(goal with { Id = 91, Status = GoalStatus.AtRisk }, null), new GoalRow(goal with { Id = 92, Status = GoalStatus.OnTrack }, null)],
+        });
+
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        Assert.Equal(words, page.Find("details#portfolio-goals:not([open]) > summary").TextContent);
+        Assert.Equal([goal.Id, 91, 92], page.FindAll("#portfolio-goal-list a").Select(link => long.Parse(link.GetAttribute("href")![(GoalLink.ROOT.Length + 1)..], CultureInfo.InvariantCulture)));
         AssertFitsAPhone(page);
     }
 

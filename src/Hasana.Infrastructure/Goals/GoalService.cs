@@ -6,7 +6,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
@@ -27,27 +26,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IVisibility visibility, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
-    public async Task<IReadOnlyList<GoalSummary>> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken)
+    public async Task<GoalList> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(query);
-        long callerId = session.RequirePersonId();
+        _ = session.RequirePersonId();
         if (query.Scope == GoalScope.Team)
             await db.RequireTeamAsync(query.TeamId, cancellationToken);
 
-        IQueryable<Goal> goals = query.Scope switch
-        {
-            GoalScope.Team => db.Goals.Where(goal => goal.TeamId == query.TeamId),
-            GoalScope.Mine => db.Goals.Where(goal => goal.OwnerId == callerId),
-            _ => db.Goals.Where(goal => goal.TeamId == null),
-        };
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        DateOnly today = (await ReadCalendarAsync(cancellationToken)).Today;
-        return await goals.AsNoTracking().Where(scope.Goals).OrderBy(goal => goal.Period.EndsOn).ThenBy(goal => goal.Name).ThenBy(goal => goal.Id)
-            .Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
+        return await lists.ReadAsync(query, (await ReadCalendarAsync(cancellationToken)).Today, cancellationToken);
     }
 
     public async Task<GoalChoices> GetChoicesAsync(CancellationToken cancellationToken) =>

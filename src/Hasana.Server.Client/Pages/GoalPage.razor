@@ -101,14 +101,7 @@ else
                                      Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="progress.Measure.Kind is GoalMeasureKind.SubgoalAverage"
                                      CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
-                            @if (row.Goal.Status is { } rowStatus)
-                            {
-                                <StatusUpdateValueBadge Value="rowStatus"/>
-                            }
-                            @if (row.Goal.IsOverdue)
-                            {
-                                <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
-                            }
+                            <span class="is-table-only"><GoalStatusBadges Goal="row.Goal"/></span>
                             <VisibilityBadge Visibility="row.Goal.Visibility" Class="badge-sm"/>
                         </Badges>
                         <Fact Context="row">@Localizer.PeriodName(row.Goal.Period, goal.Calendar.Today)</Fact>
@@ -119,6 +112,11 @@ else
                             }
                             <GoalCountingNote Measure="progress.Measure" Counting="row.Counting"/>
                         </Progress>
+                        <CardCells Context="row">
+                            <span class="item-cell goal-status is-card-only"><GoalStatusBadges Goal="row.Goal" IsNoneTold="true"/></span>
+                            <GoalOwnerCell Owner="row.Goal.Owner" Class="is-card-only"/>
+                            <SubgoalCountCell Count="row.SubgoalCount"/>
+                        </CardCells>
                     </GoalItemSection>
                 }
                 @if (hasProjects && (goal.CanEdit || projects.Count > 0))
@@ -292,7 +290,7 @@ else
     private async Task DeleteAsync()
     {
         _isMenuOpen = false;
-        string list = _goal is { TeamId: { } teamId } ? GoalLink.TeamPathOf(teamId) : GoalLink.ROOT;
+        string list = _goal is { TeamId: { } teamId } ? GoalLink.TeamPathOf(teamId) : GoalLink.ORGANISATION;
         await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(list);
