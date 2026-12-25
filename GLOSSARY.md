@@ -854,7 +854,7 @@ Who an Imported status update shows as its author when Asana names nobody or som
 _Avoid_: Unknown user, deleted user
 
 **Imported from Asana**:
-The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their Asana author, else show a Former Asana user, and their time, and likes on tasks, comments and Status updates arrive as Likes, telling nobody.
+The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their time and their Asana author, or show a Former Asana user, and likes on tasks, comments and Status updates arrive as Likes, telling nobody.
 _Avoid_: Import history
 
 **Project row**:
