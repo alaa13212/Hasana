@@ -63,9 +63,7 @@ internal sealed class PasswordLinkCompletion(
                 throw new RefusedException(Refusal.PersonDeactivated);
         }
         else
-        {
             held = await access.FindHereAsync(person.Id, cancellationToken);
-        }
 
         if (link.NeededAdminId is { } adminId)
         {
