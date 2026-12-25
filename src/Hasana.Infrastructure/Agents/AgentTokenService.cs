@@ -147,7 +147,7 @@ internal sealed class AgentTokenService(
         if (code.ExpiresAt <= now || await clients.IsBlockedAsync(code.AgentClient, cancellationToken))
             return null;
 
-        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, Decrypted(code.EncryptedProviderToken), code.GroupsReadAt), cancellationToken);
+        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, code.SessionVersion, Decrypted(code.EncryptedProviderToken), code.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
             return null;
 
@@ -163,6 +163,7 @@ internal sealed class AgentTokenService(
             LastUsedAt = now,
             RefreshFamilyHash = TokenHashes.Of(family),
             SignInMethod = code.SignInMethod,
+            SessionVersion = code.SessionVersion,
         };
         IssuedTokens issued = IssueTokens(new TokenIssue(connection, recheck.SignIn, family));
         db.AgentConnections.Add(connection);
@@ -195,7 +196,7 @@ internal sealed class AgentTokenService(
 
         SessionRecheck recheck = await clients.IsBlockedAsync(connection.AgentClient, cancellationToken)
             ? SessionRecheck.ENDED
-            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, Decrypted(connection.EncryptedProviderToken), connection.GroupsReadAt), cancellationToken);
+            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, Decrypted(connection.EncryptedProviderToken), connection.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
         {
             connection.End(now);

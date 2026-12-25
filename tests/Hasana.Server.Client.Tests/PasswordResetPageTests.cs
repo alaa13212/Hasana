@@ -58,6 +58,16 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("form"));
     }
 
+    [Theory]
+    [InlineData("en", "When you save it, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]
+    [InlineData("ar", "عند حفظها يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.")]
+    public void The_page_of_the_link_says_what_a_new_password_ends(string code, string effects)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(effects, OpenLink().Find("#reset-effects").TextContent);
+    }
+
     [Fact]
     public void A_new_password_from_the_link_is_sent_and_goes_home()
     {

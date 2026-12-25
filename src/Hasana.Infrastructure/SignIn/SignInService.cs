@@ -65,7 +65,7 @@ internal sealed class SignInService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
+        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();

@@ -62,7 +62,7 @@ internal sealed class SetupService(
         }
 
         if (!form.ShouldAdminUseProvider)
-            await session.StartAsync(SignedInPerson.From(admin), new SessionSignIn(SignInMethod.Password));
+            await session.StartAsync(SignedInPerson.From(admin), new SessionSignIn(SignInMethod.Password, admin.SessionVersion));
 
         return new SetupOutcome(provider is { HasRefreshTokens: false });
     }

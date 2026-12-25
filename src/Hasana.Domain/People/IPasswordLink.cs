@@ -9,5 +9,8 @@ public interface IPasswordLink
     /// <summary>The person who must be an active workspace admin for the link to work; null when it depends on nobody.</summary>
     long? NeededAdminId { get; }
 
+    /// <summary>Whether using the link ends the person's sessions and push in other browsers and their agent connections.</summary>
+    bool ShouldEndOtherAccess { get; }
+
     bool IsExpiredAt(DateTimeOffset now);
 }

@@ -28,7 +28,7 @@ internal sealed class SessionRechecks(
 
     public async Task<SessionRecheck> RecheckAsync(SessionToRecheck session, CancellationToken cancellationToken)
     {
-        if (await FindActiveAsync(session.PersonId, cancellationToken) is not { } person)
+        if (await FindCurrentAsync(session, cancellationToken) is not { } person)
             return SessionRecheck.ENDED;
 
         SessionSignIn signIn = session.SignIn;
@@ -47,15 +47,16 @@ internal sealed class SessionRechecks(
                 return SessionRecheck.ENDED;
             }
 
-            if (await FindActiveAsync(session.PersonId, cancellationToken) is null)
+            if (await FindCurrentAsync(session, cancellationToken) is null)
                 return SessionRecheck.ENDED;
         }
 
         return await CheckGroupsAsync(signIn, cancellationToken);
     }
 
-    private Task<Person?> FindActiveAsync(long personId, CancellationToken cancellationToken) =>
-        db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken);
+    /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or had their password reset since its sign-in.</summary>
+    private Task<Person?> FindCurrentAsync(SessionToRecheck session, CancellationToken cancellationToken) => db.People.AsNoTracking().SingleOrDefaultAsync(
+        candidate => candidate.Id == session.PersonId && candidate.DeactivatedAt == null && candidate.SessionVersion == session.SignIn.Version, cancellationToken);
 
     /// <summary>
     ///     Ends a session from the provider whose groups are no longer current while they are the Team source; any other goes on, and

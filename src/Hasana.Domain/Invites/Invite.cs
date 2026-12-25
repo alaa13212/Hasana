@@ -33,5 +33,7 @@ public sealed class Invite : IPasswordLink
 
     long? IPasswordLink.NeededAdminId => InvitedById;
 
+    bool IPasswordLink.ShouldEndOtherAccess => false;
+
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }
