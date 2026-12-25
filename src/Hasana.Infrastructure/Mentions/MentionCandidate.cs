@@ -2,7 +2,7 @@ using Hasana.Domain.Comments;
 
 namespace Hasana.Infrastructure.Mentions;
 
-/// <summary>An item a person may mention.</summary>
+/// <summary>An item a person may mention, or open by its name.</summary>
 internal sealed record MentionCandidate : NamedCandidate
 {
     public required MentionKind Kind { get; init; }
