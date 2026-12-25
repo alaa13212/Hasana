@@ -31,14 +31,16 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
             .Select(task => new RuleGoneName { Thing = RuleThing.Task, ThingId = task.Id, ProjectId = task.ProjectId, Name = task.Name }).ToListAsync(cancellationToken));
     }
 
-    public async Task TraceFieldsAsync(IQueryable<CustomField> fields, CancellationToken cancellationToken)
-    {
-        foreach (CustomField field in await fields.AsNoTracking().ToListAsync(cancellationToken))
-        {
-            (long id, CustomFieldKind kind, string name) = (field.Id, field.Kind, field.Name.ToLowerInvariant());
-            await db.Database.ExecuteSqlAsync($"UPDATE rule_field_namings SET field_ids = array_append(field_ids, {id}) WHERE kind = {(int)kind} AND name = {name} AND {id} <> ALL (field_ids)", cancellationToken);
-        }
-    }
+    public Task TraceFieldsAsync(long[] fieldIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM custom_fields WHERE id = ANY({fieldIds}) ORDER BY id FOR NO KEY UPDATE;
+             SELECT 1 FROM rule_field_namings WHERE (kind, name) IN (SELECT kind, lower(name) FROM custom_fields WHERE id = ANY({fieldIds})) ORDER BY rule_id, name, kind FOR NO KEY UPDATE;
+             UPDATE rule_field_namings AS naming SET field_ids = naming.field_ids || ARRAY(SELECT unnest(called.ids) EXCEPT SELECT unnest(naming.field_ids))
+             FROM (SELECT kind, lower(name) AS name, array_agg(id) AS ids FROM custom_fields WHERE id = ANY({fieldIds}) GROUP BY kind, lower(name)) AS called
+             WHERE naming.kind = called.kind AND naming.name = called.name AND NOT called.ids <@ naming.field_ids
+             """,
+            cancellationToken);
 
     public async Task KeepProjectAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -47,8 +49,8 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
         db.RuleGoneNames.AddRange(await db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId && Namings.Any(naming => naming.Thing == RuleThing.Form && naming.ThingId == form.Id))
             .Select(form => new RuleGoneName { Thing = RuleThing.Form, ThingId = form.Id, ProjectId = projectId, Name = form.Name }).ToListAsync(cancellationToken));
         IQueryable<CustomField> fields = db.CustomFields.Where(field => field.ProjectId == projectId);
-        await TraceFieldsAsync(fields, cancellationToken);
-        db.RuleGoneNames.AddRange(await fields.Where(field => db.RuleFieldNamings.Any(naming => naming.FieldIds.Contains(field.Id)))
+        await TraceFieldsAsync(await fields.Select(field => field.Id).ToArrayAsync(cancellationToken), cancellationToken);
+        db.RuleGoneNames.AddRange(await fields.Where(field => db.RuleFieldNamings.Any(naming => naming.FieldIds.Contains(field.Id)) || Namings.Any(naming => naming.Thing == RuleThing.Field && naming.ThingId == field.Id))
             .Select(field => new RuleGoneName { Thing = RuleThing.Field, ThingId = field.Id, ProjectId = projectId, Name = field.Name }).ToListAsync(cancellationToken));
         bool isNamed = await Namings.AnyAsync(naming => naming.Thing == RuleThing.Project && naming.ThingId == projectId, cancellationToken);
         if (!isNamed && db.RuleGoneNames.Local.All(name => name.ProjectId != projectId) && !await db.RuleGoneNames.AnyAsync(name => name.ProjectId == projectId, cancellationToken))

@@ -2,12 +2,17 @@ using System.Text.Json;
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Rules;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -79,10 +84,113 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         await Rules.MakeAsync(Cast.Dina, again);
         Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
 
-        await Rules.Of(Cast.Dina).DuplicateRuleAsync(new DuplicateRuleForm { RuleId = made, Name = "Copy" }, Ct);
+        await CopyAsync(made);
         await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
         Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
+    }
+
+    [Fact]
+    public async Task A_field_renamed_twice_and_back_is_read_by_the_name_the_rule_asks_for()
+    {
+        (_, long field) = await MakeSecretAsync("Launch", Cast.Omar);
+        await MakeAskingAsync("Codename");
+
+        await RenameAsync(field, "Alias");
+        await RenameAsync(field, "Cover");
+        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        await RenameAsync(field, "Codename");
+        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((null, null), await NamesAsync(Cast.Dina));
+        await RenameAsync(field, "Alias");
+
+        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal([field], await TracedAsync());
+    }
+
+    [Fact]
+    public async Task Who_loses_access_to_the_project_afterwards_no_longer_reads_the_old_name()
+    {
+        (long project, long field) = await MakeSecretAsync("Launch", Cast.Omar);
+        await MakeAskingAsync("Codename");
+        await RenameAsync(field, "Alias");
+        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+
+        await Cast.Lina.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = project, PersonId = Cast.Omar.Id }, Ct);
+
+        Assert.Equal((null, null), await NamesAsync(Cast.Omar));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_rename_waits_for_a_rule_being_saved_or_copied(bool isCopied)
+    {
+        await MakeSecretAsync("First");
+        long made = isCopied ? await MakeAskingAsync("Codename") : 0;
+        (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
+
+        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {Cast.Dina.Id} FOR UPDATE",
+            (() => isCopied ? CopyAsync(made) : MakeAskingAsync("Codename"), () => RenameAsync(later, "Alias")));
+
+        Assert.Equal((null, null), refused);
+        if (isCopied)
+            await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
+
+        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((null, null), await NamesAsync(Cast.Dina));
+    }
+
+    [Fact]
+    public async Task A_copy_waits_for_a_rename_being_made()
+    {
+        await MakeSecretAsync("First");
+        long made = await MakeAskingAsync("Codename");
+        (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
+
+        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE", (() => RenameAsync(later, "Alias"), () => CopyAsync(made)));
+
+        Assert.Equal((null, null), refused);
+        await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
+        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+    }
+
+    [Fact]
+    public async Task A_rule_saved_while_the_only_field_called_so_is_renamed_is_refused()
+    {
+        (_, long field) = await MakeSecretAsync("Launch");
+        long made = await MakeAskingAsync("Codename");
+
+        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE",
+            (() => RenameAsync(field, "Alias"), () => MakeAskingAsync("Codename")));
+
+        Assert.Equal((null, Refusal.InvalidFilter), refused);
+    }
+
+    [Fact]
+    public async Task Two_fields_traced_at_once_are_both_kept_with_the_rule_and_only_once()
+    {
+        (_, long first) = await MakeSecretAsync("First");
+        await MakeAskingAsync("Codename");
+        (_, long second) = await MakeSecretAsync("Second");
+        (_, long third) = await MakeSecretAsync("Third");
+
+        await using (AsyncServiceScope scope = Cast.Workspace.Server.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IRuleGoneNames>().TraceFieldsAsync([first, second, third], Ct);
+
+        Assert.Equal([first, second, third], (await TracedAsync()).Order());
+    }
+
+    [Fact]
+    public async Task A_purged_field_that_a_trigger_and_an_action_name_keeps_its_name_for_who_could_read_the_project()
+    {
+        (long project, long field) = await MakeSecretAsync("Launch", Cast.Omar);
+        await Rules.MakeAsync(Cast.Lina, Rules.InIntake(("Waits", new RuleTriggerForm { Kind = RuleTriggerKind.FieldChanged, FieldId = field }), RuleCast.AnswerField(field, "Nadir")));
+
+        await LoseAsync(Loss.ProjectPurged, (project, field));
+
+        Assert.Equal(["Codename", "Codename"], await FaultNamesAsync(Cast.Omar));
+        Assert.Equal([null, null], await FaultNamesAsync(Cast.Dina));
     }
 
     [Fact]
@@ -111,6 +219,20 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         RuleView rule = Assert.Single((await Rules.Of(reader).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules);
         return (Assert.Single(rule.Conditions!.Conditions).CustomName, rule.Faults.SingleOrDefault()?.Name);
     }
+
+    /// <summary>What the faults of the only Rule call what it misses, as <paramref name="reader" /> reads them.</summary>
+    private async Task<IEnumerable<string?>> FaultNamesAsync(TestWorkspace.Member reader) =>
+        Assert.Single((await Rules.Of(reader).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules).Faults.Select(fault => fault.Name);
+
+    /// <summary>The ids of the Custom fields kept with the only name a Rule asks for.</summary>
+    private async Task<IReadOnlyList<long>> TracedAsync()
+    {
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        return await db.RuleFieldNamings.Select(naming => naming.FieldIds).SingleAsync(Ct);
+    }
+
+    /// <summary>Has Dina copy the Rule with <paramref name="ruleId" />.</summary>
+    private Task CopyAsync(long ruleId) => Rules.Of(Cast.Dina).DuplicateRuleAsync(new DuplicateRuleForm { RuleId = ruleId, Name = "Copy" }, Ct);
 
     /// <summary>Has Lina make a Private project of Studio with the Custom field Codename and <paramref name="members" />.</summary>
     private async Task<(long ProjectId, long FieldId)> MakeSecretAsync(string name, params TestWorkspace.Member[] members)

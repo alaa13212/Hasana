@@ -1,5 +1,4 @@
 using Hasana.Domain.Projects;
-using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Rules;
 
@@ -12,8 +11,8 @@ internal interface IRuleGoneNames
     /// <summary>Keeps the names of those of the tasks with <paramref name="taskIds" /> that a Rule names.</summary>
     Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken);
 
-    /// <summary>Keeps at once, with the Rules of Intakes that ask by name for one of <paramref name="fields" />, called as they are stored, that the field was called so.</summary>
-    Task TraceFieldsAsync(IQueryable<CustomField> fields, CancellationToken cancellationToken);
+    /// <summary>Keeps at once, with the Rules of Intakes that ask by name for one of the Custom fields with <paramref name="fieldIds" />, called as they are stored, that the field was called so, and holds the fields until the open transaction ends.</summary>
+    Task TraceFieldsAsync(long[] fieldIds, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Keeps the names of the project with <paramref name="projectId" /> and of its Forms and Custom fields, those that a Rule names, and who could read it, if any name of the project or of what was in it is kept. Its own Rules

@@ -35,7 +35,7 @@ internal interface IRuleConditions
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.IncompleteRule" /> conditions with something left to choose, and with <see cref="Refusal.InvalidFilter" /> those that ask for the reader, or
-    ///     name a Template role, or something that is gone or the caller may not read.
+    ///     name a Template role, or something that is gone or the caller may not read. Holds the Custom fields that those of an Intake ask for by name until the open transaction ends.
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 

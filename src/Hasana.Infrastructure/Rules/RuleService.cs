@@ -129,8 +129,11 @@ internal sealed class RuleService(
             if (rules.Count >= Rule.MAX_PER_HOLDER)
                 throw new RefusedException(Refusal.TooManyRules);
 
+            await db.HoldFieldsNamedAsync(rule.FieldNamings.Select(naming => naming.Field), cancellationToken);
+            Dictionary<NamedField, long[]> called = await db.RuleFieldNamings.AsNoTracking().Where(naming => naming.RuleId == rule.Id).ToDictionaryAsync(naming => naming.Field, naming => naming.FieldIds, cancellationToken);
             DateTimeOffset now = clock.GetUtcNow();
             copy = rule.Copy(form.Name.Trim(), now);
+            copy.KeepFieldsNamed(called);
             copy.MarkSaved(session.RequirePersonId(), now);
             rules.Insert(rules.IndexOf(rule) + 1, copy);
             PositionedList.Number(rules);
@@ -223,12 +226,12 @@ internal sealed class RuleService(
     private async Task KeepNamedAsync(Rule rule, CancellationToken cancellationToken)
     {
         rule.KeepNamed(RuleUses.ThingsOf(rule, cancellationToken));
-        IReadOnlyCollection<(string Name, CustomFieldKind Kind)> fields = RuleUses.FieldNamesOf(rule);
+        IReadOnlyCollection<NamedField> fields = RuleUses.FieldNamesOf(rule);
         string[] names = fields.Select(field => field.Name).ToArray();
         var called = names.Length == 0
             ? []
-            : await db.OfferedFields().Where(field => names.Contains(field.Name.ToLower())).Select(field => new { field.Id, Name = field.Name.ToLower(), field.Kind }).ToListAsync(cancellationToken);
-        ILookup<(string, CustomFieldKind), long> ids = called.ToLookup(field => (field.Name, field.Kind), field => field.Id);
+            : await db.OfferedFields().Where(field => names.Contains(field.Name.ToLower())).Select(field => new { field.Id, field.Name, field.Kind }).ToListAsync(cancellationToken);
+        ILookup<NamedField, long> ids = called.ToLookup(field => new NamedField(field.Name, field.Kind), field => field.Id);
         rule.KeepFieldsNamed(fields.ToDictionary(field => field, field => ids[field].ToArray()));
     }
 

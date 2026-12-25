@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Names;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,9 @@ public sealed class RuleFieldNaming
 
     /// <summary>The ids of the Custom fields on the list of a project that had the name and kind when the Rule was saved, and of each that lost the name since, purged ones too.</summary>
     public long[] FieldIds { get; set; } = [];
+
+    /// <summary>What the conditions ask for.</summary>
+    [NotMapped] public NamedField Field => new(Name, Kind);
 
     public Rule Rule { get; set; } = null!;
 }

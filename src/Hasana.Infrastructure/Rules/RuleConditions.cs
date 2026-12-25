@@ -65,10 +65,10 @@ internal sealed class RuleConditions(
         if (named.Count == 0)
             return;
 
-        IReadOnlySet<(long, string, CustomFieldKind)> known = await db.ReadKnownFieldNamesAsync(await visibility.GetScopeAsync(cancellationToken), named.Select(asked => asked.RuleId).Distinct().ToArray(), cancellationToken);
+        ILookup<long, NamedField> known = await db.ReadKnownFieldNamesAsync(await visibility.GetScopeAsync(cancellationToken), named.Select(asked => asked.RuleId).Distinct().ToArray(), cancellationToken);
         foreach ((long ruleId, FilterCondition condition) in named)
         {
-            if (!known.Contains((ruleId, condition.CustomName!.ToLowerInvariant(), condition.CustomKind ?? default)))
+            if (!known[ruleId].Contains(new NamedField(condition.CustomName!, condition.CustomKind ?? default)))
                 condition.Hide();
         }
     }
@@ -92,6 +92,9 @@ internal sealed class RuleConditions(
     {
         if (wanted.Conditions is not { } conditions)
             return;
+
+        if (wanted.Holder.IsIntake)
+            await db.HoldFieldsNamedAsync(RuleUses.FieldNamesOf(conditions), cancellationToken);
 
         await FollowAsync(conditions, wanted.Holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
