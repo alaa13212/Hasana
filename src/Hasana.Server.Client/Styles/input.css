@@ -7155,6 +7155,7 @@
 
     .selection-bar-line {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem;
     }
@@ -7177,6 +7178,20 @@
         white-space: nowrap;
     }
 
+    /* The assignee and the date are picked from buttons that look like the others. */
+    .selection-bar-line > :is(.property-picker, .date-picker) .cell-button {
+        inline-size: auto;
+        min-block-size: 2.15rem;
+        min-inline-size: 2.15rem;
+        margin: 0;
+        padding-inline: 0.75rem;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
     /* A dimmed action can still be pressed, to say what stops it. */
     .btn[aria-disabled="true"] {
         opacity: 0.55;
@@ -7184,8 +7199,8 @@
         pointer-events: auto;
     }
 
-    @container (width < 42rem) {
-        .selection-bar .selection-bar-line > .btn > .btn-words:not(.btn-main-words) {
+    @container (width < 62rem) {
+        .selection-bar .selection-bar-line :is(.btn, .cell-button) > .btn-words:not(.btn-main-words) {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7199,18 +7214,41 @@
     }
 
     @container (width < 28rem) {
-        .selection-bar .selection-bar-line > .btn > .btn-main-words {
+        .selection-bar .selection-bar-line .btn > .btn-main-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
             overflow: hidden;
             clip-path: inset(50%);
         }
+
+        /* A picker opens over the middle of the bar, which is hardly wider. */
+        .selection-bar {
+            position: relative;
+        }
+
+        .selection-bar-line :is(.property-picker, .date-picker > .dropdown) {
+            position: static;
+        }
+
+        .selection-bar-line .dropdown-content:is(.date-menu, .picker-menu) {
+            inset-inline: 0;
+            margin-inline: auto;
+        }
     }
 
-    /* Messages stand above the bar. */
+    /* Messages stand above the bar, which takes two lines on a narrow screen. */
     body:has(.selection-bar) :is(#undo-message, .shortcut-message) {
         inset-block-end: 7rem;
+
+        @media (width < 40rem) {
+            inset-block-end: 9.5rem;
+        }
+    }
+
+    /* The rest of the Selection fades while one of it is dragged. */
+    :is(.task-table, .board):has(.sortable-ghost[data-selected]) [data-selected]:not(.sortable-ghost) {
+        opacity: 0.45;
     }
 
     .selection-note {

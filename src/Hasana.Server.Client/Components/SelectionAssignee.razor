@@ -1,0 +1,90 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.Selections
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Selecting
+@inject ITaskService TaskService
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="SelectionHands" Id="selection-assign" Label="@Localizer["Assignee"]" Items="Choices" ItemText="TextOf" GroupText="GroupOf" SearchLabel="@Localizer["FindAssignee"]" Value="NONE_YET"
+                ValueChanged="PickAsync" IsReader="choice => choice.PersonId == Me?.Id" IsReading="_isReading" EmptyText="@(_isReading ? null : Localizer["NobodyToAssign"].Value)" OnOpening="ReadAsync">
+    <Face>
+        <Icon Name="IconName.Person" Class="size-4"/>
+        <span class="btn-words">@Localizer["Assignee"]</span>
+    </Face>
+    <Leading Context="choice">
+        @if (choice.PersonId is { } personId)
+        {
+            <PersonAvatar PersonId="personId" Name="@TextOf(choice)" IsSmall="true"/>
+        }
+        else
+        {
+            <Icon Name="@(choice.TeamId is null ? IconName.Person : IconName.Teams)" Class="size-4"/>
+        }
+    </Leading>
+</PropertyPicker>
+
+@code {
+    /// <summary>What the picker holds before anything is picked, which is no choice in it.</summary>
+    private static readonly SelectionHands NONE_YET = new(0, 0);
+
+    private IReadOnlyList<TeamChoice> _teams = [];
+    private bool _isReading;
+
+    /// <summary>The ids of the selected tasks.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<long> TaskIds { get; set; } = [];
+
+    /// <summary>Runs with the hands the person picks for every task.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<SelectionHands> OnPick { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>Nobody, then the signed-in person, then the people of each team, then each team alone.</summary>
+    private IReadOnlyList<SelectionHands> Choices
+    {
+        get
+        {
+            if (_teams.Count == 0)
+                return [];
+
+            IEnumerable<SelectionHands> mine = _teams.SelectMany(team => team.People).Any(person => person.Id == Me?.Id) ? [new SelectionHands(Me!.Id, null)] : [];
+            IEnumerable<SelectionHands> people = _teams.SelectMany(team => team.People.Where(person => person.Id != Me?.Id).Select(person => new SelectionHands(person.Id, team.Id)));
+            return [new SelectionHands(null, null), .. mine, .. people, .. _teams.Select(team => new SelectionHands(null, team.Id))];
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        _isReading = _teams.Count == 0;
+        try
+        {
+            _teams = await TaskService.GetDestinationsAsync(TaskIds[0], CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            _teams = [];
+        }
+        finally
+        {
+            _isReading = false;
+        }
+    }
+
+    private string TextOf(SelectionHands choice)
+    {
+        if (choice.PersonId is { } personId)
+            return _teams.SelectMany(team => team.People).FirstOrDefault(person => person.Id == personId)?.Name ?? string.Empty;
+
+        return choice.TeamId is null ? Localizer["Unassigned"] : TeamNameOf(choice) ?? string.Empty;
+    }
+
+    /// <summary>The words a choice stands under; null for nobody and the signed-in person.</summary>
+    private string? GroupOf(SelectionHands choice) => choice.TeamId is null ? null : choice.PersonId is null ? Localizer["Teams"] : TeamNameOf(choice);
+
+    private string? TeamNameOf(SelectionHands choice) => _teams.FirstOrDefault(team => team.Id == choice.TeamId)?.Name;
+
+    private Task PickAsync(SelectionHands choice) => OnPick.InvokeAsync(choice);
+}

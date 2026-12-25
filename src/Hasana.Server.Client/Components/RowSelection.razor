@@ -6,7 +6,7 @@
 @inject ISelection Selection
 @inject NavigationManager Navigation
 
-<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" OnClear="ClearAsync" OnChanged="OnChanged"/>
+<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" OnClear="ClearAsync" OnChanged="OnChanged"/>
 
 @code {
     private SelectionBar _bar = null!;
@@ -26,6 +26,10 @@
     [Parameter, EditorRequired]
     public Func<string?, Task> HighlightAsync { get; set; } = null!;
 
+    /// <summary>The page as a Selection on it moves between its sections; null where it has none.</summary>
+    [Parameter]
+    public SelectionPlace? Place { get; set; }
+
     /// <summary>Runs after the selected tasks were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
@@ -42,6 +46,9 @@
 
     /// <summary>Copies the names and links of the selected tasks.</summary>
     public Task CopyAsync() => _bar.CopyAsync();
+
+    /// <summary>Runs <paramref name="change" />, which changes the selected tasks, and names those in its way.</summary>
+    public Task ChangeAsync(Func<Task> change) => _bar.ChangeAsync(change);
 
     public Task ToggleAsync(string elementId)
     {

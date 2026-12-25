@@ -14,17 +14,51 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
 {
     public async Task<DateChangeResult> MoveAsync(DueDateMove move, CancellationToken cancellationToken)
     {
+        MovedTogether moved = await MoveTogetherAsync(new DueDateMoveGroup([move], move.Ticket) { Downstream = move.Downstream }, cancellationToken);
+        DateChangeResult change = moved.Changes[0];
+        return change.Due.IsMoved || change.Start.IsMoved
+            ? change with { UndoToken = move.Ticket?.Token, UndoExpiresAt = move.Ticket?.ExpiresAt, Shifted = moved.Shifts.Shifted, Kept = moved.Shifts.Kept }
+            : change;
+    }
+
+    public async Task<MovedTogether> MoveTogetherAsync(DueDateMoveGroup group, CancellationToken cancellationToken)
+    {
+        List<DateChangeResult> results = [];
+        List<MadeDateChange> made = [];
+        Dictionary<long, SpanMove> spans = [];
+        foreach (DueDateMove move in group.Moves)
+        {
+            TaskSpan? before = TaskSpan.Of(move.Task);
+            (DateChangeResult result, MadeDateChange? change) = await MakeAsync(move, group.Ticket, cancellationToken);
+            results.Add(result);
+            if (change is null)
+                continue;
+
+            made.Add(change);
+            spans[move.Task.Id] = new SpanMove(before, TaskSpan.Of(move.Task));
+        }
+
+        if (made.Count == 0)
+            return new MovedTogether(results, ShiftList.EMPTY);
+
+        await recorder.RecordAsync(made, cancellationToken);
+        ShiftCause cause = new(group.Ticket ?? shifts.IssueTicket(isNoticeHeld: false), group.Downstream) { Moved = spans, Fixed = group.Fixed };
+        return new MovedTogether(results, await shifts.ShiftAsync(cause, cancellationToken));
+    }
+
+    /// <summary>Changes the task of <paramref name="move" /> and writes its activity; answers what moved, and the change to record, null when nothing did.</summary>
+    private async Task<(DateChangeResult Result, MadeDateChange? Made)> MakeAsync(DueDateMove move, DateChangeTicket? ticket, CancellationToken cancellationToken)
+    {
         TaskItem task = move.Task;
-        TaskSpan? spanBefore = TaskSpan.Of(task);
         DateOnly? dueBefore = task.DueDate;
         DateOnly? startBefore = task.StartDate;
         Repeat? repeatBefore = task.Repeat;
         int pushesBefore = task.PushCount;
-        DateChange? change = move.Ticket is { } ticket ? await StartChangeAsync(task, ticket, cancellationToken) : null;
+        DateChange? change = ticket is { } issued ? await StartChangeAsync(task, issued, cancellationToken) : null;
 
         DueDateChange due = ChangeDueDate(move);
-        if (move.Start is { } start)
-            Require(task.SetStartDate(start.Date));
+        if (move.Start is { } start && task.SetStartDate(start.Date).ToRefusal() is { } refusal)
+            throw new RefusedException(refusal);
 
         DateChangeResult result = new()
         {
@@ -34,7 +68,7 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
             IsMilestone = task.IsMilestone,
         };
         if (!result.Due.IsMoved && !result.Start.IsMoved)
-            return result;
+            return (result, null);
 
         List<TaskActivity> entries = RecordActivity(move, result);
         if (result.Due.IsMoved)
@@ -50,10 +84,7 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
             change.DidPassRequested = due.DidPassRequested;
         }
 
-        await recorder.RecordAsync([new MadeDateChange(task, due, change, entries)], cancellationToken);
-
-        ShiftList shifted = await ShiftAsync(move, new SpanMove(spanBefore, TaskSpan.Of(task)), cancellationToken);
-        return result with { UndoToken = change?.Token, UndoExpiresAt = change?.ExpiresAt, Shifted = shifted.Shifted, Kept = shifted.Kept };
+        return (result, new MadeDateChange(task, due, change, entries));
     }
 
     /// <summary>The Date change of <paramref name="task" /> under <paramref name="ticket" />, holding what undoing it puts back beside the dates.</summary>
@@ -93,25 +124,5 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
             entries.Add(activity.Record(task, new ActivityChange(ActivityKind.RepeatStopped)));
 
         return entries;
-    }
-
-    private async Task<ShiftList> ShiftAsync(DueDateMove move, SpanMove span, CancellationToken cancellationToken)
-    {
-        ShiftCause cause = new(move.Ticket ?? shifts.IssueTicket(isNoticeHeld: false), move.Downstream) { Moved = new Dictionary<long, SpanMove> { [move.Task.Id] = span } };
-        return await shifts.ShiftAsync(cause, cancellationToken);
-    }
-
-    private static void Require(StartDateFault fault)
-    {
-        Refusal? refusal = fault switch
-        {
-            StartDateFault.InIntake => Refusal.StartDateNotInIntake,
-            StartDateFault.NoDueDate => Refusal.StartDateNeedsDueDate,
-            StartDateFault.AfterDueDate => Refusal.StartDateAfterDueDate,
-            StartDateFault.Milestone => Refusal.StartDateNotOnMilestone,
-            _ => null,
-        };
-        if (refusal is { } reason)
-            throw new RefusedException(reason);
     }
 }

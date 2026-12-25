@@ -90,6 +90,14 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
             if (cause.Moved.ContainsKey(task.Id) || TaskSpan.Of(task) is not { } span || run.PullOn(task, span) is not { } pull)
                 continue;
 
+            if (cause.Fixed.Contains(task.Id))
+            {
+                if (pull.OverlapDays > 0 && !task.IsClosed)
+                    run.Conflicts.Add(task.Id);
+
+                continue;
+            }
+
             if (KeptReason(task, run) is { } reason)
             {
                 if (pull.OverlapDays > 0)

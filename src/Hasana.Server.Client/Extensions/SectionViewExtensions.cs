@@ -1,5 +1,4 @@
 using Hasana.Application.Sections;
-using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Extensions;
@@ -7,14 +6,20 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>Where drops, arrow keys and new tasks go, among sections as they show.</summary>
 internal static class SectionViewExtensions
 {
-    /// <summary>The task shown that a drop lands before, or else the one it lands after.</summary>
-    public static Neighbour NeighbourOf(this IEnumerable<SectionView> sections, ItemDrop drop)
+    /// <summary>The task shown that a drop lands before, or else the one it lands after; one of <paramref name="movingIds" />, which move with the item, is neither.</summary>
+    public static Neighbour NeighbourOf(this IEnumerable<SectionView> sections, ItemDrop drop, IReadOnlyList<long> movingIds)
     {
-        List<TaskRow> others = sections.Single(section => section.Id == drop.SectionId).Tasks.Where(task => task.Id != drop.ItemId).ToList();
-        bool isPastLast = drop.Position > others.Count;
-        TaskRow? neighbour = isPastLast ? others.LastOrDefault() : others[drop.Position - 1];
-        return new Neighbour(neighbour?.Id, isPastLast && neighbour is not null);
+        List<long> shown = sections.Single(section => section.Id == drop.SectionId).Tasks.Select(task => task.Id).ToList();
+        if (shown.TaskAfter(drop, movingIds) is { } next)
+            return new Neighbour(next, false);
+
+        long? last = shown.Where(id => id != drop.ItemId && !movingIds.Contains(id)).Select(id => (long?)id).LastOrDefault();
+        return new Neighbour(last, last is not null);
     }
+
+    /// <summary>The first of <paramref name="shownIds" /> after the place of a drop that does not move with the item; null when it lands last.</summary>
+    public static long? TaskAfter(this IEnumerable<long> shownIds, ItemDrop drop, IReadOnlyList<long> movingIds) =>
+        shownIds.Where(id => id != drop.ItemId).Skip(drop.Position - 1).Where(id => !movingIds.Contains(id)).Select(id => (long?)id).FirstOrDefault();
 
     /// <summary>The place one up or down from a task's own, into the next section at the end of its own; null at either end of the list.</summary>
     public static ItemDrop? PlaceBeside(this IReadOnlyList<SectionView> sections, long taskId, bool isUp)

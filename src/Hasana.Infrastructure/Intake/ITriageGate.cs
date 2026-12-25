@@ -10,4 +10,7 @@ internal interface ITriageGate
 
     /// <summary>Whether <paramref name="task" /> waits in an Intake the caller may claim it from.</summary>
     Task<bool> MayClaimAsync(TaskItem task, CancellationToken cancellationToken);
+
+    /// <summary>Which of <paramref name="tasks" /> those two say yes for, in the same queries however many there are.</summary>
+    Task<IntakeRights> ReadRightsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
 }

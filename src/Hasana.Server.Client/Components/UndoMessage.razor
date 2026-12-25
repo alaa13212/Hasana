@@ -60,9 +60,6 @@
         UndoOffers.Moved += MoveMessage;
     }
 
-    /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
-    private static bool IsLater(DateChangeResult change) => !change.IsMilestone && change.Due.To > change.Due.From;
-
     private void Show(object? sender, UndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
 
     private void MoveMessage(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
@@ -80,7 +77,7 @@
         if (replaced is { } token)
             await ReportClosedAsync(token);
 
-        if (offer.UndoToken is null || offer.Dates is not { } dates || !IsLater(dates))
+        if (offer is not { UndoToken: not null, IsReasonAsked: true })
             return;
 
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
@@ -101,6 +98,10 @@
                                 <p id="undo-dates-line" class="text-xs">@DateSentence(dates)</p>
                             }
                         }
+                        else if (offer.Words is { } words)
+                        {
+                            <p class="text-sm font-semibold">@words</p>
+                        }
                         else if (offer.Dates is { } dates)
                         {
                             <p class="text-sm font-semibold">@DateSentence(dates)</p>
@@ -108,10 +109,6 @@
                         else if (offer.Status is { } status)
                         {
                             <p class="text-sm font-semibold">@StatusSentence(status)</p>
-                        }
-                        else if (offer.Words is { } words)
-                        {
-                            <p class="text-sm font-semibold">@words</p>
                         }
                         @if (offer.TaskName is { } taskName)
                         {
@@ -129,7 +126,7 @@
                 {
                     <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
                 }
-                else if (offer.UndoToken is not null && offer.Dates is { } later && IsLater(later))
+                else if (offer is { UndoToken: not null, IsReasonAsked: true })
                 {
                     <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
                         <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">

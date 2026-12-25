@@ -107,26 +107,11 @@ internal sealed class TaskHands(
         return placement;
     }
 
-    public async Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        AssignmentChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
-        {
-            bool isInIntake = task.IsInIntake;
-            AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
-            AssignmentTrace? trace = actor.Kind == ActorKind.Person && (sharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
+    public Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken) =>
+        AssignAsync(new AssignmentRequest(form, sharedTicket), cancellationToken);
 
-            DateChangeResult? dateResult = null;
-            if (placement.AssigneeId is not null)
-                dateResult = await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream, Trace = trace }, cancellationToken);
-            else
-                await ApplyIntakeArrivalAsync(task, new IntakeArrival(placement, trace), cancellationToken);
-
-            result = await FinishAssignmentAsync(new AssignmentOutcome(task, trace, dateResult, sharedTicket is not null), cancellationToken);
-        }, cancellationToken), cancellationToken);
-        return result;
-    }
+    public Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
+        AssignAsync(new AssignmentRequest(form, null) { IsInSelection = true }, cancellationToken);
 
     public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken) =>
         (await FindPlaceAsync(wish, cancellationToken)).Placement ?? new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
@@ -170,6 +155,32 @@ internal sealed class TaskHands(
             TaskHandIntentionBase.Claim claim => ClaimAsync(claim.TaskId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(intention)),
         };
+
+    /// <summary>Assigns a task as <paramref name="request" /> asks, with the Due date and the shifts that come with it.</summary>
+    private async Task<AssignmentChangeResult> AssignAsync(AssignmentRequest request, CancellationToken cancellationToken)
+    {
+        AssignTaskForm form = request.Form;
+        RefusalRules.Enforce(form);
+        AssignmentChangeResult result = new();
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        {
+            bool isInIntake = task.IsInIntake;
+            AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
+            if (request.IsInSelection && form.PersonId is not null && placement.AssigneeId is null)
+                throw new RefusedException(Refusal.AssigneeOnlySuggested);
+
+            AssignmentTrace? trace = !request.IsInSelection && actor.Kind == ActorKind.Person && (request.SharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
+
+            DateChangeResult? dateResult = null;
+            if (placement.AssigneeId is not null)
+                dateResult = await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream, Trace = trace }, cancellationToken);
+            else
+                await ApplyIntakeArrivalAsync(task, new IntakeArrival(placement, trace), cancellationToken);
+
+            result = await FinishAssignmentAsync(new AssignmentOutcome(task, trace, dateResult, request.SharedTicket is not null), cancellationToken);
+        }, cancellationToken), cancellationToken);
+        return result;
+    }
 
     /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
     private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
@@ -605,6 +616,13 @@ internal sealed class TaskHands(
 
     /// <summary>What an assignment finished with, to persist its undo record and build its result.</summary>
     private readonly record struct AssignmentOutcome(TaskItem Task, AssignmentTrace? Trace, DateChangeResult? Dates, bool HasSharedTicket);
+
+    /// <summary>What assigning a task asks, and the ticket it shares with a Date change made in the same move; null for one of its own.</summary>
+    private readonly record struct AssignmentRequest(AssignTaskForm Form, DateChangeTicket? SharedTicket)
+    {
+        /// <summary>Whether the task is assigned with the others of a Selection, which offers no Undo and never only suggests a person.</summary>
+        public bool IsInSelection { get; init; }
+    }
 
     /// <summary>The undo record, ticket and side effects captured during an in-flight assignment.</summary>
     private sealed class AssignmentTrace(AssignmentChange record, DateChangeTicket ticket)

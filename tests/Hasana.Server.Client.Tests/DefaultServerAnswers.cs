@@ -359,6 +359,19 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService>(service => service.FollowAsync(default!, default));
         server.Answer<ISelectionService>(service => service.StopFollowingAsync(default!, default));
         server.Answer<ISelectionService>(service => service.DeleteAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.AssignAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.SetRequestedDateAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.SetFieldValueAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.MoveAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.MoveMyTasksAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.AddToProjectAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.RemoveFromProjectAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.ForwardAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.ClaimAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.DeclineAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.ReturnToIntakeAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.HandOffAsync(default!, default));
+        server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));

@@ -244,8 +244,8 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await StopScrollingAsync();
-        await FocusDayAsync();
         await ShowMenuAsync();
+        await FocusDayAsync();
     }
 
     /// <summary>Shows the whole of the just-opened picker.</summary>

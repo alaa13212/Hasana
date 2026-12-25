@@ -16,6 +16,12 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
     /// <summary>How many tasks that Done would change wait on open tasks.</summary>
     public int WaitingToCompleteCount { get; init; }
 
+    /// <summary>The Custom fields of the projects that all the tasks share and the caller may read, in the order each project lists them.</summary>
+    public IReadOnlyList<SelectionField> Fields { get; init; } = [];
+
+    /// <summary>The projects that list some of the tasks and that the caller may read.</summary>
+    public IReadOnlyList<SelectionProject> Projects { get; init; } = [];
+
     /// <summary>The standing of the tasks that <paramref name="readout" /> was read of.</summary>
     public static SelectionStanding From(SelectionReadout readout)
     {
@@ -26,11 +32,16 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
             Links = readout.Links,
             WaitingToStartCount = readout.WaitingToStartCount,
             WaitingToCompleteCount = readout.WaitingToCompleteCount,
+            Fields = readout.Fields,
+            Projects = readout.Projects,
         };
     }
 
     /// <summary>The tasks that stop <paramref name="action" />; none when every task allows it.</summary>
     public IReadOnlyList<BlockingTask> BlockingOf(SelectionAction action) => Blocked.FirstOrDefault(blocked => blocked.Action == action)?.Tasks ?? [];
+
+    /// <summary>Whether some task allows <paramref name="action" />.</summary>
+    public bool IsAllowedBySome(SelectionAction action) => BlockingOf(action).Count < Links.Count;
 
     /// <summary>How many tasks setting <paramref name="status" /> would start or complete while they wait on open tasks.</summary>
     public int WaitingCountOf(WorkStatus status) => status switch

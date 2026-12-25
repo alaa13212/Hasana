@@ -4,6 +4,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.Projects
+@using Hasana.Application.Selections
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
 @using Hasana.Application.Tasks
@@ -15,10 +16,13 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Undo
 @inject IMyWorkService MyWork
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
+@inject ISelection Selection
+@inject ISelectionService Selections
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IBrowserDocument Document
@@ -130,7 +134,7 @@
                     </TaskRowEditing>
                 </div>
             }
-            <RowHighlight @key="IsBoard" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync" OnChanged="ReloadAsync"/>
+            <RowHighlight @key="IsBoard" @ref="_highlight" Place="Place" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
@@ -161,6 +165,7 @@
 
     private readonly NewMyTaskSectionForm _newSection = new();
     private StatusGuard _guard = null!;
+    private RowHighlight _highlight = null!;
     private MyTasks? _mine;
     private HashSet<long> _waitingIds = [];
 
@@ -204,6 +209,9 @@
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
 
     private bool CanDrag => CanArrange && !_isPhone;
+
+    /// <summary>The page as a Selection on it moves between the groups.</summary>
+    private SelectionPlace Place => new(_mine!.Groups.Select(group => new PlaceSection(group.SectionId, NameOf(group))).ToList());
 
     private string WhyNotArranged => Localizer[IsFiltered ? "ClearFilterToReorder" : "SortByMyOrderToReorder"];
 
@@ -578,8 +586,12 @@
         if (drop.IsSection)
             return MoveSectionAsync(drop.ItemId, drop.Position - 1 - SectionIdsOf(_mine!.Groups).IndexOf(drop.ItemId));
 
-        List<long> others = GroupOf(drop.SectionId).Where(id => id != drop.ItemId).ToList();
-        return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
+        if (!Selection.IsDraggedWith(drop.ItemId))
+            return MoveAsync(drop.ItemId, drop.SectionId, GroupOf(drop.SectionId).TaskAfter(drop, []));
+
+        IReadOnlyList<long> taskIds = Selection.TaskIds;
+        SelectionMyTasksMoveForm form = new() { TaskIds = [.. taskIds], SectionId = drop.SectionId, IsDropped = true, BeforeTaskId = GroupOf(drop.SectionId).TaskAfter(drop, taskIds) };
+        return _highlight.ChangeSelectionAsync(() => Selections.MoveMyTasksAsync(form, CancellationToken.None));
     });
 
     /// <summary>Moves a task one place up or down in its group by its handle or its menu, whose element with <paramref name="focusedId" /> then has focus where the task went.</summary>

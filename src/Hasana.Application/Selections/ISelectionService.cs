@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Selections;
@@ -33,4 +34,52 @@ public interface ISelectionService
 
     /// <summary>Deletes the tasks with their subtasks at any depth; one below another of them goes with it and needs no right of its own.</summary>
     Task DeleteAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Assigns the tasks to a person, a team or nobody, each as when it is assigned alone and with no offer to undo it. A person must be given every task at once:
+    ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />. With nobody, each task goes back to its own team.
+    /// </summary>
+    Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Gives every task exactly the dates asked for, shifting the dependents that are no part of the Selection as their projects say, all under one token that
+    ///     <see cref="ITaskUndoService" /> undoes. Refuses each task as <see cref="ITaskDateService.ChangeDatesAsync" /> does.
+    /// </summary>
+    Task<SelectionDatesResult> ChangeDatesAsync(SelectionDatesForm form, CancellationToken cancellationToken);
+
+    /// <summary>Gives every task the Requested date, or clears it.</summary>
+    Task SetRequestedDateAsync(SelectionRequestedDateForm form, CancellationToken cancellationToken);
+
+    /// <summary>Gives every task the value of a Custom field; a task in no project with the field refuses with <see cref="Refusal.FieldNotOnTask" />.</summary>
+    Task SetFieldValueAsync(SelectionFieldForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Moves the tasks to a section of a project, keeping their order; one in the project only through a task above it refuses with
+    ///     <see cref="Refusal.InheritsProject" />.
+    /// </summary>
+    Task MoveAsync(SelectionMoveForm form, CancellationToken cancellationToken);
+
+    /// <summary>Moves the tasks to a section of the caller's own My Tasks, keeping their order; one that is not there refuses with <see cref="Refusal.NotOnMyTasks" />.</summary>
+    Task MoveMyTasksAsync(SelectionMyTasksMoveForm form, CancellationToken cancellationToken);
+
+    /// <summary>Adds the tasks to a project, after its section's last task and in their order.</summary>
+    Task AddToProjectAsync(SelectionHomeForm form, CancellationToken cancellationToken);
+
+    /// <summary>Takes the tasks out of a project; refuses each as <see cref="ITaskHomeService.RemoveHomeAsync" /> does, or with <see cref="Refusal.InheritsProject" />.</summary>
+    Task RemoveFromProjectAsync(SelectionProjectForm form, CancellationToken cancellationToken);
+
+    /// <summary>Moves Intake items the caller triages to another team's Intake.</summary>
+    Task ForwardAsync(SelectionTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>Assigns Intake items to the caller, whose teams allow claiming.</summary>
+    Task ClaimAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>Declines Intake items the caller triages, with no offer to undo it.</summary>
+    Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken);
+
+    /// <summary>Returns tasks assigned to the caller to the Intake of the team each is in.</summary>
+    Task ReturnToIntakeAsync(SelectionReturnForm form, CancellationToken cancellationToken);
+
+    /// <summary>Hands tasks assigned to the caller off to another team.</summary>
+    Task HandOffAsync(SelectionTeamForm form, CancellationToken cancellationToken);
 }

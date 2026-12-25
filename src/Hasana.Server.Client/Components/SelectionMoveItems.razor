@@ -1,0 +1,51 @@
+@using Hasana.Application.Selections
+@using Hasana.Server.Client.Selecting
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Place is { Sections.Count: > 1 } place)
+{
+    <div class="menu-last" role="group" aria-labelledby="selection-sections-heading">
+        <h3 id="selection-sections-heading" class="menu-heading">@Localizer["MoveToSection"]</h3>
+        @foreach (PlaceSection section in place.Sections)
+        {
+            <MoreActionsItem @key="@(section.Id ?? 0)" Id="@($"selection-section-{section.Id?.ToString() ?? "none"}")" MenuId="@MenuId" Text="@section.Name" IsBlocked="ProjectStanding?.BlockingMove.Count > 0"
+                             OnClick="() => OnMove.InvokeAsync(section.Id)">
+                <UserText Text="@section.Name"/>
+            </MoreActionsItem>
+        }
+    </div>
+}
+<MoreActionsItem Id="selection-add-to-project" MenuId="@MenuId" Text="@Localizer["AddTaskToProject"]" Icon="IconName.Plus" IsBlocked="Standing?.BlockingOf(SelectionAction.AddToProject).Count > 0" OnClick="OnAdd"/>
+@if (Place?.Project is { } project)
+{
+    <MoreActionsItem Id="selection-remove-from-project" MenuId="@MenuId" Text="@Localizer["SelectionRemoveFromProject"]" Icon="IconName.Close" IsBlocked="ProjectStanding?.BlockingRemove.Count > 0"
+                     OnClick="() => OnRemove.InvokeAsync(project.Id)"/>
+}
+
+@code {
+    /// <summary>The id of the menu the items are in.</summary>
+    [Parameter, EditorRequired]
+    public string MenuId { get; set; } = string.Empty;
+
+    /// <summary>The page the tasks are on; null for one without sections to move them between.</summary>
+    [Parameter]
+    public SelectionPlace? Place { get; set; }
+
+    /// <summary>What the person may do to the tasks; null while it is read.</summary>
+    [Parameter]
+    public SelectionStanding? Standing { get; set; }
+
+    /// <summary>Runs with the id of the section the person moves the tasks to; null for none.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long?> OnMove { get; set; }
+
+    /// <summary>Runs when the person adds the tasks to another project.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnAdd { get; set; }
+
+    /// <summary>Runs with the id of the page's project when the person takes the tasks out of it.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnRemove { get; set; }
+
+    private SelectionProject? ProjectStanding => Standing?.Projects.FirstOrDefault(standing => standing.ProjectId == Place?.Project?.Id);
+}

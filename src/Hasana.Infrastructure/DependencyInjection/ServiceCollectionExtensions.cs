@@ -313,6 +313,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDateShifts, DateShifts>();
         services.AddScoped<IDateChangeRecorder, DateChangeRecorder>();
         services.AddScoped<IDueDateMoves, DueDateMoves>();
+        services.AddScoped<IDueDateReasons, DueDateReasons>();
         services.AddScoped<IDependencyConflicts, DependencyConflicts>();
         services.AddScoped<ITaskOwnership, TaskOwnership>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
@@ -322,6 +323,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskTagging, TaskTagging>();
         services.AddScoped<ITaskFollowing, TaskFollowing>();
         services.AddScoped<ISelectionReader, SelectionReader>();
+        services.AddScoped<ISelectedDates, SelectedDates>();
         services.AddScoped<ISelectionService, SelectionService>();
         services.AddScoped<IRelatedTaskService, RelatedTaskService>();
         services.AddScoped<IRelatedTaskLinks, RelatedTaskLinks>();
@@ -348,6 +350,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddScoped<IMyTaskMoves, MyWorkService>();
         services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();

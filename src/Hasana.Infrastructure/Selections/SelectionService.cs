@@ -1,11 +1,14 @@
 using Hasana.Application.Deletion;
+using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 
@@ -18,16 +21,24 @@ internal sealed class SelectionService(
     ITaskStatuses statuses,
     ITaskTagging tagging,
     ITaskFollowing following,
-    IDeletionService deletion) : ISelectionService
+    IDeletionService deletion,
+    ITaskHands hands,
+    ISelectedDates dates,
+    ITaskService taskService,
+    ICustomFieldService fields,
+    ITaskHomeService homes,
+    IMyTaskMoves myTasks) : ISelectionService
 {
     public async Task<SelectionStanding> GetStandingAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
-        SelectedTasks tasks = await reader.ReadAsync(IdsOf(taskIds), cancellationToken);
+        SelectedTasks tasks = await reader.ReadAsync(SelectedTasks.IdsOf(taskIds), cancellationToken);
         SelectedReviews reviewed = await reader.ReadReviewsAsync(tasks, cancellationToken);
         SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
         SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
+        SelectedRights rights = await reader.ReadRightsAsync(tasks, cancellationToken);
+        SelectedProjects selectedProjects = await reader.ReadProjectsAsync(tasks, cancellationToken);
         IReadOnlySet<long> waitingIds = await reader.ReadWaitingIdsAsync(tasks, cancellationToken);
-        Dictionary<SelectionAction, IReadOnlyList<BlockingTask>> blocking = new()
+        Dictionary<SelectionAction, IReadOnlyList<BlockingTask>> blocking = new(rights.ListBlocking())
         {
             [SelectionAction.MarkComplete] = reviewed.BlockingOf(WorkStatus.Done),
             [SelectionAction.SetToDo] = reviewed.BlockingOf(WorkStatus.ToDo),
@@ -41,6 +52,8 @@ internal sealed class SelectionService(
             SubtaskCount = removal.SubtaskCount,
             WaitingToStartCount = reviewed.IdsNotAt(WorkStatus.InProgress).Count(waitingIds.Contains),
             WaitingToCompleteCount = reviewed.IdsNotAt(WorkStatus.Done).Count(waitingIds.Contains),
+            Fields = await reader.ReadFieldsAsync(selectedProjects.SharedIds, cancellationToken),
+            Projects = selectedProjects.ListStanding(),
         });
     }
 
@@ -53,7 +66,7 @@ internal sealed class SelectionService(
         await ChangeAsync(form.TaskIds, async tasks =>
         {
             SelectedReviews reviewed = new(tasks, await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken));
-            RefuseWhenBlocked(reviewed.BlockingOf(form.Status));
+            SelectedTasks.RefuseWhenBlocked(reviewed.BlockingOf(form.Status));
             foreach (long taskId in reviewed.IdsNotAt(form.Status).Order())
                 await SetStatusAsync(taskId, new SelectedStatus(form.Status, reviewed.States[taskId]), cancellationToken);
         }, cancellationToken);
@@ -63,7 +76,7 @@ internal sealed class SelectionService(
         ChangeAsync(form.TaskIds, async tasks =>
         {
             SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
-            RefuseWhenBlocked(selectedTags.BlockingAdd(tasks, form.TagId));
+            SelectedTasks.RefuseWhenBlocked(selectedTags.BlockingAdd(tasks, form.TagId));
             await tagging.PutOnAsync(form.TagId, tasks.Ids, cancellationToken);
         }, cancellationToken);
 
@@ -71,7 +84,7 @@ internal sealed class SelectionService(
         ChangeAsync(form.TaskIds, async tasks =>
         {
             SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
-            RefuseWhenBlocked(selectedTags.BlockingRemove(tasks, form.TagId));
+            SelectedTasks.RefuseWhenBlocked(selectedTags.BlockingRemove(tasks, form.TagId));
             if (selectedTags.Listed.All(tag => tag.Id != form.TagId))
                 throw new RefusedException(Refusal.UnknownTag);
 
@@ -81,14 +94,14 @@ internal sealed class SelectionService(
     public Task FollowAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
         ChangeAsync(taskIds, async tasks =>
         {
-            RefuseWhenBlocked(await FindBlockingFollowAsync(tasks, cancellationToken));
+            SelectedTasks.RefuseWhenBlocked(await FindBlockingFollowAsync(tasks, cancellationToken));
             await following.FollowAsync(tasks.Ids, cancellationToken);
         }, cancellationToken);
 
     public Task StopFollowingAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
         ChangeAsync(taskIds, async tasks =>
         {
-            RefuseWhenBlocked(tasks.BlockingBy(_ => null));
+            SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(_ => null));
             await following.StopAsync(tasks.Ids, cancellationToken);
         }, cancellationToken);
 
@@ -99,32 +112,138 @@ internal sealed class SelectionService(
             await ChangeAsync(taskIds, async tasks =>
             {
                 SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
-                RefuseWhenBlocked(removal.BlockingOf(tasks));
+                SelectedTasks.RefuseWhenBlocked(removal.BlockingOf(tasks));
                 topIds = tasks.Ids.Except(removal.CoveredIds).Order().ToArray();
             }, cancellationToken);
             foreach (long taskId in topIds)
                 await deletion.DeleteTaskAsync(taskId, cancellationToken);
         }, cancellationToken);
 
-    /// <summary><paramref name="taskIds" /> with each id once; refuses more than a Selection holds.</summary>
-    private static long[] IdsOf(IReadOnlyList<long> taskIds)
+    public Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken) =>
+        ChangeAsync(form.TaskIds, tasks => tasks.ChangeEachAsync(
+            task => IsAssignedAs(task, form),
+            task => hands.AssignInSelectionAsync(new AssignTaskForm { TaskId = task.Id, PersonId = form.PersonId, TeamId = form.PersonId is null ? form.TeamId ?? task.AssigningTeamId : form.TeamId }, cancellationToken)), cancellationToken);
+
+    public Task<SelectionDatesResult> ChangeDatesAsync(SelectionDatesForm form, CancellationToken cancellationToken) => dates.ChangeAsync(form, cancellationToken);
+
+    public Task SetRequestedDateAsync(SelectionRequestedDateForm form, CancellationToken cancellationToken) =>
+        ChangeAsync(form.TaskIds, tasks => tasks.ChangeEachAsync(
+            task => task.RequestedDate == form.Date,
+            task => taskService.SetRequestedDateAsync(new TaskDateForm { TaskId = task.Id, Date = form.Date }, cancellationToken)), cancellationToken);
+
+    public Task SetFieldValueAsync(SelectionFieldForm form, CancellationToken cancellationToken)
     {
-        long[] ids = taskIds.Distinct().ToArray();
-        return ids.Length <= SelectionLimits.MAX_TASKS ? ids : throw new RefusedException(Refusal.TooManySelected);
+        RefusalRules.Enforce(form);
+        return ChangeAsync(form.TaskIds, async tasks =>
+        {
+            IReadOnlySet<long> atValue = await reader.FindAtValueAsync(tasks, form, cancellationToken);
+            await tasks.ChangeEachAsync(
+                task => atValue.Contains(task.Id),
+                task => fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task.Id, FieldId = form.FieldId, Text = form.Text, Number = form.Number, OptionId = form.OptionId }, cancellationToken));
+        }, cancellationToken);
     }
 
-    private static void RefuseWhenBlocked(IReadOnlyList<BlockingTask> blocking)
+    public Task MoveAsync(SelectionMoveForm form, CancellationToken cancellationToken) =>
+        ChangeInProjectAsync(new SelectionProjectForm { TaskIds = form.TaskIds, ProjectId = form.ProjectId }, async listed =>
+        {
+            long? neighbourId = form.IsDropped ? form.NeighbourId : null;
+            bool isAfter = form.IsAfterNeighbour;
+            await listed.Tasks.ChangeEachAsync(task => !form.IsDropped && listed.HomeOf(task.Id, form.ProjectId) is { } home && home.SectionId == form.SectionId, async task =>
+            {
+                listed.RefuseInherited(task.Id, form.ProjectId);
+                await homes.MoveTaskAsync(new MoveTaskForm { TaskId = task.Id, ProjectId = form.ProjectId, SectionId = form.SectionId, NeighbourId = neighbourId, IsAfterNeighbour = isAfter }, cancellationToken);
+                if (!form.IsDropped)
+                    return;
+
+                neighbourId = task.Id;
+                isAfter = true;
+            });
+        }, cancellationToken);
+
+    public Task MoveMyTasksAsync(SelectionMyTasksMoveForm form, CancellationToken cancellationToken)
     {
-        if (blocking.Count > 0)
-            throw new SelectionRefusedException(blocking);
+        long[] ids = SelectedTasks.IdsOf(form.TaskIds);
+        MyTasksMove move = new(ids, new MoveMyTaskForm { SectionId = form.SectionId, BeforeTaskId = form.IsDropped ? form.BeforeTaskId : null, IsOnTop = !form.IsDropped }) { ShouldLeaveThoseIn = !form.IsDropped };
+        return changes.ChangeTogetherAsync(async () =>
+        {
+            if (await myTasks.MoveTogetherAsync(move, cancellationToken) is not { Count: > 0 } missing)
+                return;
+
+            SelectedTasks tasks = await reader.ReadAsync(ids, cancellationToken);
+            SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => missing.Contains(task.Id) ? Refusal.NotOnMyTasks : null));
+        }, cancellationToken);
     }
+
+    public Task AddToProjectAsync(SelectionHomeForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long projectId = form.ProjectId!.Value;
+        return ChangeInProjectAsync(new SelectionProjectForm { TaskIds = form.TaskIds, ProjectId = projectId }, listed => listed.Tasks.ChangeEachAsync(
+            task => listed.IsListed(task.Id, projectId),
+            task => homes.AddHomeAsync(new AddHomeForm { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId }, cancellationToken)), cancellationToken);
+    }
+
+    public Task RemoveFromProjectAsync(SelectionProjectForm form, CancellationToken cancellationToken) =>
+        ChangeInProjectAsync(form, listed => listed.Tasks.ChangeEachAsync(task => !listed.IsListed(task.Id, form.ProjectId), task =>
+        {
+            listed.RefuseInherited(task.Id, form.ProjectId);
+            return homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = task.Id, ProjectId = form.ProjectId }, cancellationToken);
+        }), cancellationToken);
+
+    public Task ForwardAsync(SelectionTeamForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return PassOnAsync(new Passing(form.TaskIds, task => new TaskHandIntentionBase.Forward(new SendToTeamForm { TaskId = task.Id, TeamId = form.TeamId }))
+        {
+            IsLeft = task => task.IsInIntake && task.AssigneeTeamId == form.TeamId,
+        }, cancellationToken);
+    }
+
+    public Task ClaimAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
+        PassOnAsync(new Passing(taskIds, task => new TaskHandIntentionBase.Claim(task.Id)), cancellationToken);
+
+    public Task DeclineAsync(SelectionDeclineForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return ChangeAsync(form.TaskIds, async tasks =>
+        {
+            SelectedRights rights = await reader.ReadRightsAsync(tasks, cancellationToken);
+            SelectedTasks.RefuseWhenBlocked(rights.BlockingOf(SelectionAction.Decline));
+            IReadOnlyDictionary<long, TaskReviewState> states = await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken);
+            foreach (long taskId in tasks.Ids.Order())
+                await SetStatusAsync(taskId, new SelectedStatus(WorkStatus.Rejected, states[taskId]) { DeclineReason = form.Reason.Trim() }, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task ReturnToIntakeAsync(SelectionReturnForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return PassOnAsync(new Passing(form.TaskIds, task => new TaskHandIntentionBase.Return(new ReturnTaskForm { TaskId = task.Id, Note = form.Note })), cancellationToken);
+    }
+
+    public Task HandOffAsync(SelectionTeamForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return PassOnAsync(new Passing(form.TaskIds, task => new TaskHandIntentionBase.HandOff(new SendToTeamForm { TaskId = task.Id, TeamId = form.TeamId })), cancellationToken);
+    }
+
+    /// <summary>Whether <paramref name="task" /> is assigned as <paramref name="form" /> asks already.</summary>
+    private static bool IsAssignedAs(TaskItem task, SelectionAssignmentForm form) =>
+        task.AssigneeId == form.PersonId && (form.TeamId is null || form.TeamId == task.AssigneeTeamId);
 
     /// <summary>Holds the tasks and has <paramref name="change" /> refuse or change them as they then stand, in one transaction.</summary>
     private Task ChangeAsync(IReadOnlyList<long> taskIds, Func<SelectedTasks, Task> change, CancellationToken cancellationToken)
     {
-        long[] ids = IdsOf(taskIds);
+        long[] ids = SelectedTasks.IdsOf(taskIds);
         return changes.ChangeTasksAsync(ids, async () => await change(await reader.ReadAsync(ids, cancellationToken)), cancellationToken);
     }
+
+    /// <summary>As <see cref="ChangeAsync" />, holding the project of <paramref name="selected" /> before the tasks; refuses unless the caller works on it.</summary>
+    private Task ChangeInProjectAsync(SelectionProjectForm selected, Func<SelectedProjects, Task> change, CancellationToken cancellationToken) =>
+        changes.ChangeProjectAsync(selected.ProjectId, () => ChangeAsync(selected.TaskIds, async tasks => await change(await reader.ReadProjectsAsync(tasks, cancellationToken)), cancellationToken), cancellationToken);
+
+    private Task PassOnAsync(Passing passing, CancellationToken cancellationToken) =>
+        ChangeAsync(passing.TaskIds, tasks => tasks.ChangeEachAsync(passing.IsLeft, task => hands.ChangeAsync(passing.IntentionFor(task), cancellationToken)), cancellationToken);
 
     /// <summary>The tasks the caller may not make themselves a follower of.</summary>
     private async Task<IReadOnlyList<BlockingTask>> FindBlockingFollowAsync(SelectedTasks tasks, CancellationToken cancellationToken)
@@ -138,11 +257,22 @@ internal sealed class SelectionService(
     {
         TaskItem task = await reader.FindReadableAsync(taskId, cancellationToken);
         bool isClosedBefore = task.IsClosed;
-        await statuses.SetByHandAsync(new StatusByHand(task, change.Reviews, change.Status) { IsInSelection = true }, cancellationToken);
+        await statuses.SetByHandAsync(new StatusByHand(task, change.Reviews, change.Status) { IsInSelection = true, DeclineReason = change.DeclineReason }, cancellationToken);
         if (task.IsClosed != isClosedBefore)
             await changes.SaveSoFarAsync(cancellationToken);
     }
 
+    /// <summary>What passes the tasks with <paramref name="TaskIds" /> to other hands, one intention for each.</summary>
+    private sealed record Passing(IReadOnlyList<long> TaskIds, Func<TaskItem, TaskHandIntentionBase> IntentionFor)
+    {
+        /// <summary>Whether a task is in the hands it would pass to already.</summary>
+        public Func<TaskItem, bool> IsLeft { get; init; } = _ => false;
+    }
+
     /// <summary>The status to give a task of a Selection, whose reviews stand as <paramref name="Reviews" /> says.</summary>
-    private readonly record struct SelectedStatus(WorkStatus Status, TaskReviewState Reviews);
+    private readonly record struct SelectedStatus(WorkStatus Status, TaskReviewState Reviews)
+    {
+        /// <summary>Why the task is declined in triage; null for any other change.</summary>
+        public string? DeclineReason { get; init; }
+    }
 }
