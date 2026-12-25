@@ -123,6 +123,20 @@ public sealed class AsanaConnectedGoalImportTests(PostgresContainer postgres) : 
     }
 
     [Fact]
+    public async Task A_sub_goal_that_lost_an_item_but_kept_its_figure_changes_nothing_above_it()
+    {
+        Crawl.OfferGoals(("6001", "Top", null, ["6002"]), ("6002", "Middle", null, ["6003", "6999"]), ("6003", "Steady", null, []));
+        Measure("6001", BY_SUBGOALS);
+        Measure("6002", BY_SUBGOALS);
+        MeasureByHand("6003", 0.625m);
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([("Middle", ImportReportKind.GoalItemDropped, "Item 6999"), ("Middle", ImportReportKind.GoalFigureChanged, "62%")], await GoalEntriesAsync());
+    }
+
+    [Fact]
     public async Task An_item_Asana_withholds_is_reported_with_the_figures_only_when_it_had_a_weight()
     {
         Crawl.OfferGoals(("6001", "Grow", null, []), ("6002", "Win", null, []));

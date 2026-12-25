@@ -47,7 +47,7 @@ internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : II
         {
             report.Add(new ReportedLoss(ImportReportKind.GoalFigureChanged, brought.FigureText)
             {
-                AsanaFigure = brought.FigureText is null ? brought.Standing : null,
+                AsanaFigure = brought.Standing,
                 Figure = (await trees.ReadAsync([goal.Id], cancellationToken)).StandingOf(goal.Id),
             });
         }
@@ -113,9 +113,14 @@ internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : II
     {
         string[] gids = counted.Select(item => item.Gid).ToArray();
         ImportReportKind[] kinds = [.. MEASURE_DROPPED, .. FIGURE_CHANGED];
-        ILookup<string, ImportReportKind> losses = (await db.ImportReportEntries.Where(entry => entry.LoadId == goal.ImportLoadId && gids.Contains(entry.SourceGid) && kinds.Contains(entry.Kind))
-            .Select(entry => new { entry.SourceGid, entry.Kind }).ToListAsync(cancellationToken)).ToLookup(entry => entry.SourceGid, entry => entry.Kind);
+        List<ImportReportEntry> entries = await db.ImportReportEntries.AsNoTracking().Where(entry => entry.LoadId == goal.ImportLoadId && gids.Contains(entry.SourceGid) && kinds.Contains(entry.Kind)).ToListAsync(cancellationToken);
+        ILookup<string, ImportReportKind> losses = entries.Where(entry => !HasSameFigures(entry)).ToLookup(entry => entry.SourceGid, entry => entry.Kind);
         return counted.Where(item => losses.Contains(item.Gid))
             .Select(item => new ReportedLoss(losses[item.Gid].Any(kind => MEASURE_DROPPED.Contains(kind)) ? ImportReportKind.GoalSubgoalUnmeasured : ImportReportKind.GoalSubgoalChanged, item.Name));
     }
+
+    /// <summary>Whether <paramref name="entry" /> gives one figure for both Asana and Hasana, averages as the whole percents they show.</summary>
+    private static bool HasSameFigures(ImportReportEntry entry) => entry is { AsanaFigure: { } asana, Figure: { } figure } && ShownOf(asana) == ShownOf(figure);
+
+    private static decimal ShownOf(GoalStanding standing) => standing.Measure.Kind.IsAverage() ? decimal.Floor(standing.Current) : standing.Current;
 }

@@ -32,7 +32,7 @@ public sealed class ImportReportEntry
     /// <summary>The name of the task that the one named by <see cref="Subject" /> waits on, for a dropped dependency; null for other entries.</summary>
     [StringLength(MAX_SUBJECT_LENGTH)] public string? WaitsOn { get; set; }
 
-    /// <summary>How far an automatic goal was in Asana when Asana showed no figure for <see cref="Subject" /> to hold; null for other entries and for nowhere.</summary>
+    /// <summary>How far an automatic goal was in Asana; null for other entries and for nowhere.</summary>
     public GoalStanding? AsanaFigure { get; set; }
 
     /// <summary>How far an automatic goal is as it arrived, beside its figure in Asana; null for other entries and for a goal nothing counts towards.</summary>

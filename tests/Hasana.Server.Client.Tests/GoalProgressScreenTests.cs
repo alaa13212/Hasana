@@ -376,6 +376,24 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Assert.Empty(Show(milestones, canEdit: false).FindAll("#connected-work .goal-weight-cell"));
     }
 
+    [Fact]
+    public void A_sub_goal_kept_out_of_a_sum_by_its_weight_shows_it_to_whoever_may_set_it()
+    {
+        AnswerConnections(new GoalConnections(
+            [
+                new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2 }, 0, null, GoalItemCounting.Related),
+                new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 3 }, 1, null, GoalItemCounting.Counted),
+            ], [], [], HasHiddenGoals: false, HasHiddenWork: false));
+        GoalProgress sum = DOWNWARDS with { Measure = DOWNWARDS.Measure with { Kind = GoalMeasureKind.SubgoalSum } };
+
+        IRenderedComponent<GoalPage> page = Show(sum);
+
+        Assert.Equal("0", page.Find("#goal-weight-goal-2").GetAttribute("value"));
+        Assert.Empty(page.FindAll("#goal-item-goal-3 .goal-weight-cell"));
+        AssertFitsAPhone(page);
+        Assert.Empty(Show(sum, canEdit: false).FindAll("#sub-goals .goal-weight-cell"));
+    }
+
     [Theory]
     [InlineData("en", "No Delivery projects are connected yet.", "Connect Delivery project", "Connect Backlog", "Connect portfolio")]
     [InlineData("ar", "لا توجد مشاريع تسليم مرتبطة بعد.", "ربط مشروع تسليم", "ربط قائمة أعمال مؤجلة", "ربط محفظة")]

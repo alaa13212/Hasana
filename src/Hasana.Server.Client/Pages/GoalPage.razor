@@ -99,9 +99,10 @@ else
                 }
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
+                    bool isAverage = progress.Measure.Kind is GoalMeasureKind.SubgoalAverage;
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
-                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="progress.Measure.Kind is GoalMeasureKind.SubgoalAverage"
-                                     CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
+                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="isAverage || (goal.CanEdit && progress.Measure.Kind is GoalMeasureKind.SubgoalSum && connections.Subgoals.Any(row => row.IsKeptOutByWeight))"
+                                     IsWeighed="row => isAverage || row.IsKeptOutByWeight" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
                             @if (row.Goal.Status is { } rowStatus)
                             {
