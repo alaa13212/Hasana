@@ -242,6 +242,23 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Showing_more_of_a_list_that_changed_meanwhile_skips_no_task_and_keeps_none_that_left()
+    {
+        List<long> counted = Enumerable.Range(1, 117).Select(id => (long)id).ToList();
+        Server.Answer<ISearchService, SearchForm, SearchResults>(service => service.SearchAsync(default!, default), form => SearchResults.Empty with
+        {
+            Tasks = new SearchGroup<TaskResult>(counted.Skip(form.Offset).Take(SearchForm.MAX_COUNT).Select(id => new TaskResult(id, $"Task {id}", WorkStatus.Done, 1, "Product") { Reported = ReportedTask.From(TimeSpan.FromDays(1)) }).ToList(), counted.Count),
+        });
+        IRenderedComponent<SearchPage> page = ShowSearch(LATE);
+        counted.Remove(5);
+
+        page.Find("#search-task-more").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(counted.Select(id => $"Task {id}"), page.FindAll("#search-task .list-row .row-link").Select(link => link.TextContent.Trim())));
+        Assert.Empty(page.FindAll("#search-task-more"));
+    }
+
+    [Fact]
     public void The_chip_stays_while_words_are_added_and_can_be_taken_off()
     {
         UseLanguage("en");

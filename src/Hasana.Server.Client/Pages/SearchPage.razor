@@ -410,13 +410,24 @@
         return next with { Tasks = next.Tasks with { Items = results.Tasks.Items.Concat(next.Tasks.Items).DistinctBy(task => task.Id).ToList() } };
     }
 
-    private Task ShowMoreAsync() => ActAsync(async () =>
+    /// <summary>Shows the tasks after those shown, and reads them all again when the list changed meanwhile, so that none is skipped.</summary>
+    private async Task ShowMoreAsync()
     {
-        string? address = _resultsAddress;
-        SearchResults longer = await WithNextTasksAsync(_results!, Query.ToForm(), CancellationToken.None);
-        if (_resultsAddress == address)
+        bool hasChanged = false;
+        await ActAsync(async () =>
+        {
+            string? address = _resultsAddress;
+            SearchGroup<TaskResult> shown = _results!.Tasks;
+            SearchResults longer = await WithNextTasksAsync(_results, Query.ToForm(), CancellationToken.None);
+            if (_resultsAddress != address)
+                return;
+
             _results = longer;
-    }, shouldReload: false);
+            hasChanged = longer.Tasks.Total != shown.Total || longer.Tasks.Items.Count < Math.Min(shown.Items.Count + SearchForm.MAX_COUNT, shown.Total);
+        }, shouldReload: false);
+        if (hasChanged)
+            await ReloadAsync();
+    }
 
     private async Task ReadSavedAsync()
     {
