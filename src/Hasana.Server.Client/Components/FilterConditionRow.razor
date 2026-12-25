@@ -89,6 +89,9 @@
     private Task PickOperatorAsync(FilterOperator filterOperator)
     {
         Condition.Operator = filterOperator;
+        if (FilterFields.IsUnary(filterOperator))
+            Condition.Values = [];
+
         return ChangedAsync();
     }
 

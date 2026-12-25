@@ -96,8 +96,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(OMAR, "Omar Haddad", string.Empty)], [], [], [], [], []));
         Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
-        FilterCondition named = new() { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [FilterValues.OfRole(51)], IsUnavailable = true };
-        Answer(canChange: true, RuleOf(3, RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Role, 51), (reason, "Crew"))) with { Conditions = new FilterGroup { Conditions = [named] } });
+        Answer(canChange: true, RuleNamingRole(reason));
 
         IRenderedComponent<ProjectRulesPage> list = Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH));
         Assert.Contains(why, Plain(list.Find(".rule-only-if .rule-fault")), StringComparison.Ordinal);
@@ -113,6 +112,28 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
 
         RuleForm sent = Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default)));
         Assert.Equal([$"{OMAR}"], Assert.Single(sent.Conditions!.Conditions).Values);
+    }
+
+    [Theory]
+    [InlineData("en", FilterOperator.IsEmpty)]
+    [InlineData("en", FilterOperator.IsNotEmpty)]
+    [InlineData("ar", FilterOperator.IsEmpty)]
+    [InlineData("ar", FilterOperator.IsNotEmpty)]
+    public void A_comparison_that_takes_no_values_lets_go_of_the_role_it_hides(string code, FilterOperator filterOperator)
+    {
+        UseLanguage(code);
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
+        RuleView rule = RuleNamingRole(RuleFaultReason.NotFilled);
+        Answer(canChange: true, rule);
+        IRenderedComponent<RulePage> page = Open(3);
+
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-0-operator").Change($"{FilterFields.OperatorsOf(rule.Conditions!.Conditions[0]).ToList().IndexOf(filterOperator)}");
+        Assert.Empty(page.FindAll("#rule-filter-0-values-button, #rule-filter-0-unavailable"));
+        page.Find("#rule-builder").Submit();
+
+        FilterCondition sent = Assert.Single(Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default))).Conditions!.Conditions);
+        Assert.Equal((filterOperator, 0), (sent.Operator, sent.Values.Count));
     }
 
     [Theory]
@@ -235,6 +256,13 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     private static string Plain(IElement element) => Flat(element.TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+
+    /// <summary>A stopped Rule whose only condition names a Template role that nobody stands in for because of <paramref name="reason" />.</summary>
+    private static RuleView RuleNamingRole(RuleFaultReason reason)
+    {
+        FilterCondition named = new() { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [FilterValues.OfRole(51)], IsUnavailable = true };
+        return RuleOf(3, RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Role, 51), (reason, "Crew"))) with { Conditions = new FilterGroup { Conditions = [named] } };
+    }
 
     private static RuleView RuleOf(long id, params RuleFault[] faults) =>
         new(id, $"Rule {id}", IsOn: true, id == 2 ? new RuleTrigger(RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen, null, null) { PersonId = OMAR } : new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),

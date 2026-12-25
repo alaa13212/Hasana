@@ -71,6 +71,39 @@ public sealed class ProjectTemplateRoleConditionTests(PostgresContainer postgres
     }
 
     [Fact]
+    public async Task A_skipped_role_left_behind_by_a_comparison_that_takes_no_values_stops_nothing()
+    {
+        FilterCondition nobody = Names(FilterField.Assignee, FilterValues.OfRole(DesignerId));
+        await AddRuleAsync(nobody.With(FilterOperator.IsEmpty));
+
+        ProjectFromTemplate made = await UseAsync();
+
+        Assert.True(made.IsWhole);
+        RuleView rule = Assert.Single(await RulesOfAsync(made.ProjectId));
+        Assert.Equal((RuleHealth.Works, 0, false), (rule.Health, rule.Faults.Count, rule.Conditions!.Conditions[0].IsUnavailable));
+        long task = await Cast.Mona.QuickAddAsync(made.ProjectId, "Banner");
+        Assert.Equal(1, (await Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = made.ProjectId, Conditions = rule.Conditions }, Ct)).Count);
+        await Rules.RunAsync();
+        Assert.Equal(WorkStatus.InProgress, await StatusOfAsync(task));
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.IsEmpty)]
+    [InlineData(FilterOperator.IsNotEmpty)]
+    public async Task A_rule_stopped_by_a_skipped_role_is_mended_by_a_comparison_that_takes_no_values(FilterOperator filterOperator)
+    {
+        await AddRuleAsync(Names(FilterField.Assignee, FilterValues.OfRole(DesignerId)));
+        ProjectFromTemplate made = await UseAsync();
+        RuleForm mended = RuleForm.From(await StoppedForAsync(made, (DesignerId, RuleFaultReason.NotFilled, "Designer")), made.ProjectId);
+
+        mended.Conditions!.Conditions[0].Operator = filterOperator;
+        await Rules.Of(Cast.Mona).SaveRuleAsync(mended, Ct);
+
+        RuleView rule = Assert.Single(await RulesOfAsync(made.ProjectId));
+        Assert.Equal((RuleHealth.Works, 0), (rule.Health, rule.Faults.Count));
+    }
+
+    [Fact]
     public async Task A_role_filled_by_the_wrong_kind_stops_the_rule_and_says_why()
     {
         await AddRuleAsync(Names(FilterField.Assignee, FilterValues.OfRole(CrewId)), Names(FilterField.AssigneeTeam, FilterValues.OfRole(DesignerId)));

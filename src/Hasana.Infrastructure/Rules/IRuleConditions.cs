@@ -33,13 +33,19 @@ internal interface IRuleConditions
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
+    /// <summary>
+    ///     As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup, whose conditions may name its Template
+    ///     roles: only one it no longer has marks a condition.
+    /// </summary>
     Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="FollowInTemplateAsync(FilterGroup?, ProjectTemplate, CancellationToken)" /> for several Rules of the template at once.</summary>
     Task FollowInTemplateAsync(IReadOnlyCollection<FilterGroup> conditions, ProjectTemplate template, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="RequireKnownAsync" /> for the followed conditions of a Rule of <paramref name="template" />, read with its setup.</summary>
+    /// <summary>
+    ///     As <see cref="RequireKnownAsync" /> for the followed conditions of a Rule of <paramref name="template" />, read with its setup, which may name its Template roles: only one it no
+    ///     longer has is refused.
+    /// </summary>
     Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);
 
     /// <summary>What <paramref name="conditions" /> of Rules of <paramref name="template" />, read with its setup, name, as far as the caller may see it.</summary>

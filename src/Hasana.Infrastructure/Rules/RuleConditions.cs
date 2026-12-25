@@ -43,7 +43,7 @@ internal sealed class RuleConditions(
             return LeaveAlone(rule, taskId);
 
         _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
-        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsMarked = true };
+        FilterRequest request = new(conditions.WithoutRoles(), await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsMarked = true };
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
         return test is null ? LeaveAlone(rule, taskId) : await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
     }
@@ -60,7 +60,7 @@ internal sealed class RuleConditions(
     public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
-        Enforce(conditions);
+        FilterRules.EnforceTasks(conditions, canNameRoles: true);
         await KeepIdsAsync(conditions, projectId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await stale.MarkAsync(conditions, new ThingBounds(scope, projectId), cancellationToken);
@@ -69,7 +69,7 @@ internal sealed class RuleConditions(
 
         IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
         IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks).Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
-        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId) { IsMarked = true }, cancellationToken);
+        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions?.WithoutRoles(), scope, projectId) { IsMarked = true }, cancellationToken);
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
 
@@ -114,16 +114,9 @@ internal sealed class RuleConditions(
     private static FilterGroup Together(IReadOnlyCollection<FilterGroup> conditions)
     {
         foreach (FilterGroup group in conditions)
-            Enforce(group);
+            FilterRules.EnforceTasks(group, canNameRoles: true);
 
         return new FilterGroup { Groups = conditions.ToList() };
-    }
-
-    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> conditions <see cref="RuleFilter.IsValid" /> turns down.</summary>
-    private static void Enforce(FilterGroup? conditions)
-    {
-        if (conditions is not null && !RuleFilter.IsValid(conditions))
-            throw new RefusedException(Refusal.InvalidFilter);
     }
 
     /// <summary>Refuses <paramref name="conditions" /> as <see cref="IRuleConditions.RequireKnownAsync" /> says, <paramref name="names" /> being what they name.</summary>

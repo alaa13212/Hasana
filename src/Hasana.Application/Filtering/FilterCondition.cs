@@ -60,8 +60,8 @@ public sealed class FilterCondition
     /// <summary>The ids the values name, <see cref="FilterValues.ME" />, Template roles and what is no id left out.</summary>
     public List<long> NamedIds() => Values.Where(value => value != FilterValues.ME).Select(value => long.TryParse(value, out long id) ? (long?)id : null).OfType<long>().ToList();
 
-    /// <summary>The ids of the Template roles the values name.</summary>
-    public List<long> NamedRoleIds() => Values.Select(FilterValues.RoleIdOf).OfType<long>().ToList();
+    /// <summary>The ids of the Template roles the values name; none where the comparison takes no values.</summary>
+    public List<long> NamedRoleIds() => FilterFields.IsUnary(Operator) ? [] : Values.Select(FilterValues.RoleIdOf).OfType<long>().ToList();
 
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();

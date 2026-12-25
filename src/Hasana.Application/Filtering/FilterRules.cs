@@ -23,17 +23,17 @@ public static class FilterRules
     /// <summary>The longest value a condition compares with.</summary>
     public const int MAX_VALUE_LENGTH = 200;
 
-    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down.</summary>
-    public static void Enforce(FilterGroup? filter)
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" />, told <paramref name="canNameRoles" />, turns down.</summary>
+    public static void Enforce(FilterGroup? filter, bool canNameRoles = false)
     {
-        if (filter is not null && !IsValid(filter))
+        if (filter is not null && !IsValid(filter, canNameRoles))
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down or one of projects, where only tasks are narrowed.</summary>
-    public static void EnforceTasks(FilterGroup? filter)
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" />, told <paramref name="canNameRoles" />, turns down or one of projects, where only tasks are narrowed.</summary>
+    public static void EnforceTasks(FilterGroup? filter, bool canNameRoles = false)
     {
-        Enforce(filter);
+        Enforce(filter, canNameRoles);
         if (filter?.Of == FilterOf.Projects)
             throw new RefusedException(Refusal.InvalidFilter);
     }
