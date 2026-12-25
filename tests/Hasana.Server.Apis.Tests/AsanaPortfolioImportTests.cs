@@ -292,6 +292,33 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task A_portfolio_waiting_for_one_of_its_members_holds_none_added_to_Hasana_later()
+    {
+        _crawl.Staff([("600", "Lina Haddad", _lead.Email), ("601", "Nour Aziz", "nour@example.com")]);
+        _crawl.OfferPortfolios(("4001", "Secret", ["1001"]));
+        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only","owner":{"gid":"601","name":"Nour Aziz"},"members":[{"gid":"600","name":"Lina Haddad"}]}""");
+        _crawl.Asana.Errors["memberships/4001"] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAsync();
+        await LoadTrialAsync(await TrialAsync("Spring release"));
+        ImportSlice slice = await BreakOffAsync("Secret");
+        await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
+        Task loading = Task.CompletedTask;
+        List<long> free = new();
+
+        await rival.ChangeHoldingPersonAsync(_lead.Id, async () =>
+        {
+            loading = _crawl.RunAsync(slice);
+            await _workspace.WaitForBlockedAsync(1);
+            free = await rival.Database.SqlQuery<long>($"SELECT id FROM people WHERE email = 'nour@example.com' AND id > {_lead.Id} FOR UPDATE SKIP LOCKED").ToListAsync(Ct);
+        });
+        await loading;
+
+        Assert.Single(free);
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(["Nour Aziz"], await db.PortfolioMembers.Select(member => member.Person.Name).ToListAsync(Ct));
+    }
+
+    [Fact]
     public async Task The_team_of_a_portfolio_stays_while_an_import_runs()
     {
         _crawl.OfferPortfolios(("4001", "Launches", ["1001"]));

@@ -59,6 +59,19 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_scope_the_searcher_may_not_read_finds_nothing_as_one_that_does_not_exist()
+    {
+        await _mona.QuickAddAsync(_spring, "Rig the cape");
+        await _mona.QuickAddAsync(_secret, "Rig the mask");
+
+        foreach (long project in new[] { _secret, TestWorkspace.UNKNOWN_ID })
+        {
+            Assert.Equal(0, (await SearchAsync(_omar, new SearchForm { Text = "rig", Scope = new SearchScope(SearchScopeKind.Project, project) })).Tasks.Total);
+            Assert.Equal(0, (await SearchAsync(_omar, new SearchForm { Scope = new SearchScope(SearchScopeKind.Project, project) })).Tasks.Total);
+        }
+    }
+
+    [Fact]
     public async Task A_scope_makes_the_search_list_tasks_only_and_needs_no_words()
     {
         long task = await _mona.QuickAddAsync(_spring, "Spring release poster");

@@ -55,7 +55,7 @@ internal sealed class OrganisationBrandingService(HasanaDbContext db, ICurrentPe
         changes.RecordAuthor(admin, clock.GetUtcNow());
         db.OrganisationSettingChanges.AddRange(changes);
 
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

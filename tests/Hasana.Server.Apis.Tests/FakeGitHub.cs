@@ -40,6 +40,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>Whether GitHub refuses the app's keys.</summary>
     public bool ShouldRefuseKeys { get; set; }
 
+    /// <summary>What happens while Hasana waits for the app GitHub names for its keys or a manifest code, or null for nothing.</summary>
+    public Func<Task>? WhileAppIsRead { get; set; }
+
     /// <summary>How many GraphQL queries Hasana has sent.</summary>
     public int Queries => _queries;
 
@@ -64,6 +67,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
         Uninstalled.Clear();
         IsDown = false;
         ShouldRefuseKeys = false;
+        WhileAppIsRead = null;
         _holds.Clear();
         _queries = 0;
     }
@@ -78,6 +82,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
             path = path[2..];
         else if (path is ["api", "graphql"])
             path = path[1..];
+
+        if (path is ["app"] or ["app-manifests", ..] && WhileAppIsRead is { } happening)
+            await happening();
 
         return path switch
         {

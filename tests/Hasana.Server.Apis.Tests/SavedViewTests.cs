@@ -182,6 +182,23 @@ public sealed class SavedViewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_condition_naming_what_a_reader_may_not_read_shows_to_them_as_gone_and_to_others_as_live()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        SaveDefaultForm form = Save(Project(_project), ViewLayout.List);
+        form.Settings.Where = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.Is, Values = [$"{secret}"] }] };
+        await Views(_mona).SaveDefaultAsync(form, Ct);
+        long named = await Views(_mona).CreateViewAsync(new NewViewForm { Target = Project(_project), Name = "Both", Settings = form.Settings }, Ct);
+
+        foreach ((TestWorkspace.Member reader, bool isUnavailable) in new[] { (_outsider, true), (_mona, false) })
+        {
+            Assert.Equal(isUnavailable, (await Views(reader).GetDefaultAsync(Project(_project), Ct)).View!.Settings.Where!.Conditions.Single().IsUnavailable);
+            FoundView found = await Views(reader).GetViewAsync(new ViewReference { Target = Project(_project), ViewId = named }, Ct);
+            Assert.Equal(isUnavailable, found.View!.Settings.Where!.Conditions.Single().IsUnavailable);
+        }
+    }
+
+    [Fact]
     public async Task Whether_a_condition_is_unavailable_is_the_servers_to_say_and_a_request_cannot_turn_a_live_condition_off()
     {
         long inCape = await _mona.QuickAddAsync(_project, "Rig the cape");

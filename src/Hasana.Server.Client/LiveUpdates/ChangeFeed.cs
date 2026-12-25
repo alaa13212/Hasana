@@ -1,16 +1,28 @@
+using System.Net;
 using Hasana.Application.LiveUpdates;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hasana.Server.Client.LiveUpdates;
 
-/// <summary>The live updates of one browser.</summary>
-/// <param name="hubUrl">The hub's address, which <paramref name="logger" /> names when the connection fails to start.</param>
-/// <param name="connect">Builds the connection to the hub.</param>
-public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
+/// <summary>The live updates of one browser over a connection to the hub at <paramref name="hubUrl" />.</summary>
+/// <param name="connect">Builds the connection, one that does not return by itself.</param>
+/// <param name="onSessionEnded">Runs when the hub refuses the connection because the session has ended.</param>
+public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action onSessionEnded, TimeProvider clock, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
 {
+    /// <summary>How long a connection stays open before its next break counts as the first one.</summary>
+    private static readonly TimeSpan STEADY = TimeSpan.FromMinutes(1);
+
+    /// <summary>The wait before each attempt to return, the last one repeated.</summary>
+    private static readonly TimeSpan[] RETURN_DELAYS =
+        [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
+
     private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _disposal = new();
     private HubConnection? _connection;
+    private long _openedAt;
+    private int _attempts;
+    private bool _isReturning;
 
     public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
     {
@@ -18,9 +30,11 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         try
         {
             bool isNew = Add(item, onChanged);
-            bool isStarted = await EnsureStartedAsync();
-            if (isNew && !isStarted)
+            bool isAlreadyOpen = _connection?.State == HubConnectionState.Connected;
+            if (isAlreadyOpen && isNew)
                 await TryInvokeAsync(LiveUpdateMessages.WATCH, item);
+            else if (!isAlreadyOpen && !_isReturning && await TryOpenAsync() == Opening.Failed)
+                _ = ReturnAsync(null);
         }
         finally
         {
@@ -32,10 +46,11 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
 
     public async ValueTask DisposeAsync()
     {
+        await _disposal.CancelAsync();
         if (_connection is not { } connection)
             return;
 
-        connection.Reconnected -= RefreshAsync;
+        connection.Closed -= ReturnAsync;
         await connection.DisposeAsync();
     }
 
@@ -54,33 +69,92 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         }
     }
 
-    /// <summary>Opens the connection when it is not open and asks the hub for every watched item; true when it did.</summary>
-    private async Task<bool> EnsureStartedAsync()
+    /// <summary>Opens the connection when it is not open and asks the hub for every watched item.</summary>
+    private async Task<Opening> TryOpenAsync()
     {
         if (_connection is null)
         {
             _connection = connect();
             _connection.On<LiveItem>(LiveUpdateMessages.CHANGED, ChangedAsync);
-            _connection.Reconnected += RefreshAsync;
+            _connection.Closed += ReturnAsync;
         }
 
         if (_connection.State != HubConnectionState.Disconnected)
-            return false;
+            return Opening.Open;
 
-        if (!await TryStartAsync(_connection))
-            return false;
+        Opening opening = await TryStartAsync(_connection);
+        if (opening == Opening.SessionEnded)
+            onSessionEnded();
 
+        if (opening != Opening.Open)
+            return opening;
+
+        _openedAt = clock.GetTimestamp();
         await WatchAllAsync();
-        return true;
+        return Opening.Open;
     }
 
     private async Task ChangedAsync(LiveItem item) => await RunAsync(CallbacksOf(item), item);
 
-    /// <summary>Watches every item again and runs every callback after the connection returned.</summary>
-    private async Task RefreshAsync(string? connectionId)
+    /// <summary>
+    ///     Opens the connection again after it broke, trying until it opens, the session has ended or nobody here watches anything,
+    ///     and runs every callback once it is open.
+    /// </summary>
+    private async Task ReturnAsync(Exception? reason)
     {
-        await WatchAllAsync();
-        await RunAsync(AllCallbacks(), item: null);
+        if (reason is not null)
+            logger.LogWarning(reason, "Live updates: the connection to the hub at {HubUrl} broke", hubUrl);
+
+        if (!await BeginReturningAsync())
+            return;
+
+        Opening opening = Opening.Failed;
+        while (opening == Opening.Failed)
+        {
+            await Task.Delay(RETURN_DELAYS[Math.Min(_attempts, RETURN_DELAYS.Length - 1)], clock, _disposal.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            _attempts++;
+            opening = await TryReturnAsync();
+        }
+
+        if (opening == Opening.Open)
+            await RunAsync(AllCallbacks(), item: null);
+    }
+
+    /// <summary>Marks the feed as returning; false when it is already.</summary>
+    private async Task<bool> BeginReturningAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_isReturning)
+                return false;
+
+            if (clock.GetElapsedTime(_openedAt) >= STEADY)
+                _attempts = 0;
+
+            _isReturning = true;
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Makes one attempt to return; the feed is no longer returning unless it failed.</summary>
+    private async Task<Opening> TryReturnAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            Opening opening = _disposal.IsCancellationRequested || WatchedItems().Count == 0 ? Opening.NotNeeded : await TryOpenAsync();
+            _isReturning = opening == Opening.Failed;
+            return opening;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private async Task WatchAllAsync()
@@ -152,18 +226,22 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         }
     }
 
-    /// <summary>Starts the connection; false when it fails to start.</summary>
-    private async Task<bool> TryStartAsync(HubConnection connection)
+    private async Task<Opening> TryStartAsync(HubConnection connection)
     {
         try
         {
-            await connection.StartAsync();
-            return true;
+            await connection.StartAsync(_disposal.Token);
+            return Opening.Open;
+        }
+        catch (HttpRequestException refused) when (refused.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            logger.LogInformation("Live updates: the hub at {HubUrl} refused the connection, as the session has ended", hubUrl);
+            return Opening.SessionEnded;
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Live updates: the connection to the hub at {HubUrl} failed to start, so this page will not update until it is reloaded", hubUrl);
-            return false;
+            logger.LogWarning(exception, "Live updates: attempt {Attempt} to connect to the hub at {HubUrl} failed, so this page does not update until a later one succeeds", _attempts, hubUrl);
+            return Opening.Failed;
         }
     }
 
@@ -180,6 +258,15 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, ILogger<
         {
             logger.LogWarning(exception, "Live updates: {Method} for {Kind} {Id} failed", method, item.Kind, item.Id);
         }
+    }
+
+    /// <summary>How an attempt to open the connection ended.</summary>
+    private enum Opening
+    {
+        Open,
+        Failed,
+        SessionEnded,
+        NotNeeded,
     }
 
     private sealed class Watch(ChangeFeed feed, LiveItem item, Func<Task> onChanged) : IAsyncDisposable

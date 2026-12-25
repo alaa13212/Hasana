@@ -12,16 +12,8 @@ internal sealed class ProjectReaders(HasanaDbContext db) : IProjectReaders
 {
     public async Task<IReadOnlySet<long>> AmongAsync(Project project, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
-        TeamTree tree = await db.ReadChangedTeamTreeAsync(cancellationToken);
-        List<Person> people = await db.People.Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
-        ILookup<long, TeamMembership> held = (await db.ReadMembershipsAsync(personIds, cancellationToken)).ToLookup(membership => membership.PersonId);
-        HashSet<long> members = (await db.ProjectMembers.AsNoTracking().Where(member => member.ProjectId == project.Id && personIds.Contains(member.PersonId))
-            .Select(member => member.PersonId).ToListAsync(cancellationToken)).ToHashSet();
-        return people.Where(person => !person.IsDeactivated && project.IsReadableBy(
-                tree.RightsIn(project.TeamId, WorkspaceStanding.Of(person, held[person.Id])),
-                new ReaderStanding(person.IsWorkspaceAdmin, members.Contains(person.Id))))
-            .Select(person => person.Id)
-            .ToHashSet();
+        ProjectReadings readings = await ReadChangedAsync(new ReadingRequest([project.Id], personIds), cancellationToken);
+        return personIds.Where(personId => readings.IsReader(project.Id, personId)).ToHashSet();
     }
 
     public async Task<IReadOnlyList<Person>> AllAsync(Project project, CancellationToken cancellationToken)
@@ -37,4 +29,29 @@ internal sealed class ProjectReaders(HasanaDbContext db) : IProjectReaders
                 person => db.ProjectMembers.Any(member => member.ProjectId == project.Id && member.PersonId == person.Id)).MayRead)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<ProjectReadings> ReadChangedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(new ReadingFacts
+    {
+        Tree = await db.ReadChangedTeamTreeAsync(cancellationToken),
+        Projects = await ProjectsOf(request).ToListAsync(cancellationToken),
+        People = await PeopleOf(request).ToListAsync(cancellationToken),
+        Memberships = await db.ReadMembershipsAsync(request.PersonIds, cancellationToken),
+        Members = await MembersOf(request).ToListAsync(cancellationToken),
+    });
+
+    public async Task<ProjectReadings> ReadSavedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(new ReadingFacts
+    {
+        Tree = await db.ReadTeamTreeAsync(cancellationToken),
+        Projects = await ProjectsOf(request).ToListAsync(cancellationToken),
+        People = await PeopleOf(request).AsNoTracking().ToListAsync(cancellationToken),
+        Memberships = await db.TeamMemberships.AsNoTracking().Where(membership => request.PersonIds.Contains(membership.PersonId)).ToListAsync(cancellationToken),
+        Members = await MembersOf(request).ToListAsync(cancellationToken),
+    });
+
+    private IQueryable<Project> ProjectsOf(ReadingRequest request) => db.Projects.AsNoTracking().IgnoreQueryFilters().Where(project => request.ProjectIds.Contains(project.Id));
+
+    private IQueryable<Person> PeopleOf(ReadingRequest request) => db.People.Where(person => request.PersonIds.Contains(person.Id));
+
+    private IQueryable<ProjectMember> MembersOf(ReadingRequest request) =>
+        db.ProjectMembers.AsNoTracking().Where(member => request.ProjectIds.Contains(member.ProjectId) && request.PersonIds.Contains(member.PersonId));
 }

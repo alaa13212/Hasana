@@ -59,6 +59,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .OrderByDescending(round => round.DecidedAt).ThenByDescending(round => round.Id)
             .Take(count)
             .ToListAsync(cancellationToken);
+        IReadOnlySet<long> readableProjectIds = await db.ReadableSupersedingProjectsAsync(scope, asked.Select(round => round.Request), cancellationToken);
         List<RecordedDecision> recorded = await Recorded(scope, query)
             .Where(decision => decision.WithdrawnAt == null)
             .Superseded(isSuperseded)
@@ -66,7 +67,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .Take(count)
             .ToListAsync(cancellationToken);
         LinkedTasks tasks = await TasksOfAsync(scope, recorded, cancellationToken);
-        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round))))
+        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round, readableProjectIds))))
             .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))))))
             .OrderByDescending(item => item.At)
             .Take(count)

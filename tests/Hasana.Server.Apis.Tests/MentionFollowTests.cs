@@ -3,6 +3,7 @@ using Hasana.Application.Drafts;
 using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
@@ -184,6 +185,71 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
 
             Assert.Equal([lina.Id], await FollowerIdsAsync(task));
         }
+    }
+
+    [Fact]
+    public async Task Someone_who_reads_a_parent_only_by_following_below_it_cannot_make_themselves_its_follower()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.FollowingNotAllowed, () => _omar.Followers.FollowTaskAsync(_parent, Ct));
+
+        Assert.Empty(await FollowerIdsAsync(_parent));
+        Assert.Equal((false, true), ((await _omar.Tasks.GetTaskAsync(_parent, Ct)).CanFollow, (await _omar.Tasks.GetTaskAsync(_child, Ct)).CanFollow));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_sibling, Ct));
+    }
+
+    [Fact]
+    public async Task A_Selection_with_a_parent_read_only_by_following_below_it_cannot_be_followed()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+        ISelectionService selections = _workspace.Server.Api<ISelectionService>(_omar.Browser);
+        BlockingTask[] blocking = [new(_parent, "Plan the quasar launch", Refusal.FollowingNotAllowed)];
+
+        SelectionStanding standing = await selections.GetStandingAsync([_child, _parent], Ct);
+
+        Assert.Equal(blocking, standing.BlockingOf(SelectionAction.Follow));
+        Assert.Empty(standing.BlockingOf(SelectionAction.StopFollowing));
+        Assert.Equal(blocking, (await Assert.ThrowsAsync<SelectionRefusedException>(() => selections.FollowAsync([_child, _parent], Ct))).Tasks);
+        Assert.Empty(await FollowerIdsAsync(_parent));
+    }
+
+    [Fact]
+    public async Task Someone_who_reads_a_parent_only_by_following_below_it_does_not_follow_it_by_mentioning_themselves()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+
+        await _workspace.Server.Api<ICommentService>(_omar.Browser).AddCommentAsync(new NewCommentForm { TaskId = _parent, Body = $"I am [@x](hasana:person/{_omar.Id})" }, Ct);
+
+        Assert.Empty(await FollowerIdsAsync(_parent));
+        Assert.Single(await _monaComments.GetCommentsAsync(_parent, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_sibling, Ct));
+    }
+
+    [Fact]
+    public async Task Someone_who_follows_below_a_parent_follows_it_when_another_person_mentions_them_there()
+    {
+        await CommentAsync($"[@x](hasana:person/{_omar.Id})");
+
+        await _mona.DescribeAsync(_parent, $"Ask [@x](hasana:person/{_omar.Id})");
+
+        Assert.Equal([_omar.Id], await FollowerIdsAsync(_parent));
+        await _omar.Followers.FollowTaskAsync(_parent, Ct);
+        Assert.True((await _omar.Tasks.GetTaskAsync(_parent, Ct)).CanFollow);
+        Assert.Equal(_sibling, (await _omar.Tasks.GetTaskAsync(_sibling, Ct)).Id);
+    }
+
+    [Fact]
+    public async Task Someone_who_follows_below_a_parent_and_reads_it_in_another_way_follows_it_or_mentions_themselves()
+    {
+        await _mona.Followers.FollowTaskAsync(_task, Ct);
+        await _mona.Followers.FollowTaskAsync(_parent, Ct);
+        Assert.Equal([_mona.Id], await FollowerIdsAsync(_parent));
+
+        await _mona.Followers.UnfollowTaskAsync(_parent, Ct);
+        await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _parent, Body = $"[@x](hasana:person/{_mona.Id})" }, Ct);
+
+        Assert.Equal([_mona.Id], await FollowerIdsAsync(_parent));
     }
 
     private async Task<long> CommentAsync(string body) => await _monaComments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);

@@ -24,8 +24,8 @@ public interface IRuleService
     /// </summary>
     Task<SavedRule> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken);
 
-    /// <summary>How many open tasks a Rule with these conditions would be about now, counting only those the caller may read.</summary>
-    Task<int> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken);
+    /// <summary>How many open tasks a Rule with these conditions would be about now, counting only those the caller may read; no number when a condition names something that is gone or the caller may not read.</summary>
+    Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken);
 
     /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project.</summary>
     Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken);

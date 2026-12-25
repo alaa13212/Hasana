@@ -6,14 +6,13 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
     /// <summary>The Work reviews with their deliverables, reviewers, rounds and verdicts.</summary>
     private IQueryable<WorkReview> WholeReviews => db.WorkReviews
@@ -58,11 +57,15 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         long viewerId = session.RequirePersonId();
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, decisions.Any(d => d.CurrentRound.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
-        HashSet<long> readableProjectIds = await ReadableSupersedingProjectsAsync(decisions, cancellationToken);
+        IReadOnlySet<long> readableProjectIds = decisions.Exists(decision => decision.SupersededBy.Count > 0)
+            ? await db.ReadableSupersedingProjectsAsync(await visibility.GetScopeAsync(cancellationToken), decisions, cancellationToken)
+            : new HashSet<long>();
+        bool isBarred = decisions.Exists(decision => decision.IsWaiting && decision.CurrentRound.DeciderId == viewerId) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsBarredFromReview: isBarred);
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute), today), readableProjectIds));
+            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today), readableProjectIds));
         }).ToList();
     }
 
@@ -80,7 +83,8 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             return null;
 
         long viewerId = session.RequirePersonId();
-        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status));
+        bool isBarred = review.Deliverables.Any(deliverable => deliverable.IsReviewer(viewerId)) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status), IsBarredFromReview: isBarred);
         WorkReviewRights rights = review.RightsFor(viewer);
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
@@ -98,17 +102,6 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
         ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
         return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
-    }
-
-    /// <summary>The ids of the projects the caller may read among those of the Recorded decisions that supersede <paramref name="decisions" />.</summary>
-    private async Task<HashSet<long>> ReadableSupersedingProjectsAsync(List<DecisionRequest> decisions, CancellationToken cancellationToken)
-    {
-        long[] projectIds = decisions.SelectMany(decision => decision.SupersededBy).Select(link => link.Decision.ProjectId).Distinct().ToArray();
-        if (projectIds.Length == 0)
-            return [];
-
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return (await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

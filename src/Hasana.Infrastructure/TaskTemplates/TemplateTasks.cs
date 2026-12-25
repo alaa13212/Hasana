@@ -25,6 +25,7 @@ internal sealed class TemplateTasks(
     INewTasks newTasks,
     ITaskHands hands,
     ITemplateOffers offers,
+    IProjectReaders readers,
     IActivityLog activity,
     IProjectActivityLog projectActivity,
     IMarkdownText markdownText,
@@ -72,13 +73,15 @@ internal sealed class TemplateTasks(
             projectActivity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, milestone));
 
         IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, template.Project.TeamId, cancellationToken);
+        long[] followerIds = planned.SelectMany(plan => plan.Followers).Select(follower => follower.PersonId).Distinct().ToArray();
+        IReadOnlySet<long> readerIds = await readers.AmongAsync(template.Project, followerIds, cancellationToken);
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
-            foreach (TemplateTaskFollower gone in plan.Followers.Where(follower => !offer.ActivePersonIds.Contains(follower.PersonId)))
+            foreach (TemplateTaskFollower gone in plan.Followers.Where(follower => !readerIds.Contains(follower.PersonId)))
                 leftOut.Add(gone);
 
-            IEnumerable<long> followerIds = plan.Followers.Select(follower => follower.PersonId).Where(offer.ActivePersonIds.Contains);
-            db.TaskFollowers.AddRange(followerIds.Where(id => firstFollowers.GetValueOrDefault(added) != id).Select(id => new TaskFollower { TaskId = added.Id, PersonId = id }));
+            IEnumerable<long> addedIds = plan.Followers.Select(follower => follower.PersonId).Where(readerIds.Contains);
+            db.TaskFollowers.AddRange(addedIds.Where(id => firstFollowers.GetValueOrDefault(added) != id).Select(id => new TaskFollower { TaskId = added.Id, PersonId = id }));
         }
 
         return new MadeTasks(made.Select(item => item.Task.Id).ToList(), leftOut.ToLeftOut());

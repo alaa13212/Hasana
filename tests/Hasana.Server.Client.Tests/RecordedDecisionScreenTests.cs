@@ -384,6 +384,20 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Superseded")]
+    [InlineData("ar", "مُستبدَل")]
+    public void A_superseded_decision_whose_newer_one_the_reader_may_not_read_shows_only_that_it_is_superseded(string code, string superseded)
+    {
+        UseLanguage(code);
+        AnswerDecisions(new ProjectDecisions([], [SARA], false, true, new FoldedPage<ProjectDecisionEntry>([ProjectDecisionEntry.From(STYLE with { SupersededBy = null })], 1, false), NONE_WITHDRAWN));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(superseded, page.Find("#superseded-by-asked-3").TextContent.Trim());
+        Assert.Empty(page.FindAll("#superseded-by-asked-3-open"));
+    }
+
+    [Theory]
     [InlineData("en", "Superseded by", "Supersedes", "A decision on a private task", "Now supersedes:", "No longer supersedes:")]
     [InlineData("ar", "حلّ محلّه", "يحلّ محلّ", "قرار على مهمة خاصة", "صار يحلّ محلّ:", "لم يعد يحلّ محلّ:")]
     public void The_details_show_what_supersedes_it_what_it_supersedes_and_each_edit_of_them(string code, string supersededBy, string supersedes, string privateDecision, string nowSupersedes,

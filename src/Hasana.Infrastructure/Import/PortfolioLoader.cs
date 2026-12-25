@@ -89,23 +89,29 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         return records.Where(record => record.Value is not null).ToDictionary(record => record.Key, record => record.Value!);
     }
 
-    /// <summary>Saves the portfolio with its fields and members, then adds its items with their values, which refer to the saved fields.</summary>
+    /// <summary>Saves the portfolio with its fields and members, holding the people it is shared with, then adds its items with their values, which refer to the saved fields.</summary>
     private async Task AddAsync(Arrival arrival, IReadOnlyDictionary<string, JsonObject> definitions, CancellationToken cancellationToken)
     {
         FieldPlan<PortfolioField, PortfolioFieldOption> fields = new(arrival.Facts.Record, definitions);
         arrival.Portfolio.Fields.AddRange(fields.Fields);
+        List<FoundShare> shares = new();
         foreach (PortfolioShare share in arrival.Facts.Shares)
-            await ShareAsync(arrival, share, cancellationToken);
+            shares.Add(new FoundShare(share, share.IsTeam ? null : await people.FindAsync(share.Member, cancellationToken)));
+
+        await db.HoldPeopleAsync(shares.Select(found => found.PersonId).OfType<long>().ToArray(), cancellationToken);
+        foreach (FoundShare found in shares)
+            await ShareAsync(arrival, found, cancellationToken);
 
         db.Portfolios.Add(arrival.Portfolio);
         await db.SaveChangesAsync(cancellationToken);
         await AddItemsAsync(arrival, fields.ReadIds(), cancellationToken);
     }
 
-    /// <summary>Holding their row, makes a user of a private portfolio who does not work on the owning team's projects a Portfolio member, and reports the editing or, for an Asana team, the access lost.</summary>
-    private async Task ShareAsync(Arrival arrival, PortfolioShare share, CancellationToken cancellationToken)
+    /// <summary>Makes a user of a private portfolio who does not work on the owning team's projects a Portfolio member, and reports the editing or, for an Asana team, the access lost.</summary>
+    private async Task ShareAsync(Arrival arrival, FoundShare found, CancellationToken cancellationToken)
     {
         (PortfolioFacts _, Portfolio portfolio, ImportReport report) = arrival;
+        PortfolioShare share = found.Share;
         bool isPrivate = portfolio.Visibility == ItemVisibility.Private;
         if (share.IsTeam)
         {
@@ -115,9 +121,8 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
             return;
         }
 
-        if (await people.FindAsync(share.Member, cancellationToken) is { } personId)
+        if (found.PersonId is { } personId)
         {
-            await db.HoldPersonAsync(personId, cancellationToken);
             if ((await teamRights.GetAsync(personId, portfolio.TeamId, cancellationToken)).Has(TeamRight.WorkOnProjects))
                 return;
 
@@ -181,4 +186,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
 
     /// <summary>A portfolio being made, from what, and the report of what it loses.</summary>
     private readonly record struct Arrival(PortfolioFacts Facts, Portfolio Portfolio, ImportReport Report);
+
+    /// <summary>A share of a portfolio with the id of the person it names; null for an Asana team and for someone Hasana does not know.</summary>
+    private readonly record struct FoundShare(PortfolioShare Share, long? PersonId);
 }

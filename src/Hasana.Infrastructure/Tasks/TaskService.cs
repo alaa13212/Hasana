@@ -127,7 +127,8 @@ internal sealed class TaskService(
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
             task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            task.IsMilestone, task.MayMarkMilestone(canChange))
+            task.IsMilestone, task.MayMarkMilestone(canChange),
+            !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken))
         {
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
         };
@@ -168,6 +169,7 @@ internal sealed class TaskService(
             int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
             await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
             added = newTasks.AddSubtask(new NewSubtask(parent, form.Name.Trim(), position) { SectionId = form.SectionId });
+            await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
         }, cancellationToken);
         return added!.Id;

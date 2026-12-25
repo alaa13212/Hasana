@@ -34,7 +34,7 @@ public sealed class FilterCondition
     public bool IsNo { get; set; }
 
     /// <summary>
-    ///     Whether the condition names something that is gone, so it narrows nothing and shows as unavailable until the filter is saved again.
+    ///     Whether the condition names something that is gone or that the reader may not read, so it narrows nothing and shows as unavailable.
     ///     The server works it out each time it reads a saved filter or runs one; a page address never holds it and a request's value is replaced.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

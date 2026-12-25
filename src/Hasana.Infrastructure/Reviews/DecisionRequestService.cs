@@ -92,6 +92,10 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             if (request.Check(attempt) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
+            await db.HoldPersonSharedAsync(attempt.DeciderId, cancellationToken);
+            if (await reviewers.FindBarAsync(task, attempt.DeciderId, cancellationToken) is { } bar)
+                throw new RefusedException(bar == ReviewerBar.Guest ? Refusal.GuestCannotDecide : Refusal.PersonDeactivated);
+
             ReviewTransition transition = new ReviewedTask(task, state).Decide(request, new DecisionTaking(attempt, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceDecisionAsync(task, request.CurrentRound, cancellationToken);

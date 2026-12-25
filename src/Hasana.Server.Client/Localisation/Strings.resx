@@ -2275,7 +2275,7 @@
     <value>The person asking cannot be the decider.</value>
   </data>
   <data name="RefusalGuestCannotDecide" xml:space="preserve">
-    <value>A Guest cannot be asked to decide.</value>
+    <value>Guests of the task's team don't decide on it.</value>
   </data>
   <data name="RefusalUnknownDecision" xml:space="preserve">
     <value>That decision request is not on this task.</value>
@@ -3512,6 +3512,9 @@
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>GitHub did not answer. Try again.</value>
+  </data>
+  <data name="RefusalGitHubConnectionChanged" xml:space="preserve">
+    <value>The GitHub connection changed meanwhile. Reload the page, then connect the app again if it is still needed.</value>
   </data>
   <data name="RefusalGitHubKeysRefused" xml:space="preserve">
     <value>GitHub did not accept the app's keys.</value>
@@ -4985,6 +4988,9 @@
   </data>
   <data name="RefusalRelatedTaskChangeNotAllowed" xml:space="preserve">
     <value>You can relate or unrelate tasks only when you may change one of them.</value>
+  </data>
+  <data name="RefusalFollowingNotAllowed" xml:space="preserve">
+    <value>You can see this task only because you follow one of its subtasks, so you cannot follow it yourself. Someone who works on it can add you by mentioning you.</value>
   </data>
   <data name="FilterFieldRelatedTo" xml:space="preserve">
     <value>Related to</value>
@@ -6791,6 +6797,9 @@
   </data>
   <data name="LeftOutMembers" xml:space="preserve">
     <value>Not added because they are deactivated: {0}</value>
+  </data>
+  <data name="LeftOutFollowers" xml:space="preserve">
+    <value>Not added as followers because they are deactivated or can't read the project: {0}</value>
   </data>
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>Not added to portfolios you can't change: {0}</value>

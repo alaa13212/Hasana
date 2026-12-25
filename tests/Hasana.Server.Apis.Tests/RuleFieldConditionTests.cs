@@ -70,7 +70,7 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
         FilterCondition gone = Assert.Single(read.Conditions!.Conditions);
         Assert.Equal((true, !isOption), (gone.IsUnavailable, gone.IsFieldGone));
         Assert.Equal(isOption ? [BLOCKED] : null, gone.GoneOptions);
-        Assert.Equal(0, await CountAsync(gone));
+        Assert.Null(await CountAsync(gone));
         await SaveAsync(read, form => form.Name = "Renamed");
         Assert.True(Assert.Single((await ReadAsync(rule)).Conditions!.Conditions).IsUnavailable);
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidFilter, async () => await SaveAsync(await ReadAsync(rule), form => form.Conditions!.IsAny = true));
@@ -163,10 +163,10 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
         return _rules.Of(_cast.Mona).SaveRuleAsync(form, Ct);
     }
 
-    private async Task<int> CountAsync(FilterCondition condition)
+    private async Task<int?> CountAsync(FilterCondition condition)
     {
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         await db.Tasks.ExecuteUpdateAsync(setters => setters.SetProperty(task => task.ClosedAt, (DateTimeOffset?)null), Ct);
-        return await _rules.Of(_cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = _cast.ProjectId, Conditions = new FilterGroup { Conditions = [condition] } }, Ct);
+        return (await _rules.Of(_cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = _cast.ProjectId, Conditions = new FilterGroup { Conditions = [condition] } }, Ct)).Count;
     }
 }

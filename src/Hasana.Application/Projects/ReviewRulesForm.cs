@@ -16,4 +16,31 @@ public sealed class ReviewRulesForm
 
     /// <summary>The ids of the people every review takes an Approve from.</summary>
     public IReadOnlyList<long> RequiredReviewerIds { get; set; } = [];
+
+    /// <summary>The form that leaves the <paramref name="rules" /> of the project with <paramref name="projectId" /> as they stand.</summary>
+    public static ReviewRulesForm Of(long projectId, ProjectReviewRules rules) => new()
+    {
+        ProjectId = projectId,
+        ShouldCompleteOnApproval = rules.ShouldCompleteOnApproval,
+        ShouldCountStaleApprovals = rules.ShouldCountStaleApprovals,
+        ShouldRequireMerge = rules.ShouldRequireMerge,
+        RequiredReviewerIds = rules.RequiredReviewers.Select(person => person.Id).ToList(),
+    };
+
+    /// <summary>Takes over what changed between <paramref name="before" /> and <paramref name="now" />, keeping every answer that differs from <paramref name="before" />.</summary>
+    public void Follow(ReviewRulesForm before, ReviewRulesForm now)
+    {
+        List<long> dropped = before.RequiredReviewerIds.Except(now.RequiredReviewerIds).ToList();
+        IEnumerable<long> added = now.RequiredReviewerIds.Except(before.RequiredReviewerIds);
+        RequiredReviewerIds = RequiredReviewerIds.Except(dropped).Union(added).ToList();
+        ProjectId = now.ProjectId;
+        if (ShouldCompleteOnApproval == before.ShouldCompleteOnApproval)
+            ShouldCompleteOnApproval = now.ShouldCompleteOnApproval;
+
+        if (ShouldCountStaleApprovals == before.ShouldCountStaleApprovals)
+            ShouldCountStaleApprovals = now.ShouldCountStaleApprovals;
+
+        if (ShouldRequireMerge == before.ShouldRequireMerge)
+            ShouldRequireMerge = now.ShouldRequireMerge;
+    }
 }

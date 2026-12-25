@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -8,24 +9,32 @@ namespace Hasana.Infrastructure.Views;
 
 internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
 {
-    public Task MarkAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken) =>
-        MarkAsync(filter, new Holders(
-            type => db.NamedThings(type, new ThingBounds(null, projectId)).Select(thing => thing.Id),
-            db.CustomFields.Where(field => !field.IsOffList && (projectId == null || field.ProjectId == projectId)).Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
+    public Task MarkAsync(FilterGroup? filter, ThingBounds bounds, CancellationToken cancellationToken)
+    {
+        IQueryable<long> projects = db.NamedThings(FilterValueType.Project, bounds).Select(project => project.Id);
+        long? inProject = bounds.ProjectId;
+        IQueryable<CustomField> fields = db.CustomFields.Where(field => !field.IsOffList && (inProject == null || field.ProjectId == inProject) && projects.Contains(field.ProjectId));
+        return MarkAsync(filter, new Holders(
+            type => db.NamedThings(type, bounds).Select(thing => thing.Id),
+            fields.Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
         {
-            Followed = projectId == null ? null : db.CustomFields.Where(field => !field.IsOffList && field.ProjectId == projectId),
+            Followed = inProject == null ? null : fields,
         }, cancellationToken);
+    }
 
-    public Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, long templateId, CancellationToken cancellationToken) =>
-        MarkAsync(new FilterGroup { Groups = filters.ToList() }, new Holders(
+    public Task MarkInTemplateAsync(IEnumerable<FilterGroup> filters, TemplateBounds bounds, CancellationToken cancellationToken)
+    {
+        (ReadScope scope, long templateId) = bounds;
+        return MarkAsync(new FilterGroup { Groups = filters.ToList() }, new Holders(
             type => type switch
             {
                 FilterValueType.Section => db.ProjectTemplateSections.Where(section => section.ProjectTemplateId == templateId).Select(section => section.Id),
                 FilterValueType.Tag => db.ProjectTemplateTags.Where(tag => tag.ProjectTemplateId == templateId).Select(tag => tag.TagId),
                 FilterValueType.Task => db.Tasks.Where(_ => false).Select(task => task.Id),
-                _ => db.NamedThings(type, new ThingBounds(null, null)).Select(thing => thing.Id),
+                _ => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id),
             },
             db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == templateId).Select(field => new HeldField { Name = field.Name, Kind = field.Kind })), cancellationToken);
+    }
 
     private static async Task MarkAsync(FilterGroup? filter, Holders holders, CancellationToken cancellationToken)
     {
@@ -137,13 +146,13 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         public CustomFieldKind Kind { get; init; }
     }
 
-    /// <summary>What a filter may name: the ids of the things there are of a type, and the Custom fields.</summary>
+    /// <summary>What a condition may name and stay unmarked: the ids of the things of a type, and the Custom fields.</summary>
     private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields)
     {
         /// <summary>The Custom fields a condition may keep the id of; null where it goes by name alone.</summary>
         public IQueryable<CustomField>? Followed { get; init; }
     }
 
-    /// <summary>What still exists: the ids of each kind of thing and the Custom fields.</summary>
+    /// <summary>What the conditions name that is neither gone nor left out: the ids of each kind of thing, and the Custom fields.</summary>
     private readonly record struct Live(Dictionary<FilterValueType, HashSet<long>> Ids, HashSet<FieldKey> Fields);
 }

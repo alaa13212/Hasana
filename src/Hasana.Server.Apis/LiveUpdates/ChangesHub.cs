@@ -9,15 +9,35 @@ using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Workload;
+using Hasana.Server.Apis.SignIn;
+using Microsoft.AspNetCore.Connections.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Hasana.Server.Apis.LiveUpdates;
 
-/// <summary>The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more.</summary>
-internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session) : Hub
+/// <summary>
+///     The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more. A connection
+///     closes before its session is due a re-check, and the browser returns with a new one.
+/// </summary>
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session, TimeProvider clock) : Hub
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
+
+    /// <summary>
+    ///     Closes the connection at a random moment, at most <see cref="SessionRecheck.EARLY_WINDOW" /> before its session is due a
+    ///     re-check, telling the client that it may return.
+    /// </summary>
+    public override Task OnConnectedAsync()
+    {
+        TimeSpan untilRecheck = CookieSession.GetRecheckDue(Context.GetHttpContext()!) - clock.GetUtcNow();
+        TimeSpan life = untilRecheck * (1 - Random.Shared.NextDouble() * (SessionRecheck.EARLY_WINDOW / SessionRecheck.INTERVAL));
+        IConnectionLifetimeNotificationFeature connection = Context.Features.GetRequiredFeature<IConnectionLifetimeNotificationFeature>();
+        ITimer closing = clock.CreateTimer(_ => connection.RequestClose(), null, life, Timeout.InfiniteTimeSpan);
+        Context.ConnectionAborted.Register(closing.Dispose);
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     ///     Starts sending this connection a message whenever <paramref name="item" /> changes, when the person can read it;

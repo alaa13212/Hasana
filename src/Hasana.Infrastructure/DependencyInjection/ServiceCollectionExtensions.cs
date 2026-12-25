@@ -271,7 +271,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusUpdateService, StatusUpdateService>();
         services.AddScoped<IStatusUpdateCommentService, StatusUpdateCommentService>();
         services.AddScoped<IProjectReaders, ProjectReaders>();
-        services.AddScoped<IUnreadableRoles, UnreadableRoles>();
+        services.AddScoped<IStandingEntries, StandingEntries>();
         services.AddScoped<IProjectActivityLog, ProjectActivityLog>();
         services.AddScoped<IProjectCompletion, ProjectCompletion>();
         services.AddScoped<IPastTargetFinishes, PastTargetFinishes>();

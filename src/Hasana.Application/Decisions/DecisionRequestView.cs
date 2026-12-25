@@ -1,4 +1,3 @@
-using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
@@ -29,7 +28,6 @@ public sealed record DecisionRequestView(
     public static DecisionRequestView From(DecisionRequest decision, DecisionReading reading)
     {
         DecisionRights rights = decision.RightsFor(reading.Review.Viewer);
-        SupersededDecision[] readableSuperseding = decision.SupersededBy.Where(link => reading.ReadableProjectIds.Contains(link.Decision.ProjectId)).ToArray();
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
             DecisionRoundView.ListOf(decision, rights.CanAttach),
             rights.CanAnswer,
@@ -41,6 +39,6 @@ public sealed record DecisionRequestView(
             !reading.Review.Viewer.IsTaskClosed && decision.IsAnswerLate(reading.Review.Today),
             decision.TypeName,
             decision.SupersededBy.Count > 0,
-            SupersedingDecisionView.From(readableSuperseding));
+            SupersedingDecisionView.From(decision, reading.ReadableProjectIds));
     }
 }

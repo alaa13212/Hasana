@@ -1,12 +1,20 @@
+using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskFollowing(HasanaDbContext db, IChangeActor actor) : ITaskFollowing
+internal sealed class TaskFollowing(HasanaDbContext db, IVisibility visibility, IChangeActor actor) : ITaskFollowing
 {
+    public async Task<IReadOnlySet<long>> FindNotAllowedAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return (await db.Tasks.Where(scope.TasksOnlyFromBelow).Where(task => taskIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
     public async Task FollowAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {
         long personId = actor.RequirePersonId();

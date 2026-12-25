@@ -67,7 +67,7 @@ internal sealed class AgentConnectionService(
             foreach (AgentConnection connection in standing.Where(connection => connection.AgentClient.IsBlockedWith(blocked)))
                 connection.End(now);
 
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
     }
 

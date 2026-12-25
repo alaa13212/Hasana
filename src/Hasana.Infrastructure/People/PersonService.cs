@@ -26,13 +26,14 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         if (admin.Id == personId)
             throw new RefusedException(Refusal.CannotDeactivateYourself);
 
-        await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(personId, clock.GetUtcNow(), cancellationToken));
+        await db.ChangeWhileNobodyConnectsAsync(() => DeactivateAsync(admin.Id, personId, cancellationToken));
     }
 
-    /// <summary>Deactivates the person at <paramref name="now" /> and ends their agents' connections.</summary>
-    private async Task DeactivateAsync(long personId, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>Deactivates the person with <paramref name="personId" /> for the admin with <paramref name="adminId" /> and ends their agents' connections.</summary>
+    private async Task DeactivateAsync(long adminId, long personId, CancellationToken cancellationToken)
     {
-        await db.HoldPersonAsync(personId, cancellationToken);
+        DateTimeOffset now = clock.GetUtcNow();
+        await db.HoldPeopleForAsync(adminId, [personId], cancellationToken);
         Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownPerson);
         person.DeactivatedAt ??= now;

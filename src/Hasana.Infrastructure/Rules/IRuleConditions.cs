@@ -19,8 +19,8 @@ internal interface IRuleConditions
     /// </summary>
     Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
 
-    /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read.</summary>
-    Task<int> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
+    /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
+    Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.IncompleteRule" /> conditions with something left to choose, and with <see cref="Refusal.InvalidFilter" /> those that ask for the reader, or

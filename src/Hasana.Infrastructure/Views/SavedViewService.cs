@@ -4,6 +4,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Views;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Views;
 
-internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access, ITeamRights rights, IStaleConditions stale, ICurrentSession session, TimeProvider clock) : ISavedViewService
+internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibility, IProjectAccess access, ITeamRights rights, IStaleConditions stale, ICurrentSession session, TimeProvider clock) : ISavedViewService
 {
     public async Task<PageDefault> GetDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken)
     {
@@ -25,9 +26,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         if (view is null)
             return new PageDefault(null, canSave);
 
-        FilterGroup? where = FilterAddress.Read(view.FilterText);
-        await stale.MarkAsync(where, view.ProjectId, cancellationToken);
-        return new PageDefault(SavedViewSummary.From(view, where), canSave);
+        return new PageDefault(SavedViewSummary.From(view, await ReadFilterAsync(view, cancellationToken)), canSave);
     }
 
     public async Task SaveDefaultAsync(SaveDefaultForm form, CancellationToken cancellationToken)
@@ -64,12 +63,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
         RequireViews(reference.Target);
         await RequireReadAsync(reference.Target, cancellationToken);
         SavedView? view = await Scope(reference.Target).AsNoTracking().SingleOrDefaultAsync(found => found.Id == reference.ViewId, cancellationToken);
-        if (view is null)
-            return FoundView.None;
-
-        FilterGroup? where = FilterAddress.Read(view.FilterText);
-        await stale.MarkAsync(where, view.ProjectId, cancellationToken);
-        return FoundView.From(view, where);
+        return view is null ? FoundView.None : FoundView.From(view, await ReadFilterAsync(view, cancellationToken));
     }
 
     public async Task<long> CreateViewAsync(NewViewForm form, CancellationToken cancellationToken)
@@ -139,6 +133,16 @@ internal sealed class SavedViewService(HasanaDbContext db, IProjectAccess access
             view.IsDefault = true;
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
+
+    /// <summary>The filter of <paramref name="view" />, its conditions marked that name something gone or that the caller may not read; null for none.</summary>
+    private async Task<FilterGroup?> ReadFilterAsync(SavedView view, CancellationToken cancellationToken)
+    {
+        if (FilterAddress.Read(view.FilterText) is not { } where)
+            return null;
+
+        await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId), cancellationToken);
+        return where;
+    }
 
     private async Task ChangeExistingAsync(ViewReference reference, Func<SavedView, Task> change, CancellationToken cancellationToken)
     {
