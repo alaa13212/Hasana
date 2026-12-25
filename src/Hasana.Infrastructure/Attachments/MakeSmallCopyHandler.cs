@@ -15,8 +15,8 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     /// <summary>The largest file a small copy is made of.</summary>
     private const long MAX_BYTES = 50 * 1024 * 1024;
 
-    /// <summary>How long the storage may take over one picture.</summary>
-    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(60);
+    /// <summary>How long the storage may take over one request.</summary>
+    private static readonly TimeSpan STORAGE_LIMIT = TimeSpan.FromSeconds(60);
 
     /// <summary>How long the work on one picture may take once it is read.</summary>
     private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(10);
@@ -28,6 +28,12 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     {
         IQueryable<Attachment> rows = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == job.Key && attachment.Scan == ScanState.Ready);
         List<Attachment> found = await rows.AsNoTracking().ToListAsync(cancellationToken);
+        if (found.Count == 0)
+        {
+            await DeleteAsync(job.Key, cancellationToken);
+            return;
+        }
+
         if (found.Find(attachment => attachment.ShouldGetSmallCopy) is not { } picture)
             return;
 
@@ -37,16 +43,31 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
                 return;
 
             using MemoryStream content = new(copy);
-            await storage.SaveAsync(job.Key.ToSmallCopyKey(), content, cancellationToken);
+            await InTimeAsync(token => storage.SaveAsync(job.Key.ToSmallCopyKey(), content, token), cancellationToken);
         }
 
         List<AttachmentHolder> holders = await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
         bool isMarked = false;
-        if (holders.Count > 0)
-            await changes.ChangeHoldersAsync(holders, async () => isMarked = await MarkAsync(rows, job, cancellationToken), cancellationToken);
+        foreach (IGrouping<(bool IsOnProject, long? HeldProjectId), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId)))
+        {
+            IQueryable<Attachment> heldRows = held.Key switch
+            {
+                { HeldProjectId: { } projectId } => rows.Where(attachment => attachment.Form!.ProjectId == projectId || attachment.TaskTemplate!.ProjectId == projectId),
+                { IsOnProject: true } => rows.Where(attachment => attachment.ProjectId != null),
+                _ => rows.Where(attachment => attachment.TaskId != null),
+            };
+            await changes.ChangeHoldersAsync(held.ToList(), async () =>
+            {
+                if (!await MarkAsync(heldRows, cancellationToken) || isMarked)
+                    return;
+
+                await jobs.EnqueueAtAsync(job, clock.GetUtcNow() + FOLLOW_UP_DELAY, cancellationToken);
+                isMarked = true;
+            }, cancellationToken);
+        }
 
         if (!isMarked)
-            await storage.DeleteAsync(job.Key.ToSmallCopyKey(), cancellationToken);
+            await DeleteAsync(job.Key, cancellationToken);
     }
 
     /// <summary>The small copy of <paramref name="picture" />; null when none can be made of it.</summary>
@@ -83,34 +104,43 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     /// <summary>The content of <paramref name="picture" />; null when the storage has none.</summary>
     private async Task<byte[]?> ReadAsync(Attachment picture, CancellationToken cancellationToken)
     {
-        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        time.CancelAfter(READ_LIMIT);
+        byte[]? content = null;
         try
         {
-            return await storage.ReadContentAsync(picture, time.Token);
+            await InTimeAsync(async token => content = await storage.ReadContentAsync(picture, token), cancellationToken);
         }
         catch (FileNotFoundException)
         {
             logger.LogWarning("Small copies: the content of a picture is missing from storage. Key={Key}", picture.StorageKey);
-            return null;
+        }
+
+        return content;
+    }
+
+    private Task DeleteAsync(string key, CancellationToken cancellationToken) => InTimeAsync(token => storage.DeleteAsync(key.ToSmallCopyKey(), token), cancellationToken);
+
+    /// <summary>Makes a request to the storage; throws when it takes longer than <see cref="STORAGE_LIMIT" />.</summary>
+    private async Task InTimeAsync(Func<CancellationToken, Task> request, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource limit = new(STORAGE_LIMIT, clock);
+        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            await request(time.Token).WaitAsync(time.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"The storage did not give the picture {picture.StorageKey} within {READ_LIMIT}.");
+            throw new TimeoutException($"The storage did not answer within {STORAGE_LIMIT}.");
         }
     }
 
-    /// <summary>Marks the attachments among <paramref name="rows" /> as having the small copy and queues the job once more; false when there are none.</summary>
-    private async Task<bool> MarkAsync(IQueryable<Attachment> rows, MakeSmallCopy job, CancellationToken cancellationToken)
+    /// <summary>Marks the attachments among <paramref name="rows" /> as having the small copy; false when there are none.</summary>
+    private static async Task<bool> MarkAsync(IQueryable<Attachment> rows, CancellationToken cancellationToken)
     {
         List<Attachment> attachments = await rows.ToListAsync(cancellationToken);
-        if (attachments.Count == 0)
-            return false;
-
         foreach (Attachment attachment in attachments)
             attachment.HasSmallCopy = true;
 
-        await jobs.EnqueueAtAsync(job, clock.GetUtcNow() + FOLLOW_UP_DELAY, cancellationToken);
-        return true;
+        return attachments.Count > 0;
     }
 }

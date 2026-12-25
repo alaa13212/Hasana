@@ -8,7 +8,7 @@ internal sealed class SmallCopyMaker : ISmallCopyMaker
     public const int SIDE = 256;
 
     /// <summary>The most pixels a picture may have.</summary>
-    public const long MAX_PIXELS = 64_000_000;
+    private const long MAX_PIXELS = 64_000_000;
 
     /// <summary>The longer side a picture is read at when its kind can be read smaller than it is.</summary>
     private const int READ_SIDE = SIDE * 4;

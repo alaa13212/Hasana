@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Teams;
@@ -146,6 +147,19 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_storage_that_never_answers_for_a_picture_does_not_keep_the_next_one_waiting()
+    {
+        long silent = await UploadAsync("silent.png", PICTURE);
+        _workspace.Server.Files.SilentKey = await KeyAsync(silent);
+        long next = await UploadAsync("next.png", PICTURE);
+
+        await UntilCopiedAsync(next);
+
+        Assert.False((await ListedAsync(silent)).HasSmallCopy);
+        Assert.Contains(await CopyJobsAsync(), job => job.LastError is not null);
+    }
+
+    [Fact]
     public async Task A_purged_picture_takes_its_small_copy_with_it()
     {
         long id = await UploadAsync("hero.png", PICTURE);
@@ -194,6 +208,27 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
         await UntilAsync(async () => (await _mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!.All(file => file.HasSmallCopy));
 
         Assert.Equal(2, _workspace.Server.Files.Keys.Count);
+    }
+
+    [Fact]
+    public async Task A_picture_on_a_template_and_on_a_task_made_from_it_is_shown_on_both()
+    {
+        ITaskTemplateService templates = _workspace.Server.Api<ITaskTemplateService>(_mona.Browser);
+        long template = await templates.CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = _project, Name = "Launch" }, Ct);
+        long id = await Files(_mona).UploadAsync(new AttachmentPlace { TaskTemplateId = template }, ("hero.png", new ByteArrayContent(PICTURE)));
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Attachment made = (await db.Attachments.AsNoTracking().SingleAsync(row => row.Id == id, Ct)).Copy();
+        made.TaskId = _task;
+        db.Attachments.Add(made);
+        await db.SaveChangesAsync(Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, _task), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await UntilCopiedAsync(made.Id);
+
+        await signal.WaitAsync();
+        await UntilAsync(() => db.Attachments.AsNoTracking().Where(row => row.StorageKey == made.StorageKey).AllAsync(row => row.HasSmallCopy, Ct));
     }
 
     [Fact]
