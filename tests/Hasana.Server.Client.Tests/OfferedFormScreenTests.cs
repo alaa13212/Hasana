@@ -202,12 +202,14 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Request_work_lists_the_forms_without_waiting_for_the_navigation()
+    public async Task Request_work_lists_the_forms_without_waiting_for_the_navigation()
     {
-        Offer(OFFERED);
+        TaskCompletionSource<IReadOnlyList<OfferedForm>> read = Server.Hold<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default));
         Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
+        IRenderedComponent<RequestWorkPage> page = Render<RequestWorkPage>();
 
-        Assert.NotEmpty(Render<RequestWorkPage>().FindAll($"#offered-form-{BANNER}"));
+        await page.InvokeAsync(() => read.SetResult(OFFERED));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#offered-form-{BANNER}")));
     }
 
     [Fact]
