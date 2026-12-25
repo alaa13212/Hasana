@@ -6,8 +6,7 @@ else
 {
     @Words.Field
 }
-@Words.Words
-<SeparatedList Items="Words.Values" Context="value"><ItemTemplate><UserText Text="@value.Text" Class="@(value.IsGone ? "rule-fault" : null)"/></ItemTemplate></SeparatedList>
+@Words.Words<SeparatedList Items="Words.Values" Context="value"><ItemTemplate><UserText Text="@value.Text" Class="@(value.IsGone ? "rule-fault" : null)"/></ItemTemplate></SeparatedList>
 
 @code {
     /// <summary>What the condition says.</summary>
