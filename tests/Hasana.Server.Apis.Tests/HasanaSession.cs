@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
@@ -8,6 +9,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -16,6 +18,9 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>A test's handle to a <see cref="HasanaServer" /> with its own clock, cached API clients and disposal hook.</summary>
 internal sealed class HasanaSession : IAsyncDisposable
 {
+    /// <summary>The longest a call takes to come to the lock it is held up at.</summary>
+    private static readonly TimeSpan TURN_TIMEOUT = TimeSpan.FromSeconds(20);
+
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
     private readonly ConcurrentDictionary<(CookieContainer Cookies, DelegatingHandler? Language), IServiceScope> _clients = new();
@@ -96,6 +101,20 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>Waits until no call waits for a lock in this session's database, which must be its own.</summary>
     public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0);
+
+    /// <summary>Sends the two calls while <paramref name="stall" /> holds up the first and the first the second; what each was refused for. The database must be this session's own.</summary>
+    public async Task<(Refusal? First, Refusal? Second)> InTurnAsync(FormattableString stall, (Func<Task> First, Func<Task> Second) calls)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await db.Database.ExecuteSqlAsync(stall, TestContext.Current.CancellationToken);
+        Task<Refusal?> first = TestWorkspace.OutcomeAsync(calls.First);
+        await WaitForBlockedAsync(1).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
+        Task<Refusal?> second = TestWorkspace.OutcomeAsync(calls.Second);
+        await WaitForBlockedAsync(2).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        return (await first, await second);
+    }
 
     /// <summary>Signs <paramref name="account" /> in through the fake provider using this session's clock.</summary>
     public async Task<SignedInPerson?> SignInThroughProviderAsync(CookieContainer cookies, ProviderAccount account)

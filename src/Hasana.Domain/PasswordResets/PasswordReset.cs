@@ -22,5 +22,7 @@ public sealed class PasswordReset : IPasswordLink
 
     long? IPasswordLink.NeededAdminId => null;
 
+    bool IPasswordLink.ShouldEndOtherAccess => true;
+
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }

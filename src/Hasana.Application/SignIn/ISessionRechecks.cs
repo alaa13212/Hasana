@@ -4,7 +4,7 @@ namespace Hasana.Application.SignIn;
 public interface ISessionRechecks
 {
     /// <summary>
-    ///     Ends the session of a person who is not active, one whose sign-in no longer stands, and, while the provider's groups are
+    ///     Ends the session of a person who is not active, one from before the person's password was last reset, one whose sign-in no longer stands, and, while the provider's groups are
     ///     the Team source, one from the provider whose groups were last read <see cref="SessionSignIn.GROUPS_LIFETIME" /> ago or
     ///     never. Sets the person's roles first when the provider sends their groups again.
     /// </summary>

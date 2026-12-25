@@ -1,3 +1,4 @@
+using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
@@ -14,7 +15,9 @@ namespace Hasana.Infrastructure.SignIn;
 internal sealed class PasswordLinkCompletion(
     HasanaDbContext db,
     IPasswordHasher<Person> hasher,
-    ICurrentSession session) : IPasswordLinkCompletion
+    ICurrentSession session,
+    IPushHere push,
+    TimeProvider clock) : IPasswordLinkCompletion
 {
     /// <summary>
     ///     Sets <paramref name="password" />, removes the link and starts the session, unless the person has an authenticator code; false, with
@@ -28,24 +31,59 @@ internal sealed class PasswordLinkCompletion(
         if (person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
 
+        SessionSignIn? next = await SignInHereAsync(person);
+        if (link.ShouldEndOtherAccess)
+            person.SessionVersion++;
+
         person.PasswordHash = hasher.HashPassword(person, password);
         db.Remove(link);
         if (!await TrySaveAsync(link, cancellationToken))
             return false;
 
-        if (!person.HasAuthenticatorCode)
-            await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
+        if (next is { } signIn)
+            await session.StartAsync(SignedInPerson.From(person), signIn with { Version = person.SessionVersion });
 
         return true;
     }
 
-    /// <summary>Saves the use of <paramref name="link" /> while the admin it needs is held; false, with nothing saved, when they are no active workspace admin or another request used the link first.</summary>
+    /// <summary>
+    ///     The sign-in <paramref name="person" />'s session here holds once the link is used: with the password, or, when they have an
+    ///     authenticator code, the one of the live session they already have here; null when they have none.
+    /// </summary>
+    private async Task<SessionSignIn?> SignInHereAsync(Person person)
+    {
+        if (!person.HasAuthenticatorCode)
+            return new SessionSignIn(SignInMethod.Password, person.SessionVersion);
+        if (session.PersonId != person.Id)
+            return null;
+
+        SessionSignIn held = await session.GetSignInAsync();
+        return held.Version == person.SessionVersion ? held : null;
+    }
+
+    /// <summary>Ends the agent connections of the person with <paramref name="personId" />, and their codes no agent has used, while no connection is being made.</summary>
+    private async Task EndAgentsAsync(long personId, CancellationToken cancellationToken)
+    {
+        await db.HoldConnectingAsync(cancellationToken);
+        await db.AgentConnections.Where(connection => connection.PersonId == personId).EndAsync(clock.GetUtcNow(), cancellationToken);
+        await db.AgentAuthorizationCodes.Where(code => code.PersonId == personId && code.ConnectionId == null).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>Saves the use of <paramref name="link" /> and ends what it ends, while the person and the admin it needs are held; false, with nothing saved, when they are no active workspace admin or another request used the link first.</summary>
     private async Task<bool> TrySaveAsync(IPasswordLink link, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        long personId = link.Person.Id;
+        if (link.ShouldEndOtherAccess)
+        {
+            await EndAgentsAsync(personId, cancellationToken);
+            await db.HoldPersonAsync(personId, cancellationToken);
+            await push.EndElsewhereAsync(personId, cancellationToken);
+        }
+
         if (link.NeededAdminId is { } adminId)
         {
-            await db.HoldPeopleForAsync(adminId, [link.Person.Id], cancellationToken);
+            await db.HoldPeopleForAsync(adminId, [personId], cancellationToken);
             if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == adminId, cancellationToken))
                 return false;
         }

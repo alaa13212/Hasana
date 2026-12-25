@@ -28,6 +28,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private const string RECHECK_DUE_ITEM = "hasana.recheck-due";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
     private const string SIGN_IN_METHOD_ITEM = "hasana.sign-in-method";
+    private const string VERSION_ITEM = "hasana.session-version";
     private const string GROUPS_READ_AT_ITEM = "hasana.groups-read-at";
 
     private static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
@@ -167,9 +168,10 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         return true;
     }
 
-    /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in.</summary>
+    /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in, and one with none of its version as from before any password reset.</summary>
     private static SessionSignIn SignInOf(AuthenticationProperties properties) => new(
         properties.Items.TryGetValue(SIGN_IN_METHOD_ITEM, out string? text) && Enum.TryParse(text, out SignInMethod method) ? method : SignInMethod.Password,
+        properties.Items.TryGetValue(VERSION_ITEM, out string? number) && int.TryParse(number, CultureInfo.InvariantCulture, out int version) ? version : 0,
         properties.GetTokenValue(REFRESH_TOKEN_NAME),
         TimeOf(properties, GROUPS_READ_AT_ITEM));
 
@@ -180,6 +182,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private static void HoldSignIn(AuthenticationProperties properties, SessionSignIn signIn)
     {
         properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
+        properties.Items[VERSION_ITEM] = signIn.Version.ToInvariantString();
         properties.StoreTokens(signIn.ProviderRefreshToken is { } token ? [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = token }] : []);
         if (signIn.GroupsReadAt is { } readAt)
             properties.Items[GROUPS_READ_AT_ITEM] = TextOf(readAt);

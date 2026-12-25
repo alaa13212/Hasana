@@ -21,7 +21,7 @@ internal static class DbContextExtensions
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
-    /// <summary>The advisory lock that keeps connecting a client apart from blocking one and deactivating a person.</summary>
+    /// <summary>The advisory lock that keeps connecting a client apart from blocking one, deactivating a person and resetting a password.</summary>
     private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
 
     /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
@@ -149,7 +149,7 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
-    ///     while no client is being blocked and nobody deactivated.
+    ///     while no client is being blocked, nobody deactivated and no password reset.
     /// </summary>
     public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
         $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);
@@ -160,7 +160,11 @@ internal static class DbContextExtensions
 
     /// <summary>As <see cref="ChangeHoldingAsync" />, while no connection is being made from a code.</summary>
     public static Task ChangeWhileNobodyConnectsAsync(this DbContext db, Func<Task> change) =>
-        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})", change);
+        db.ChangeHoldingAsync(NobodyConnectsHold(), change);
+
+    /// <summary>Keeps any connection from being made from a code until the open transaction ends, as <see cref="ChangeWhileNobodyConnectsAsync" /> does.</summary>
+    public static Task HoldConnectingAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(NobodyConnectsHold(), cancellationToken);
 
     /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the import from Asana.</summary>
     public static Task ChangeHoldingImportAsync(this DbContext db, Func<Task> change) =>
@@ -185,6 +189,8 @@ internal static class DbContextExtensions
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    private static FormattableString NobodyConnectsHold() => $"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})";
 
     private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 

@@ -71,7 +71,7 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        SessionSignIn signIn = new(SignInMethod.Provider, identity.RefreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
+        SessionSignIn signIn = new(SignInMethod.Provider, person.SessionVersion, identity.RefreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
         if (ticket.Approval is not { } approval)
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);
