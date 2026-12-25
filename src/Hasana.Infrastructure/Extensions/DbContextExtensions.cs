@@ -128,7 +128,7 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree
-    ///     the same way meanwhile.
+    ///     the same way meanwhile. Hold the people a change holds before it, as a move does, so that the two never wait for each other.
     /// </summary>
     public static Task HoldTeamTreeAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("LOCK TABLE teams IN SHARE MODE", cancellationToken);

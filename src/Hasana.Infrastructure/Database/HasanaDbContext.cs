@@ -445,7 +445,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
     {
         bool isWorkspaceAdmin = await People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == personId, cancellationToken);
-        Dictionary<long, TeamRole> roles = await TeamMemberships
+        Dictionary<long, TeamRole> roles = await TeamMemberships.AsNoTracking()
             .Where(membership => membership.PersonId == personId)
             .ToDictionaryAsync(membership => membership.TeamId, membership => membership.Role, cancellationToken);
         return new WorkspaceStanding(isWorkspaceAdmin, roles);

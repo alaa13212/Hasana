@@ -38,36 +38,10 @@ internal sealed class ReorganisationCast : IAsyncDisposable
     public required long TaskId { get; init; }
 
     /// <summary>Starts the cast with Huda in Art in the role <paramref name="hudaRole" />, or in no team when it is null.</summary>
-    public static async Task<ReorganisationCast> StartAsync(PostgresContainer postgres, TeamRole? hudaRole = TeamRole.Member)
-    {
-        TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
-        long art = await workspace.CreateTeamAsync("Art");
-        long engineering = await workspace.CreateTeamAsync("Engineering");
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
-        TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
-        TestWorkspace.Member engLead = await workspace.AddPersonToAsync("Tariq Mansour", (engineering, TeamRole.Lead));
-        TestWorkspace.Member huda = hudaRole is { } role
-            ? await workspace.AddPersonToAsync("Huda Karim", (art, role))
-            : await workspace.AddPersonAsync("Huda Karim");
-        long project = await mona.CreateProjectAsync("Reorganisation", (art, ItemVisibility.Private));
-        long task = await mona.QuickAddAsync(project, "Sketch the hero");
-        return new ReorganisationCast
-        {
-            Workspace = workspace,
-            Mona = mona,
-            Lina = lina,
-            Sara = sara,
-            Omar = omar,
-            EngLead = engLead,
-            Huda = huda,
-            ArtId = art,
-            EngineeringId = engineering,
-            ProjectId = project,
-            TaskId = task,
-        };
-    }
+    public static async Task<ReorganisationCast> StartAsync(PostgresContainer postgres, TeamRole? hudaRole = TeamRole.Member) => await FillAsync(await TestWorkspace.StartAsync(postgres), hudaRole);
+
+    /// <summary>As <see cref="StartAsync" /> with Huda a Member of Art, on a database of its own, for tests that wait for its locks.</summary>
+    public static async Task<ReorganisationCast> StartIsolatedAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres), TeamRole.Member);
 
     /// <summary>A deliverable named <paramref name="name" /> asked of Engineering, for Tariq to route to Omar, and of <paramref name="alsoAsked" /> directly.</summary>
     public DeliverableForm ThroughTariqToOmar(string name, params TestWorkspace.Member[] alsoAsked) =>
@@ -95,4 +69,34 @@ internal sealed class ReorganisationCast : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => Workspace.DisposeAsync();
+
+    private static async Task<ReorganisationCast> FillAsync(TestWorkspace workspace, TeamRole? hudaRole)
+    {
+        long art = await workspace.CreateTeamAsync("Art");
+        long engineering = await workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
+        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
+        TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
+        TestWorkspace.Member engLead = await workspace.AddPersonToAsync("Tariq Mansour", (engineering, TeamRole.Lead));
+        TestWorkspace.Member huda = hudaRole is { } role
+            ? await workspace.AddPersonToAsync("Huda Karim", (art, role))
+            : await workspace.AddPersonAsync("Huda Karim");
+        long project = await mona.CreateProjectAsync("Reorganisation", (art, ItemVisibility.Private));
+        long task = await mona.QuickAddAsync(project, "Sketch the hero");
+        return new ReorganisationCast
+        {
+            Workspace = workspace,
+            Mona = mona,
+            Lina = lina,
+            Sara = sara,
+            Omar = omar,
+            EngLead = engLead,
+            Huda = huda,
+            ArtId = art,
+            EngineeringId = engineering,
+            ProjectId = project,
+            TaskId = task,
+        };
+    }
 }

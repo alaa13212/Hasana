@@ -253,6 +253,17 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_admin_who_makes_a_goal_as_they_move_a_team_never_deadlocks()
+    {
+        GoalPeriod period = GoalPeriod.Between(new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31));
+        await QueuedForAsync(_noor,
+            () => _workspace.Server.Api<IGoalService>(_noor.Browser).CreateGoalAsync(new NewGoalForm { Name = "Enter Egypt", Period = period }, Ct),
+            () => _noor.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = _art }, Ct));
+
+        Assert.Equal(0, _deadlocks.Count);
+    }
+
+    [Fact]
     public async Task Two_people_changing_each_other_at_once_never_deadlock()
     {
         await QueuedForAsync(_lina,

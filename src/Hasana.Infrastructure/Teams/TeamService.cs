@@ -75,9 +75,8 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
     public async Task MoveTeamAsync(MoveTeamForm form, CancellationToken cancellationToken)
     {
         await RefuseUnlessMovableAsync(form, cancellationToken);
-        await db.ChangeHoldingAsync($"LOCK TABLE teams IN EXCLUSIVE MODE", async () =>
+        await db.ChangeHoldingAsync($"SELECT 1 FROM people WHERE id = {CallerId} FOR SHARE; LOCK TABLE teams IN EXCLUSIVE MODE", async () =>
         {
-            await db.HoldPersonSharedAsync(CallerId, cancellationToken);
             await RefuseUnlessMovableAsync(form, cancellationToken);
             Team moved = await db.Teams.SingleAsync(team => team.Id == form.TeamId, cancellationToken);
             moved.ParentId = form.ParentId;
