@@ -13094,8 +13094,10 @@
             position: sticky;
             inset-block-start: 0;
             z-index: 25;
+            flex-wrap: wrap-reverse;
             margin: 0;
-            padding: 0.35rem 0.75rem 0.35rem 1.25rem;
+            padding-block: 0.35rem;
+            padding-inline: 1.25rem 0.25rem;
             border-block-end: 1px solid var(--color-base-300);
             background: var(--color-base-100);
         }
@@ -13124,13 +13126,32 @@
             font-size: 1.2rem;
         }
 
+        /* The tools keep the end of the first row, over the words when one row cannot hold both. */
+        #task-pane .task-pane-bar > :last-child {
+            gap: 0;
+            margin-inline-start: auto;
+        }
+
         #task-pane .task-pane-actions {
-            flex-wrap: nowrap;
+            gap: 0 0.25rem;
+            max-inline-size: 100%;
+        }
+
+        #task-pane .task-pane-actions > .request-approval {
+            display: contents;
         }
 
         #task-pane .task-pane-actions .btn {
             padding-inline: 0.6rem;
             white-space: nowrap;
+        }
+
+        #task-pane .task-pane-actions .btn:not(dialog *) {
+            block-size: auto;
+            max-inline-size: 100%;
+            padding-inline: 0.5rem;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
 
         #task-pane .task-pane-actions .btn > svg {
