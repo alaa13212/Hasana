@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it.</summary>
+/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 public sealed class InboxItem
 {
@@ -79,6 +79,9 @@ public sealed class InboxItem
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
 
+    /// <summary>The id of the item in the Inbox that tells the recipient of the same change and task and asks as much or more; null for an item in the Inbox itself.</summary>
+    public long? InFrontId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the recipient saw the item; null while it is new.</summary>
@@ -125,6 +128,10 @@ public sealed class InboxItem
     /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public AccessRequest? AccessRequest { get; set; }
+
+    /// <summary>The item in the Inbox this one is kept behind, whose deletion takes this one with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public InboxItem? InFront { get; set; }
 
     /// <summary>The Review rounds the item is about.</summary>
     public List<InboxItemReviewRound> ReviewRounds { get; set; } = new();
@@ -179,6 +186,14 @@ public sealed class InboxItem
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
         CreatedAt = notice.At,
     };
+
+    /// <summary>The item that keeps <paramref name="notice" /> behind <paramref name="inFront" />, for the same recipient.</summary>
+    public static InboxItem Behind(InboxItem inFront, Notice notice)
+    {
+        InboxItem behind = Of(notice, inFront.RecipientId);
+        behind.InFront = inFront;
+        return behind;
+    }
 
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)

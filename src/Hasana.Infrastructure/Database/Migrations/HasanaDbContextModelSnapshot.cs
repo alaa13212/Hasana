@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224202547_AddSignInMethods";
+    public override string LastMigrationId => "20261225012638_KeepNoticesBehindInboxItems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2498,6 +2498,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
 
+                b.Property<long?>("InFrontId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("in_front_id");
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -2574,6 +2578,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
+
+                b.HasIndex("InFrontId")
+                    .HasDatabaseName("ix_inbox_items_in_front_id");
 
                 b.HasIndex("PortfolioId")
                     .HasDatabaseName("ix_inbox_items_portfolio_id");
@@ -8727,6 +8734,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_goals_goal_id");
 
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InFront")
+                    .WithMany()
+                    .HasForeignKey("InFrontId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_inbox_items_in_front_id");
+
                 b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
                     .WithMany()
                     .HasForeignKey("PortfolioId")
@@ -8781,6 +8794,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Comment");
 
                 b.Navigation("Goal");
+
+                b.Navigation("InFront");
 
                 b.Navigation("Portfolio");
 
