@@ -30,9 +30,16 @@ internal sealed class FakeGitHub : HttpMessageHandler
     private readonly ConcurrentDictionary<string, FakePullRequest> _pulls = new();
     private readonly ConcurrentQueue<TaskCompletionSource> _holds = new();
     private int _queries;
+    private int _calls;
 
     /// <summary>The repositories, as <c>owner/name</c>, the app is not installed on.</summary>
     public ConcurrentDictionary<string, bool> Uninstalled { get; } = new();
+
+    /// <summary>What GitHub answers a call about the app on a repository, named as <c>owner/name</c>, with instead.</summary>
+    public ConcurrentDictionary<string, HttpStatusCode> Barred { get; } = new();
+
+    /// <summary>Whether the app's installation is suspended.</summary>
+    public bool IsSuspended { get; set; }
 
     /// <summary>Whether GitHub answers every call with a server error.</summary>
     public bool IsDown { get; set; }
@@ -42,6 +49,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
 
     /// <summary>What happens while Hasana waits for the app GitHub names for its keys or a manifest code, or null for nothing.</summary>
     public Func<Task>? WhileAppIsRead { get; set; }
+
+    /// <summary>How many calls of any kind Hasana has made.</summary>
+    public int Calls => _calls;
 
     /// <summary>How many GraphQL queries Hasana has sent.</summary>
     public int Queries => _queries;
@@ -65,15 +75,19 @@ internal sealed class FakeGitHub : HttpMessageHandler
     {
         _pulls.Clear();
         Uninstalled.Clear();
+        Barred.Clear();
+        IsSuspended = false;
         IsDown = false;
         ShouldRefuseKeys = false;
         WhileAppIsRead = null;
         _holds.Clear();
         _queries = 0;
+        _calls = 0;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _calls);
         if (IsDown)
             return new HttpResponseMessage(HttpStatusCode.BadGateway);
 
@@ -90,8 +104,9 @@ internal sealed class FakeGitHub : HttpMessageHandler
         {
             ["app"] => ShouldRefuseKeys ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : Json(new JsonObject { ["slug"] = SLUG }),
             ["app-manifests", MANIFEST_CODE, "conversions"] => Json(new JsonObject { ["id"] = APP_ID, ["slug"] = SLUG, ["pem"] = PrivateKey, ["webhook_secret"] = WEBHOOK_SECRET }),
+            ["repos", var owner, var name, "installation"] when Barred.TryGetValue($"{owner}/{name}", out HttpStatusCode status) => new HttpResponseMessage(status),
             ["repos", var owner, var name, "installation"] => Uninstalled.ContainsKey($"{owner}/{name}") ? new HttpResponseMessage(HttpStatusCode.NotFound) : Json(new JsonObject { ["id"] = 1 }),
-            ["app", "installations", _, "access_tokens"] => Json(new JsonObject { ["token"] = "an-installation-token" }),
+            ["app", "installations", _, "access_tokens"] => IsSuspended ? new HttpResponseMessage(HttpStatusCode.Forbidden) : Json(new JsonObject { ["token"] = "an-installation-token" }),
             ["graphql"] => await HeldAsync(Json(Answer(JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["variables"]!.AsObject())), cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };

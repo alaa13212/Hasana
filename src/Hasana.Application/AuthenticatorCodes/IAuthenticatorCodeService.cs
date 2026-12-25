@@ -24,16 +24,16 @@ public interface IAuthenticatorCodeService
     Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Saves the secret as the session's person's authenticator code and uses the code up; refuses with <see cref="Refusal.WrongAuthenticatorCode" />,
-    ///     <see cref="Refusal.AuthenticatorCodeAlreadySet" />, <see cref="Refusal.NoPasswordAccount" />, <see cref="Refusal.SessionEndedByPasswordReset" /> or, in a session started
-    ///     with a password, <see cref="Refusal.WrongPassword" /> or <see cref="Refusal.TooManyPasswordAttempts" />.
+    ///     Saves the secret as the session's person's authenticator code, uses the code up and ends their other sessions, their agent connections and Push in other browsers;
+    ///     refuses with <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.AuthenticatorCodeAlreadySet" />, <see cref="Refusal.NoPasswordAccount" />, <see cref="Refusal.SessionEndedBySecurityChange" />
+    ///     or, in a session started with a password, <see cref="Refusal.WrongPassword" /> or <see cref="Refusal.TooManyPasswordAttempts" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes the session's person's authenticator code once the code their app shows matches; refuses with
-    ///     <see cref="Refusal.WrongAuthenticatorCode" /> or <see cref="Refusal.AuthenticatorCodeNotSet" />.
+    ///     Removes the session's person's authenticator code once the code their app shows matches, and ends what <see cref="AddAsync" /> ends; refuses with
+    ///     <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.TooManyAuthenticatorCodeAttempts" />, <see cref="Refusal.AuthenticatorCodeNotSet" /> or <see cref="Refusal.SessionEndedBySecurityChange" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken);

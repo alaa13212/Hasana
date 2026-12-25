@@ -1,5 +1,6 @@
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
@@ -36,19 +37,21 @@ internal sealed class InviteService(
         return invites.Select(invite => WaitingInvite.From(invite, now)).ToList();
     }
 
-    public async Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken)
+    public Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken) => SendAsync(async admin =>
     {
-        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        await db.RequirePasswordSignInOnAsync(cancellationToken);
         RefusalRules.Enforce(form);
-        Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
         string email = EmailAddress.Normalise(form.Email);
+        await db.HoldEmailForAsync(admin.Id, email, cancellationToken);
         Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email, cancellationToken);
+        RequireActive(person);
         if (person is { HasPasswordAccount: true })
             throw new RefusedException(Refusal.AlreadyHasPasswordAccount);
 
+        RequireConfirmed(form, person);
+
         if (person is null)
         {
+            Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
             person = new Person { Name = form.Name.Trim(), Email = email, Language = organisation.DefaultLanguage, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
@@ -56,19 +59,17 @@ internal sealed class InviteService(
         Invite invite = await db.Invites.SingleOrDefaultAsync(candidate => candidate.PersonId == person.Id, cancellationToken)
                         ?? db.Invites.Add(new Invite { Person = person }).Entity;
         invite.InvitedBy = admin;
-        return await SendAsync(invite, organisation, cancellationToken);
-    }
+        return invite;
+    }, cancellationToken);
 
-    public async Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken)
+    public Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken) => SendAsync(async admin =>
     {
-        Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        await db.RequirePasswordSignInOnAsync(cancellationToken);
         Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownInvite);
+        RequireActive(invite.Person);
         invite.InvitedBy = admin;
-        Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
-        return await SendAsync(invite, organisation, cancellationToken);
-    }
+        return invite;
+    }, cancellationToken);
 
     public async Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken)
     {
@@ -102,19 +103,47 @@ internal sealed class InviteService(
         return invite.IsExpiredAt(clock.GetUtcNow()) ? throw new RefusedException(Refusal.InviteExpired) : invite;
     }
 
+    /// <summary>Refuses to invite <paramref name="person" />, if there is one, when they are deactivated.</summary>
+    private static void RequireActive(Person? person)
+    {
+        if (person is { IsDeactivated: true })
+            throw new RefusedException(Refusal.PersonDeactivated);
+    }
+
     /// <summary>
-    ///     Gives <paramref name="invite" /> a fresh link good for <see cref="InviteLink.LIFETIME" />, saves it and emails the
-    ///     link when the install sends email.
+    ///     Refuses to invite <paramref name="person" />, who has the email of <paramref name="form" />, when the workspace admin confirmed the invite for
+    ///     somebody else, or when they are linked to an account at the sign-in provider and the admin confirmed it for nobody.
     /// </summary>
-    private async Task<SentInvite> SendAsync(Invite invite, Organisation organisation, CancellationToken cancellationToken)
+    private static void RequireConfirmed(InviteForm form, Person? person)
+    {
+        if (form.ConfirmedPersonId is { } confirmed && confirmed != person?.Id)
+            throw new RefusedException(Refusal.InvitedPersonChanged);
+
+        if (form.ConfirmedPersonId is null && person is { ProviderSubject: not null })
+            throw new UnconfirmedInviteException(PersonSummary.From(person));
+    }
+
+    /// <summary>
+    ///     Gives the invite <paramref name="prepare" /> makes ready for the workspace admin asking a fresh link good for
+    ///     <see cref="InviteLink.LIFETIME" />, saves it and emails the link when the install sends email.
+    /// </summary>
+    private async Task<SentInvite> SendAsync(Func<Person, Task<Invite>> prepare, CancellationToken cancellationToken)
     {
         SecretToken token = SecretToken.Create();
-        DateTimeOffset now = clock.GetUtcNow();
-        invite.TokenHash = token.Hash;
-        invite.SentAt = now;
-        invite.ExpiresAt = now + InviteLink.LIFETIME;
-        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        Invite invite = null!;
+        await db.ChangeTogetherAsync(async () =>
+        {
+            Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+            await db.RequirePasswordSignInOnAsync(cancellationToken);
+            invite = await prepare(admin);
+            DateTimeOffset now = clock.GetUtcNow();
+            invite.TokenHash = token.Hash;
+            invite.SentAt = now;
+            invite.ExpiresAt = now + InviteLink.LIFETIME;
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        });
 
+        Organisation organisation = await db.Organisations.SingleAsync(cancellationToken);
         bool isEmailed = await TryEmailAsync(brand => new InviteEmail(invite.Person, brand, token.Value, organisation.DefaultLanguage), cancellationToken);
         return SentInvite.From(invite, new SentInviteLink(token.Value, isEmailed));
     }

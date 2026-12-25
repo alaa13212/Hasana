@@ -6,7 +6,7 @@
     <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@Localizer["Cancel"]</button>
         @Alternative?.Invoke(Id)
-        <button id="@ConfirmId" type="button" class="btn btn-error" commandfor="@Id" command="close" @onclick="OnConfirm">@ConfirmText</button>
+        <button id="@ConfirmId" type="button" class="btn @ConfirmClass" commandfor="@Id" command="close" @onclick="OnConfirm">@ConfirmText</button>
     </div>
 </Modal>
 
@@ -18,4 +18,8 @@
     /// <summary>The words on the confirming button.</summary>
     [Parameter, EditorRequired]
     public string ConfirmText { get; set; } = string.Empty;
+
+    /// <summary>The daisyUI classes of the confirming button beside <c>btn</c>.</summary>
+    [Parameter]
+    public string ConfirmClass { get; set; } = "btn-error";
 }

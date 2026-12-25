@@ -21,7 +21,7 @@ internal static class DbContextExtensions
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
-    /// <summary>The advisory lock that keeps connecting a client apart from blocking one, deactivating a person and resetting a password.</summary>
+    /// <summary>The advisory lock that keeps connecting a client apart from blocking one, deactivating a person and ending a person's other access.</summary>
     private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
 
     /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
@@ -126,6 +126,30 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
+    public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);
+
+    /// <summary>
+    ///     As <see cref="HoldEmailAsync" />, also holding the person with <paramref name="callerId" />, unless they have the email, as <see cref="HoldPersonSharedAsync" /> does,
+    ///     both in the order of their ids.
+    /// </summary>
+    public static Task HoldEmailForAsync(this DbContext db, long callerId, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE email = {email} AND id <= {callerId} FOR NO KEY UPDATE;
+             SELECT 1 FROM people WHERE id = {callerId} FOR SHARE;
+             SELECT 1 FROM people WHERE email = {email} AND id > {callerId} FOR NO KEY UPDATE
+             """,
+            cancellationToken);
+
+    /// <summary>
+    ///     Holds the rows of the person linked to <paramref name="subject" /> at the sign-in provider and of the one with the normalised
+    ///     <paramref name="email" /> until the open transaction ends, as <see cref="HoldPeopleAsync" /> does.
+    /// </summary>
+    public static Task HoldProviderAccountAsync(this DbContext db, string subject, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE provider_subject = {subject} OR email = {email} ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>
     ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree
     ///     the same way meanwhile. Hold the people a change holds before it, as a move does, so that the two never wait for each other.
@@ -153,7 +177,7 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
-    ///     while no client is being blocked, nobody deactivated and no password reset.
+    ///     while no client is being blocked, nobody deactivated and nobody's other access ended.
     /// </summary>
     public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
         $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);

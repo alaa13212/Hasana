@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Import;
@@ -15,6 +16,11 @@ public sealed class AsanaUser
 
     /// <summary>The email the user joins or arrives as a person by, normalised: the latest one a crawl gave, or an earlier one a person in Hasana has; null when there is none.</summary>
     public string? Email { get; set; }
+
+    /// <summary>The id of the person the user joined or arrived as, whatever email either has now; null until a crawl or load finds or makes one by <see cref="Email" />.</summary>
+    public long? PersonId { get; set; }
+
+    public Person? Person { get; set; }
 
     /// <summary>Whether the user's membership of the Asana workspace is active; null when the latest crawl was not told.</summary>
     public bool? IsActive { get; set; }

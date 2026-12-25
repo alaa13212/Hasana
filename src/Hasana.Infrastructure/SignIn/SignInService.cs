@@ -20,7 +20,8 @@ internal sealed class SignInService(
     IProviderSignIns providerSignIns,
     IAdminSignInLinkService adminSignInLinks,
     IAuthenticatorCodeChecks codeChecks,
-    IPasswordSignIns passwordSignIns) : ISignInService
+    IPasswordSignIns passwordSignIns,
+    IPasswordAttempts attempts) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -45,12 +46,14 @@ internal sealed class SignInService(
         await db.RequirePasswordSignInOnAsync(cancellationToken);
 
         string email = EmailAddress.Normalise(signIn.Email);
+        await attempts.TakeAsync(email, cancellationToken);
         Person? person = await db.People.SingleOrDefaultAsync(
             candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
         PasswordVerificationResult result = hasher.VerifyHashedPassword(person ?? new Person(), person?.PasswordHash ?? NOBODY_HASH, signIn.Password);
         if (person is null || result == PasswordVerificationResult.Failed)
             throw new RefusedException(Refusal.WrongEmailOrPassword);
 
+        await attempts.ForgetAsync(email, cancellationToken);
         if (person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
 

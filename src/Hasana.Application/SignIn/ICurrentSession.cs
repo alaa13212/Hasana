@@ -15,6 +15,9 @@ public interface ICurrentSession
     /// <summary>Starts a session for <paramref name="person" />, who signed in with <paramref name="signIn" />, in this browser.</summary>
     Task StartAsync(SignedInPerson person, SessionSignIn signIn);
 
+    /// <summary>Goes on with this browser's session at <paramref name="version" />, its sign-in and the time of its next re-check as they were.</summary>
+    Task ContinueAsync(int version);
+
     /// <summary>Ends this browser's session.</summary>
     Task EndAsync();
 }

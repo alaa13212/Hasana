@@ -8,11 +8,11 @@ namespace Hasana.Application.Reviews;
 public interface IReviewService
 {
     /// <summary>Asks for a Work review of a task, for whoever may change it, who becomes its Author; the project's required reviewers are added. With a Review type, asks its deliverable instead, adding it to the review the task has.</summary>
-    /// <exception cref="RefusedException">The task, the deliverables, the reviewers or an approval rule do not allow a review.</exception>
+    /// <exception cref="RefusedException">The task, the deliverables, the reviewers or an approval rule do not allow a review, or GitHub or a limit on reading it does not allow a pull request.</exception>
     Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken);
 
     /// <summary>Changes the deliverables, reviewers and approval rules of an open task's review, for whoever may change the task and does not review it.</summary>
-    /// <exception cref="RefusedException">The task, the caller, the deliverables, the reviewers or an approval rule do not allow the change.</exception>
+    /// <exception cref="RefusedException">The task, the caller, the deliverables, the reviewers or an approval rule do not allow the change, or GitHub or a limit on reading it does not allow a pull request.</exception>
     Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken);
 
     /// <summary>Cancels the pending rounds of a review, for whoever may change the task, which goes back to In progress when it waited on them; verdicts are kept.</summary>
@@ -20,7 +20,7 @@ public interface IReviewService
     Task CancelRequestAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Starts the next round of a decided or withdrawn deliverable, asking its reviewers who may still review; the caller becomes its Author.</summary>
-    /// <exception cref="RefusedException">The current round still waits, or the task or the caller do not allow another.</exception>
+    /// <exception cref="RefusedException">The current round still waits, the task or the caller do not allow another, or the caller had GitHub read too many pull requests.</exception>
     Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken);
 
     /// <summary>Gives the caller's verdict on a round of a deliverable, telling the assignee, or the round's Author while there is none, and the Requester of a rejection.</summary>

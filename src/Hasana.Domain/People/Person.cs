@@ -18,6 +18,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Whether a person acts as a workspace admin, which a deactivated one never does.</summary>
     public static readonly Expression<Func<Person, bool>> IS_ACTIVE_WORKSPACE_ADMIN = person => person.IsWorkspaceAdmin && person.DeactivatedAt == null;
 
+    /// <summary>Whether the sign-in provider last gave another email for a person than <see cref="Email" />.</summary>
+    public static readonly Expression<Func<Person, bool>> HAS_OUTDATED_EMAIL = person => person.ProviderEmail != null && person.ProviderEmail != person.Email;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -49,6 +52,9 @@ public sealed class Person : INamed, ISearchable
     /// </summary>
     [StringLength(EmailAddress.MAX_LENGTH)] public string? ProviderEmail { get; set; }
 
+    /// <summary>Whether the person's last sign-in through a sign-in provider brought a refresh token; null until one, and again when another provider takes the place of one that did.</summary>
+    public bool? DidProviderGiveRefreshToken { get; set; }
+
     /// <summary>The person's authenticator code's secret, sealed so only Hasana reads it, or null when they have no authenticator code.</summary>
     public string? EncryptedAuthenticatorSecret { get; set; }
 
@@ -61,8 +67,14 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
 
-    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset.</summary>
+    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset and by adding or removing an authenticator code.</summary>
     public int SessionVersion { get; set; }
+
+    /// <summary>How many pull requests the person had GitHub read since <see cref="PullRequestReadsSince" />, to link them or submit them again.</summary>
+    public int PullRequestReads { get; set; }
+
+    /// <summary>When the first of the <see cref="PullRequestReads" /> was, or null before any.</summary>
+    public DateTimeOffset? PullRequestReadsSince { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

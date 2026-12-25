@@ -35,9 +35,14 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     private const string CODE_CHALLENGE_METHOD_PARAMETER = "code_challenge_method";
     private const string CODE_CHALLENGE_METHOD = "S256";
     private const string CODE_VERIFIER_PARAMETER = "code_verifier";
+    private const string ACCESS_TYPE_PARAMETER = "access_type";
+    private const string OFFLINE_ACCESS_TYPE = "offline";
     private const string BASIC_SCHEME = "Basic";
     private const string INVALID_CLIENT = "invalid_client";
     private const string UNAUTHORIZED_CLIENT = "unauthorized_client";
+
+    /// <summary>The issuer Google's configuration states.</summary>
+    private const string GOOGLE_ISSUER = "https://accounts.google.com";
 
     /// <summary>The code Microsoft Entra ID gives for an app that is not in the directory.</summary>
     private const int ENTRA_UNKNOWN_APP = 700016;
@@ -51,11 +56,18 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     /// <summary>How long the provider may take to answer one request before it counts as unreachable.</summary>
     public static readonly TimeSpan ANSWER_TIMEOUT = TimeSpan.FromSeconds(10);
 
+    /// <summary>What asks Google for a refresh token at every sign-in, on its consent screen.</summary>
+    private static readonly (string, string)[] GOOGLE_REFRESH_TOKEN_REQUEST =
+    [
+        (ACCESS_TYPE_PARAMETER, OFFLINE_ACCESS_TYPE),
+        (OpenIdConnectParameterNames.Prompt, OpenIdConnectPrompt.Consent),
+    ];
+
     private HttpClient Http => httpClients.CreateClient(HTTP_CLIENT_NAME);
 
-    /// <summary>Whether <paramref name="configuration" /> offers the refresh token grant.</summary>
+    /// <summary>Whether <paramref name="configuration" /> lists the refresh token grant or the scope that asks for a refresh token.</summary>
     public static bool OffersRefreshTokens(OpenIdConnectConfiguration configuration) =>
-        configuration.GrantTypesSupported.Contains(REFRESH_TOKEN_GRANT);
+        configuration.GrantTypesSupported.Contains(REFRESH_TOKEN_GRANT) || configuration.ScopesSupported.Contains(OFFLINE_ACCESS_SCOPE);
 
     /// <summary>The address that sends a browser to <paramref name="provider" /> to sign in for <paramref name="ticket" />.</summary>
     public static string AuthorizeAddress(OpenedProvider provider, ProviderSignInTicket ticket)
@@ -63,7 +75,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         OpenIdConnectConfiguration configuration = provider.Configuration;
         string scopes = string.Join(' ', new[] { SCOPES, OFFLINE_ACCESS_SCOPE, GROUPS_SCOPE }.Where(scope => scope == SCOPES || configuration.ScopesSupported.Contains(scope)));
         string challenge = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(ticket.CodeVerifier)));
+        (string, string)[] refreshTokenRequest = configuration.Issuer == GOOGLE_ISSUER ? GOOGLE_REFRESH_TOKEN_REQUEST : [];
         return QueryStrings.Append(configuration.AuthorizationEndpoint,
+        [
             (OpenIdConnectParameterNames.ResponseType, OpenIdConnectResponseType.Code),
             (OpenIdConnectParameterNames.ClientId, provider.ClientId),
             (OpenIdConnectParameterNames.RedirectUri, ticket.CallbackAddress),
@@ -71,7 +85,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             (OpenIdConnectParameterNames.State, ticket.State),
             (OpenIdConnectParameterNames.Nonce, ticket.Nonce),
             (CODE_CHALLENGE_PARAMETER, challenge),
-            (CODE_CHALLENGE_METHOD_PARAMETER, CODE_CHALLENGE_METHOD));
+            (CODE_CHALLENGE_METHOD_PARAMETER, CODE_CHALLENGE_METHOD),
+            .. refreshTokenRequest,
+        ]);
     }
 
     /// <summary>

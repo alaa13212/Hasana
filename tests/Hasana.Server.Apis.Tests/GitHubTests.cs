@@ -111,18 +111,13 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_link_Hasana_cannot_read_is_refused_saying_why()
+    public async Task A_link_that_names_no_pull_request_on_the_connected_GitHub_is_refused_saying_why()
     {
         FakePullRequest pull = GitHub.Pull(7);
         await TestWorkspace.AssertRefusedAsync(Refusal.GitHubNotConnected, () => RequestAsync(Linked(pull)));
         await ConnectAsync();
 
         await TestWorkspace.AssertRefusedAsync(Refusal.InvalidPullRequestAddress, () => RequestAsync(new DeliverableForm { PullRequestUrl = "https://gitlab.com/alnoor/site/pull/7", KindId = _pullKind }));
-        GitHub.Uninstalled["alnoor/site"] = true;
-        await TestWorkspace.AssertRefusedAsync(Refusal.GitHubAppNotInstalled, () => RequestAsync(Linked(pull)));
-        GitHub.Uninstalled.Clear();
-        pull.IsMissing = true;
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPullRequest, () => RequestAsync(Linked(pull)));
         Assert.Null((await DetailAsync()).Review);
     }
 

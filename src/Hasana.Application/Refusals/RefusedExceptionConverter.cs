@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Hasana.Application.Forms;
+using Hasana.Application.Invites;
+using Hasana.Application.People;
 using Hasana.Application.Selections;
 using Hasana.Application.TaskTemplates;
 using Hasana.RemoteService;
@@ -9,7 +11,7 @@ namespace Hasana.Application.Refusals;
 
 /// <summary>
 ///     Carries a <see cref="RefusedException" /> across the HTTP API as its <see cref="Refusal" /> code, an <see cref="AnswersRefusedException" /> as its refused answers, a
-///     <see cref="TemplateAssigneesRefusedException" /> as its refused assignees and a <see cref="SelectionRefusedException" /> as the tasks in the way. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
+///     <see cref="TemplateAssigneesRefusedException" /> as its refused assignees, a <see cref="SelectionRefusedException" /> as the tasks in the way and an <see cref="UnconfirmedInviteException" /> as the person to confirm. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
 /// </summary>
 internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
 {
@@ -17,6 +19,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
     private const string ANSWERS_TYPE = "answers-refused";
     private const string TEMPLATE_ASSIGNEES_TYPE = "template-assignees-refused";
     private const string SELECTION_TYPE = "selection-refused";
+    private const string UNCONFIRMED_INVITE_TYPE = "unconfirmed-invite";
 
     public bool TryToError(Exception exception, [NotNullWhen(true)] out RemoteError? error)
     {
@@ -25,6 +28,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             AnswersRefusedException answers => new RemoteError(ANSWERS_TYPE, RemoteJson.ToElement(answers.Answers)),
             TemplateAssigneesRefusedException assignees => new RemoteError(TEMPLATE_ASSIGNEES_TYPE, RemoteJson.ToElement(assignees.Refusal)),
             SelectionRefusedException selection => new RemoteError(SELECTION_TYPE, RemoteJson.ToElement(selection.Tasks)),
+            UnconfirmedInviteException unconfirmed => new RemoteError(UNCONFIRMED_INVITE_TYPE, RemoteJson.ToElement(unconfirmed.Holder)),
             RemoteCallTooLargeException => new RemoteError(TYPE, RemoteJson.ToElement(Refusal.TooMuchSent)),
             RefusedException refused => new RemoteError(TYPE, RemoteJson.ToElement(refused.Reason)),
             _ => null,
@@ -40,6 +44,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             ANSWERS_TYPE => new AnswersRefusedException(error.Data.Deserialize<IReadOnlyList<AnswerRefusal>>(RemoteJson.OPTIONS)!),
             TEMPLATE_ASSIGNEES_TYPE => new TemplateAssigneesRefusedException(error.Data.Deserialize<TemplateAssigneesRefusal>(RemoteJson.OPTIONS)!),
             SELECTION_TYPE => new SelectionRefusedException(error.Data.Deserialize<IReadOnlyList<BlockingTask>>(RemoteJson.OPTIONS)!),
+            UNCONFIRMED_INVITE_TYPE => new UnconfirmedInviteException(error.Data.Deserialize<PersonSummary>(RemoteJson.OPTIONS)!),
             _ => null,
         };
         return exception is not null;

@@ -221,6 +221,7 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
     public async Task Another_provider_judges_people_by_their_own_email_and_not_the_one_the_old_provider_gave()
     {
         await SignInProviderTests.TurnPasswordSignInOffAsync(Server, _workspace.Admin.Browser);
+        await SignInAsync(new ProviderAccount("noor-at-provider", "huda@partner.example"));
         await SignInAsync(HUDA with { Email = "huda@partner.example" });
         await using HasanaDbContext db = Server.OpenDatabase();
         await db.SignInProviders.ExecuteUpdateAsync(setters => setters.SetProperty(provider => provider.Issuer, "https://old.example"), Ct);

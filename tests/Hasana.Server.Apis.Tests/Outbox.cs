@@ -12,6 +12,9 @@ public sealed class Outbox : IEmailSender
     private readonly List<EmailMessage> _sent = new();
     private readonly ConcurrentDictionary<string, byte> _failingRecipients = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>What sending waits for, given the token that stops it; null to send at once.</summary>
+    public Func<CancellationToken, Task>? WhileSending { get; set; }
+
     public bool CanSend => true;
 
     public IReadOnlyList<EmailMessage> Sent
@@ -23,15 +26,16 @@ public sealed class Outbox : IEmailSender
         }
     }
 
-    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         if (_failingRecipients.ContainsKey(message.To))
             throw new InvalidOperationException("The test SMTP server is unreachable.");
 
+        if (WhileSending is { } wait)
+            await wait(cancellationToken);
+
         lock (_sent)
             _sent.Add(message);
-
-        return Task.CompletedTask;
     }
 
     /// <summary>Every email sent to <paramref name="to" />.</summary>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225025149_TrackAccess";
+    public override string LastMigrationId => "20261225044145_LimitSignInAttempts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2081,12 +2081,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(300)")
                     .HasColumnName("name");
 
+                b.Property<long?>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
                 b.HasKey("Id")
                     .HasName("pk_asana_users");
 
                 b.HasIndex("Gid")
                     .IsUnique()
                     .HasDatabaseName("ix_asana_users_gid");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_asana_users_person_id");
 
                 b.ToTable("asana_users");
             });
@@ -2969,6 +2976,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateTimeOffset?>("EmailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("emailed_at");
+
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
@@ -3026,6 +3037,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("deactivated_at");
 
+                b.Property<bool?>("DidProviderGiveRefreshToken")
+                    .HasColumnType("boolean")
+                    .HasColumnName("did_provider_give_refresh_token");
+
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(320)
@@ -3069,6 +3084,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
                     .HasColumnName("provider_subject");
+
+                b.Property<int>("PullRequestReads")
+                    .HasColumnType("integer")
+                    .HasColumnName("pull_request_reads");
+
+                b.Property<DateTimeOffset?>("PullRequestReadsSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pull_request_reads_since");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -5889,9 +5912,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("encrypted_client_secret");
 
-                b.Property<bool>("HasRefreshTokens")
+                b.Property<bool>("HasListedRefreshTokens")
                     .HasColumnType("boolean")
-                    .HasColumnName("has_refresh_tokens");
+                    .HasColumnName("has_listed_refresh_tokens");
 
                 b.Property<bool>("IsPasswordSignInOff")
                     .HasColumnType("boolean")
@@ -5907,6 +5930,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_sign_in_providers");
 
                 b.ToTable("sign_in_providers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.WrongPasswordCount", b =>
+            {
+                b.Property<string>("EmailHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("email_hash");
+
+                b.Property<int>("Count")
+                    .HasColumnType("integer")
+                    .HasColumnName("count");
+
+                b.Property<DateTimeOffset>("LastTriedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_tried_at");
+
+                b.HasKey("EmailHash")
+                    .HasName("pk_wrong_password_counts");
+
+                b.HasIndex("LastTriedAt")
+                    .HasDatabaseName("ix_wrong_password_counts_last_tried_at");
+
+                b.ToTable("wrong_password_counts");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
@@ -8610,6 +8657,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_asana_portfolio_items_asana_portfolios_portfolio_id");
 
                 b.Navigation("Portfolio");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaUser", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .HasConstraintName("fk_asana_users_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>

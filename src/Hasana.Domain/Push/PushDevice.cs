@@ -15,6 +15,9 @@ public sealed class PushDevice
 
     public const int MAX_KEY_LENGTH = 200;
 
+    /// <summary>The most devices one person has push on for.</summary>
+    public const int MAX_PER_PERSON = 20;
+
     /// <summary>How long after its last use a device goes quiet.</summary>
     public static readonly TimeSpan QUIET_AFTER = TimeSpan.FromDays(3);
 

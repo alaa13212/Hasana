@@ -45,7 +45,7 @@ public sealed class PullRequest : IWorkRecord
 
     public DateTimeOffset ReadAt { get; set; }
 
-    /// <summary>When a read of it was last queued; null for never.</summary>
+    /// <summary>When the read of it last queued is due, which may be still to come; null for never.</summary>
     public DateTimeOffset? ReadRequestedAt { get; set; }
 
     public Deliverable Deliverable { get; set; } = null!;

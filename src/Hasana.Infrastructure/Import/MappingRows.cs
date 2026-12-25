@@ -64,6 +64,7 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
             rows[gid] = db.AsanaUsers.Add(new AsanaUser { Gid = gid }).Entity;
 
         Dictionary<string, string?> emails = await ReadEmailsAsync(listed, rows.Values, cancellationToken);
+        await JoinPeopleAsync(rows.Values, emails, cancellationToken);
         bool canSignIn = await db.SignInProviders.AnyAsync(cancellationToken);
         foreach ((string gid, AsanaUser row) in rows)
         {
@@ -77,24 +78,45 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
         }
     }
 
+    /// <summary>Has each of <paramref name="rows" /> that joins nobody join the person with its email among <paramref name="emails" />, if any.</summary>
+    private async Task JoinPeopleAsync(IEnumerable<AsanaUser> rows, IReadOnlyDictionary<string, string?> emails, CancellationToken cancellationToken)
+    {
+        List<AsanaUser> joining = rows.Where(row => row.PersonId is null && emails[row.Gid] is not null).ToList();
+        string[] wanted = joining.Select(row => emails[row.Gid]!).ToArray();
+        Dictionary<string, long> people = await db.People.Where(person => wanted.Contains(person.Email)).ToDictionaryAsync(person => person.Email, person => person.Id, cancellationToken);
+        foreach (AsanaUser row in joining)
+        {
+            if (people.TryGetValue(emails[row.Gid]!, out long personId))
+                row.PersonId = personId;
+        }
+    }
+
     /// <summary>
-    ///     The email each of <paramref name="rows" /> has after the crawl, by Asana id: the one <paramref name="listed" /> gives, or the stored one while it gives none or a person in Hasana has the stored one.
-    ///     An email stored on one row that the crawl gives to another user is that user's, and both take what the crawl gives.
+    ///     The email each of <paramref name="rows" /> has after the crawl, by Asana id: the one <paramref name="listed" /> gives, or the stored one while it gives none or the person the row joins has the
+    ///     stored one. An email stored on one row that the crawl gives to another user is that user's, and both take what the crawl gives. When the person the first row joins still has that email, both
+    ///     rows also leave the person they join.
     /// </summary>
     private async Task<Dictionary<string, string?>> ReadEmailsAsync(Dictionary<string, JsonObject> listed, IReadOnlyCollection<AsanaUser> rows, CancellationToken cancellationToken)
     {
         Dictionary<string, string?> given = rows.ToDictionary(row => row.Gid, row => listed.GetValueOrDefault(row.Gid)?.EmailOf());
         ILookup<string?, string> holders = given.ToLookup(user => user.Value, user => user.Key);
         HashSet<string?> moved = rows.Where(row => row.Email is not null && holders[row.Email].Any(gid => gid != row.Gid)).Select(row => row.Email).ToHashSet();
-        string[] changed = rows.Where(row => given[row.Gid] is not null && row.Email != given[row.Gid]).Select(row => row.Email).OfType<string>().ToArray();
-        HashSet<string> joined = (await db.People.Where(person => changed.Contains(person.Email)).Select(person => person.Email).ToListAsync(cancellationToken)).ToHashSet();
+        long[] joined = rows.Select(row => row.PersonId).OfType<long>().ToArray();
+        Dictionary<long, string> emailOf = await db.People.Where(person => joined.Contains(person.Id)).ToDictionaryAsync(person => person.Id, person => person.Email, cancellationToken);
+        string[] stored = rows.Where(row => row.PersonId is null).Select(row => row.Email).OfType<string>().ToArray();
+        HashSet<string?> held = (await db.People.Where(person => stored.Contains(person.Email)).Select(person => (string?)person.Email).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<string> keeping = rows.Where(row => row.PersonId is { } id ? emailOf[id] == row.Email : held.Contains(row.Email)).Select(row => row.Gid).ToHashSet();
+        HashSet<string?> handedOver = rows.Where(row => keeping.Contains(row.Gid) && moved.Contains(row.Email)).Select(row => row.Email).ToHashSet();
+        foreach (AsanaUser row in rows.Where(row => row.PersonId is { } id && (handedOver.Contains(emailOf[id]) || handedOver.Contains(given[row.Gid]))))
+            row.PersonId = null;
+
         return rows.ToDictionary(row => row.Gid, row =>
         {
             string? email = given[row.Gid];
             if (row.Email is null || moved.Contains(row.Email) || moved.Contains(email))
                 return email;
 
-            return email is null || joined.Contains(row.Email) ? row.Email : email;
+            return email is null || keeping.Contains(row.Gid) ? row.Email : email;
         });
     }
 

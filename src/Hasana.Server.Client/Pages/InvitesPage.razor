@@ -1,13 +1,17 @@
 @attribute [Route(InvitesPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Invites
+@using Hasana.Application.People
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Formatting
 @inject IInviteService InviteService
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IFormatter Formatter
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@Intro" IsWide="true">
@@ -19,11 +23,20 @@
             @if (_isPasswordSignInOn == true)
             {
                 <div class="view-toolbar">
-                    <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
+                    <FormDialog Id="@FORM_ID" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync" OnRefused="AskWhomForAsync">
                         <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
                                    @bind-Value="_form.Name"/>
                         <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
                     </FormDialog>
+                    <ConfirmDialog Id="@CONFIRM_ID" Title="@Localizer["ConfirmInvite"]" ConfirmId="@($"{CONFIRM_ID}-send")" ConfirmText="@Localizer["SendInvite"]" ConfirmClass="btn-primary"
+                                   OnConfirm="SendConfirmedAsync">
+                        <Message>
+                            @if (_holder is not null)
+                            {
+                                @Localizer.WithUserText("ConfirmInviteIntro", _holder.Email, _holder.Name)
+                            }
+                        </Message>
+                    </ConfirmDialog>
                 </div>
             }
             @if (_sent is not null && _isPasswordSignInOn == true)
@@ -58,10 +71,14 @@
     /// <summary>Where workspace admins invite people.</summary>
     public const string ROUTE = "/invites";
 
-    private readonly InviteForm _form = new();
+    private const string FORM_ID = "invite";
+    private const string CONFIRM_ID = "confirm-invite";
+
+    private InviteForm _form = new();
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
+    private PersonSummary? _holder;
     private bool? _isPasswordSignInOn;
     private bool _isPasswordForAdminsOnly;
 
@@ -92,8 +109,34 @@
 
     private async Task InviteAsync(InviteForm form)
     {
-        _sent = await InviteService.InviteAsync(form, CancellationToken.None);
-        _sentTo = form.Name.Trim();
+        try
+        {
+            _sent = await InviteService.InviteAsync(form, CancellationToken.None);
+            _sentTo = form.Name.Trim();
+        }
+        catch (UnconfirmedInviteException unconfirmed)
+        {
+            _holder = unconfirmed.Holder;
+            throw;
+        }
+    }
+
+    /// <summary>Asks whether the invite is for the person who has its email, when that is what it was refused for.</summary>
+    private Task AskWhomForAsync(Application.Refusals.Refusal refusal) => refusal == Application.Refusals.Refusal.InviteNotConfirmed ? Elements.ShowDialogAsync(CONFIRM_ID) : Task.CompletedTask;
+
+    private async Task SendConfirmedAsync()
+    {
+        if (_holder is not { } holder)
+            return;
+
+        _sent = null;
+        await Elements.CloseDialogAsync(FORM_ID);
+        await ActAsync(async () =>
+        {
+            _sent = await InviteService.InviteAsync(new InviteForm { Name = _form.Name, Email = holder.Email, ConfirmedPersonId = holder.Id }, CancellationToken.None);
+            _sentTo = holder.Name;
+            _form = new InviteForm();
+        });
     }
 
     private async Task ShowSentAsync()
