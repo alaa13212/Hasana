@@ -1,7 +1,8 @@
-@using Hasana.Application.Comments
+@typeparam TValue where TValue : struct, Enum
 @using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <article id="status-update-@Summary.Id" class="flex flex-col gap-3">
@@ -13,21 +14,18 @@
         @if (View.CanEdit)
         {
             <MoreActionsMenu Id="@($"status-update-actions-{Summary.Id}")" @bind-IsOpen="_isMenuOpen">
-                <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost justify-start" href="@ProjectLink.StatusUpdateEditPathOf(View.ProjectId, Summary.Id)">
+                <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost justify-start" href="@EditHref">
                     <Icon Name="IconName.Pencil" Class="size-4"/>
                     @Localizer["Edit"]
                 </a>
                 <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]"
                                Title="@Localizer["DeleteStatusUpdate"]" OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
-                    <Message>@Localizer["DeleteStatusUpdateIntro"]</Message>
+                    <Message>@(DeletingText ?? Localizer["DeleteStatusUpdateIntro"].Value)</Message>
                 </ConfirmButton>
             </MoreActionsMenu>
         }
     </div>
-    @if (IsInHistory && View.Progress is { } progress)
-    {
-        <ProgressFacts Id="@($"status-update-progress-{Summary.Id}")" Progress="progress"/>
-    }
+    @Progress
     @if (View.CurrentProgressHtml.Length > 0)
     {
         <div>
@@ -42,9 +40,9 @@
             <RichTextView Html="@View.NextStepsHtml" EmptyText="" id="@($"status-update-next-{Summary.Id}")" class="rich-text break-words"/>
         </div>
     }
-    <LikeButton Id="@($"like-status-update-{Summary.Id}")" Kind="LikedKind.StatusUpdate" ItemId="Summary.Id" Likes="View.Likes"
-                Label="@Localizer["LikeStatusUpdate", Summary.Title.Isolated()]" OnChanged="OnChanged"/>
-    <StatusUpdateComments StatusUpdateId="Summary.Id" ProjectId="View.ProjectId" Comments="Comments" OnChanged="OnChanged"/>
+    <LikeButton Id="@($"like-status-update-{Summary.Id}")" Kind="Kind" ItemId="Summary.Id" Likes="View.Likes"
+                Label="@Localizer["LikeStatusUpdate", (Summary.Title.Length > 0 ? Summary.Title : Localizer.Name(Summary.Value)).Isolated()]" OnChanged="OnChanged"/>
+    @ChildContent
 </article>
 
 @code {
@@ -56,17 +54,33 @@
 
     /// <summary>The Status update shown in full.</summary>
     [Parameter, EditorRequired]
-    public StatusUpdateView View { get; set; } = null!;
+    public IStatusUpdateView<TValue> View { get; set; } = null!;
 
-    /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time but not the progress it was posted at.</summary>
+    /// <summary>Whether the update sits under its line of the history, which already says its value, title, author and time.</summary>
     [Parameter]
     public bool IsInHistory { get; set; }
 
-    /// <summary>The update's comments, oldest first.</summary>
+    /// <summary>What a Like of the update is given to.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<CommentView> Comments { get; set; } = [];
+    public LikedKind Kind { get; set; }
 
-    /// <summary>Runs after the person changed the update's comments or their like of it, so they are read again.</summary>
+    /// <summary>The page that edits the update.</summary>
+    [Parameter, EditorRequired]
+    public string EditHref { get; set; } = string.Empty;
+
+    /// <summary>What deleting the update does, which the person confirms; null for the usual words.</summary>
+    [Parameter]
+    public string? DeletingText { get; set; }
+
+    /// <summary>The progress the update was posted at, above its text; null to leave it out.</summary>
+    [Parameter]
+    public RenderFragment? Progress { get; set; }
+
+    /// <summary>What stands under the update, such as its comments; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs after the person changed what stands under the update or their like of it, so they are read again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
@@ -74,5 +88,5 @@
     [Parameter]
     public EventCallback<long> OnDelete { get; set; }
 
-    private StatusUpdateSummary Summary => View.Summary;
+    private IStatusUpdateSummary<TValue> Summary => View.Summary;
 }

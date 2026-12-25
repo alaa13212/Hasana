@@ -1,5 +1,6 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -60,8 +61,11 @@ public sealed record Notice
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipients; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipients, or that was closed or reopened; null for any other kind.</summary>
     public long? GoalId { get; init; }
+
+    /// <summary>The result the goal was closed with; null for any other kind.</summary>
+    public GoalStatus? GoalResult { get; init; }
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }

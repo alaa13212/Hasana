@@ -24,24 +24,33 @@ public sealed record GoalDetail(
     /// <summary>Who may read the goal.</summary>
     public ItemVisibility Visibility { get; init; }
 
+    /// <summary>The result of a closed goal, or what the last Status update with an open status says of an open one; null for none.</summary>
+    public GoalStatus? Status { get; init; }
+
+    /// <summary>Whether the goal is closed, and its measure, value, connections and weights stand still.</summary>
+    public bool IsClosed { get; init; }
+
     /// <summary>The goal's Goal members, by name.</summary>
     public IReadOnlyList<PersonSummary> Members { get; init; } = [];
 
     /// <summary>The page of <paramref name="goal" />, whose team, owner and members with their people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalDetail From(Goal goal, GoalReadout readout) =>
-        new(goal.Id, goal.Name, goal.TeamId, goal.Team?.Name, goal.Owner is null ? null : PersonSummary.From(goal.Owner), goal.Period, goal.Period.IsPastOn(readout.Calendar.Today),
+        new(goal.Id, goal.Name, goal.TeamId, goal.Team?.Name, goal.Owner is null ? null : PersonSummary.From(goal.Owner), goal.Period, !goal.IsClosed && goal.Period.IsPastOn(readout.Calendar.Today),
             readout.CanEdit, readout.Description, readout.DescriptionHtml, readout.LatestActivity, readout.HasMoreActivity, readout.Calendar)
         {
             Visibility = goal.Visibility,
+            Status = readout.Status,
+            IsClosed = goal.IsClosed,
             Members = PersonSummary.ByName(goal.Members.Select(member => member.Person)),
         };
 }
 
-/// <summary>What a goal's page adds to the goal: whether the caller may change it, its description as shown to them, its latest activity and what picking a period needs.</summary>
+/// <summary>What a goal's page adds to the goal: whether the caller may change it, its description as shown to them, its latest activity, what picking a period needs and its status.</summary>
 public sealed record GoalReadout(
     bool CanEdit,
     string Description,
     string DescriptionHtml,
     IReadOnlyList<GoalActivityView> LatestActivity,
     bool HasMoreActivity,
-    GoalCalendar Calendar);
+    GoalCalendar Calendar,
+    GoalStatus? Status);

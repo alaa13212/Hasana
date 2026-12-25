@@ -112,7 +112,7 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
     private async Task ChangeItemAsync(GoalItemForm form, Func<Goal, GoalConnection?, Task> change, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await access.ChangeAsync(form.GoalId, async goal =>
+        await access.ChangeOpenAsync(form.GoalId, async goal =>
         {
             await RequireReadableAsync(form.Item, cancellationToken);
             await change(goal, await db.GoalConnections.SingleOrDefaultAsync(GoalConnection.Connects(goal.Id, form.Item), cancellationToken));

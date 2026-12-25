@@ -233,7 +233,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
 
     private async Task EditAsync(TestWorkspace.Member by, Edit edit)
     {
-        StatusUpdateContent seen = StatusUpdateContent.Of(await Updates(by).GetStatusUpdateAsync(edit.StatusUpdateId, Ct));
+        StatusUpdateContent<StatusUpdateValue> seen = StatusUpdateContent<StatusUpdateValue>.Of(await Updates(by).GetStatusUpdateAsync(edit.StatusUpdateId, Ct));
         await Updates(by).EditAsync(new StatusUpdateEditForm { StatusUpdateId = edit.StatusUpdateId, Previous = seen, Value = edit.Value, Title = edit.Title }, Ct);
     }
 

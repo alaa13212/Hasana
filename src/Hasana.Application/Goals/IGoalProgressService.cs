@@ -5,7 +5,7 @@ namespace Hasana.Application.Goals;
 
 /// <summary>
 ///     How a goal is measured and the values set for it by hand. Whoever may change the goal changes how it is measured, which its activity keeps; they and an Organisation
-///     goal's owner set and remove its values, which only its progress line keeps. Reaching the target tells nobody and closes nothing. An agent changes none of it: it is
+///     goal's owner set and remove its values, which only its progress line keeps. Reaching the target tells nobody and closes nothing. Once the goal is closed none of it changes, and each is refused with <see cref="Refusal.GoalClosed" />. An agent changes none of it: it is
 ///     refused with <see cref="Refusal.GoalChangeNotForAgents" />.
 /// </summary>
 [RemoteService]

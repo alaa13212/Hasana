@@ -21,7 +21,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections, IGoalProgressService goalProgress,
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections, IGoalProgressService goalProgress, IGoalStatusUpdateService goalUpdates,
     ITaskTemplateService taskTemplates, IRuleService rules)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
@@ -139,6 +139,20 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Sets a goal's current value.")]
     public Task SetGoalValueAsync(long goalId, CancellationToken cancellationToken) =>
         goalProgress.SetValueAsync(new GoalValueForm { GoalId = goalId, Number = 1 }, cancellationToken);
+
+    [McpServerTool(Name = "test_post_goal_update", ReadOnly = false)]
+    [Description("Posts a status update of a goal.")]
+    public Task PostGoalUpdateAsync(long goalId, CancellationToken cancellationToken) =>
+        goalUpdates.PostAsync(new NewGoalStatusUpdateForm { GoalId = goalId, Value = GoalStatus.OnTrack, Title = "Week one" }, cancellationToken);
+
+    [McpServerTool(Name = "test_close_goal", ReadOnly = false)]
+    [Description("Closes a goal.")]
+    public Task CloseGoalAsync(long goalId, CancellationToken cancellationToken) =>
+        goalUpdates.CloseAsync(new GoalClosingForm { GoalId = goalId, Result = GoalStatus.Achieved }, cancellationToken);
+
+    [McpServerTool(Name = "test_reopen_goal", ReadOnly = false)]
+    [Description("Reopens a goal.")]
+    public Task ReopenGoalAsync(long goalId, CancellationToken cancellationToken) => goalUpdates.ReopenAsync(goalId, cancellationToken);
 
     [McpServerTool(Name = "test_connect_project_to_goal", ReadOnly = false)]
     [Description("Connects a project to a goal.")]

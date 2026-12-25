@@ -219,7 +219,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
         page.Find("#remove-goal-value-1-confirm").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("This value was already removed.", page.Find("#goal-progress").TextContent));
+        page.WaitForAssertion(() => Assert.Contains("This value was already removed.", page.Find("#goal-progress-line").TextContent));
     }
 
     [Theory]

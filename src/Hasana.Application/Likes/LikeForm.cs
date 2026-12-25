@@ -10,7 +10,7 @@ public sealed class LikeForm
     [DefinedValue(Refusal.UnknownLikedKind)]
     public LikedKind Kind { get; set; }
 
-    /// <summary>The id of the task, comment or Status update.</summary>
+    /// <summary>The id of the task, comment, or Status update of a project or a goal.</summary>
     public long ItemId { get; set; }
 
     public bool IsLiked { get; set; }

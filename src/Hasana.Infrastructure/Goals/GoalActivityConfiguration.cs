@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Goals;
 
-/// <summary>Stores <see cref="GoalActivity.Kind" /> and <see cref="GoalActivity.ItemKind" /> as their names, keeps the people an entry names, and keeps an entry whose connected item goes.</summary>
+/// <summary>Stores <see cref="GoalActivity.Kind" />, <see cref="GoalActivity.ItemKind" /> and <see cref="GoalActivity.Status" /> as their names, keeps the people an entry names, and keeps an entry whose connected item goes.</summary>
 internal sealed class GoalActivityConfiguration : IEntityTypeConfiguration<GoalActivity>
 {
     private const int MAX_KIND_LENGTH = 30;
@@ -14,6 +14,7 @@ internal sealed class GoalActivityConfiguration : IEntityTypeConfiguration<GoalA
     {
         builder.Property(activity => activity.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.Property(activity => activity.ItemKind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
+        builder.Property(activity => activity.Status).HasGoalStatus();
         builder.ComplexProperty(activity => activity.FromPeriod, period => period.HasGoalPeriod());
         builder.ComplexProperty(activity => activity.ToPeriod, period => period.HasGoalPeriod());
         builder.ComplexProperty(activity => activity.FromMeasure, measure => measure.HasGoalMeasure());

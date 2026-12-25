@@ -1,0 +1,63 @@
+@typeparam TValue where TValue : struct, Enum
+@typeparam TOpen where TOpen : class
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+
+<RefusalAlert Refusal="Refusal"/>
+<ItemList TItem="IStatusUpdateSummary<TValue>" Id="status-update-history" Items="Earlier" IsPlain="true" EmptyText="">
+    <ItemTemplate Context="update">
+        <div class="list-col-grow flex min-w-0 flex-col gap-2">
+            <button type="button" id="status-update-open-@update.Id" class="btn btn-ghost h-auto justify-start py-2 text-start font-normal"
+                    aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => ToggleAsync(update.Id)">
+                <StatusUpdateHeader Summary="update"/>
+            </button>
+            @if (_open is { } open && _openId == update.Id)
+            {
+                @Article(open)
+            }
+        </div>
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    private TOpen? _open;
+    private long? _openId;
+
+    /// <summary>The earlier Status updates, newest first; a new list reads the open one again.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<IStatusUpdateSummary<TValue>> Earlier { get; set; } = [];
+
+    /// <summary>Reads the update with an id for <see cref="Article" />.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, CancellationToken, Task<TOpen>> Read { get; set; } = null!;
+
+    /// <summary>The open update in full, under its line.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TOpen> Article { get; set; } = null!;
+
+    /// <summary>Runs with the id of the update the person opens before it is read, and with null once they close it.</summary>
+    [Parameter]
+    public EventCallback<long?> OnOpening { get; set; }
+
+    protected override ReadSource LoadsFor => new(Earlier);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_openId is not { } openId || Earlier.All(update => update.Id != openId))
+        {
+            _openId = null;
+            _open = null;
+            return;
+        }
+
+        _open = await Read(openId, cancellationToken);
+    }
+
+    private async Task ToggleAsync(long statusUpdateId)
+    {
+        _openId = _openId == statusUpdateId ? null : statusUpdateId;
+        _open = null;
+        await OnOpening.InvokeAsync(_openId);
+        await ReloadAsync();
+    }
+}

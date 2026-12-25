@@ -32,4 +32,16 @@ public enum GoalActivityKind
 
     /// <summary>The visibility changed, from and to.</summary>
     VisibilityChanged,
+
+    /// <summary>A Status update was posted.</summary>
+    StatusUpdatePosted,
+
+    /// <summary>A Status update was deleted.</summary>
+    StatusUpdateDeleted,
+
+    /// <summary>The goal was closed with a result.</summary>
+    Closed,
+
+    /// <summary>The goal was opened again.</summary>
+    Reopened,
 }

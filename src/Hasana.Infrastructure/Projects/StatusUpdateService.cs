@@ -1,5 +1,4 @@
 using Hasana.Application.Calendar;
-using Hasana.Application.Likes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -72,7 +71,7 @@ internal sealed class StatusUpdateService(
     {
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        WrittenParts written = Store(form, cancellationToken);
+        WrittenStatusUpdate<StatusUpdateValue> written = WrittenStatusUpdate<StatusUpdateValue>.Of(form, markdownText, cancellationToken);
         IReadOnlyList<MentionLink> mentioned = written.Mentions(cancellationToken);
         StatusUpdate posted = null!;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
@@ -84,15 +83,12 @@ internal sealed class StatusUpdateService(
             posted = new StatusUpdate
             {
                 ProjectId = form.ProjectId,
-                Value = form.Value!.Value,
-                Title = form.Title.Trim(),
-                CurrentProgress = written.CurrentProgress.Value,
-                NextSteps = written.NextSteps.Value,
                 AuthorId = actor.RequirePersonId(),
                 IsByAgent = actor.IsAgent,
                 PostedAt = clock.GetUtcNow(),
                 Progress = await CountProgressAsync(form.ProjectId, cancellationToken),
             };
+            written.WriteTo(posted);
             db.StatusUpdates.Add(posted);
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.StatusUpdatePosted) { ToLabelOrName = posted.Title });
             if (posted.Value == StatusUpdateValue.Complete)
@@ -109,22 +105,18 @@ internal sealed class StatusUpdateService(
     {
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(await FindProjectIdAsync(form.StatusUpdateId, cancellationToken), cancellationToken);
-        WrittenParts written = Store(form, cancellationToken);
-        WrittenParts seen = Read(form.Previous, cancellationToken);
+        WrittenStatusUpdate<StatusUpdateValue> written = WrittenStatusUpdate<StatusUpdateValue>.Of(form, markdownText, cancellationToken);
+        WrittenStatusUpdate<StatusUpdateValue> seen = WrittenStatusUpdate<StatusUpdateValue>.Seen(form.Previous, markdownText, cancellationToken);
         IReadOnlyList<MentionLink> mentioned = written.Mentions(cancellationToken).Except(seen.Mentions(cancellationToken)).ToList();
         await ChangeAsync(form.StatusUpdateId, async update =>
         {
-            string title = form.Title.Trim();
-            if (update.Value == form.Value && update.Title == title && written.IsIn(update))
+            if (written.IsIn(update))
                 return;
 
-            if (update.Value != form.Previous.Value || update.Title != form.Previous.Title || !seen.IsIn(update))
+            if (!seen.IsIn(update))
                 throw new RefusedException(Refusal.StatusUpdateChanged);
 
-            update.Value = form.Value!.Value;
-            update.Title = title;
-            update.CurrentProgress = written.CurrentProgress.Value;
-            update.NextSteps = written.NextSteps.Value;
+            written.WriteTo(update);
             update.IsEdited = true;
             await ReopenUnlessLatestIsCompleteAsync(update.ProjectId, deletedId: null, cancellationToken);
             await notices.ProduceStatusUpdateMentionsAsync(update, mentioned, cancellationToken);
@@ -184,20 +176,9 @@ internal sealed class StatusUpdateService(
 
     private async Task<StatusUpdateView> ViewAsync(StatusUpdate update, bool canEdit, CancellationToken cancellationToken)
     {
-        (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
-        (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
-        LikesView given = await likes.ReadOfStatusUpdateAsync(update.Id, cancellationToken);
-        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml, given));
+        StatusUpdateReading reading = new(canEdit, await likes.ReadOfStatusUpdateAsync(update.Id, cancellationToken));
+        return StatusUpdateView.From(update, await richText.ReadOutAsync(update, reading, cancellationToken));
     }
-
-    private WrittenParts Store(StatusUpdateContentBase form, CancellationToken cancellationToken) => new(
-        TextLimit.OF_STATUS_UPDATE_TEXT.Store(form.CurrentProgress, markdownText, cancellationToken),
-        TextLimit.OF_STATUS_UPDATE_TEXT.Store(form.NextSteps, markdownText, cancellationToken));
-
-    /// <summary>The parts of <paramref name="content" /> as they are stored, however long.</summary>
-    private WrittenParts Read(StatusUpdateContent content, CancellationToken cancellationToken) => new(
-        TextLimit.OF_STATUS_UPDATE_TEXT.Read(content.CurrentProgress, markdownText, cancellationToken),
-        TextLimit.OF_STATUS_UPDATE_TEXT.Read(content.NextSteps, markdownText, cancellationToken));
 
     /// <summary>The project of the Status update with <paramref name="statusUpdateId" />; refuses with <see cref="Refusal.UnknownStatusUpdate" /> unless the caller may read it.</summary>
     private async Task<long> FindProjectIdAsync(long statusUpdateId, CancellationToken cancellationToken)
@@ -232,15 +213,4 @@ internal sealed class StatusUpdateService(
         db.StatusUpdates.AsNoTracking().Where(update => update.ProjectId == projectId).NewestFirst()
             .Select(update => (StatusMark?)new StatusMark(update.PostedAt, update.Value, update.IsImported))
             .FirstOrDefaultAsync(cancellationToken);
-
-    /// <summary>The two Rich text parts of a Status update as they are stored.</summary>
-    private readonly record struct WrittenParts(StoredText CurrentProgress, StoredText NextSteps)
-    {
-        /// <summary>Whether <paramref name="update" /> holds these parts.</summary>
-        public bool IsIn(StatusUpdate update) => update.CurrentProgress == CurrentProgress.Value && update.NextSteps == NextSteps.Value;
-
-        /// <summary>What the two parts mention, each once.</summary>
-        public List<MentionLink> Mentions(CancellationToken cancellationToken) =>
-            CurrentProgress.Value.Mentions(cancellationToken).Union(NextSteps.Value.Mentions(cancellationToken)).ToList();
-    }
 }

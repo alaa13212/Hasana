@@ -68,6 +68,8 @@ internal static class EntityReach
         On<Goal>((goal, reach) => AddGoal(goal.Id, reach)),
         On<GoalMember>((member, reach) => AddGoal(member.GoalId, reach)),
         On<GoalConnection>(AddGoalConnection),
+        On<GoalStatusUpdate>((update, reach) => AddGoal(update.GoalId, reach)),
+        On<GoalStatusUpdateLike>(AddGoalStatusUpdateLike),
         On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
@@ -253,6 +255,12 @@ internal static class EntityReach
     {
         if (like.StatusUpdate is { } update)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
+    }
+
+    private static void AddGoalStatusUpdateLike(GoalStatusUpdateLike like, SaveReach reach)
+    {
+        if (like.StatusUpdate is { } update)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Goal, update.GoalId));
     }
 
     private static void AddTaskLike(TaskLike like, SaveReach reach)

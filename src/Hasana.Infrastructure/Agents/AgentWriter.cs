@@ -7,6 +7,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
@@ -165,7 +166,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 Title = edit.Title ?? current.Summary.Title,
                 CurrentProgress = edit.CurrentProgress ?? current.CurrentProgress,
                 NextSteps = edit.NextSteps ?? current.NextSteps,
-                Previous = StatusUpdateContent.Of(current),
+                Previous = StatusUpdateContent<StatusUpdateValue>.Of(current),
             }, cancellationToken);
         }, cancellationToken);
     }

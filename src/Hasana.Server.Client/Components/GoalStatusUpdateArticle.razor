@@ -1,0 +1,29 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Domain.Goals
+@using Hasana.Domain.Likes
+@inject IGoalStatusUpdateService StatusUpdates
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+<StatusUpdateArticle TValue="GoalStatus" View="View" Kind="LikedKind.GoalStatusUpdate" EditHref="@GoalLink.StatusUpdateEditPathOf(View.GoalId, View.Summary.Id)" IsInHistory="IsInHistory"
+                     DeletingText="@Localizer[View.IsClosing ? "DeleteClosingUpdateIntro" : "DeleteStatusUpdateIntro"]" OnChanged="OnChanged" OnDelete="DeleteAsync">
+    <Progress>
+        @if (View.Progress is { } standing)
+        {
+            <GoalStandingFacts Id="@($"status-update-progress-{View.Summary.Id}")" Standing="standing"/>
+        }
+    </Progress>
+</StatusUpdateArticle>
+
+@code {
+    /// <summary>The goal's Status update shown in full.</summary>
+    [Parameter, EditorRequired]
+    public GoalStatusUpdateView View { get; set; } = null!;
+
+    /// <summary>Whether the update sits under its line of the history.</summary>
+    [Parameter]
+    public bool IsInHistory { get; set; }
+
+    private Task DeleteAsync(long statusUpdateId) => ActAsync(() => StatusUpdates.DeleteAsync(statusUpdateId, CancellationToken.None), shouldReload: false);
+}

@@ -44,6 +44,12 @@ public sealed class Goal : INamed
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The id of the Status update that closed the goal; null while the goal is open.</summary>
+    public long? ClosingUpdateId { get; private set; }
+
+    /// <summary>Whether the goal is closed.</summary>
+    public bool IsClosed => ClosingUpdateId is not null;
+
     public Team? Team { get; set; }
 
     [DeleteBehavior(DeleteBehavior.Restrict)] public Person? Owner { get; set; }
@@ -51,8 +57,24 @@ public sealed class Goal : INamed
     /// <summary>The people added to the goal, who may read it.</summary>
     public List<GoalMember> Members { get; set; } = new();
 
+    /// <summary>The Status update that closed the goal; null while the goal is open.</summary>
+    public GoalStatusUpdate? ClosingUpdate { get; private set; }
+
+    /// <summary>Every Status update posted for the goal.</summary>
+    public List<GoalStatusUpdate> StatusUpdates { get; set; } = new();
+
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description) => Description = description.Value;
+
+    /// <summary>Closes the goal with <paramref name="update" />, whose status is its result.</summary>
+    public void Close(GoalStatusUpdate update) => ClosingUpdate = update;
+
+    /// <summary>Opens the goal again, leaving the Status update that closed it.</summary>
+    public void Reopen()
+    {
+        ClosingUpdate = null;
+        ClosingUpdateId = null;
+    }
 
     /// <summary>Measures the goal by <paramref name="measure" /> from <paramref name="at" /> on, beginning a new line when the way or the unit is another.</summary>
     public void MeasureBy(GoalMeasure measure, DateTimeOffset at)

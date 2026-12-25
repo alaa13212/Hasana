@@ -27,6 +27,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording.RefusedItems is not null)
             key += REFUSED_SUFFIX;
 
+        key += wording.GoalResult;
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 

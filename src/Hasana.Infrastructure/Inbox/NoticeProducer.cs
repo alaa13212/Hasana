@@ -71,6 +71,19 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(new Notice { Kind = NoticeKind.AddedToGoal, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personIds.ToArray())], cancellationToken);
 
+    public Task ProduceGoalClosedAsync(Goal goal, GoalStatus result, CancellationToken cancellationToken) =>
+        ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalClosed, ActorId = actor.RequirePersonId(), GoalId = goal.Id, At = clock.GetUtcNow(), GoalResult = result }, cancellationToken);
+
+    public Task ProduceGoalReopenedAsync(Goal goal, CancellationToken cancellationToken) =>
+        ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalReopened, ActorId = actor.RequirePersonId(), GoalId = goal.Id, At = clock.GetUtcNow() }, cancellationToken);
+
+    public async Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedInGoalStatusUpdate, ActorId = actor.RequirePersonId(), GoalId = mentions.GoalId, At = clock.GetUtcNow() };
+        long[] told = mentions.ToldId is { } toldId ? [toldId] : [];
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions.Mentioned, told), cancellationToken), cancellationToken);
+    }
+
     public async Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken)
     {
         long[] recipients = await db.ReadAccessAnswerersAsync(teamId, request.RequesterId, cancellationToken);
@@ -483,6 +496,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         NoticeKind.MentionedInStatusUpdateComment => NoticeKind.MentionedYourTeamInStatusUpdateComment,
         NoticeKind.MentionedInRecordedDecision => NoticeKind.MentionedYourTeamInRecordedDecision,
         NoticeKind.MentionedInGoal => NoticeKind.MentionedYourTeamInGoal,
+        NoticeKind.MentionedInGoalStatusUpdate => NoticeKind.MentionedYourTeamInGoalStatusUpdate,
         _ => NoticeKind.MentionedYourTeam,
     };
 
@@ -510,6 +524,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     /// <summary>Delivers <paramref name="notice" /> to the person with <paramref name="personId" /> alone, unless they made it.</summary>
     private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
+
+    private Task ProduceToGoalOwnerAsync(Goal goal, Notice notice, CancellationToken cancellationToken) =>
+        goal.OwnerId is { } ownerId ? ProduceForAsync(notice, ownerId, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Delivers a notice about a project that Hasana makes as a day starts.</summary>
     private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)

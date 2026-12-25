@@ -88,8 +88,10 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         bool canEdit = await access.CanChangeAsync(goal.TeamId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(goal.Description, canEdit, cancellationToken);
         IReadOnlyList<GoalActivityView> latest = await activityReader.ReadAsync(goalId, LATEST_ACTIVITY + 1, cancellationToken);
+        GoalCalendar calendar = await ReadCalendarAsync(cancellationToken);
+        GoalStatus? status = await db.Goals.Where(item => item.Id == goalId).Select(GoalSummary.ReadOn(calendar.Today)).Select(summary => summary.Status).SingleOrDefaultAsync(cancellationToken);
         return GoalDetail.From(goal, new GoalReadout(canEdit, description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
-            await ReadCalendarAsync(cancellationToken)));
+            calendar, status));
     }
 
     public async Task<IReadOnlyList<GoalActivityView>> GetActivityAsync(long goalId, CancellationToken cancellationToken)

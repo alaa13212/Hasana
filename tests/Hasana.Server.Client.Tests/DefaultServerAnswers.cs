@@ -446,6 +446,12 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalProgressService>(service => service.SetMeasureAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.SetValueAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.RemoveValueAsync(0, 0, default));
+        server.Answer<IGoalStatusUpdateService, GoalStatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), new GoalStatusUpdateList(false, null, []));
+        server.Answer<IGoalStatusUpdateService, long>(service => service.PostAsync(default!, default), 1);
+        server.Answer<IGoalStatusUpdateService>(service => service.EditAsync(default!, default));
+        server.Answer<IGoalStatusUpdateService>(service => service.DeleteAsync(0, default));
+        server.Answer<IGoalStatusUpdateService>(service => service.CloseAsync(default!, default));
+        server.Answer<IGoalStatusUpdateService>(service => service.ReopenAsync(0, default));
         server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([], [], [], false, false));
         server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), Array.Empty<GoalItemChoice>());
         server.Answer<IGoalConnectionService>(service => service.ConnectAsync(default!, default));

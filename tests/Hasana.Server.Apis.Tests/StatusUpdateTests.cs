@@ -231,7 +231,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         long update = await PostAsync(_mona, new Post(_project, "Week one"));
         StatusUpdateEditForm form = await RetitleAsync(update, "Week two");
         string tooLong = new('a', TaskItem.MAX_TYPED_DESCRIPTION_LENGTH + 1);
-        StatusUpdateContent seen = form.Previous;
+        StatusUpdateContent<StatusUpdateValue> seen = form.Previous;
 
         form.Previous = seen with { CurrentProgress = tooLong };
         await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateTextTooLong, () => Updates(_mona).EditAsync(form, Ct));
@@ -239,7 +239,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateTextTooLong, () => Updates(_mona).EditAsync(form, Ct));
     }
 
-    private async Task<StatusUpdateContent> SeenAsync(long updateId) => StatusUpdateContent.Of(await Updates(_mona).GetStatusUpdateAsync(updateId, Ct));
+    private async Task<StatusUpdateContent<StatusUpdateValue>> SeenAsync(long updateId) => StatusUpdateContent<StatusUpdateValue>.Of(await Updates(_mona).GetStatusUpdateAsync(updateId, Ct));
 
     private async Task<StatusUpdateEditForm> RetitleAsync(long updateId, string title)
     {

@@ -1,0 +1,144 @@
+@attribute [Route(GoalStatusUpdateComposerPage.NEW_ROUTE)]
+@attribute [Route(GoalStatusUpdateComposerPage.EDIT_ROUTE)]
+@inherits StatusUpdateComposerBase<GoalStatus>
+@using Hasana.Application.Goals
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IGoalStatusUpdateService StatusUpdates
+@inject IGoalService GoalService
+@inject IGoalProgressService ProgressService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["StatusUpdateNotFound"]"/>
+}
+else if (_goal is not { } goal)
+{
+    <Loading/>
+}
+else
+{
+    <StatusUpdateComposer TValue="GoalStatus" Form="Form" Values="Values" IsEditing="IsEditing" Crumbs="CrumbsOf(goal)" BackHref="@GoalLink.PathOf(GoalId)" Refusal="Refusal" NotAllowed="NotAllowed"
+                          Progress="@(_edited?.Progress is { } standing ? StandingOf(standing) : null)" Send="SendAsync" OnRefused="ReadChangedAsync">
+        <AfterValue>
+            @if (IsReopening)
+            {
+                <p id="status-update-reopens" class="field-hint">@Localizer["StatusUpdateReopensGoal"]</p>
+            }
+            @if (Form is NewGoalStatusUpdateForm posting && _progress is { Measure.IsMeasured: true } progress)
+            {
+                <NumberField TValue="decimal?" Id="status-update-number" Label="@Localizer.FieldName("GoalCurrentValue", progress.Measure.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true"
+                             @bind-Value="posting.Number"/>
+            }
+        </AfterValue>
+    </StatusUpdateComposer>
+}
+
+@code {
+    /// <summary>Where a new Status update of a goal is composed.</summary>
+    public const string NEW_ROUTE = GoalPage.ROUTE + "/" + ProjectLink.STATUS_UPDATES_SEGMENT + "/" + ProjectLink.NEW_SEGMENT;
+
+    /// <summary>Where a Status update of a goal is edited.</summary>
+    public const string EDIT_ROUTE = GoalPage.ROUTE + "/" + ProjectLink.STATUS_UPDATES_SEGMENT + "/{StatusUpdateId:long}/" + ProjectLink.EDIT_SEGMENT;
+
+    private static readonly IReadOnlyList<GoalStatus> ALL_VALUES = Enum.GetValues<GoalStatus>();
+
+    private GoalDetail? _goal;
+    private GoalStatusUpdateView? _edited;
+    private GoalProgress? _progress;
+    private (long, long?) _shown;
+
+    /// <summary>The id of the goal the update belongs to.</summary>
+    [Parameter]
+    public long GoalId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _goal is not null ? [new(LiveItemKind.Goal, GoalId)] : [];
+
+    /// <summary>The statuses to pick from: an update that holds a closing one may take any.</summary>
+    private IReadOnlyList<GoalStatus> Values => _edited is { } edited && !GoalStatusUpdate.IsOpen(edited.Summary.Value) ? ALL_VALUES : GoalStatusUpdate.OPEN_VALUES;
+
+    /// <summary>Whether saving the form opens the closed goal again.</summary>
+    private bool IsReopening => _edited is { IsClosing: true } && Form.Value is { } value && GoalStatusUpdate.IsOpen(value);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shown != (GoalId, StatusUpdateId))
+        {
+            _shown = (GoalId, StatusUpdateId);
+            (_goal, _edited, _progress) = (null, null, null);
+            Begin(StatusUpdateId is { } statusUpdateId ? new GoalStatusUpdateEditForm { StatusUpdateId = statusUpdateId } : new NewGoalStatusUpdateForm { GoalId = GoalId });
+        }
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        GoalDetail goal = await GoalService.GetGoalAsync(GoalId, cancellationToken);
+        if (StatusUpdateId is { } statusUpdateId)
+            await ReadEditedAsync(statusUpdateId, cancellationToken);
+        else
+            await ReadNewAsync(goal, cancellationToken);
+
+        _goal = goal;
+    }
+
+    private async Task ReadEditedAsync(long statusUpdateId, CancellationToken cancellationToken)
+    {
+        GoalStatusUpdateView update = await StatusUpdates.GetStatusUpdateAsync(statusUpdateId, cancellationToken);
+        if (update.GoalId != GoalId)
+            throw new RefusedException(Application.Refusals.Refusal.UnknownStatusUpdate);
+
+        NotAllowed = update.CanEdit ? null : Application.Refusals.Refusal.GoalStatusUpdateNotAllowed;
+        Fill(update);
+        _edited = update;
+    }
+
+    private async Task ReadNewAsync(GoalDetail goal, CancellationToken cancellationToken)
+    {
+        GoalStatusUpdateList list = await StatusUpdates.GetStatusUpdatesAsync(GoalId, cancellationToken);
+        GoalProgress progress = await ProgressService.GetProgressAsync(GoalId, cancellationToken);
+        NotAllowed = list.CanPost ? null : goal.IsClosed ? Application.Refusals.Refusal.GoalClosed : Application.Refusals.Refusal.GoalStatusUpdateNotAllowed;
+        FillNumber((NewGoalStatusUpdateForm)Form, progress);
+        _progress = progress;
+    }
+
+    /// <summary>Shows the goal's value as it now is, unless the person typed another on the same line.</summary>
+    private void FillNumber(NewGoalStatusUpdateForm form, GoalProgress progress)
+    {
+        if (_progress is { } seen && seen.Line == progress.Line && form.Number != seen.Current)
+            return;
+
+        form.Line = progress.Line;
+        form.Number = progress.Measure.IsMeasured ? progress.Current : null;
+    }
+
+    private Task ReadChangedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.GoalMeasureChanged ? ReloadAsync() : ReadOvertakenAsync(refusal);
+
+    private IReadOnlyList<Crumb> CrumbsOf(GoalDetail goal) => [new(GoalLink.ROOT, Localizer["Goals"], IsTyped: false), new(GoalLink.PathOf(goal.Id), goal.Name, IsTyped: true)];
+
+    private RenderFragment StandingOf(GoalStanding standing) => @<GoalStandingFacts Id="status-update-snapshot-facts" Standing="standing"/>;
+
+    private Task SendAsync(StatusUpdateContentBase<GoalStatus> form) => form switch
+    {
+        GoalStatusUpdateEditForm edit => StatusUpdates.EditAsync(edit, CancellationToken.None),
+        _ => PostAsync((NewGoalStatusUpdateForm)form),
+    };
+
+    /// <summary>Posts the update, with the value only when the person typed another.</summary>
+    private Task PostAsync(NewGoalStatusUpdateForm form) => StatusUpdates.PostAsync(new NewGoalStatusUpdateForm
+    {
+        GoalId = form.GoalId,
+        Value = form.Value,
+        Title = form.Title,
+        CurrentProgress = form.CurrentProgress,
+        NextSteps = form.NextSteps,
+        Line = form.Line,
+        Number = form.Number == _progress?.Current ? null : form.Number,
+    }, CancellationToken.None);
+}

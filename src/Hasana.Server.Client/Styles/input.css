@@ -3342,7 +3342,9 @@
     .choice-chips.is-status .btn[data-choice=AtRisk] { --status-dot: var(--color-warning); }
     .choice-chips.is-status .btn[data-choice=OffTrack] { --status-dot: var(--color-error); }
     .choice-chips.is-status .btn[data-choice=OnHold] { --status-dot: var(--color-info); }
-    .choice-chips.is-status .btn[data-choice=Complete] { --status-dot: var(--color-hasana); }
+    .choice-chips.is-status .btn:is([data-choice=Complete], [data-choice=Achieved]) { --status-dot: var(--color-hasana); }
+    .choice-chips.is-status .btn[data-choice=PartlyAchieved] { --status-dot: var(--color-info); }
+    .choice-chips.is-status .btn[data-choice=Missed] { --status-dot: var(--color-error); }
 
     .choice-chips.is-status .btn:checked {
         border-color: var(--status-dot);
@@ -6468,7 +6470,9 @@
     .status-badge[data-update=AtRisk] { --status-dot: var(--color-warning); }
     .status-badge[data-update=OffTrack] { --status-dot: var(--color-error); }
     .status-badge[data-update=OnHold] { --status-dot: var(--color-info); }
-    .status-badge[data-update=Complete] { --status-dot: var(--color-hasana); }
+    .status-badge:is([data-update=Complete], [data-update=Achieved]) { --status-dot: var(--color-hasana); }
+    .status-badge[data-update=PartlyAchieved] { --status-dot: var(--color-info); }
+    .status-badge[data-update=Missed] { --status-dot: var(--color-error); }
     .status-badge[data-update=Dropped] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */

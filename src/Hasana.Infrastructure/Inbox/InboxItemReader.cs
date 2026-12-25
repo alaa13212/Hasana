@@ -46,7 +46,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name)
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name,
+                GoalResult: item.GoalResult)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project));
