@@ -24,6 +24,19 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Assert.EndsWith("/sign-in/provider/callback", page.Find("#provider-callback-address").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "If you remove a domain, people who signed in through the provider with an email on it are signed out within 30 minutes and their agents stop; their work stays.")]
+    [InlineData("ar", "إذا أزلت نطاقًا، يُسجَّل خروج من دخلوا عبر المزوّد ببريد عليه خلال 30 دقيقة ويتوقف وكلاؤهم، ويبقى عملهم.")]
+    public void The_allowed_domains_say_what_removing_one_does(string code, string sentence)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        string hint = page.Find("#allowed-domains").GetAttribute("aria-describedby")!.Split(' ')[0];
+        Assert.EndsWith(sentence, page.Find($"#{hint}").TextContent);
+    }
+
     [Fact]
     public void Saving_sends_the_connection()
     {
@@ -86,6 +99,18 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Assert.False(Assert.Single(Server.Sent<ISignInProviderService, PasswordSignInSwitch>(service => service.SwitchPasswordSignInAsync(default!, default))).IsOn);
         Assert.Equal("Password sign-in is off: everyone signs in through the provider.", tried.Find("#password-sign-in-status").TextContent);
         Assert.NotEmpty(tried.FindAll("#turn-password-sign-in-on"));
+    }
+
+    [Theory]
+    [InlineData("en", "Teams come from the provider's groups, so only workspace admins can sign in with a password, and only while the provider fails.")]
+    [InlineData("ar", "الفرق تأتي من مجموعات المزوّد، لذا لا يسجّل الدخول بكلمة مرور إلا مسؤولو مساحة العمل، وفقط حين يتعطّل المزوّد.")]
+    public void While_teams_come_from_the_providers_groups_the_page_says_whose_password_still_works(string code, string status)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER, true, true, IsPasswordForAdminsOnly: true));
+
+        Assert.Equal(status, Render<SignInProviderPage>().Find("#password-sign-in-status").TextContent);
     }
 
     [Fact]

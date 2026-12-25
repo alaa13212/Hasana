@@ -337,8 +337,8 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
         await PassAsync(MINUTE);
 
         Assert.True(dropped.IsOnHere);
-        Assert.True(Assert.Single(dropped.Devices).IsExpired);
-        Assert.False(Assert.Single((await PushOf(Huda).GetAsync(Ct)).Devices).IsExpired);
+        Assert.True(Assert.Single(dropped.Devices).IsQuiet);
+        Assert.False(Assert.Single((await PushOf(Huda).GetAsync(Ct)).Devices).IsQuiet);
         Assert.Single(Service.MessagesOf(Phone));
     }
 

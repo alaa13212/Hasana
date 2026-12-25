@@ -68,8 +68,12 @@ A person who manages the workspace and its organisation settings; the Setup page
 _Avoid_: Admin user, superuser, owner
 
 **Password account**:
-A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
+A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes. While the provider's groups are the Team source it signs in only a workspace admin, and only while the Sign-in provider fails: it does not answer, is no longer at its issuer address, or refuses Hasana's client id or secret, or Hasana can no longer read that secret.
 _Avoid_: Local account, credentials
+
+**Password reset**:
+A person setting a new password for their Password account from a link emailed to them, which works once and for an hour. It ends whatever else acts for them: their Agent connections and push in every other browser at once, and their other Sessions, however they signed in, at the next Re-check, within 30 minutes. A session of theirs in the browser that made it goes on, and push there stays on. Accepting an Invite, and adding or removing an Authenticator code, end nothing.
+_Avoid_: Recovery
 
 **Authenticator code**:
 The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, adding it takes the current password in a session started with one, and removing it takes a current code.
@@ -79,7 +83,7 @@ _Avoid_: 2FA code, MFA token, one-time password
 An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
 
 **Session**:
-A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it.
+A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it. While the provider's groups are the Team source, a session from the sign-in provider also ends 24 hours after its person's groups were last read, and one from a password ends at its next Re-check, unless it is a workspace admin's and the provider fails.
 _Avoid_: Login (for the state; "sign in" is the act)
 
 **Sign-in method**:
@@ -87,7 +91,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that no Password reset came after the sign-in, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it and its person is on an Allowed email domain; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours, and for a password session unless its person is a workspace admin and the provider fails. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -97,11 +101,14 @@ _Avoid_: Disabled, suspended, deleted, offboarded
 The one outside service an organisation may connect so its people sign in to Hasana with their existing accounts; without one, people sign in with a Hasana password.
 _Avoid_: SSO, identity provider, IdP
 
+**Allowed email domain**:
+A domain, such as example.com, whose verified emails may sign in through the sign-in provider; a workspace admin lists at least one, and no list that would let no workspace admin sign in. The email the provider last gave for a person counts, not the one they joined with. When a domain is removed, the provider sessions and Agent connections of people on it end at their next Re-check, within 30 minutes; their work stays, and they can sign in again once the domain is back. Sessions from a password or an Admin sign-in link, and agents allowed from them, go on.
+
 **Admin sign-in link**:
-A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
+A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off and while the provider's groups are the Team source.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, and none is sent or accepted while password sign-in is off.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, its link works only while the admin who last sent it is an active workspace admin, and none is sent or accepted while password sign-in is off. While the provider's groups are the Team source an accepted invite saves the password, and the person signs in through the provider.
 
 ## Teams
 
@@ -110,7 +117,7 @@ A group of people that owns work; a person may belong to several teams, all equa
 _Avoid_: Home team, group (a group is the sign-in provider's)
 
 **Team source**:
-Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping; one per workspace.
+Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them; otherwise its person is signed out, or the agent ends, within 30 minutes. So does one from a password, unless it is a workspace admin's and the provider fails.
 
 **Group mapping**:
 A workspace admin's rule that members of one sign-in provider group hold a given role in a given team, or are workspace admins.
@@ -537,7 +544,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, as the provider's groups becoming the Team source does unless its person is a workspace admin and the provider fails, removing its person's Allowed email domain ends one from the sign-in provider, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation or Password reset, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:
@@ -579,7 +586,7 @@ The tie between a person and their one Slack account, made by the person signing
 _Avoid_: Slack user, connection
 
 **Push device**:
-A browser on one device where a person turned push on; signing out there or removing it from their list ends it. An install offers push, and sends any, only while its address is set to an https one.
+A browser on one device where a person turned push on; signing out there, a Password reset in another browser or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails or the browser's push service no longer knows it; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
 _Avoid_: Subscription, endpoint
 
 **Reminder hour**:
@@ -814,7 +821,7 @@ _Avoid_: Overdue approval
 The one-time move of every crawled project into a workspace that has no tasks yet (deleted tasks do not count), usually right after an announced Asana freeze. It brings in every crawled portfolio too, empty ones included and those archived or not shared by Asana left out, and refuses while a trial remains or any crawled project, or any of those portfolios, has no team.
 
 **Load**:
-One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, then joins the projects: a Milestone also listed in a Delivery project of the load goes to that project, and the Dependencies between the tasks the load brought in are made. It goes on with one portfolio at a time and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project or portfolio in or to join the projects, removes everything it added; joining the projects and the link step are each tried again later when they fail, the load running meanwhile, and once the link step has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions, comments or status updates it brings in.
+One run that builds Hasana rows from the Raw crawl, a trial, the bulk import or a later import, one crawled project at a time, then joins the projects: a Milestone also listed in a Delivery project of the load goes to that project, and the Dependencies between the tasks the load brought in are made. Where the Raw crawl lists a subtask under two tasks because it moved in Asana during the crawl, the load makes the subtask once, under the first of them it comes to and makes as a task; tasks listed as subtasks of each other end where the first of them would come again, and a subtask that the project lists too arrives in both places. A subtask with more than 50 tasks above it is made with 50. It goes on with one portfolio at a time and closes with a link step that writes the links between the Asana tasks it holds as Mentions. A crawl and a load never run at once and only one load runs at a time. A workspace admin may stop it, and a stopped load, or one that fails to bring a project or portfolio in or to join the projects, removes everything it added; joining the projects and the link step are each tried again later when they fail, the load running meanwhile, and once the link step has failed every try the load fails but keeps what it added, its page listing up to 20 of the links it could not make between tasks the reader may read; the workspace admins get one notice when it finishes or fails and nobody is told of the assignments, follows, mentions, comments or status updates it brings in.
 
 **Trial import**:
 Any crawled projects with a team, imported into the live workspace to check the mapping before the bulk import, with the portfolios that hold one of them, directly or in a portfolio inside them that comes along too, and the Goals those projects and portfolios are connected to, with every goal above them, then removed with everything they added. One trial stands at a time; a second waits until the first is removed.
@@ -831,7 +838,7 @@ An Asana approval subtask whose approver arrives as a person (a pending one need
 The import after a workspace admin closed it, which needs no crawl or load running and no trial standing, and works also before any bulk import. It deletes the token and takes the Inbox notices of the mapping away. Afterwards the import can never be opened again: the page is read only but for downloading and deleting the Raw crawl.
 
 **Import report**:
-The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, status updates dropped (all of a Backlog's, and any with a status Hasana lacks), cut to fit or left without their author, comments on status updates, portfolios left out because Asana archived or did not share them, items of a portfolio left out, and who lost editing on a portfolio or, as an Asana team, reading it. It also lists the start dates and Dependencies Hasana could not keep. Of Goals it lists those given a period or measured by hand because Hasana lacks Asana's way, connections and items lost with both figures, owners and editors lost; of Task templates, missing assignees, subtask details, people, projects and files; and every Asana project template, with the newest imported project made from it. It says once that Forms, Rules and comments on goals were not brought in. Each load has its own, read on the import page project by project and portfolio by portfolio, what holds for the whole load first, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
+The list a Trial import, the Bulk import or a Later import leaves for workspace admins of what Asana held that did not arrive as it was: links to things not imported, owners and planning data a project's kind or team could not keep, status updates dropped (all of a Backlog's, and any with a status Hasana lacks), cut to fit or left without their author, tasks with comments whose author Asana did not name, comments on status updates, projects that arrived Private because Asana did not say who may see them, portfolios left out because Asana archived or did not share them, items of a portfolio left out, and who lost editing on a portfolio or, as an Asana team, reading it. It also lists the start dates and Dependencies Hasana could not keep. Of Goals it lists those given a period or measured by hand because Hasana lacks Asana's way, connections and items lost with both figures, owners and editors lost; of Task templates, missing assignees, subtask details, people, projects and files; and every Asana project template, with the newest imported project made from it. It says once that Forms, Rules and comments on goals were not brought in. Each load has its own, read on the import page project by project and portfolio by portfolio, what holds for the whole load first, also once the import is closed; it goes with its load, when a trial is removed or a load that stopped or failed removes what it added.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -850,11 +857,11 @@ A status update of an Asana project that arrived in its Delivery project, marked
 _Avoid_: Migrated update
 
 **Former Asana user**:
-Who an Imported status update shows as its author when Asana names nobody or somebody it no longer lists among its users; no person is made for an author, and the update names nobody even when somebody Asana no longer lists arrived as a deactivated person from the tasks they were assigned, followed or commented on. The Import report lists the name Asana gave.
+Who an Imported status update shows as its author when Asana names nobody or somebody it no longer lists among its users; no person is made for an author, and the update names nobody even when somebody Asana no longer lists arrived as a deactivated person from the tasks they were assigned, followed or commented on. The Import report lists the name Asana gave. An imported comment shows one too when Asana does not say who wrote it: nobody holds its author's rights, and the Import report lists its task once. A comment whose author Asana names but no longer lists keeps that name, as a deactivated person.
 _Avoid_: Unknown user, deleted user
 
 **Imported from Asana**:
-The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their Asana author and time, and likes on tasks, comments and Status updates arrive as Likes, telling nobody.
+The one Activity entry of an imported task, dated the import; Asana's own change log is not replayed. The task keeps its Asana created and completed times, its comments keep their time and their Asana author, or show a Former Asana user, and likes on tasks, comments and Status updates arrive as Likes, telling nobody.
 _Avoid_: Import history
 
 **Project row**:
@@ -870,7 +877,7 @@ A row of the mapping for an Asana team that has goals: the Hasana team all of th
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. Only a workspace admin changes a row's team, which clears its sign-off. A workspace admin or a signer of the row changes its kind, which clears its sign-off too unless a signer of the row made the change. It is advisory: it never blocks a trial or bulk import, though a project with no team does. Each signer has one Inbox notice that counts the rows awaiting them and goes when none do; a row sent back is told to the workspace admins until it is signed or a change of its team or kind clears the sign-off.
 
 **People table**:
-The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Every load creates the people it needs and they stay when a trial is removed or a load fails; no load sends an invite. Guests, leavers and users with no email arrive deactivated; one matching a deactivated person stays deactivated.
+The Asana users of the crawl, each joining the Hasana person with the same email (ignoring case) or arriving as a new person who awaits sign-in or an invite, or arrives deactivated. Every load creates the people it needs and they stay when a trial is removed or a load fails; no load sends an invite. Guests, leavers, users with no email and users whose membership the latest crawl was not told arrive deactivated, the last marked Membership unknown; one matching a deactivated person stays deactivated. A later crawl brings each row up to date and works out its arrival again, unless a workspace admin chose it; a choice to arrive active ends when the user has since left Asana, become a guest or lost their email to another Asana user. A later crawl's email replaces the row's, but not one a person in Hasana has, unless Asana now gives that one to another user; a crawl that gives no email leaves the known one. No crawl changes a person already in Hasana.
 
 **Raw crawl**:
 The copy of Asana's data and files exactly as fetched, kept for workspace admins to download, one project, with its status updates and task templates, at a time, with the teams, users, custom fields and tags every project uses and every portfolio Asana lists to the token (its items and members), every goal (its connections, members and Status updates) and the project templates, until one of them deletes it; deleting it is refused while a load runs. What those projects share goes with the last project's data. A link to a cloud drive is kept without its file.

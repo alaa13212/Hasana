@@ -5,15 +5,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Push;
 
-/// <summary>Queues a delivery to each Push device of the recipients of notices, whatever they chose, while push is on for the organisation, and keeps what stands behind each notice until its deliveries are done.</summary>
+/// <summary>Queues a delivery to each Push device of the recipients of notices that is not quiet, whatever they chose, while push is on for the organisation, and keeps what stands behind each notice until its deliveries are done.</summary>
 internal sealed class PushNoticeChannel(HasanaDbContext db, TimeProvider clock) : INoticeChannel
 {
     public async Task DeliverAsync(IReadOnlyList<DeliveredNotice> notices, CancellationToken cancellationToken)
     {
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset quietSince = now - PushDevice.QUIET_AFTER;
         long[] recipientIds = notices.Select(notice => notice.Recipient.Id).Distinct().ToArray();
-        ILookup<long, long> devices = (await db.PushDevices.Where(device => recipientIds.Contains(device.PersonId) && device.Address != null && db.Organisations.Any(organisation => organisation.IsPushOn))
+        ILookup<long, long> devices = (await db.PushDevices
+            .Where(device => recipientIds.Contains(device.PersonId) && device.Address != null && device.LastUsedAt > quietSince && db.Organisations.Any(organisation => organisation.IsPushOn))
             .Select(device => new { device.PersonId, device.Id }).ToListAsync(cancellationToken)).ToLookup(device => device.PersonId, device => device.Id);
-        DateTimeOffset dueAt = clock.GetUtcNow() + NoticeDelivery.WAIT;
+        DateTimeOffset dueAt = now + NoticeDelivery.WAIT;
         foreach (DeliveredNotice notice in notices.Where(notice => devices.Contains(notice.Recipient.Id)))
         {
             db.NoticeDeliveries.AddRange(devices[notice.Recipient.Id].Select(deviceId =>

@@ -43,6 +43,12 @@ public sealed class Person : INamed, ISearchable
     /// </summary>
     [StringLength(MAX_PROVIDER_SUBJECT_LENGTH)] public string? ProviderSubject { get; set; }
 
+    /// <summary>
+    ///     The verified email the connected sign-in provider last gave for the person's account there, normalised by
+    ///     <see cref="EmailAddress.Normalise" />, also when Hasana refused it; null while it has given none.
+    /// </summary>
+    [StringLength(EmailAddress.MAX_LENGTH)] public string? ProviderEmail { get; set; }
+
     /// <summary>The person's authenticator code's secret, sealed so only Hasana reads it, or null when they have no authenticator code.</summary>
     public string? EncryptedAuthenticatorSecret { get; set; }
 
@@ -54,6 +60,9 @@ public sealed class Person : INamed, ISearchable
 
     /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
+
+    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset.</summary>
+    public int SessionVersion { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

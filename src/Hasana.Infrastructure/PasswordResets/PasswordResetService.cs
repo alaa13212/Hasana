@@ -1,6 +1,7 @@
 using Hasana.Application.Email;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
@@ -52,7 +53,7 @@ internal sealed class PasswordResetService(
         }
     }
 
-    public async Task ResetAsync(PasswordResetForm form, CancellationToken cancellationToken)
+    public async Task<SavedPassword> ResetAsync(PasswordResetForm form, CancellationToken cancellationToken)
     {
         string hash = SecretToken.HashOf(form.Token);
         PasswordReset? reset = await db.PasswordResets.Include(candidate => candidate.Person)
@@ -61,7 +62,7 @@ internal sealed class PasswordResetService(
             throw new RefusedException(Refusal.InvalidPasswordResetLink);
 
         RefusalRules.Enforce(form);
-        if (!await completion.TryCompleteAsync(reset, form.Password, cancellationToken))
-            throw new RefusedException(Refusal.InvalidPasswordResetLink);
+        return await completion.TryCompleteAsync(reset, form.Password, cancellationToken)
+               ?? throw new RefusedException(Refusal.InvalidPasswordResetLink);
     }
 }

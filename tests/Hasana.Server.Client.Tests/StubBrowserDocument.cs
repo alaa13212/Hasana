@@ -3,10 +3,11 @@ using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Tests;
 
-/// <summary>An <see cref="IBrowserDocument" /> that lets the test hide the page and pick how wide the screen is.</summary>
+/// <summary>An <see cref="IBrowserDocument" /> that lets the test hide and show the page and pick how wide the screen is.</summary>
 internal sealed class StubBrowserDocument : IBrowserDocument
 {
     private readonly List<Func<Task>> _watchers = new();
+    private readonly List<Func<Task>> _shownWatchers = new();
     private readonly List<Func<bool, Task>> _phoneWatchers = new();
 
     public int Watchers => _watchers.Count;
@@ -29,6 +30,12 @@ internal sealed class StubBrowserDocument : IBrowserDocument
         return new StopWatching(() => _watchers.Remove(hidden));
     }
 
+    public Task<IAsyncDisposable> WatchShownAsync(Func<Task> shown)
+    {
+        _shownWatchers.Add(shown);
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _shownWatchers.Remove(shown)));
+    }
+
     public async Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed)
     {
         _phoneWatchers.Add(changed);
@@ -47,9 +54,14 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     }
 
     /// <summary>Hides the page, as switching tabs or closing one would.</summary>
-    public async Task HideAsync()
+    public Task HideAsync() => TellAsync(_watchers);
+
+    /// <summary>Shows the page again, as coming back to its tab would.</summary>
+    public Task ShowAsync() => TellAsync(_shownWatchers);
+
+    private static async Task TellAsync(IEnumerable<Func<Task>> watchers)
     {
-        foreach (Func<Task> watcher in _watchers.ToList())
+        foreach (Func<Task> watcher in watchers.ToList())
             await watcher();
     }
 }

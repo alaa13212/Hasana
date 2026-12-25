@@ -239,6 +239,28 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : IAsy
     }
 
     [Fact]
+    public async Task Members_refused_to_the_latest_crawl_are_not_read_from_an_older_one()
+    {
+        _crawl.Staff([("601", "Nour Aziz", "nour@example.com"), ("602", "Omar Said", "omar@example.com")]);
+        _crawl.OfferPortfolios(("4001", "Secret", ["1001"]));
+        _crawl.DescribePortfolio("4001", """{"privacy_setting":"members_only","members":[{"gid":"601","name":"Nour Aziz"},{"gid":"602","name":"Omar Said"}]}""");
+        _crawl.Asana.Changed["memberships/4001"] = """
+            {"data":[
+                {"gid":"9001","access_level":"viewer","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}},
+                {"gid":"9002","access_level":"viewer","member":{"gid":"602","resource_type":"user","name":"Omar Said"}}]}
+            """;
+        await _crawl.CrawlAsync();
+
+        _crawl.DescribePortfolio("4001", """{"members":[{"gid":"601","name":"Nour Aziz"}]}""");
+        _crawl.Asana.Errors["memberships/4001"] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAgainAsync();
+        await _crawl.LoadEverythingAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(["Nour Aziz"], await db.PortfolioMembers.Select(member => member.Person.Name).ToListAsync(Ct));
+    }
+
+    [Fact]
     public async Task An_Asana_team_became_the_team_most_of_its_projects_go_to_or_with_none_crawled_the_one_its_name_matches()
     {
         _crawl.Offer(("1001", "Pipeline", "Sales"), ("1002", "Quotas", "Sales"), ("1003", "Brochure", "Sales"), ("1004", "Lobby", "Lobbies"));

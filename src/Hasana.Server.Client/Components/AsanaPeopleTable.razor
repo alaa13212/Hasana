@@ -19,6 +19,10 @@
                         {
                             <span class="badge badge-ghost badge-sm">@Localizer["AsanaInactiveUser"]</span>
                         }
+                        @if (user.IsMembershipUnknown)
+                        {
+                            <span class="badge badge-warning badge-sm">@Localizer["AsanaMembershipUnknown"]</span>
+                        }
                     </p>
                     <p class="text-muted text-sm">
                         @if (user.Email is { } email)
@@ -30,6 +34,10 @@
                             @Localizer["AsanaNoEmail"]
                         }
                     </p>
+                    @if (user is { IsMembershipUnknown: true, CanChoose: true } && !IsClosed)
+                    {
+                        <p class="text-muted text-sm">@Localizer["AsanaMembershipUnknownHint"]</p>
+                    }
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-sm">
                     @if (user.CanChoose && !IsClosed && user.Arrival is { } arrival)

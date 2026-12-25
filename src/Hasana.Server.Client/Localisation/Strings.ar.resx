@@ -291,6 +291,12 @@
   <data name="InviteExpiredOn" xml:space="preserve">
     <value>انتهت في {0}</value>
   </data>
+  <data name="InviteLinkStopped" xml:space="preserve">
+    <value>لم يعد الرابط يعمل</value>
+  </data>
+  <data name="InviteLinkStoppedHint" xml:space="preserve">
+    <value>يتوقف رابط الدعوة عن العمل عندما لا يعود مرسلها مسؤولًا نشطًا لمساحة العمل. أعد إرسال الدعوة لإنشاء رابط جديد.</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
   </data>
@@ -354,6 +360,9 @@
   <data name="AllowedDomainsHint" xml:space="preserve">
     <value>لا يسجّل الدخول إلا من لديه بريد موثَّق على هذه النطاقات. افصل بينها بفواصل.</value>
   </data>
+  <data name="AllowedDomainsRemovalHint" xml:space="preserve">
+    <value>إذا أزلت نطاقًا، يُسجَّل خروج من دخلوا عبر المزوّد ببريد عليه خلال 30 دقيقة ويتوقف وكلاؤهم، ويبقى عملهم.</value>
+  </data>
   <data name="ProviderCallbackAddress" xml:space="preserve">
     <value>سجّل عنوان الرجوع هذا لدى المزوّد:</value>
   </data>
@@ -408,6 +417,9 @@
   <data name="SaveNewPassword" xml:space="preserve">
     <value>حفظ كلمة المرور وتسجيل الدخول</value>
   </data>
+  <data name="ResetPasswordEffects" xml:space="preserve">
+    <value>عند حفظها يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.</value>
+  </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>لا يستطيع ذلك إلا مسؤول مساحة العمل.</value>
   </data>
@@ -448,7 +460,7 @@
     <value>قُبلت هذه الدعوة بالفعل.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
-    <value>رابط الدعوة هذا لا يعمل، فقد استُخدم أو استُبدل برابط أحدث. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
+    <value>لم يعد رابط الدعوة هذا يعمل. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>انتهت صلاحية هذه الدعوة. اطلب من مسؤول مساحة العمل إرسالها مجددًا.</value>
@@ -503,6 +515,9 @@
   </data>
   <data name="RefusalProviderSignInNotTried" xml:space="preserve">
     <value>سجّل الدخول عبر المزوّد بنفسك قبل إيقاف تسجيل الدخول بكلمة المرور.</value>
+  </data>
+  <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
+    <value>بهذه الإعدادات لن يستطيع أي مشرف على مساحة العمل تسجيل الدخول. اسمح بنطاق بريد أحدهم على الأقل. وفقط عندما تُدار الفرق في Hasana، يمكنك بدلًا من ذلك إبقاء تسجيل الدخول بكلمة المرور مفعَّلًا لمن لديه منهم كلمة مرور.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>لا يستطيع هذا إلا مشرفو مساحة العمل.</value>
@@ -781,13 +796,16 @@
     <value>عضويات الفرق تُدار في Hasana.</value>
   </data>
   <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
-    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول، ولا يغيّرها Hasana.</value>
+    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول وكل 30 دقيقة من الاستخدام، ولا يغيّرها Hasana. وإن لم يرسل المزوّد مجموعات الشخص مجددًا، فعليه تسجيل الدخول مرة أخرى بعد 24 ساعة من آخر قراءة لمجموعاته.</value>
   </data>
   <data name="UseProviderGroups" xml:space="preserve">
     <value>استخدام مجموعات المزوّد</value>
   </data>
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>إدارة الفرق في Hasana</value>
+  </data>
+  <data name="SwitchToProviderGroupsHint" xml:space="preserve">
+    <value>إن كان مزوّدك لا يرسل مجموعات الأشخاص إلا عند تسجيل دخولهم، فالتبديل يُسجّل خروج كل من دخل عبره ويُنهي ارتباطات وكلائه خلال 30 دقيقة.</value>
   </data>
   <data name="SwitchToHasanaHint" xml:space="preserve">
     <value>العودة تُبقي العضويات كما هي الآن، ويستطيع مسؤولو مساحة العمل والقادة تعديلها من جديد.</value>
@@ -4428,6 +4446,12 @@
   <data name="AsanaInactiveUser" xml:space="preserve">
     <value>غير نشط في Asana</value>
   </data>
+  <data name="AsanaMembershipUnknown" xml:space="preserve">
+    <value>العضوية غير معروفة</value>
+  </data>
+  <data name="AsanaMembershipUnknownHint" xml:space="preserve">
+    <value>لم توضّح Asana هل هو عضو أم ضيف أم غير نشط، فيصل معطَّلًا ما لم تختر غير ذلك.</value>
+  </data>
   <data name="MappingSignOffAwaiting" xml:space="preserve">
     <value>بانتظار الموافقة</value>
   </data>
@@ -6626,6 +6650,12 @@
   </data>
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
+  </data>
+  <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
+    <value>وصل خاصًا لأن Asana لم توضّح من يمكنه رؤيته</value>
+  </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>مهمة يظهر كاتب تعليقات فيها مستخدمًا سابقًا في Asana</value>
   </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>خط زمني</value>
@@ -8950,7 +8980,7 @@
     <value>أجهزتك</value>
   </data>
   <data name="PushDevicesHint" xml:space="preserve">
-    <value>لا يرى هذه القائمة سواك. تسجيل الخروج من جهاز يوقف إشعاراته الفورية.</value>
+    <value>لا يرى هذه القائمة سواك. تسجيل الخروج من جهاز يوقف إشعاراته الفورية. والجهاز الذي لم تفتح Hasana عليه منذ {0} أيام لا تصل إليه الإشعارات حتى تفتحه عليه من جديد.</value>
   </data>
   <data name="NoPushDevices" xml:space="preserve">
     <value>الإشعارات الفورية لا تعمل على أي جهاز بعد.</value>
@@ -8970,8 +9000,8 @@
   <data name="PushDeviceRemove" xml:space="preserve">
     <value>إزالة {0}، آخر استخدام {1}</value>
   </data>
-  <data name="PushDeviceExpired" xml:space="preserve">
-    <value>لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.</value>
+  <data name="PushDeviceQuiet" xml:space="preserve">
+    <value>لن تصل إليه الإشعارات حتى تفتح Hasana عليه من جديد بعد تسجيل الدخول.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>متصفح</value>
@@ -10160,5 +10190,35 @@
   </data>
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>أرسل الوكيل عناصر كثيرة في طلب واحد. يمكنه إرسال عدد أقل في كل مرة.</value>
+  </data>
+  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
+    <value>أُعيد تعيين كلمة مرورك بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
+  </data>
+  <data name="RefusalProviderSignInNeeded" xml:space="preserve">
+    <value>فرق مساحة العمل هذه وأدوارها تأتي من حساب منظمتك، لذا سجّل الدخول به بدلًا من كلمة المرور.</value>
+  </data>
+  <data name="PasswordForAdmins" xml:space="preserve">
+    <value>هل يتعطّل الدخول بحساب المنظمة؟</value>
+  </data>
+  <data name="PasswordForAdminsHint" xml:space="preserve">
+    <value>عندما يتعطّل تسجيل الدخول بحساب المنظمة، يستطيع مسؤولو مساحة العمل تسجيل الدخول بكلمة مرور. يتحقق Hasana من العطل أولًا.</value>
+  </data>
+  <data name="PasswordSavedUseProvider" xml:space="preserve">
+    <value>حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.</value>
+  </data>
+  <data name="AcceptInviteIntroProvider" xml:space="preserve">
+    <value>اختر كلمة مرور لحسابك في Hasana، ثم سجّل الدخول بحساب منظمتك.</value>
+  </data>
+  <data name="SavePassword" xml:space="preserve">
+    <value>حفظ كلمة المرور</value>
+  </data>
+  <data name="PasswordSignInIsForAdmins" xml:space="preserve">
+    <value>الفرق تأتي من مجموعات المزوّد، لذا لا يسجّل الدخول بكلمة مرور إلا مسؤولو مساحة العمل، وفقط حين يتعطّل المزوّد.</value>
+  </data>
+  <data name="InviteIntroProvider" xml:space="preserve">
+    <value>ادعُ شخصًا باسمه وبريده الإلكتروني. يختار كلمة مرور من رابط الدعوة، الذي يعمل لمدة {0} أيام، ثم يسجّل الدخول بحساب منظمته.</value>
+  </data>
+  <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
+    <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
 </root>

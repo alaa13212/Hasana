@@ -60,7 +60,7 @@ public sealed class InvitePageTests : LocalisedContextBase
 
     [Theory]
     [InlineData(Refusal.InviteExpired, "This invite expired. Ask a workspace admin to send it again.")]
-    [InlineData(Refusal.InvalidInviteLink, "This invite link does not work. It was used, or replaced by a newer one. Ask a workspace admin to send it again.")]
+    [InlineData(Refusal.InvalidInviteLink, "This invite link no longer works. Ask a workspace admin to send it again.")]
     public void An_unusable_link_says_why_and_shows_no_form(Refusal refusal, string expected)
     {
         UseLanguage("en");
@@ -90,6 +90,20 @@ public sealed class InvitePageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("form"));
         Assert.Empty(page.FindAll("[role=alert]"));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Save password", "Your password is saved. Sign in with your organisation account to go on.")]
+    [InlineData("ar", "حفظ كلمة المرور", "حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.")]
+    public void An_accepted_invite_that_starts_no_session_sends_the_person_to_the_provider(string code, string submit, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        Server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(true));
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+        AssertSendsToProviderOnceSaved(page, notice);
     }
 
     [Theory]

@@ -115,6 +115,13 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         Assert.DoesNotContain(OpenedAdminSignInLink.PATH, output.ToString());
     }
 
+    /// <summary>Signs the first workspace admin in to <paramref name="browser" /> with a link <c>admin-link</c> printed, in place of the session it had.</summary>
+    internal static async Task SignInAsync(HasanaSession server, CookieContainer browser)
+    {
+        (_, string token) = await IssueAsync(server);
+        await server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
+    }
+
     /// <summary>Runs <c>admin-link</c> as the image would, and returns its exit code and the token of the link it printed.</summary>
     internal static async Task<(int ExitCode, string Token)> IssueAsync(HasanaSession server, string? email = null)
     {
