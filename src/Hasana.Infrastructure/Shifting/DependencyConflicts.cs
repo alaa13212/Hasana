@@ -34,11 +34,11 @@ internal sealed class DependencyConflicts(HasanaDbContext db, IWorkingCalendarSe
         return inConflict.Length == 0 ? [] : await db.Tasks.AsNoTracking().Where(task => inConflict.Contains(task.Id)).ToListAsync(cancellationToken);
     }
 
-    public async Task<bool> IsInConflictAsync(Dependency link, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<Dependency>> FindInConflictAsync(IReadOnlyCollection<Dependency> links, CancellationToken cancellationToken)
     {
-        TaskItem blocking = await db.Tasks.SingleAsync(task => task.Id == link.BlockingTaskId, cancellationToken);
-        TaskItem blocked = await db.Tasks.SingleAsync(task => task.Id == link.BlockedTaskId, cancellationToken);
-        return new LinkedSpans(link, blocking.StartDate, blocking.DueDate, blocked.StartDate, blocked.DueDate, !blocking.IsClosed && !blocked.IsClosed).IsInConflict(await calendars.ReadCalendarAsync(clock, cancellationToken));
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        return links.Where(link => new LinkedSpans(link, link.BlockingTask.StartDate, link.BlockingTask.DueDate, link.BlockedTask.StartDate, link.BlockedTask.DueDate,
+            !link.BlockingTask.IsClosed && !link.BlockedTask.IsClosed).IsInConflict(calendar)).ToHashSet();
     }
 
     /// <summary>A dependency with the dates of its two tasks and whether both tasks are open.</summary>

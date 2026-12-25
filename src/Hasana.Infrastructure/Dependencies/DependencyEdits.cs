@@ -15,55 +15,75 @@ namespace Hasana.Infrastructure.Dependencies;
 
 internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDependencyLinks links, IActivityLog activity, INoticeProducer notices, IDependencyConflicts conflicts, IMyTaskPlaces places) : IDependencyEdits
 {
-    public async Task<Dependency?> SetAsync(DependencyForm form, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Dependency>> SetAsync(IReadOnlyCollection<DependencyForm> forms, CancellationToken cancellationToken)
     {
-        (DependencyEnds ends, Dependency? existing) = await ReadLinkAsync(form, cancellationToken);
-        if (existing is null)
+        if (forms.Count == 0)
+            return [];
+
+        LinkReadout read = await ReadLinksAsync(forms, cancellationToken);
+        List<Dependency> candidates = forms.Where(form => read.Find(form) is null).Select(form => read.NewLink(form)).ToList();
+        DependencyRoom? room = candidates.Count == 0 ? null : await links.ReadRoomAsync(candidates, cancellationToken);
+        List<Dependency> set = [];
+        List<Dependency> nowFinishToStart = [];
+        foreach (DependencyForm form in forms)
         {
-            await RequireRoomAsync(ends, cancellationToken);
-            Dependency added = new() { BlockingTaskId = ends.Blocking.Id, BlockedTaskId = ends.Blocked.Id, Type = form.Type };
-            db.Dependencies.Add(added);
-            Record(ends, new DependencyChange(DependencyEdit.Added, form.Type));
+            read.RequireMayLink(form);
+            Dependency? existing = read.Find(form);
+            if (existing?.Type == form.Type)
+                continue;
+
+            Dependency link = existing ?? Add(read.NewLink(form), room!);
             if (form.Type == DependencyType.FinishToStart)
-                await MakeWaitAsync(ends, cancellationToken);
+                nowFinishToStart.Add(link);
 
-            return added;
+            link.Type = form.Type;
+            Record(link, existing is null ? DependencyEdit.Added : DependencyEdit.TypeChanged);
+            set.Add(link);
         }
 
-        if (existing.Type == form.Type)
-            return null;
-
-        bool isNowFinishToStart = !existing.IsFinishToStart && form.Type == DependencyType.FinishToStart;
-        existing.Type = form.Type;
-        Record(ends, new DependencyChange(DependencyEdit.TypeChanged, form.Type));
-        if (isNowFinishToStart)
-            await MakeWaitAsync(ends, cancellationToken);
-
-        return existing;
+        await MakeWaitAsync(nowFinishToStart, cancellationToken);
+        return set;
     }
 
-    public async Task RemoveAsync(DependencyLinkForm form, CancellationToken cancellationToken)
+    public async Task RemoveAsync(IReadOnlyCollection<DependencyLinkForm> forms, CancellationToken cancellationToken)
     {
-        (DependencyEnds ends, Dependency? existing) = await ReadLinkAsync(form, cancellationToken);
-        if (existing is null)
+        if (forms.Count == 0)
             return;
 
-        db.Dependencies.Remove(existing);
-        Record(ends, new DependencyChange(DependencyEdit.Removed, existing.Type));
-    }
-
-    public async Task TellWaitingAsync(Dependency set, Guid? token, CancellationToken cancellationToken)
-    {
-        foreach (DateChange earlier in await db.DateChanges.Where(change => change.TaskId == set.BlockedTaskId && change.HeldBlockingTaskId == set.BlockingTaskId).ToListAsync(cancellationToken))
-            earlier.HeldBlockingTaskId = null;
-
-        if (await db.DateChanges.SingleOrDefaultAsync(change => change.Token == token && change.TaskId == set.BlockedTaskId && change.IsNoticeHeld, cancellationToken) is { } shift)
+        LinkReadout read = await ReadLinksAsync(forms, cancellationToken);
+        foreach (DependencyLinkForm form in forms)
         {
-            shift.HeldBlockingTaskId = set.BlockingTaskId;
+            read.RequireMayLink(form);
+            if (read.Find(form) is not { } existing)
+                continue;
+
+            Record(existing, DependencyEdit.Removed);
+            db.Dependencies.Remove(existing);
+        }
+    }
+
+    public async Task TellWaitingAsync(IReadOnlyCollection<Dependency> set, Guid? token, CancellationToken cancellationToken)
+    {
+        if (set.Count == 0)
             return;
+
+        long[] blockingIds = set.Select(link => link.BlockingTaskId).Distinct().ToArray();
+        long[] blockedIds = set.Select(link => link.BlockedTaskId).Distinct().ToArray();
+        List<DateChange> shifts = await db.DateChanges.Where(change => blockedIds.Contains(change.TaskId)
+            && (change.HeldBlockingTaskId != null && blockingIds.Contains(change.HeldBlockingTaskId.Value) || change.Token == token && change.IsNoticeHeld)).ToListAsync(cancellationToken);
+        List<Dependency> toTell = [];
+        foreach (Dependency link in set)
+        {
+            foreach (DateChange earlier in shifts.Where(change => change.TaskId == link.BlockedTaskId && change.HeldBlockingTaskId == link.BlockingTaskId))
+                earlier.HeldBlockingTaskId = null;
+
+            if (shifts.Find(change => change.Token == token && change.TaskId == link.BlockedTaskId && change.IsNoticeHeld) is { } shift)
+                shift.HeldBlockingTaskId = link.BlockingTaskId;
+            else
+                toTell.Add(link);
         }
 
-        await TellAsync(set, cancellationToken);
+        await TellAsync(toTell, cancellationToken);
     }
 
     public async Task TellHeldWaitingAsync(DateChange shift, CancellationToken cancellationToken)
@@ -78,42 +98,36 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
 
         shift.HeldBlockingTaskId = null;
         if (waiting is not null)
-            await TellAsync(waiting, cancellationToken);
+            await TellAsync([waiting], cancellationToken);
     }
 
-    /// <summary>Tells the assignee of the blocked task that it waits on the blocking one, unless <paramref name="set" /> holds nothing up.</summary>
-    private async Task TellAsync(Dependency set, CancellationToken cancellationToken)
+    /// <summary>Tells the assignee of the blocked task of each of <paramref name="set" />, whose tasks are loaded, that it waits on the blocking one, unless the link holds nothing up.</summary>
+    private async Task TellAsync(IReadOnlyCollection<Dependency> set, CancellationToken cancellationToken)
     {
-        if (!set.IsFinishToStart)
-            return;
-
-        TaskItem blocking = await db.Tasks.SingleAsync(task => task.Id == set.BlockingTaskId, cancellationToken);
-        TaskItem blocked = await db.Tasks.SingleAsync(task => task.Id == set.BlockedTaskId, cancellationToken);
-        if (blocking.IsClosed || blocked.IsClosed)
-            return;
-
-        bool isInConflict = await conflicts.IsInConflictAsync(set, cancellationToken);
-        await notices.ProduceBlockingTaskAddedAsync(blocked, isInConflict, cancellationToken);
+        List<Dependency> holding = set.Where(IsHolding).ToList();
+        if (holding.Count > 0)
+            await notices.ProduceBlockingTasksAddedAsync(holding, await conflicts.FindInConflictAsync(holding, cancellationToken), cancellationToken);
     }
 
-    /// <summary>Reads both tasks, refusing unless the caller reads them and may change one of them, and the dependency the form names, if the two have it.</summary>
-    private async Task<(DependencyEnds Ends, Dependency? Existing)> ReadLinkAsync(DependencyLinkForm form, CancellationToken cancellationToken)
-    {
-        long otherId = form.OtherTaskId!.Value;
-        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        TaskItem other = form.TaskId == otherId ? task : await tasks.RequireReadAsync(otherId, cancellationToken);
-        if (!await tasks.CanChangeAsync(task, cancellationToken) && !await tasks.CanChangeAsync(other, cancellationToken))
-            throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+    /// <summary>Whether <paramref name="link" />, whose tasks are loaded, is finish to start with both tasks open.</summary>
+    private static bool IsHolding(Dependency link) => link is { IsFinishToStart: true, BlockingTask.IsClosed: false, BlockedTask.IsClosed: false };
 
-        DependencyEnds ends = form.Direction == DependencyDirection.BlockedBy ? new DependencyEnds(other, task) : new DependencyEnds(task, other);
-        Dependency? existing = await db.Dependencies.SingleOrDefaultAsync(link => link.BlockingTaskId == ends.Blocking.Id && link.BlockedTaskId == ends.Blocked.Id, cancellationToken);
-        return (ends, existing);
+    /// <summary>Reads the tasks the forms name, refusing unless the caller reads them all, the dependencies among them and which pairs the caller may link.</summary>
+    private async Task<LinkReadout> ReadLinksAsync(IReadOnlyCollection<DependencyLinkForm> forms, CancellationToken cancellationToken)
+    {
+        List<TaskPair> pairs = forms.Select(PairOf).Distinct().ToList();
+        long[] taskIds = pairs.SelectMany(pair => new[] { pair.TaskId, pair.OtherId }).Distinct().ToArray();
+        await tasks.RequireReadAllAsync(taskIds, cancellationToken);
+        return new LinkReadout(
+            await db.Tasks.Include(task => task.Project).Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken),
+            await db.Dependencies.Where(link => taskIds.Contains(link.BlockingTaskId) && taskIds.Contains(link.BlockedTaskId)).ToDictionaryAsync(link => (link.BlockingTaskId, link.BlockedTaskId), cancellationToken),
+            (await tasks.FindLinkableAsync(pairs, cancellationToken)).ToHashSet());
     }
 
-    /// <summary>Refuses a dependency that would make a circle or give either task more than the limit.</summary>
-    private async Task RequireRoomAsync(DependencyEnds ends, CancellationToken cancellationToken)
+    /// <summary>Adds <paramref name="link" />, refusing one that would make a circle or give either task more than the limit.</summary>
+    private Dependency Add(Dependency link, DependencyRoom room)
     {
-        Refusal? refusal = await links.CheckNewAsync(ends.Blocking.Id, ends.Blocked.Id, cancellationToken) switch
+        Refusal? refusal = room.FaultOf(link) switch
         {
             DependencyFault.Circle => Refusal.DependencyCycle,
             DependencyFault.PastLimit => Refusal.DependencyLimitReached,
@@ -121,26 +135,53 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
         };
         if (refusal is { } reason)
             throw new RefusedException(reason);
+
+        room.Add(link);
+        db.Dependencies.Add(link);
+        return link;
     }
 
-    private void Record(DependencyEnds ends, DependencyChange change)
+    private void Record(Dependency link, DependencyEdit edit)
     {
-        DependencyKinds kinds = DependencyKinds.Of(change.Edit);
-        activity.Record(ends.Blocked, new ActivityChange(kinds.OnBlockedTask, change.Type.ToString(), ends.Blocking.Name, ends.Blocking.Id));
-        activity.Record(ends.Blocking, new ActivityChange(kinds.OnBlockingTask, change.Type.ToString(), ends.Blocked.Name, ends.Blocked.Id));
+        DependencyKinds kinds = DependencyKinds.Of(edit);
+        activity.Record(link.BlockedTask, new ActivityChange(kinds.OnBlockedTask, link.Type.ToString(), link.BlockingTask.Name, link.BlockingTaskId));
+        activity.Record(link.BlockingTask, new ActivityChange(kinds.OnBlockingTask, link.Type.ToString(), link.BlockedTask.Name, link.BlockedTaskId));
     }
 
-    /// <summary>Takes the back mark off the blocked task; nothing for a closed task of either end.</summary>
-    private async Task MakeWaitAsync(DependencyEnds ends, CancellationToken cancellationToken)
+    /// <summary>Takes the back mark off the blocked tasks of <paramref name="set" />, leaving out those with a closed task at either end.</summary>
+    private async Task MakeWaitAsync(IReadOnlyCollection<Dependency> set, CancellationToken cancellationToken)
     {
-        if (ends.Blocking.IsClosed || ends.Blocked.IsClosed)
+        List<TaskItem> waiting = set.Where(IsHolding).Select(link => link.BlockedTask).Distinct().ToList();
+        if (waiting.Count == 0)
             return;
 
         await db.HoldDependenciesAsync(cancellationToken);
-        await places.ForgetBackAsync(ends.Blocked, cancellationToken);
+        await places.ForgetBackAsync(waiting, cancellationToken);
     }
 
-    private readonly record struct DependencyChange(DependencyEdit Edit, DependencyType Type);
+    private static TaskPair PairOf(DependencyLinkForm form) => new(form.TaskId, form.OtherTaskId!.Value);
 
-    private readonly record struct DependencyEnds(TaskItem Blocking, TaskItem Blocked);
+    /// <summary>The tasks some forms name, the dependencies among them, by blocking and blocked task, and the pairs of them the caller may link.</summary>
+    private sealed record LinkReadout(Dictionary<long, TaskItem> Tasks, Dictionary<(long BlockingId, long BlockedId), Dependency> Existing, HashSet<TaskPair> Linkable)
+    {
+        /// <summary>Refuses unless the caller may change one of the two tasks <paramref name="form" /> names.</summary>
+        public void RequireMayLink(DependencyLinkForm form)
+        {
+            if (!Linkable.Contains(PairOf(form)))
+                throw new RefusedException(Refusal.ProjectChangeNotAllowed);
+        }
+
+        /// <summary>The dependency <paramref name="form" /> names; null when the two tasks do not have it.</summary>
+        public Dependency? Find(DependencyLinkForm form) => Existing.GetValueOrDefault(EndsOf(form));
+
+        /// <summary>The dependency <paramref name="form" /> asks for, with its tasks.</summary>
+        public Dependency NewLink(DependencyForm form)
+        {
+            (long blockingId, long blockedId) = EndsOf(form);
+            return new Dependency { BlockingTaskId = blockingId, BlockedTaskId = blockedId, Type = form.Type, BlockingTask = Tasks[blockingId], BlockedTask = Tasks[blockedId] };
+        }
+
+        private static (long BlockingId, long BlockedId) EndsOf(DependencyLinkForm form) =>
+            form.Direction == DependencyDirection.BlockedBy ? (form.OtherTaskId!.Value, form.TaskId) : (form.TaskId, form.OtherTaskId!.Value);
+    }
 }

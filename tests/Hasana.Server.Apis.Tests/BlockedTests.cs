@@ -1,17 +1,21 @@
 using Hasana.Application.Deletion;
+using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Application.Filtering;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
+using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -64,6 +68,47 @@ public sealed class BlockedTests(PostgresContainer postgres) : IAsyncLifetime
         MyTasks again = await MineAsync(_sara);
         Assert.False(Assert.Single(again.WaitingOnOthers).IsBack);
         Assert.Empty(again.YourMove);
+    }
+
+    [Fact]
+    public async Task An_agents_call_that_makes_the_tasks_of_two_people_wait_tells_each_of_their_own_and_takes_back_both_marks()
+    {
+        TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
+        long print = await TaskOfAsync(huda, "Print");
+        await _mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = _project, ShiftMode = ShiftMode.None }, Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_ink, Today.AddDays(7)), Ct);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(print, Today.AddDays(1)), Ct);
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+
+        await MakeWaitOnAsync(_ink);
+
+        Assert.Equal((1, 0), await ToldAsync(_sara));
+        Assert.Equal((0, 1), await ToldAsync(huda));
+        await SetAsync(_ink, WorkStatus.Done);
+        await AssertBackAsync(true);
+        await SetAsync(_ink, WorkStatus.ToDo);
+        await AssertBackAsync(false);
+        await SetAsync(_ink, WorkStatus.Done);
+        await AssertBackAsync(true);
+        await MakeWaitOnAsync(_sketch);
+        await AssertBackAsync(false);
+
+        Task MakeWaitOnAsync(long blocking) => agent.CallOkAsync("change_dependencies", new
+        {
+            change = new { taskId = blocking, add = new[] { new { otherTaskId = _paint, direction = "Blocking" }, new { otherTaskId = print, direction = "Blocking" } } },
+        });
+
+        async Task<(int Plain, int InConflict)> ToldAsync(TestWorkspace.Member person) =>
+            (await _workspace.ToldAsync(person, NoticeKind.BlockingTaskAdded), await _workspace.ToldAsync(person, NoticeKind.BlockingTaskAddedInConflict));
+
+        async Task AssertBackAsync(bool isBack)
+        {
+            foreach (TestWorkspace.Member person in new[] { _sara, huda })
+            {
+                MyTasks mine = await MineAsync(person);
+                Assert.Equal(isBack, Assert.Single(isBack ? mine.YourMove : mine.WaitingOnOthers).IsBack);
+            }
+        }
     }
 
     [Fact]

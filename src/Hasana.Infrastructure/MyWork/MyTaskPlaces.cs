@@ -12,7 +12,7 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         if (task.AssigneeId is not { } personId)
             return null;
 
-        if (await HoldIfDependentAsync(task.Id, cancellationToken)
+        if (await HoldIfDependentAsync([task.Id], cancellationToken)
             && await db.Tasks.Where(TaskWaits.IS_BLOCKED).AnyAsync(blocked => blocked.Id == task.Id, cancellationToken))
             return null;
 
@@ -60,18 +60,25 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         db.MyTaskPlaces.Add(wanted);
     }
 
-    public async Task<MovedTaskPlace?> ForgetBackAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MovedTaskPlace>> ForgetBackAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken)
     {
-        if (task.AssigneeId is not { } personId)
-            return null;
+        Dictionary<long, long> assignees = tasks.Where(task => task.AssigneeId is not null).DistinctBy(task => task.Id).ToDictionary(task => task.Id, task => task.AssigneeId!.Value);
+        if (assignees.Count == 0)
+            return [];
 
-        await HoldIfDependentAsync(task.Id, cancellationToken);
-        await db.HoldPersonSharedAsync(personId, cancellationToken);
-        if (await db.MyTaskPlaces.FindAsync([personId, task.Id], cancellationToken) is not { IsBack: true } place)
-            return null;
+        long[] taskIds = assignees.Keys.ToArray();
+        long[] personIds = assignees.Values.Distinct().ToArray();
+        await HoldIfDependentAsync(taskIds, cancellationToken);
+        await db.HoldPeopleSharedAsync(personIds, cancellationToken);
+        await db.MyTaskPlaces.Where(place => taskIds.Contains(place.TaskId) && personIds.Contains(place.PersonId)).LoadAsync(cancellationToken);
+        List<MovedTaskPlace> moved = [];
+        foreach (MyTaskPlace place in db.MyTaskPlaces.Local.Where(place => place.IsBack && assignees.TryGetValue(place.TaskId, out long personId) && place.PersonId == personId).OrderBy(place => place.TaskId).ToList())
+        {
+            place.IsBack = false;
+            moved.Add(new MovedTaskPlace { PersonId = place.PersonId, TaskId = place.TaskId, RankBefore = place.Rank, IsBackBefore = true, RankAfter = place.Rank });
+        }
 
-        place.IsBack = false;
-        return new MovedTaskPlace { PersonId = personId, TaskId = task.Id, RankBefore = place.Rank, IsBackBefore = true, RankAfter = place.Rank };
+        return moved;
     }
 
     public async Task PutBackAsync(IReadOnlyList<MovedTaskPlace> moved, CancellationToken cancellationToken)
@@ -118,10 +125,10 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         return (place, moved);
     }
 
-    /// <summary>Holds a task that has a finish to start blocking task, and answers whether it has one.</summary>
-    private async Task<bool> HoldIfDependentAsync(long taskId, CancellationToken cancellationToken)
+    /// <summary>Holds the dependencies when one of the tasks has a finish to start blocking task, and answers whether one has.</summary>
+    private async Task<bool> HoldIfDependentAsync(long[] taskIds, CancellationToken cancellationToken)
     {
-        if (!await db.Dependencies.Where(Dependency.IS_FINISH_TO_START).AnyAsync(link => link.BlockedTaskId == taskId, cancellationToken))
+        if (!await db.Dependencies.Where(Dependency.IS_FINISH_TO_START).AnyAsync(link => taskIds.Contains(link.BlockedTaskId), cancellationToken))
             return false;
 
         await db.HoldDependenciesAsync(cancellationToken);
