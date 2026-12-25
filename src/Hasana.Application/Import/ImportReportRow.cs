@@ -11,5 +11,8 @@ public sealed record ImportReportRow(long Id, ImportReportKind Kind, string Sour
     /// <summary>Whether the entry is about the whole load instead of one project, portfolio or goal.</summary>
     public bool IsAboutWholeLoad => SourceGid.Length == 0;
 
-    public static ImportReportRow From(ImportReportEntry entry) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn);
+    /// <summary>The figure the goal arrived at, for one that lost some of what it counted, <c>Subject</c> being its figure in Asana; null for nowhere and in any other entry.</summary>
+    public string? Figure { get; init; }
+
+    public static ImportReportRow From(ImportReportEntry entry) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn) { Figure = entry.Figure };
 }

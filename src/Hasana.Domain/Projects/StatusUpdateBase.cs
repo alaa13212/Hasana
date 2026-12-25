@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Projects;
@@ -20,7 +21,16 @@ public abstract class StatusUpdateBase<TValue> : IStatusUpdate where TValue : st
     /// <summary>What is next, stored as <see cref="CurrentProgress" /> is.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string NextSteps { get; set; } = string.Empty;
 
+    /// <summary>The id of the person who posted the update; null for an imported one that names nobody Hasana knows.</summary>
+    public long? AuthorId { get; set; }
+
     public DateTimeOffset PostedAt { get; set; }
 
     public bool IsEdited { get; set; }
+
+    /// <summary>Whether the update came from Asana.</summary>
+    public bool IsImported { get; set; }
+
+    /// <summary>The person who posted the update; null as <see cref="AuthorId" /> is.</summary>
+    public Person? Author { get; set; }
 }

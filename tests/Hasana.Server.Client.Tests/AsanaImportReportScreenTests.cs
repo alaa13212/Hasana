@@ -79,6 +79,30 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Left out of the goal Lobby|Left out of the goal, which would sit under itself Grow|Task not connected: a goal takes no tasks Call Lina|Nothing connected: Asana did not show what was|Not counted: the project arrived as a Backlog Ideas|No longer counts all it did in Asana: 62% in Asana, 40% in Hasana|No longer counts all it did in Asana: 62% in Asana, no figure in Hasana", "Comments and history of Asana goals are not brought in")]
+    [InlineData("ar", "لم يُربط بالهدف Lobby|لم يُربط بالهدف لأن الهدف سيقع تحت نفسه Grow|مهمة لم تُربط: لا تُربط المهام بالأهداف Call Lina|لم يُربط به شيء لأن Asana لم تعرض ما كان مرتبطًا به|لا يُحتسب لأن المشروع وصل قائمة أعمال مؤجلة Ideas|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، و40% في Hasana|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، وبلا رقم في Hasana", "لا تُستورد التعليقات على الأهداف في Asana ولا سجلها")]
+    public void What_a_goal_is_no_longer_connected_to_is_listed_with_its_figures_and_the_comments_left_out_once(string code, string told, string leftOut)
+    {
+        IReadOnlyList<ImportReportRow> entries =
+        [
+            new(8, ImportReportKind.GoalCommentsLeftOut, string.Empty, string.Empty, null, null),
+            new(1, ImportReportKind.GoalItemDropped, "6001", "Paint", "Lobby", null),
+            new(2, ImportReportKind.GoalCircleDropped, "6001", "Paint", "Grow", null),
+            new(3, ImportReportKind.GoalTaskDropped, "6001", "Paint", "Call Lina", null),
+            new(4, ImportReportKind.GoalItemsUnavailable, "6001", "Paint", null, null),
+            new(5, ImportReportKind.GoalBacklogNotCounted, "6001", "Paint", "Ideas", null),
+            new(6, ImportReportKind.GoalFigureChanged, "6001", "Paint", "62%", null) { Figure = "40%" },
+            new(7, ImportReportKind.GoalFigureChanged, "6001", "Paint", "62%", null),
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
+
+        Assert.Equal(told.Split('|'), report.FindAll("#import-report-6001 li").Select(entry => string.Join(' ', entry.QuerySelectorAll(".list-col-grow > span").Select(part => Flat(part.TextContent.Replace("\u2068", "").Replace("\u2069", "")).Trim()))));
+        Assert.Contains(leftOut, report.Markup);
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
     [InlineData("en", "Archived portfolio left out|Left out of the portfolio|Can no longer edit the portfolio|Team not added to the portfolio")]
     [InlineData("ar", "محفظة مؤرشفة لم تُستورد|لم يُضف إلى المحفظة|فقد صلاحية تعديل المحفظة|فريق لم يُضف إلى المحفظة")]
     public void What_a_portfolio_lost_is_listed_under_its_name(string code, string kinds)

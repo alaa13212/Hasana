@@ -9,7 +9,7 @@ namespace Hasana.Application.Goals;
 /// <param name="IsArchived">Whether it is an archived project.</param>
 public sealed record ConnectedWorkRow(GoalItem Item, string Name, string TeamName, ItemVisibility Visibility, bool IsArchived, int Weight)
 {
-    /// <summary>Whether the item counts towards the goal; everything but the Delivery projects of a goal measured from them is related work.</summary>
+    /// <summary>Whether the item counts towards the goal; everything but the weighted Delivery projects of a goal measured from them is related work.</summary>
     public GoalItemCounting Counting { get; init; }
 
     /// <summary>How the project stands on its Milestones; null for related work.</summary>

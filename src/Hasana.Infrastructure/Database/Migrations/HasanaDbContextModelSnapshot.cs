@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225145607_AddGoalReminders";
+    public override string LastMigrationId => "20261225151429_ImportConnectedGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2002,7 +2002,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("AuthorId")
+                b.Property<long?>("AuthorId")
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
 
@@ -2019,6 +2019,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsEdited")
                     .HasColumnType("boolean")
                     .HasColumnName("is_edited");
+
+                b.Property<bool>("IsImported")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_imported");
 
                 b.Property<string>("NextSteps")
                     .IsRequired()
@@ -2729,6 +2733,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("Date")
                     .HasColumnType("date")
                     .HasColumnName("date");
+
+                b.Property<string>("Figure")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("figure");
 
                 b.Property<int>("Kind")
                     .HasColumnType("integer")
@@ -9987,8 +9996,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Hasana.Domain.People.Person", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_goal_status_updates_people_author_id");
 
                 b.HasOne("Hasana.Domain.Goals.Goal", "Goal")

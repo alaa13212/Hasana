@@ -101,4 +101,25 @@ public enum ImportReportKind
 
     /// <summary>An Asana team the private goal was shared with, whose people were not made Goal members.</summary>
     GoalSharedTeamDropped,
+
+    /// <summary>Something connected to the goal in Asana was left out: the load did not bring it in.</summary>
+    GoalItemDropped,
+
+    /// <summary>A sub-goal was left out of the goal: it would have closed a circle of goals.</summary>
+    GoalCircleDropped,
+
+    /// <summary>A task connected to the goal in Asana, which a goal in Hasana does not take.</summary>
+    GoalTaskDropped,
+
+    /// <summary>Asana did not share what is connected to the goal, which arrived with nothing connected.</summary>
+    GoalItemsUnavailable,
+
+    /// <summary>A project whose milestones the goal counted in Asana arrived as a Backlog, which has none to count.</summary>
+    GoalBacklogNotCounted,
+
+    /// <summary>The automatic goal lost some of what it counted in Asana; the entry holds its figure there and the one it arrived at.</summary>
+    GoalFigureChanged,
+
+    /// <summary>The load brought in goals without their comments and history in Asana, which are not crawled; one entry about the whole load says it.</summary>
+    GoalCommentsLeftOut,
 }

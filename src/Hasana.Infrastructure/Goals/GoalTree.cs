@@ -38,6 +38,9 @@ internal sealed class GoalTree(IReadOnlyList<GoalNode> goals, IReadOnlyList<Goal
     /// <summary>What <paramref name="connection" /> gives to the goal it is of, which is one of the tree.</summary>
     public GoalContribution ContributionOf(GoalConnection connection)
     {
+        if (connection.IsRelatedByWeight)
+            return GoalContribution.None(GoalItemCounting.Related);
+
         GoalMeasure measure = _goals[connection.GoalId].Measure;
         if (connection.SubgoalId is not { } subgoalId)
             return GoalContribution.Of(measure, MilestonesOf(connection));
@@ -48,9 +51,9 @@ internal sealed class GoalTree(IReadOnlyList<GoalNode> goals, IReadOnlyList<Goal
         return GoalContribution.Of(measure, new SubgoalStanding(subgoal.Measure, StandingOf(subgoalId)?.Current, subgoal.Result));
     }
 
-    /// <summary>How the project of <paramref name="connection" /> stands on its Milestones; null for anything but a Delivery project of a goal measured by them.</summary>
+    /// <summary>How the project of <paramref name="connection" /> stands on its Milestones; null for related work and anything but a Delivery project of a goal measured by them.</summary>
     public ProjectMilestoneStanding? MilestonesOf(GoalConnection connection) =>
-        _goals[connection.GoalId].Measure.Kind == GoalMeasureKind.Milestones && connection.ProjectId is { } projectId && projects.TryGetValue(projectId, out ProjectMilestoneStanding standing) ? standing : null;
+        !connection.IsRelatedByWeight && _goals[connection.GoalId].Measure.Kind == GoalMeasureKind.Milestones && connection.ProjectId is { } projectId && projects.TryGetValue(projectId, out ProjectMilestoneStanding standing) ? standing : null;
 
     /// <summary>The ids of the goals the progress of the one with <paramref name="goalId" /> is worked out from.</summary>
     private IEnumerable<long> CountedSubgoalsOf(long goalId) =>

@@ -2,6 +2,7 @@
 @using Hasana.Application.Import
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Import
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Formatting
 @inject IImportLoadService Loads
@@ -33,7 +34,11 @@
                     <ItemTemplate Context="entry">
                         <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
                             <span class="text-muted">@Localizer.Name(entry.Kind)</span>
-                            @if (entry.Subject is { } subject)
+                            @if (entry.Kind == ImportReportKind.GoalFigureChanged)
+                            {
+                                <span class="min-w-0">@Localizer.WithUserText("ImportReportFigures", entry.Subject ?? Localizer["ImportReportNoFigure"].Value, entry.Figure ?? Localizer["ImportReportNoFigure"].Value)</span>
+                            }
+                            else if (entry.Subject is { } subject)
                             {
                                 <span class="min-w-0">
                                     <UserText Text="@subject"/>

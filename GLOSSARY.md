@@ -663,7 +663,7 @@ What an imported project keeps of its Asana planning: a Delivery project its sta
 _Avoid_: Imported schedule
 
 **Imported status update**:
-A status update of an Asana project that arrived in its Delivery project, marked From Asana, with Asana's status, author and posting time and no frozen progress. It is in no Project activity and never changes whether the project is completed.
+A status update of an Asana project or goal that arrived with its Delivery project or goal, marked From Asana, with Asana's status, author and posting time and no frozen progress, except the final figure on the one that closed a goal. It is in no Project activity and never changes whether a project is completed.
 _Avoid_: Migrated update
 
 **Project row**:

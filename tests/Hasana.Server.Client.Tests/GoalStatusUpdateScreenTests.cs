@@ -63,6 +63,23 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#status-update-{EARLIER}")));
     }
 
+    [Theory]
+    [InlineData("en", "From Asana", "Former Asana user")]
+    [InlineData("ar", "من Asana", "مستخدم سابق في Asana")]
+    public void An_imported_update_is_marked_From_Asana_without_progress_and_one_that_names_nobody_is_by_a_former_user(string code, string mark, string author)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView imported = Update(LATEST, GoalStatus.AtRisk) with { Progress = null };
+        AnswerUpdates(new GoalStatusUpdateList(true, imported with { Summary = imported.Summary with { Author = null, IsImported = true } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        IElement latest = page.Find($"#status-update-{LATEST}");
+        Assert.Equal((mark, author), (latest.QuerySelector(".status-update-imported")!.TextContent, latest.QuerySelector(".status-update-former")!.TextContent));
+        Assert.Empty(page.FindAll($"#status-update-progress-{LATEST}"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void On_a_phone_the_latest_update_stands_between_the_progress_and_its_line()
     {

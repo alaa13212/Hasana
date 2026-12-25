@@ -545,6 +545,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();
         services.AddScoped<IGoalLoader, GoalLoader>();
+        services.AddScoped<IImportGoalItems, ImportGoalItems>();
         services.AddScoped<IImportShares, ImportShares>();
         services.AddScoped<IImportMilestones, ImportMilestones>();
         services.AddScoped<IImportDependencies, ImportDependencies>();

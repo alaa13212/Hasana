@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Teams;
-using Hasana.Domain;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Portfolios;
@@ -111,8 +110,8 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
     {
         (PortfolioFacts facts, Portfolio portfolio, ImportReport report) = arrival;
         string[] gids = facts.Items.Select(item => item.GidOf()!).ToArray();
-        Dictionary<string, long> projects = await IdsOfAsync(db.Projects.Where(project => project.ImportLoadId == portfolio.ImportLoadId), gids, cancellationToken);
-        Dictionary<string, long> portfolios = await IdsOfAsync(db.Portfolios.Where(other => other.ImportLoadId == portfolio.ImportLoadId && other.Id != portfolio.Id), gids, cancellationToken);
+        Dictionary<string, long> projects = await db.Projects.Where(project => project.ImportLoadId == portfolio.ImportLoadId).ReadIdsByGidAsync(gids, cancellationToken);
+        Dictionary<string, long> portfolios = await db.Portfolios.Where(other => other.ImportLoadId == portfolio.ImportLoadId && other.Id != portfolio.Id).ReadIdsByGidAsync(gids, cancellationToken);
         foreach (JsonObject listed in facts.Items)
         {
             string gid = listed.GidOf()!;
@@ -140,10 +139,6 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
             db.PortfolioItems.Add(item);
         }
     }
-
-    /// <summary>The ids of those of <paramref name="rows" /> made from the Asana records <paramref name="gids" />, by their Asana ids.</summary>
-    private static Task<Dictionary<string, long>> IdsOfAsync<T>(IQueryable<T> rows, string[] gids, CancellationToken cancellationToken) where T : class, IImported, INamed =>
-        rows.Where(row => gids.Contains(row.AsanaGid)).Select(row => new { row.Id, Gid = row.AsanaGid! }).ToDictionaryAsync(row => row.Gid, row => row.Id, cancellationToken);
 
     /// <summary>A portfolio being made, from what, and the report of what it loses.</summary>
     private readonly record struct Arrival(PortfolioFacts Facts, Portfolio Portfolio, ImportReport Report);

@@ -74,9 +74,12 @@ internal sealed class GoalRows(HasanaDbContext db, IRawCrawl crawl, IAsanaTeams 
             chosen = ConnectedTo([.. projects, .. portfolios.Where(row => !row.Portfolio.IsLeftOut).Select(row => row.Portfolio.Gid)]);
         }
 
+        ILookup<long, string> nested = (await db.AsanaGoalConnections.AsNoTracking()
+                .Where(connection => chosen.Any(goal => goal.Id == connection.GoalId) && chosen.Any(goal => goal.Gid == connection.Gid)).ToListAsync(cancellationToken))
+            .ToLookup(connection => connection.GoalId, connection => connection.Gid);
         List<AsanaGoal> goals = await chosen.AsNoTracking().Include(goal => goal.GoalTeam).ToListAsync(cancellationToken);
         Dictionary<long, long?> teamOf = (await ReadAsync(db.AsanaGoalTeams, cancellationToken)).ToDictionary(row => row.Row.Id, row => row.TeamId);
-        return goals.OrderBy(goal => goal.Name, StringComparer.Ordinal).ThenBy(goal => goal.Id).Select(goal => new ChosenGoal(goal, goal.GoalTeamId is { } rowId ? teamOf[rowId] : null)).ToList();
+        return goals.OrderBy(goal => goal.Name, StringComparer.Ordinal).ThenBy(goal => goal.Id).ToList().InnermostFirst(goal => goal.Gid, goal => nested[goal.Id]).Select(goal => new ChosenGoal(goal, goal.GoalTeamId is { } rowId ? teamOf[rowId] : null)).ToList();
     }
 
     /// <summary>The goals that the projects and portfolios with the Asana ids <paramref name="gids" /> are connected to, and every goal above those.</summary>

@@ -10,4 +10,7 @@ internal readonly record struct ReportedLoss(ImportReportKind Kind, string? Subj
 
     /// <summary>The name of the task the subject waits on, for a dropped dependency.</summary>
     public string? WaitsOn { get; init; }
+
+    /// <summary>The figure the goal arrived at, for one that lost some of what it counted; null for nowhere.</summary>
+    public string? Figure { get; init; }
 }

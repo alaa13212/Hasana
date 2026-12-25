@@ -11934,4 +11934,31 @@
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
+  <data name="ImportReportKindGoalItemDropped" xml:space="preserve">
+    <value>Left out of the goal</value>
+  </data>
+  <data name="ImportReportKindGoalCircleDropped" xml:space="preserve">
+    <value>Left out of the goal, which would sit under itself</value>
+  </data>
+  <data name="ImportReportKindGoalTaskDropped" xml:space="preserve">
+    <value>Task not connected: a goal takes no tasks</value>
+  </data>
+  <data name="ImportReportKindGoalItemsUnavailable" xml:space="preserve">
+    <value>Nothing connected: Asana did not show what was</value>
+  </data>
+  <data name="ImportReportKindGoalBacklogNotCounted" xml:space="preserve">
+    <value>Not counted: the project arrived as a Backlog</value>
+  </data>
+  <data name="ImportReportKindGoalFigureChanged" xml:space="preserve">
+    <value>No longer counts all it did in Asana:</value>
+  </data>
+  <data name="ImportReportKindGoalCommentsLeftOut" xml:space="preserve">
+    <value>Comments and history of Asana goals are not brought in</value>
+  </data>
+  <data name="ImportReportFigures" xml:space="preserve">
+    <value>{0} in Asana, {1} in Hasana</value>
+  </data>
+  <data name="ImportReportNoFigure" xml:space="preserve">
+    <value>no figure</value>
+  </data>
 </root>

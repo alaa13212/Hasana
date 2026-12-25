@@ -14,8 +14,11 @@ public sealed class GoalConnection
     /// <summary>The weight an item has until someone sets another.</summary>
     public const int DEFAULT_WEIGHT = 1;
 
-    /// <summary>The largest weight an item may have; the smallest is 1.</summary>
+    /// <summary>The largest weight someone may set; the smallest is 1.</summary>
     public const int MAX_WEIGHT = 100;
+
+    /// <summary>The weight of an item an import brought as related work: it never counts until someone sets another.</summary>
+    public const int RELATED_WEIGHT = 0;
 
     public long Id { get; set; }
 
@@ -37,8 +40,11 @@ public sealed class GoalConnection
         : ProjectId is { } projectId ? new GoalItem(GoalItemKind.Project, projectId)
         : new GoalItem(GoalItemKind.Portfolio, PortfolioId!.Value);
 
-    /// <summary>How much the item counts beside the others connected to the goal, a whole number from 1 to <see cref="MAX_WEIGHT" />.</summary>
+    /// <summary>How much the item counts beside the others connected to the goal, a whole number from 1 to <see cref="MAX_WEIGHT" />, or <see cref="RELATED_WEIGHT" />.</summary>
     public int Weight { get; set; } = DEFAULT_WEIGHT;
+
+    /// <summary>Whether the item is kept from counting towards the goal by its weight.</summary>
+    public bool IsRelatedByWeight => Weight == RELATED_WEIGHT;
 
     public Goal Goal { get; set; } = null!;
 
