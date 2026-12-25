@@ -1,0 +1,49 @@
+@using System.Globalization
+@using Hasana.Application.HomePages
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.HomePages
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="number-table-scroll" role="region" tabindex="0" aria-label="@Localizer.Name(WidgetKind.TeamNumbers)">
+    <table id="@Id" class="number-table">
+        <thead>
+            <tr>
+                <th scope="col">@Localizer["Team"]</th>
+                @foreach (CountedNumber number in Rows[0].Numbers)
+                {
+                    <th @key="number.Kind" scope="col">@number.Label</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (TeamRow row in Rows)
+            {
+                <tr @key="row.Team.TeamId" id="@($"{Id}-{row.Team.TeamId}")">
+                    <th scope="row"><UserText Text="@row.Team.TeamName"/></th>
+                    @foreach (CountedNumber number in row.Numbers)
+                    {
+                        <td @key="number.Kind">
+                            <a class="@($"number-link {(number.IsLate ? "is-late" : null)}".TrimEnd())" href="@number.Href"
+                               aria-label="@Localizer["TeamNumberLink", row.Team.TeamName.Isolated(), number.Label.Isolated(), number.Count]">@number.Count.ToString("N0", CultureInfo.CurrentCulture)</a>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>The table's element id; each team's line starts with it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The numbers of each team, one at least, in the order of the lines.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamNumbers> Teams { get; set; } = [];
+
+    private IReadOnlyList<TeamRow> Rows => Teams.Select(team => new TeamRow(team, CountedNumber.ListOf(team, Localizer))).ToList();
+
+    private sealed record TeamRow(TeamNumbers Team, IReadOnlyList<CountedNumber> Numbers);
+}

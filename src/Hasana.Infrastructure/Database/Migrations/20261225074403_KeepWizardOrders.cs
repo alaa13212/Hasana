@@ -21,7 +21,8 @@ internal partial class KeepWizardOrders : Migration
             name: "winners",
             table: "wizard_answers",
             type: "text[]",
-            nullable: false);
+            nullable: false,
+            defaultValue: new List<string>());
     }
 
     /// <inheritdoc />

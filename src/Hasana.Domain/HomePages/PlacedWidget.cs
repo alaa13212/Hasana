@@ -16,5 +16,8 @@ public sealed class PlacedWidget
 
     public bool IsFullWidth { get; set; }
 
+    /// <summary>The ids of the teams ticked for a Widget about teams; null while it follows the person's own.</summary>
+    public List<long>? TeamIds { get; set; }
+
     [ForeignKey(nameof(PersonId))] public HomePage HomePage { get; set; } = null!;
 }

@@ -1,0 +1,27 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@inject IWidgetNumbersService Numbers
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetFrame Id="my-numbers" HeadingHref="@MyReportPage.ROUTE" HeadingTitle="@Localizer["MyReport"]">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_mine is { } mine)
+    {
+        <NumberTiles Id="my-number" Numbers="CountedNumber.ListOf(mine, Localizer)"/>
+    }
+    else if (!IsMissing)
+    {
+        <Loading/>
+    }
+</WidgetFrame>
+
+@code {
+    private MyNumbers? _mine;
+
+    /// <summary>Counts again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await Numbers.GetMineAsync(cancellationToken);
+}

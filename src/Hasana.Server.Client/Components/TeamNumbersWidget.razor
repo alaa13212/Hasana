@@ -1,0 +1,55 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@inject IWidgetNumbersService Numbers
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetFrame Id="team-numbers">
+    <Choice><WidgetTeams OnTick="OnTickTeams" OnUntick="OnUntickTeam" OnFollowOwn="OnFollowOwnTeams"/></Choice>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        @switch (_teams)
+        {
+            case null when !IsMissing:
+                <Loading/>
+                break;
+            case []:
+                <EmptyLine Id="team-numbers-empty" Text="@Localizer["NoTeamsForNumbers"]"/>
+                break;
+            case [var only]:
+                <NumberTiles Id="team-number" Numbers="CountedNumber.ListOf(only, Localizer)"/>
+                break;
+            case { } several:
+                <TeamNumbersTable Id="team-numbers-table" Teams="several"/>
+                break;
+        }
+    </ChildContent>
+</WidgetFrame>
+
+@code {
+    private IReadOnlyList<TeamNumbers>? _teams;
+
+    /// <summary>Runs with the ids of the teams to tick beside those ticked already.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<IReadOnlyList<long>> OnTickTeams { get; set; }
+
+    /// <summary>Runs with the id of the team to untick.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnUntickTeam { get; set; }
+
+    /// <summary>Runs when the Widget is to follow the person's own teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnFollowOwnTeams { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(this, TeamIds is { } ids ? string.Join(',', ids) : null);
+
+    private IReadOnlyList<long>? TeamIds => Slot.Place.TeamIds;
+
+    /// <summary>Counts again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _teams = await Numbers.GetTeamsAsync(new TeamNumbersQuery { TeamIds = TeamIds?.ToList() }, cancellationToken);
+}

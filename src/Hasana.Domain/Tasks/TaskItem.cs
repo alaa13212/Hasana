@@ -35,6 +35,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public static readonly Expression<Func<TaskItem, bool>> IS_IN_INTAKE =
         task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone;
 
+    /// <summary>Whether the task is work of its own beside its parent's: it is no subtask, or a person other than the parent's assignee has it.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> IS_WORK_OF_ITS_OWN =
+        task => task.ParentId == null || (task.AssigneeId != null && task.AssigneeId != task.Parent!.AssigneeId);
+
     private static readonly Func<TaskItem, bool> WAITS_IN_INTAKE = IS_IN_INTAKE.Compile();
 
     /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
