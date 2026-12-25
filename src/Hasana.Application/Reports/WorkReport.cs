@@ -12,6 +12,9 @@ public sealed record WorkReport(ReportDates Dates, CycleFigures Tasks, CycleFigu
     /// <summary>The weeks or months of the period, first to last.</summary>
     public IReadOnlyList<ReportPoint> Points { get; init; } = [];
 
+    /// <summary>The figures by the grouping picked; null when there are none.</summary>
+    public ReportBreakdown? Breakdown { get; init; }
+
     /// <summary>The reviews and decisions asked on the work it covers, by reviewer; null in a person's own.</summary>
     public ReviewerTable? Awaited { get; init; }
 

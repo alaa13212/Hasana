@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.SavedSearches;
 
-/// <summary>A search, its words, filter and scope, that a person keeps under a name in their own sidebar.</summary>
+/// <summary>A search, its words, filter, scope and number of a Report, that a person keeps under a name in their own sidebar.</summary>
 [Index(nameof(OwnerId), nameof(Position))]
 public sealed class SavedSearch : IPositioned
 {
@@ -31,6 +31,9 @@ public sealed class SavedSearch : IPositioned
 
     /// <summary>The place the search is limited to as a search address writes it, such as <c>project:12</c>; null for the whole workspace.</summary>
     public string? ScopeText { get; set; }
+
+    /// <summary>The number of a Report whose tasks it lists as a search address writes it; null for none.</summary>
+    public string? ReportText { get; set; }
 
     public Person Owner { get; set; } = null!;
 }

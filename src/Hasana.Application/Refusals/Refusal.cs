@@ -1549,4 +1549,10 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>A search names no number of a Report, or one the reader's Report does not show, such as that of a reviewer whose figures they may not see.</summary>
+    ReportNumberNotShown,
+
+    /// <summary>An Agent asked for the tasks behind a number of a Report.</summary>
+    ReportNotForAgents,
 }

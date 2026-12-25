@@ -8,13 +8,13 @@
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["MyReport"]" Crumbs="@([new Crumb(ReportsPage.ROUTE, Localizer["Reports"], IsTyped: false)])"/>
-        <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
             <PageSection Id="report-reviews" Heading="@Localizer["ReviewsAskedOfMe"]" Hint="@Localizer["ReviewsAskedOfMeHint"]">
                 @if (Report!.HasReviews)
                 {
-                    <ReviewFigureStrip Figures="Report.Reviews" Before="Report.ReviewsBefore"/>
+                    <ReviewFigureStrip Figures="Report.Reviews" Before="Report.ReviewsBefore" Counted="Counted"/>
                     <div class="report-charts">
-                        <ReviewsAskedChart Points="Report.Points"/>
+                        <ReviewsAskedChart Points="Report.Points" Counted="Counted"/>
                     </div>
                 }
                 else
@@ -23,7 +23,7 @@
                 }
             </PageSection>
             <PageSection Id="report-tasks" Class="report" Heading="@Localizer["ReportMyTasks"]" Hint="@Localizer["ReportMyTasksHint"]">
-                <ReportBody Report="Report!" HasReviews="false"/>
+                <ReportBody Report="Report!" Counted="Counted" HasReviews="false"/>
             </PageSection>
         </ReportSheet>
     </ChildContent>
@@ -33,5 +33,5 @@
     /// <summary>Where a person's own Report lives.</summary>
     public const string ROUTE = ReportsPage.ROUTE + "/me";
 
-    protected override Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetMineAsync(query, cancellationToken);
+    protected override Task<WorkReport> ReadReportAsync(ReportQuery query, CancellationToken cancellationToken) => Reports.GetMineAsync(query, cancellationToken);
 }

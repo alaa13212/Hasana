@@ -1,4 +1,5 @@
 @inherits ReportChartBase
+@using Hasana.Application.Reports
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Reports
@@ -32,10 +33,10 @@
 
     private ChartScale Scale => ChartScale.UpTo(Points.Max(point => point.Reviews.Asked), LEAST_STEP);
 
-    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, point =>
+    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, new ColumnReadout(point =>
     [
         Localizer.ShortDates(point.Dates, Calendar), Localizer["ReportFact", Localizer["ReportAsked"], point.Reviews.Asked], Localizer["ReportFact", Localizer["ReportLate"], point.Reviews.LateText().Isolated()],
-    ]);
+    ], point => CountedIn(point).HrefOf(ReportNumber.Asked, point.Reviews)));
 
     private IReadOnlyList<IReadOnlyList<string>> Rows =>
         Points.Select(point => (IReadOnlyList<string>)[Localizer.ShortDates(point.Dates, Calendar), ((double)point.Reviews.Asked).ToCountText(), point.Reviews.LateText().Isolated()]).ToList();

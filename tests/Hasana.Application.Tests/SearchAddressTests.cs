@@ -1,5 +1,8 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Reports;
 using Hasana.Application.Search;
+using Hasana.Domain.Reports;
+using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Tests;
 
@@ -15,6 +18,38 @@ public sealed class SearchAddressTests
 
         Assert.Equal(("rig & cape", SearchKind.Task, new SearchScope(SearchScopeKind.Intake, 12)), (read.Text, read.Kind, read.Scope));
         Assert.Equal(FilterAddress.Write(filter), FilterAddress.Write(read.Where));
+    }
+
+    [Fact]
+    public void A_number_of_a_Report_reopens_exactly_from_its_address()
+    {
+        ReportCondition number = new()
+        {
+            Subject = new ReportSubject(ReportSubjectKind.Team, 3),
+            Dates = new ReportDates(new DateOnly(2026, 9, 9), new DateOnly(2026, 12, 8)),
+            Number = ReportNumber.Late,
+            By = new ReportGroupBy(ReportGrouping.ReviewType),
+            Row = ReportRowKey.Of(new ReviewSort(ReviewKind.WorkReview, "Art & sound", string.Empty, DeliverableCarries.Link)),
+        };
+
+        Assert.Equal(number, SearchAddress.Read(new Uri("https://hasana.test" + SearchAddress.Write(new SearchQuery("rig", Report: number))).Query).Report);
+        Assert.True(number.IsValid);
+    }
+
+    [Theory]
+    [InlineData("nonsense")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"personId\":3}")]
+    [InlineData("{\"personId\":3,\"dates\":{\"from\":\"2026-09-09\",\"to\":\"2026-12-08\"},\"number\":\"Late\",\"isGiven\":true}")]
+    [InlineData("{\"personId\":3,\"dates\":{\"from\":\"2026-09-09\",\"to\":\"2026-12-08\"},\"row\":{\"kind\":\"None\"}}")]
+    [InlineData("{\"personId\":3,\"dates\":{\"from\":\"2026-09-09\",\"to\":\"2026-12-08\"},\"number\":77}")]
+    public void A_changed_number_of_a_Report_is_kept_as_an_invalid_one_and_never_dropped(string text)
+    {
+        SearchQuery read = SearchAddress.Read("?q=rig&report=" + Uri.EscapeDataString(text));
+
+        Assert.True(read.IsTasksOnly);
+        Assert.False(read.Report!.IsValid);
     }
 
     [Fact]

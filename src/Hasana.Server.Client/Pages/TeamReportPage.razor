@@ -23,8 +23,8 @@ else
         <TeamHead Team="team" Teams="_teams" Selected="TeamView.Report"/>
         <PageTitle>@Localizer["ReportOf", team.Name.Isolated()]</PageTitle>
         <div class="report">
-            <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
-                <ReportBody Report="Report!"/>
+            <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+                <ReportBody Report="Report!" Counted="Counted"/>
             </ReportSheet>
         </div>
     </PaneLayout>
@@ -45,7 +45,7 @@ else
     /// <summary>The address of a team's Report.</summary>
     public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/report";
 
-    protected override async Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
+    protected override async Task<WorkReport> ReadReportAsync(ReportQuery query, CancellationToken cancellationToken)
     {
         _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
         return await Reports.GetTeamAsync(TeamId, query, cancellationToken);

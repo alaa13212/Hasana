@@ -17,7 +17,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
     private static readonly ReviewFigures BEFORE = new() { Asked = 12, Late = 3, TypicalAnswer = TimeSpan.FromHours(36), TypicalDaysLate = 1, Waiting = 2, WaitingLate = 0 };
 
-    private readonly List<ReportPeriodQuery> _asked = [];
+    private readonly List<ReportQuery> _asked = [];
 
     public MyReportScreenTests()
     {
@@ -176,7 +176,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
         RenderPage(query);
 
-        ReportPeriodQuery asked = Assert.Single(_asked);
+        ReportQuery asked = Assert.Single(_asked);
         Assert.Equal((period, from, to), (asked.Period, asked.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), asked.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
@@ -283,7 +283,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), now, before) { Points = [new ReportPoint(DATES, new CycleFigures(), now)] });
 
     private void Answer(WorkReport report) =>
-        Server.Answer<IReportService, ReportPeriodQuery, WorkReport>(service => service.GetMineAsync(default!, default), query =>
+        Server.Answer<IReportService, ReportQuery, WorkReport>(service => service.GetMineAsync(default!, default), query =>
         {
             _asked.Add(query);
             return report;

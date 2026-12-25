@@ -33,14 +33,14 @@
                 {
                     <tr @key="row.Reviewer" role="row">
                         <th scope="row" role="rowheader">@NameOf(row.Reviewer)</th>
-                        @FiguresOf(row.Figures)
+                        @FiguresOf(row.Figures, (Localizer.ReviewerName(row.Reviewer), Counted with { Reviewer = row.Reviewer with { Name = null } }))
                     </tr>
                 }
             </tbody>
             <tfoot role="rowgroup">
                 <tr role="row">
                     <th scope="row" role="rowheader">@Localizer["ReviewersEveryone"]</th>
-                    @FiguresOf(Table.Everyone)
+                    @FiguresOf(Table.Everyone, (Localizer["ReviewersEveryone"], Counted))
                 </tr>
             </tfoot>
         </table>
@@ -68,6 +68,10 @@
     [Parameter, EditorRequired]
     public ReviewerTable Table { get; set; } = null!;
 
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
+
     private string? AriaSortOf(ReviewerSort sort) => sort != _order.Sort ? null : _order.IsDescending ? "descending" : "ascending";
 
     private string TitleOf(ReviewerSort sort) => sort switch
@@ -89,14 +93,16 @@
     };
 
     /// <summary>The cells of a row after its name, each with its heading for a phone, where the headings stand apart from the cards.</summary>
-    private RenderFragment FiguresOf(ReviewFigures figures) =>
+    private RenderFragment FiguresOf(ReviewFigures figures, (string Name, ReportCondition Counted) row) =>
         @<text>
-            <td role="cell" data-title="@TitleOf(ReviewerSort.Asked)">@(((double)figures.Asked).ToCountText())</td>
-            <td role="cell" data-title="@TitleOf(ReviewerSort.Late)" class="@LateClass(figures.Late)">@figures.LateText().Isolated()</td>
-            <td role="cell" data-title="@TitleOf(ReviewerSort.Answer)">@(figures.TypicalAnswer is { } answer ? Localizer.Duration(answer.ToShownHours()) : ReportText.NO_FIGURE)</td>
-            <td role="cell" data-title="@TitleOf(ReviewerSort.LateBy)">@(figures.TypicalDaysLate is { } days ? Localizer.WorkingDays(days) : ReportText.NO_FIGURE)</td>
-            <td role="cell" data-title="@TitleOf(ReviewerSort.Waiting)" class="@LateClass(figures.WaitingLate)">@WaitingText(figures)</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Asked)">@LinkOf((row.Name, ReviewerSort.Asked, ((double)figures.Asked).ToCountText()), row.Counted.HrefOf(ReportNumber.Asked, figures))</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Late)" class="@LateClass(figures.Late)">@LinkOf((row.Name, ReviewerSort.Late, figures.LateText().Isolated()), row.Counted.HrefOf(ReportNumber.Late, figures))</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Answer)">@LinkOf((row.Name, ReviewerSort.Answer, figures.TypicalAnswer is { } answer ? Localizer.Duration(answer.ToShownHours()) : ReportText.NO_FIGURE), row.Counted.HrefOf(ReportNumber.Answered, figures))</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.LateBy)">@LinkOf((row.Name, ReviewerSort.LateBy, figures.TypicalDaysLate is { } days ? Localizer.WorkingDays(days) : ReportText.NO_FIGURE), row.Counted.HrefOf(ReportNumber.Late, figures))</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Waiting)" class="@LateClass(figures.WaitingLate)">@LinkOf((row.Name, ReviewerSort.Waiting, WaitingText(figures)), row.Counted.HrefOf(ReportNumber.Waiting, figures))</td>
         </text>;
+
+    private RenderFragment LinkOf((string Row, ReviewerSort Sort, string Text) number, string? href) => @<ReportNumberLink Text="@number.Text" Label="@TitleOf(number.Sort)" Href="@href" Row="@number.Row"/>;
 
     private static string? LateClass(int late) => late > 0 ? "is-late" : null;
 

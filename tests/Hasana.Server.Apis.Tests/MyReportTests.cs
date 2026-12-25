@@ -225,7 +225,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(ReportPeriod.TwelveMonths, "2025-12-09", 365)]
     public async Task A_period_ends_today_and_is_set_beside_as_many_days_before_it(ReportPeriod period, string from, int days)
     {
-        ReportDates dates = (await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = period })).Dates;
+        ReportDates dates = (await ReadAsync(_cast.Sara, new ReportQuery { Period = period })).Dates;
 
         Assert.Equal((DateOnly.Parse(from, CultureInfo.InvariantCulture), Day(8), days), (dates.From, dates.To, dates.Days));
         Assert.Equal((dates.From.AddDays(-days), dates.From.AddDays(-1)), (dates.Before().From, dates.Before().To));
@@ -240,8 +240,8 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         GoTo(8 + 28);
         await RequestedAsync(_cast.Sara);
 
-        WorkReport report = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.FourWeeks });
-        WorkReport own = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(8) });
+        WorkReport report = await ReadAsync(_cast.Sara, new ReportQuery { Period = ReportPeriod.FourWeeks });
+        WorkReport own = await ReadAsync(_cast.Sara, new ReportQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(8) });
 
         Assert.Equal((1, 0, 1), (report.Reviews.Asked, report.Reviews.Late, report.Reviews.Waiting));
         Assert.Equal((2, 1, 1, 0), (report.ReviewsBefore.Asked, report.ReviewsBefore.Late, report.ReviewsBefore.Waiting, report.ReviewsBefore.WaitingLate));
@@ -286,18 +286,18 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Dates_missing_out_of_order_or_out_of_range_are_refused()
     {
-        ReportPeriodQuery[] refused =
+        ReportQuery[] refused =
         [
             new() { Period = ReportPeriod.OwnDates },
             new() { Period = ReportPeriod.OwnDates, From = Day(3) },
             new() { Period = ReportPeriod.OwnDates, From = Day(3), To = Day(2) },
             new() { Period = ReportPeriod.OwnDates, From = DateOnly.MinValue, To = DateOnly.MinValue },
             new() { Period = ReportPeriod.OwnDates, From = DateOnly.MaxValue, To = DateOnly.MaxValue },
-            new() { Period = ReportPeriod.OwnDates, From = Day(1).AddDays(-ReportPeriodQuery.MAX_DAYS), To = Day(1) },
+            new() { Period = ReportPeriod.OwnDates, From = Day(1).AddDays(-ReportQuery.MAX_DAYS), To = Day(1) },
             new() { Period = (ReportPeriod)99 },
         ];
 
-        foreach (ReportPeriodQuery query in refused)
+        foreach (ReportQuery query in refused)
             await TestWorkspace.AssertRefusedAsync(Refusal.InvalidReportPeriod, () => ReadAsync(_cast.Sara, query));
     }
 
@@ -321,8 +321,8 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
 
     private void GoTo(int day) => _cast.Workspace.Server.Clock.Advance(At(day) - _cast.Workspace.Server.Clock.GetUtcNow());
 
-    private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, ReportPeriodQuery? query = null) =>
-        _cast.Workspace.Server.Api<IReportService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id)).GetMineAsync(query ?? new ReportPeriodQuery(), Ct);
+    private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, ReportQuery? query = null) =>
+        _cast.Workspace.Server.Api<IReportService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id)).GetMineAsync(query ?? new ReportQuery(), Ct);
 
     private async Task<(int Asked, int Late)> AskedAndLateAsync(TestWorkspace.Member reader)
     {

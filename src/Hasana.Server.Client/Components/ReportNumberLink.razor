@@ -1,0 +1,38 @@
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Href is null)
+{
+    <span>@Text</span>
+}
+else
+{
+    <a class="report-number" href="@Href" aria-label="@Name">@Text</a>
+}
+
+@code {
+    /// <summary>The number as it is shown.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>What it counts, for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The address of the list of what it counts; null for a number that opens nothing.</summary>
+    [Parameter, EditorRequired]
+    public string? Href { get; set; }
+
+    /// <summary>The name of the table row it stands in, for screen readers; null outside a table.</summary>
+    [Parameter]
+    public string? Row { get; set; }
+
+    private string Name
+    {
+        get
+        {
+            string fact = Localizer["ReportFact", Label.Isolated(), Text.Isolated()];
+            return Row is null ? fact : Localizer["ReportFact", Row.Isolated(), fact.Isolated()];
+        }
+    }
+}

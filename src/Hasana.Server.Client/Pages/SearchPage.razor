@@ -5,13 +5,16 @@
 @using Hasana.Application.Goals
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.Reports
 @using Hasana.Application.SavedSearches
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
 @inject NavigationManager Navigation
@@ -27,7 +30,7 @@
             <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
             @if (!Query.IsProjectsOnly)
             {
-                <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Shown="@FilterAddress.Write(Query.Where)"/>
+                <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Report="Query.Report" Shown="@FilterAddress.Write(Query.Where)"/>
             }
         </div>
 
@@ -44,6 +47,17 @@
         else
         {
             <RefusalAlert Refusal="Refusal"/>
+
+            @if (Query.Report is { IsValid: true } report)
+            {
+                <p id="search-report" class="text-muted flex flex-wrap gap-x-2 text-sm">
+                    @if (report.Dates is { } dates)
+                    {
+                        <span>@Localizer["ReportListDates", Localizer.ShortDates(dates, Calendar).Isolated()]</span>
+                    }
+                    <a id="search-report-back" class="link" href="@report.ReportPath(Navigation)">@Localizer["ReportListBack"]</a>
+                </p>
+            }
 
             @foreach (string unpicked in UnpickedOperators)
             {
@@ -82,7 +96,7 @@
                     </p>
                 }
 
-                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="found-task-table" Columns="TaskColumns"
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="@(Query.Report is null ? "found-task-table" : "found-task-table is-reported")" Columns="TaskColumns"
                                ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass">
                     <Tools><SelectTasksMenu Id="select-found-tasks" Name="@Localizer.Name(SearchKind.Task)" Group="@TASKS_GROUP"/></Tools>
                     <ItemTemplate Context="task">
@@ -99,8 +113,12 @@
                                 <span class="truncate" title="@project"><UserText Text="@project"/></span>
                             }
                         </span>
-                        <span class="item-cell is-wide">
-                            @if (task.Row is { } assigned)
+                        <span class="@($"item-cell {(task.Reported is null ? "is-wide" : null)}")">
+                            @if (task.Reported is { } reported)
+                            {
+                                <span title="@ReportedTimeName">@Localizer.Duration(reported.Time.ToShownHours())</span>
+                            }
+                            else if (task.Row is { } assigned)
                             {
                                 <TaskAssignee Task="assigned"/>
                             }
@@ -112,8 +130,21 @@
                             }
                         </span>
                         <span class="item-cell"><StatusBadge Status="task.Status" TypeName="@task.StatusName"/></span>
+                        @if (task.Reported is { Reviews: { Count: > 0 } reviews })
+                        {
+                            <ReportedReviewLines Reviews="reviews"/>
+                        }
                     </ItemTemplate>
                 </SearchSection>
+
+                @if (_results.Remainder is { PrivateTasks: > 0 } withPrivate)
+                {
+                    <p id="search-report-private" class="report-note">@Localizer["ReportListPrivate", withPrivate.PrivateTasks]</p>
+                }
+                @if (_results.Remainder is { OtherReviews: > 0 } withOthers)
+                {
+                    <p id="search-report-others" class="report-note">@Localizer["ReportListOthers", withOthers.OtherReviews]</p>
+                }
 
                 <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" TableClass="found-project-table"
                                ItemId="project => ProjectRowId(project.Id)">
@@ -227,6 +258,10 @@
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.SCOPE_QUERY)]
     public string? ScopeText { get; set; }
 
+    /// <summary>The number of a Report whose tasks the address lists, as it writes it; none for every task.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SearchAddress.REPORT_QUERY)]
+    public string? ReportText { get; set; }
+
     /// <summary>The id of the saved search the address shows or edits; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.SAVED_QUERY)]
     public long? SavedId { get; set; }
@@ -235,6 +270,10 @@
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     private RenderFragment ShareTools =>
         @<text>
             <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
@@ -242,7 +281,16 @@
         </text>;
 
     private IReadOnlyList<ItemColumn> TaskColumns =>
-        [new(Localizer["TaskNameColumn"]), new(Localizer["ProjectColumn"]), new(Localizer["Assignee"], "is-wide"), new(Localizer["DueDate"]), new(Localizer["Status"])];
+        [new(Localizer["TaskNameColumn"]), new(Localizer["ProjectColumn"]), Query.Report is null ? new(Localizer["Assignee"], "is-wide") : new(ReportedTimeName), new(Localizer["DueDate"]), new(Localizer["Status"])];
+
+    /// <summary>What the time beside each task of a Report's number is.</summary>
+    private string ReportedTimeName => Localizer[Query.Report?.Number switch
+    {
+        ReportNumber.Completed or ReportNumber.SlowestTenth => "ReportCycleTime",
+        ReportNumber.ReviewWait => "ReportReviewWait",
+        ReportNumber.IntakeWait => "ReportIntakeTime",
+        _ => "ReportReviewTime",
+    }];
 
     private SearchKind? ShownKind => Query.Kind;
 
@@ -257,7 +305,7 @@
 
     private bool IsTasksOnly => Query.IsTasksOnly;
 
-    /// <summary>Whether the address holds words, a filter or a scope to search by.</summary>
+    /// <summary>Whether the address holds words, a filter, a scope or a number of a Report to search by.</summary>
     private bool IsSearchable => Query.IsSearchable;
 
     /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
@@ -294,7 +342,7 @@
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
-        Query = SearchAddress.Read(new SearchAddressParts(Text, Where, ScopeText, Kind));
+        Query = SearchAddress.Read(new SearchAddressParts(Text, Where, ScopeText, Kind, ReportText));
         await ReadSavedAsync();
         if (_saved is { } saved && !Query.IsSearchable && Query.Kind is null)
         {
@@ -395,7 +443,7 @@
     private void WriteFilter(string? filter) =>
         WriteWhere(FilterAddress.Read(filter));
 
-    /// <summary>Searches by <paramref name="where" />, without the scope when it is a filter of projects.</summary>
+    /// <summary>Searches by <paramref name="where" />, without the scope and the number of a Report when it is a filter of projects.</summary>
     private void WriteWhere(FilterGroup? where) =>
-        Navigation.NavigateTo(AddressOf(Query with { Where = where, Scope = where?.Of == FilterOf.Projects ? null : Query.Scope, Kind = null }), replace: true);
+        Navigation.NavigateTo(AddressOf(Query with { Where = where, Scope = where?.Of == FilterOf.Projects ? null : Query.Scope, Report = where?.Of == FilterOf.Projects ? null : Query.Report, Kind = null }), replace: true);
 }

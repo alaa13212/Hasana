@@ -3,8 +3,8 @@ using Hasana.Application.Validation;
 
 namespace Hasana.Application.Reports;
 
-/// <summary>What days a Report is opened on.</summary>
-public sealed class ReportPeriodQuery
+/// <summary>What days a Report is opened on and how its table is grouped.</summary>
+public sealed class ReportQuery
 {
     /// <summary>The most days one Report covers.</summary>
     public const int MAX_DAYS = 3660;
@@ -22,6 +22,9 @@ public sealed class ReportPeriodQuery
 
     /// <summary>The last day of the reader's own dates; unread for any other period.</summary>
     public DateOnly? To { get; set; }
+
+    /// <summary>How the table is grouped; null, or a grouping that does not fit the Report, for the one it starts with.</summary>
+    public ReportGroupBy? By { get; set; }
 
     /// <summary>The days asked for as of <paramref name="today" />; refuses the reader's own dates with <see cref="Refusal.InvalidReportPeriod" />.</summary>
     public ReportDates DatesOn(DateOnly today) => Period switch

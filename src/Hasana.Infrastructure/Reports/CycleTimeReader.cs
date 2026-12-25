@@ -14,6 +14,7 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
     public async Task<CycleTimeReading> ReadAsync(CompletedWork work, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         List<CycleTime> times = new();
+        List<CycleTime> parts = new();
         List<DateTimeOffset> leftOut = new();
         for (long after = 0; ;)
         {
@@ -24,10 +25,13 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
                     times.Add(time);
                 else
                     leftOut.Add(course.Task.CompletedAt);
+
+                if (work.IsByTeam)
+                    parts.AddRange(course.MeasureByTeam(calendar, work.TeamIds));
             }
 
             if (page.Count < TASKS_PER_PAGE)
-                return new CycleTimeReading(times, leftOut);
+                return new CycleTimeReading(times, leftOut) { Parts = parts };
 
             after = page[^1].Id;
         }

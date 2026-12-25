@@ -214,7 +214,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     private async Task<int> AskedAsync(long personId) =>
-        (await _workspace.Server.Api<IReportService>(_workspace.Server.CreateSessionBrowser(personId)).GetMineAsync(new ReportPeriodQuery(), Ct)).Reviews.Asked;
+        (await _workspace.Server.Api<IReportService>(_workspace.Server.CreateSessionBrowser(personId)).GetMineAsync(new ReportQuery(), Ct)).Reviews.Asked;
 
     private async Task LoadAsync(params string[] subtasks)
     {

@@ -89,7 +89,7 @@
 
     protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
 
-    protected override Task OnParametersSetAsync() => _names.LoadAsync(Content.Conditions, null);
+    protected override Task OnParametersSetAsync() => _names.LoadAsync(new SearchNameForm { Where = Content.Conditions });
 
     /// <summary>The element id of the action at <paramref name="place" />, the first at none.</summary>
     public static string ActionId(int place) => $"rule-action-{place}";

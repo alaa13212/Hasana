@@ -184,9 +184,9 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         await Cast.Mona.RequestApprovalAsync(_task, Cast.Sara);
         await Cast.Mona.RequestApprovalAsync(await Cast.Mona.QuickAddOwnAsync(secret, "Hush"), Cast.Sara);
 
-        WorkReport lina = await ReportsOf(Cast.Lina).GetPortfolioAsync(portfolio, new ReportPeriodQuery(), Ct);
-        WorkReport omar = await ReportsOf(Omar).GetPortfolioAsync(portfolio, new ReportPeriodQuery(), Ct);
-        WorkReport own = await ReportsOf(Cast.Sara).GetMineAsync(new ReportPeriodQuery(), Ct);
+        WorkReport lina = await ReportsOf(Cast.Lina).GetPortfolioAsync(portfolio, new ReportQuery(), Ct);
+        WorkReport omar = await ReportsOf(Omar).GetPortfolioAsync(portfolio, new ReportQuery(), Ct);
+        WorkReport own = await ReportsOf(Cast.Sara).GetMineAsync(new ReportQuery(), Ct);
 
         Assert.Equal((2, 1), (lina.Awaited!.Everyone.Asked, omar.Awaited!.Everyone.Asked));
         Assert.Equal((null, null, null), (lina.Given, own.Awaited, own.Given));
@@ -199,7 +199,7 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         GoTo(14);
         await HandAsync(Cast.Sara, Cast.Huda);
 
-        ReportPeriodQuery later = new() { Period = ReportPeriod.OwnDates, From = new DateOnly(2026, 12, 13), To = new DateOnly(2026, 12, 14) };
+        ReportQuery later = new() { Period = ReportPeriod.OwnDates, From = new DateOnly(2026, 12, 13), To = new DateOnly(2026, 12, 14) };
         WorkReport report = await ReportsOf(Cast.Lina).GetTeamAsync(Cast.ArtId, later, Ct);
 
         Assert.Equal((0, 0), (report.Awaited!.Everyone.Asked, report.Given!.Everyone.Asked));
@@ -252,7 +252,7 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
 
         ReviewFigures waiting = new() { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1 };
         Assert.Equal([("Sara Nasser", waiting), ("Huda Karim", new ReviewFigures { Asked = 1 })], named.Rows.Select(row => (row.Reviewer.Name, row.Figures)));
-        Assert.Equal([(ReviewerKind.Others, waiting)], unnamed.Rows.Select(row => (row.Reviewer.Kind, row.Figures)));
+        Assert.Equal([(ReviewerKind.Others, waiting)], unnamed.Rows.Select(row => (row.Reviewer.Kind, row.Figures with { Unlisted = default })));
 
         await ApproveAsync(Cast.Sara);
         ReviewerTable answered = (await ReadProjectAsync(Omar)).Awaited!;
@@ -282,9 +282,9 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
 
     private IReportService ReportsOf(TestWorkspace.Member reader) => Cast.Workspace.Server.Api<IReportService>(Cast.Workspace.Server.CreateSessionBrowser(reader.Id));
 
-    private Task<WorkReport> ReadProjectAsync(TestWorkspace.Member reader) => ReportsOf(reader).GetProjectAsync(Cast.ProjectId, new ReportPeriodQuery(), Ct);
+    private Task<WorkReport> ReadProjectAsync(TestWorkspace.Member reader) => ReportsOf(reader).GetProjectAsync(Cast.ProjectId, new ReportQuery(), Ct);
 
-    private Task<WorkReport> ReadTeamAsync(TestWorkspace.Member reader) => ReportsOf(reader).GetTeamAsync(Cast.ArtId, new ReportPeriodQuery(), Ct);
+    private Task<WorkReport> ReadTeamAsync(TestWorkspace.Member reader) => ReportsOf(reader).GetTeamAsync(Cast.ArtId, new ReportQuery(), Ct);
 
     private static Task AskTeamAsync(TestWorkspace.Member author, (long Task, long TeamId) ask) =>
         author.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = ask.Task, Deliverables = [new DeliverableForm { TeamId = ask.TeamId }] }, Ct);

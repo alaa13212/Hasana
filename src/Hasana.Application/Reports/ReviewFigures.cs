@@ -29,9 +29,23 @@ public sealed record ReviewFigures
     /// <summary>How many of those waiting were late.</summary>
     public int WaitingLate { get; init; }
 
-    /// <summary>The figures of <paramref name="asks" />, with those waiting counted at <paramref name="moment" />.</summary>
-    public static ReviewFigures From(IReadOnlyCollection<AskTimes> asks, ReportMoment moment)
+    /// <summary>The numbers that count only reviews and decisions of people whose figures the reader may not see.</summary>
+    public UnlistedNumbers Unlisted { get; init; }
+
+    /// <summary>Whether <paramref name="number" />, one of reviews, counts any that may be listed.</summary>
+    public bool Lists(ReportNumber number) => !Unlisted.Holds(number) && number switch
     {
+        ReportNumber.Asked => Asked > 0,
+        ReportNumber.Late => Late > 0,
+        ReportNumber.Answered => TypicalAnswer is not null,
+        ReportNumber.Waiting => Waiting > 0,
+        _ => false,
+    };
+
+    /// <summary>The figures of <paramref name="counted" />, with those waiting counted at <paramref name="moment" />.</summary>
+    public static ReviewFigures From(IReadOnlyCollection<CountedAsk> counted, ReportMoment moment)
+    {
+        List<AskTimes> asks = counted.Select(ask => ask.Times).ToList();
         WorkingCalendar calendar = moment.Calendar;
         double[] daysLate = asks.Select(ask => ask.DaysLateAt(calendar.Now, calendar)).Where(days => days > 0).Select(days => (double)days).ToArray();
         TimeSpan? typicalAnswer = asks.Where(ask => ask.AnsweredAt is not null)
@@ -47,6 +61,7 @@ public sealed record ReviewFigures
             TypicalDaysLate = daysLate.Median(),
             Waiting = waiting.Length,
             WaitingLate = waiting.Count(ask => ask.DaysLateAt(moment.WaitingAt, calendar) > 0),
+            Unlisted = UnlistedNumbers.From(counted, moment),
         };
     }
 }

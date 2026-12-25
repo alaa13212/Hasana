@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reports;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
@@ -90,10 +91,12 @@ internal sealed class SavedSearchService(HasanaDbContext db, ICurrentSession ses
         search.Text = content.Text;
         search.FilterText = FilterAddress.Write(content.Where);
         search.ScopeText = content.Scope?.Write();
+        search.ReportText = content.Report?.Write();
     }
 
     private static void RequireSearchable(SavedSearchContent content)
     {
+        ReportCondition.Enforce(content.Report);
         if (!content.ToQuery().IsSearchable)
             throw new RefusedException(Refusal.EmptySavedSearch);
     }

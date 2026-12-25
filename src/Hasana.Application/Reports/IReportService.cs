@@ -13,7 +13,7 @@ public interface IReportService
 {
     /// <summary>The caller's own Report over the days <paramref name="query" /> asks for; refuses with <see cref="Refusal.InvalidReportPeriod" />.</summary>
     [Authorize]
-    Task<WorkReport> GetMineAsync(ReportPeriodQuery query, CancellationToken cancellationToken);
+    Task<WorkReport> GetMineAsync(ReportQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The Report of a team with the teams below it over the days <paramref name="query" /> asks for, each task and review counted only for the time those
@@ -21,14 +21,14 @@ public interface IReportService
     ///     <see cref="Refusal.ReportNotAllowed" /> and <see cref="Refusal.InvalidReportPeriod" />.
     /// </summary>
     [Authorize]
-    Task<WorkReport> GetTeamAsync(long teamId, ReportPeriodQuery query, CancellationToken cancellationToken);
+    Task<WorkReport> GetTeamAsync(long teamId, ReportQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The Report of a project the caller may read over the days <paramref name="query" /> asks for, remembered as opened by them; refuses with
     ///     <see cref="Refusal.UnknownProject" /> and <see cref="Refusal.InvalidReportPeriod" />.
     /// </summary>
     [Authorize]
-    Task<WorkReport> GetProjectAsync(long projectId, ReportPeriodQuery query, CancellationToken cancellationToken);
+    Task<WorkReport> GetProjectAsync(long projectId, ReportQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The Report of a portfolio the caller may read, on the projects they may read in it and in the portfolios nested in it at any depth, each task once,
@@ -36,5 +36,5 @@ public interface IReportService
     ///     <see cref="Refusal.InvalidReportPeriod" />.
     /// </summary>
     [Authorize]
-    Task<WorkReport> GetPortfolioAsync(long portfolioId, ReportPeriodQuery query, CancellationToken cancellationToken);
+    Task<WorkReport> GetPortfolioAsync(long portfolioId, ReportQuery query, CancellationToken cancellationToken);
 }

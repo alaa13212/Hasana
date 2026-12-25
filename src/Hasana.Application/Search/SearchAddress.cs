@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Web;
 using Hasana.Application.Filtering;
+using Hasana.Application.Reports;
 using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Search;
@@ -19,6 +20,9 @@ public static class SearchAddress
 
     /// <summary>The query parameter that holds the scope, such as <c>project:12</c>.</summary>
     public const string SCOPE_QUERY = "scope";
+
+    /// <summary>The query parameter that holds the number of a Report whose tasks are listed.</summary>
+    public const string REPORT_QUERY = "report";
 
     /// <summary>The query parameter that holds the id of the saved search the page shows.</summary>
     public const string SAVED_QUERY = "saved";
@@ -42,6 +46,9 @@ public static class SearchAddress
         if (query.Scope is { } scope)
             parts.Add($"{SCOPE_QUERY}={Uri.EscapeDataString(scope.Write())}");
 
+        if (query.Report is { } report)
+            parts.Add($"{REPORT_QUERY}={Uri.EscapeDataString(report.Write())}");
+
         if (savedId is { } saved)
             parts.Add($"{SAVED_QUERY}={saved}");
 
@@ -56,12 +63,13 @@ public static class SearchAddress
     public static SearchQuery Read(string? queryString)
     {
         System.Collections.Specialized.NameValueCollection values = HttpUtility.ParseQueryString(queryString ?? string.Empty);
-        return Read(new SearchAddressParts(values[TEXT_QUERY], values[FilterAddress.QUERY], values[SCOPE_QUERY], values[KIND_QUERY]));
+        return Read(new SearchAddressParts(values[TEXT_QUERY], values[FilterAddress.QUERY], values[SCOPE_QUERY], values[KIND_QUERY], values[REPORT_QUERY]));
     }
 
     /// <summary>
     ///     The search the parameters of an address hold; what they name wrongly is left out. The operators typed in the words, such as <c>assignee:me</c>,
-    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope.
+    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope and the
+    ///     number of a Report.
     /// </summary>
     public static SearchQuery Read(SearchAddressParts parts)
     {
@@ -69,6 +77,7 @@ public static class SearchAddress
         SearchTyped typed = TypedConditions.For(filter?.Of ?? FilterOf.Tasks).Extract(parts.Text ?? string.Empty, SearchOperators.EnglishNames);
         FilterGroup? where = typed.Within(filter);
         SearchScope? scope = where?.Of == FilterOf.Projects ? null : SearchScope.Read(parts.Scope);
-        return new SearchQuery(typed.Words, where, scope, EnumParser.ReadDefined<SearchKind>(parts.Kind));
+        ReportCondition? report = where?.Of == FilterOf.Projects ? null : ReportCondition.Read(parts.Report);
+        return new SearchQuery(typed.Words, where, scope, EnumParser.ReadDefined<SearchKind>(parts.Kind), report);
     }
 }

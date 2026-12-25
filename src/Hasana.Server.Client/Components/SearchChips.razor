@@ -1,9 +1,18 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Application.Filtering
+@using Hasana.Application.Reports
 @using Hasana.Application.Search
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
+
+@if (Report is { } report)
+{
+    string counted = Localizer.ReportNumber(report, NameOf);
+    <SearchChip Class="is-report badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", counted.Isolated()]" OnRemove="OnRemoveReport">
+        <span id="search-chip-report" title="@counted">@counted</span>
+    </SearchChip>
+}
 
 @if (Scope is { } scope)
 {
@@ -52,16 +61,23 @@
     [Parameter]
     public SearchScope? Scope { get; set; }
 
+    /// <summary>The number of a Report whose tasks are listed; null for none.</summary>
+    [Parameter]
+    public ReportCondition? Report { get; set; }
+
     /// <summary>The filter whose conditions show as chips; null for none.</summary>
     [Parameter]
     public FilterGroup? Where { get; set; }
 
-    /// <summary>What the people, teams, projects, sections and tags the chips point at are called; null while they are asked for.</summary>
+    /// <summary>What the people, teams, projects, portfolios, sections and tags the chips point at are called; null while they are asked for.</summary>
     [Parameter]
     public SearchNames? Names { get; set; }
 
     [Parameter, EditorRequired]
     public EventCallback OnRemoveScope { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnRemoveReport { get; set; }
 
     /// <summary>Runs with the index of the condition whose chip was taken off.</summary>
     [Parameter, EditorRequired]
@@ -85,6 +101,6 @@
         if (Names is null)
             return ConditionNaming.NAME_NOT_READ_YET;
 
-        return Names.NameOf(type, id) ?? Localizer[type == FilterValueType.Project ? "SearchPrivate" : "FilterUnavailable"];
+        return Names.NameOf(type, id) ?? Localizer[type is FilterValueType.Project or FilterValueType.Portfolio ? "SearchPrivate" : "FilterUnavailable"];
     }
 }

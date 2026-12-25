@@ -1,0 +1,87 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="report-breakdown" Heading="@Localizer["ReportBreakdown"]" Hint="@Localizer["ReportBreakdownHint"]">
+    @if (Breakdown.Rows.Count == 0)
+    {
+        <EmptyLine Id="report-breakdown-empty" Text="@Localizer["ReportBreakdownEmpty"]"/>
+    }
+    else
+    {
+        <table class="report-table reviewer-table breakdown-table" role="table" aria-label="@Localizer["ReportBreakdown"]">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader"><UserText Text="@Localizer.GroupingName(Breakdown.By)"/></th>
+                    @foreach (string title in Titles)
+                    {
+                        <th @key="title" scope="col" role="columnheader">@title</th>
+                    }
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (ReportRow row in Breakdown.Rows)
+                {
+                    <tr @key="row.Key" role="row">
+                        <th scope="row" role="rowheader"><UserText Text="@Localizer.RowName(Breakdown.By.Grouping, (row.Key, row.Name))"/></th>
+                        @FiguresOf((row.Tasks, row.Reviews), (Localizer.RowName(Breakdown.By.Grouping, (row.Key, row.Name)), Counted with { Row = row.Key }))
+                    </tr>
+                }
+            </tbody>
+            <tfoot role="rowgroup">
+                <tr role="row">
+                    <th scope="row" role="rowheader">@Localizer["ReportBreakdownAll"]</th>
+                    @FiguresOf((Report.Tasks, Report.Reviews), (Localizer["ReportBreakdownAll"], Counted))
+                </tr>
+            </tfoot>
+        </table>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The Report whose figures the table breaks down.</summary>
+    [Parameter, EditorRequired]
+    public WorkReport Report { get; set; } = null!;
+
+    /// <summary>Its figures by one grouping.</summary>
+    [Parameter, EditorRequired]
+    public ReportBreakdown Breakdown { get; set; } = null!;
+
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
+
+    /// <summary>The headings of the figures, in the order the cells stand in.</summary>
+    private IReadOnlyList<string> Titles =>
+    [
+        Localizer["ReportCompleted"], Localizer["ReportTypical"], Localizer["ReportOneInTenOver"], Localizer["ReportWaitingForReviews"], Localizer["ReportIntakeWait"], Localizer["ReportLateReviews"],
+    ];
+
+    /// <summary>The cells of a row after its name, each with its heading for a phone.</summary>
+    private RenderFragment FiguresOf((CycleFigures Tasks, ReviewFigures Reviews) figures, (string Name, ReportCondition Counted) row)
+    {
+        (string name, ReportCondition counted) = row;
+        (CycleFigures tasks, ReviewFigures reviews) = figures;
+        string? completed = counted.HrefOf(ReportNumber.Completed, tasks);
+        IReadOnlyList<(string Text, string? Href)> cells =
+        [
+            (((double)tasks.Completed).ToCountText(), completed),
+            (TimeText(tasks.Typical), completed),
+            (TimeText(tasks.SlowestTenth), counted.HrefOf(ReportNumber.SlowestTenth, tasks)),
+            (tasks.ReviewShare is { } share ? share.ToShownShare().ToShareText() : ReportText.NO_FIGURE, counted.HrefOf(ReportNumber.ReviewWait, tasks)),
+            (TimeText(tasks.TypicalIntakeWait), counted.HrefOf(ReportNumber.IntakeWait, tasks)),
+            (reviews.LateText().Isolated(), counted.HrefOf(ReportNumber.Late, reviews)),
+        ];
+        return
+            @<text>
+                @foreach (((string text, string? href), string title) in cells.Zip(Titles))
+                {
+                    <td @key="title" role="cell" data-title="@title"><ReportNumberLink Text="@text" Label="@title" Href="@href" Row="@name"/></td>
+                }
+            </text>;
+    }
+
+    private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : ReportText.NO_FIGURE;
+}

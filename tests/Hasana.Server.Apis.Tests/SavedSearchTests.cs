@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reports;
 using Hasana.Application.Search;
 using Hasana.Application.SavedSearches;
 using Hasana.Infrastructure.Database;
@@ -46,6 +47,16 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(FilterAddress.Write(where), FilterAddress.Write(seen.Search.Where));
         Assert.Equal(new SearchScope(SearchScopeKind.Project, 5), seen.Search.Scope);
         Assert.Equal([first, second], (await Searches(_mona).GetSavedSearchesAsync(Ct)).Select(search => search.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task A_saved_list_from_a_Report_keeps_its_exact_dates_and_a_broken_one_is_not_saved()
+    {
+        ReportCondition late = new() { PersonId = _mona.Id, Dates = new ReportDates(new DateOnly(2026, 9, 9), new DateOnly(2026, 12, 8)), Number = ReportNumber.Late };
+        long id = await SaveAsync(_mona, New("Late", new SavedSearchContent { Report = late }));
+
+        Assert.Equal(late, (await Searches(_mona).GetSavedSearchAsync(id, Ct)).Search!.Search.Report);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReportNumberNotShown, () => SaveAsync(_mona, New("Late", new SavedSearchContent { Report = late with { Dates = null } })));
     }
 
     [Fact]
@@ -192,6 +203,23 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.True(refused.IsError);
         Assert.Equal("Refused: SavedSearchNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
         Assert.Empty(await workspace.Server.Api<ISavedSearchService>(person.Browser).GetSavedSearchesAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("search", "search")]
+    [InlineData("list_tasks", "list")]
+    public async Task An_agent_is_refused_the_tasks_behind_a_number_of_a_Report(string tool, string argument)
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
+        TestWorkspace.Member person = await workspace.AddPersonAsync("Huda Karim");
+        Connected connected = await workspace.Server.Agents.ConnectAsync(person.Browser);
+        await using McpClient agent = await workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+        string link = SearchAddress.Write(new SearchQuery(string.Empty, Report: new ReportCondition { PersonId = person.Id, Dates = new ReportDates(new DateOnly(2026, 9, 9), new DateOnly(2026, 12, 8)) }));
+
+        CallToolResult refused = await agent.CallToolAsync(tool, new Dictionary<string, object?> { [argument] = new { query = link[link.IndexOf('?')..] } }, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.Contains("ReportNotForAgents", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
     }
 
     private static NewSavedSearchForm New(string name, SavedSearchContent content) => new() { Name = name, Content = content };

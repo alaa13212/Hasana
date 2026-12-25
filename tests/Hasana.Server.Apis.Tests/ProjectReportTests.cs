@@ -249,13 +249,13 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
     {
         long secret = await _cast.Mona.CreateProjectAsync("Secret", (_cast.ArtId, ItemVisibility.Private));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => ReadAsAsync(_omar, (secret, new ReportPeriodQuery())));
-        Assert.Equal(0, (await ReadAsAsync(_omar, (_cast.ProjectId, new ReportPeriodQuery()))).Tasks.Completed);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => ReadAsAsync(_omar, (secret, new ReportQuery())));
+        Assert.Equal(0, (await ReadAsAsync(_omar, (_cast.ProjectId, new ReportQuery()))).Tasks.Completed);
     }
 
     [Fact]
     public async Task Dates_out_of_order_are_refused() =>
-        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidReportPeriod, () => ReadAsync(new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(3), To = Day(2) }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidReportPeriod, () => ReadAsync(new ReportQuery { Period = ReportPeriod.OwnDates, From = Day(3), To = Day(2) }));
 
     [Fact]
     public async Task The_period_before_stands_beside_and_each_week_has_a_point()
@@ -268,8 +268,8 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
         GoTo(14);
         await ApproveAsSaraAsync(late);
 
-        WorkReport report = await ReadAsync(new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(14) });
-        WorkReport after = await ReadAsync(new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(13), To = Day(17) });
+        WorkReport report = await ReadAsync(new ReportQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(14) });
+        WorkReport after = await ReadAsync(new ReportQuery { Period = ReportPeriod.OwnDates, From = Day(13), To = Day(17) });
 
         Assert.Equal([(Day(8), Day(12), 1, 1), (Day(13), Day(14), 1, 0)], report.Points.Select(point => (point.Dates.From, point.Dates.To, point.Tasks.Completed, point.Reviews.Asked)));
         Assert.Equal((1, 1, 0, 1), (after.Tasks.Completed, after.TasksBefore.Completed, after.Reviews.Asked, after.ReviewsBefore.Asked));
@@ -357,16 +357,16 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
 
     private static DateOnly Day(int day) => new(2026, 12, day);
 
-    private static ReportPeriodQuery OnDay(int day) => new() { Period = ReportPeriod.OwnDates, From = Day(day), To = Day(day) };
+    private static ReportQuery OnDay(int day) => new() { Period = ReportPeriod.OwnDates, From = Day(day), To = Day(day) };
 
     private void GoTo(int day) => _cast.Workspace.Server.Clock.Advance(HasanaServer.START.AddDays(day - HasanaServer.START.Day) - _cast.Workspace.Server.Clock.GetUtcNow());
 
-    private Task<WorkReport> ReadAsync(ReportPeriodQuery? query = null, long? project = null) => ReadAsAsync(_cast.Mona, (project ?? _cast.ProjectId, query ?? new ReportPeriodQuery()));
+    private Task<WorkReport> ReadAsync(ReportQuery? query = null, long? project = null) => ReadAsAsync(_cast.Mona, (project ?? _cast.ProjectId, query ?? new ReportQuery()));
 
-    private Task<WorkReport> ReadAsAsync(TestWorkspace.Member reader, (long ProjectId, ReportPeriodQuery Query) report) =>
+    private Task<WorkReport> ReadAsAsync(TestWorkspace.Member reader, (long ProjectId, ReportQuery Query) report) =>
         _cast.Workspace.Server.Api<IReportService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id)).GetProjectAsync(report.ProjectId, report.Query, Ct);
 
-    private async Task<(int Completed, TimeSpan? Typical)> CountAndTimeAsync(ReportPeriodQuery? query = null)
+    private async Task<(int Completed, TimeSpan? Typical)> CountAndTimeAsync(ReportQuery? query = null)
     {
         CycleFigures tasks = (await ReadAsync(query)).Tasks;
         return (tasks.Completed, tasks.Typical);

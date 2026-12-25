@@ -47,7 +47,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
 
         WorkReport art = await ReadAsync(Cast.Mona, Cast.ArtId);
         WorkReport engineering = await ReadAsync(Omar, EngineeringId);
-        WorkReport project = await Reports(Cast.Mona).GetProjectAsync(Cast.ProjectId, new ReportPeriodQuery(), Ct);
+        WorkReport project = await Reports(Cast.Mona).GetProjectAsync(Cast.ProjectId, new ReportQuery(), Ct);
 
         Assert.Equal((1, TimeSpan.FromDays(2), 0.5, null), (art.Tasks.Completed, art.Tasks.Typical, art.Tasks.ReviewShare, art.Tasks.TypicalIntakeWait));
         Assert.Equal((1, TimeSpan.FromDays(1), 0, TimeSpan.FromDays(2)), (engineering.Tasks.Completed, engineering.Tasks.Typical, engineering.Tasks.ReviewShare, engineering.Tasks.TypicalIntakeWait));
@@ -223,7 +223,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
 
     private IReportService Reports(TestWorkspace.Member reader) => Cast.Workspace.Server.Api<IReportService>(Cast.Workspace.Server.CreateSessionBrowser(reader.Id));
 
-    private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, long teamId) => Reports(reader).GetTeamAsync(teamId, new ReportPeriodQuery(), Ct);
+    private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, long teamId) => Reports(reader).GetTeamAsync(teamId, new ReportQuery(), Ct);
 
     /// <summary>How many reviews the Reports of Art and of Engineering count.</summary>
     private async Task<(int Art, int Engineering)> AskedAsync() => ((await ReadAsync(Cast.Mona, Cast.ArtId)).Reviews.Asked, (await ReadAsync(Omar, EngineeringId)).Reviews.Asked);

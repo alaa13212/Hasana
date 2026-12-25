@@ -1,10 +1,7 @@
 using System.Globalization;
-using Hasana.Application.Projects;
 using Hasana.Application.Reports;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Reports;
 using Hasana.Server.Client.Localisation;
-using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Reports;
@@ -15,12 +12,7 @@ internal static class ReportLinkText
     extension(ReportLink report)
     {
         /// <summary>The address of the Report.</summary>
-        public string Path => report.Subject.Kind switch
-        {
-            ReportSubjectKind.Team => TeamReportPage.PathOf(report.Subject.Id),
-            ReportSubjectKind.Project => ProjectLink.ReportPathOf(report.Subject.Id),
-            _ => PortfolioReportPage.PathOf(report.Subject.Id),
-        };
+        public string Path => report.Subject.ReportPath;
 
         /// <summary>What tells the Report apart in an element id.</summary>
         public string Key => string.Create(CultureInfo.InvariantCulture, $"{report.Subject.Kind.ToString().ToLowerInvariant()}-{report.Subject.Id}");

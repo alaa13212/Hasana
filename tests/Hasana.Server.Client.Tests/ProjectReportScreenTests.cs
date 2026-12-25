@@ -194,7 +194,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
 
         string address = Services.GetRequiredService<NavigationManager>().Uri;
         Assert.EndsWith("?view=report&period=4w", address);
-        page.WaitForAssertion(() => Assert.Equal([ReportPeriod.ThreeMonths, ReportPeriod.FourWeeks], Server.Sent<IReportService, ReportPeriodQuery>(service => service.GetProjectAsync(0, default!, default), 1).Select(query => query.Period)));
+        page.WaitForAssertion(() => Assert.Equal([ReportPeriod.ThreeMonths, ReportPeriod.FourWeeks], Server.Sent<IReportService, ReportQuery>(service => service.GetProjectAsync(0, default!, default), 1).Select(query => query.Period)));
     }
 
     [Fact]

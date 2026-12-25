@@ -1,18 +1,20 @@
 @using Hasana.Application.Reports
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
 @inject IStringLocalizer<Strings> Localizer
 
 <dl class="report-figures">
-    <ReportFigure Id="report-asked" Name="@Localizer["ReportAsked"]" Now="Figures.Asked" Before="Before.Asked" TextOf="ReportText.ToCountText"/>
+    <ReportFigure Id="report-asked" Name="@Localizer["ReportAsked"]" Now="Figures.Asked" Before="Before.Asked" TextOf="ReportText.ToCountText" Href="@Counted.HrefOf(ReportNumber.Asked, Figures)"/>
     <ReportFigure Id="report-late" Name="@Localizer["ReportLate"]" Now="Figures.LateShare?.ToShownShare()" Before="Before.LateShare?.ToShownShare()" TextOf="ReportText.ToShareText"
                   DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
-                  Detail="@LateDetail"/>
+                  Detail="@LateDetail" Href="@Counted.HrefOf(ReportNumber.Late, Figures)"/>
     <ReportFigure Id="report-answer" Name="@Localizer["ReportTypicalAnswer"]" Now="Figures.TypicalAnswer?.ToShownHours()" Before="Before.TypicalAnswer?.ToShownHours()"
-                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@AnswerDetail"/>
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@AnswerDetail"
+                  Href="@Counted.HrefOf(ReportNumber.Answered, Figures)"/>
     <ReportFigure Id="report-late-by" Name="@Localizer["ReportTypicalLate"]" Now="Figures.TypicalDaysLate" Before="Before.TypicalDaysLate" TextOf="Localizer.WorkingDays"
-                  PhraseOf="Localizer.WorkingDaysInPhrase" IsLessBetter="true"/>
+                  PhraseOf="Localizer.WorkingDaysInPhrase" IsLessBetter="true" Href="@Counted.HrefOf(ReportNumber.Late, Figures)"/>
     <ReportFigure Id="report-waiting" Name="@Localizer["ReportWaiting"]" Now="Figures.Waiting" Before="Before.Waiting" TextOf="ReportText.ToCountText" IsLessBetter="true"
-                  Detail="@WaitingDetail"/>
+                  Detail="@WaitingDetail" Href="@Counted.HrefOf(ReportNumber.Waiting, Figures)"/>
 </dl>
 
 @code {
@@ -23,6 +25,10 @@
     /// <summary>The figures of the period before.</summary>
     [Parameter, EditorRequired]
     public ReviewFigures Before { get; set; } = null!;
+
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
 
     private string? LateDetail => Figures.Asked == 0 ? null : Localizer["ReportLateOf", Figures.Late, Figures.Asked].Value;
 
