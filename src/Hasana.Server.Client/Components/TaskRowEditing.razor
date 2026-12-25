@@ -38,7 +38,7 @@
     /// <summary>Changes the dates of <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
     public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form), shouldReload: false);
 
-    private Task AssignAsync(TaskAssignment asked) => ActAsync(() => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form), shouldReload: false);
+    private Task AssignAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form)), shouldReload: false);
 
     /// <summary>Reads what the reader may change of the rows; the rows stay as they read when that fails.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)

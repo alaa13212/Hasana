@@ -1549,4 +1549,13 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>The team takes a task from the caller only through one of its Offered forms.</summary>
+    FormRequired,
+
+    /// <summary>The team takes a task from the caller only through one of its Offered forms, which are filled in for one task at a time and not for a Selection.</summary>
+    FormRequiredOneByOne,
+
+    /// <summary>The Milestone would become a task in the Intake of a team that takes tasks from the caller only through one of its Offered forms.</summary>
+    FormRequiredForMilestone,
 }

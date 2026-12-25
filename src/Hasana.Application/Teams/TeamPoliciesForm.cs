@@ -15,6 +15,9 @@ public sealed class TeamPoliciesForm
     /// <summary>Whether the team's members may claim tasks from its Intake.</summary>
     public bool IsClaimingAllowed { get; set; }
 
+    /// <summary>Whether outsiders and Agents assign the team a task only through one of its Offered forms.</summary>
+    public bool IsFormRequired { get; set; }
+
     /// <summary>How many working days an Intake item may wait before it passes the team's triage target.</summary>
     [PositiveNumber(Refusal.InvalidTriageTarget)]
     public int TriageTargetWorkingDays { get; set; } = Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS;

@@ -36,7 +36,7 @@ internal sealed class WorkloadMoveService(
             foreach (PersonSummary person in team.People)
             {
                 WorkloadSeat seat = new(team.Id, person.Id);
-                Placing placing = await PlacingAsync(task, seat, cancellationToken);
+                Placing placing = (await PlacingAsync(task, seat, cancellationToken)).AskingFormOf(team);
                 seats.Add(new WorkloadReassignChoice(seat, person, placing.IsSuggested, placing.Refusal));
             }
         }
@@ -127,5 +127,9 @@ internal sealed class WorkloadMoveService(
     }
 
     /// <summary>Where assigning a task to a seat takes it: refused with <paramref name="Refusal" />, or to the seat's Intake when <paramref name="IsSuggested" />.</summary>
-    private sealed record Placing(bool IsSuggested, Refusal? Refusal);
+    private sealed record Placing(bool IsSuggested, Refusal? Refusal)
+    {
+        /// <summary>The place, refused when <paramref name="team" />, whose seat it is, takes the task only through a Form.</summary>
+        public Placing AskingFormOf(TeamChoice team) => IsSuggested && team.IsFormRequired ? new Placing(false, Application.Refusals.Refusal.FormRequired) : this;
+    }
 }

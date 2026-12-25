@@ -25,6 +25,17 @@ internal static class FormWritingExtensions
     public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken) =>
         RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken));
 
+    /// <summary>Those of <paramref name="forms" /> that the team with <paramref name="teamId" /> offers and that take answers.</summary>
+    public static IQueryable<Form> OfferedBy(this IQueryable<Form> forms, long teamId) => forms.Where(Form.IS_OFFERED_AND_OPEN).Where(form => form.Project.TeamId == teamId);
+
+    /// <summary>Those of <paramref name="forms" /> that teams offer and that take answers, by team and name; only those of the team with <paramref name="teamId" /> when it is given.</summary>
+    public static async Task<IReadOnlyList<OfferedForm>> ListOfferedAsync(this IQueryable<Form> forms, long? teamId, CancellationToken cancellationToken)
+    {
+        IQueryable<Form> offered = teamId is { } id ? forms.OfferedBy(id) : forms.Where(Form.IS_OFFERED_AND_OPEN);
+        return await offered.OrderBy(form => form.Project.Team.Name).ThenBy(form => form.Project.TeamId).ThenBy(form => form.Name).ThenBy(form => form.Id)
+            .Select(OfferedForm.FROM_FORM).ToListAsync(cancellationToken);
+    }
+
     /// <summary>The Form of <paramref name="forms" /> whose link has <paramref name="key" />, as <see cref="FindOpenAsync(IQueryable{Form}, long, CancellationToken)" /> reads it.</summary>
     public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
         RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken));

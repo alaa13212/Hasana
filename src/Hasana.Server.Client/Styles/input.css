@@ -13280,6 +13280,22 @@
         white-space: nowrap;
     }
 
+    .picker-group-note,
+    .picker-item-note {
+        flex: none;
+        padding: 0.05rem 0.4rem;
+        border-radius: var(--radius-selector);
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.75rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .picker-group-note {
+        margin-inline-start: 0.35rem;
+    }
+
     .picker-option-end {
         display: inline-flex;
         align-items: center;

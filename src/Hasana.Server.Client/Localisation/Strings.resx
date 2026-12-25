@@ -11830,7 +11830,7 @@
     <value>changed the field “{0}” from “{1}” to “{2}”</value>
   </data>
   <data name="RefusalFormNotOffered" xml:space="preserve">
-    <value>The team no longer offers this form. Pick another, or send without a form.</value>
+    <value>The team no longer offers this form. Pick another.</value>
   </data>
   <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
     <value>Sending this form lets more people read the task or its subtasks. Send again to confirm that.</value>
@@ -11933,5 +11933,41 @@
   </data>
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
+  </data>
+  <data name="TeamPolicyFormRequirement" xml:space="preserve">
+    <value>Form requirement</value>
+  </data>
+  <data name="PolicyFormRequiredLabel" xml:space="preserve">
+    <value>Other teams and agents assign work to this team only with a form</value>
+  </data>
+  <data name="FormRequirementIdle" xml:space="preserve">
+    <value>This team offers no open form, so requiring one has no effect.</value>
+  </data>
+  <data name="PreviewFormRequiredOn" xml:space="preserve">
+    <value>People outside this team and agents must fill in one of its forms to assign it a task.</value>
+  </data>
+  <data name="PreviewFormRequiredOff" xml:space="preserve">
+    <value>People outside this team can assign it a task without a form.</value>
+  </data>
+  <data name="PreviewFormRequiredIdle" xml:space="preserve">
+    <value>People outside this team can assign it a task without a form until it offers an open one.</value>
+  </data>
+  <data name="NeedsForm" xml:space="preserve">
+    <value>Needs a form</value>
+  </data>
+  <data name="FormRequiredNote" xml:space="preserve">
+    <value>{0} takes work from other teams only with a form.</value>
+  </data>
+  <data name="RequiredFormUnread" xml:space="preserve">
+    <value>The form could not be opened. Pick it to try again.</value>
+  </data>
+  <data name="RefusalFormRequired" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. Open the task and assign the team there to fill one in.</value>
+  </data>
+  <data name="RefusalFormRequiredOneByOne" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. Assign the tasks one by one.</value>
+  </data>
+  <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. The milestone must be taken off the team before it can become a task.</value>
   </data>
 </root>

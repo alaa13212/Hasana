@@ -311,6 +311,43 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal([DefaultServerAnswers.MONA.Id], sent.DispatcherIds);
     }
 
+    [Theory]
+    [InlineData("en", "This team offers no open form, so requiring one has no effect.", "People outside this team can assign it a task without a form until it offers an open one.", "People outside this team and agents must fill in one of its forms to assign it a task.")]
+    [InlineData("ar", "لا يعرض هذا الفريق أي نموذج مفتوح، لذا لا أثر لاشتراطه.", "يمكن لمن هم خارج هذا الفريق إسناد مهمة إليه دون نموذج إلى أن يعرض نموذجًا مفتوحًا.", "على من هم خارج هذا الفريق وعلى الوكلاء تعبئة أحد نماذجه لإسناد مهمة إليه.")]
+    public void A_lead_requires_a_form_and_reads_when_that_has_no_effect(string code, string idle, string idlePreview, string preview)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(TeamRole.Lead, TeamRight.Lead | TeamRight.Dispatch | TeamRight.ManageMembers)));
+        IRenderedComponent<TeamPage> closed = ShowPolicies(false);
+        closed.Find("#policy-form-required").Change(true);
+        Assert.Equal((idle, idlePreview), (closed.Find("#form-requirement-idle").TextContent, closed.Find("#preview-form-required").TextContent));
+
+        IRenderedComponent<TeamPage> open = ShowPolicies(true);
+        open.Find("#policy-form-required").Change(true);
+        Assert.Empty(open.FindAll("#form-requirement-idle"));
+        Assert.Equal(preview, open.Find("#preview-form-required").TextContent);
+        open.Find("#team-policies-form").Submit();
+
+        Assert.True(Assert.Single(Server.CallsTo<ITeamService>(service => service.ChangePoliciesAsync(default!, default))).Argument<TeamPoliciesForm>().IsFormRequired);
+    }
+
+    [Theory]
+    [InlineData("en", "Form requirement", "On")]
+    [InlineData("ar", "اشتراط نموذج", "قيد التشغيل")]
+    public void Anyone_reads_the_Form_requirement_and_its_changes(string code, string policy, string on)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+
+        IRenderedComponent<TeamPage> page = ShowPolicies(false, new PolicyChange { Policy = TeamPolicy.FormRequirement, From = ["False"], To = ["True"], ChangedBy = "Saad", ChangedAt = new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero) });
+
+        Assert.Contains(policy, page.Find("#team-policies-readonly").TextContent);
+        Assert.NotNull(page.Find("#team-policies-readonly #form-requirement-idle"));
+        Assert.Contains(policy, page.Find("#team-policy-changes").TextContent);
+        Assert.Contains(on, page.Find("#team-policy-changes").TextContent);
+    }
+
     [Fact]
     public void Under_group_mapping_a_lead_sees_dispatchers_read_only_and_edits_other_policies()
     {
@@ -359,6 +396,16 @@ public sealed class TeamPageTests : LocalisedContextBase
         page.Find("#team-policies-button").Click();
 
         AssertFitsAPhone(page);
+    }
+
+    private IRenderedComponent<TeamPage> ShowPolicies(bool hasOpenForm, params PolicyChange[] changes)
+    {
+        Server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
+            _ => new TeamPolicies(DefaultServerAnswers.CHARACTERS, false, false, 2, [], changes, [], []) { HasOpenForm = hasOpenForm });
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        page.Find("#team-actions-button").Click();
+        page.Find("#team-policies-button").Click();
+        return page;
     }
 
     private IRenderedComponent<TeamPage> Show(long teamId) =>

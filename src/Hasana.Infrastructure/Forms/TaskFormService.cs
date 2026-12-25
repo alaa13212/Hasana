@@ -23,6 +23,7 @@ internal sealed class TaskFormService(
     IFormService forms,
     ITaskAccess tasks,
     ITaskHands hands,
+    IFormRequirement requirement,
     ITaskReaders readers,
     IDescriptionMentions mentions,
     IRichText richText,
@@ -34,8 +35,11 @@ internal sealed class TaskFormService(
     {
         TaskItem task = await tasks.RequireReadAsync(query.TaskId, cancellationToken);
         AssignmentPlacement placement = await hands.PlaceAsync(task, new AssignTaskForm { TaskId = task.Id, PersonId = query.PersonId, TeamId = query.TeamId }, cancellationToken);
-        return task.IsMilestone || placement.AssigneeId is not null || !task.WouldLandIn(placement.TeamId)
-            ? []
+        if (task.IsMilestone || placement.AssigneeId is not null || !task.WouldLandIn(placement.TeamId))
+            return [];
+
+        return await requirement.FindRequiredFormsAsync(task, placement, cancellationToken) is { Count: > 0 } required
+            ? required
             : await forms.GetOfferedFormsAsync(new OfferedFormsQuery { TeamId = placement.TeamId }, cancellationToken);
     }
 

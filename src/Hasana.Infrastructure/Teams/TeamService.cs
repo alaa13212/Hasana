@@ -137,15 +137,12 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             .OrderByDescending(change => change.ChangedAt)
             .ThenByDescending(change => change.Id)
             .ToListAsync(cancellationToken);
-        return new TeamPolicies(
-            team.Id,
-            team.IsLeadOnly,
-            team.IsClaimingAllowed,
-            team.TriageTargetWorkingDays,
-            dispatchers.OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(member => member.PersonId).ToList(),
-            changes.Select(PolicyChange.FromEntity).ToList(),
+        return TeamPolicies.From(team, new TeamPoliciesReadout(
+            dispatchers,
+            changes,
             await ReadReviewTypesAsync(teamId, cancellationToken),
-            await ReadDeliverableKindsAsync(teamId, cancellationToken));
+            await ReadDeliverableKindsAsync(teamId, cancellationToken),
+            await db.Forms.OfferedBy(teamId).AnyAsync(cancellationToken)));
     }
 
     public async Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken)
@@ -176,6 +173,12 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             {
                 await AddPolicyChangeAsync(new PolicyEdit(team.Id, TeamPolicy.MembersMayClaim, [team.IsClaimingAllowed.ToString()], [form.IsClaimingAllowed.ToString()]), cancellationToken);
                 team.IsClaimingAllowed = form.IsClaimingAllowed;
+            }
+
+            if (team.IsFormRequired != form.IsFormRequired)
+            {
+                await AddPolicyChangeAsync(new PolicyEdit(team.Id, TeamPolicy.FormRequirement, [team.IsFormRequired.ToString()], [form.IsFormRequired.ToString()]), cancellationToken);
+                team.IsFormRequired = form.IsFormRequired;
             }
 
             if (team.TriageTargetWorkingDays != form.TriageTargetWorkingDays)

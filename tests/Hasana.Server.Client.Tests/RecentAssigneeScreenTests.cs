@@ -65,6 +65,32 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Needs a form")]
+    [InlineData("ar", "يحتاج إلى نموذج")]
+    public void A_team_that_requires_a_form_says_so_wherever_the_pickers_name_it(string code, string note)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+            [new TeamChoice(4, "Design", [AYA, MONA, SELF]), new TeamChoice(MARKETING, "Marketing", [BADR]), new TeamChoice(RESEARCH, "Research", [BADR, DANA]) { IsFormRequired = true }]);
+        Answer(new RecentAssignee(BADR.Id, RESEARCH));
+
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#task-assignee").Click();
+        Assert.Equal(["Research"], pane.FindAll("#task-assignee-options .picker-group-note").Select(shown => shown.ParentElement!.QuerySelector("bdi")!.TextContent));
+        Assert.Equal(note, pane.Find("#task-assignee-options .picker-group-note").TextContent);
+        AngleSharp.Dom.IElement recent = pane.Find("#task-assignee-options .picker-item-note");
+        Assert.Contains(BADR.Name, recent.ParentElement!.TextContent);
+        AssertFitsAPhone(pane);
+
+        pane.Find("#task-assignee").Click();
+        pane.Find("#task-team").Click();
+        AngleSharp.Dom.IElement team = pane.Find("#task-team-options .picker-item-note");
+        Assert.Equal(note, team.TextContent);
+        Assert.Contains("Research", team.ParentElement!.TextContent);
+        Assert.Single(pane.FindAll("#task-team-options .picker-item-note"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void In_a_task_without_a_team_the_other_people_stand_under_the_owning_team_not_with_the_recent_ones(string code)
     {

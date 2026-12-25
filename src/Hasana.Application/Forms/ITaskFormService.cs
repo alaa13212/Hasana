@@ -8,7 +8,8 @@ namespace Hasana.Application.Forms;
 public interface ITaskFormService
 {
     /// <summary>
-    ///     The Offered forms that take answers of the team whose Intake the assignment lands in, by name; none when it lands in no Intake. Refuses as assigning does.
+    ///     The Offered forms that take answers of the team whose Intake the assignment lands in, by name, each marked required when the
+    ///     team takes the task from the caller only through one; none when it lands in no Intake. Refuses as assigning does, except for want of a Form.
     /// </summary>
     Task<IReadOnlyList<OfferedForm>> GetAssignmentFormsAsync(AssignmentFormsQuery query, CancellationToken cancellationToken);
 

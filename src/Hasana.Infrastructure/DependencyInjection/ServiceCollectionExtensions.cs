@@ -167,6 +167,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFormService, TaskFormService>();
         services.AddScoped<IPublicFormService, PublicFormService>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
+        services.AddScoped<IFormRequirement, FormRequirement>();
         services.AddScoped<IFormTasks, FormTasks>();
         services.AddScoped<ISendingSums, SendingSums>();
         services.AddScoped<IOutsideLimits, OutsideLimits>();

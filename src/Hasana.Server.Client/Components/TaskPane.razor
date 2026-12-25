@@ -259,7 +259,7 @@
                     @if (task.CanAssign && _candidates.Destinations.Count > 0)
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
-                            <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" SearchLabel="@Localizer["FindTeam"]"
+                            <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" ItemNote="@(teamId => Localizer.NeedsFormNote(_candidates.Destinations, teamId))" SearchLabel="@Localizer["FindTeam"]"
                                             EmptyIcon="IconName.Teams" Value="task.AssigneeTeam?.Id" ValueChanged="AssignTeamAsync"/>
                         </PageSection>
                     }
@@ -765,7 +765,7 @@
 
     private TaskAssignment Asked(AssignTaskForm form) => new(_task!.Name, form);
 
-    private Task AssignAndOfferAsync(TaskAssignment asked) => ChangeAsync(() => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form));
+    private Task AssignAndOfferAsync(TaskAssignment asked) => ChangeAsync(() => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form)));
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 
