@@ -237,6 +237,9 @@
   <data name="GoalReopened" xml:space="preserve">
     <value>{0} reopened your goal {7}</value>
   </data>
+  <data name="GoalDeleted" xml:space="preserve">
+    <value>{0} deleted your goal {7}</value>
+  </data>
   <data name="MentionedInGoalStatusUpdate" xml:space="preserve">
     <value>{0} mentioned you in a status update of the goal {7}</value>
   </data>

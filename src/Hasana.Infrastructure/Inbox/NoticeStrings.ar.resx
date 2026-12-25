@@ -237,6 +237,9 @@
   <data name="GoalReopened" xml:space="preserve">
     <value>أعاد {0} فتح هدفك {7}</value>
   </data>
+  <data name="GoalDeleted" xml:space="preserve">
+    <value>حذف {0} هدفك {7}</value>
+  </data>
   <data name="MentionedInGoalStatusUpdate" xml:space="preserve">
     <value>ذكرك {0} في تحديث حالة للهدف {7}</value>
   </data>

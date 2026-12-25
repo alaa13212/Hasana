@@ -112,7 +112,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_agent_makes_and_changes_no_goal_whatever_its_person_may_do()
+    public async Task An_agent_makes_changes_and_deletes_no_goal_whatever_its_person_may_do()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Sara Nasser", (await workspace.CreateTeamAsync("Studio"), TeamRole.Lead));
@@ -123,8 +123,9 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
 
         CallToolResult made = await agent.CallToolAsync("test_make_goal", new Dictionary<string, object?> { ["name"] = "Its own" }, cancellationToken: Ct);
         CallToolResult renamed = await agent.CallToolAsync("test_rename_goal", new Dictionary<string, object?> { ["goalId"] = goal, ["name"] = "Its own" }, cancellationToken: Ct);
+        CallToolResult deleted = await agent.CallToolAsync("test_delete_goal", new Dictionary<string, object?> { ["goalId"] = goal }, cancellationToken: Ct);
 
-        foreach (CallToolResult refused in new[] { made, renamed })
+        foreach (CallToolResult refused in new[] { made, renamed, deleted })
             Assert.Equal("Refused: GoalChangeNotForAgents.", string.Concat(refused.Content.OfType<TextContentBlock>().Select(block => block.Text)));
 
         GoalDetail detail = await goals.GetGoalAsync(goal, Ct);

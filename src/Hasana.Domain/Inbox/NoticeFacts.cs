@@ -96,6 +96,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.AddedToGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.GoalClosed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.GoalReopened, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
+        { NoticeKind.GoalDeleted, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.MentionedInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.MentionedYourTeamInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake, CanGroup: true) },

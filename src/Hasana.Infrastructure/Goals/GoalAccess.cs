@@ -26,6 +26,9 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session, IV
     public async Task<bool> CanChangeAsync(long? teamId, CancellationToken cancellationToken) =>
         !session.IsAgent && (await ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanChange(teamId);
 
+    public async Task<bool> CanDeleteAsync(long? teamId, CancellationToken cancellationToken) =>
+        !session.IsAgent && (await ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanDelete(teamId);
+
     public async Task<bool> CanReportAsync(Goal goal, CancellationToken cancellationToken) =>
         await CanChangeAsync(goal.TeamId, cancellationToken) || (!session.IsAgent && goal.TeamId is null && goal.OwnerId == session.RequirePersonId());
 

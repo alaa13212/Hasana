@@ -52,6 +52,22 @@ public sealed class DeletionScreenTests : LocalisedContextBase
         Assert.Equal(empty, page.Find("p.text-muted").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Goal", "In Art", "Organisation goal")]
+    [InlineData("ar", "هدف", "في Art", "هدف المنظمة")]
+    public void A_deleted_goal_says_which_team_it_was_of_or_that_it_was_the_Organisations(string code, string kind, string within, string organisation)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Goal, 4, "Grow", "Art", MONA, DELETED, DELETED.AddDays(30), null), new DeletedItem(DeletedKind.Goal, 5, "Enter Egypt", null, MONA, DELETED, DELETED.AddDays(30), null)]);
+
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Equal(kind, page.Find("#deleted-Goal-4 .badge").TextContent);
+        Assert.Contains(within, page.Find("#deleted-Goal-4").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty), StringComparison.Ordinal);
+        Assert.Contains(organisation, page.Find("#deleted-Goal-5").TextContent, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Purging_asks_first_and_then_removes_the_item_for_good()
     {

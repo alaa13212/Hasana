@@ -16,7 +16,7 @@ internal sealed class DepartedGoalOwners(HasanaDbContext db, IGoalActivityLog ac
         long[] reachedTeamIds = movedTeamIds.SelectMany(tree.SelfAndBelow).Distinct().ToArray();
         await db.HoldPeopleAsync(changedIds, cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE owner_id = ANY({changedIds}) OR (owner_id IS NOT NULL AND team_id = ANY({reachedTeamIds})) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
-        List<Goal> owned = await db.Goals
+        List<Goal> owned = await db.Goals.IgnoreQueryFilters()
             .Where(goal => goal.OwnerId != null && (changedIds.Contains(goal.OwnerId.Value) || (goal.TeamId != null && reachedTeamIds.Contains(goal.TeamId.Value))))
             .ToListAsync(cancellationToken);
         if (owned.Count == 0)

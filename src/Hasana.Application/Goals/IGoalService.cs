@@ -73,4 +73,11 @@ public interface IGoalService
 
     /// <summary>Removes a Goal member, under the same rule as <see cref="RenameAsync" />; a person who is none changes nothing.</summary>
     Task RemoveMemberAsync(GoalMemberForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Deletes a goal with its Status updates, values, Goal members and connections, leaving its sub-goals and connected items, closes the open Access requests for it and
+    ///     tells its owner unless they did it themselves: for a team's goal, its lead, a lead above or a workspace admin; for an Organisation goal, a workspace admin or a lead of a
+    ///     team with none above. Refuses with <see cref="Refusal.UnknownGoal" /> and with <see cref="Refusal.GoalDeleteNotAllowed" />.
+    /// </summary>
+    Task DeleteAsync(long goalId, CancellationToken cancellationToken);
 }

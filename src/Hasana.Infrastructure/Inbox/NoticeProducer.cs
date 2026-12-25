@@ -82,6 +82,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceGoalReopenedAsync(Goal goal, CancellationToken cancellationToken) =>
         ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalReopened, ActorId = actor.RequirePersonId(), GoalId = goal.Id, At = clock.GetUtcNow() }, cancellationToken);
 
+    public Task ProduceGoalDeletedAsync(Goal goal, CancellationToken cancellationToken) =>
+        ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalDeleted, ActorId = actor.RequirePersonId(), GoalName = goal.Name, At = clock.GetUtcNow() }, cancellationToken);
+
     public async Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInGoalStatusUpdate, ActorId = actor.RequirePersonId(), GoalId = mentions.GoalId, At = clock.GetUtcNow() };

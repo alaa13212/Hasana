@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
@@ -13,7 +14,7 @@ namespace Hasana.Domain.Goals;
 /// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
-public sealed class Goal : INamed, IDescribed, ISearchable
+public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable
 {
     public long Id { get; set; }
 

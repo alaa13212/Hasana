@@ -9,6 +9,9 @@ internal sealed class GoalTree(IReadOnlyList<GoalNode> goals, IReadOnlyList<Goal
     private readonly ILookup<long, GoalConnection> _connections = connections.ToLookup(connection => connection.GoalId);
     private readonly Dictionary<long, GoalStanding?> _standings = new();
 
+    /// <summary>Whether the goal with <paramref name="goalId" /> was there when the tree was read.</summary>
+    public bool Holds(long goalId) => _goals.ContainsKey(goalId);
+
     /// <summary>How far the goal with <paramref name="goalId" /> is: a closed one as it was when it closed; null for one without a measure, one nothing counts towards and one that is gone.</summary>
     public GoalStanding? StandingOf(long goalId)
     {

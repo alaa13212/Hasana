@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225090736_SearchGoalsAndForms";
+    public override string LastMigrationId => "20261225113504_AddDeletedGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1498,6 +1498,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<long?>("DeletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_by_id");
+
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(100000)
@@ -1611,6 +1619,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ClosingUpdateId")
                     .IsUnique()
                     .HasDatabaseName("ix_goals_closing_update_id");
+
+                b.HasIndex("DeletedById")
+                    .HasDatabaseName("ix_goals_deleted_by_id");
 
                 b.HasIndex("OwnerId")
                     .HasDatabaseName("ix_goals_owner_id");
@@ -2850,6 +2861,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
+
+                b.Property<string>("GoalName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("goal_name");
 
                 b.Property<string>("GoalResult")
                     .HasMaxLength(20)
@@ -9303,6 +9319,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_goals_goal_status_updates_closing_update_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
+                    .WithMany()
+                    .HasForeignKey("DeletedById")
+                    .HasConstraintName("fk_goals_people_deleted_by_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Owner")
                     .WithMany()
                     .HasForeignKey("OwnerId")
@@ -9316,6 +9337,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_goals_teams_team_id");
 
                 b.Navigation("ClosingUpdate");
+
+                b.Navigation("DeletedBy");
 
                 b.Navigation("Owner");
 

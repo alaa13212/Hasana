@@ -463,6 +463,7 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IGoalService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IGoalService>(service => service.RemoveMemberAsync(default!, default));
+        server.Answer<IGoalService>(service => service.DeleteAsync(0, default));
         server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), NO_PROGRESS);
         server.Answer<IGoalProgressService>(service => service.SetMeasureAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.SetValueAsync(default!, default));

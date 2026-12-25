@@ -1,4 +1,5 @@
 using Hasana.Application.Agents;
+using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
@@ -53,6 +54,20 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
         Assert.True((await SearchAsync(Cast.Mona, "orion")).IsEmpty);
         SearchResults found = await SearchAsync(Cast.Mona, "nebula");
         Assert.Equal((goal, form), (Assert.Single(found.Goals.Items).Id, Assert.Single(found.Forms.Items).Id));
+    }
+
+    [Fact]
+    public async Task A_deleted_goal_is_not_found_until_it_is_restored()
+    {
+        long goal = await MakeGoalAsync("Orion");
+        IDeletionService deletion = Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser);
+
+        await deletion.DeleteGoalAsync(goal, Ct);
+        Assert.Equal(0, (await SearchAsync(Cast.Omar, "orion")).Goals.Total);
+        Assert.Empty(await PaletteAsync(Cast.Omar, "orion"));
+
+        await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Goal, Id = goal }, Ct);
+        Assert.Equal([goal], (await SearchAsync(Cast.Omar, "orion")).Goals.Items.Select(found => found.Id));
     }
 
     [Fact]

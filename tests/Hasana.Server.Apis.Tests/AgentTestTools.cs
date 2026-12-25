@@ -133,6 +133,10 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     public Task RenameGoalAsync(long goalId, string name, CancellationToken cancellationToken) =>
         goals.RenameAsync(new GoalNameForm { GoalId = goalId, Name = name }, cancellationToken);
 
+    [McpServerTool(Name = "test_delete_goal", ReadOnly = false)]
+    [Description("Deletes a goal.")]
+    public Task DeleteGoalAsync(long goalId, CancellationToken cancellationToken) => goals.DeleteAsync(goalId, cancellationToken);
+
     [McpServerTool(Name = "test_measure_goal", ReadOnly = false)]
     [Description("Measures a goal as a percentage.")]
     public Task MeasureGoalAsync(long goalId, CancellationToken cancellationToken) =>
