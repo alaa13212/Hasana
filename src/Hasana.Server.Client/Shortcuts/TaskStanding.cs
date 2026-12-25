@@ -12,11 +12,8 @@ public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates
     /// <summary>The person as a choice of assignee; null when the task cannot be theirs.</summary>
     public AssigneeChoice? OwnChoice => Candidates.ChoicesFor(Task, PersonId).FirstOrDefault(choice => choice is { } offered && offered.PersonId == PersonId);
 
-    /// <summary>Whether the task moves between open and Done by hand: it has no review and is not on the review path.</summary>
-    public bool IsOnSimplePath => Task.Review is null && !Task.Status.IsOnReviewPath();
-
     /// <summary>Whether the person may complete the task, or take it back to To do.</summary>
-    public bool CanComplete => Task.CanEdit && IsOnSimplePath;
+    public bool CanComplete => Task is { CanEdit: true, CompletionRefusal: null };
 
     /// <summary>Whether the person may say that work on the task has begun.</summary>
     public bool CanStart => Task is { CanEdit: true, Review: null, Status: WorkStatus.ToDo };
@@ -31,10 +28,10 @@ public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates
     public long? AnswerableDecisionId => (Task.DecisionRequests ?? []).FirstOrDefault(decision => decision is { IsOpen: true, IsWaiting: true, CanAnswer: true })?.Id;
 
     /// <summary>The status that completes the task, or takes a completed one back.</summary>
-    public WorkStatus NextStatus => Task.Status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done;
+    public WorkStatus NextStatus => Task.Status.NextByHand();
 
     /// <summary>What stops the person from completing or reopening a task they may change: its review or a decision; null for neither.</summary>
-    public Refusal? HeldByReview => !Task.CanEdit || IsOnSimplePath ? null : Task.Status.IsClosed() ? Refusal.ClosedByReviewNotReopened : Refusal.ReviewOrDecisionOpen;
+    public Refusal? HeldByReview => Task.CanEdit ? Task.CompletionRefusal : null;
 
     /// <summary>Whether the task is assigned to the person.</summary>
     public bool IsOwn => Task.Assignee is { } assignee && assignee.Id == PersonId;

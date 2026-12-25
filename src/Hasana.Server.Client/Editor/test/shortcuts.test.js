@@ -61,10 +61,17 @@ test("Ctrl+Enter completes the task from a field of the pane, where letters are 
     assert.deepEqual(press([TASK], { key: "f" }, name), []);
 });
 
-test("Ctrl+Enter leaves the task alone where another answer is being written", () => {
-    const answer = elementIn(["#task-pane", ".editor-field, form:not(.autosave) textarea"], true);
+test("Ctrl+Enter completes the task from a text box of an answer, such as a verdict's comment", () => {
+    const verdict = elementIn(["#task-pane", ".editor-field, form:not(.autosave) textarea", "textarea, select"], true);
 
-    assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, answer), []);
+    assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, verdict), ["complete"]);
+    assert.deepEqual(press([TASK, DIALOG], { key: "Enter", ctrlKey: true }, verdict), []);
+});
+
+test("Ctrl+Enter leaves the task alone in the comment and the description, and in text boxes outside the pane", () => {
+    const own = elementIn(["#task-pane", "#comment-form, #task-form"], true);
+
+    assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, own), []);
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, elementIn([], true)), []);
 });
 

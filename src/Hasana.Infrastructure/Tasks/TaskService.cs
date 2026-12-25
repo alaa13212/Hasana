@@ -125,6 +125,7 @@ internal sealed class TaskService(
             IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
             CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+            CompletionRefusal = await FindCompletionRefusalAsync(task, review is not null || decisions.Count > 0, cancellationToken),
         });
     }
 
@@ -400,6 +401,15 @@ internal sealed class TaskService(
 
     private Task<long> OwningTeamOfAsync(TaskItem task, CancellationToken cancellationToken) =>
         db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+
+    /// <summary>What <see cref="SetStatusAsync" /> refuses a person who completes <paramref name="task" />, or takes it back to To do once it is closed; null for nothing.</summary>
+    private async Task<Refusal?> FindCompletionRefusalAsync(TaskItem task, bool hasReviews, CancellationToken cancellationToken)
+    {
+        TaskReviewState state = hasReviews
+            ? (await reviews.ReadStatesAsync([task], cancellationToken))[task.Id]
+            : new TaskReviewState(null, [], task.Project.ShouldCompleteOnApproval);
+        return new ReviewedTask(task, state).CheckManualStatus(task.Status.NextByHand())?.ToRefusal();
+    }
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)

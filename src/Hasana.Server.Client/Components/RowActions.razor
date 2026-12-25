@@ -11,7 +11,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 @code {
-    private Task _last = Task.CompletedTask;
+    private readonly ActionQueue _queue = new();
     private bool _isDisposed;
 
     /// <summary>Runs after a task was changed.</summary>
@@ -25,15 +25,9 @@
 
     /// <summary>
     ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
-    ///     for an action that asks something; says so when the person may not take it.
+    ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
     /// </summary>
-    public Task ActAsync(ShortcutTarget row, TaskAction action) => _last = ActAfterAsync(_last, () => ActNowAsync(row, action));
-
-    private static async Task ActAfterAsync(Task before, Func<Task> act)
-    {
-        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        await act();
-    }
+    public Task ActAsync(ShortcutTarget row, TaskAction action) => _queue.RunAsync(() => ActNowAsync(row, action));
 
     private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
     {
@@ -46,7 +40,9 @@
             if (_isDisposed)
                 return;
 
-            if (!action.IsAllowed(standing))
+            if (Shortcuts.OpenTask is { } open && open.TaskId == taskId)
+                await open.ActAsync(action);
+            else if (!action.IsAllowed(standing))
                 Shortcuts.Say(Localizer.WhyNot(action, standing));
             else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
                 await OpenForAsync(row, action);

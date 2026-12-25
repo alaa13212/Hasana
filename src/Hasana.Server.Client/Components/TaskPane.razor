@@ -418,8 +418,10 @@
     private bool _isRelating;
     private string? _toFocus;
 
-    /// <summary>What a Shortcut or the Command palette asked for before the task was read; null for nothing.</summary>
-    private TaskAction? _awaited;
+    /// <summary>What Shortcuts and the Command palette asked for before the task was read, the first asked first.</summary>
+    private readonly List<TaskAction> _awaited = new();
+
+    private readonly ActionQueue _presses = new();
 
     /// <summary>The id of the task the pane shows.</summary>
     [Parameter, EditorRequired]
@@ -471,19 +473,15 @@
         await base.DisposeAsync();
     }
 
-    public async Task ActAsync(TaskAction action)
-    {
-        if (Standing is not { } standing)
-            _awaited = action;
-        else if (!action.IsAllowed(standing) || !await RunAsync(action, standing))
-            Shortcuts.Say(Localizer.WhyNot(action, standing));
-    }
+    public Task ActAsync(TaskAction action) => _presses.RunAsync(() => ActNowAsync(action));
 
     protected override async Task OnInitializedAsync()
     {
         Shortcuts.Changed += Redraw;
         Shortcuts.Follow(this);
-        _awaited = Shortcuts.TakeAwaited(TaskId);
+        if (Shortcuts.TakeAwaited(TaskId) is { } awaited)
+            _awaited.Add(awaited);
+
         _description = new DescriptionEditor(TaskId, TaskService, Drafts, Clock, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
@@ -516,11 +514,12 @@
             await Elements.FocusAsync(target);
         }
 
-        if (_awaited is { } awaited && _task is not null)
+        if (_awaited.Count > 0 && _task is not null)
         {
-            _awaited = null;
+            TaskAction[] awaited = _awaited.ToArray();
+            _awaited.Clear();
             await Task.Yield();
-            await ActAsync(awaited);
+            await Task.WhenAll(awaited.Select(ActAsync));
         }
 
         if (_task is not { CanEdit: true })
@@ -564,6 +563,19 @@
     private static RenderFragment CountOf(int count) => @<span class="section-count">@count.ToString(CultureInfo.CurrentCulture)</span>;
 
     private void Redraw(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private async Task ActNowAsync(TaskAction action)
+    {
+        if (Shortcuts.OpenTask != this)
+            return;
+
+        if (_isMissing)
+            Shortcuts.Say(action.Shortcut is { } shortcut ? Localizer.NotAvailable(shortcut) : Localizer.Name(Hasana.Application.Refusals.Refusal.UnknownTask));
+        else if (Standing is not { } standing)
+            _awaited.Add(action);
+        else if (!action.IsAllowed(standing) || !await RunAsync(action, standing))
+            Shortcuts.Say(Localizer.WhyNot(action, standing));
+    }
 
     /// <summary>Runs <paramref name="action" />, or opens its control for the person's answer; false when the pane shows no such control.</summary>
     private async Task<bool> RunAsync(TaskAction action, TaskStanding standing)
@@ -667,6 +679,7 @@
             _isRelating = false;
             _return.Note = string.Empty;
             _isMissing = true;
+            _awaited.Clear();
             return false;
         }
 

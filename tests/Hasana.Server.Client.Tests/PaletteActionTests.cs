@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
@@ -8,8 +7,6 @@ using Hasana.Application.Palette;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
-using Hasana.Application.Sections;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
@@ -19,8 +16,6 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Palette;
-using Hasana.Server.Client.Shortcuts;
-using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -28,14 +23,10 @@ using Microsoft.Extensions.Time.Testing;
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>What the Command palette does to the open task, the highlighted row and the open project, and what it creates.</summary>
-public sealed class PaletteActionTests : LocalisedContextBase
+public sealed class PaletteActionTests : ShortcutContextBase
 {
-    private const long TASK = DefaultServerAnswers.SETUP_TASK;
     private const string PALETTE = "#command-palette";
     private const string FIELD = "#palette-text";
-
-    private static readonly SignedInPerson ME = new(1, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true);
-    private static readonly PersonSummary MYSELF = new(1, "Huda", "me@alnoor.example");
 
     /// <summary>A task on which the person may do everything.</summary>
     private static readonly TaskDetail MINE_TO_CHANGE = DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.ToDo, CanEditDueDate = true, CanReturn = true, CanDelete = true };
@@ -43,14 +34,17 @@ public sealed class PaletteActionTests : LocalisedContextBase
     /// <summary>A task the person may only read.</summary>
     private static readonly TaskDetail READ_ONLY = MINE_TO_CHANGE with
     {
-        CanEdit = false, CanAssign = false, CanEditDueDate = false, CanReturn = false, CanAddToProject = false, CanFollow = false, CanDelete = false,
+        CanEdit = false,
+        CanAssign = false,
+        CanEditDueDate = false,
+        CanReturn = false,
+        CanAddToProject = false,
+        CanFollow = false,
+        CanDelete = false,
     };
 
-    private readonly StubBrowserElements _elements = new();
-    private readonly StubBrowserShortcuts _keyboard = new();
     private readonly StubBrowserClipboard _clipboard = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
-    private IRenderedComponent<ShortcutKeys> _keys = null!;
     private IRenderedComponent<CommandPalette> _palette = null!;
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
@@ -63,14 +57,9 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
     public PaletteActionTests()
     {
-        Services.AddSingleton<IBrowserElements>(_elements);
-        Services.AddSingleton<IBrowserShortcuts>(_keyboard);
         Services.AddSingleton<IBrowserClipboard>(_clipboard);
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<TimeProvider>(_clock);
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [MYSELF]);
-        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), [new TeamChoice(5, "Engineering", [])]);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects)));
         Answer(MINE_TO_CHANGE);
     }
@@ -132,7 +121,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
         await PickFirstAsync(action);
 
         pane.WaitForElement(opened);
-        Assert.Equal(1, _elements.DialogsLeft);
+        Assert.Equal(1, Elements.DialogsLeft);
         Assert.Empty(Names);
     }
 
@@ -147,7 +136,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
         await PickFirstAsync(action);
 
-        pane.WaitForAssertion(() => Assert.Contains($"{dialog}-open", _elements.Pressed));
+        pane.WaitForAssertion(() => Assert.Contains($"{dialog}-open", Elements.Pressed));
     }
 
     [Fact]
@@ -158,7 +147,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
         await PickFirstAsync("Delete task");
 
-        pane.WaitForAssertion(() => Assert.Contains(TaskPane.DELETE_ID, _elements.Pressed));
+        pane.WaitForAssertion(() => Assert.Contains(TaskPane.DELETE_ID, Elements.Pressed));
         Assert.Empty(Server.CallsTo<IDeletionService>(service => service.DeleteTaskAsync(0, default)));
     }
 
@@ -169,7 +158,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
     {
         UseLanguage(code);
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.AnyOne, ReviewOutcome.Pending, false, 0, 1, [new ReviewerView(MYSELF)], [MYSELF],
-            [new ReviewRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.POSTED, [])]) { CanAnswer = true };
+            [new ReviewRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.POSTED, [])], CanAnswer: true);
         Answer(MINE_TO_CHANGE with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
         IRenderedComponent<TaskPane> pane = ShowPane();
         await OpenAsync();
@@ -178,7 +167,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
         await PickFirstAsync(action);
 
         Assert.NotNull(pane.Find("#verdict-comment-5"));
-        Assert.Contains("verdict-comment-5", _elements.Focused);
+        Assert.Contains("verdict-comment-5", Elements.Focused);
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
     }
 
@@ -193,7 +182,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
         await PickFirstAsync("Give decision");
 
         Assert.NotNull(pane.Find("#decide-answer-7"));
-        Assert.Contains("decide-answer-7", _elements.Focused);
+        Assert.Contains("decide-answer-7", Elements.Focused);
         Assert.Empty(Server.CallsTo<IDecisionRequestService>(service => service.DecideAsync(default!, default)));
     }
 
@@ -211,7 +200,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
         await PickFirstAsync(action);
 
-        pane.WaitForAssertion(() => Assert.Equal(button, _elements.Pressed[^1]));
+        pane.WaitForAssertion(() => Assert.Equal(button, Elements.Pressed[^1]));
         Assert.NotEmpty(pane.FindAll($"#{button}"));
     }
 
@@ -224,7 +213,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
         await PickFirstAsync("Copy task link");
 
         Assert.EndsWith("projects/1?task=21", Assert.Single(_clipboard.Copied), StringComparison.Ordinal);
-        Assert.Equal("Link copied.", _keys.Find("#shortcut-message").TextContent.Trim());
+        Assert.Equal("Link copied.", Said);
     }
 
     [Fact]
@@ -408,7 +397,7 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
 
-        page.WaitForAssertion(() => Assert.Equal(["create-project-open"], _elements.Pressed));
+        page.WaitForAssertion(() => Assert.Equal(["create-project-open"], Elements.Pressed));
         Assert.Equal("projects", Address);
     }
 
@@ -421,58 +410,16 @@ public sealed class PaletteActionTests : LocalisedContextBase
 
         IRenderedComponent<PortfoliosPage> page = RenderSignedIn<PortfoliosPage>(ME);
 
-        page.WaitForAssertion(() => Assert.Equal(["create-portfolio-open"], _elements.Pressed));
+        page.WaitForAssertion(() => Assert.Equal(["create-portfolio-open"], Elements.Pressed));
         Assert.Equal("portfolios", Address);
     }
 
     private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal).Trim();
 
-    private void Answer(TaskDetail task) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), task);
-
-    private IEnumerable<WorkStatus> Statuses() => Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)).Select(form => form.Status);
-
-    private void ShowKeys()
+    private protected override void ShowKeys()
     {
-        _keys = Render<ShortcutKeys>(parameters => parameters.Add(keys => keys.Me, ME));
+        base.ShowKeys();
         _palette = Render<CommandPalette>(parameters => parameters.Add(palette => palette.Me, ME));
-    }
-
-    /// <summary>Has the elements the page presses clicked on <paramref name="screen" />.</summary>
-    private IRenderedComponent<TScreen> Clicking<TScreen>(IRenderedComponent<TScreen> screen) where TScreen : IComponent
-    {
-        _elements.OnPress = id =>
-        {
-            if (screen.FindAll($"#{id}") is not [IElement element])
-                return false;
-
-            if (!element.HasAttribute("commandfor"))
-                _ = screen.InvokeAsync(() => element.Click());
-
-            return true;
-        };
-        return screen;
-    }
-
-    private IRenderedComponent<TaskPane> ShowPane()
-    {
-        ShowKeys();
-        return Clicking(RenderSignedIn<TaskPane>(ME, parameters => parameters.Add(pane => pane.TaskId, TASK)));
-    }
-
-    private IRenderedComponent<ProjectPage> ShowProject(ProjectDetail? detail = null)
-    {
-        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            (detail ?? DefaultServerAnswers.LAUNCH_DETAIL) with { Sections = [new SectionView(null, null, [new TaskRow(TASK, "Set up the rig", WorkStatus.ToDo, 0)])] });
-        return Clicking(RenderSignedIn<ProjectPage>(ME, parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH)));
-    }
-
-    /// <summary>Shows a project with its one task highlighted and no pane open.</summary>
-    private async Task<IRenderedComponent<ProjectPage>> ShowRowAsync()
-    {
-        ShowKeys();
-        IRenderedComponent<ProjectPage> page = ShowProject();
-        await _keyboard.PressAsync(Shortcut.NextRow);
-        return page;
     }
 
     private Task OpenAsync() => _palette.InvokeAsync(_palette.Instance.OpenAsync);
