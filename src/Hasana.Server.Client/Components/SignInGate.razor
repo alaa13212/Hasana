@@ -48,12 +48,12 @@ else
             Navigation.NavigateTo(route, replace: true);
     }
 
+    /// <remarks>Leaves alone who signs out: the sign-in page has a layout of its own, and this one is still drawn as they go there.</remarks>
     protected override void OnParametersSet()
     {
         if (_shownState is null && _state is not null && RouteOf(_state) == Route)
             _shownState = _state;
 
-        // Signing out goes to the sign-in page, which has a layout of its own, while this one is still drawn.
         if (_shownState is { Person: not null } shown && IsAway(shown) && !IsOn(SignInPage.ROUTE))
             Navigation.NavigateTo(RouteOf(shown), replace: true);
     }
