@@ -14,15 +14,15 @@ internal interface ILiveReach
     /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
     Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it, the goals it is connected to and, when it has an Offered form, the Intake of the team that owns it.</summary>
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it, the goals it is connected to, the calendars and My Tasks that show a task it lists and, when it has an Offered form, the Intake of the team that owns it.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when a task and its descendants are handed over to another owning project, the goals counting a Milestone among them included.</summary>
+    /// <summary>The items reached when a task and its descendants are handed over to another owning project, the goals counting a Milestone among them and the calendars and My Tasks that show them included.</summary>
     Task<IReadOnlyList<LiveItem>> ReachOfHandOverAsync(HasanaDbContext db, HandOver handOver, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the lists, private project, portfolio and goal items, the portfolios, goals
-    ///     and Overviews that list or show those, the Workloads of the team and of those above it, and those of the portfolios showing those portfolios or work
+    ///     and Overviews that list or show those, the calendars and My Tasks that show a task of those projects, the Workloads and calendars of the team and of those above it, and those of the portfolios showing those portfolios or work
     ///     assigned in the team.
     /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
@@ -34,14 +34,14 @@ internal interface ILiveReach
     void Record(HasanaDbContext db, IEnumerable<LiveItem> items);
 
     /// <summary>
-    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to, the Workloads of that team and those above it
+    ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to, the Workloads and calendars of that team and those above it
     ///     and those of the portfolios showing them or their assignees, and the goals counting a Milestone among them, as live-update items, deleted ones included.
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The items reached when the projects, portfolios and tasks of <paramref name="imported" /> go: the import, the lists, each project and portfolio, the goals
-    ///     they are connected to, the Intakes, Workloads and My Tasks that show the tasks, and the Inboxes with items about them; only the import when nothing goes.
+    ///     they are connected to, the Intakes, Workloads, calendars and My Tasks that show the tasks, and the Inboxes with items about them; only the import when nothing goes.
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfImportedAsync(HasanaDbContext db, ImportedReach imported, CancellationToken cancellationToken);
 

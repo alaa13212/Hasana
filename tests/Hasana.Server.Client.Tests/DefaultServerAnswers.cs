@@ -44,6 +44,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Slack;
+using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
@@ -573,6 +574,9 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of());
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService, WaitingTasks>(service => service.GetWaitingTasksAsync(default!, default), new WaitingTasks(0, []));
+        server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), new MyCalendar([], []));
+        server.Answer<ITaskCalendarService, IReadOnlyList<CalendarTaskView>>(service => service.GetOfTeamAsync(default, default!, default), []);
+        server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));

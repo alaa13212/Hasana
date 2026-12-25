@@ -1,4 +1,5 @@
 @inherits DroppingComponentBase
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
@@ -258,7 +259,7 @@ else
     /// <summary>Runs <paramref name="save" />, which saves what was dropped <paramref name="at" /> a place, saying there when it could not be saved.</summary>
     private async Task SaveAsync(Func<Task> save, TimelinePoint at)
     {
-        if (!await TrySaveAsync(Detail.Id, save))
+        if (!await TrySaveAsync(new LiveItem(LiveItemKind.Project, Detail.Id), save))
             _note?.ShowNotSaved(at);
     }
 

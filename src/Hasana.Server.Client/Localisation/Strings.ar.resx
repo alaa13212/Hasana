@@ -5559,6 +5559,9 @@
   <data name="Workload" xml:space="preserve">
     <value>عبء العمل</value>
   </data>
+  <data name="CalendarOf" xml:space="preserve">
+    <value>تقويم {0}</value>
+  </data>
   <data name="WorkloadOf" xml:space="preserve">
     <value>عبء عمل {0}</value>
   </data>

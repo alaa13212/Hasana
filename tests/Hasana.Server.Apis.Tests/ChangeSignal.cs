@@ -27,6 +27,14 @@ internal sealed class ChangeSignal
         }
     }
 
+    /// <summary>Makes <paramref name="change" /> and waits for a live update that comes after it began.</summary>
+    public async Task HearAsync(Func<Task> change)
+    {
+        await DrainAsync();
+        await change();
+        await WaitAsync();
+    }
+
     /// <summary>Fails when a live update arrives within a short quiet time.</summary>
     public async Task AssertNoneAsync() => Assert.False(await _received.WaitAsync(QUIET, TestContext.Current.CancellationToken), "A live update arrived.");
 }

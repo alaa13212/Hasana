@@ -1,0 +1,22 @@
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<section>
+    <h3>@Localizer["ShowTasks"]</h3>
+    <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="Filters" ItemText="Localizer.Name" IsPicked="filter => filter == Value" ValueChanged="ValueChanged"/>
+</section>
+
+@code {
+    /// <summary>The completion filters offered.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TaskFilter> Filters { get; set; } = [];
+
+    /// <summary>The one the page shows its tasks by.</summary>
+    [Parameter, EditorRequired]
+    public TaskFilter Value { get; set; }
+
+    /// <summary>Runs with the one the person picks.</summary>
+    [Parameter]
+    public EventCallback<TaskFilter> ValueChanged { get; set; }
+}

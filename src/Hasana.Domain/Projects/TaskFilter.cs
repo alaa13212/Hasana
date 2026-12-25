@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Projects;
 
-/// <summary>The completion filter: which of a project's tasks its List, Board, Timeline and Calendar views show, by whether they are completed.</summary>
+/// <summary>The completion filter: which tasks a project's List, Board, Timeline and Calendar views, the Calendar view of My Tasks and a team's calendar show, by whether they are completed.</summary>
 public enum TaskFilter
 {
     /// <summary>Only the open tasks.</summary>

@@ -1,4 +1,5 @@
 using Hasana.Application.Sections;
+using Hasana.Domain;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
@@ -21,7 +22,7 @@ public sealed record ProjectDetail(
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
     TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false) : ProjectReaderFactsBase
+    bool IsSortDescending = false) : ProjectReaderFactsBase, INamed
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }

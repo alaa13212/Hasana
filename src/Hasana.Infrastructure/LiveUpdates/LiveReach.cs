@@ -72,6 +72,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         await AddInboxesAsync(db, reach, cancellationToken);
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAsync(db, reach, cancellationToken);
+        await AddTeamCalendarsAsync(db, reach, cancellationToken);
+        await AddCalendarsNamingAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
         await AddLoneItemsAsync(db, reach, cancellationToken);
         return reach.Items.ToList();
@@ -110,7 +112,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         return
         [
             LiveItem.ProjectList,
-            .. await WorkloadsAboveAsync(db, teamIds, cancellationToken),
+            .. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.Workload, teamIds), cancellationToken),
+            .. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.TeamCalendar, teamIds), cancellationToken),
             .. reached,
             .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. await ReachOfPeopleAsync(db, reached, cancellationToken),
@@ -144,6 +147,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         AddPeople(reach, await ReadPeopleOfAsync(db, taskIds, cancellationToken));
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAsync(db, reach, cancellationToken);
+        await AddTeamCalendarsAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
         return reach.Items.ToList();
     }
@@ -154,6 +158,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             new LiveItem(LiveItemKind.Project, projectId),
             .. await ReachOfListingsAsync(db, new ListingReach([projectId], [], []), cancellationToken),
             .. await IntakesOfferingAsync(db, new OfferReach([], [projectId]), cancellationToken),
+            .. await CalendarsOfProjectsAsync(db, [projectId], cancellationToken),
         ];
 
     public async Task<IReadOnlyList<LiveItem>> ReachOfHandOverAsync(HasanaDbContext db, HandOver handOver, CancellationToken cancellationToken) =>
@@ -163,13 +168,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .. handOver.TaskIds.Select(id => new LiveItem(LiveItemKind.Task, id)),
             .. await GoalsCountingAsync(db, new TaskReach(handOver.FromProjectId, handOver.TaskIds), cancellationToken),
             .. await GoalsCountingAsync(db, new TaskReach(handOver.ToProjectId, handOver.TaskIds), cancellationToken),
+            .. await CalendarsOfTasksAsync(db, db.Tasks.Where(task => handOver.TaskIds.Contains(task.Id)).Select(task => task.Id), cancellationToken),
         ];
 
     public async Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken)
     {
         IReadOnlyList<LiveItem> teams = await ReachOfTeamsAsync(db, [teamId], cancellationToken);
         PortfolioWorkloadReach portfolios = new(ProjectIdsOf(teams), PortfolioIdsOf(teams), [], [teamId], [], IsEvery: false);
-        Record(db, [.. teams, .. await WorkloadsAboveAsync(db, [teamId], cancellationToken), .. await PortfolioWorkloadsAsync(db, portfolios, cancellationToken)]);
+        Record(db,
+        [
+            .. teams,
+            .. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.Workload, [teamId]), cancellationToken),
+            .. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.TeamCalendar, [teamId]), cancellationToken),
+            .. await PortfolioWorkloadsAsync(db, portfolios, cancellationToken),
+        ]);
     }
 
     public async Task RecordCapacityAsync(HasanaDbContext db, long? personId, CancellationToken cancellationToken)
@@ -180,7 +192,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
         long[] teamIds = await memberships.Select(membership => membership.TeamId).Distinct().ToArrayAsync(cancellationToken);
         PortfolioWorkloadReach portfolios = new([], [], personId is { } holderId ? [holderId] : [], [], [], IsEvery: personId is null);
-        Record(db, [.. await WorkloadsAboveAsync(db, teamIds, cancellationToken), .. await PortfolioWorkloadsAsync(db, portfolios, cancellationToken)]);
+        Record(db, [.. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.Workload, teamIds), cancellationToken), .. await PortfolioWorkloadsAsync(db, portfolios, cancellationToken)]);
     }
 
     public async Task<IReadOnlyList<LiveItem>> RuleRunsAsync(IQueryable<RuleRun> runs, CancellationToken cancellationToken)
@@ -305,9 +317,60 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.Items.UnionWith(taskIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
     }
 
-    /// <summary>The Workloads of <paramref name="teamIds" /> and of every team above one of them, which show their members.</summary>
-    private static async Task<IReadOnlyList<LiveItem>> WorkloadsAboveAsync(HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
-        (await db.ReadSelfAndAboveAsync(teamIds, cancellationToken)).Select(id => new LiveItem(LiveItemKind.Workload, id)).ToList();
+    /// <summary>The items of the kind <paramref name="items" /> names of its teams and of every team above one of them, which show the members and tasks of those below.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> ItemsAboveAsync(HasanaDbContext db, TeamItems items, CancellationToken cancellationToken) =>
+        (await db.ReadSelfAndAboveAsync(items.TeamIds, cancellationToken)).Select(id => new LiveItem(items.Kind, id)).ToList();
+
+    /// <summary>Adds the calendars and My Tasks that name a project whose name or readers changed beside a task it lists, or a renamed task beside a subtask of it.</summary>
+    private static async Task AddCalendarsNamingAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        reach.Items.UnionWith(await CalendarsOfProjectsAsync(db, reach.ResightedProjectIds, cancellationToken));
+        if (reach.RenamedTaskIds.Count == 0)
+            return;
+
+        IQueryable<long> subtaskIds = db.Tasks.Where(task => reach.RenamedTaskIds.Contains(task.ParentId!.Value)).Select(task => task.Id);
+        reach.Items.UnionWith(await CalendarsOfTasksAsync(db, subtaskIds, cancellationToken));
+    }
+
+    /// <summary>The calendars and My Tasks that show a task the projects with <paramref name="projectIds" /> list, deleted ones included.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> CalendarsOfProjectsAsync(HasanaDbContext db, IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken)
+    {
+        if (projectIds.Count == 0)
+            return [];
+
+        return await CalendarsOfTasksAsync(db, db.TaskListings().Where(listing => projectIds.Contains(listing.ProjectId)).Select(listing => listing.TaskId), cancellationToken);
+    }
+
+    /// <summary>The calendars of the Assignee teams of the tasks with <paramref name="taskIds" />, deleted or not, and of the teams above those, and the My Tasks of everyone the tasks show on.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> CalendarsOfTasksAsync(HasanaDbContext db, IQueryable<long> taskIds, CancellationToken cancellationToken)
+    {
+        List<long> teamIds = await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeTeamId != null)
+            .Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
+        TaskPeople people = await ReadPeopleOfAsync(db, taskIds, cancellationToken);
+        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(people.RoutingTeamIds, exceptPersonId: null, cancellationToken);
+        return
+        [
+            .. await ItemsAboveAsync(db, new TeamItems(LiveItemKind.TeamCalendar, teamIds), cancellationToken),
+            .. people.AssigneeIds.Concat(people.AnswererIds).Concat(routers.Values.SelectMany(ids => ids)).Distinct().Select(personId => new LiveItem(LiveItemKind.MyWork, personId)),
+        ];
+    }
+
+    /// <summary>
+    ///     Adds the calendars that show a reached task, by its Assignee team now or before, or whose teams have other people than before. Runs after
+    ///     <see cref="AddMyWorkAsync" />, which reads the teams of the deactivated.
+    /// </summary>
+    private static async Task AddTeamCalendarsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        long[] taskIds = reach.Items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).ToArray();
+        HashSet<long> teamIds = [.. reach.ReseatedTeamIds, .. reach.Items.Where(item => item.Kind == LiveItemKind.Intake).Select(item => item.Id)];
+        if (taskIds.Length > 0)
+        {
+            teamIds.UnionWith(await db.Tasks.AsNoTracking().IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.AssigneeTeamId != null)
+                .Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken));
+        }
+
+        reach.Items.UnionWith(await ItemsAboveAsync(db, new TeamItems(LiveItemKind.TeamCalendar, teamIds), cancellationToken));
+    }
 
     /// <summary>
     ///     Adds the Workloads that count a changed task, by its assignee now or before, or show a changed team or the Intake of a team a changed task is
@@ -327,7 +390,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 .Select(membership => membership.TeamId).ToListAsync(cancellationToken));
         }
 
-        reach.Items.UnionWith(await WorkloadsAboveAsync(db, teamIds, cancellationToken));
+        reach.Items.UnionWith(await ItemsAboveAsync(db, new TeamItems(LiveItemKind.Workload, teamIds), cancellationToken));
     }
 
     /// <summary>
@@ -478,6 +541,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             items.AddRange([LiveItem.GoalList, .. privateGoalIds.Select(id => new LiveItem(LiveItemKind.Goal, id)), .. await GoalsAroundAsync(db, privateGoalIds, cancellationToken)]);
 
         items.AddRange(await ReachOfListingsAsync(db, new ListingReach(privateProjectIds, privatePortfolioIds, []), cancellationToken));
+        items.AddRange(await CalendarsOfProjectsAsync(db, privateProjectIds, cancellationToken));
         return items;
     }
 
@@ -648,4 +712,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     /// <summary>Who tasks show on: their assignees, their reviewers and deciders, and the teams asked to route them.</summary>
     private sealed record TaskPeople(IReadOnlyList<long> AssigneeIds, IReadOnlyList<long> AnswererIds, IReadOnlyList<long> RoutingTeamIds);
+
+    /// <summary>The items of one kind that belong to teams, each named by its team's id.</summary>
+    private sealed record TeamItems(LiveItemKind Kind, IReadOnlyCollection<long> TeamIds);
 }

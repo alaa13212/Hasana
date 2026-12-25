@@ -1,35 +1,22 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
 
-<div class="@($"calendar-add-card {(IsAtWeekEnd ? "is-at-end" : null)}")" @onkeydown="LeaveAsync">
-    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Day" OnAdded="OnAdded"/>
-</div>
+<CalendarAddCard Adding="Adding">
+    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Adding.Day" OnAdded="Adding.OnAdded"/>
+</CalendarAddCard>
 
 @code {
-    private const string ESCAPE_KEY = "Escape";
-
     /// <summary>The project the task goes in.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
 
-    /// <summary>The day the task is due.</summary>
+    /// <summary>The task being added, and its day.</summary>
     [Parameter, EditorRequired]
-    public DateOnly Day { get; set; }
-
-    /// <summary>Whether the day is among the last of its week, whose card opens towards the first.</summary>
-    [Parameter]
-    public bool IsAtWeekEnd { get; set; }
-
-    /// <summary>Runs once the task was added.</summary>
-    [Parameter]
-    public EventCallback OnAdded { get; set; }
-
-    /// <summary>Runs when the reader gives up adding a task.</summary>
-    [Parameter]
-    public EventCallback OnLeave { get; set; }
+    public CalendarAdding Adding { get; set; } = null!;
 
     /// <summary>The section the task goes in: the first shown; null for no section.</summary>
     private SectionView? Section => Detail.Sections.FirstShown();
@@ -39,6 +26,4 @@
         if (firstRender)
             await Elements.FocusAsync(QuickAdd.InputIdOf(Section?.Id));
     }
-
-    private Task LeaveAsync(KeyboardEventArgs pressed) => pressed.Key == ESCAPE_KEY ? OnLeave.InvokeAsync() : Task.CompletedTask;
 }

@@ -255,11 +255,14 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Project, id);
     }
 
-    /// <summary>Adds the project, and its Forms when they begin or cease to take answers.</summary>
+    /// <summary>Adds the project, its tasks' calendars when its name or readers change, and its Forms when they begin or cease to take answers.</summary>
     private static void AddChangedProject(PendingChange change, SaveReach reach)
     {
         Project project = (Project)change.Entity;
-        AddProjectAccess(project.Id, reach);
+        AddListedProject(project.Id, reach);
+        if (change.HasChanged(nameof(Project.Name), nameof(Project.Visibility), nameof(Project.TeamId)))
+            reach.ResightedProjectIds.Add(project.Id);
+
         if (change.HasChanged(nameof(Project.CompletedAt), nameof(Project.IsArchived)))
             reach.FinishedOrResumedProjectIds.Add(project.Id);
     }
@@ -273,6 +276,13 @@ internal static class EntityReach
     }
 
     private static void AddProjectAccess(long projectId, SaveReach reach)
+    {
+        AddListedProject(projectId, reach);
+        reach.ResightedProjectIds.Add(projectId);
+    }
+
+    /// <summary>Adds the project and the lists that show it.</summary>
+    private static void AddListedProject(long projectId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.ProjectList);
         reach.Add(LiveItemKind.Project, projectId);
@@ -432,7 +442,7 @@ internal static class EntityReach
         if (view.ProjectId is { } projectId)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, projectId));
         else if (view.TeamId is { } teamId)
-            reach.LoneItems.Add(new LiveItem(LiveItemKind.Intake, teamId));
+            reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.TeamCalendar ? LiveItemKind.TeamCalendar : LiveItemKind.Intake, teamId));
         else if (view.OwnerId is { } ownerId)
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
     }

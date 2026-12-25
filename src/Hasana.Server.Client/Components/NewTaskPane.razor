@@ -25,20 +25,7 @@
                 <FormSection>
                     <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" Placeholder="@Localizer["TaskName"]" IsWrapping="true" InputClass="task-title-input"
                                MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
-                    <OptionField TValue="long?" Id="new-task-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText" @bind-Value="_form.ProjectId">
-                        <Control Context="choice">
-                            <div class="assignee-field">
-                                <span class="assignee-field-label">@choice.Label</span>
-                                <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" SearchLabel="@Localizer["FindProjectToPick"]"
-                                                ButtonLabel="@Localizer["SettingValue", Localizer["TaskProject"], ProjectText(choice.Value).Isolated()]" EmptyIcon="IconName.Projects" EmptyText="@Localizer["NoProjectsToPick"]"
-                                                IsReading="_projects is null" Class="assignee-field-picker" Value="@(_projects is null ? null : choice.Value)" ValueChanged="choice.ValueChanged">
-                                    <Leading Context="projectId">
-                                        <NameTile ItemId="projectId!.Value" Name="@ProjectText(projectId)" IsSmall="true"/>
-                                    </Leading>
-                                </PropertyPicker>
-                            </div>
-                        </Control>
-                    </OptionField>
+                    <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
                 </FormSection>
             </RefusalForm>
         </div>
@@ -49,7 +36,7 @@
     private const string NAME_ID = "new-task-name";
 
     private readonly NewTaskForm _form = new();
-    private IReadOnlyList<ProjectSummary>? _projects;
+    private IReadOnlyList<ProjectChoice>? _projects;
     private Task _reading = Task.CompletedTask;
 
     /// <summary>The id of the project picked at first, when the person may add a task to it; null for none.</summary>
@@ -67,8 +54,6 @@
     /// <summary>Runs with the id of the task once it is created.</summary>
     [Parameter, EditorRequired]
     public EventCallback<long> OnCreated { get; set; }
-
-    private IReadOnlyList<long?> ProjectIds => (_projects ?? []).Select(project => (long?)project.Id).ToList();
 
     protected override Task OnInitializedAsync()
     {
@@ -89,12 +74,10 @@
     /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
     private async Task ReadProjectsAsync()
     {
-        _projects = await Projects.GetWorkedProjectsAsync(Teams);
-        if (!ProjectIds.Contains(_form.ProjectId))
+        _projects = (await Projects.GetWorkedProjectsAsync(Teams)).Select(ProjectChoice.From).ToList();
+        if (_projects.All(project => project.Id != _form.ProjectId))
             _form.ProjectId = null;
     }
-
-    private string ProjectText(long? projectId) => _projects?.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
 
     private async Task CreateAsync(NewTaskForm form)
     {

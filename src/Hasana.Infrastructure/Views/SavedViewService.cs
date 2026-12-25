@@ -159,7 +159,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
     private Task ChangeHoldingPageAsync(SavedViewTarget target, Func<Task> change) => target.Page switch
     {
         SavedViewPage.Project => db.ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = {target.ProjectId} FOR NO KEY UPDATE", change),
-        SavedViewPage.Intake => db.ChangeHoldingTeamAsync(target.TeamId!.Value, change),
+        SavedViewPage.Intake or SavedViewPage.TeamCalendar => db.ChangeHoldingTeamAsync(target.TeamId!.Value, change),
         SavedViewPage.MyTasks => db.ChangeHoldingPersonAsync(session.RequirePersonId(), change),
         _ => db.ChangeResolvingConflictsAsync(change),
     };
@@ -173,7 +173,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
     private static void RequireViews(SavedViewTarget target)
     {
         RequireComplete(target);
-        if (target.Page is not (SavedViewPage.Project or SavedViewPage.Intake or SavedViewPage.MyTasks))
+        if (target.Page is not (SavedViewPage.Project or SavedViewPage.Intake or SavedViewPage.TeamCalendar or SavedViewPage.MyTasks))
             throw new RefusedException(Refusal.InvalidSavedViewTarget);
     }
 
@@ -190,7 +190,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         return target.Page switch
         {
             SavedViewPage.Project => await access.CanWorkAsync(teamId!.Value, cancellationToken),
-            SavedViewPage.Intake => TriageRule.MayTriage(await rights.GetAsync(session.RequirePersonId(), teamId!.Value, cancellationToken)),
+            SavedViewPage.Intake or SavedViewPage.TeamCalendar => TriageRule.MayTriage(await rights.GetAsync(session.RequirePersonId(), teamId!.Value, cancellationToken)),
             _ => true,
         };
     }
@@ -203,7 +203,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
             case SavedViewPage.Project:
                 Project project = await access.RequireReadAsync(target.ProjectId!.Value, cancellationToken);
                 return project.TeamId;
-            case SavedViewPage.Intake:
+            case SavedViewPage.Intake or SavedViewPage.TeamCalendar:
                 if (!await db.Teams.AnyAsync(team => team.Id == target.TeamId, cancellationToken))
                     throw new RefusedException(Refusal.UnknownTeam);
 

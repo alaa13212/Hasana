@@ -36,7 +36,7 @@ public sealed class SavedView
     /// <summary>The project template that gives the view to the projects made from it; null for a view of a page.</summary>
     public long? ProjectTemplateId { get; set; }
 
-    /// <summary>The team of an <see cref="SavedViewPage.Intake" /> page.</summary>
+    /// <summary>The team of an <see cref="SavedViewPage.Intake" /> or <see cref="SavedViewPage.TeamCalendar" /> page.</summary>
     public long? TeamId { get; set; }
 
     /// <summary>The person a personal view belongs to; null for one shared by everyone who opens the page.</summary>
@@ -44,10 +44,10 @@ public sealed class SavedView
 
     public ViewLayout Layout { get; set; }
 
-    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout shows at a time; null for any other layout.</summary>
+    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout or a <see cref="SavedViewPage.TeamCalendar" /> page shows at a time; null for any other layout, and for a month on a team's calendar.</summary>
     public CalendarSpan? CalendarSpan { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
+    /// <summary>Which tasks a project page or a calendar shows by whether they are completed; null for the page's own default, which on a project goes by its kind and <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     public int? WindowDays { get; set; }

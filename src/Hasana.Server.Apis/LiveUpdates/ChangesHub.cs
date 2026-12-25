@@ -8,6 +8,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Application.Workload;
 using Hasana.Server.Apis.SignIn;
 using Microsoft.AspNetCore.Connections.Features;
@@ -21,7 +22,7 @@ namespace Hasana.Server.Apis.LiveUpdates;
 ///     The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more. A connection
 ///     closes before its session is due a re-check, and the browser returns with a new one.
 /// </summary>
-internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session, TimeProvider clock) : Hub
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService projects, ITaskService tasks, IIntakeService intake, ICustomFieldService fields, ITagService tags, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, ITeamService teams, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session, TimeProvider clock) : Hub
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
@@ -83,6 +84,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.Task => tasks.GetTaskAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Intake => intake.GetIntakeAsync(new IntakeQuery { TeamId = item.Id }, Context.ConnectionAborted),
         LiveItemKind.Workload => workload.GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(item.Id), Weeks = 1 }, Context.ConnectionAborted),
+        LiveItemKind.TeamCalendar => teams.GetMembersAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.PortfolioWorkload => workload.GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfPortfolio(item.Id), Weeks = 1 }, Context.ConnectionAborted),
         LiveItemKind.PortfolioList => portfolios.GetPortfoliosAsync(Context.ConnectionAborted),
         LiveItemKind.Portfolio => portfolios.GetPortfolioAsync(item.Id, Context.ConnectionAborted),

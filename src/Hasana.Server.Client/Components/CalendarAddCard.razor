@@ -1,0 +1,19 @@
+@using Hasana.Server.Client.CalendarViews
+
+<div class="@($"calendar-add-card {(Adding.IsAtWeekEnd ? "is-at-end" : null)}")" @onkeydown="LeaveAsync">
+    @ChildContent
+</div>
+
+@code {
+    private const string ESCAPE_KEY = "Escape";
+
+    /// <summary>The task being added, whose adding Escape gives up.</summary>
+    [Parameter, EditorRequired]
+    public CalendarAdding Adding { get; set; } = null!;
+
+    /// <summary>What asks for the task.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private Task LeaveAsync(KeyboardEventArgs pressed) => pressed.Key == ESCAPE_KEY ? Adding.OnLeave.InvokeAsync() : Task.CompletedTask;
+}

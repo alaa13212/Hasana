@@ -13,11 +13,11 @@ public sealed class SavedViewSettings
     [DefinedValue(Refusal.InvalidSavedViewSettings)]
     public ViewLayout Layout { get; set; }
 
-    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout shows at a time, a month when null; null for any other layout.</summary>
+    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout or a team's calendar shows at a time, a month when null; null for any other layout.</summary>
     [DefinedValue(Refusal.InvalidSavedViewSettings)]
     public CalendarSpan? CalendarSpan { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
+    /// <summary>Which tasks a project page or a calendar shows by whether they are completed; null for the page's own default, which on a project goes by its kind and <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>
@@ -39,6 +39,9 @@ public sealed class SavedViewSettings
 
     /// <summary>The queue the Inbox opens on; null for the first queue.</summary>
     public InboxQueue? Queue { get; set; }
+
+    /// <summary>What <see cref="Layout" /> shows at a time; null for any but a Calendar.</summary>
+    private CalendarSpan? SpanOfLayout => Layout == ViewLayout.Calendar ? CalendarSpan ?? Domain.Views.CalendarSpan.Month : null;
 
     /// <summary>The settings <paramref name="view" /> holds, its conditions as <paramref name="where" />.</summary>
     public static SavedViewSettings From(SavedView view, FilterGroup? where) => new()
@@ -85,7 +88,7 @@ public sealed class SavedViewSettings
         SavedViewPage.Project => new SavedViewSettings
         {
             Layout = Layout,
-            CalendarSpan = Layout == ViewLayout.Calendar ? CalendarSpan ?? Domain.Views.CalendarSpan.Month : null,
+            CalendarSpan = SpanOfLayout,
             CompletionFilter = CompletionFilter,
             WindowDays = WindowDays,
             Since = Since,
@@ -95,7 +98,15 @@ public sealed class SavedViewSettings
             IsDoneGrouped = IsDoneGrouped,
         },
         SavedViewPage.Intake => new SavedViewSettings { Where = Where, Sort = Sort, IsSortDescending = IsSortDescending },
-        SavedViewPage.MyTasks => new SavedViewSettings { Layout = Layout, Where = Where, Sort = Sort == TaskSort.DueDate ? Sort : TaskSort.Position },
+        SavedViewPage.TeamCalendar => new SavedViewSettings { CalendarSpan = CalendarSpan == Domain.Views.CalendarSpan.Week ? CalendarSpan : null, CompletionFilter = CompletionFilter, Where = Where },
+        SavedViewPage.MyTasks => new SavedViewSettings
+        {
+            Layout = Layout,
+            CalendarSpan = SpanOfLayout,
+            CompletionFilter = Layout == ViewLayout.Calendar ? CompletionFilter : null,
+            Where = Where,
+            Sort = Sort == TaskSort.DueDate ? Sort : TaskSort.Position,
+        },
         _ => new SavedViewSettings { Queue = Queue },
     };
 }

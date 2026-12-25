@@ -1,0 +1,16 @@
+@using Hasana.Server.Client.Timelines
+
+@if (Task is { IsAcrossProjects: true, ProjectName: { } project })
+{
+    <span class="task-project-mark text-muted"><UserText Text="@project"/></span>
+}
+else if (Task is { IsAcrossProjects: false, Row.Assignee: { } assignee })
+{
+    <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+}
+
+@code {
+    /// <summary>The task whose assignee is shown or, among those of other projects, whose project is named.</summary>
+    [Parameter, EditorRequired]
+    public TimelineTask Task { get; set; } = null!;
+}

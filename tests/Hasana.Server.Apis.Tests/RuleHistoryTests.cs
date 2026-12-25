@@ -191,19 +191,12 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.RuleRuns, _cast.ProjectId), signal.SignalAsync);
 
-        await HearsAsync(() => _cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Poster" }, Ct));
-        await HearsAsync(() => deletion.DeleteTaskAsync(task, Ct));
-        await HearsAsync(() => admin.RestoreAsync(deleted, Ct));
-        await HearsAsync(() => deletion.DeleteTaskAsync(task, Ct));
-        await HearsAsync(() => admin.PurgeAsync(deleted, Ct));
-        await HearsAsync(() => projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = other, Visibility = ItemVisibility.Private }, Ct));
-
-        async Task HearsAsync(Func<Task> change)
-        {
-            await signal.DrainAsync();
-            await change();
-            await signal.WaitAsync();
-        }
+        await signal.HearAsync(() => _cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Poster" }, Ct));
+        await signal.HearAsync(() => deletion.DeleteTaskAsync(task, Ct));
+        await signal.HearAsync(() => admin.RestoreAsync(deleted, Ct));
+        await signal.HearAsync(() => deletion.DeleteTaskAsync(task, Ct));
+        await signal.HearAsync(() => admin.PurgeAsync(deleted, Ct));
+        await signal.HearAsync(() => projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = other, Visibility = ItemVisibility.Private }, Ct));
     }
 
     [Fact]

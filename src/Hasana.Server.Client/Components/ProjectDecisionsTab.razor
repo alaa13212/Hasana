@@ -172,7 +172,7 @@
     private IReadOnlyList<ItemColumn> Columns =>
         [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];
 
-    private IReadOnlyList<ProjectChoice> RecordIn => [new ProjectChoice(ProjectId, Detail.Name)];
+    private IReadOnlyList<ProjectChoice> RecordIn => [ProjectChoice.From(Detail)];
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 

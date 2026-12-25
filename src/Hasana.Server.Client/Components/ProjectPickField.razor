@@ -1,0 +1,46 @@
+@using System.Linq.Expressions
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionField TValue="long?" Id="@Id" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="TextOf" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression">
+    <Control Context="choice">
+        <div class="assignee-field">
+            <span class="assignee-field-label">@choice.Label</span>
+            <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" SearchLabel="@Localizer["FindProjectToPick"]"
+                            ButtonLabel="@Localizer["SettingValue", Localizer["TaskProject"], TextOf(choice.Value).Isolated()]" EmptyIcon="IconName.Projects" EmptyText="@Localizer["NoProjectsToPick"]"
+                            IsReading="Projects is null" Class="assignee-field-picker" Value="@(Projects is null ? null : choice.Value)" ValueChanged="choice.ValueChanged">
+                <Leading Context="projectId">
+                    <NameTile ItemId="projectId!.Value" Name="@TextOf(projectId)" IsSmall="true"/>
+                </Leading>
+            </PropertyPicker>
+        </div>
+    </Control>
+</OptionField>
+
+@code {
+    /// <summary>The picker's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The projects offered, in order; null while they are read.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectChoice>? Projects { get; set; }
+
+    /// <summary>The id of the project picked; null for none.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    /// <summary>Runs with the id of the project the person picks.</summary>
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>The form property the id goes to.</summary>
+    [Parameter]
+    public Expression<Func<long?>> ValueExpression { get; set; } = null!;
+
+    private IReadOnlyList<long?> ProjectIds => (Projects ?? []).Select(project => (long?)project.Id).ToList();
+
+    private string TextOf(long? projectId) => Projects?.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
+}

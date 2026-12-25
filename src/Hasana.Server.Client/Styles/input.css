@@ -11294,7 +11294,7 @@
         min-inline-size: 0;
     }
 
-    .calendar-task-text:has(> .calendar-parent) {
+    .calendar-task-text:has(> :is(.calendar-parent, .calendar-owed, .task-project-mark)) {
         padding-block: 0.1rem 0.3rem;
     }
 
@@ -11316,6 +11316,44 @@
 
     .calendar-task-open > .avatar-initials {
         margin-inline-start: auto;
+    }
+
+    /* A review or decision owed is outlined, unlike a task, and has its kind's icon where a task has its check. */
+    :is(.calendar-task, .agenda-task).is-owed {
+        border: 1px dashed color-mix(in oklab, var(--timeline-fill) 60%, var(--color-base-100));
+    }
+
+    .calendar-owed-icon {
+        flex: none;
+        color: var(--timeline-fill);
+    }
+
+    .is-late > .calendar-owed-icon,
+    .is-late .agenda-label > .calendar-owed-icon,
+    .is-late .calendar-owed {
+        color: var(--color-error);
+    }
+
+    .calendar-owed {
+        font-size: 0.6875rem;
+        line-height: 1.2;
+    }
+
+    .task-project-mark {
+        flex: 0 2 auto;
+        min-inline-size: 2.5rem;
+        max-inline-size: 45%;
+        margin-inline-start: auto;
+        overflow: hidden;
+        font-size: 0.6875rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .calendar-task-text > .task-project-mark {
+        max-inline-size: 100%;
+        margin-inline-start: 0;
     }
 
     .calendar-conflict {
