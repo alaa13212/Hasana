@@ -2929,7 +2929,7 @@
     <value>Deleted items</value>
   </data>
   <data name="DeletedIntro" xml:space="preserve">
-    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back exactly as it was.</value>
+    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back as it was.</value>
   </data>
   <data name="NoDeletedItems" xml:space="preserve">
     <value>Nothing is deleted.</value>
@@ -7459,7 +7459,7 @@
     <value>Only people who work on the team’s projects can change its goal, and only workspace admins and the leads of teams with no team above them an Organisation goal.</value>
   </data>
   <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
-    <value>Only the lead of the goal’s team or of a team above, or a workspace admin, can delete a team’s goal. An organisation goal is deleted only by workspace admins and the leads of teams with no team above.</value>
+    <value>Only the lead of the goal’s team or of a team above, or a workspace admin, can delete a team’s goal. An Organisation goal is deleted only by workspace admins and the leads of teams with no team above.</value>
   </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
     <value>This person cannot own the goal. The owner of a team’s goal works on the team’s projects, and the owner of an Organisation goal belongs to a team as more than a guest, or is a workspace admin.</value>

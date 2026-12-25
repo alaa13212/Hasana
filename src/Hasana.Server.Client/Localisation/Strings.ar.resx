@@ -2929,7 +2929,7 @@
     <value>العناصر المحذوفة</value>
   </data>
   <data name="DeletedIntro" xml:space="preserve">
-    <value>تبقى العناصر المحذوفة {0} يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان تمامًا.</value>
+    <value>تبقى العناصر المحذوفة {0} يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان.</value>
   </data>
   <data name="NoDeletedItems" xml:space="preserve">
     <value>لا شيء محذوف.</value>

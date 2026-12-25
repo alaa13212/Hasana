@@ -81,7 +81,7 @@ public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUp
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Progress(Lina).GetProgressAsync(Goal, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Updates(Lina).PostAsync(Reporting((Goal, GoalStatus.OnTrack)), Ct));
         await Assert.ThrowsAsync<RefusedException>(() => Updates(Lina).GetStatusUpdateAsync(update, Ct));
-        await Assert.ThrowsAnyAsync<Exception>(() => Deletions(Lina).RestoreAsync(Deleted(Goal), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Deletions(Lina).RestoreAsync(Deleted(Goal), Ct));
         DeletedItem listed = Assert.Single(await Deletions(Workspace.Admin).GetDeletedAsync(Ct));
         Assert.Equal((Goal, "Grow signups", "Art", Lina.Id), (listed.Id, listed.Name, listed.WithinName, listed.DeletedBy.Id));
 
@@ -170,6 +170,23 @@ public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUp
         Assert.Equal(middle, Assert.Single((await ConnectionsAsync(bottom)).Subgoals).Goal.Id);
         GoalActivityView dropped = Assert.Single(await Goals(Lina).GetActivityAsync(Goal, Ct), entry => entry.Kind == GoalActivityKind.ItemDisconnected);
         Assert.Equal(("Bottom", ActorKind.Hasana), (dropped.ItemName, dropped.Actor.Kind));
+    }
+
+    [Fact]
+    public async Task Restoring_drops_the_connection_above_the_goal_when_it_is_the_newer_one()
+    {
+        long middle = await MakeAsync("Middle");
+        long bottom = await MakeAsync("Bottom");
+        await ConnectAsync(Goal, SubGoal(bottom));
+        await ConnectAsync(middle, SubGoal(Goal));
+        await DeleteAsync(Lina, Goal);
+        await ConnectAsync(bottom, SubGoal(middle));
+
+        await RestoreAsync(Goal);
+
+        Assert.Empty((await ConnectionsAsync(middle)).Subgoals);
+        Assert.Equal(bottom, Assert.Single((await ConnectionsAsync(Goal)).Subgoals).Goal.Id);
+        Assert.Equal(middle, Assert.Single((await ConnectionsAsync(bottom)).Subgoals).Goal.Id);
     }
 
     [Fact]

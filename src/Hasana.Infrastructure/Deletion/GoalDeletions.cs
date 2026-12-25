@@ -55,12 +55,12 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
     /// <summary>Removes each connection of the deleted goal with <paramref name="goalId" /> that would close a circle with one made before it once the goal is back.</summary>
     private async Task DropCirclesAsync(long goalId, CancellationToken cancellationToken)
     {
-        List<GoalCircle> circles = await CirclesThrough(goalId).ToListAsync(cancellationToken);
-        if (circles.Count == 0)
+        List<ClosingPair> pairs = await ClosingPairsOf(goalId).ToListAsync(cancellationToken);
+        if (pairs.Count == 0)
             return;
 
-        long[] parentIds = circles.Select(circle => circle.ParentId).ToArray();
-        long[] subgoalIds = circles.Select(circle => circle.SubgoalId).ToArray();
+        long[] parentIds = pairs.Select(pair => pair.ParentId).ToArray();
+        long[] subgoalIds = pairs.Select(pair => pair.SubgoalId).ToArray();
         List<GoalConnection> connections = await db.GoalConnections.IgnoreQueryFilters()
             .Where(connection => (connection.SubgoalId == goalId && parentIds.Contains(connection.GoalId)) || (connection.GoalId == goalId && connection.SubgoalId != null && subgoalIds.Contains(connection.SubgoalId.Value)))
             .OrderBy(connection => connection.Id).ToListAsync(cancellationToken);
@@ -70,8 +70,8 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
         {
             bool isParent = connection.SubgoalId == goalId;
             bool isClosing = isParent
-                ? circles.Any(circle => circle.ParentId == connection.GoalId && keptSubgoalIds.Contains(circle.SubgoalId))
-                : circles.Any(circle => circle.SubgoalId == connection.SubgoalId && keptParentIds.Contains(circle.ParentId));
+                ? pairs.Any(pair => pair.ParentId == connection.GoalId && keptSubgoalIds.Contains(pair.SubgoalId))
+                : pairs.Any(pair => pair.SubgoalId == connection.SubgoalId && keptParentIds.Contains(pair.ParentId));
             if (isClosing)
             {
                 db.GoalConnections.Remove(connection);
@@ -85,8 +85,8 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
     }
 
     /// <summary>The goals above the deleted goal with <paramref name="goalId" />, each with every goal under it that is above that one, or is that one, by way of goals that stand.</summary>
-    private IQueryable<GoalCircle> CirclesThrough(long goalId) =>
-        db.Database.SqlQuery<GoalCircle>($"""
+    private IQueryable<ClosingPair> ClosingPairsOf(long goalId) =>
+        db.Database.SqlQuery<ClosingPair>($"""
             WITH RECURSIVE above(parent_id, id) AS (
                 SELECT connection.goal_id, connection.goal_id FROM goal_connections connection
                 JOIN goals goal ON goal.id = connection.goal_id AND goal.deleted_at IS NULL
@@ -100,5 +100,5 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
             """);
 
     /// <summary>A goal directly above another and one directly under it that is that same goal or sits above it: a pair whose connections close a circle.</summary>
-    private sealed record GoalCircle(long ParentId, long SubgoalId);
+    private sealed record ClosingPair(long ParentId, long SubgoalId);
 }

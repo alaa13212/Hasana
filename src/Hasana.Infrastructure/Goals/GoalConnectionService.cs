@@ -28,6 +28,9 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         List<Portfolio> portfolios = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
             .Where(portfolio => connected.Any(connection => connection.PortfolioId == portfolio.Id)).ToListAsync(cancellationToken);
         GoalTree tree = await trees.ReadAsync([goalId, .. goals.Select(goal => goal.Id)], cancellationToken);
+        if (!tree.Holds(goalId))
+            throw new RefusedException(Refusal.UnknownGoal);
+
         List<ConnectedGoalRow> subgoals = connections.Join(goals, connection => connection.SubgoalId, goal => goal.Id, (connection, goal) =>
             ConnectedGoalRow.From(connection, new ConnectedGoalReadout(goal, tree.StandingOf(goal.Id), tree.ContributionOf(connection).Counting))).ToList();
         List<ConnectedWorkRow> work = connections
