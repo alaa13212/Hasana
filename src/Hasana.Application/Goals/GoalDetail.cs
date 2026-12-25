@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Goals;
@@ -36,6 +37,9 @@ public sealed record GoalDetail(
     /// <summary>Whether the goal is closed, and its measure, value, connections and weights stand still.</summary>
     public bool IsClosed { get; init; }
 
+    /// <summary>How often the goal owes a Status update while it is open.</summary>
+    public StatusCadence StatusCadence { get; init; }
+
     /// <summary>The goal's Goal members, by name.</summary>
     public IReadOnlyList<PersonSummary> Members { get; init; } = [];
 
@@ -49,6 +53,7 @@ public sealed record GoalDetail(
             Visibility = goal.Visibility,
             Status = readout.Status,
             IsClosed = goal.IsClosed,
+            StatusCadence = goal.StatusCadence,
             Members = PersonSummary.ByName(goal.Members.Select(member => member.Person)),
         };
 }

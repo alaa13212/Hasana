@@ -460,6 +460,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
+        services.AddHostedService<GoalReminderWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
         services.AddHostedService<DailyGoalValueWorker>();

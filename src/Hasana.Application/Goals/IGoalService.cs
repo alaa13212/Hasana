@@ -60,6 +60,12 @@ public interface IGoalService
     Task SetPeriodAsync(GoalPeriodForm form, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Changes the Status cadence, under the same rule as <see cref="RenameAsync" />; the period it is changed in owes no update. Refuses with
+    ///     <see cref="Refusal.UnknownStatusCadence" />.
+    /// </summary>
+    Task SetCadenceAsync(GoalCadenceForm form, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Makes a goal Public or Private, keeping its Goal members, under the same rule as <see cref="RenameAsync" />; refuses with <see cref="Refusal.UnknownVisibility" />.
     ///     Making it Public closes the open Access requests for it.
     /// </summary>

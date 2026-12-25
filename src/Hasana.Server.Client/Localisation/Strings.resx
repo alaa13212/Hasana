@@ -625,7 +625,7 @@
     <value>Add to project</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
-    <value>Choose weekly, every 2 weeks, monthly or off.</value>
+    <value>Choose weekly, every 2 weeks, monthly or off, or quarterly for a goal.</value>
   </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>All tasks</value>
@@ -5336,6 +5336,12 @@
   </data>
   <data name="StatusCadenceMonthly" xml:space="preserve">
     <value>Monthly</value>
+  </data>
+  <data name="StatusCadenceQuarterly" xml:space="preserve">
+    <value>Quarterly</value>
+  </data>
+  <data name="GoalCadenceHint" xml:space="preserve">
+    <value>The goal owner is reminded on the last working day of each period without an update, starting with the next one, and always as the goal’s period ends.</value>
   </data>
   <data name="StatusCadenceHint" xml:space="preserve">
     <value>An update is due on the last working day of each calendar period, starting with the next one.</value>

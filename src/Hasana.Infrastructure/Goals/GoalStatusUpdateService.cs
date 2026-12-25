@@ -96,6 +96,7 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
             if (goal.ClosingUpdateId == update.Id)
                 await ReopenAsync(goal, cancellationToken);
 
+            goal.LeavePassedReminders(clock.GetUtcNow());
             db.GoalStatusUpdates.Remove(update);
         }, cancellationToken);
     }
@@ -130,7 +131,7 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
     /// <summary>Opens a closed goal, which the caller holds, and tells its owner.</summary>
     private Task ReopenAsync(Goal goal, CancellationToken cancellationToken)
     {
-        goal.Reopen();
+        goal.Reopen(clock.GetUtcNow());
         activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.Reopened });
         return notices.ProduceGoalReopenedAsync(goal, cancellationToken);
     }

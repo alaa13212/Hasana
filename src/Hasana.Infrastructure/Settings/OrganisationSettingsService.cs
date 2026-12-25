@@ -40,6 +40,9 @@ internal sealed class OrganisationSettingsService(
         db.OrganisationSettingChanges.AddRange(changes);
 
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        if (changes.Any(change => change.Setting == OrganisationSetting.GoalYearStart))
+            await db.Goals.Where(goal => goal.ClosingUpdateId == null).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.RemindersSetAt, clock.GetUtcNow()), cancellationToken);
+
         if (!organisation.IsPushOn)
         {
             await db.NoticeDeliveries.ExecuteDeleteAsync(cancellationToken);

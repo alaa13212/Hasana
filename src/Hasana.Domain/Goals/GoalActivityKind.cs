@@ -50,4 +50,7 @@ public enum GoalActivityKind
 
     /// <summary>The deleted goal was brought back.</summary>
     Restored,
+
+    /// <summary>The Status cadence changed, from and to.</summary>
+    StatusCadenceChanged,
 }

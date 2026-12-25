@@ -73,6 +73,7 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
             await RequireInGoalYearAsync(form.Period!, cancellationToken);
             await RequireAllActiveAsync(memberIds, cancellationToken);
             made = new Goal { Name = form.Name.Trim(), TeamId = form.TeamId, Visibility = form.Visibility, OwnerId = makerId, Period = form.Period!, CreatedAt = clock.GetUtcNow() };
+            made.StartReminders(made.CreatedAt);
             made.Members.AddRange(memberIds.Select(personId => new GoalMember { PersonId = personId }));
             db.Goals.Add(made);
             activity.Record(new GoalActivity { Goal = made, Kind = GoalActivityKind.Made });
@@ -186,7 +187,21 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
 
             await RequireInGoalYearAsync(period, cancellationToken);
             activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.PeriodChanged, FromPeriod = goal.Period, ToPeriod = period });
-            goal.Period = period;
+            goal.MoveTo(period, clock.GetUtcNow());
+        }, cancellationToken);
+    }
+
+    public async Task SetCadenceAsync(GoalCadenceForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await access.ChangeAsync(form.GoalId, goal =>
+        {
+            if (goal.StatusCadence == form.Cadence)
+                return Task.CompletedTask;
+
+            activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.StatusCadenceChanged, FromCadence = goal.StatusCadence, ToCadence = form.Cadence });
+            goal.ReportEvery(form.Cadence, clock.GetUtcNow());
+            return Task.CompletedTask;
         }, cancellationToken);
     }
 

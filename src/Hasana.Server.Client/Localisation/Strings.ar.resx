@@ -625,7 +625,7 @@
     <value>إضافة إلى المشروع</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
-    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفًا.</value>
+    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفة، أو كل ربع سنة للأهداف.</value>
   </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>كل المهام</value>
@@ -5336,6 +5336,12 @@
   </data>
   <data name="StatusCadenceMonthly" xml:space="preserve">
     <value>شهريًا</value>
+  </data>
+  <data name="StatusCadenceQuarterly" xml:space="preserve">
+    <value>كل ربع سنة</value>
+  </data>
+  <data name="GoalCadenceHint" xml:space="preserve">
+    <value>يُذكَّر مالك الهدف في آخر يوم عمل من كل فترة ليس فيها تحديث، بدءًا من الفترة التالية، ودائمًا عند انتهاء فترة الهدف.</value>
   </data>
   <data name="StatusCadenceHint" xml:space="preserve">
     <value>يُستحق تحديث في آخر يوم عمل من كل فترة، بدءًا من الفترة التالية.</value>

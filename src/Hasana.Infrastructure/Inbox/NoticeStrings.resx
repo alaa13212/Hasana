@@ -240,6 +240,15 @@
   <data name="GoalDeleted" xml:space="preserve">
     <value>{0} deleted your goal {7}</value>
   </data>
+  <data name="GoalStatusUpdateDue" xml:space="preserve">
+    <value>A status update for the goal {7} is due</value>
+  </data>
+  <data name="GoalPeriodEnding" xml:space="preserve">
+    <value>The period of the goal {7} is ending and the goal is still open</value>
+  </data>
+  <data name="GoalPeriodEndingWithUpdateDue" xml:space="preserve">
+    <value>The period of the goal {7} is ending, the goal is still open and a status update for it is due</value>
+  </data>
   <data name="MentionedInGoalStatusUpdate" xml:space="preserve">
     <value>{0} mentioned you in a status update of the goal {7}</value>
   </data>

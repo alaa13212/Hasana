@@ -32,6 +32,7 @@
         GoalActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         GoalActivityKind.OwnerChanged => OwnerChange(entry),
         GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
+        GoalActivityKind.StatusCadenceChanged => Localizer.WithUserText("ProjectActivityStatusCadenceChanged", Localizer.Name(entry.FromCadence!.Value), Localizer.Name(entry.ToCadence!.Value)),
         GoalActivityKind.ItemConnected or GoalActivityKind.ItemDisconnected or GoalActivityKind.ItemReweighted => ItemChange(entry),
         GoalActivityKind.MeasureChanged => MeasureChange(entry.FromMeasure!, entry.ToMeasure!),
         GoalActivityKind.Closed => Localizer.WithUserText("GoalActivityClosed", Localizer.Name(entry.Status!.Value)),

@@ -258,7 +258,7 @@ A Delivery project's posted report of how it is going: On track, At risk, Off tr
 _Avoid_: Status report, check-in
 
 **Status cadence**:
-How often a Delivery project or a Goal owes a Status update, in calendar periods: weekly, every 2 weeks, monthly or off, with quarterly also for a Goal. An update is due on the last Working day of each period, and any posted in the period counts.
+How often a Delivery project or a Goal owes a Status update, in calendar periods: weekly, every 2 weeks, monthly or off, with the quarters of the goal year also for a Goal. An update is due on the last Working day of each period, and any posted in the period counts.
 
 **Status late**:
 A Delivery project whose Status update is past its due day: its last status still shows, with a late mark, until an update is posted. A Goal is never Status late.

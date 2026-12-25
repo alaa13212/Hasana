@@ -1,4 +1,3 @@
-using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
 
@@ -9,6 +8,6 @@ public sealed class StatusCadenceForm
 {
     public long ProjectId { get; set; }
 
-    [DefinedValue(Refusal.UnknownStatusCadence)]
+    [ProjectStatusCadence]
     public StatusCadence Cadence { get; set; }
 }

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225172725_AddRuleTriggerForm";
+    public override string LastMigrationId => "20261225173126_AddGoalReminders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1553,14 +1553,38 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("owner_id");
 
+                b.Property<DateTimeOffset?>("PeriodRemindedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("period_reminded_at");
+
+                b.Property<DateOnly?>("PeriodRemindedOf")
+                    .HasColumnType("date")
+                    .HasColumnName("period_reminded_of");
+
+                b.Property<DateTimeOffset>("RemindersSetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reminders_set_at");
+
                 b.Property<string>("SearchText")
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
 
+                b.Property<int>("StatusCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_cadence");
+
+                b.Property<DateTimeOffset>("StatusCadenceSetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("status_cadence_set_at");
+
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
+
+                b.Property<DateOnly?>("UpdateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("update_reminded_for");
 
                 b.Property<int>("Visibility")
                     .HasColumnType("integer")
@@ -1670,6 +1694,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<int?>("FromCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_cadence");
+
                 b.Property<string>("FromName")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
@@ -1723,6 +1751,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("SubgoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("subgoal_id");
+
+                b.Property<int?>("ToCadence")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_cadence");
 
                 b.Property<string>("ToName")
                     .HasMaxLength(200)

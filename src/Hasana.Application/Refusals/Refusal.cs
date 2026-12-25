@@ -156,7 +156,7 @@ public enum Refusal
     /// <summary>The visibility of a project, portfolio or goal is not Public or Private.</summary>
     UnknownVisibility,
 
-    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
+    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly, off or, for a goal, quarterly.</summary>
     UnknownStatusCadence,
 
     /// <summary>The Shift mode is not None, Maintain buffer or Consume buffer.</summary>

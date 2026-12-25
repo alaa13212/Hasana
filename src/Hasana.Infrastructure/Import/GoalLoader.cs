@@ -4,6 +4,7 @@ using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -40,10 +41,12 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
                 TeamId = planned.TeamId,
                 Visibility = facts.Visibility,
                 Period = period,
+                StatusCadence = StatusCadence.Off,
                 CreatedAt = clock.GetUtcNow(),
                 ImportLoadId = load.LoadId,
                 AsanaGid = facts.Gid,
             };
+            goal.StartReminders(goal.CreatedAt);
             goal.Describe(StoredText.Of(facts.Description, markdown, cancellationToken));
             if (isPeriodGiven)
                 report.Add(new ReportedLoss(ImportReportKind.GoalPeriodGiven));

@@ -44,6 +44,12 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The Goal period after, for a <see cref="GoalActivityKind.PeriodChanged" /> entry.</summary>
     public GoalPeriod? ToPeriod { get; set; }
 
+    /// <summary>The Status cadence before, for a <see cref="GoalActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? FromCadence { get; set; }
+
+    /// <summary>The Status cadence after, for a <see cref="GoalActivityKind.StatusCadenceChanged" /> entry.</summary>
+    public StatusCadence? ToCadence { get; set; }
+
     /// <summary>What was connected, disconnected or reweighted, for an entry about a connected item; null for any other.</summary>
     public GoalItemKind? ItemKind { get; set; }
 

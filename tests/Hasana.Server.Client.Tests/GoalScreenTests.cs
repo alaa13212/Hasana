@@ -9,6 +9,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Extensions;
@@ -294,6 +295,38 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#rename-goal-open, #goal-owner-card button, #goal-period-card button, #edit-goal-description"));
         Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find("#goal-owner").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Status cadence", new[] { "Weekly", "Every 2 weeks", "Monthly", "Quarterly", "Off" }, "changed the status cadence from Monthly to Quarterly")]
+    [InlineData("ar", "وتيرة تحديث الحالة", new[] { "أسبوعيًا", "كل أسبوعين", "شهريًا", "كل ربع سنة", "متوقفة" }, "غيّر وتيرة تحديث الحالة من شهريًا إلى كل ربع سنة")]
+    public void Whoever_may_change_the_goal_picks_its_Status_cadence_and_others_read_it(string code, string heading, string[] cadences, string change)
+    {
+        UseLanguage(code);
+        GoalDetail monthly = DefaultServerAnswers.GROWTH_DETAIL with
+        {
+            StatusCadence = StatusCadence.Monthly,
+            LatestActivity =
+            [
+                new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.StatusCadenceChanged) { FromCadence = StatusCadence.Monthly, ToCadence = StatusCadence.Quarterly },
+            ],
+        };
+        AnswerGoal(monthly);
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#goal-cadence-section h2").TextContent);
+        Assert.Equal(cadences, page.FindAll("#goal-cadence option").Select(option => option.TextContent.Trim()));
+        Assert.Equal("2", page.Find("#goal-cadence").GetAttribute("value"));
+        Assert.Contains(change, Flat(page.Find("#goal-activity .activity-text").TextContent), StringComparison.Ordinal);
+        page.Find("#goal-cadence").Change("3");
+
+        GoalCadenceForm sent = Assert.Single(Server.Sent<IGoalService, GoalCadenceForm>(service => service.SetCadenceAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.GROWTH, StatusCadence.Quarterly), (sent.GoalId, sent.Cadence));
+
+        AnswerGoal(monthly with { CanEdit = false });
+        page = Show();
+        Assert.Empty(page.FindAll("#goal-cadence, #goal-cadence-note"));
+        Assert.Equal(cadences[2], page.Find("#goal-cadence-text").TextContent);
     }
 
     [Theory]

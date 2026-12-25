@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted goals.</summary>
-internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IGoalActivityLog activity) : IDeletedKindHandler
+internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IGoalActivityLog activity, TimeProvider clock) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Goal;
 
@@ -33,6 +33,7 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
             activity.Record(new GoalActivity { GoalId = id, Kind = GoalActivityKind.Restored });
             await DropCirclesAsync(id, cancellationToken);
             goal.Restore();
+            goal.StartReminders(clock.GetUtcNow());
             await changes.SaveSoFarAsync(cancellationToken);
         });
 

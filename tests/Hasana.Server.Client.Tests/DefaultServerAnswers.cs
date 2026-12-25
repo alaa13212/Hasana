@@ -464,6 +464,7 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetCadenceAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IGoalService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IGoalService>(service => service.RemoveMemberAsync(default!, default));
