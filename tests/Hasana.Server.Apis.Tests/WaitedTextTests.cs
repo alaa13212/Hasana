@@ -89,12 +89,35 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
     {
         int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
         await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
-        TaskDescriptionForm typedOn = new() { TaskId = _task, Description = "Draw and ink", Over = new WrittenOver { Version = read, After = TurnOf(2) }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 3 } };
+        TaskDescriptionForm typedOn = new() { TaskId = _task, Description = "Draw and ink", Over = new WrittenOver { Version = read, After = [TurnOf(2)] }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 3 } };
 
         Assert.Equal("Draw and ink", (await DescribeAsync(_writer, typedOn)).Description);
 
         await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw in the first tab", Turn = TurnOf(3) });
         typedOn.Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 3 };
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, typedOn));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public async Task An_early_save_whose_answer_was_lost_is_no_conflict_after_the_page_was_opened_twice_more(int lastNumber)
+    {
+        int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
+        SaveTurn neverSent = new() { EditorId = Guid.NewGuid(), Number = 1 };
+        TaskDescriptionForm typedOn = new()
+        {
+            TaskId = _task,
+            Description = "Draw and ink it",
+            Over = new WrittenOver { Version = read, After = [TurnOf(lastNumber), neverSent] },
+            Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 },
+        };
+
+        Assert.Equal("Draw and ink it", (await DescribeAsync(_writer, typedOn)).Description);
+
+        await DescribeAsync(_colleague, new TaskDescriptionForm { TaskId = _task, Description = "Draw in blue" });
+        typedOn.Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 };
         await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, typedOn));
     }
 

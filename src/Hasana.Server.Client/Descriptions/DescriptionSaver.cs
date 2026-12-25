@@ -29,8 +29,9 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     private string? _standing = string.Empty;
     private SavedDescription? _newer;
     private UnsentText? _kept;
-    private string? _unansweredText;
+    private string? _claimedText;
     private Task _saving = Task.CompletedTask;
+    private int _claimedCount;
     private int _sentCount;
     private int _answeredTurn;
     private bool _isSending;
@@ -132,7 +133,8 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         _kept = kept;
         _editorId = kept.Turn.EditorId;
         _sentCount = kept.Turn.Number;
-        _unansweredText = kept.Text;
+        _claimedCount = kept.Turn.Number;
+        _claimedText = kept.Text;
         _over = kept.Over;
         Fail(kept.Reason);
         return true;
@@ -259,9 +261,8 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     /// <summary>Sends <paramref name="text" />; whether it was saved. A save that fails without an answer is made again after a pause.</summary>
     private async Task<bool> SendAsync(string text, bool isLeaving)
     {
-        int turn = NumberOf(text);
+        int turn = ClaimNumber(text);
         _sentCount = turn;
-        _unansweredText = text;
         _isSending = true;
         _pause.Reset();
         try
@@ -276,8 +277,8 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
                 return true;
 
             _answeredTurn = turn;
-            if (turn == _sentCount)
-                _unansweredText = null;
+            if (turn == _claimedCount)
+                _claimedText = null;
 
             _standing = text;
             _isLeaveOwed = !isLeaving;
@@ -316,18 +317,27 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         return true;
     }
 
-    /// <summary>The number of the save that sends <paramref name="text" />: the last one's while that was not answered and said the same.</summary>
-    private int NumberOf(string text) => text == _unansweredText ? _sentCount : _sentCount + 1;
+    /// <summary>The number of the save that says <paramref name="text" />: the last one given while that save was not answered and says the same, else one no save had.</summary>
+    private int ClaimNumber(string text)
+    {
+        if (text != _claimedText)
+        {
+            _claimedCount++;
+            _claimedText = text;
+        }
+
+        return _claimedCount;
+    }
 
     /// <summary>Has what is typed from here on count as another editor's, after the save this device stored.</summary>
     private void GoOnFromResumed()
     {
         if (_over is { } over)
-            _over = new WrittenOver { Version = over.Version, After = new SaveTurn { EditorId = _editorId, Number = _sentCount } };
+            _over = new WrittenOver { Version = over.Version, After = [.. over.After, new SaveTurn { EditorId = _editorId, Number = _claimedCount }] };
 
         _isResumed = false;
         _editorId = Guid.NewGuid();
-        _unansweredText = null;
+        _claimedText = null;
     }
 
     /// <summary>What stands on the server as far as this editor knows.</summary>
@@ -342,7 +352,7 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
             Name = _store.Name(),
             Text = Text,
             Over = _over!,
-            Turn = new SaveTurn { EditorId = _editorId, Number = NumberOf(Text) },
+            Turn = new SaveTurn { EditorId = _editorId, Number = ClaimNumber(Text) },
             Reason = Refused,
         };
         IsKept = await _store.Unsent.KeepAsync(_kept);

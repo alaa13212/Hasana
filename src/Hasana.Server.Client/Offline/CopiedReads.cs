@@ -12,6 +12,9 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     /// <summary>How long Hasana has to answer before a stored copy is shown instead.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long Hasana has to answer anything before the connection counts as lost, once a stored copy is shown instead.</summary>
+    public static readonly TimeSpan LOST_AFTER = TimeSpan.FromSeconds(30);
+
     public async Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         await AskAsync(route, async () =>
         {
@@ -24,10 +27,14 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         if (StoredRead.Find(route, arguments) is not { } read)
             return await AskAsync(route, () => server.InvokeAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
 
-        Task<TResult> answer = AskAndKeepAsync(read, () => server.InvokeAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
+        CopyReading? reading = CopyReading.Current;
+        DateTimeOffset askedAt = clock.GetUtcNow();
+        Task<TResult>? asked = reading?.Find<TResult>(read);
+        Task<TResult> answer = asked ?? AskAndKeepAsync(read, () => server.InvokeAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
+        reading?.Keep(read, answer);
         try
         {
-            return await answer.WaitAsync(PATIENCE, clock, cancellationToken);
+            return await answer.WaitAsync(asked is null ? PATIENCE : TimeSpan.Zero, clock, cancellationToken);
         }
         catch (RefusedException refused) when (refused.Reason == Refusal.NoConnection)
         {
@@ -41,14 +48,31 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
             if (await FindAsync<TResult>(read) is not { } copied || answer.IsCompleted)
                 return await answer;
 
-            Ignore(answer);
-            connection.Lose();
+            reading?.NoteLate(answer);
+            if (asked is null)
+                _ = WatchAsync(answer, askedAt);
+
             return copied.Take();
         }
     }
 
     /// <summary>Lets <paramref name="answer" />, which nobody waits for any more, fail unnoticed.</summary>
     private static void Ignore(Task answer) => answer.ContinueWith(late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+
+    /// <summary>Counts the connection as lost when <paramref name="answer" /> does not come for <see cref="LOST_AFTER" /> and Hasana answered nothing else since <paramref name="askedAt" />.</summary>
+    private async Task WatchAsync(Task answer, DateTimeOffset askedAt)
+    {
+        Ignore(answer);
+        await Task.WhenAny(answer, Task.Delay(LOST_AFTER - PATIENCE, clock));
+        if (!answer.IsCompleted)
+            LoseUnlessAnsweredSince(askedAt);
+    }
+
+    private void LoseUnlessAnsweredSince(DateTimeOffset time)
+    {
+        if (!(connection.AnsweredAt > time))
+            connection.Lose();
+    }
 
     /// <summary>What this device stored for <paramref name="read" />; null when it stored nothing it can read.</summary>
     private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read)
@@ -102,6 +126,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         if (connection.IsOffline && route != StoredReads.STATE)
             throw new RefusedException(Refusal.NoConnection);
 
+        DateTimeOffset askedAt = clock.GetUtcNow();
         try
         {
             TResult result = await ask();
@@ -110,7 +135,11 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
         catch (Exception failure) when (IsUnreachable(failure, cancellationToken))
         {
-            connection.Lose();
+            if (failure is TaskCanceledException)
+                LoseUnlessAnsweredSince(askedAt);
+            else
+                connection.Lose();
+
             throw new RefusedException(Refusal.NoConnection);
         }
         catch (RefusedException)

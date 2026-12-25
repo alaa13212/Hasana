@@ -322,3 +322,31 @@ test("storage that never answers holds up neither a page, nor a file, nor a vers
     assert.equal(await (await worker.read("/js/page.js")).text(), "/js/page.js 1");
     await worker.send("activate");
 });
+
+for (const [name, away] of [["fails", disconnect], ["answers that Hasana is away", () => network = async () => new Response("Away", { status: 502 })], ["never answers", () => network = () => new Promise(() => {})]]) {
+    test(`a slow device opens Hasana with its files when the network ${name}`, async () => {
+        const worker = startWorker("1");
+        await worker.install();
+        away();
+
+        held = after(80);
+        assert.equal(await (await worker.open("/")).text(), "page 1");
+        held = after(40);
+        assert.equal(await (await worker.read("/js/page.js")).text(), "/js/page.js 1");
+    });
+}
+
+test("a file that is neither here nor to be had fails, and one Hasana refuses is answered with that", async () => {
+    const worker = startWorker("1");
+    await worker.install();
+    network = async () => new Response("Away", { status: 502 });
+    assert.equal((await worker.read("/js/gone.js")).status, 502);
+    disconnect();
+
+    await assert.rejects(worker.read("/js/gone.js"));
+});
+
+/** Storage that answers after the time, longer than the worker's own limits. */
+function after(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}

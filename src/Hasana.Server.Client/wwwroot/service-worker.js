@@ -10,10 +10,10 @@ const ANSWER_MS = 500;
 /** How long opening a page waits for the version Hasana has now. */
 const WAIT_MS = 3000;
 
-/** How long the whole opening may take before Hasana's answer is shown as it comes. */
+/** How long the whole opening may take before the first of Hasana's answer and the page kept here is shown. */
 const OPEN_MS = 5000;
 
-/** How long looking up a file on this device may take. */
+/** How long looking up a file on this device may take before Hasana is asked for it too. */
 const READ_MS = 2000;
 
 /** How long a version that takes over may hold up the pages. */
@@ -148,14 +148,13 @@ async function activate() {
         client.postMessage({ newest: VERSION });
 }
 
-/** The page at an address, as Hasana or this device has it; Hasana's answer once choosing takes too long. */
+/** The page at an address, as Hasana or this device has it; once choosing takes too long, whichever comes first. */
 async function openPage(event) {
-    const opening = { answer: fetch(event.request).then(response => ({ response }), () => ({})), current: readCurrent(), isOver: false };
-    const page = await within(OPEN_MS, choosePage(event, opening));
+    const sent = fetch(event.request);
+    const opening = { answer: sent.then(response => ({ response }), () => ({})), current: readCurrent(), isOver: false };
+    const choice = choosePage(event, opening).catch(() => null);
+    const page = await within(OPEN_MS, choice) ?? await firstOf(sent, choice);
     opening.isOver = true;
-    if (!page)
-        return (await opening.answer).response ?? Response.error();
-
     opening.answer.then(({ response }) => response !== page && response?.body?.cancel());
     return page;
 }
@@ -203,7 +202,15 @@ async function readCurrent() {
 
 /** A file of the app, in the version that the page asking for it opened with. */
 async function readAsset(event) {
-    return await within(READ_MS, findAsset(event)) ?? await fetch(event.request);
+    const kept = findAsset(event).catch(() => null);
+    return await within(READ_MS, kept) ?? await firstOf(fetch(event.request), kept);
+}
+
+/** What Hasana sends or this device keeps, whichever is there first; what became of the sending when neither has it. */
+async function firstOf(sent, kept) {
+    const isSent = sent.then(response => AWAY.has(response.status) ? Promise.reject(response) : response);
+    const isKept = kept.then(response => response ?? Promise.reject(response));
+    return await Promise.any([isSent, isKept]).catch(() => sent);
 }
 
 async function findAsset(event) {

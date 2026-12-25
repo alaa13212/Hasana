@@ -265,6 +265,32 @@ public sealed class UnsentTextTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task What_is_typed_on_after_another_tab_sent_the_stored_text_is_saved_too()
+    {
+        await Unsent.OpenAsync(ME);
+        IRenderedComponent<TaskDescription> task = Type("Ink");
+        task.Find(TEXT).Input("Ink and");
+        (int Number, string Text) taken = (0, string.Empty);
+        Server.Answer<ITaskService, TaskDescriptionForm, SavedDescription>(service => service.DescribeTaskAsync(default!, default), form =>
+        {
+            if (form.Turn.Number > taken.Number)
+                taken = (form.Turn.Number, form.Description);
+
+            return new SavedDescription(taken.Text, taken.Text, TASK.DescriptionVersion + taken.Number);
+        });
+        IUnsentTexts other = OpenAgain();
+        await other.OpenAsync(ME);
+        await other.SendAsync();
+        Assert.Equal("Ink and", taken.Text);
+
+        task.Find(TEXT).Input("Ink and colour");
+        await task.InvokeAsync(Unsent.SendAsync);
+
+        Assert.Equal("Ink and colour", taken.Text);
+        Assert.Empty(_storage.Values);
+    }
+
+    [Fact]
     public async Task What_is_typed_after_a_stored_text_was_opened_goes_on_from_its_save_as_another_editor()
     {
         await StoreAsync("Ink");
@@ -276,7 +302,23 @@ public sealed class UnsentTextTests : LocalisedContextBase
 
         SaveTurn stored = Saves[0].Turn;
         Assert.NotEqual(stored.EditorId, Saves[^1].Turn.EditorId);
-        Assert.Equal((stored.EditorId, stored.Number, TASK.DescriptionVersion), (Saves[^1].Over!.After!.EditorId, Saves[^1].Over!.After!.Number, Saves[^1].Over!.Version));
+        SaveTurn after = Assert.Single(Saves[^1].Over!.After);
+        Assert.Equal((stored.EditorId, stored.Number, TASK.DescriptionVersion), (after.EditorId, after.Number, Saves[^1].Over!.Version));
+    }
+
+    [Fact]
+    public async Task A_text_opened_and_changed_again_and_again_names_every_editor_it_went_on_from()
+    {
+        await StoreAsync("Ink");
+        Guid first = Assert.Single(Unsent.Items).Turn.EditorId;
+        await ReopenAsync("Ink and");
+        Guid second = Assert.Single(Unsent.Items).Turn.EditorId;
+
+        await ReopenAsync("Ink and colour");
+
+        UnsentText kept = Assert.Single(Unsent.Items);
+        Assert.Equal([first, second], kept.Over.After.Select(turn => turn.EditorId));
+        Assert.DoesNotContain(kept.Turn.EditorId, kept.Over.After.Select(turn => turn.EditorId));
     }
 
     [Fact]
@@ -409,6 +451,15 @@ public sealed class UnsentTextTests : LocalisedContextBase
         await Type(text).InvokeAsync(DisposeComponentsAsync);
         Assert.Equal(text, Assert.Single(Unsent.Items).Text);
         Server.ClearCalls();
+    }
+
+    /// <summary>Opens the page on the stored text, types <paramref name="text" /> without a connection and closes it.</summary>
+    private async Task ReopenAsync(string text)
+    {
+        IRenderedComponent<TaskDescription> task = Show();
+        task.Find(TEXT).Input(text);
+        task.WaitForAssertion(() => Assert.Equal(text, Assert.Single(Unsent.Items).Text));
+        await task.InvokeAsync(DisposeComponentsAsync);
     }
 
     private IRenderedComponent<TaskDescription> Type(string text)

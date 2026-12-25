@@ -4,6 +4,7 @@ using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -12,7 +13,7 @@ WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>())
+builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>(), () => services.GetRequiredService<IDeviceStore>().ClearAsync())
 {
     InnerHandler = new PageLanguageHandler { InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() } },
 })

@@ -682,7 +682,7 @@
     /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
     private async Task<bool> FetchAsync()
     {
-        CopyReading reading = CopyReading.Start();
+        CopyReading reading = StartReading();
         try
         {
             TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
@@ -691,14 +691,14 @@
             _parent = parent;
             _task = task;
             _copiedAt = reading.CopiedAt;
-            if (_copiedAt is not null)
-                AwaitConnection();
+            AwaitNewer(reading);
         }
         catch (RefusedException refused) when (refused.Reason == Hasana.Application.Refusals.Refusal.NoConnection)
         {
             if (_task?.Id != TaskId)
                 _task = null;
 
+            reading.End();
             AwaitConnection();
             return false;
         }

@@ -18,7 +18,7 @@ public sealed record UnsentText
     /// <summary>What stood when it was written.</summary>
     public required WrittenOver Over { get; init; }
 
-    /// <summary>The last save its editor made.</summary>
+    /// <summary>The save of its editor that says it.</summary>
     public required SaveTurn Turn { get; init; }
 
     /// <summary>Why Hasana did not take it; null while it only waits for a connection.</summary>

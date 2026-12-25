@@ -36,13 +36,17 @@ internal sealed class SelfSavedTexts(HasanaDbContext db, TimeProvider clock) : I
         return new StandingText(note.Title, note.TitleVersion) { DidChange = note.TitleVersion != before };
     }
 
-    /// <summary>Whether <paramref name="item" /> still says what it said when the text was written, or what the save its writer went on from made it say.</summary>
+    /// <summary>Whether <paramref name="item" /> still says what it said when the text was written, or what a save its writer went on from made it say.</summary>
     private async Task<bool> IsStandingAsync(IDescribed item, WrittenOver over, CancellationToken cancellationToken)
     {
         if (over.Version == item.DescriptionVersion)
             return true;
 
-        return over.After is { } after && await FindTakenAsync(after, cancellationToken) is { } taken && taken.Number == after.Number && taken.Version == item.DescriptionVersion;
+        List<Guid> editorIds = over.After.Select(after => after.EditorId).ToList();
+        List<TakenSave> standing = await db.TakenSaves.AsNoTracking()
+            .Where(taken => editorIds.Contains(taken.EditorId) && taken.Version == item.DescriptionVersion)
+            .ToListAsync(cancellationToken);
+        return standing.Any(taken => over.After.Any(after => after.EditorId == taken.EditorId && taken.Number <= after.Number));
     }
 
     private async Task<TakenSave?> FindTakenAsync(SaveTurn turn, CancellationToken cancellationToken) =>
