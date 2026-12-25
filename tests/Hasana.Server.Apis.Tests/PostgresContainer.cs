@@ -32,6 +32,10 @@ public sealed class PostgresContainer : IAsyncLifetime
     private const int ISOLATED_POOL_SIZE = 32;
 
     private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
+
+    /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
+    private const int LONGEST_WATCHED_STATEMENT = 32768;
+
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
 
@@ -55,6 +59,8 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "synchronous_commit=off",
             "-c", "full_page_writes=off",
             "-c", "autovacuum=off",
+            "-c", "jit=off",
+            "-c", $"track_activity_query_size={LONGEST_WATCHED_STATEMENT}",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
             "-c", "shared_buffers=256MB")
@@ -85,6 +91,9 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The workspace admin created once during shared workspace setup.</summary>
     public long AdminId { get; private set; }
 
+    /// <summary>What the PostgreSQL container has been running for long; null until it has started.</summary>
+    internal SlowStatementWatch? SlowStatements { get; private set; }
+
     public PostgresContainer()
     {
         _emailServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, HasanaServer.Email(_sharedOutbox))));
@@ -94,6 +103,8 @@ public sealed class PostgresContainer : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
+        SlowStatements = new SlowStatementWatch(_container.GetConnectionString());
+        SlowStatements.Start();
 
         string templateConnection = ConnectionFor(TEMPLATE_DATABASE, ISOLATED_POOL_SIZE);
         await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {TEMPLATE_DATABASE}");
@@ -119,6 +130,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         foreach (HasanaServer server in _ownedServers)
             await server.DisposeAsync();
 
+        SlowStatements?.Dispose();
         _scanner.Dispose();
         _templateLock.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
