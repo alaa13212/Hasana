@@ -88,14 +88,16 @@ internal sealed class TaskHands(
             .ToList();
     }
 
-    public async Task<bool> MayAcceptingPushLaterAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken)
+    public async Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken)
     {
         List<TaskItem> waiting = given.Where(task => task.IsInIntake).ToList();
         if (waiting.Count == 0)
-            return false;
+            return [];
 
         IReadOnlySet<long> copies = await db.FindRepeatCopiesAsync(waiting.Select(task => task.Id).ToList(), cancellationToken);
-        return waiting.Any(task => SpanMove.Of(new DueDateMove(task, DueDateMoveKind.Accepting) { Due = new DateUpdate(DueWhenAccepted(task, copies.Contains(task.Id))) }).IsLater);
+        return waiting.Where(task => SpanMove.Of(new DueDateMove(task, DueDateMoveKind.Accepting) { Due = new DateUpdate(DueWhenAccepted(task, copies.Contains(task.Id))) }).IsLater)
+            .Select(task => task.Id)
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<RecentAssignee>> ListRecentAssigneesAsync(long teamId, bool isTeamOnly, CancellationToken cancellationToken)
@@ -625,11 +627,11 @@ internal sealed class TaskHands(
         return true;
     }
 
-    /// <summary>Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open change ends, and has the Actor's standing read again after the wait.</summary>
+    /// <summary>Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open change ends, and has what may have changed during the wait, such as the Actor's standing or a team's policies, read again.</summary>
     private Task HoldPersonAsync(long personId, CancellationToken cancellationToken) => reads.OnceAsync(personId, async () =>
     {
         await db.HoldPersonSharedAsync(personId, cancellationToken);
-        reads.Forget<WorkspaceStanding>();
+        reads.ForgetAllBut<PersonHold>();
         return new PersonHold(personId);
     });
 

@@ -9,6 +9,6 @@ internal interface ISharedReads
     /// <summary>What <paramref name="read" /> answers; within <see cref="ShareAsync" />, what it answered the first time for the same type and <paramref name="key" />.</summary>
     Task<T> OnceAsync<T>(object key, Func<Task<T>> read);
 
-    /// <summary>Has every fact of type <typeparamref name="T" /> read again.</summary>
-    void Forget<T>();
+    /// <summary>Has every fact read again but those of type <typeparamref name="T" />.</summary>
+    void ForgetAllBut<T>();
 }
