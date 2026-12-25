@@ -10,4 +10,8 @@ public sealed record FilterChoices(
     IReadOnlyList<FilterChoice> Projects,
     IReadOnlyList<FilterChoice> Sections,
     IReadOnlyList<TagSummary> Tags,
-    IReadOnlyList<FilterCustomField> Fields);
+    IReadOnlyList<FilterCustomField> Fields)
+{
+    /// <summary>The Forms the reader may find, those of the projects they may read that take no answers now among them.</summary>
+    public IReadOnlyList<FilterChoice> Forms { get; init; } = [];
+}

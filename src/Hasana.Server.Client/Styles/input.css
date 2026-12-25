@@ -6190,6 +6190,18 @@
         box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.5);
     }
 
+    /* In a filter panel or a dialog an open list of values takes room of its own. */
+    :is(.filter-popover, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
+        position: relative;
+        inset: auto;
+        translate: none;
+        margin-block-start: 0.25rem;
+    }
+
+    :is(.filter-popover, .modal-box) .filter-condition:has(.checklist-menu) > div {
+        align-items: flex-start;
+    }
+
     .sort-popover {
         inline-size: min(22rem, calc(100vw - 1.5rem));
         gap: 0.6rem;

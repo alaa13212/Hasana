@@ -34,6 +34,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
                 FilterValueType.Task => db.Tasks.Where(_ => false).Select(task => task.Id),
                 FilterValueType.Project => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id)
                     .Concat(db.ProjectTemplates.Where(template => template.Id == templateId).Select(_ => ProjectTemplate.NEW_PROJECT_ID)),
+                FilterValueType.Form => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id)
+                    .Concat(db.ProjectTemplateParts.Where(part => part.ProjectTemplateId == templateId && part.Kind == ProjectTemplatePartKind.Form).Select(part => ProjectTemplatePart.FIRST_FORM_ID + part.Id)),
                 _ => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id),
             },
             db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == templateId).Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))

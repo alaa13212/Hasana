@@ -5034,6 +5034,9 @@
   <data name="SearchOperatorRelated" xml:space="preserve">
     <value>مرتبطة</value>
   </data>
+  <data name="SearchOperatorForm" xml:space="preserve">
+    <value>النموذج</value>
+  </data>
   <data name="FilterTaskPickerLabel" xml:space="preserve">
     <value>ابحث عن مهمة</value>
   </data>
@@ -6056,6 +6059,9 @@
   </data>
   <data name="FilterFieldMilestone" xml:space="preserve">
     <value>علم</value>
+  </data>
+  <data name="FilterFieldForm" xml:space="preserve">
+    <value>النموذج</value>
   </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>المعالم لمشاريع التسليم فقط.</value>
@@ -9504,6 +9510,9 @@
   <data name="RuleGroupFields" xml:space="preserve">
     <value>الحقول والوسوم</value>
   </data>
+  <data name="RuleGroupForms" xml:space="preserve">
+    <value>النماذج</value>
+  </data>
   <data name="RuleGroupDates" xml:space="preserve">
     <value>التواريخ</value>
   </data>
@@ -9530,6 +9539,9 @@
   </data>
   <data name="RuleTag" xml:space="preserve">
     <value>الوسم</value>
+  </data>
+  <data name="RuleForm" xml:space="preserve">
+    <value>النموذج</value>
   </data>
   <data name="RuleField" xml:space="preserve">
     <value>الحقل</value>
@@ -9564,17 +9576,26 @@
   <data name="RuleChooseTag" xml:space="preserve">
     <value>اختر وسمًا</value>
   </data>
+  <data name="RuleChooseForm" xml:space="preserve">
+    <value>اختر نموذجًا</value>
+  </data>
   <data name="RuleChooseField" xml:space="preserve">
     <value>اختر حقلًا</value>
   </data>
   <data name="FindTag" xml:space="preserve">
     <value>ابحث عن وسم</value>
   </data>
+  <data name="FindForm" xml:space="preserve">
+    <value>ابحث عن نموذج</value>
+  </data>
   <data name="FindField" xml:space="preserve">
     <value>ابحث عن حقل</value>
   </data>
   <data name="RuleNoTags" xml:space="preserve">
     <value>لا وسوم في هذا المشروع بعد.</value>
+  </data>
+  <data name="RuleNoForms" xml:space="preserve">
+    <value>لا نماذج في هذا المشروع بعد.</value>
   </data>
   <data name="RuleNoFields" xml:space="preserve">
     <value>لا حقول مخصصة في قائمة هذا المشروع.</value>
@@ -9644,6 +9665,9 @@
   </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>المشروع {0}</value>
+  </data>
+  <data name="RuleMissingForm" xml:space="preserve">
+    <value>النموذج {0}</value>
   </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>المهمة {0}</value>
@@ -9789,6 +9813,12 @@
   <data name="RuleTriggerKindTagRemovedChosen" xml:space="preserve">
     <value>يُزال وسم تختاره من مهمة</value>
   </data>
+  <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
+    <value>تُنشأ مهمة بأي نموذج أو يُعبَّأ عليها</value>
+  </data>
+  <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
+    <value>تُنشأ مهمة بنموذج تختاره أو يُعبَّأ عليها</value>
+  </data>
   <data name="RuleTriggerKindDateChangedAny" xml:space="preserve">
     <value>يتغير تاريخ تختاره</value>
   </data>
@@ -9803,6 +9833,9 @@
   </data>
   <data name="RuleTriggerTagAdded" xml:space="preserve">
     <value>يُضاف إلى مهمة {0}</value>
+  </data>
+  <data name="RuleTriggerFormFilledIn" xml:space="preserve">
+    <value>تُنشأ مهمة بواسطة {0} أو يُعبَّأ على مهمة</value>
   </data>
   <data name="RuleTriggerTagRemoved" xml:space="preserve">
     <value>يُزال من مهمة {0}</value>
@@ -9854,6 +9887,9 @@
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>الوسم «{0}»</value>
+  </data>
+  <data name="RuleTheForm" xml:space="preserve">
+    <value>النموذج «{0}»</value>
   </data>
   <data name="RuleTheField" xml:space="preserve">
     <value>الحقل «{0}»</value>
@@ -10736,6 +10772,9 @@
   </data>
   <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
     <value>أُزيل وسم</value>
+  </data>
+  <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
+    <value>عُبّئ نموذج</value>
   </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>تغيّر تاريخ</value>

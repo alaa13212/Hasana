@@ -51,7 +51,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         long[] assignedIds = uses.Where(use => use.IsAssigned).Select(use => use.Part.Id).Distinct().ToArray();
         (long[] projectIds, long[] sectionIds, long[] personIds, long[] teamIds) = (IdsOf(uses, RuleThing.Project), IdsOf(uses, RuleThing.Section), IdsOf(uses, RuleThing.Person), IdsOf(uses, RuleThing.Team));
         (long[] fieldIds, long[] optionIds, long[] tagIds, long[] taskIds) = (IdsOf(uses, RuleThing.Field), IdsOf(uses, RuleThing.Option), IdsOf(uses, RuleThing.Tag), IdsOf(uses, RuleThing.Task));
-        long[] roleIds = IdsOf(uses, RuleThing.Role);
+        (long[] roleIds, long[] formIds) = (IdsOf(uses, RuleThing.Role), IdsOf(uses, RuleThing.Form));
         return new FoundThings
         {
             ProjectIds = (await ListAsync(projectIds, db.Projects.Where(project => projectIds.Contains(project.Id)).Select(project => project.Id))).ToHashSet(),
@@ -66,6 +66,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             Tags = (await ListAsync(tagIds, db.ProjectTags.AsNoTracking().Where(listing => tagIds.Contains(listing.TagId) && ownIds.Contains(listing.ProjectId))))
                 .Select(listing => (listing.ProjectId, listing.TagId)).ToHashSet(),
             Tasks = (await ListAsync(taskIds, db.Tasks.Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, task.ProjectId }))).ToDictionary(task => task.Id, task => task.ProjectId),
+            FormIds = (await ListAsync(formIds, db.Forms.Where(form => formIds.Contains(form.Id)).Select(form => form.Id))).ToHashSet(),
             RoleFillings = (await ListAsync(roleIds, db.RuleGoneNames.AsNoTracking().Where(name => name.Thing == RuleThing.Role && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))))
                 .ToDictionary(name => (name.ProjectId, name.ThingId), name => name.RoleFilling),
         };
@@ -86,6 +87,8 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
         await AddAsync(RuleThing.Tag, db.Tags.Select(tag => new GoneThing { Id = tag.Id, Name = tag.Name }));
         await AddAsync(RuleThing.Project, projects.Select(project => new GoneThing { Id = project.Id, Name = project.Name }));
         await AddAsync(RuleThing.Task, db.Tasks.IgnoreQueryFilters().Where(reader.Tasks).Select(task => new GoneThing { Id = task.Id, Name = task.Name }));
+        await AddAsync(RuleThing.Form, db.Forms.IgnoreQueryFilters().Where(form => projects.Any(project => project.Id == form.ProjectId)).Select(form => new GoneThing { Id = form.Id, Name = form.Name }));
+        await AddKeptAsync(RuleThing.Form);
         await AddKeptAsync(RuleThing.Project);
         await AddKeptAsync(RuleThing.Task);
         long[] roleIds = IdsOf(gone, RuleThing.Role);

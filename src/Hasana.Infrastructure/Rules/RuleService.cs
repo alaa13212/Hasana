@@ -8,6 +8,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
@@ -260,6 +261,7 @@ internal sealed class RuleService(
         long[] teamIds = triggers.Select(trigger => trigger.TeamId).OfType<long>().ToArray();
         long[] fieldIds = triggers.Select(trigger => trigger.FieldId).OfType<long>().ToArray();
         long[] tagIds = triggers.Select(trigger => trigger.TagId).OfType<long>().ToArray();
+        long[] formIds = triggers.Select(trigger => trigger.FormId).OfType<long>().ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
 
@@ -275,7 +277,9 @@ internal sealed class RuleService(
             .Where(tag => tag.Listings.Any(listing => (shouldOffer || isNew && tagIds.Contains(tag.Id)) && listing.ProjectId == projectId || !isNew && tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
+        List<FilterChoice> forms = await db.Forms.Where(form => form.ProjectId == projectId && (shouldOffer || formIds.Contains(form.Id))).OrderBy(form => form.Name).ThenBy(form => form.Id)
+            .Select(FilterChoice.FromItem<Form>()).ToListAsync(cancellationToken);
+        RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags) { Forms = forms };
         if (shouldOffer)
             choices = choices with { Projects = await parts.ReadProjectsAsync(owningTeamId, cancellationToken) };
 
@@ -283,7 +287,7 @@ internal sealed class RuleService(
         return choices.With(await parts.ReadNamesAsync(wanted.Effects, cancellationToken)) with { Assignees = await parts.ReadAssigneesAsync(owningTeamId, shouldOffer ? null : assignedIds, cancellationToken) };
     }
 
-    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section it names is one of the project, a Custom field is on its list and a person is active.</summary>
+    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section or Form it names is one of the project, a Custom field is on its list and a person is active.</summary>
     private async Task RequireKnownAsync(long projectId, RuleTrigger trigger, CancellationToken cancellationToken)
     {
         if ((await ReadChoicesAsync(new ChoicesWanted(projectId, [trigger]) { IsNew = true }, cancellationToken)).FaultOf(trigger) is { } fault)

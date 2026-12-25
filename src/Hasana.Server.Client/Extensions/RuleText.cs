@@ -77,7 +77,7 @@ public static class RuleText
         _ => new RulePhrase(KeyOf(trigger.Kind.Value, trigger.Kind.Value.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice)),
     };
 
-    /// <summary>The sentence of a trigger that names a person, team, field, Tag or date; null for another.</summary>
+    /// <summary>The sentence of a trigger that names a person, team, field, Tag, Form or date; null for another.</summary>
     private static RulePhrase? Named(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
         (trigger.Kind, trigger.Choice) switch
         {
@@ -89,6 +89,7 @@ public static class RuleText
             (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerLandedInIntake", TeamName(trigger.TeamId, choices)),
             (RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagAdded", TagName(trigger.TagId, choices)),
             (RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagRemoved", TagName(trigger.TagId, choices)),
+            (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerFormFilledIn", FormName(trigger.FormId, choices)),
             (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerFieldChosen", FieldName(trigger.FieldId, choices),
                 OptionName((trigger.FieldId, trigger.OptionId), choices)),
             (RuleTriggerKind.FieldChanged, _) => new RulePhrase("RuleTriggerField" + trigger.Choice, FieldName(trigger.FieldId, choices)),
@@ -141,6 +142,9 @@ public static class RuleText
         choices.FaultWith(RuleThing.Tag, tagId) is null && choices.Tags.NameOf(tagId) is null
             ? new RulePhrase("RuleTagOffList")
             : NameOf(new NamedPart("RuleTheTag", RuleThing.Tag, tagId, choices.Tags.NameOf(tagId)), choices);
+
+    /// <summary>The words for the Form with <paramref name="formId" />, or that it was removed or is private.</summary>
+    internal static RulePhrase FormName(long? formId, RuleChoices choices) => NameOf(new NamedPart("RuleTheForm", RuleThing.Form, formId, choices.Forms.NameOf(formId)), choices);
 
     /// <summary>The words for the Custom field with <paramref name="fieldId" />, or that it was removed or is private.</summary>
     internal static RulePhrase FieldName(long? fieldId, RuleChoices choices) => NameOf(new NamedPart("RuleTheField", RuleThing.Field, fieldId, choices.Fields.NameOf(fieldId)), choices);

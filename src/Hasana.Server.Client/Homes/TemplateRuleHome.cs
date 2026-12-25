@@ -20,6 +20,7 @@ internal sealed class TemplateRuleHome(long templateId, IProjectTemplatePartServ
         Projects = [],
         Sections = offered.Sections.Select(FilterChoice.From).ToList(),
         Tags = offered.Tags,
+        Forms = offered.Forms,
         Fields = offered.Fields.Select(field => new FilterCustomField(field.Name, field.Kind, field.Options.Select(option => option.Name).ToList())).ToList(),
     };
 

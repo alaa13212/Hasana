@@ -57,6 +57,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>The id of the Tag a task must get or lose; null for any.</summary>
     public long? TriggerTagId { get; private set; }
 
+    /// <summary>The id of the Form that must make a task or be filled in on it; null for any.</summary>
+    public long? TriggerFormId { get; private set; }
+
     /// <summary>The date that must change or that <see cref="TriggerDayOffset" /> is counted from; null for none.</summary>
     public RuleDate? TriggerDate { get; private set; }
 
@@ -114,6 +117,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         FieldId = TriggerFieldId,
         OptionId = TriggerOptionId,
         TagId = TriggerTagId,
+        FormId = TriggerFormId,
         Date = TriggerDate,
         Day = TriggerDayOffset is { } offset && TriggerDayUnit is { } unit ? new RuleDay(offset, unit) : null,
     };
@@ -122,7 +126,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     public void StartOn(RuleTrigger trigger, DateTimeOffset at)
     {
         (TriggerKind, TriggerChoice, TriggerSectionId, TriggerStatus) = (trigger.Kind, trigger.Choice, trigger.SectionId, trigger.Status);
-        (TriggerPersonId, TriggerTeamId, TriggerRoleId, TriggerTagId) = (trigger.PersonId, trigger.TeamId, trigger.RoleId, trigger.TagId);
+        (TriggerPersonId, TriggerTeamId, TriggerRoleId, TriggerTagId, TriggerFormId) = (trigger.PersonId, trigger.TeamId, trigger.RoleId, trigger.TagId, trigger.FormId);
         (TriggerFieldId, TriggerOptionId) = (trigger.FieldId, trigger.OptionId);
         (TriggerDate, TriggerDayOffset, TriggerDayUnit) = (trigger.Date, trigger.Day?.Offset, trigger.Day?.Unit);
         WaitsSince = at;

@@ -5034,6 +5034,9 @@
   <data name="SearchOperatorRelated" xml:space="preserve">
     <value>related</value>
   </data>
+  <data name="SearchOperatorForm" xml:space="preserve">
+    <value>form</value>
+  </data>
   <data name="FilterTaskPickerLabel" xml:space="preserve">
     <value>Find a task</value>
   </data>
@@ -6056,6 +6059,9 @@
   </data>
   <data name="FilterFieldMilestone" xml:space="preserve">
     <value>Milestone</value>
+  </data>
+  <data name="FilterFieldForm" xml:space="preserve">
+    <value>Form</value>
   </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>Only Delivery projects have milestones.</value>
@@ -9504,6 +9510,9 @@
   <data name="RuleGroupFields" xml:space="preserve">
     <value>Fields and tags</value>
   </data>
+  <data name="RuleGroupForms" xml:space="preserve">
+    <value>Forms</value>
+  </data>
   <data name="RuleGroupDates" xml:space="preserve">
     <value>Dates</value>
   </data>
@@ -9530,6 +9539,9 @@
   </data>
   <data name="RuleTag" xml:space="preserve">
     <value>Tag</value>
+  </data>
+  <data name="RuleForm" xml:space="preserve">
+    <value>Form</value>
   </data>
   <data name="RuleField" xml:space="preserve">
     <value>Field</value>
@@ -9564,17 +9576,26 @@
   <data name="RuleChooseTag" xml:space="preserve">
     <value>Choose a tag</value>
   </data>
+  <data name="RuleChooseForm" xml:space="preserve">
+    <value>Choose a form</value>
+  </data>
   <data name="RuleChooseField" xml:space="preserve">
     <value>Choose a field</value>
   </data>
   <data name="FindTag" xml:space="preserve">
     <value>Find a tag</value>
   </data>
+  <data name="FindForm" xml:space="preserve">
+    <value>Find a form</value>
+  </data>
   <data name="FindField" xml:space="preserve">
     <value>Find a field</value>
   </data>
   <data name="RuleNoTags" xml:space="preserve">
     <value>This project lists no tags yet.</value>
+  </data>
+  <data name="RuleNoForms" xml:space="preserve">
+    <value>This project has no forms yet.</value>
   </data>
   <data name="RuleNoFields" xml:space="preserve">
     <value>This project lists no custom fields.</value>
@@ -9644,6 +9665,9 @@
   </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>The project {0}</value>
+  </data>
+  <data name="RuleMissingForm" xml:space="preserve">
+    <value>The form {0}</value>
   </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>The task {0}</value>
@@ -9789,6 +9813,12 @@
   <data name="RuleTriggerKindTagRemovedChosen" xml:space="preserve">
     <value>A tag you choose is removed from a task</value>
   </data>
+  <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
+    <value>A task is made by any form, or one is filled in on it</value>
+  </data>
+  <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
+    <value>A task is made by a form you choose, or it is filled in on it</value>
+  </data>
   <data name="RuleTriggerKindDateChangedAny" xml:space="preserve">
     <value>A date you choose changes</value>
   </data>
@@ -9803,6 +9833,9 @@
   </data>
   <data name="RuleTriggerTagAdded" xml:space="preserve">
     <value>A task gets {0}</value>
+  </data>
+  <data name="RuleTriggerFormFilledIn" xml:space="preserve">
+    <value>A task is made by {0}, or it is filled in on one</value>
   </data>
   <data name="RuleTriggerTagRemoved" xml:space="preserve">
     <value>A task loses {0}</value>
@@ -9854,6 +9887,9 @@
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>the tag “{0}”</value>
+  </data>
+  <data name="RuleTheForm" xml:space="preserve">
+    <value>the form “{0}”</value>
   </data>
   <data name="RuleTheField" xml:space="preserve">
     <value>the field “{0}”</value>
@@ -10736,6 +10772,9 @@
   </data>
   <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
     <value>Tag removed</value>
+  </data>
+  <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
+    <value>Form filled in</value>
   </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>Date changed</value>

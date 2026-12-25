@@ -23,7 +23,10 @@ public sealed class FilterScreenTests : LocalisedContextBase
         [new FilterChoice(5, "Spring release")],
         [],
         [new TagSummary(9, "Urgent", TagColour.Red)],
-        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])]);
+        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])])
+    {
+        Forms = [new FilterChoice(17, "Banner request")],
+    };
 
     public FilterScreenTests()
     {
@@ -98,6 +101,28 @@ public sealed class FilterScreenTests : LocalisedContextBase
         page.Find("#filter-clear").Click();
 
         Assert.Null(Query(navigation));
+    }
+
+    [Theory]
+    [InlineData("en", "Form", "is", "is not", "is empty", "is not empty")]
+    [InlineData("ar", "النموذج", "هو", "ليس", "فارغ", "غير فارغ")]
+    public void The_builder_offers_the_form_a_task_came_through(string code, string field, params string[] operators)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-add-filter").Click();
+        page.Find("#filter-0-field").Change(FieldIndex(page, field));
+        Assert.Equal(operators, page.FindAll("#filter-0-operator option").Select(option => option.TextContent.Trim()));
+        page.Find("#filter-0-values-button").Click();
+        Assert.Equal("Banner request", page.Find("#filter-0-values-menu").TextContent.Trim());
+        page.Find("#filter-0-values-17").Change(true);
+
+        FilterCondition form = Assert.Single(FilterAddress.Read(Query(Services.GetRequiredService<NavigationManager>()))!.Conditions);
+        Assert.Equal((FilterField.Form, FilterOperator.Is), (form.Field, form.Operator));
+        Assert.Equal(["17"], form.Values);
+        AssertFitsAPhone(page);
     }
 
     [Fact]

@@ -4,7 +4,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Filtering;
 
-/// <summary>The conditions on people, teams, projects, sections, tags and Custom fields.</summary>
+/// <summary>The conditions on people, teams, projects, sections, tags, Forms and Custom fields.</summary>
 internal interface IFieldFilters
 {
     /// <summary>The tasks with one of the named ids in the field of <paramref name="condition" />, or with any there when it asks for a value.</summary>

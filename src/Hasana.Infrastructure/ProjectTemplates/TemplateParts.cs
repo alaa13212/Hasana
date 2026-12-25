@@ -39,16 +39,20 @@ internal sealed class TemplateParts(
     ICurrentSession session,
     TimeProvider clock) : ITemplateParts
 {
-    public async Task KeepAsync(SetupCarry carry, CancellationToken cancellationToken)
+    public async Task<SetupIds> KeepAsync(SetupCarry carry, CancellationToken cancellationToken)
     {
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
         List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
+        Dictionary<long, ProjectTemplatePart> kept = [];
         foreach (Form form in forms)
         {
             FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(form, form.Introduction.WithoutAttachments(cancellationToken), default, FormTaskPlaces.NONE, [], false, false)));
             content.Follow(ids);
-            template.Parts.Add(PartOf(new KeptPart(ProjectTemplatePartKind.Form, form.Name, form.IsOffered), content));
+            template.Parts.Add(kept[form.Id] = PartOf(new KeptPart(ProjectTemplatePartKind.Form, form.Name, form.IsOffered), content));
         }
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        ids = ids with { Forms = kept.ToDictionary(pair => pair.Key, pair => pair.Value.FormId) };
 
         List<Rule> rules = await db.Rules.AsNoTracking().Standing().Include(rule => rule.Actions).Where(rule => rule.ProjectId == project.Id)
             .OrderBy(rule => rule.Position).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
@@ -64,6 +68,7 @@ internal sealed class TemplateParts(
         PositionedList.Number(template.Parts.Where(part => part.Kind == ProjectTemplatePartKind.Form));
         PositionedList.Number(template.Parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule));
         await copies.CopyAsync(await db.ReadWithPartsAsync(db.TaskTemplates.Where(held => held.ProjectId == project.Id), cancellationToken), template, cancellationToken);
+        return ids;
     }
 
     public async Task<MadeParts> MakeAsync(SetupCarry carry, CancellationToken cancellationToken)
@@ -72,6 +77,7 @@ internal sealed class TemplateParts(
         List<ProjectTemplatePart> parts = await db.ProjectTemplateParts.AsNoTracking().Where(part => part.ProjectTemplateId == template.Id).OrderBy(part => part.Position).ThenBy(part => part.Id)
             .ToListAsync(cancellationToken);
         List<string> formsWithoutTeam = [];
+        Dictionary<long, Form> made = [];
         foreach (ProjectTemplatePart part in parts.Where(part => part.Kind == ProjectTemplatePartKind.Form))
         {
             FormContentForm content = part.Read<FormContentForm>();
@@ -83,12 +89,15 @@ internal sealed class TemplateParts(
             form.SendTo(content.Target, project.TeamId);
             form.Offer(part.IsOn);
             db.Forms.Add(form);
+            made[part.FormId] = form;
             if (isForRole && form.IsAssigningNobody)
                 formsWithoutTeam.Add(form.Name);
         }
 
+        await changes.SaveSoFarAsync(cancellationToken);
+        carry = carry with { Ids = ids with { Forms = made.ToDictionary(pair => pair.Key, pair => pair.Value.Id) } };
         IReadOnlyList<string> rulesToFix = await MakeRulesAsync(parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule).ToList(), carry, cancellationToken);
-        return new MadeParts(formsWithoutTeam, rulesToFix, await MakeTaskTemplatesAsync(carry, cancellationToken));
+        return new MadeParts(carry.Ids, formsWithoutTeam, rulesToFix, await MakeTaskTemplatesAsync(carry, cancellationToken));
     }
 
     public async Task FollowFieldsAsync(long templateId, IReadOnlyList<CustomFieldSummary> fields, CancellationToken cancellationToken)
@@ -118,7 +127,7 @@ internal sealed class TemplateParts(
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
         DateTimeOffset now = clock.GetUtcNow();
         List<RuleForm> contents = parts.Select(templateRules.ContentOf).ToList();
-        SetupIds named = await WithProjectsAsync(carry, contents, cancellationToken);
+        SetupIds named = await WithFormsAsync(await WithProjectsAsync(carry, contents, cancellationToken), contents, cancellationToken);
         List<Rule> made = [];
         foreach ((ProjectTemplatePart part, RuleForm content) in parts.Zip(contents))
         {
@@ -166,6 +175,18 @@ internal sealed class TemplateParts(
             ReadableProjectIds = readable.Select(project => project.Id).ToHashSet(),
             RuleProjectIds = readable.Where(project => project.TeamId == made.TeamId).Select(project => project.Id).ToHashSet(),
         };
+    }
+
+    /// <summary><paramref name="ids" /> with which Forms of other projects that <paramref name="rules" /> name the caller may see named.</summary>
+    private async Task<SetupIds> WithFormsAsync(SetupIds ids, IReadOnlyCollection<RuleForm> rules, CancellationToken cancellationToken)
+    {
+        long[] namedIds = rules.SelectMany(rule => rule.Conditions?.NamedIds(FilterValueType.Form) ?? []).Distinct().ToArray();
+        if (namedIds.Length == 0)
+            return ids;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<long> nameable = await db.Forms.Where(Form.IsNamedTo(scope)).Where(form => namedIds.Contains(form.Id)).Select(form => form.Id).ToListAsync(cancellationToken);
+        return ids with { NameableFormIds = nameable.ToHashSet() };
     }
 
     /// <summary>Copies the Task templates, each role they assign to being whoever fills it, and answers the names of those that lost something.</summary>

@@ -169,6 +169,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormRequirement, FormRequirement>();
         services.AddScoped<IFormTasks, FormTasks>();
+        services.AddScoped<ITaskFillings, TaskFillings>();
         services.AddScoped<ISendingSums, SendingSums>();
         services.AddScoped<IOutsideLimits, OutsideLimits>();
         services.AddScoped<IOutsideFiles, OutsideFiles>();
@@ -566,11 +567,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentConnectionService, AgentConnectionService>();
         services.AddScoped<IAgentTokenService, AgentTokenService>();
         services.AddScoped<IAgentProfileService, AgentProfileService>();
+        services.AddScoped<IAgentSearchQueries, AgentSearchQueries>();
         services.AddScoped<IAgentReader, AgentReader>();
         services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
         services.AddScoped<IAgentWriter, AgentWriter>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
+        services.AddScoped<IAgentForms, AgentForms>();
         services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }
 }

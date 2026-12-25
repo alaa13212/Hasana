@@ -297,7 +297,7 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
         Assert.True(refused.IsError);
         string text = Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text;
         Assert.StartsWith("Refused: FormRequired.", text);
-        Assert.Contains("\"Banner request\": http", text);
+        Assert.Contains($"{_form} \"Banner request\": http", text);
         Assert.Contains(FormLink.PathOf(await _forms.KeyAsync(_form)), text);
     }
 

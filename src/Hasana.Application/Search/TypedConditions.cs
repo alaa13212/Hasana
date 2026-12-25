@@ -44,6 +44,7 @@ public sealed class TypedConditions
         [SearchOperator.Due] = Dated(FilterField.DueDate),
         [SearchOperator.Start] = Dated(FilterField.StartDate),
         [SearchOperator.Related] = Named(FilterField.RelatedTo, FilterValueType.Task),
+        [SearchOperator.Form] = Named(FilterField.Form, FilterValueType.Form),
         [SearchOperator.Find] = FIND,
     });
 
@@ -125,7 +126,7 @@ public sealed class TypedConditions
             : null;
     }
 
-    /// <summary>The condition for the person, team, project, section, tag or task with <paramref name="id" />, for an operator whose value names one that the kind has.</summary>
+    /// <summary>The condition for the person, team, project, section, tag, task or Form with <paramref name="id" />, for an operator whose value names one that the kind has.</summary>
     public FilterCondition ConditionOf(SearchOperator searchOperator, long id) =>
         FieldOf(searchOperator) is { } field && NamedTypeOf(searchOperator) is not null
             ? Is(field, id.ToString(CultureInfo.InvariantCulture))

@@ -85,7 +85,7 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices.Sections)" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices)" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
 
     protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
 

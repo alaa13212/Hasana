@@ -29,6 +29,9 @@ public sealed record RuleChoices(
     /// <summary>The projects of the same team that a task can be added to or made in, by name, the Rules' own among them.</summary>
     public IReadOnlyList<RuleProject> Projects { get; init; } = [];
 
+    /// <summary>The Forms of the project, by name, those that take no answers now among them.</summary>
+    public IReadOnlyList<FilterChoice> Forms { get; init; } = [];
+
     /// <summary>The Template roles of the project template the Rule belongs to, in their order; empty for a Rule of a project.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
 
@@ -39,12 +42,12 @@ public sealed record RuleChoices(
     [JsonIgnore]
     public IReadOnlyList<RuleFault> Faults { get; init; } = [];
 
-    /// <summary>What <paramref name="template" />, read with its sections, Tags and roles, has for its Rules to name, <paramref name="fields" /> being its Custom fields.</summary>
+    /// <summary>What <paramref name="template" />, read with its sections, Tags, roles and Forms, has for its Rules to name, <paramref name="fields" /> being its Custom fields.</summary>
     public static RuleChoices In(ProjectTemplate template, IReadOnlyList<CustomField> fields)
     {
         TemplateOwnLists own = TemplateOwnLists.From(template, fields);
         IReadOnlyList<RuleSection> sections = RuleSection.ListOf(template);
-        return NONE with { Sections = sections, Fields = own.Fields, Tags = own.Tags, Roles = own.Roles, Projects = [RuleProject.From(template, sections)] };
+        return NONE with { Sections = sections, Fields = own.Fields, Tags = own.Tags, Roles = own.Roles, Forms = FilterChoice.FormsOf(template), Projects = [RuleProject.From(template, sections)] };
     }
 
     /// <summary>These, read for <paramref name="rule" />.</summary>
@@ -81,6 +84,9 @@ public sealed record RuleChoices(
 
         if (trigger.TagId is { } tagId && Tags.All(tag => tag.Id != tagId))
             return Refusal.UnknownTag;
+
+        if (trigger.FormId is { } formId && Forms.All(form => form.Id != formId))
+            return Refusal.UnknownForm;
 
         if (trigger.FieldId is not { } fieldId)
             return null;

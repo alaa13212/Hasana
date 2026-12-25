@@ -85,6 +85,6 @@
         if (Names is null)
             return ConditionNaming.NAME_NOT_READ_YET;
 
-        return Names.NameOf(type, id) ?? Localizer[type == FilterValueType.Project ? "SearchPrivate" : "FilterUnavailable"];
+        return Names.NameOf(type, id) ?? Localizer[type is FilterValueType.Project or FilterValueType.Form ? "SearchPrivate" : "FilterUnavailable"];
     }
 }

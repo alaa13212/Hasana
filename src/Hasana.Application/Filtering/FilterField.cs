@@ -102,6 +102,9 @@ public enum FilterField
     /// <summary>Whether the task is a Milestone.</summary>
     Milestone,
 
+    /// <summary>The Forms that made the task or were filled in on it.</summary>
+    Form,
+
     /// <summary>A project's kind: Delivery project or Backlog.</summary>
     ProjectKind,
 

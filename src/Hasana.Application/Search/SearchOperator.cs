@@ -42,6 +42,9 @@ public enum SearchOperator
     /// <summary>A task the task is related to.</summary>
     Related,
 
+    /// <summary>A Form that made the task or was filled in on it.</summary>
+    Form,
+
     /// <summary>Whether the search's filter is of tasks or of projects.</summary>
     Find,
 

@@ -1,3 +1,4 @@
+using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -14,6 +15,7 @@ internal static class SavedHappenings
             .Concat(OfTasks(tracker))
             .Concat(OfFields(tracker))
             .Concat(OfTags(tracker))
+            .Concat(OfForms(tracker))
             .ToList();
 
     private static IEnumerable<NotedHappening> OfHome(EntityEntry<TaskHome> home)
@@ -104,6 +106,10 @@ internal static class SavedHappenings
 
     private static IEnumerable<NotedHappening> OfTags(IEnumerable<TaskTag> tags, RuleTriggerKind kind) =>
         tags.Select(tag => new NotedHappening(() => tag.TaskId, new TaskHappening(kind) { TagId = tag.TagId }));
+
+    private static IEnumerable<NotedHappening> OfForms(ChangeTracker tracker) => tracker.Entries<TaskActivity>()
+        .Where(entry => entry is { State: EntityState.Added, Entity.Kind: ActivityKind.CreatedThroughForm or ActivityKind.FormFilledIn })
+        .Select(entry => new NotedHappening(() => entry.Entity.TaskId, new TaskHappening(RuleTriggerKind.FormFilledIn) { FormId = entry.Entity.TargetId }));
 
     private static (long TaskId, long TagId) KeyOf(TaskTag tag) => (tag.TaskId, tag.TagId);
 

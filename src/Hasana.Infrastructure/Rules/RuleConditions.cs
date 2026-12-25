@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Application.Calendar;
+using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
@@ -102,10 +103,12 @@ internal sealed class RuleConditions(
     public async Task<SearchNames> NameInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken)
     {
         SearchNames names = await namer.NameAsync(new SearchNameForm { Where = conditions }, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+        IReadOnlyList<FilterChoice> forms = FilterChoice.FormsOf(template);
         return new SearchNames(names.Items.Select(item => item switch
         {
             { Type: FilterValueType.Section } => item.Named(template.Sections.Find(section => section.Id == item.Id)?.Name),
             { Type: FilterValueType.Project, Id: ProjectTemplate.NEW_PROJECT_ID } => item.Named(template.Name),
+            { Type: FilterValueType.Form } when forms.NameOf(item.Id) is { } name => item.Named(name),
             _ => item,
         }).ToList());
     }

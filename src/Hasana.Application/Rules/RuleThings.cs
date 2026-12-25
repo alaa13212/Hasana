@@ -15,6 +15,7 @@ public static class RuleThings
         FilterValueType.Section => RuleThing.Section,
         FilterValueType.Tag => RuleThing.Tag,
         FilterValueType.Task => RuleThing.Task,
+        FilterValueType.Form => RuleThing.Form,
         _ => null,
     };
 }

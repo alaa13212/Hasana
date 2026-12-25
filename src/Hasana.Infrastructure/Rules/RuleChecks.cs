@@ -52,6 +52,13 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
     public async Task QueueUsersAsync(NamedThings things, CancellationToken cancellationToken) =>
         await QueueAsync(await IdsNamingAsync(things, cancellationToken), cancellationToken);
 
+    public async Task QueueFormUsersAsync(long projectId, CancellationToken cancellationToken)
+    {
+        long[] formIds = await db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId).Select(form => form.Id).ToArrayAsync(cancellationToken);
+        if (formIds.Length > 0)
+            await QueueUsersAsync(new NamedThings(RuleThing.Form, formIds), cancellationToken);
+    }
+
     public async Task QueueOfProjectAsync(long projectId, CancellationToken cancellationToken) =>
         await QueueAsync(await db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Select(rule => rule.Id).ToListAsync(cancellationToken), cancellationToken);
 

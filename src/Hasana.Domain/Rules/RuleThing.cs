@@ -18,4 +18,5 @@ public enum RuleThing
 
     /// <summary>A Template role: one of a project template, or one a Rule made from it still names.</summary>
     Role,
+    Form,
 }

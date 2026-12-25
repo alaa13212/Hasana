@@ -13,6 +13,7 @@ internal static class ProjectTemplateExtensions
         .Include(template => template.Fields.OrderBy(field => field.Position)).ThenInclude(field => field.Options.OrderBy(option => option.Position))
         .Include(template => template.Tags).ThenInclude(listed => listed.Tag)
         .Include(template => template.Roles.OrderBy(role => role.Position))
+        .Include(template => template.Parts.Where(part => part.Kind == ProjectTemplatePartKind.Form).OrderBy(part => part.Position))
         .AsSplitQuery();
 
     /// <summary>The Custom fields of <paramref name="template" />, read with their options, as the project made from it has them, under the same ids.</summary>

@@ -1,8 +1,8 @@
-using System.Globalization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Rules;
 using Hasana.Infrastructure.ProjectTemplates;
@@ -18,6 +18,7 @@ internal static class SetupIdExtensions
         rule.ProjectId = ids.ToId;
         RuleTriggerForm trigger = rule.Trigger;
         (trigger.SectionId, trigger.FieldId, trigger.OptionId) = (ids.SectionOf(trigger.SectionId), ids.FieldOf(trigger.FieldId), ids.OptionOf(trigger.OptionId));
+        trigger.FormId = trigger.FormId is { } formId ? ids.FormOf(formId) : null;
         trigger.Fill(ids);
         foreach (FilterCondition condition in rule.Conditions?.AllConditions() ?? [])
             condition.Follow(ids);
@@ -77,16 +78,17 @@ internal static class SetupIdExtensions
 
         FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
         if (type is FilterValueType.Person or FilterValueType.Team)
-            condition.Values = condition.Values.Select(value => FillerOf(value)?.ToString(CultureInfo.InvariantCulture) ?? value).Distinct().ToList();
+            condition.Values = condition.Values.Select(value => FillerOf(value)?.ToInvariantString() ?? value).Distinct().ToList();
 
         Func<long, long>? follow = type switch
         {
             FilterValueType.Section => id => ids.SectionOf(id)!.Value,
             FilterValueType.Project => ids.ProjectOf,
+            FilterValueType.Form => ids.FormOf,
             _ => null,
         };
         if (follow is not null)
-            condition.Values = condition.NamedIds().Select(id => follow(id).ToString(CultureInfo.InvariantCulture)).ToList();
+            condition.RenameIds(follow);
         return;
 
         long? FillerOf(string value)

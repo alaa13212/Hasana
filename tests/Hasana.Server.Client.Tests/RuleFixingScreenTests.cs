@@ -74,6 +74,20 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_box_has_words_for_every_kind_of_thing_that_can_go(string code)
+    {
+        UseLanguage(code);
+        RuleThing[] things = Enum.GetValues<RuleThing>();
+        Answer(canChange: true, RuleOf(1, things.Select(thing => RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(thing, DOING), (RuleFaultReason.Removed, "Launch"))).ToArray()));
+
+        IRenderedComponent<RulePage> page = Open(1);
+
+        Assert.Equal(things.Length, page.FindAll("#rule-faults .rule-fault").Count);
+        Assert.All(page.FindAll("#rule-faults li"), fault => Assert.DoesNotContain("RuleMissing", fault.TextContent, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("en", "Crew (a team fills it, and a team cannot follow)")]
     [InlineData("ar", "Crew (يشغله فريق، والفريق لا يمكنه المتابعة)")]
     public void A_role_that_a_team_fills_is_not_called_unfilled(string code, string missing)

@@ -70,12 +70,10 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
         CallToolResult readOnly = await reader.CallToolAsync("record_decision", McpClientCalls.Args(decision), cancellationToken: Ct);
         CallToolResult notAllowed = await outsider.CallToolAsync("record_decision", McpClientCalls.Args(decision), cancellationToken: Ct);
 
-        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: ProjectChangeNotAllowed."), (TextOf(readOnly), TextOf(notAllowed)));
+        Assert.Equal(("Refused: AgentIsReadOnly.", "Refused: ProjectChangeNotAllowed."), (McpClientCalls.TextOf(readOnly), McpClientCalls.TextOf(notAllowed)));
         Assert.Empty((await reader.ReadAsync<ProjectDecisions>("list_decisions", new { query = new { projectId = _project } })).Items);
     }
 
     private async Task<McpClient> OpenAsync(TestWorkspace.Member person, AgentAccess access = AgentAccess.ReadAndChange) =>
         await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(person.Browser, access)).AccessToken);
-
-    private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 }

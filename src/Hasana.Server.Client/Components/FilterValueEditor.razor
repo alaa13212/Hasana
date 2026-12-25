@@ -85,6 +85,7 @@
         FilterValueType.Team => [.. Me(FilterValueType.Team), .. RoleItems, .. Of(Choices.Teams)],
         FilterValueType.Project => Of(Choices.Projects),
         FilterValueType.Section => Of(Choices.Sections),
+        FilterValueType.Form => Of(Choices.Forms),
         FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
         _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
             .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
