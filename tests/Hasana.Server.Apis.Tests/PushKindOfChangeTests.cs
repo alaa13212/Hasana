@@ -135,16 +135,30 @@ public sealed class PushKindOfChangeTests(PostgresContainer postgres) : PushTest
         await PushOf(Huda with { Browser = Workspace.Server.CreateSessionBrowser(Huda.Id) }).TurnOnAsync(laptop.Form, Ct);
         await ChooseAsync(NoticeTopic.AssignedToMe, false);
         await AssignAndMentionHudaAsync();
-        Service.Refusal = HttpStatusCode.ServiceUnavailable;
+        (Service.Refusal, Service.RefusedDevice) = (HttpStatusCode.ServiceUnavailable, laptop);
         await PassAsync(MINUTE);
+        Assert.Single(Service.MessagesOf(Phone));
         Assert.Equal(1, await CountKeptAsync());
         Service.Refusal = null;
+
+        await PassAsync(MINUTE);
+
+        Assert.All([Phone, laptop], device => Assert.Contains("mentioned you", Of(Assert.Single(Service.MessagesOf(device)), "title"), StringComparison.Ordinal));
+        Assert.Equal(0, await CountKeptAsync());
+    }
+
+    [Fact]
+    public async Task The_other_kinds_go_when_devices_finish_at_the_same_time()
+    {
+        using FakePushDevice laptop = new();
+        await PushOf(Huda with { Browser = Workspace.Server.CreateSessionBrowser(Huda.Id) }).TurnOnAsync(laptop.Form, Ct);
+        await AssignAndMentionHudaAsync();
 
         Workspace.Server.Clock.Advance(MINUTE);
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Workspace.Server.SendDueNoticesAsync()));
         await PassAsync(MINUTE);
 
-        Assert.All([Phone, laptop], device => Assert.Contains("mentioned you", Of(Assert.Single(Service.MessagesOf(device)), "title"), StringComparison.Ordinal));
+        Assert.All([Phone, laptop], device => Assert.Single(Service.MessagesOf(device)));
         Assert.Equal(0, await CountKeptAsync());
     }
 

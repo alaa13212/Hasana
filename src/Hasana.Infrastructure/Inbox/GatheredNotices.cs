@@ -36,12 +36,12 @@ internal sealed class GatheredNotices(HasanaDbContext db, IEnumerable<INoticeCha
     /// <summary>Of <paramref name="gathered" />, in its order, reminders, what is about no task and, for each person and task, what asks most with the others behind it.</summary>
     private static List<DeliveredNotice> OnePerTask(IReadOnlyList<Told> gathered)
     {
-        Dictionary<Told, List<Told>> most = gathered.Where(item => item.IsReducible)
+        Dictionary<Told, List<Told>> byLeading = gathered.Where(item => item.IsReducible)
             .GroupBy(item => (item.Recipient.Id, item.Notice.TaskId))
             .Select(told => told.OrderBy(item => item.Notice.WeightFor(item.Recipient.Id)).ToList())
             .ToDictionary<List<Told>, Told>(told => told[0], ReferenceEqualityComparer.Instance);
-        return gathered.Where(item => !item.IsReducible || most.ContainsKey(item))
-            .Select(item => DeliveredNotice.Of(item.Recipient, most.GetValueOrDefault(item, [item]).Select(told => told.Notice).ToList()))
+        return gathered.Where(item => !item.IsReducible || byLeading.ContainsKey(item))
+            .Select(item => DeliveredNotice.Of(item.Recipient, byLeading.GetValueOrDefault(item, [item]).Select(told => told.Notice).ToList()))
             .ToList();
     }
 
