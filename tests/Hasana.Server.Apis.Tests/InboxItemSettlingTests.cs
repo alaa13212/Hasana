@@ -126,6 +126,28 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task A_lead_above_told_of_an_arrival_nobody_nearer_leads_is_waited_for_until_it_is_assigned()
+    {
+        await _mona.AssignTeamAsync(_task, _art);
+        await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        Assert.False((await StandingAsync(_nadia, NoticeKind.LandedInIntake)).Standing.IsSettled);
+
+        await _nadia.AssignAsync(_task, _sara.Id);
+
+        Assert.Equal((null, SETTLED), await StandingAsync(_nadia, NoticeKind.LandedInIntake));
+    }
+
+    [Fact]
+    public async Task A_lead_above_who_no_longer_leads_is_no_longer_waited_for_over_an_arrival()
+    {
+        await _mona.AssignTeamAsync(_task, _art);
+
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = _product, PersonId = _nadia.Id, Role = TeamRole.Member }, Ct);
+
+        Assert.Equal((null, SETTLED), await StandingAsync(_nadia, NoticeKind.LandedInIntake));
+    }
+
+    [Fact]
     public async Task Someone_who_no_longer_leads_the_team_is_no_longer_waited_for()
     {
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));

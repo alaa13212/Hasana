@@ -115,11 +115,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
     {
         long[] teamIds = placed.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();
-        ILookup<long, long> leaders = await ReadAddressedAsync(teamIds, cancellationToken);
+        Dictionary<long, long[]> told = await db.ReadToldOfArrivalsAsync(teamIds, cancellationToken);
         Notice notice = new() { Kind = NoticeKind.Assigned, ActorId = MakerId(), At = clock.GetUtcNow() };
         await DeliverAsync(placed.Select(task => task.Placement.AssigneeId is { } assigneeId
             ? new Delivery(notice with { TaskId = task.Task.Id }, [assigneeId])
-            : new Delivery(notice with { Kind = NoticeKind.LandedInIntake, TaskId = task.Task.Id, TeamId = task.Placement.TeamId }, leaders[task.Placement.TeamId].ToArray())).ToList(), cancellationToken);
+            : new Delivery(notice with { Kind = NoticeKind.LandedInIntake, TaskId = task.Task.Id, TeamId = task.Placement.TeamId }, told[task.Placement.TeamId])).ToList(), cancellationToken);
     }
 
     public async Task ProduceDepartureAsync(Departure departure, CancellationToken cancellationToken)
