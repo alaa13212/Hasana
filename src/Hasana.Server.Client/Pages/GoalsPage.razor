@@ -19,6 +19,7 @@
 @inject ITeamService TeamService
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IBrowserStorage Storage
+@inject IBrowserDocument Document
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -68,7 +69,7 @@
                         @if (Scope != GoalScope.Mine)
                         {
                             <OptionPicker TValue="long?" Id="goals-owner" Class="select-sm" Label="@Localizer["GoalOwner"]" IsLabelHidden="true" Items="OwnerIds" ItemText="OwnerText"
-                                          Value="OwnerId" ValueChanged="PickOwner"/>
+                                          Value="PickedOwnerId" ValueChanged="PickOwner"/>
                         }
                         <ToggleField Id="goals-closed" Class="toggle-sm" Label="@Localizer["ShowClosedGoals"]" Value="IsClosedShown" ValueChanged="ShowClosed" ValueExpression="() => IsClosedShown"/>
                     </FilterFold>
@@ -141,6 +142,7 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
+    private bool _isPhone;
 
     /// <summary>Which list the address names: the last part of <see cref="GoalLink.MINE" /> or <see cref="GoalLink.TEAMS" />, or of <see cref="GoalLink.ORGANISATION" />; null for the list last used.</summary>
     [Parameter]
@@ -210,16 +212,33 @@
 
     private GoalStatusFilter? PickedStatus => Enum.TryParse(Status, out GoalStatusFilter status) && Enum.IsDefined(status) && (IsClosedShown || !status.IsOfClosed()) ? status : null;
 
-    private GoalPeriod? PickedPeriod => Periods.FirstOrDefault(period => period is not null && period.StartsOn == From && period.EndsOn == To);
+    /// <summary>The period from the address's first day to its last; null unless it names both, the first no later than the last.</summary>
+    private GoalPeriod? AskedPeriod => From is { } startsOn && To is { } endsOn && startsOn <= endsOn ? GoalPeriod.Between(startsOn, endsOn) : null;
 
-    /// <summary>Whether the list has goals to filter.</summary>
-    private bool CanFilter => _choices is not null && _goals is { HasGoals: true };
+    private GoalPeriod? PickedPeriod => AskedPeriod is { } asked ? Periods.First(period => period is not null && HasSameDates(period, asked)) : null;
 
-    private int FilterCount => (From is not null || To is not null ? 1 : 0) + (PickedStatus is null ? 0 : 1) + (OwnerId is null ? 0 : 1);
+    private long? PickedOwnerId => Scope == GoalScope.Mine ? null : OwnerId;
 
-    private IReadOnlyList<GoalPeriod?> Periods => [null, .. (_goals?.Periods ?? []).DistinctBy(period => (period.StartsOn, period.EndsOn))];
+    /// <summary>Whether the list has goals to filter, or a filter to clear.</summary>
+    private bool CanFilter => _choices is not null && _goals is not null && (_goals.HasGoals || FilterCount > 0);
 
-    private IReadOnlyList<long?> OwnerIds => [null, .. (_goals?.Owners ?? []).Select(owner => (long?)owner.Id)];
+    private int FilterCount => (AskedPeriod is null ? 0 : 1) + (PickedStatus is null ? 0 : 1) + (PickedOwnerId is null ? 0 : 1);
+
+    /// <summary>Any period, the periods of the list's goals, each once, and the one picked.</summary>
+    private IReadOnlyList<GoalPeriod?> Periods
+    {
+        get
+        {
+            List<GoalPeriod?> periods = [null, .. (_goals?.Periods ?? []).DistinctBy(period => (period.StartsOn, period.EndsOn))];
+            if (AskedPeriod is { } asked && !periods.Any(period => period is not null && HasSameDates(period, asked)))
+                periods.Add(asked.NamedInYearsFrom(_choices!.Calendar.YearStartMonth));
+
+            return periods;
+        }
+    }
+
+    /// <summary>Anyone, the owners of the list's goals and the one picked.</summary>
+    private IReadOnlyList<long?> OwnerIds => new long?[] { null }.Concat((_goals?.Owners ?? []).Select(owner => (long?)owner.Id)).Append(PickedOwnerId).Distinct().ToList();
 
     /// <summary>The ways a goal may be going; the results of closed goals are offered while those are shown.</summary>
     private IReadOnlyList<GoalStatusFilter?> Statuses => [null, .. Enum.GetValues<GoalStatusFilter>().Where(status => IsClosedShown || !status.IsOfClosed()).Select(status => (GoalStatusFilter?)status)];
@@ -248,8 +267,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _open = new StoredNames(Storage, OPEN_GOALS_KEY);
-        await _open.LoadAsync();
+        DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         await OrganisationCalendar.ReadAsync(CancellationToken.None);
         await ReadChoicesAsync();
@@ -267,6 +285,9 @@
         {
             _shown = (Scope, ShownTeamId);
             _goals = null;
+            StoredNames open = new(Storage, OPEN_GOALS_KEY + ShownPath);
+            await open.LoadAsync();
+            _open = open;
             _newGoal.TeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
         }
 
@@ -286,14 +307,18 @@
         {
             Scope = Scope,
             TeamId = ShownTeamId,
-            PeriodStartsOn = From,
-            PeriodEndsOn = To,
+            PeriodStartsOn = AskedPeriod?.StartsOn,
+            PeriodEndsOn = AskedPeriod?.EndsOn,
             Status = PickedStatus,
-            OwnerId = Scope == GoalScope.Mine ? null : OwnerId,
+            OwnerId = PickedOwnerId,
             IsClosedShown = IsClosedShown,
-            OpenedIds = _open.Names.Select(GoalLine.GoalIdOf).Distinct().ToList(),
+            OpenedIds = _isPhone ? [] : GoalLine.OpenedIdsOf(_open.Names),
         }, cancellationToken);
+        if (FilterCount == 0)
+            await _open.KeepAsync(path => GoalLine.IsLeading(_goals, path));
     }
+
+    private static bool HasSameDates(GoalPeriod period, GoalPeriod other) => period.StartsOn == other.StartsOn && period.EndsOn == other.EndsOn;
 
     private static string ClassOf(GoalLine line) =>
         string.Join(' ', new[] { "row-linked", line.Depth > 0 ? "is-nested" : null, line.Row.Goal.IsClosed ? "goal-closed" : null }.OfType<string>());
@@ -301,6 +326,17 @@
     /// <summary>The path of the list this browser showed last, or the Organisation's where it showed none or its team is gone.</summary>
     private async Task<string> ReadLastListAsync() =>
         await Storage.GetAsync(LAST_LIST_KEY) is { } path && (path == GoalLink.MINE || Teams.Any(team => GoalLink.TeamPathOf(team.Id) == path)) ? path : GoalLink.ORGANISATION;
+
+    /// <summary>Shows cards that fold nothing on a phone, and reads what is folded open once the screen is wider.</summary>
+    private Task FitAsync(bool isPhone) => InvokeAsync(async () =>
+    {
+        if (_isPhone == isPhone)
+            return;
+
+        _isPhone = isPhone;
+        if (_goals is not null)
+            await ReloadAsync();
+    });
 
     private async Task FoldAsync(GoalLine line)
     {
@@ -319,7 +355,7 @@
     private void ShowClosed(bool isShown) =>
         Narrow(new Dictionary<string, object?> { [CLOSED_QUERY] = isShown ? true : null, [STATUS_QUERY] = isShown || PickedStatus?.IsOfClosed() != true ? Status : null });
 
-    /// <summary>Writes the filters <paramref name="query" /> holds into the address, which keeps them for whoever comes back to the page.</summary>
+    /// <summary>Writes the filters <paramref name="query" /> holds into the address.</summary>
     private void Narrow(Dictionary<string, object?> query) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
 
     /// <summary>Reads what the dialog that makes a goal offers.</summary>
@@ -359,5 +395,5 @@
         { } status => Localizer.Name(status.ToStatus()!.Value),
     };
 
-    private string OwnerText(long? ownerId) => _goals?.Owners.FirstOrDefault(owner => owner.Id == ownerId)?.Name ?? Localizer["GoalsAnyOwner"];
+    private string OwnerText(long? ownerId) => ownerId is null ? Localizer["GoalsAnyOwner"] : _goals?.Owners.FirstOrDefault(owner => owner.Id == ownerId)?.Name ?? Localizer["GoalsUnknownOwner"];
 }

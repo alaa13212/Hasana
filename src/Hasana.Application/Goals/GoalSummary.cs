@@ -22,15 +22,18 @@ public sealed record GoalSummary(long Id, string Name, long? TeamId, string? Tea
     /// <summary>Whether the goal is closed.</summary>
     public bool IsClosed { get; init; }
 
+    /// <summary>Whether a goal is open past its period on <paramref name="today" />, as the database reads it.</summary>
+    public static Expression<Func<Goal, bool>> OverdueOn(DateOnly today) => goal => goal.ClosingUpdateId == null && goal.Period.EndsOn < today;
+
     /// <summary>The summary of a goal on <paramref name="today" />, as the database reads it without the goal's description.</summary>
     public static Expression<Func<Goal, GoalSummary>> ReadOn(DateOnly today)
     {
-        Expression<Func<Goal, GoalStatus?, GoalSummary>> summaryOf = (goal, status) => new GoalSummary(goal.Id, goal.Name, goal.TeamId, goal.Team == null ? null : goal.Team.Name, goal.Owner == null ? null : PersonSummary.From(goal.Owner), goal.Period, goal.ClosingUpdateId == null && goal.Period.IsPastOn(today), goal.Visibility)
+        Expression<Func<Goal, GoalStatus?, bool, GoalSummary>> summaryOf = (goal, status, isOverdue) => new GoalSummary(goal.Id, goal.Name, goal.TeamId, goal.Team == null ? null : goal.Team.Name, goal.Owner == null ? null : PersonSummary.From(goal.Owner), goal.Period, isOverdue, goal.Visibility)
         {
             Status = status,
             IsClosed = goal.ClosingUpdateId != null,
         };
         ParameterExpression row = Expression.Parameter(typeof(Goal), "row");
-        return Expression.Lambda<Func<Goal, GoalSummary>>(Expression.Invoke(summaryOf, row, Expression.Invoke(STATUS, row)), row);
+        return Expression.Lambda<Func<Goal, GoalSummary>>(Expression.Invoke(summaryOf, row, Expression.Invoke(STATUS, row), Expression.Invoke(OverdueOn(today), row)), row);
     }
 }

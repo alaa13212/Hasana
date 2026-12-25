@@ -8,8 +8,8 @@ namespace Hasana.Application.Goals;
 public sealed record GoalListRow(GoalSummary Goal, GoalStanding? Standing, int SubgoalCount, int ListedSubgoalCount)
 {
     /// <summary>The row of <paramref name="goal" /> with what <paramref name="readout" /> holds.</summary>
-    public static GoalListRow From(GoalSummary goal, GoalListReadout readout) => new(goal, readout.Standing, readout.SubgoalCount, readout.ListedSubgoalCount);
+    public static GoalListRow From(GoalSummary goal, GoalListRowReadout readout) => new(goal, readout.Standing, readout.SubgoalCount, readout.ListedSubgoalCount);
 }
 
 /// <summary>What the row of a goal adds to the goal in short: how far it is, and how many goals under it the caller may read and the list shows.</summary>
-public readonly record struct GoalListReadout(GoalStanding? Standing, int SubgoalCount, int ListedSubgoalCount);
+public readonly record struct GoalListRowReadout(GoalStanding? Standing, int SubgoalCount, int ListedSubgoalCount);

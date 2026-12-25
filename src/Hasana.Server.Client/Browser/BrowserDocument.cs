@@ -16,6 +16,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string WATCH_SHOWN = "watchShown";
     private const string WATCH_PHONE = "watchPhone";
     private const string IS_NARROW = "isNarrow";
+    private const string GO_BACK = "goBack";
 
     public async Task SetLanguageAsync(Language language)
     {
@@ -37,12 +38,17 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
 
     public Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed) => WatchAsync(WATCH_PHONE, new PhoneListener(changed));
 
-    public async Task<bool> IsNarrowAsync()
+    public Task<bool> IsNarrowAsync() => AskAsync(IS_NARROW);
+
+    public Task<bool> GoBackAsync() => AskAsync(GO_BACK);
+
+    /// <summary>What the module's function <paramref name="question" /> answers; false when the browser cannot run it.</summary>
+    private async Task<bool> AskAsync(string question)
     {
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return await module.InvokeAsync<bool>(IS_NARROW);
+            return await module.InvokeAsync<bool>(question);
         }
         catch (JSException)
         {

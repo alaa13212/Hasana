@@ -7551,6 +7551,12 @@
   <data name="GoalsAnyOwner" xml:space="preserve">
     <value>أي مالك</value>
   </data>
+  <data name="GoalsUnknownOwner" xml:space="preserve">
+    <value>شخص غير معروف</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>رجوع</value>
+  </data>
   <data name="NoGoalStatus" xml:space="preserve">
     <value>بلا حالة</value>
   </data>

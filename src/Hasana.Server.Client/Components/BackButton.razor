@@ -1,0 +1,18 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserDocument Document
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<ChevronButton AriaLabel="@Localizer["Back"]" OnClick="GoBackAsync"/>
+
+@code {
+    /// <summary>The path that opens when no page of Hasana was open before this one in the same tab.</summary>
+    [Parameter, EditorRequired]
+    public string Fallback { get; set; } = string.Empty;
+
+    private async Task GoBackAsync()
+    {
+        if (!await Document.GoBackAsync())
+            Navigation.NavigateTo(Fallback);
+    }
+}

@@ -15,6 +15,15 @@ export function isNarrow() {
     return matchMedia(NARROW).matches;
 }
 
+/** Goes back to the page of this site open before this one in the same tab, and says whether there was one. */
+export function goBack() {
+    if (!window.navigation?.canGoBack)
+        return false;
+
+    history.back();
+    return true;
+}
+
 /** How long after a press the place of the text still says where its editor opens. */
 const OPENING_MS = 3000;
 

@@ -39,12 +39,14 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     };
 
     private readonly StubBrowserStorage _storage = new();
+    private readonly StubBrowserDocument _document = new();
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
     public GoalListScreenTests()
     {
         Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<IBrowserDocument>(_document);
     }
 
     [Theory]
@@ -169,6 +171,104 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Any period,Q3 2026,2027,Q2 2025", "Any owner,Huda Haddad,Unknown person")]
+    [InlineData("ar", "أي فترة,الربع الثالث 2026,2027,الربع الثاني 2025", "أي مالك,Huda Haddad,شخص غير معروف")]
+    public void A_filter_no_goal_of_the_list_has_shows_in_its_picker_and_is_cleared_there(string code, string periods, string owners)
+    {
+        UseLanguage(code);
+        Answer(FOLDED with { Goals = [] });
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30&owner=9999");
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
+        Assert.Equal(owners.Replace("Huda Haddad", DefaultServerAnswers.HUDA.Name, StringComparison.Ordinal).Split(','), Options(page, "#goals-owner"));
+        Assert.Equal("3", page.Find("#goals-period").GetAttribute("value"));
+        Assert.Equal("2", page.Find("#goals-owner").GetAttribute("value"));
+
+        page.Find("#goals-period").Change("0");
+        page.Find("#goals-owner").Change("0");
+
+        GoalsQuery asked = Sent()[^1];
+        Assert.Equal((null, null, null), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.OwnerId));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_filter_can_be_cleared_where_the_reader_has_no_goal_to_see()
+    {
+        Answer(new GoalList([], [], [], []));
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30");
+        IRenderedComponent<GoalsPage> page = Show();
+
+        page.Find("#goals-period").Change("0");
+
+        Assert.Null(Sent()[^1].PeriodStartsOn);
+        Assert.Empty(page.FindAll("#goals-filters"));
+    }
+
+    [Fact]
+    public void Half_a_period_in_the_address_filters_nothing()
+    {
+        Answer(FOLDED);
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01");
+
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.Null(Assert.Single(Sent()).PeriodStartsOn);
+        Assert.Equal("Filter", page.Find("#goals-filter-chip").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Goals_are_asked_open_only_in_the_list_they_were_opened_in_and_forgotten_once_gone()
+    {
+        string kept = $"hasana.open-goals{GoalLink.ORGANISATION}";
+        _storage.Values[$"hasana.open-goals{GoalLink.MINE}"] = "77";
+        _storage.Values[kept] = $"{PARENT} {PARENT}-{CHILD} {PARENT}-88 99 99-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6";
+        Answer(UNFOLDED);
+
+        Show();
+
+        Assert.Equal([PARENT, 99, CHILD, 88], Assert.Single(Sent()).OpenedIds);
+        Assert.Equal($"{PARENT} {PARENT}-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6", _storage.Values[kept]);
+        Assert.Equal("77", _storage.Values[$"hasana.open-goals{GoalLink.MINE}"]);
+    }
+
+    [Fact]
+    public async Task A_phone_asks_no_goal_open_until_its_screen_is_wider()
+    {
+        _document.IsPhone = true;
+        _storage.Values[$"hasana.open-goals{GoalLink.ORGANISATION}"] = $"{PARENT}";
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Empty(Assert.Single(Sent()).OpenedIds);
+
+        await page.InvokeAsync(() => _document.ResizeAsync(false));
+
+        Assert.Equal([PARENT], Sent()[^1].OpenedIds);
+    }
+
+    [Theory]
+    [InlineData("en", "Back")]
+    [InlineData("ar", "رجوع")]
+    public void A_goals_page_goes_back_to_where_the_person_came_from_or_to_the_goals_list(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Render<GoalPage>(parameters => parameters.Add(shown => shown.GoalId, DefaultServerAnswers.RENDERS));
+        string opened = Navigation.Uri;
+        IElement back = page.Find(".page-head > button");
+        Assert.Equal(label, back.GetAttribute("aria-label"));
+        Assert.Contains("rtl:rotate-180", back.QuerySelector("svg")!.ClassList);
+
+        _document.HasPageBefore = true;
+        back.Click();
+        Assert.Equal((1, opened), (_document.BackSteps, Navigation.Uri));
+
+        _document.HasPageBefore = false;
+        back.Click();
+        Assert.Matches("/goals/(organisation|teams/[0-9]+)$", Navigation.Uri);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_result_is_no_longer_filtered_by_once_closed_goals_are_hidden_again()
     {
@@ -197,6 +297,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         page.Find("#goals-status").Change("2");
         Assert.Contains(filtered, page.Markup, StringComparison.Ordinal);
 
+        Navigation.NavigateTo(GoalLink.ORGANISATION);
         Answer(new GoalList([], [], [], []));
         page = Show();
         Assert.Contains(none, page.Markup, StringComparison.Ordinal);

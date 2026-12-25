@@ -35,7 +35,7 @@ else
     IReadOnlyList<ConnectedWorkRow> projects = work[false].ToList();
     IReadOnlyList<ConnectedWorkRow> related = work[true].ToList();
     <PaneLayout>
-        <PageHeading Text="@goal.Name" IsTyped="true" Crumbs="CrumbsOf(goal)">
+        <PageHeading Text="@goal.Name" IsTyped="true" Crumbs="CrumbsOf(goal)" BackFallback="@ListOf(goal)">
             <Beside>
                 @if (goal.CanEdit)
                 {
@@ -269,6 +269,9 @@ else
         return goal is { TeamId: { } teamId, TeamName: { } team } ? [goals, new Crumb(GoalLink.TeamPathOf(teamId), team, IsTyped: true)] : [goals];
     }
 
+    /// <summary>The path of the list the goal is in.</summary>
+    private static string ListOf(GoalDetail goal) => goal.TeamId is { } teamId ? GoalLink.TeamPathOf(teamId) : GoalLink.ORGANISATION;
+
     private void FillName()
     {
         _rename.GoalId = GoalId;
@@ -290,7 +293,7 @@ else
     private async Task DeleteAsync()
     {
         _isMenuOpen = false;
-        string list = _goal is { TeamId: { } teamId } ? GoalLink.TeamPathOf(teamId) : GoalLink.ORGANISATION;
+        string list = ListOf(_goal!);
         await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(list);

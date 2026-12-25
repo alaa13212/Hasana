@@ -157,7 +157,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="GoalSummary" Kind="SearchKind.Goal" Group="_results.Goals" SeeAllHref="@SeeAllOf(SearchKind.Goal)" TableClass="goal-list" ItemId="goal => GoalRowId(goal.Id)" ItemClass="GoalRowClass">
+                <SearchSection TItem="GoalSummary" Kind="SearchKind.Goal" Group="_results.Goals" SeeAllHref="@SeeAllOf(SearchKind.Goal)" TableClass="found-goal-table" ItemId="goal => GoalRowId(goal.Id)" ItemClass="GoalRowClass">
                     <ItemTemplate Context="goal">
                         <GoalNameCell Goal="goal"/>
                         <GoalTeamCell Goal="goal"/>

@@ -6,6 +6,9 @@ namespace Hasana.Application.Goals;
 /// <summary>What listing goals asks.</summary>
 public sealed class GoalsQuery
 {
+    /// <summary>The most goals folded open at once whose sub-goals are listed.</summary>
+    public const int MAX_OPENED = 200;
+
     [DefinedValue(Refusal.UnknownGoalScope)]
     public GoalScope Scope { get; set; }
 
@@ -28,6 +31,6 @@ public sealed class GoalsQuery
     /// <summary>Whether closed goals are listed with the open ones.</summary>
     public bool IsClosedShown { get; set; }
 
-    /// <summary>The ids of the goals folded open, whose sub-goals are listed too.</summary>
+    /// <summary>The ids of the goals folded open, whose sub-goals are listed too: those of the first <see cref="MAX_OPENED" /> that stand in the list.</summary>
     public IReadOnlyList<long> OpenedIds { get; set; } = [];
 }

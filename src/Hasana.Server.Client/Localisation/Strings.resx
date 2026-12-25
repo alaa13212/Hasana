@@ -7551,6 +7551,12 @@
   <data name="GoalsAnyOwner" xml:space="preserve">
     <value>Any owner</value>
   </data>
+  <data name="GoalsUnknownOwner" xml:space="preserve">
+    <value>Unknown person</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
   <data name="NoGoalStatus" xml:space="preserve">
     <value>No status</value>
   </data>

@@ -22,6 +22,19 @@ public sealed record GoalLine(GoalListRow Row, string Path, int Depth, bool IsOp
         });
     }
 
+    /// <summary>The ids of the goals that <paramref name="openPaths" /> fold open where every goal above them is open too, the outermost first and no more than a list opens.</summary>
+    public static IReadOnlyList<long> OpenedIdsOf(IReadOnlyCollection<string> openPaths) =>
+        openPaths.Where(path => PathsAbove(path).All(openPaths.Contains)).OrderBy(path => path.Count(character => character == SEPARATOR)).Select(GoalIdOf).Distinct().Take(GoalsQuery.MAX_OPENED).ToList();
+
+    /// <summary>Whether <paramref name="path" /> may still lead to a goal: <paramref name="list" /> holds its first goal, and each further one that is under a goal the list has folded open.</summary>
+    public static bool IsLeading(GoalList list, string path) =>
+        PathsAbove(path).Append(path).All(step => step.LastIndexOf(SEPARATOR) is var end && end < 0
+            ? list.Goals.Any(row => row.Goal.Id == GoalIdOf(step))
+            : list.Opened.FirstOrDefault(opened => opened.GoalId == GoalIdOf(step[..end])) is not { } above || above.Subgoals.Any(row => row.Goal.Id == GoalIdOf(step)));
+
+    /// <summary>The paths of the goals above the one <paramref name="path" /> leads to, the outermost first.</summary>
+    private static IEnumerable<string> PathsAbove(string path) => path.Select((character, place) => (character, place)).Where(at => at.character == SEPARATOR).Select(at => path[..at.place]);
+
     /// <summary>The id of the goal that <paramref name="path" /> leads to.</summary>
-    public static long GoalIdOf(string path) => long.TryParse(path[(path.LastIndexOf(SEPARATOR) + 1)..], out long id) ? id : 0;
+    private static long GoalIdOf(string path) => long.TryParse(path[(path.LastIndexOf(SEPARATOR) + 1)..], out long id) ? id : 0;
 }
