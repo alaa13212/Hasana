@@ -21,7 +21,7 @@ public abstract class StatusUpdateBase<TValue> : IStatusUpdate where TValue : st
     /// <summary>What is next, stored as <see cref="CurrentProgress" /> is.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string NextSteps { get; set; } = string.Empty;
 
-    /// <summary>The id of the person who posted the update; null for an imported one that names nobody Hasana knows.</summary>
+    /// <summary>The id of the person who posted the update; null for an imported one that names nobody Hasana knows and for one an import made to close a goal.</summary>
     public long? AuthorId { get; set; }
 
     public DateTimeOffset PostedAt { get; set; }

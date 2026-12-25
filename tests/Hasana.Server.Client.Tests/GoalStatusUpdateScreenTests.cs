@@ -80,6 +80,22 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Made by the import")]
+    [InlineData("ar", "أنشأه الاستيراد")]
+    public void The_update_an_import_made_to_close_a_goal_names_no_former_user(string code, string made)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView closing = Update(LATEST, GoalStatus.Achieved);
+        AnswerUpdates(new GoalStatusUpdateList(true, closing with { Summary = closing.Summary with { Author = null } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        Assert.Equal(made, page.Find($"#status-update-{LATEST} .status-update-made").TextContent);
+        Assert.Empty(page.FindAll(".status-update-former, .status-update-imported"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void On_a_phone_the_latest_update_stands_between_the_progress_and_its_line()
     {

@@ -48,10 +48,11 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
         await imported.AddAsync(new ImportAddition(structure.Source.LoadId, rows) { Report = report.Entries }, cancellationToken);
     }
 
-    public Task<IReadOnlyDictionary<string, long>> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken) =>
-        people.EnsureListedAsync(posted.Select(update => update.Author).OfType<AsanaPerson>().Concat(posted.SelectMany(update => update.Likers)).ToList(), cancellationToken);
+    public async Task<StatusUpdatePeople> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken) => new(
+        await people.EnsureListedAsync(posted.Select(update => update.Author).OfType<AsanaPerson>().ToList(), cancellationToken),
+        await people.EnsureAsync(posted.SelectMany(update => update.Likers).ToList(), cancellationToken));
 
-    public GoalStatusUpdate? AddTo(ImportedGoal arrival, GoalStatusUpdates updates)
+    public GoalStatusUpdate? AddTo(ImportedGoal arrival, PostedGoalUpdates updates)
     {
         (GoalFacts facts, Goal goal, AsanaGoalMeasure measure, ImportReport report) = arrival;
         StatusUpdateBuilder<GoalStatusUpdate, GoalStatus> builder = new(report, updates.Calendar, markdown) { Values = GoalFacts.STATUSES, People = updates.People };
@@ -70,7 +71,10 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
         {
             closing = added.LastOrDefault(update => update.Value == result);
             if (closing is null)
-                added.Add(closing = new GoalStatusUpdate { Value = result, PostedAt = goal.CreatedAt, IsImported = true });
+            {
+                added.Add(closing = new GoalStatusUpdate { Value = result, PostedAt = goal.CreatedAt });
+                report.Add(new ReportedLoss(ImportReportKind.GoalClosingDayMissing));
+            }
 
             closing.Progress = measure.Standing;
         }

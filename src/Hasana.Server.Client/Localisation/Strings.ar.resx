@@ -11961,4 +11961,19 @@
   <data name="ImportReportNoFigure" xml:space="preserve">
     <value>بلا رقم</value>
   </data>
+  <data name="ImportReportKindGoalItemWithheld" xml:space="preserve">
+    <value>عنصر مرتبط لم يُستورد لأن Asana لم تعرضه</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalUnmeasured" xml:space="preserve">
+    <value>لا يُحتسب لأن الهدف الفرعي وصل بلا قياس</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalChanged" xml:space="preserve">
+    <value>هدف فرعي تغيّر رقمه عما كان في Asana</value>
+  </data>
+  <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
+    <value>أُغلق في يوم الاستيراد لأن Asana لم تعطِ يوم إغلاقه</value>
+  </data>
+  <data name="StatusUpdateMadeByImport" xml:space="preserve">
+    <value>أنشأه الاستيراد</value>
+  </data>
 </root>

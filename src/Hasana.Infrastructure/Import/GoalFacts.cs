@@ -27,7 +27,7 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
     };
 
     /// <summary>What is connected to the goal; null when Asana did not share it.</summary>
-    public required IReadOnlyList<AsanaGoalItem>? Items { get; init; }
+    public required AsanaGoalItems? Items { get; init; }
 
     /// <summary>What the goal closed as; null for an open one.</summary>
     public GoalStatus? Result => STATUSES.TryGetValue(Record["status"].AsText() ?? string.Empty, out GoalStatus status) && !GoalStatusUpdate.IsOpen(status) ? status : null;

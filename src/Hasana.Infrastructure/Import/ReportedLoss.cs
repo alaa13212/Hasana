@@ -1,3 +1,4 @@
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 
 namespace Hasana.Infrastructure.Import;
@@ -11,6 +12,9 @@ internal readonly record struct ReportedLoss(ImportReportKind Kind, string? Subj
     /// <summary>The name of the task the subject waits on, for a dropped dependency.</summary>
     public string? WaitsOn { get; init; }
 
-    /// <summary>The figure the goal arrived at, for one that lost some of what it counted; null for nowhere.</summary>
-    public string? Figure { get; init; }
+    /// <summary>How far the goal was in Asana, for one that arrived at another figure; null for nowhere and when the subject holds the figure Asana showed.</summary>
+    public GoalStanding? AsanaFigure { get; init; }
+
+    /// <summary>How far the goal is as it arrived, for one that arrived at another figure than Asana's; null for nowhere.</summary>
+    public GoalStanding? Figure { get; init; }
 }

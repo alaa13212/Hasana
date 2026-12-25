@@ -12,6 +12,9 @@ public sealed record ConnectedWorkRow(GoalItem Item, string Name, string TeamNam
     /// <summary>Whether the item counts towards the goal; everything but the weighted Delivery projects of a goal measured from them is related work.</summary>
     public GoalItemCounting Counting { get; init; }
 
+    /// <summary>Whether it is a Delivery project that does not count towards any goal until someone sets its weight.</summary>
+    public bool IsKeptOutByWeight { get; init; }
+
     /// <summary>How the project stands on its Milestones; null for related work.</summary>
     public ProjectMilestoneStanding? Milestones { get; init; }
 
@@ -20,6 +23,7 @@ public sealed record ConnectedWorkRow(GoalItem Item, string Name, string TeamNam
         new(new GoalItem(GoalItemKind.Project, readout.Project.Id), readout.Project.Name, readout.Project.Team.Name, readout.Project.Visibility, readout.Project.IsArchived, connection.Weight)
         {
             Counting = readout.Counting,
+            IsKeptOutByWeight = connection.IsRelatedByWeight && readout.Project.Kind == ProjectKind.Delivery,
             Milestones = readout.Milestones,
         };
 

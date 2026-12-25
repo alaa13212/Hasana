@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
@@ -12,8 +11,11 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : IImportGoalItems
 {
-    /// <summary>The culture a goal's figure is written in, as Asana's is.</summary>
-    private static readonly CultureInfo WRITTEN_IN = CultureInfo.InvariantCulture;
+    /// <summary>The entries of a goal that arrived without the measure it had in Asana.</summary>
+    private static readonly ImportReportKind[] MEASURE_DROPPED = [ImportReportKind.GoalByHandDropped, ImportReportKind.GoalByProjectTasksDropped, ImportReportKind.GoalByTasksDropped, ImportReportKind.GoalByOutsideDropped];
+
+    /// <summary>The entries of a goal that arrived at another figure than it was at in Asana.</summary>
+    private static readonly ImportReportKind[] FIGURE_CHANGED = [ImportReportKind.GoalSumMadeAverage, ImportReportKind.GoalFigureChanged];
 
     public async Task ConnectAsync(ImportedGoal arrival, CancellationToken cancellationToken)
     {
@@ -22,26 +24,32 @@ internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : II
         if (hasLost)
             report.Add(new ReportedLoss(ImportReportKind.GoalItemsUnavailable));
 
-        IReadOnlyList<AsanaGoalItem> items = facts.Items ?? [];
-        IReadOnlyDictionary<string, GoalItem> arrived = await ReadArrivedAsync(goal, items, cancellationToken);
-        foreach (AsanaGoalItem missing in items.Where(item => !arrived.ContainsKey(item.Gid)))
+        AsanaGoalItems items = facts.Items ?? AsanaGoalItems.NONE;
+        foreach (decimal weight in items.WithheldWeights)
         {
-            report.Add(new ReportedLoss(await KindOfLossAsync(goal, missing, cancellationToken), missing.Name));
-            hasLost |= missing.CountedFor(goal.Measure);
+            report.Add(new ReportedLoss(ImportReportKind.GoalItemWithheld));
+            hasLost |= weight > 0;
         }
 
-        List<AsanaGoalItem> kept = items.Where(item => arrived.ContainsKey(item.Gid)).ToList();
+        IReadOnlyDictionary<string, GoalItem> arrived = await ReadArrivedAsync(goal, items.Shared, cancellationToken);
+        List<AsanaGoalItem> missing = items.Shared.Where(item => !arrived.ContainsKey(item.Gid)).ToList();
+        report.AddRange(await LossesOfAsync(goal, missing, cancellationToken));
+        hasLost |= missing.Any(item => item.CountedFor(goal.Measure));
+
+        List<AsanaGoalItem> kept = items.Shared.Where(item => arrived.ContainsKey(item.Gid)).ToList();
         await AddAsync(goal, kept.Select(item => (item, arrived[item.Gid])).ToList(), cancellationToken);
-        foreach (AsanaGoalItem backlog in await BacklogsAmongAsync(goal, kept.Where(item => item.CountedFor(goal.Measure)).ToList(), cancellationToken))
-        {
-            report.Add(new ReportedLoss(ImportReportKind.GoalBacklogNotCounted, backlog.Name));
-            hasLost = true;
-        }
+        List<AsanaGoalItem> counted = kept.Where(item => item.CountedFor(goal.Measure)).ToList();
+        List<ReportedLoss> changed = [.. await BacklogsAmongAsync(goal, counted, cancellationToken), .. await ChangedSubgoalsAmongAsync(goal, counted, cancellationToken)];
+        report.AddRange(changed);
+        hasLost |= changed.Count > 0;
 
         if (hasLost && !goal.IsClosed && goal.Measure.Kind.IsAutomatic())
         {
-            GoalStanding? standing = (await trees.ReadAsync([goal.Id], cancellationToken)).StandingOf(goal.Id);
-            report.Add(new ReportedLoss(ImportReportKind.GoalFigureChanged, brought.FigureText ?? FigureOf(brought.Standing)) { Figure = FigureOf(standing) });
+            report.Add(new ReportedLoss(ImportReportKind.GoalFigureChanged, brought.FigureText)
+            {
+                AsanaFigure = brought.FigureText is null ? brought.Standing : null,
+                Figure = (await trees.ReadAsync([goal.Id], cancellationToken)).StandingOf(goal.Id),
+            });
         }
     }
 
@@ -57,13 +65,20 @@ internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : II
         static IEnumerable<KeyValuePair<string, GoalItem>> ItemsOf(Dictionary<string, long> ids, GoalItemKind kind) => ids.Select(row => KeyValuePair.Create(row.Key, new GoalItem(kind, row.Value)));
     }
 
-    /// <summary>What the report says of <paramref name="missing" />: one that the load brings in only after the goal holds that goal, at some depth, itself.</summary>
-    private async Task<ImportReportKind> KindOfLossAsync(Goal goal, AsanaGoalItem missing, CancellationToken cancellationToken)
+    /// <summary>What the report says of each of <paramref name="missing" />: one that the load brings in only after the goal holds that goal, at some depth, itself.</summary>
+    private async Task<IReadOnlyList<ReportedLoss>> LossesOfAsync(Goal goal, List<AsanaGoalItem> missing, CancellationToken cancellationToken)
     {
-        if (missing.IsTask)
-            return ImportReportKind.GoalTaskDropped;
+        string[] gids = missing.Select(item => item.Gid).ToArray();
+        List<string> goals = await db.ImportLoadGoals.Where(row => row.LoadId == goal.ImportLoadId && gids.Contains(row.Goal.Gid)).Select(row => row.Goal.Gid).ToListAsync(cancellationToken);
+        return missing.Select(item => new ReportedLoss(KindOf(item), item.Name)).ToList();
 
-        return await db.ImportLoadGoals.AnyAsync(row => row.LoadId == goal.ImportLoadId && row.Goal.Gid == missing.Gid, cancellationToken) ? ImportReportKind.GoalCircleDropped : ImportReportKind.GoalItemDropped;
+        ImportReportKind KindOf(AsanaGoalItem item)
+        {
+            if (item.IsTask)
+                return ImportReportKind.GoalTaskDropped;
+
+            return goals.Contains(item.Gid) ? ImportReportKind.GoalCircleDropped : ImportReportKind.GoalItemDropped;
+        }
     }
 
     private async Task AddAsync(Goal goal, List<(AsanaGoalItem Asana, GoalItem Item)> kept, CancellationToken cancellationToken)
@@ -84,21 +99,23 @@ internal sealed class ImportGoalItems(HasanaDbContext db, IGoalTrees trees) : II
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Those of the projects <paramref name="counted" /> that arrived as a Backlog.</summary>
-    private async Task<IReadOnlyList<AsanaGoalItem>> BacklogsAmongAsync(Goal goal, List<AsanaGoalItem> counted, CancellationToken cancellationToken)
+    /// <summary>What the report says of those of the projects <paramref name="counted" /> that arrived as a Backlog.</summary>
+    private async Task<IEnumerable<ReportedLoss>> BacklogsAmongAsync(Goal goal, List<AsanaGoalItem> counted, CancellationToken cancellationToken)
     {
         string[] gids = counted.Select(item => item.Gid).ToArray();
         List<string> backlogs = await db.Projects.IgnoreQueryFilters().Where(project => project.ImportLoadId == goal.ImportLoadId && project.Kind == ProjectKind.Backlog && gids.Contains(project.AsanaGid))
             .Select(project => project.AsanaGid!).ToListAsync(cancellationToken);
-        return counted.Where(item => backlogs.Contains(item.Gid)).ToList();
+        return counted.Where(item => backlogs.Contains(item.Gid)).Select(item => new ReportedLoss(ImportReportKind.GoalBacklogNotCounted, item.Name));
     }
 
-    /// <summary><paramref name="standing" /> as text, such as "62%" or "1,200 SAR", an average in whole percent; null for nowhere.</summary>
-    private static string? FigureOf(GoalStanding? standing)
+    /// <summary>What the report says of those of the sub-goals <paramref name="counted" /> that arrived without their measure or at another figure.</summary>
+    private async Task<IEnumerable<ReportedLoss>> ChangedSubgoalsAmongAsync(Goal goal, List<AsanaGoalItem> counted, CancellationToken cancellationToken)
     {
-        if (standing is not { Measure: { } measure, Current: { } current })
-            return null;
-
-        return measure.Kind.HasUnit() ? $"{current.ToGroupedString(WRITTEN_IN)} {measure.Unit}".TrimEnd() : $"{decimal.Floor(current).ToGroupedString(WRITTEN_IN)}%";
+        string[] gids = counted.Select(item => item.Gid).ToArray();
+        ImportReportKind[] kinds = [.. MEASURE_DROPPED, .. FIGURE_CHANGED];
+        ILookup<string, ImportReportKind> losses = (await db.ImportReportEntries.Where(entry => entry.LoadId == goal.ImportLoadId && gids.Contains(entry.SourceGid) && kinds.Contains(entry.Kind))
+            .Select(entry => new { entry.SourceGid, entry.Kind }).ToListAsync(cancellationToken)).ToLookup(entry => entry.SourceGid, entry => entry.Kind);
+        return counted.Where(item => losses.Contains(item.Gid))
+            .Select(item => new ReportedLoss(losses[item.Gid].Any(kind => MEASURE_DROPPED.Contains(kind)) ? ImportReportKind.GoalSubgoalUnmeasured : ImportReportKind.GoalSubgoalChanged, item.Name));
     }
 }

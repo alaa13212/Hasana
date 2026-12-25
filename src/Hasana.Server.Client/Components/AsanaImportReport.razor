@@ -2,6 +2,7 @@
 @using Hasana.Application.Import
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
 @using Hasana.Domain.Import
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Formatting
@@ -36,7 +37,7 @@
                             <span class="text-muted">@Localizer.Name(entry.Kind)</span>
                             @if (entry.Kind == ImportReportKind.GoalFigureChanged)
                             {
-                                <span class="min-w-0">@Localizer.WithUserText("ImportReportFigures", entry.Subject ?? Localizer["ImportReportNoFigure"].Value, entry.Figure ?? Localizer["ImportReportNoFigure"].Value)</span>
+                                <span class="min-w-0">@Localizer.WithUserText("ImportReportFigures", entry.Subject ?? FigureText(entry.AsanaFigure), FigureText(entry.Figure))</span>
                             }
                             else if (entry.Subject is { } subject)
                             {
@@ -105,6 +106,8 @@
     private string LoadText(ImportReportLoad load) => load.ProjectName is { } project
         ? Localizer["ImportReportLoadOfProject", Localizer.Name(load.Kind), Formatter.BrowserDate(load.EndedAt), project.Isolated()]
         : Localizer["ImportReportLoadOn", Localizer.Name(load.Kind), Formatter.BrowserDate(load.EndedAt)];
+
+    private object FigureText(GoalAmount? figure) => figure is { } amount ? Localizer.AmountText(amount) : Localizer["ImportReportNoFigure"];
 
     private Task ShowLoadAsync(ImportReportLoad load)
     {

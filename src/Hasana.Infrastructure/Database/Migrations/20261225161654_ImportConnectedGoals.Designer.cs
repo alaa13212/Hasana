@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225160954_ImportConnectedGoals")]
+[Migration("20261225161654_ImportConnectedGoals")]
 partial class ImportConnectedGoals
 {
     /// <inheritdoc />
@@ -2740,11 +2740,6 @@ partial class ImportConnectedGoals
                     .HasColumnType("date")
                     .HasColumnName("date");
 
-                b.Property<string>("Figure")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("figure");
-
                 b.Property<int>("Kind")
                     .HasColumnType("integer")
                     .HasColumnName("kind");
@@ -2779,6 +2774,70 @@ partial class ImportConnectedGoals
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("waits_on");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "AsanaFigure", "Hasana.Domain.Import.ImportReportEntry.AsanaFigure#GoalStanding", b1 =>
+                    {
+                        b1.Property<decimal>("Current")
+                            .HasColumnType("numeric")
+                            .HasColumnName("asana_figure_current");
+
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Import.ImportReportEntry.AsanaFigure#GoalStanding.Measure#GoalMeasure", b2 =>
+                            {
+                                b2.IsRequired();
+
+                                b2.Property<string>("Kind")
+                                    .IsRequired()
+                                    .HasMaxLength(20)
+                                    .HasColumnType("character varying(20)")
+                                    .HasColumnName("asana_figure_measure_kind");
+
+                                b2.Property<decimal>("Start")
+                                    .HasColumnType("numeric")
+                                    .HasColumnName("asana_figure_measure_start");
+
+                                b2.Property<decimal>("Target")
+                                    .HasColumnType("numeric")
+                                    .HasColumnName("asana_figure_measure_target");
+
+                                b2.Property<string>("Unit")
+                                    .IsRequired()
+                                    .HasMaxLength(30)
+                                    .HasColumnType("character varying(30)")
+                                    .HasColumnName("asana_figure_measure_unit");
+                            });
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Figure", "Hasana.Domain.Import.ImportReportEntry.Figure#GoalStanding", b1 =>
+                    {
+                        b1.Property<decimal>("Current")
+                            .HasColumnType("numeric")
+                            .HasColumnName("figure_current");
+
+                        b1.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Import.ImportReportEntry.Figure#GoalStanding.Measure#GoalMeasure", b2 =>
+                            {
+                                b2.IsRequired();
+
+                                b2.Property<string>("Kind")
+                                    .IsRequired()
+                                    .HasMaxLength(20)
+                                    .HasColumnType("character varying(20)")
+                                    .HasColumnName("figure_measure_kind");
+
+                                b2.Property<decimal>("Start")
+                                    .HasColumnType("numeric")
+                                    .HasColumnName("figure_measure_start");
+
+                                b2.Property<decimal>("Target")
+                                    .HasColumnType("numeric")
+                                    .HasColumnName("figure_measure_target");
+
+                                b2.Property<string>("Unit")
+                                    .IsRequired()
+                                    .HasMaxLength(30)
+                                    .HasColumnType("character varying(30)")
+                                    .HasColumnName("figure_measure_unit");
+                            });
+                    });
 
                 b.HasKey("Id")
                     .HasName("pk_import_report_entries");

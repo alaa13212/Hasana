@@ -105,7 +105,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoal
         Assert.Equal([("6001", "Paint", "Art", true), ("6002", "Grow", null, true), ("6003", "Shine", "Art", true), ("6004", "Loose", null, true)],
             goals.Select(goal => (goal.AsanaGid!, goal.Name, goal.Team, goal.IsStamped)));
         Assert.Equal(told + 1, await db.InboxItems.CountAsync(Ct));
-        Assert.Empty(await GoalEntriesAsync());
+        Assert.Equal([("Shine", ImportReportKind.GoalClosingDayMissing, null)], await GoalEntriesAsync());
     }
 
     [Fact]

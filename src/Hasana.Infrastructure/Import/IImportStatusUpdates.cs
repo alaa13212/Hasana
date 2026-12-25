@@ -2,7 +2,7 @@ using Hasana.Domain.Goals;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Brings the status updates of a crawled project or goal into Hasana, with the likes of those who arrive as people.</summary>
+/// <summary>Brings the status updates of a crawled project or goal into Hasana, with their likes.</summary>
 internal interface IImportStatusUpdates
 {
     /// <summary>
@@ -11,14 +11,14 @@ internal interface IImportStatusUpdates
     /// </summary>
     Task AddAsync(ProjectFacts facts, ProjectStructure structure, CancellationToken cancellationToken);
 
-    /// <summary>The ids of the people the authors and likers of <paramref name="posted" /> are, by their Asana ids, made where they are missing; one Asana no longer lists is left out.</summary>
-    Task<IReadOnlyDictionary<string, long>> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken);
+    /// <summary>The people the authors and likers of <paramref name="posted" /> are, made where they are missing; an author Asana no longer lists is left out.</summary>
+    Task<StatusUpdatePeople> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Adds <paramref name="updates" /> to the goal of <paramref name="arrival" />, unsaved, as <see cref="AddAsync" /> does to a project, and answers the one that closed the goal, which holds the
-    ///     goal's final figure: the newest that says its result, else a new one with neither author nor title; null for an open goal.
+    ///     goal's final figure: the newest that says its result, else one the import makes, reported, with neither author nor title and not marked as imported; null for an open goal.
     /// </summary>
-    GoalStatusUpdate? AddTo(ImportedGoal arrival, GoalStatusUpdates updates);
+    GoalStatusUpdate? AddTo(ImportedGoal arrival, PostedGoalUpdates updates);
 
     /// <summary>Adds the entries of the Import report, unsaved, that say once what the load with the id <paramref name="loadId" /> left out of all the status updates and goals it brought in.</summary>
     Task ReportLeftOutAsync(long loadId, CancellationToken cancellationToken);

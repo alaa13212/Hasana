@@ -24,8 +24,8 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
     /// <summary>The Hasana status of each one Asana gives.</summary>
     public required IReadOnlyDictionary<string, TValue> Values { get; init; }
 
-    /// <summary>The ids of the people the authors and likers are, by their Asana ids; an author not among them is a Former Asana user, and a like of such a liker is left out.</summary>
-    public required IReadOnlyDictionary<string, long> People { get; init; }
+    /// <summary>The people the authors and likers are.</summary>
+    public required StatusUpdatePeople People { get; init; }
 
     /// <summary>The update <paramref name="posted" />, one with no title taking its day as one; null, reported dropped, when its status is none of <see cref="Values" />.</summary>
     public TUpdate? Build(PostedStatusUpdate posted)
@@ -58,7 +58,7 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
     }
 
     /// <summary>The ids of the people who liked <paramref name="posted" />, each once.</summary>
-    public IEnumerable<long> LikersOf(PostedStatusUpdate posted) => posted.Likers.Where(liker => People.ContainsKey(liker.Gid)).Select(liker => People[liker.Gid]).Distinct();
+    public IEnumerable<long> LikersOf(PostedStatusUpdate posted) => posted.Likers.Select(liker => People.Likers[liker.Gid]).Distinct();
 
     /// <summary>The id of the update's author; null, its name reported once, for a Former Asana user.</summary>
     private long? AuthorOf(PostedStatusUpdate posted)
@@ -66,7 +66,7 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
         if (posted.Author is not { } author)
             return null;
 
-        if (People.TryGetValue(author.Gid, out long id))
+        if (People.Authors.TryGetValue(author.Gid, out long id))
             return id;
 
         if (!string.IsNullOrWhiteSpace(author.Name) && _formerAuthors.Add(author.Gid))

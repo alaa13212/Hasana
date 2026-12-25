@@ -80,7 +80,7 @@ public sealed class AsanaConnectedGoalImportTests(PostgresContainer postgres) : 
         Assert.Equal((GoalMeasure.AverageOf(GoalMeasureKind.Milestones), 33m), (await ProgressAsync("Milestones")) is var (measure, current) ? (measure, decimal.Floor(current!.Value)) : default);
         Assert.Equal((GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage), null), await ProgressAsync("Emptied"));
         IReadOnlyList<ImportReportRow> entries = (await Crawl.ReportAsync()).Entries;
-        Assert.Equal([("Average", "62%", "40%"), ("Emptied", "62%", null), ("Milestones", "50%", "33%")], entries.Where(entry => entry.Kind == ImportReportKind.GoalFigureChanged).Select(entry => (entry.SourceName, entry.Subject, entry.Figure)));
+        Assert.Equal([("Average", "62%", 40m), ("Emptied", "62%", null), ("Milestones", "50%", 33m)], entries.Where(entry => entry.Kind == ImportReportKind.GoalFigureChanged).Select(entry => (entry.SourceName, entry.Subject, entry.Figure is { } figure ? (decimal?)decimal.Floor(figure.Number) : null)));
         Assert.Equal([("Milestones", "Item 1002")], entries.Where(entry => entry.Kind == ImportReportKind.GoalBacklogNotCounted).Select(entry => (entry.SourceName, entry.Subject)));
         Assert.Equal(["Unhurt"], entries.Where(entry => entry.Kind == ImportReportKind.GoalTaskDropped).Select(entry => entry.SourceName));
     }
@@ -97,6 +97,64 @@ public sealed class AsanaConnectedGoalImportTests(PostgresContainer postgres) : 
 
         Assert.Empty((await ConnectionsAsync("Grow")).Subgoals);
         Assert.Equal([("Grow", ImportReportKind.GoalItemsUnavailable, null), ("Grow", ImportReportKind.GoalFigureChanged, "62%")], await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task A_goal_whose_sub_goals_lost_their_measure_or_some_of_what_they_count_says_so_with_its_figures()
+    {
+        Crawl.OfferGoals(("6001", "Top", null, []), ("6002", "Middle", null, []), ("6003", "Bare", null, []), ("6004", "Steady", null, []), ("6005", "Unmeasured", null, []), ("6006", "Fine", null, ["6004", "6005"]));
+        Measure("6001", """{"unit":"percentage","progress_source":"subgoal_progress","current_number_value":0.62}""");
+        Measure("6002", BY_SUBGOALS);
+        Measure("6003", """{"unit":"none","progress_source":"manual","current_number_value":3}""");
+        MeasureByHand("6004", 0.4m);
+        Measure("6006", BY_SUBGOALS);
+        Connect("6001", ("6002", "goal", "1"), ("6003", "goal", "1"), ("6004", "goal", "1"));
+        Connect("6002", ("6004", "goal", "1"), ("6999", "goal", "1"));
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        IReadOnlyList<ImportReportRow> entries = (await Crawl.ReportAsync()).Entries;
+        Assert.Equal([(ImportReportKind.GoalFigureChanged, null), (ImportReportKind.GoalSubgoalUnmeasured, "Item 6003"), (ImportReportKind.GoalSubgoalChanged, "Item 6002")],
+            entries.Where(entry => entry.SourceName == "Top").Select(entry => (entry.Kind, entry.Subject)));
+        ImportReportRow figures = Assert.Single(entries, entry => entry is { SourceName: "Top", Kind: ImportReportKind.GoalFigureChanged });
+        Assert.Equal((new GoalAmount(GoalMeasureKind.SubgoalAverage, string.Empty, 62), new GoalAmount(GoalMeasureKind.SubgoalAverage, string.Empty, 40)), (figures.AsanaFigure, figures.Figure));
+        Assert.DoesNotContain(entries, entry => entry.SourceName == "Fine");
+    }
+
+    [Fact]
+    public async Task An_item_Asana_withholds_is_reported_with_the_figures_only_when_it_had_a_weight()
+    {
+        Crawl.OfferGoals(("6001", "Grow", null, []), ("6002", "Win", null, []));
+        Measure("6001", BY_SUBGOALS);
+        Measure("6002", BY_SUBGOALS);
+        Crawl.Asana.Changed["goal_relationships/6001"] = """{"data":[{"gid":"1","contribution_weight":0.5,"supporting_resource":null}]}""";
+        Crawl.Asana.Changed["goal_relationships/6002"] = """{"data":[{"gid":"2","contribution_weight":0}]}""";
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([("Grow", ImportReportKind.GoalFigureChanged, "62%"), ("Grow", ImportReportKind.GoalItemWithheld, null), ("Win", ImportReportKind.GoalItemWithheld, null)], await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task Only_a_Delivery_project_of_weight_0_is_kept_out_by_its_weight_and_counts_once_it_has_one()
+    {
+        Crawl.Fill("1001", """[{"gid":"2001","name":"Alpha","resource_subtype":"milestone","completed":true,"num_subtasks":0}]""");
+        Crawl.OfferGoals(("6001", "Grow", null, []));
+        Measure("6001", BY_MILESTONES);
+        Connect("6001", ("1001", "project", "0"), ("1002", "project", "0"));
+        await Crawl.CrawlAsync();
+        await Crawl.ChooseKindAsync("Old site", ProjectKind.Backlog);
+        await Crawl.LoadEverythingAsync();
+
+        IReadOnlyList<ConnectedWorkRow> work = (await ConnectionsAsync("Grow")).Work;
+        Assert.Equal([("Spring release", 0, true), ("Old site", 0, false)], work.Select(row => (row.Name, row.Weight, row.IsKeptOutByWeight)));
+        await Workspace.Server.Api<IGoalConnectionService>(Workspace.Admin.Browser)
+            .SetWeightAsync(new GoalItemWeightForm { GoalId = await GoalIdAsync("Grow"), Kind = GoalItemKind.Project, ItemId = work[0].Item.Id, Weight = 1 }, Ct);
+
+        Assert.Equal([(GoalItemCounting.Counted, false), (GoalItemCounting.Related, false)], (await ConnectionsAsync("Grow")).Work.Select(row => (row.Counting, row.IsKeptOutByWeight)));
+        Assert.Equal(100, (await ProgressAsync("Grow")).Current);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Hasana.Domain.Goals;
 
 namespace Hasana.Application.Goals;
 
-/// <summary>A goal's Status update as a line of its history; <c>Author</c> is null for an imported one that names nobody Hasana knows.</summary>
+/// <summary>A goal's Status update as a line of its history; <c>Author</c> is null for an imported one that names nobody Hasana knows and for one an import made to close the goal.</summary>
 public sealed record GoalStatusUpdateSummary(long Id, GoalStatus Value, string Title, PersonSummary? Author, DateTimeOffset PostedAt, bool IsEdited) : IStatusUpdateSummary<GoalStatus>
 {
     /// <summary>The summary of a goal's Status update, as the database reads it without the update's text.</summary>

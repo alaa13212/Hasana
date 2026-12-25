@@ -68,6 +68,7 @@ public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres)
         GoalDetail detail = await DetailAsync("Grow");
         Assert.Equal((result, StatusCadence.Off), (detail.Status, detail.StatusCadence));
         Assert.Equal((FINAL.Measure, (decimal?)120), await ProgressAsync("Grow"));
+        Assert.DoesNotContain(await GoalEntriesAsync(), entry => entry.Kind == ImportReportKind.GoalClosingDayMissing);
     }
 
     [Fact]
@@ -80,8 +81,9 @@ public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres)
         await ImportAsync();
 
         GoalStatusUpdateView closing = (await Updates.GetStatusUpdatesAsync(await GoalIdAsync("Grow"), Ct)).Latest!;
-        Assert.Equal((GoalStatus.PartlyAchieved, true, true, string.Empty), (closing.Summary.Value, closing.IsClosing, closing.Summary.IsImported, closing.Summary.Title));
+        Assert.Equal((GoalStatus.PartlyAchieved, true, false, string.Empty), (closing.Summary.Value, closing.IsClosing, closing.Summary.IsImported, closing.Summary.Title));
         Assert.Null(closing.Summary.Author);
+        Assert.Equal([("Grow", ImportReportKind.GoalClosingDayMissing, null)], await GoalEntriesAsync());
         Assert.Equal((GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage), (decimal?)62), await ProgressAsync("Grow"));
 
         await Workspace.Server.Api<IGoalStatusUpdateService>(Lead.Browser).ReopenAsync(await GoalIdAsync("Grow"), Ct);
@@ -106,11 +108,11 @@ public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task Likes_of_people_who_arrived_come_with_the_Status_updates_of_projects_and_goals()
+    public async Task Likes_come_with_the_Status_updates_of_projects_and_goals_those_of_people_who_left_Asana_too_but_their_updates_stay_by_a_former_user()
     {
         Offer("6001", AT_120);
         const string likes = """ "likes":[{"gid":"1","user":{"gid":"600","name":"Lina Haddad"}},{"gid":"2","user":{"gid":"601","name":"Nour Aziz"}},{"gid":"3","user":{"gid":"11","name":"Omar Said"}},{"gid":"4","user":{"gid":"600","name":"Lina Haddad"}}]""";
-        string update = $$"""{"title":"Week 1","status_type":"on_track","text":"","created_at":"{{Day(1)}}",{{LINA}},{{likes}}}""";
+        string update = $$"""{"title":"Week 1","status_type":"on_track","text":"","created_at":"{{Day(1)}}","author":{"gid":"11","name":"Omar Said"},{{likes}}}""";
         Post("6001", update);
         Post("1001", update);
 
@@ -120,9 +122,10 @@ public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres)
         long ofGoal = await db.GoalStatusUpdates.Select(row => row.Id).SingleAsync(Ct);
         LikesView seen = (await Workspace.Server.Api<IGoalStatusUpdateService>(Lead.Browser).GetStatusUpdateAsync(ofGoal, Ct)).Likes;
         Assert.True(seen.IsLiked);
-        Assert.Equal(["Lina Haddad", "Nour Aziz"], seen.Names);
-        Assert.Equal(["Lina Haddad", "Nour Aziz"], await db.StatusUpdateLikes.OrderBy(like => like.Person.Name).Select(like => like.Person.Name).ToListAsync(Ct));
-        Assert.False(await db.People.AnyAsync(person => person.Name == "Omar Said", Ct));
+        Assert.Equal(["Lina Haddad", "Nour Aziz", "Omar Said"], seen.Names.Order());
+        Assert.Equal(["Lina Haddad", "Nour Aziz", "Omar Said"], await db.StatusUpdateLikes.OrderBy(like => like.Person.Name).Select(like => like.Person.Name).ToListAsync(Ct));
+        Assert.NotNull((await db.People.SingleAsync(person => person.Name == "Omar Said", Ct)).DeactivatedAt);
+        Assert.Equal((null, null), (await db.GoalStatusUpdates.Select(row => row.AuthorId).SingleAsync(Ct), await db.StatusUpdates.Select(row => row.AuthorId).SingleAsync(Ct)));
     }
 
     [Fact]

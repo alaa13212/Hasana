@@ -28,7 +28,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IReadOnlyList<PostedStatusUpdate> posted = PostedStatusUpdate.ListOf(facts.StatusUpdates, clock.GetUtcNow());
-        GoalStatusUpdates updates = new(posted, await statusUpdates.EnsurePeopleAsync(posted, cancellationToken), calendar);
+        PostedGoalUpdates updates = new(posted, await statusUpdates.EnsurePeopleAsync(posted, cancellationToken), calendar);
         DateOnly undatedDay = facts.NewestUpdateAt is { } postedAt ? calendar.DayOf(postedAt) : calendar.Today;
         (GoalPeriod period, bool isPeriodGiven) = facts.PeriodOf(undatedDay, await db.ReadGoalYearStartMonthAsync(cancellationToken));
         await db.ChangeHoldingImportAsync(async () =>
@@ -77,7 +77,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
         JsonNode? connected = await stored.ReadAsync(RawItemKind.GoalConnections, gid, cancellationToken);
         return new GoalFacts(record, sharing, (await stored.ReadAsync(RawItemKind.GoalStatusUpdates, gid, cancellationToken)).RecordsOf().ToList())
         {
-            Items = connected is null ? null : AsanaGoalItem.ListOf(connected),
+            Items = connected is null ? null : AsanaGoalItems.Of(connected),
         };
     }
 

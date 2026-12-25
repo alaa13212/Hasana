@@ -19,7 +19,14 @@ internal sealed class ImportReport(ImportSource source)
         Subject = loss.Subject.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
         SubjectGid = loss.Gid,
         WaitsOn = loss.WaitsOn.AsPlainName(ImportReportEntry.MAX_SUBJECT_LENGTH).NullIfBlank(),
+        AsanaFigure = loss.AsanaFigure,
         Figure = loss.Figure,
         Date = loss.Date,
     });
+
+    public void AddRange(IEnumerable<ReportedLoss> losses)
+    {
+        foreach (ReportedLoss loss in losses)
+            Add(loss);
+    }
 }

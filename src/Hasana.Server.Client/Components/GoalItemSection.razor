@@ -43,7 +43,11 @@
                     {
                         <span class="item-cell goal-item-progress">@Progress(row)</span>
                     }
-                    @if (HasWeights)
+                    @if (HasWeights && !(IsWeighed?.Invoke(row) ?? true))
+                    {
+                        <span class="item-cell"></span>
+                    }
+                    else if (HasWeights)
                     {
                         <span class="item-cell goal-weight-cell">
                             <span class="cell-words">@Localizer["Weight"]</span>
@@ -112,6 +116,10 @@
     /// <summary>Whether the items' weights are shown.</summary>
     [Parameter]
     public bool HasWeights { get; set; }
+
+    /// <summary>Whether a row shows its weight while <see cref="HasWeights" />; null for every row.</summary>
+    [Parameter]
+    public Func<TRow, bool>? IsWeighed { get; set; }
 
     /// <summary>What may be connected here, each kind with its own picker.</summary>
     [Parameter, EditorRequired]

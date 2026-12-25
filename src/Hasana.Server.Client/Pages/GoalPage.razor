@@ -143,7 +143,7 @@ else
                     <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
                                      Kinds="@(hasProjects ? [GoalChoiceKind.Backlog, GoalChoiceKind.Portfolio] : [GoalChoiceKind.Project, GoalChoiceKind.Portfolio])"
                                      EmptyText="@(connections.HasHiddenWork ? null : Localizer[hasProjects ? "NoRelatedWork" : "NoConnectedWork"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }"
-                                     OnChanged="ReloadAsync" Class="order-4"/>
+                                     HasWeights="goal.CanEdit && hasProjects && related.Any(row => row.IsKeptOutByWeight)" IsWeighed="row => row.IsKeptOutByWeight" OnChanged="ReloadAsync" Class="order-4"/>
                 }
                 @if (updates.Earlier.Count > 0)
                 {

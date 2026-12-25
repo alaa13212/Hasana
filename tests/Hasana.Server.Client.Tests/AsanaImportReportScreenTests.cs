@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Import;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Server.Client.Components;
 
@@ -79,8 +80,8 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Left out of the goal Lobby|Left out of the goal, which would sit under itself Grow|Task not connected: a goal takes no tasks Call Lina|Nothing connected: Asana did not show what was|Not counted: the project arrived as a Backlog Ideas|No longer counts all it did in Asana: 62% in Asana, 40% in Hasana|No longer counts all it did in Asana: 62% in Asana, no figure in Hasana", "Comments and history of Asana goals are not brought in")]
-    [InlineData("ar", "لم يُربط بالهدف Lobby|لم يُربط بالهدف لأن الهدف سيقع تحت نفسه Grow|مهمة لم تُربط: لا تُربط المهام بالأهداف Call Lina|لم يُربط به شيء لأن Asana لم تعرض ما كان مرتبطًا به|لا يُحتسب لأن المشروع وصل قائمة أعمال مؤجلة Ideas|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، و40% في Hasana|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، وبلا رقم في Hasana", "لا تُستورد التعليقات على الأهداف في Asana ولا سجلها")]
+    [InlineData("en", "Left out of the goal Lobby|Left out of the goal, which would sit under itself Grow|Task not connected: a goal takes no tasks Call Lina|Nothing connected: Asana did not show what was|Not counted: the project arrived as a Backlog Ideas|No longer counts all it did in Asana: 62% in Asana, 40% in Hasana|No longer counts all it did in Asana: 62% in Asana, no figure in Hasana|No longer counts all it did in Asana: 1,200.5 SAR in Asana, 900 SAR in Hasana|One connected item left out: Asana did not show it|Not counted: the sub-goal arrived with no measure Win|Sub-goal no longer at its figure in Asana Keep|Closed on the day of the import: Asana did not give its closing day", "Comments and history of Asana goals are not brought in")]
+    [InlineData("ar", "لم يُربط بالهدف Lobby|لم يُربط بالهدف لأن الهدف سيقع تحت نفسه Grow|مهمة لم تُربط: لا تُربط المهام بالأهداف Call Lina|لم يُربط به شيء لأن Asana لم تعرض ما كان مرتبطًا به|لا يُحتسب لأن المشروع وصل قائمة أعمال مؤجلة Ideas|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، و40% في Hasana|لم يعد يحتسب كل ما كان يحتسبه في Asana: 62% في Asana، وبلا رقم في Hasana|لم يعد يحتسب كل ما كان يحتسبه في Asana: 1,200.5 SAR في Asana، و900 SAR في Hasana|عنصر مرتبط لم يُستورد لأن Asana لم تعرضه|لا يُحتسب لأن الهدف الفرعي وصل بلا قياس Win|هدف فرعي تغيّر رقمه عما كان في Asana Keep|أُغلق في يوم الاستيراد لأن Asana لم تعطِ يوم إغلاقه", "لا تُستورد التعليقات على الأهداف في Asana ولا سجلها")]
     public void What_a_goal_is_no_longer_connected_to_is_listed_with_its_figures_and_the_comments_left_out_once(string code, string told, string leftOut)
     {
         IReadOnlyList<ImportReportRow> entries =
@@ -91,8 +92,13 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
             new(3, ImportReportKind.GoalTaskDropped, "6001", "Paint", "Call Lina", null),
             new(4, ImportReportKind.GoalItemsUnavailable, "6001", "Paint", null, null),
             new(5, ImportReportKind.GoalBacklogNotCounted, "6001", "Paint", "Ideas", null),
-            new(6, ImportReportKind.GoalFigureChanged, "6001", "Paint", "62%", null) { Figure = "40%" },
+            new(6, ImportReportKind.GoalFigureChanged, "6001", "Paint", "62%", null) { Figure = new GoalAmount(GoalMeasureKind.SubgoalAverage, string.Empty, 40.7m) },
             new(7, ImportReportKind.GoalFigureChanged, "6001", "Paint", "62%", null),
+            new(9, ImportReportKind.GoalFigureChanged, "6001", "Paint", null, null) { AsanaFigure = new GoalAmount(GoalMeasureKind.SubgoalSum, "SAR", 1200.5m), Figure = new GoalAmount(GoalMeasureKind.SubgoalSum, "SAR", 900) },
+            new(10, ImportReportKind.GoalItemWithheld, "6001", "Paint", null, null),
+            new(11, ImportReportKind.GoalSubgoalUnmeasured, "6001", "Paint", "Win", null),
+            new(12, ImportReportKind.GoalSubgoalChanged, "6001", "Paint", "Keep", null),
+            new(13, ImportReportKind.GoalClosingDayMissing, "6001", "Paint", null, null),
         ];
 
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
