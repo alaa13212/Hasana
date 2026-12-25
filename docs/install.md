@@ -86,6 +86,8 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
   Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
 - **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
 
+A notice waits a minute before it goes. Notices of one Inbox group, or of the Due dates one change moved, go as one message with a count and no task names, once a minute passes without another and at most 5 minutes after the first.
+
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
 Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox. One person can have push on for 20 devices: turning it on for one more ends it on the one they used longest ago.

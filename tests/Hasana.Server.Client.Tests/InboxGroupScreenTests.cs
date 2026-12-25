@@ -52,8 +52,57 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         page.Find("#inbox-open-group-11").Click();
 
         Assert.Equal(["inbox-group-11", "inbox-item-3"], RowIds(page));
-        Assert.Empty(Server.CallsTo<IInboxService>(service => service.MarkSeenAsync(0, default)));
-        Assert.Empty(Server.CallsTo<IInboxService>(service => service.MarkItemsSeenAsync(default!, default)));
+        AssertNothingSeen();
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_link_of_a_message_shows_the_group_unfolded_and_focused_and_marks_nothing_seen(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<InboxPage> page = Show(InboxLink.PathOfGroup([12]));
+
+        page.WaitForAssertion(() => Assert.Contains("inbox-open-group-11", _elements.Focused));
+        Assert.Equal(["inbox-group-11", "inbox-item-13", "inbox-item-12", "inbox-item-11", "inbox-item-3"], RowIds(page));
+        Assert.Empty(page.FindAll("#task-pane"));
+        AssertNothingSeen();
+        AssertFitsAPhone(page);
+
+        page.Find("#inbox-open-group-11").Click();
+
+        Assert.Equal(["inbox-group-11", "inbox-item-3"], RowIds(page));
+    }
+
+    [Fact]
+    public void The_link_of_a_message_shows_the_rest_of_the_group_when_its_newest_items_are_gone()
+    {
+        IRenderedComponent<InboxPage> page = Show(InboxLink.PathOfGroup([15, 14, 13, 12, 11]));
+
+        page.WaitForAssertion(() => Assert.Contains("inbox-open-group-11", _elements.Focused));
+        Assert.Equal(["inbox-group-11", "inbox-item-13", "inbox-item-12", "inbox-item-11", "inbox-item-3"], RowIds(page));
+        AssertNothingSeen();
+    }
+
+    [Fact]
+    public void The_link_of_a_message_whose_items_are_all_gone_shows_the_Inbox_as_it_is()
+    {
+        IRenderedComponent<InboxPage> page = Show(InboxLink.PathOfGroup([15, 14]));
+
+        Assert.Equal(["inbox-group-11", "inbox-item-3"], RowIds(page));
+        AssertNothingSeen();
+    }
+
+    [Fact]
+    public async Task The_link_of_a_message_reads_an_open_Inbox_again_for_a_group_that_came_since()
+    {
+        AnswerInbox();
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        AnswerInbox(Grouped(11, 12, 13));
+
+        await page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(InboxLink.PathOfGroup([13])));
+
+        page.WaitForAssertion(() => Assert.Contains("inbox-item-11", RowIds(page)));
+        AssertNothingSeen();
     }
 
     [Fact]
@@ -188,6 +237,12 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
     }).ToArray();
 
     private static List<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li[id]").Select(row => row.Id).ToList();
+
+    private void AssertNothingSeen()
+    {
+        Assert.Empty(Server.CallsTo<IInboxService>(service => service.MarkSeenAsync(0, default)));
+        Assert.Empty(Server.CallsTo<IInboxService>(service => service.MarkItemsSeenAsync(default!, default)));
+    }
 
     /// <summary>Has the Inbox hold <paramref name="items" /> and item 3.</summary>
     private void AnswerInbox(params InboxItemView[] items) => DefaultServerAnswers.AnswerInbox(Server, [.. items, DefaultServerAnswers.INBOX_ITEMS[2]]);

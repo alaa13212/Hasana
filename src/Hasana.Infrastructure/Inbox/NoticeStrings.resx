@@ -456,4 +456,52 @@
   <data name="WizardRoundFinished" xml:space="preserve">
     <value>{0} finished answering questions on {1}</value>
   </data>
+  <data name="GroupDueDateChangedTwo" xml:space="preserve">
+    <value>{0} changed the Due date on {1:N0} tasks</value>
+  </data>
+  <data name="GroupDueDateChangedFew" xml:space="preserve">
+    <value>{0} changed the Due date on {1:N0} tasks</value>
+  </data>
+  <data name="GroupDueDateChangedMany" xml:space="preserve">
+    <value>{0} changed the Due date on {1:N0} tasks</value>
+  </data>
+  <data name="GroupDueDateChangedOther" xml:space="preserve">
+    <value>{0} changed the Due date on {1:N0} tasks</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneTwo" xml:space="preserve">
+    <value>{0} put the Due date on {1:N0} tasks back</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneFew" xml:space="preserve">
+    <value>{0} put the Due date on {1:N0} tasks back</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneMany" xml:space="preserve">
+    <value>{0} put the Due date on {1:N0} tasks back</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneOther" xml:space="preserve">
+    <value>{0} put the Due date on {1:N0} tasks back</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedTwo" xml:space="preserve">
+    <value>{0} moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedFew" xml:space="preserve">
+    <value>{0} moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedMany" xml:space="preserve">
+    <value>{0} moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedOther" xml:space="preserve">
+    <value>{0} moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedTwo" xml:space="preserve">
+    <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedFew" xml:space="preserve">
+    <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedMany" xml:space="preserve">
+    <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
+    <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
+  </data>
 </root>

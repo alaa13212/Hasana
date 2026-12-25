@@ -105,6 +105,9 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.FormFullToday, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.ProjectForms) },
     }.ToFrozenDictionary();
 
+    /// <summary>Whether the kind tells that a task's Due date moved.</summary>
+    public bool IsDueDateMove => LeastWeight == NoticeWeight.DateChange;
+
     /// <summary>The facts of <paramref name="kind" />.</summary>
     public static NoticeFacts Of(NoticeKind kind) => FACTS[kind];
 
