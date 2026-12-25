@@ -1,6 +1,7 @@
 namespace Hasana.Domain.WizardRounds;
 
 /// <summary>What a Wizard round asks, read from its file.</summary>
+// ReSharper disable once NotAccessedPositionalProperty.Global
 public sealed record WizardRound(string Title, string? Tagline, IReadOnlyList<WizardQuestion> Questions)
 {
     /// <summary>The largest file that is a round, in bytes.</summary>

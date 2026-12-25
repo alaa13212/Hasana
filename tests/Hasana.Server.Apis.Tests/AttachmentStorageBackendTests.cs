@@ -18,6 +18,7 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>An install whose configuration puts attached files in object storage, over HTTP.</summary>
+[Collection(typeof(ObjectStorageCollection))]
 public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, ObjectStorageContainers containers)
 {
     private const string UNREACHABLE = "http://127.0.0.1:1";

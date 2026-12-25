@@ -1,8 +1,9 @@
 # Every push to development, so every merge, checks the whole solution on Linux. A pull request into development, an
 # integration pull request, checks the projects it can break, inspectcode included; its `build-and-test` result is the
 # check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI, so that the full
-# check runs once per batch; scripts/check.sh is their quick check before a push. The build job builds once and shares
-# that build with the jobs after it.
+# check runs once per batch; scripts/check.sh is their quick check before a push. The jobs wait for nothing: each builds
+# what it needs, because a shared build would add its whole time to every run. full-inspection.yml adds the solution-wide
+# inspectcode after a merge.
 name: CI
 
 on:
@@ -39,122 +40,110 @@ jobs:
         run: node --test src/Hasana.Server.Client/Editor/test/*.test.js
       - name: No duplicated blocks
         run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
-
-  build:
-    runs-on: ubuntu-latest
-    outputs:
-      projects: ${{ steps.affected.outputs.projects }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # A pull request checks out its merge commit, whose first parent is development.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
-      - name: Find the affected projects
-        id: affected
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            projects=$(sh scripts/affected-projects.sh HEAD^1)
-          else
-            projects=$(sh scripts/affected-projects.sh)
-          fi
-          {
-            echo 'projects<<END'
-            echo "$projects"
-            echo 'END'
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo '### Affected projects'
-            echo "${projects:-None}" | sed 's/^/- /'
-          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-dotnet@v6
-        if: steps.affected.outputs.projects
         with:
           global-json-file: global.json
-      - name: Cache the NuGet packages
-        if: steps.affected.outputs.projects
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          # The same key as in .github/actions/restore-build.
-          key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
-      - uses: actions/setup-node@v6
-        if: steps.affected.outputs.projects
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: src/Hasana.Server.Client/Editor/package-lock.json
-      - name: Cache the Tailwind CLI and daisyUI
-        if: steps.affected.outputs.projects
-        uses: actions/cache@v6
-        with:
-          path: |
-            src/Hasana.Server.Client/Tools
-            src/Hasana.Server.Client/Styles/daisyui*.mjs
-          key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
-      - name: Build with analyzers (warnings are errors)
-        if: steps.affected.outputs.projects
-        # The tools are restored here so that the package cache holds them.
-        run: |
-          dotnet tool restore
-          dotnet build affected.slnf -m
-      - name: Pack the build
-        if: steps.affected.outputs.projects
-        run: |
-          git ls-files -z --others --ignored --exclude-standard | grep -zv '/node_modules/' > "$RUNNER_TEMP/outputs"
-          tar --null -T "$RUNNER_TEMP/outputs" --use-compress-program='zstd -T0' -cf "$RUNNER_TEMP/build.tar.zst"
-      - uses: actions/upload-artifact@v7
-        if: steps.affected.outputs.projects
-        with:
-          name: build
-          path: ${{ runner.temp }}/build.tar.zst
-          compression-level: 0
-          retention-days: 1
-          # A rerun of this job replaces the build of the attempt before.
-          overwrite: true
+      # The lint job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
+      - name: Whitespace
+        run: dotnet format whitespace . --folder --verify-no-changes
 
-  format:
-    needs: build
-    if: needs.build.outputs.projects
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/restore-build
-      # The build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left to check.
-      - name: Whitespace
-        run: dotnet format whitespace affected.slnf --verify-no-changes --no-restore
-      - uses: actions/setup-node@v6
-        if: contains(needs.build.outputs.projects, 'src/Hasana.Server/')
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: src/Hasana.Server.Client/Editor/package-lock.json
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+      # The whole solution, because an accessor is unused only when no project uses it.
+      - name: Build with analyzers (warnings are errors)
+        if: steps.setup.outputs.projects
+        run: dotnet build Hasana.slnx -m
+      - name: Unused accessors
+        if: steps.setup.outputs.projects
+        run: dotnet run scripts/unused-accessors.cs
       - name: Third-party notices are up to date
-        if: contains(needs.build.outputs.projects, 'src/Hasana.Server/')
+        if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
 
-  inspectcode:
-    needs: build
-    if: github.event_name == 'pull_request' && needs.build.outputs.projects
+  api-tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4]
     steps:
+      # Pulled during the build, so that the tests do not wait for them.
+      - name: Start pulling the containers
+        run: |
+          for image in postgres:16 redis:7 testcontainers/ryuk:0.14.0 chrislusf/seaweedfs:4.58 mcr.microsoft.com/azure-storage/azurite:3.35.0; do
+            nohup docker pull -q "$image" > /dev/null 2>&1 &
+          done
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/restore-build
-      - name: Inspectcode
-        run: sh scripts/inspect.sh affected.slnf
-
-  test:
-    needs: build
-    if: needs.build.outputs.projects
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/restore-build
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+        with:
+          tools: 'false'
+      # The lint job runs the analyzers.
+      - name: Build
+        if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
+        run: dotnet build tests/Hasana.Server.Apis.Tests -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
       - name: Test
-        run: dotnet test --solution affected.slnf --no-build --max-parallel-test-modules "$(nproc)"
+        if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
+        run: sh scripts/test-shard.sh Hasana.Server.Apis.Tests ${{ matrix.share }}/${{ strategy.job-total }}
 
-  # One result for the whole run. The jobs above are skipped when no project is affected or the event does not run them.
+  other-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+        with:
+          tools: 'false'
+      - name: Build
+        if: contains(steps.setup.outputs.projects, 'tests/')
+        run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
+      - name: Test
+        if: contains(steps.setup.outputs.projects, 'tests/')
+        run: |
+          failed=
+          for tests in tests/*/bin/Debug/net11.0; do
+            name=$(basename "${tests%/bin/*}")
+            [ "$name" != Hasana.Server.Apis.Tests ] || continue
+            "$tests/$name" -noColor || failed="$failed $name"
+          done
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
+
+  inspectcode:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+      - name: Restore and build the source generators
+        if: steps.setup.outputs.projects
+        run: |
+          dotnet restore Hasana.slnx
+          dotnet build src/Hasana.Analyzers --no-restore -p:RunAnalyzers=false
+          dotnet build src/Hasana.RemoteService.Generator --no-restore -p:RunAnalyzers=false
+      - name: Inspectcode
+        if: steps.setup.outputs.projects
+        run: sh scripts/inspect.sh --share ${{ matrix.share }}/${{ strategy.job-total }} affected.slnf
+
+  # One result for the whole run. inspectcode is skipped after a merge.
   build-and-test:
-    needs: [scripts, build, format, inspectcode, test]
+    needs: [scripts, lint, api-tests, other-tests, inspectcode]
     if: always()
     runs-on: ubuntu-latest
     steps:
