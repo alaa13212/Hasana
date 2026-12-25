@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using Hasana.Application.Agents;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Push;
 using Hasana.Infrastructure.Database;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Push;
 
-internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, ICurrentBrowser browser, IPushKeys keys, PushHosts hosts, IConfiguredAddress address, TimeProvider clock) : IPushDeviceService
+internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, ICurrentSession session, ICurrentBrowser browser, IPushKeys keys, PushHosts hosts, IConfiguredAddress address, TimeProvider clock) : IPushDeviceService
 {
     private const int SECRET_BYTES = 16;
 
@@ -74,11 +75,14 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
     {
         long me = actor.RequirePersonId();
         Guid? key = browser.Key;
+        SessionSignIn signIn = await session.GetSignInAsync();
         PushDevice? kept = null;
         await db.ChangeHoldingPersonAsync(me, async () =>
         {
             if (!await db.People.AnyAsync(person => person.Id == me && person.DeactivatedAt == null, cancellationToken))
                 throw new RefusedException(Refusal.UnknownPerson);
+
+            await db.RequireCurrentSignInAsync(me, signIn, cancellationToken);
 
             List<PushDevice> here = await db.PushDevices.Where(device => device.BrowserKey == key || device.Address == form.Address).ToListAsync(cancellationToken);
             kept = choose(here.Where(device => device.PersonId == me).MaxBy(device => device.BrowserKey == key), me);

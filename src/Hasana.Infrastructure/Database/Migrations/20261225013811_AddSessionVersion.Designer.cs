@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225020651_AddProviderEmail")]
-partial class AddProviderEmail
+[Migration("20261225013811_AddSessionVersion")]
+partial class AddSessionVersion
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -290,6 +290,10 @@ partial class AddProviderEmail
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
 
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
+
                 b.Property<string>("SignInMethod")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -447,6 +451,10 @@ partial class AddProviderEmail
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -3043,11 +3051,6 @@ partial class AddProviderEmail
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
-                b.Property<string>("ProviderEmail")
-                    .HasMaxLength(320)
-                    .HasColumnType("character varying(320)")
-                    .HasColumnName("provider_email");
-
                 b.Property<string>("ProviderSubject")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3057,6 +3060,10 @@ partial class AddProviderEmail
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.HasKey("Id")
                     .HasName("pk_people");

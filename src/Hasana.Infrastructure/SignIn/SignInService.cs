@@ -60,12 +60,9 @@ internal sealed class SignInService(
         }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
-        {
-            person.PasswordHash = hasher.HashPassword(person, signIn.Password);
-            await db.SaveChangesAsync(cancellationToken);
-        }
+            await RehashAsync(person, signIn.Password, cancellationToken);
 
-        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
+        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();
@@ -78,4 +75,12 @@ internal sealed class SignInService(
 
     public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken) =>
         adminSignInLinks.SignInAsync(link.Token, cancellationToken);
+
+    /// <summary>Hashes <paramref name="password" /> afresh for <paramref name="person" />, unless the password it was checked against was replaced meanwhile.</summary>
+    private async Task RehashAsync(Person person, string password, CancellationToken cancellationToken)
+    {
+        string fresh = hasher.HashPassword(person, password);
+        await db.People.Where(candidate => candidate.Id == person.Id && candidate.PasswordHash == person.PasswordHash)
+            .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.PasswordHash, fresh), cancellationToken);
+    }
 }

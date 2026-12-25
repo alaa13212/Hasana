@@ -417,6 +417,9 @@
   <data name="SaveNewPassword" xml:space="preserve">
     <value>حفظ كلمة المرور وتسجيل الدخول</value>
   </data>
+  <data name="ResetPasswordEffects" xml:space="preserve">
+    <value>عند حفظها يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.</value>
+  </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>لا يستطيع ذلك إلا مسؤول مساحة العمل.</value>
   </data>
@@ -10175,5 +10178,8 @@
   </data>
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>أرسل الوكيل عناصر كثيرة في طلب واحد. يمكنه إرسال عدد أقل في كل مرة.</value>
+  </data>
+  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
+    <value>أُعيد تعيين كلمة مرورك بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
   </data>
 </root>

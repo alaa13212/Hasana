@@ -6,6 +6,9 @@ public interface IPushHere
     /// <summary>Ends push in the browser for anyone but the person with <paramref name="personId" />.</summary>
     Task EndForOthersAsync(long personId, CancellationToken cancellationToken);
 
+    /// <summary>Ends push for the person with <paramref name="personId" /> in every other browser.</summary>
+    Task EndElsewhereAsync(long personId, CancellationToken cancellationToken);
+
     /// <summary>Ends push in the browser.</summary>
     Task EndAsync(CancellationToken cancellationToken);
 

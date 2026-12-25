@@ -61,6 +61,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Until when every authenticator code, or password given to add one, is refused after too many wrong ones, or null when none is.</summary>
     public DateTimeOffset? AuthenticatorLockedUntil { get; set; }
 
+    /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset.</summary>
+    public int SessionVersion { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When a workspace admin deactivated the person, or null while they are active.</summary>

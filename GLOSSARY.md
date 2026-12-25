@@ -71,6 +71,10 @@ _Avoid_: Admin user, superuser, owner
 A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
 _Avoid_: Local account, credentials
 
+**Password reset**:
+A person setting a new password for their Password account from a link emailed to them, which works once and for an hour. It ends whatever else acts for them: their Agent connections and push in every other browser at once, and their other Sessions, however they signed in, at the next Re-check, within 30 minutes. A session of theirs in the browser that made it goes on, and push there stays on. Accepting an Invite, and adding or removing an Authenticator code, end nothing.
+_Avoid_: Recovery
+
 **Authenticator code**:
 The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, adding it takes the current password in a session started with one, and removing it takes a current code.
 _Avoid_: 2FA code, MFA token, one-time password
@@ -87,7 +91,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it and its person is on an Allowed email domain; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that no Password reset came after the sign-in, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it and its person is on an Allowed email domain; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -540,7 +544,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, removing its person's Allowed email domain ends one from the sign-in provider, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, removing its person's Allowed email domain ends one from the sign-in provider, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation or Password reset, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:
@@ -582,7 +586,7 @@ The tie between a person and their one Slack account, made by the person signing
 _Avoid_: Slack user, connection
 
 **Push device**:
-A browser on one device where a person turned push on; signing out there or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails or the browser's push service no longer knows it; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
+A browser on one device where a person turned push on; signing out there, a Password reset in another browser or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails or the browser's push service no longer knows it; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
 _Avoid_: Subscription, endpoint
 
 **Reminder hour**:

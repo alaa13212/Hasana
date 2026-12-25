@@ -336,6 +336,9 @@
   <data name="SaveNewPassword" xml:space="preserve">
     <value>Save password and sign in</value>
   </data>
+  <data name="ResetPasswordEffects" xml:space="preserve">
+    <value>When you save it, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
+  </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>Only a workspace admin can do this.</value>
   </data>
@@ -10175,5 +10178,8 @@
   </data>
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>An agent sent too many items in one call. It can send fewer at a time.</value>
+  </data>
+  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
+    <value>Your password was reset after you signed in here. Sign in again.</value>
   </data>
 </root>

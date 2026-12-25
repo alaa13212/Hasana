@@ -45,10 +45,7 @@ internal sealed class AgentConnectionService(
             throw new RefusedException(Refusal.UnknownAgentConnection);
 
         DateTimeOffset now = clock.GetUtcNow();
-        await db.AgentConnections.Where(connection => connection.Id == connectionId && connection.EndedAt == null)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(connection => connection.EndedAt, now)
-                .SetProperty(connection => connection.EncryptedProviderToken, (string?)null), cancellationToken);
+        await db.AgentConnections.Where(connection => connection.Id == connectionId).EndAsync(now, cancellationToken);
     }
 
     public async Task BlockClientAsync(long clientId, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -9,6 +10,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Projects;
@@ -246,6 +248,28 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     /// <summary>A workspace admin with a password account, added straight to the database, signed in in a browser of their own.</summary>
     public Task<Member> AddAdminAsync(string name) => AddAccountAsync(new AccountSpec(name, IsAdmin: true));
+
+    /// <summary>A reset of the password of <paramref name="member" /> in a new browser, ready to be sent.</summary>
+    public async Task<Func<Task>> PrepareResetAsync(Member member)
+    {
+        string token = await CreateResetLinkAsync(member);
+        IPasswordResetService resets = Server.Api<IPasswordResetService>(new CookieContainer());
+        return () => resets.ResetAsync(new PasswordResetForm { Token = token, Password = SetupTests.PASSWORD }, Ct);
+    }
+
+    /// <summary>The secret of a new password reset link for <paramref name="member" />.</summary>
+    public async Task<string> CreateResetLinkAsync(Member member)
+    {
+        SecretToken token = SecretToken.Create();
+        await using HasanaDbContext db = Server.OpenDatabase();
+        db.PasswordResets.Add(new PasswordReset { PersonId = member.Id, TokenHash = token.Hash, ExpiresAt = Server.Clock.GetUtcNow() + PasswordResetLink.LIFETIME });
+        await db.SaveChangesAsync(Ct);
+        return token.Value;
+    }
+
+    /// <summary>Resets the password of <paramref name="member" /> to <see cref="SetupTests.PASSWORD" /> in <paramref name="browser" />.</summary>
+    public async Task ResetPasswordAsync(Member member, CookieContainer browser) =>
+        await Server.Api<IPasswordResetService>(browser).ResetAsync(new PasswordResetForm { Token = await CreateResetLinkAsync(member), Password = SetupTests.PASSWORD }, Ct);
 
     /// <summary>A new person with the team and role of <paramref name="seat" />.</summary>
     public Task<Member> AddPersonToAsync(string name, (long TeamId, TeamRole Role) seat) =>

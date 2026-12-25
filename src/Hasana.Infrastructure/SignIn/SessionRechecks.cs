@@ -28,7 +28,7 @@ internal sealed class SessionRechecks(
 
     public async Task<SessionRecheck> RecheckAsync(SessionToRecheck session, CancellationToken cancellationToken)
     {
-        if (await FindActiveAsync(session.PersonId, cancellationToken) is not { } person)
+        if (await FindCurrentAsync(session, cancellationToken) is not { } person)
             return SessionRecheck.ENDED;
 
         SessionSignIn signIn = session.SignIn;
@@ -47,7 +47,7 @@ internal sealed class SessionRechecks(
                 return SessionRecheck.ENDED;
             }
 
-            if (await FindActiveAsync(session.PersonId, cancellationToken) is not { } current)
+            if (await FindCurrentAsync(session, cancellationToken) is not { } current)
                 return SessionRecheck.ENDED;
 
             person = current;
@@ -62,8 +62,9 @@ internal sealed class SessionRechecks(
         return await CheckGroupsAsync(signIn, cancellationToken);
     }
 
-    private Task<Person?> FindActiveAsync(long personId, CancellationToken cancellationToken) =>
-        db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken);
+    /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or had their password reset since its sign-in.</summary>
+    private Task<Person?> FindCurrentAsync(SessionToRecheck session, CancellationToken cancellationToken) => db.People.AsNoTracking().SingleOrDefaultAsync(
+        candidate => candidate.Id == session.PersonId && candidate.DeactivatedAt == null && candidate.SessionVersion == session.SignIn.Version, cancellationToken);
 
     /// <summary>Whether the connected provider's allowed email domains, as they are now, let <paramref name="person" /> sign in.</summary>
     private async Task<bool> IsAllowedAsync(Person person, CancellationToken cancellationToken) =>
