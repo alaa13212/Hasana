@@ -10,13 +10,16 @@ public readonly record struct ProjectFromTemplateReadout(IReadOnlyList<string> M
     /// <summary>Whether the review rules of the template were not the caller's to set there.</summary>
     public required bool HasUsualReviewRules { get; init; }
 
+    /// <summary>The required reviewers of the template who are deactivated.</summary>
+    public required IReadOnlyList<string> Reviewers { get; init; }
+
     /// <summary>The Forms that send to nobody yet.</summary>
     public required IReadOnlyList<string> FormsWithoutTeam { get; init; }
 
     /// <summary>The Rules that name something they cannot use.</summary>
     public required IReadOnlyList<string> RulesToFix { get; init; }
 
-    /// <summary>The Task templates that came along without everything they hold.</summary>
+    /// <summary>The Task templates that came along without everything they hold, or with a task given to nobody because of who fills its Template role.</summary>
     public required IReadOnlyList<string> PartialTaskTemplates { get; init; }
 
     /// <summary>The Template roles nobody was named for, in order.</summary>

@@ -106,6 +106,8 @@ public sealed class AgentTaskTemplateToolTests(PostgresContainer postgres) : Tas
 
         ProjectDetail project = await Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = Cast.ProjectId }, Ct);
         Assert.Empty(project.Sections.SelectMany(section => section.Tasks));
+        await Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = Cast.ProjectId, Visibility = ItemVisibility.Private }, Ct);
+        await outsider.AssertRefusedAsync(Refusal.UnknownTaskTemplate, Creating(new { projectId = Cast.ProjectId, name = "Autumn launch", templateId = id }));
     }
 
     private protected override async Task PrepareAsync() => _air = await Templates.AddAirAsync();

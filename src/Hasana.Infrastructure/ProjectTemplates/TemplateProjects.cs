@@ -50,7 +50,7 @@ internal sealed class TemplateProjects(
                 db.ProjectTemplates.AsNoTracking().WithSetup().Include(item => item.Views).Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), form.TemplateId, cancellationToken);
             Project project = await AddProjectAsync(form, template, cancellationToken);
             Dictionary<long, TemplateRoleFill> fills = await RequireFillsAsync(form.Roles, template, cancellationToken);
-            bool hasUsualReviewRules = !await SetReviewRulesAsync(project, template, cancellationToken);
+            (bool hasUsualReviewRules, List<string> leftOutReviewers) = await SetReviewRulesAsync(project, template, cancellationToken);
             SetupCarry carry = new(project, template, await FillAsync(project, template, cancellationToken) with { Fills = fills });
             List<TemplateMemberSummary> members = await AddMembersAsync(project.Id, template.Id, cancellationToken);
             (List<string> leftOutPortfolios, int privateCount) = await JoinPortfoliosAsync(project.Id, template.Id, cancellationToken);
@@ -60,6 +60,7 @@ internal sealed class TemplateProjects(
             {
                 RolePeople = await AddRolesAsync(carry, cancellationToken),
                 HasUsualReviewRules = hasUsualReviewRules,
+                Reviewers = leftOutReviewers,
                 FormsWithoutTeam = madeParts.FormsWithoutTeam,
                 RulesToFix = madeParts.RulesToFix,
                 PartialTaskTemplates = madeParts.PartialTaskTemplates,
@@ -125,18 +126,18 @@ internal sealed class TemplateProjects(
         return fills.Where(fill => fill.IsFilled).ToDictionary(fill => fill.RoleId);
     }
 
-    /// <summary>Gives <paramref name="project" /> the review rules of <paramref name="template" />, without reviewers whose accounts are off; false when they differ from the usual ones and the caller may not carry them there.</summary>
-    private async Task<bool> SetReviewRulesAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
+    /// <summary>Gives <paramref name="project" /> the review rules of <paramref name="template" />, without reviewers whose accounts are off, and answers their names; the usual ones stay when the caller may not carry others there.</summary>
+    private async Task<(bool HasUsual, List<string> LeftOut)> SetReviewRulesAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
     {
         if (template.ReviewRules == ReviewRules.USUAL && template.RequiredReviewers.Count == 0)
-            return true;
+            return (false, []);
 
         if (!await reviewRules.CanCarryAsync(template.TeamId, project.TeamId, cancellationToken))
-            return false;
+            return (true, []);
 
         project.ReviewBy(template.ReviewRules);
         db.ProjectRequiredReviewers.AddRange(template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is null).Select(rule => new ProjectRequiredReviewer { ProjectId = project.Id, PersonId = rule.PersonId }));
-        return true;
+        return (false, template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is not null).OrderBy(rule => rule.Person.Name).ThenBy(rule => rule.PersonId).Select(rule => rule.Person.Name).ToList());
     }
 
     /// <summary>Has each person who fills a role of the template hold it as their Project role, several of them as one, and answers the names of those who may not read the project and so hold none.</summary>

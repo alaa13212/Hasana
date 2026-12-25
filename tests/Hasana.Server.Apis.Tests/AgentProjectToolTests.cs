@@ -115,6 +115,8 @@ public sealed class AgentProjectToolTests(PostgresContainer postgres) : AgentToo
             (Refusal.UnknownSection, new { projectId = Cast.ProjectId, rename, move = new[] { new { sectionId = other } } }),
             (Refusal.UnknownSection, new { projectId = Cast.ProjectId, rename, add = new[] { "New" }, addPlace = new { afterSectionId = other } }),
             (Refusal.UnknownSection, new { projectId = Cast.ProjectId, rename, move = new[] { new { sectionId = sections[0].Id, place = new { afterSectionId = sections[0].Id } } } }),
+            (Refusal.UnknownSection, new { projectId = Cast.ProjectId, rename, add = new[] { "New" }, move = new[] { new { sectionId = 0 } } }),
+            (Refusal.UnknownSection, new { projectId = Cast.ProjectId, rename, add = new[] { "New" }, move = new[] { new { sectionId = sections[0].Id, place = new { afterSectionId = 0 } } } }),
             (Refusal.MissingSectionName, new { projectId = Cast.ProjectId, rename, add = new[] { "New", "" } }),
         ];
         foreach ((Refusal expected, object change) in wrong)

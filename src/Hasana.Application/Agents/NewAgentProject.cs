@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
@@ -19,4 +20,9 @@ public sealed record NewAgentProject(
     ItemVisibility? Visibility = null,
     IReadOnlyList<string>? Sections = null,
     long? TemplateId = null,
-    IReadOnlyList<TemplateRoleFill>? Roles = null);
+    IReadOnlyList<TemplateRoleFill>? Roles = null)
+{
+    /// <summary>Whether it asks for something a project template sets.</summary>
+    [JsonIgnore]
+    public bool HasPartOfTemplate => Kind is not null || !string.IsNullOrWhiteSpace(Description) || Visibility is not null || Sections is { Count: > 0 };
+}

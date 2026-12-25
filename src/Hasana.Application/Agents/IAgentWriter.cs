@@ -2,6 +2,7 @@ using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
+using Hasana.Application.TaskTemplates;
 
 namespace Hasana.Application.Agents;
 
@@ -10,7 +11,7 @@ namespace Hasana.Application.Agents;
 public interface IAgentWriter
 {
     /// <summary>
-    ///     Creates a task as the person could in the app, from a Task template as <see cref="TaskTemplates.ITaskTemplateService.CreateTaskAsync" /> does when one is named; refuses with
+    ///     Creates a task as the person could in the app, from a Task template as <see cref="ITaskTemplateService.CreateTaskAsync" /> does when one is named; refuses with
     ///     <see cref="Refusal.UnknownTaskTemplate" /> a template of another project, and with <see cref="Refusal.AgentPartNotWithTemplate" /> what the template sets.
     /// </summary>
     Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken);

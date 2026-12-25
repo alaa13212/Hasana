@@ -1,4 +1,5 @@
 using Hasana.Application.Agents;
+using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -7,6 +8,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
@@ -75,13 +77,26 @@ public sealed class AgentProjectTemplateToolTests(PostgresContainer postgres) : 
     public async Task The_answer_says_when_the_review_rules_were_not_applied_and_names_the_owner_given()
     {
         await Templates(Cast.Sami).SetReviewRulesAsync(new TemplateReviewRulesForm { TemplateId = Template.Id, Rules = new ReviewRulesForm { ShouldCompleteOnApproval = false } }, Ct);
-        TestWorkspace.Member rami = await Cast.Workspace.AddPersonToAsync("Rami Saleh", (AirId, Domain.Teams.TeamRole.Member));
+        TestWorkspace.Member rami = await Cast.Workspace.AddPersonToAsync("Rami Saleh", (AirId, TeamRole.Member));
         await using McpClient agent = await OpenAsync(rami);
 
         AgentMadeProject made = await CreateAsync(agent, new { teamId = AirId, name = "Autumn", templateId = Template.Id, ownerId = Huda.Id });
 
         Assert.Equal((true, "Designer, Crew"), (made.FromTemplate!.HasUsualReviewRules, string.Join(", ", made.FromTemplate.SkippedRoles)));
         Assert.Equal("Huda Karim", (await agent.ReadAsync<AgentProject>("get_project", new { projectId = made.Id })).Owner?.Name);
+    }
+
+    [Fact]
+    public async Task The_answer_names_deactivated_reviewers_and_Task_templates_whose_task_nobody_gets()
+    {
+        await Templates(Cast.Sami).SetReviewRulesAsync(new TemplateReviewRulesForm { TemplateId = Template.Id, Rules = new ReviewRulesForm { RequiredReviewerIds = [Huda.Id] } }, Ct);
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Huda.Id, Ct);
+        await AddTaskTemplateAsync("Poster", form => form.Tasks[0].Assignee = TemplateAssignee.Role(DesignerId));
+        await using McpClient agent = await OpenAsync(Cast.Mona);
+
+        ProjectFromTemplate made = (await CreateAsync(agent, new { teamId = Cast.ArtId, name = "Autumn", templateId = Template.Id, roles = new[] { new { roleId = DesignerId, personId = Cast.Omar.Id } } })).FromTemplate!;
+
+        Assert.Equal((false, "Huda Karim", "Poster"), (made.IsWhole, Assert.Single(made.LeftOutReviewers), Assert.Single(made.PartialTaskTemplates)));
     }
 
     [Fact]

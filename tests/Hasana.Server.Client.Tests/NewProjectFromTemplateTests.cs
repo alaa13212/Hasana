@@ -143,16 +143,19 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Not shown as project roles because they can't read the project: Lina", "The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.",
+        "Not added as required reviewers because they are deactivated: Huda",
         "Forms that assign nobody until you set their place: Banner", "Rules that need fixing: Hand over", "Task templates that came without everything they hold: Trailer")]
     [InlineData("ar", "لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: Lina", "يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.",
+        "لم يُضافوا كمراجعين إلزاميين لأن حساباتهم معطّلة: Huda",
         "نماذج لا تُسند إلى أحد حتى تحدد مكانها: Banner", "قواعد تحتاج إلى إصلاح: Hand over", "قوالب مهام وصلت دون كل ما فيها: Trailer")]
-    public void Whoever_makes_the_project_is_told_what_waits_for_them_in_it(string code, string roles, string review, string forms, string rules, string taskTemplates)
+    public void Whoever_makes_the_project_is_told_what_waits_for_them_in_it(string code, string roles, string review, string reviewers, string forms, string rules, string taskTemplates)
     {
         UseLanguage(code);
         Server.Answer<IProjectTemplateService, ProjectFromTemplate>(service => service.CreateProjectAsync(default!, default), new ProjectFromTemplate(301, [], [], 0)
         {
             LeftOutRolePeople = ["Lina"],
             HasUsualReviewRules = true,
+            LeftOutReviewers = ["Huda"],
             FormsWithoutTeam = ["Banner"],
             RulesToFix = ["Hand over"],
             PartialTaskTemplates = ["Trailer"],
@@ -162,8 +165,8 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         page.Find("#project-name").Change("Release 2");
         page.Find("#create-project-form").Submit();
 
-        Assert.Equal([roles, review, forms, rules, taskTemplates],
-            new[] { "#not-added-roles", "#usual-review-rules", "#forms-without-team", "#rules-to-fix", "#partial-task-templates" }.Select(selector => Words(page, selector)));
+        Assert.Equal([roles, review, reviewers, forms, rules, taskTemplates],
+            new[] { "#not-added-roles", "#usual-review-rules", "#not-added-reviewers", "#forms-without-team", "#rules-to-fix", "#partial-task-templates" }.Select(selector => Words(page, selector)));
         AssertFitsAPhone(page);
     }
 

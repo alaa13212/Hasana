@@ -5,6 +5,10 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Positions;
+using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -38,10 +42,7 @@ internal sealed class AgentProjectWriter(HasanaDbContext db, IWorkChanges change
             if (project.StartDate is not null || project.TargetFinish is not null)
                 await projects.SetDatesAsync(new ProjectDatesForm { ProjectId = id, Start = new DateUpdate(project.StartDate), TargetFinish = new DateUpdate(project.TargetFinish) }, cancellationToken);
 
-            foreach (string name in project.Sections ?? [])
-                await projects.AddSectionAsync(new NewSectionForm { ProjectId = id, Name = name }, cancellationToken);
-
-            made = new AgentMadeProject(id, await db.ReadSectionNamesAsync(id, cancellationToken));
+            made = AgentMadeProject.Of(id, await ChangeSectionsAsync(new AgentSectionsChange(id, project.Sections), cancellationToken));
         }, cancellationToken);
         return made!;
     }
@@ -52,31 +53,39 @@ internal sealed class AgentProjectWriter(HasanaDbContext db, IWorkChanges change
             new AgentList(nameof(change.Add), change.Add?.Count),
             new AgentList(nameof(change.Rename), change.Rename?.Count),
             new AgentList(nameof(change.Move), change.Move?.Count));
-        IReadOnlyList<AgentNamed> sections = [];
+        List<Section> sections = [];
         await changes.ChangeProjectAsync(change.ProjectId, async () =>
         {
+            sections = await db.SectionsOfProject(change.ProjectId).ReadAsync(cancellationToken);
+            List<Section> standing = [.. sections];
             foreach (AgentSectionRename rename in change.Rename ?? [])
-                await projects.RenameSectionAsync(new RenameSectionForm { OwnerId = change.ProjectId, SectionId = rename.SectionId, Name = rename.Name }, cancellationToken);
-
-            AgentSectionPlace place = change.AddPlace ?? new AgentSectionPlace();
-            foreach (string name in change.Add ?? [])
             {
-                long added = await projects.AddSectionAsync(new NewSectionForm { ProjectId = change.ProjectId, Name = name }, cancellationToken);
-                await MoveAsync(change.ProjectId, new AgentSectionMove(added, place), cancellationToken);
-                place = new AgentSectionPlace(added);
+                RefusalRules.Enforce(new RenameSectionForm { OwnerId = change.ProjectId, SectionId = rename.SectionId, Name = rename.Name });
+                standing.Require(rename.SectionId).Rename(rename.Name);
+            }
+
+            if (change.Add is { Count: > 0 } names)
+            {
+                List<Section> added = names.Select(name => NewSection(change.ProjectId, name)).ToList();
+                sections.InsertRange(IndexOf(change.AddPlace, sections), added);
+                db.Sections.AddRange(added);
             }
 
             foreach (AgentSectionMove move in change.Move ?? [])
-                await MoveAsync(change.ProjectId, move, cancellationToken);
+            {
+                Section moving = standing.Require(move.SectionId);
+                sections.Remove(moving);
+                sections.Insert(IndexOf(move.Place, sections), moving);
+            }
 
-            sections = await db.ReadSectionNamesAsync(change.ProjectId, cancellationToken);
+            PositionedList.Number(sections);
         }, cancellationToken);
-        return sections;
+        return sections.Select(section => new AgentNamed(section.Id, section.Name)).ToList();
     }
 
     private async Task<AgentMadeProject> CreateFromTemplateAsync(NewAgentProject project, long templateId, CancellationToken cancellationToken)
     {
-        if (project.Kind is not null || !string.IsNullOrWhiteSpace(project.Description) || project.Visibility is not null || project.Sections is { Count: > 0 })
+        if (project.HasPartOfTemplate)
             throw new RefusedException(Refusal.AgentPartNotWithTemplate);
 
         ProjectFromTemplate made = await templates.CreateProjectAsync(new ProjectFromTemplateForm
@@ -89,21 +98,20 @@ internal sealed class AgentProjectWriter(HasanaDbContext db, IWorkChanges change
             TargetFinish = project.TargetFinish,
             Roles = project.Roles ?? [],
         }, cancellationToken);
-        return new AgentMadeProject(made.ProjectId, await db.ReadSectionNamesAsync(made.ProjectId, cancellationToken), made);
+        return AgentMadeProject.From(made, await db.ReadSectionNamesAsync(made.ProjectId, cancellationToken));
     }
 
-    /// <summary>Moves a section of the project with <paramref name="projectId" /> to its place among the others as they are now.</summary>
-    private async Task MoveAsync(long projectId, AgentSectionMove move, CancellationToken cancellationToken)
+    private static Section NewSection(long projectId, string name)
     {
-        List<long> ids = (await db.ReadSectionNamesAsync(projectId, cancellationToken)).Select(section => section.Id).ToList();
-        int from = ids.IndexOf(move.SectionId);
-        ids.Remove(move.SectionId);
-        int to = move.Place switch
-        {
-            { AfterSectionId: { } after } => ids.Contains(after) ? ids.IndexOf(after) + 1 : throw new RefusedException(Refusal.UnknownSection),
-            { IsAtStart: true } => 0,
-            _ => ids.Count,
-        };
-        await projects.MoveSectionAsync(new MoveSectionForm { OwnerId = projectId, SectionId = move.SectionId, Places = to - from }, cancellationToken);
+        RefusalRules.Enforce(new NewSectionForm { ProjectId = projectId, Name = name });
+        return new Section { ProjectId = projectId, Name = name.Trim() };
     }
+
+    /// <summary>Where <paramref name="place" /> says among <paramref name="sections" />, last for none; refuses with <see cref="Refusal.UnknownSection" /> to go after one that is not a saved one of them.</summary>
+    private static int IndexOf(AgentSectionPlace? place, List<Section> sections) => place switch
+    {
+        { AfterSectionId: { } after } => sections.IndexOf(sections.Where(section => section.Id != default).ToList().Require(after)) + 1,
+        { IsAtStart: true } => 0,
+        _ => sections.Count,
+    };
 }

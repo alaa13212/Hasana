@@ -16,7 +16,7 @@ internal sealed class AgentProjectTools(IAgentProjectWriter writer)
                  AgentToolText.WRITTEN_MARKDOWN +
                  "With templateId, a project template from list_project_templates, the project is made from it: it then takes only teamId, name, ownerId, startDate, targetFinish and roles, and kind, description, visibility and sections are refused as AgentPartNotWithTemplate. " +
                  "Each of roles names a Template role by roleId and who fills it, a personId or a teamId; a role left out is skipped. The Rules of the template are on from the start, and its Forms arrive closed. " +
-                 "The answer has the id and the sections, and fromTemplate names what was skipped or left out: skippedRoles, people, portfolios, Forms that send to no team, Rules to fix, Task templates in part, and hasUsualReviewRules when the template's review rules were not applied; tell the person of these.")]
+                 "The answer has the id and the sections, and fromTemplate names what was skipped or left out: skippedRoles, people, portfolios, required reviewers who are deactivated (leftOutReviewers), Forms that send to no team, Rules to fix, Task templates in part or with a task nobody gets because of who fills its role (partialTaskTemplates), and hasUsualReviewRules when the template's review rules were not applied; tell the person of these.")]
     public Task<AgentMadeProject> CreateProjectAsync(NewAgentProject project, CancellationToken cancellationToken) => writer.CreateProjectAsync(project, cancellationToken);
 
     [McpServerTool(Name = "change_sections", Title = "Change a project's sections", UseStructuredContent = true)]

@@ -6861,6 +6861,9 @@
   <data name="LeftOutRolePeople" xml:space="preserve">
     <value>لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: {0}</value>
   </data>
+  <data name="LeftOutReviewers" xml:space="preserve">
+    <value>لم يُضافوا كمراجعين إلزاميين لأن حساباتهم معطّلة: {0}</value>
+  </data>
   <data name="UsualReviewRulesUsed" xml:space="preserve">
     <value>يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.</value>
   </data>

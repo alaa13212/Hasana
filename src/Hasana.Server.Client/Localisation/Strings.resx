@@ -6861,6 +6861,9 @@
   <data name="LeftOutRolePeople" xml:space="preserve">
     <value>Not shown as project roles because they can't read the project: {0}</value>
   </data>
+  <data name="LeftOutReviewers" xml:space="preserve">
+    <value>Not added as required reviewers because they are deactivated: {0}</value>
+  </data>
   <data name="UsualReviewRulesUsed" xml:space="preserve">
     <value>The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.</value>
   </data>
