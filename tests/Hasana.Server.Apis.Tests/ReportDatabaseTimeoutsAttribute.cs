@@ -1,4 +1,5 @@
 using System.Reflection;
+using Npgsql;
 using Xunit.v3;
 
 [assembly: Hasana.Server.Apis.Tests.ReportDatabaseTimeouts]
@@ -9,13 +10,20 @@ namespace Hasana.Server.Apis.Tests;
 [AttributeUsage(AttributeTargets.Assembly)]
 internal sealed class ReportDatabaseTimeoutsAttribute : BeforeAfterTestAttribute
 {
+    private static readonly string?[] REPORTED = [typeof(NpgsqlException).FullName, typeof(TimeoutException).FullName];
+
     public override void After(MethodInfo methodUnderTest, IXunitTest test)
     {
-        ITestContext context = TestContext.Current;
-        if (context.TestState?.ExceptionTypes?.Any(type => type is "Npgsql.NpgsqlException" or "System.TimeoutException") != true)
-            return;
+        if (ReportOn(TestContext.Current.TestState) is { } report)
+            TestContext.Current.TestOutputHelper?.WriteLine(report);
+    }
 
-        if (context.GetFixture<PostgresContainer>().AsTask().GetAwaiter().GetResult() is { SlowStatements: { } statements })
-            context.TestOutputHelper?.WriteLine(statements.Report());
+    /// <summary>The report for a test that ended as <paramref name="state" />; null when it gets none.</summary>
+    internal static string? ReportOn(TestResultState? state)
+    {
+        if (state?.ExceptionTypes?.Any(type => REPORTED.Contains(type)) != true)
+            return null;
+
+        return TestContext.Current.GetFixture<PostgresContainer>().AsTask().GetAwaiter().GetResult()?.SlowStatements?.Report();
     }
 }
