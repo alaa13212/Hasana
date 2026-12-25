@@ -8,8 +8,8 @@ internal interface IMyTaskPlaces
     /// <summary>Puts <paramref name="task" /> at the top of its assignee's group that holds it, marked as back to them, and answers the place it moved; nothing while it has no assignee.</summary>
     Task<MovedTaskPlace?> BringBackAsync(TaskItem task, CancellationToken cancellationToken);
 
-    /// <summary>Takes the back mark off <paramref name="task" /> for its assignee, and answers the place that had it; null for none.</summary>
-    Task<MovedTaskPlace?> ForgetBackAsync(TaskItem task, CancellationToken cancellationToken);
+    /// <summary>Takes the back mark off each of <paramref name="tasks" /> for its assignee, in the same queries however many there are, and answers the places that had it.</summary>
+    Task<IReadOnlyList<MovedTaskPlace>> ForgetBackAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Puts <paramref name="task" />, just reopened after being closed at <paramref name="closedAt" />, at the top of its assignee's group that held it, or of Recently

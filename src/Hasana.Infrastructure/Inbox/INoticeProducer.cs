@@ -133,10 +133,10 @@ internal interface INoticeProducer
     Task ProduceSupersedingAsync(SupersedingNotice notice, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of <paramref name="blocked" />, unless that is the caller, that it now waits on a blocking task that is still open, and, when
-    ///     <paramref name="isInConflict" />, that their dates are in conflict.
+    ///     Tells the assignee of the blocked task of each of <paramref name="links" />, whose tasks are loaded, unless that is the caller, that it now waits on a blocking
+    ///     task that is still open, and, for those <paramref name="inConflict" />, that their dates are in conflict.
     /// </summary>
-    Task ProduceBlockingTaskAddedAsync(TaskItem blocked, bool isInConflict, CancellationToken cancellationToken);
+    Task ProduceBlockingTasksAddedAsync(IReadOnlyCollection<Dependency> links, IReadOnlySet<Dependency> inConflict, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="blocked" />, unless that is the caller, that a finish to start blocking task of it was completed.</summary>
     Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken);

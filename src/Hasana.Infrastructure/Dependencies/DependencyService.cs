@@ -23,12 +23,12 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId, form.OtherTaskId!.Value], () => Task.FromResult(true)), async downstream =>
         {
             result = new DateChangeResult();
-            if (await edits.SetAsync(form, cancellationToken) is not { } link)
+            if (await edits.SetAsync([form], cancellationToken) is not { Count: > 0 } links)
                 return;
 
-            ShiftCause cause = new(shifts.IssueTicket(form.IsNoticeHeld), downstream) { Links = [link] };
+            ShiftCause cause = new(shifts.IssueTicket(form.IsNoticeHeld), downstream) { Links = links };
             result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
-            await edits.TellWaitingAsync(link, cause.Ticket?.Token, cancellationToken);
+            await edits.TellWaitingAsync(links, cause.Ticket?.Token, cancellationToken);
         }, cancellationToken);
         return result;
     }
@@ -36,7 +36,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
     public async Task RemoveDependencyAsync(DependencyLinkForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await changes.ChangeTasksAsync([form.TaskId, form.OtherTaskId!.Value], () => edits.RemoveAsync(form, cancellationToken), cancellationToken);
+        await changes.ChangeTasksAsync([form.TaskId, form.OtherTaskId!.Value], () => edits.RemoveAsync([form], cancellationToken), cancellationToken);
     }
 
     public async Task<IReadOnlyList<SearchSuggestion>> FindLinkableAsync(LinkableQuery query, CancellationToken cancellationToken)

@@ -12,6 +12,6 @@ internal interface IDependencyConflicts
     /// <summary>The open tasks with an assignee among those with <paramref name="taskIds" /> that a dependency they wait by leaves in conflict now.</summary>
     Task<IReadOnlyList<TaskItem>> AssignedInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
-    /// <summary>Whether <paramref name="link" /> is in conflict, by the dates of its tasks as they stand in the open change.</summary>
-    Task<bool> IsInConflictAsync(Dependency link, CancellationToken cancellationToken);
+    /// <summary>Those of <paramref name="links" />, whose two tasks are loaded, that are in conflict, by the dates of the tasks as they stand in the open change.</summary>
+    Task<IReadOnlySet<Dependency>> FindInConflictAsync(IReadOnlyCollection<Dependency> links, CancellationToken cancellationToken);
 }

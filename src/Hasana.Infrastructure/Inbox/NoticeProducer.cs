@@ -185,8 +185,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }
 
-    public Task ProduceBlockingTaskAddedAsync(TaskItem blocked, bool isInConflict, CancellationToken cancellationToken) =>
-        ProduceToOneAsync(new OnePersonNotice(blocked, isInConflict ? NoticeKind.BlockingTaskAddedInConflict : NoticeKind.BlockingTaskAdded, blocked.AssigneeId), cancellationToken);
+    public Task ProduceBlockingTasksAddedAsync(IReadOnlyCollection<Dependency> links, IReadOnlySet<Dependency> inConflict, CancellationToken cancellationToken) =>
+        ProduceToOneEachAsync(links.Select(link => new OnePersonNotice(link.BlockedTask, inConflict.Contains(link) ? NoticeKind.BlockingTaskAddedInConflict : NoticeKind.BlockingTaskAdded, link.BlockedTask.AssigneeId)), cancellationToken);
 
     public Task ProduceBlockingTaskCompletedAsync(TaskItem blocked, CancellationToken cancellationToken) =>
         ProduceToOneAsync(new OnePersonNotice(blocked, NoticeKind.BlockingTaskCompleted, blocked.AssigneeId), cancellationToken);
@@ -655,13 +655,19 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         return Maker.Of(actorId, !delivery.ShouldIncludeActor && actor.IsAgent && actorId == actor.PersonId).Kind;
     }
 
-    private async Task ProduceToOneAsync(OnePersonNotice told, CancellationToken cancellationToken)
-    {
-        if (told.PersonId is not { } personId)
-            return;
+    private Task ProduceToOneAsync(OnePersonNotice told, CancellationToken cancellationToken) => ProduceToOneEachAsync([told], cancellationToken);
 
-        Notice notice = new() { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
+    /// <summary>Tells the person of each of <paramref name="notices" /> that has one, in the same queries however many there are.</summary>
+    private async Task ProduceToOneEachAsync(IEnumerable<OnePersonNotice> notices, CancellationToken cancellationToken)
+    {
+        List<Delivery> deliveries = [];
+        foreach (OnePersonNotice told in notices)
+        {
+            if (told.PersonId is { } personId)
+                deliveries.Add(new Delivery(new Notice { Kind = told.Kind, ActorId = MakerId(), TaskId = told.Task.Id, At = clock.GetUtcNow() }, [personId]));
+        }
+
+        await DeliverAsync(deliveries, cancellationToken);
     }
 
     private async Task ProduceTeamRoutingNoticeAsync(TaskItem task, TeamRoutingNotice routing, CancellationToken cancellationToken)
