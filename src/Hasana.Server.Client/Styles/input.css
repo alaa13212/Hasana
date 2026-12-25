@@ -13141,7 +13141,7 @@
             display: contents;
         }
 
-        #task-pane .task-pane-actions .btn {
+        #task-pane .task-pane-actions dialog .btn {
             padding-inline: 0.6rem;
             white-space: nowrap;
         }
@@ -13152,6 +13152,10 @@
             padding-inline: 0.5rem;
             white-space: normal;
             overflow-wrap: anywhere;
+        }
+
+        #task-pane .task-pane-actions > .request-approval:first-child > .btn-ghost:first-child {
+            margin-inline-start: -0.5rem;
         }
 
         #task-pane .task-pane-actions .btn > svg {
