@@ -3679,6 +3679,10 @@
         .form-builder .page-head-text {
             flex-basis: 100%;
         }
+
+        .question-rows .drag-handle {
+            display: none;
+        }
     }
 
     .form-sides {

@@ -250,7 +250,7 @@ public sealed class FormChoiceTests(PostgresContainer postgres) : FormTestsBase(
         content.Questions[2].Options = [content.Questions[2].Options[2] with { Name = "Paper" }, FormOptionForm.New() with { Name = "Radio" }, content.Questions[2].Options[0]];
         content.DropLostConditions();
 
-        IReadOnlyList<SavedFormQuestion> saved = await Forms.Of(Cast.Dina).SaveFormAsync(content, Ct);
+        IReadOnlyList<SavedFormQuestion> saved = (await Forms.Of(Cast.Dina).SaveFormAsync(content, Ct)).Questions;
 
         IReadOnlyList<FormQuestionView> questions = (await Forms.Of(Cast.Dina).GetFormAsync(id, Ct)).Questions;
         Assert.Equal(["Paper", "Radio", "Web"], questions[2].Options.Select(option => option.Name));

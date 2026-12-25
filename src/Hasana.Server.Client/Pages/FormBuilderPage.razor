@@ -6,6 +6,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
+@using Hasana.Application.Templates
 @using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
@@ -30,12 +31,17 @@ else
                     <PageHeading Text="@form.Name" IsTyped="true" Crumbs="Crumbs(form.Project)">
                         <Facts>
                             <span id="form-is-open">@(form.IsInTemplate ? Localizer["TemplateFormArrivesClosed"] : Localizer.Name(form.Audience))</span>
+                            @if (_saved is { LastSave: { } change, Version: var version })
+                            {
+                                <TemplateLastChange Change="new TemplateChange(change.Name, change.At, version == 1)"/>
+                            }
                         </Facts>
                         <Actions>
                             @if (form.IsOpen)
                             {
                                 <a id="form-visit" class="btn btn-ghost btn-sm" href="@FormLink.PathOf(form.LinkKey)">@Localizer["VisitForm"]</a>
                             }
+                            <ActionButton Id="preview-form" Class="btn-sm" Text="@Localizer["PreviewForm"]" OnClick="PreviewAsync"/>
                             <ActionButton Id="form-settings" Class="btn-sm" LeadingIcon="IconName.Settings" Text="@Localizer["FormSettings"]" OnClick="OpenSettings"/>
                         </Actions>
                     </PageHeading>
@@ -96,6 +102,8 @@ else
             </PaneLayout>
         </Frame>
     </RefusalForm>
+    <FormPreview @ref="_preview"/>
+    <LeaveUnsaved IsUnsaved="() => _isUnsaved"/>
     <SectionOutlet SectionName="@FormQuestionSettings.DIALOG_SECTION"/>
     <SectionOutlet SectionName="@FormAnswerFills.DIALOG_SECTION"/>
     <SectionOutlet SectionName="@FormSettingsPane.DIALOG_SECTION"/>
@@ -120,6 +128,9 @@ else
     private bool _isTaskShown;
     private bool _isSaved;
     private bool _isChangedSinceSent;
+    private bool _isUnsaved;
+    private FormPreview? _preview;
+    private EditedForm? _saved;
     private RefusalForm<FormContentForm>? _builder;
     private EditedForm? _theirs;
     private int _version;
@@ -147,6 +158,7 @@ else
     {
         EditedForm read = await Home.ReadAsync(FormId, cancellationToken);
         FormBuilderView form = read.View;
+        _saved = read;
         if (_content is null)
             (_content, _version) = (read.Content, read.Version);
 
@@ -165,6 +177,7 @@ else
         _theirs = null;
         _isTaskShown = false;
         _isSaved = false;
+        _isUnsaved = false;
         ClosePane();
     }
 
@@ -185,8 +198,9 @@ else
         try
         {
             _version = await Home.SaveAsync(content, _version);
+            _isUnsaved = _isChangedSinceSent;
         }
-        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.TemplatePartSavedMeanwhile)
+        catch (RefusedException refused) when (refused.Reason is Application.Refusals.Refusal.FormSavedMeanwhile or Application.Refusals.Refusal.TemplatePartSavedMeanwhile)
         {
             _theirs = await Home.ReadAsync(FormId, CancellationToken.None);
         }
@@ -217,7 +231,10 @@ else
         _ = Offered.LoadAsync();
     }
 
-    private void MarkChanged() => _isChangedSinceSent = true;
+    private void MarkChanged() => _isChangedSinceSent = _isUnsaved = true;
+
+    /// <summary>Shows the Form as it is being changed the way whoever fills it in would see it.</summary>
+    private Task PreviewAsync() => ActAsync(() => _preview!.ShowAsync(_content!, _form!.Audience), shouldReload: false);
 
     private async Task<FormTaskPlaces> ReadPlacesAsync()
     {

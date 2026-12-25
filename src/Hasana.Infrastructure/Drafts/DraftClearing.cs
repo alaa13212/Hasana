@@ -12,16 +12,9 @@ namespace Hasana.Infrastructure.Drafts;
 
 internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeActor actor) : IDraftClearing
 {
-    public async Task ClearAsync(long taskId, CancellationToken cancellationToken)
-    {
-        if (actor.Kind != ActorKind.Person)
-            return;
+    public Task ClearAsync(long taskId, CancellationToken cancellationToken) => ClearAsync(me => db.Drafts.Of(me, taskId), cancellationToken);
 
-        long me = actor.RequirePersonId();
-        Draft? draft = await db.Drafts.Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
-        if (draft is not null)
-            await RemoveAsync(draft, cancellationToken);
-    }
+    public Task ClearFormAsync(long formId, CancellationToken cancellationToken) => ClearAsync(me => db.Drafts.OfForm(me, formId), cancellationToken);
 
     public async Task RemoveAsync(Draft draft, CancellationToken cancellationToken)
     {
@@ -37,5 +30,12 @@ internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeA
         db.Attachments.Remove(attachment);
         if (attachment.StorageKey is { } key)
             await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
+    }
+
+    /// <summary>Removes the one draft <paramref name="find" /> finds of the caller, unless an agent calls.</summary>
+    private async Task ClearAsync(Func<long, IQueryable<Draft>> find, CancellationToken cancellationToken)
+    {
+        if (actor.Kind == ActorKind.Person && await find(actor.RequirePersonId()).SingleOrDefaultAsync(cancellationToken) is { } draft)
+            await RemoveAsync(draft, cancellationToken);
     }
 }

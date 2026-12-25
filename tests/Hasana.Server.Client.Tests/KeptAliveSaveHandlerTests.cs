@@ -8,6 +8,7 @@ public sealed class KeptAliveSaveHandlerTests
     [InlineData("api/v1/DraftService/SaveDraft", 100, true)]
     [InlineData("api/v1/DraftService/SaveDraft", 40_000, false)]
     [InlineData("api/v1/DraftService/GetDraft", 100, false)]
+    [InlineData("api/v1/FormDraftService/SaveFormDraft", 100, true)]
     [InlineData("api/v1/TaskService/DescribeTask", 100, true)]
     [InlineData("api/v1/TaskService/DescribeTask", 40_000, false)]
     [InlineData("api/v1/TaskService/LeaveTaskDescription", 2, true)]

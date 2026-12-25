@@ -19,6 +19,7 @@ public sealed class KeptAliveSaveHandler : DelegatingHandler
     private static readonly HashSet<string> ROUTES =
     [
         RouteOf(nameof(IDraftService), nameof(IDraftService.SaveDraftAsync)),
+        RouteOf(nameof(IFormDraftService), nameof(IFormDraftService.SaveFormDraftAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.DescribeTaskAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.AddToTaskDescriptionAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.LeaveTaskDescriptionAsync)),

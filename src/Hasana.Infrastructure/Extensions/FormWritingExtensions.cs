@@ -48,6 +48,7 @@ internal static class FormWritingExtensions
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.SectionId = content.SectionId;
+        form.Pace = content.Pace;
         form.NameAsk = content.NameAsk;
         form.EmailAsk = content.EmailAsk;
         return form.WriteQuestions(content);

@@ -3,6 +3,8 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
+using Hasana.Application.Tasks;
+using Hasana.Domain;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Rules;
 using Hasana.Infrastructure.ProjectTemplates;
@@ -41,6 +43,7 @@ internal static class SetupIdExtensions
         if (form.Target.RoleId is { } roleId)
             form.Target = ids.FillOf(roleId).TeamId is { } teamId ? new FormTarget(teamId) : FormTarget.NOBODY;
 
+        form.Saves = 0;
         form.SectionId = Kept(ids.Sections, form.SectionId);
         if (ids.Sections.Count == 0)
             form.PickSectionBy(null);
@@ -63,6 +66,39 @@ internal static class SetupIdExtensions
                 question.Fill(FormAnswerPlace.Unlinked);
         }
     }
+
+    /// <summary>
+    ///     Has <paramref name="form" /> name what has the same name in the project it is copied to, as a new Form there, and lets go of what that project lacks; <paramref name="places" /> are what
+    ///     its project has for answers to fill, and what the other does.
+    /// </summary>
+    public static void Follow(this FormContentForm form, (FormTaskPlaces Own, FormTaskPlaces Other) places)
+    {
+        (FormTaskPlaces own, FormTaskPlaces other) = places;
+        List<(CustomFieldSummary Own, CustomFieldSummary Other)> fields = own.Fields
+            .SelectMany(field => other.ListedFields.Where(match => match.Kind == field.Kind && IsSameName(match.Name, field.Name)).Take(1), (field, match) => (field, match)).ToList();
+        form.Follow(new SetupIds(0, 0)
+        {
+            Sections = Matches(own.Sections, other.Sections),
+            Fields = fields.ToDictionary(pair => pair.Own.Id, pair => pair.Other.Id),
+            Options = fields.SelectMany(pair => Matches(pair.Own.Options, pair.Other.Options)).ToDictionary(),
+            TagIds = other.Tags.Where(tag => tag.IsListed).Select(tag => tag.Id).ToHashSet(),
+        });
+        foreach (FormQuestionForm unfit in form.Questions.Where(question => question.IsFieldOptionMissing))
+            unfit.Fill(FormAnswerPlace.Unlinked);
+
+        form.Follow(other.Fields);
+        foreach (FormQuestionForm full in form.Questions.Where(question => question is { HasOwnOptions: true, Options.Count: > FormQuestion.MAX_OPTIONS }))
+            full.Options = full.Options.Take(FormQuestion.MAX_OPTIONS).ToList();
+
+        form.DropLostConditions();
+        form.DropLostNameParts();
+    }
+
+    /// <summary>The ids of <paramref name="own" />, each with that of the first of <paramref name="other" /> that has the same name.</summary>
+    private static Dictionary<long, long> Matches<T>(IReadOnlyList<T> own, IReadOnlyList<T> other) where T : INamed =>
+        own.SelectMany(item => other.Where(match => IsSameName(match.Name, item.Name)).Take(1), (item, match) => (item.Id, match.Id)).ToDictionary();
+
+    private static bool IsSameName(string name, string other) => string.Equals(name, other, StringComparison.OrdinalIgnoreCase);
 
     private static long? Kept(IReadOnlyDictionary<long, long> ids, long? id) => id is { } named && ids.TryGetValue(named, out long kept) ? kept : null;
 

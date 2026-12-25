@@ -61,7 +61,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 
         Assert.Equal(sentAs, page.Find("#form-sent-as").TextContent);
         Assert.Equal(["طلب لافتة", "المقاسات"], page.FindAll("h1 bdi[dir=auto], h2 bdi[dir=auto]").Select(words => words.TextContent));
-        Assert.Contains("<strong>there</strong>", page.Find("#form-introduction").InnerHtml);
+        Assert.Contains("<strong>there</strong>", page.Find("#introduction").InnerHtml);
         Assert.DoesNotContain(optional, page.Find("label[for=question-1]").TextContent);
         Assert.Contains("In a few words", page.Find("label[for=question-1]").TextContent);
         Assert.Contains(optional, page.Find("label[for=question-4]").TextContent);

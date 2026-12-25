@@ -1,6 +1,8 @@
 @typeparam TModel where TModel : class
+@using System.Globalization
 @using Hasana.Application.Forms
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @using Hasana.Domain.People
@@ -9,9 +11,9 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Form.IntroductionHtml.Length > 0)
+@if (Form.IntroductionHtml.Length > 0 && (Step is null || _at == 0) && !_isAtEnd)
 {
-    <RichTextView Html="@Form.IntroductionHtml" EmptyText="@string.Empty" id="form-introduction" class="rich-text"/>
+    <RichTextView Html="@Form.IntroductionHtml" EmptyText="@string.Empty" id="introduction" class="rich-text"/>
 }
 
 @if (_isChanged)
@@ -21,35 +23,54 @@
 
 @Notice
 
-<RefusalForm @key="Model" Id="fill-form" Model="Model" Send="Send" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
+@if (Step is not null)
+{
+    <div id="@PROGRESS_ID" class="flex flex-col gap-1 outline-none" tabindex="-1">
+        <progress class="progress progress-primary w-full" value="@_at" max="@Steps.Count" aria-hidden="true"></progress>
+        <p id="form-step" class="text-muted text-sm">@Localizer["FormStep", Grouped(_at + 1).Isolated(), Grouped(Steps.Count).Isolated()]</p>
+    </div>
+}
+else if (IsPaced)
+{
+    <div id="@CHECK_ID" class="flex flex-col gap-1 outline-none" tabindex="-1">
+        <progress class="progress progress-primary w-full" value="1" max="1" aria-hidden="true"></progress>
+        <h2 class="section-title">@Localizer["CheckAnswers"]</h2>
+        <p class="text-muted text-sm">@Localizer["CheckAnswersHint"]</p>
+    </div>
+}
+
+<RefusalForm @key="Model" Id="fill-form" Model="Model" Send="Send" SubmitText="@Localizer[Step is null ? "SendForm" : "NextQuestion"]" Class="field-form update-form" IsMarkedOnSend="true"
              FindRefusedAnswers="RefusedAnswersOf" OnAnswerChanged="() => OnAnswerChanged.InvokeAsync()" OnMarked="GoToFirstMarkAsync" OnAccepted="OnAccepted" OnRefused="ReadChangedAsync"
-             BesideSubmit="BesideSubmit">
+             BesideSubmit="Beside" IsInStep="@(Step is { } step ? step.Holds : null)" OnStepPassed="GoOn">
     @AboveQuestions
     <FormSection>
         @if (Contact is { } contact)
         {
             @if (contact.NameAsk != ContactAsk.NotAsked)
             {
-                <div class="field-block form-question">
-                    <TextField Id="@NAME_ID" Label="@Localizer["Name"]" LabelContent="@Words("Name", contact.NameAsk)" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="contact.Name"/>
+                <div class="field-block form-question" hidden="@IsHidden(new FieldIdentifier(contact, nameof(contact.Name)))">
+                    <TextField Id="@FormStep.IdOf(nameof(contact.Name))" Label="@Localizer["Name"]" LabelContent="@Words("Name", contact.NameAsk)" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="contact.Name"/>
                 </div>
             }
             @if (contact.EmailAsk != ContactAsk.NotAsked)
             {
-                <div class="field-block form-question">
-                    <TextField Id="@EMAIL_ID" Label="@Localizer["Email"]" LabelContent="@Words("Email", contact.EmailAsk)" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="email"
+                <div class="field-block form-question" hidden="@IsHidden(new FieldIdentifier(contact, nameof(contact.Email)))">
+                    <TextField Id="@FormStep.IdOf(nameof(contact.Email))" Label="@Localizer["Email"]" LabelContent="@Words("Email", contact.EmailAsk)" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="email"
                                MaxLength="EmailAddress.MAX_LENGTH" @bind-Value="contact.Email"/>
                 </div>
             }
         }
         @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown))
         {
-            <div @key="answer" class="field-block form-question">
+            <div @key="answer" class="field-block form-question" hidden="@IsHidden(new FieldIdentifier(answer, answer.FieldName))">
                 <QuestionField Answer="answer" FormId="Form.Id" Outside="Outside"/>
             </div>
         }
     </FormSection>
-    @BelowQuestions
+    @if (Step is null)
+    {
+        @BelowQuestions
+    }
 </RefusalForm>
 @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown && answer.Question.Kind == FormQuestionKind.Files))
 {
@@ -58,11 +79,13 @@
 
 @code {
     private const string CHANGED_ID = "form-changed";
-    private const string NAME_ID = "sender-name";
-    private const string EMAIL_ID = "sender-email";
+    private const string PROGRESS_ID = "form-progress";
+    private const string CHECK_ID = "check-answers";
 
     private bool _isChanged;
-    private string? _toFocus;
+    private bool _isAtEnd;
+    private int _at;
+    private readonly PendingFocus _focus = new();
 
     /// <summary>The Form filled in.</summary>
     [Parameter, EditorRequired]
@@ -79,6 +102,10 @@
     /// <summary>Where someone without an account sends files; null when they give only links.</summary>
     [Parameter]
     public FileDestination? OutsideFiles { get; set; }
+
+    /// <summary>Whether this only shows how the Form is filled in, where files are given as links alone.</summary>
+    [Parameter]
+    public bool IsPreview { get; set; }
 
     /// <summary>Everything checked and sent together, <see cref="Answers" /> among it.</summary>
     [Parameter, EditorRequired]
@@ -100,7 +127,7 @@
     [Parameter]
     public RenderFragment? AboveQuestions { get; set; }
 
-    /// <summary>What stands between the last question and the button that sends, such as the check of who sends the Form; null for nothing.</summary>
+    /// <summary>What stands between the last question and the button that sends, once that shows, such as the check of who sends the Form; null for nothing.</summary>
     [Parameter]
     public RenderFragment? BelowQuestions { get; set; }
 
@@ -116,16 +143,52 @@
     [Parameter]
     public EventCallback OnAccepted { get; set; }
 
-    private OutsideSender? Outside => Contact is null ? null : new OutsideSender(OutsideFiles);
+    private OutsideSender? Outside => Contact is null && !IsPreview ? null : new OutsideSender(OutsideFiles);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private bool IsPaced => Form.Pace == FormPace.OneQuestionAtATime;
+
+    private List<FormStep> Steps => FormStep.ListOf(Answers, Contact);
+
+    /// <summary>What is asked now; null when everything shows, as it does on the last page.</summary>
+    private FormStep? Step => IsPaced && !_isAtEnd && Steps is { Count: > 0 } steps ? steps[Math.Min(_at, steps.Count - 1)] : null;
+
+    /// <summary>What stands after the submit button: the way back to the question before, then what the page puts there.</summary>
+    private RenderFragment? Beside => !IsPaced || (_at == 0 && !_isAtEnd) ? BesideSubmit :
+        @<text>
+            <ActionButton Id="form-back" Text="@Localizer["PreviousQuestion"]" OnClick="GoBack"/>
+            @BesideSubmit
+        </text>;
+
+    /// <summary>Goes on after the last question answered before, if any.</summary>
+    protected override void OnInitialized()
     {
-        if (_toFocus is not { } elementId)
-            return;
-
-        _toFocus = null;
-        await Elements.FocusAsync(elementId);
+        List<FormStep> steps = Steps;
+        _at = steps.FindLastIndex(step => step.IsGiven(Contact)) + 1;
+        _isAtEnd = IsPaced && _at == steps.Count;
     }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
+
+    private static string Grouped(int count) => count.ToGroupedString(CultureInfo.CurrentCulture);
+
+    private bool IsHidden(FieldIdentifier field) => Step is { } step && !step.Holds(field);
+
+    /// <summary>Goes to the next question, or after the last one to the page that shows every answer.</summary>
+    private void GoOn()
+    {
+        _at++;
+        _isAtEnd = _at >= Steps.Count;
+        FocusStep();
+    }
+
+    private void GoBack()
+    {
+        _at = Math.Min(_at, Steps.Count) - 1;
+        _isAtEnd = false;
+        FocusStep();
+    }
+
+    private void FocusStep() => _focus.Ask(Step is { } step ? step.FocusId ?? PROGRESS_ID : CHECK_ID);
 
     /// <summary>The words <paramref name="key" /> names, with those that say no answer is needed when <paramref name="ask" /> leaves that open.</summary>
     private RenderFragment Words(string key, ContactAsk ask) =>
@@ -147,7 +210,7 @@
     private async Task GoToFirstMarkAsync(EditContext marks)
     {
         if (!await ShowChangesAsync())
-            _toFocus = FirstMarkOf(marks);
+            _focus.Ask(FirstMarkOf(marks));
     }
 
     private string? FirstMarkOf(EditContext marks)
@@ -155,10 +218,10 @@
         if (Contact is { } contact)
         {
             if (!marks.IsValid(() => contact.Name))
-                return NAME_ID;
+                return FormStep.IdOf(nameof(contact.Name));
 
             if (!marks.IsValid(() => contact.Email))
-                return EMAIL_ID;
+                return FormStep.IdOf(nameof(contact.Email));
         }
 
         return Answers.Answers.FirstOrDefault(answer => !marks.IsValid(new FieldIdentifier(answer, answer.FieldName))) is { } first ? QuestionField.IdOf(first) : null;
@@ -176,7 +239,7 @@
             return false;
 
         _isChanged = true;
-        _toFocus = CHANGED_ID;
+        _focus.Ask(CHANGED_ID);
         return true;
     }
 }

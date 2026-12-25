@@ -41,12 +41,15 @@ public sealed class FormFilling : ICompositeForm
         }
     }
 
-    /// <summary>Takes the answers <paramref name="kept" /> to the questions this one still asks, unchecked.</summary>
+    /// <summary>Takes the answers <paramref name="kept" /> to the questions this one still asks, unchecked and less the options it no longer has.</summary>
     public void Restore(IReadOnlyCollection<SubmittedAnswer> kept)
     {
         foreach (SubmittedAnswer given in kept)
-            Answers.FirstOrDefault(answer => answer.Question.Id == given.QuestionId)?.Take(given);
+            Answers.FirstOrDefault(answer => answer.Question.Id == given.QuestionId)?.Restore(given);
     }
+
+    /// <summary>Every answer there is, given to questions that show or not, for <see cref="Restore" /> to take later.</summary>
+    public List<SubmittedAnswer> ToKept() => Answers.Where(answer => answer.IsFilled).Select(answer => answer.ToSubmitted()).ToList();
 
     /// <summary>
     ///     Takes the answers sent, less those to questions the others hide; every one that is missing or wrong, or that the task settles, in the order the questions are asked, one to a question.

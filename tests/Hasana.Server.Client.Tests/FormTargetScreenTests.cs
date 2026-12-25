@@ -49,8 +49,8 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(_changes);
         Answer(BANNER_FORM);
-        Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
-            content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
+        Server.Answer<IFormService, FormContentForm, SavedForm>(service => service.SaveFormAsync(default!, default),
+            content => new SavedForm(content.Saves + 1, content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList()));
     }
 
     [Theory]

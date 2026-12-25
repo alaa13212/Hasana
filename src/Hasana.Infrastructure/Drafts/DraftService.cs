@@ -1,4 +1,5 @@
 using Hasana.Application.Drafts;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
@@ -70,14 +71,19 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
             return [];
 
         long me = session.RequirePersonId();
-        List<Draft> drafts = await db.Drafts.AsNoTracking().Include(item => item.Attachments).Where(item => item.AuthorId == me).OrderByDescending(item => item.UpdatedAt).ToListAsync(cancellationToken);
+        List<Draft> drafts = await db.Drafts.AsNoTracking().Include(item => item.Attachments).Include(item => item.Form!.Project).Where(item => item.AuthorId == me).OrderByDescending(item => item.UpdatedAt).ToListAsync(cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long[] taskIds = drafts.Select(item => item.TaskId).Distinct().ToArray();
+        long[] taskIds = drafts.Select(item => item.TaskId).OfType<long>().Distinct().ToArray();
         Dictionary<long, TaskItem> readable = await db.Tasks.AsNoTracking().Include(task => task.Project).Where(scope.Tasks).Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
-        List<Draft> listed = drafts.Where(draft => readable.ContainsKey(draft.TaskId) && !IsEmpty(draft)).ToList();
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Select(draft => draft.Text), EXCERPT_LENGTH, cancellationToken);
-        return listed.Zip(excerpts, (draft, excerpt) => DraftSummary.From(new ListedDraft(draft, readable[draft.TaskId], excerpt))).ToList();
+        List<Draft> listed = drafts.Where(draft => draft.TaskId is { } taskId ? readable.ContainsKey(taskId) && !IsEmpty(draft) : draft.Form is not null).ToList();
+        List<IReadOnlyList<SubmittedAnswer>> answers = listed.Select(draft => draft.ReadAnswers()).ToList();
+        IEnumerable<string> texts = listed.Zip(answers, (draft, given) => given.Select(answer => answer.Text).FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? draft.Text);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(texts, EXCERPT_LENGTH, cancellationToken);
+        return listed.Select((draft, place) => DraftSummary.From(new ListedDraft(draft, draft.TaskId is { } taskId ? readable[taskId] : null, excerpts[place], CountFiles(draft, answers[place])))).ToList();
     }
+
+    /// <summary>How many files and links <paramref name="draft" />, whose answers to a Form are <paramref name="answers" />, holds.</summary>
+    private static int CountFiles(Draft draft, IReadOnlyList<SubmittedAnswer> answers) => draft.FormId is null ? draft.Attachments.Count + draft.Links.Count : answers.Sum(answer => answer.Files?.Count ?? 0);
 
     private static bool IsEmpty(Draft draft) => string.IsNullOrWhiteSpace(draft.Text) && draft.Attachments.Count + draft.Links.Count == 0;
 

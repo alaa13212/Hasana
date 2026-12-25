@@ -39,9 +39,9 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM);
-        Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default), content => content.Questions
+        Server.Answer<IFormService, FormContentForm, SavedForm>(service => service.SaveFormAsync(default!, default), content => new SavedForm(content.Saves + 1, content.Questions
             .Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, question.Options.Select((option, number) => (option.Key, Id: option.Id ?? 1000 + number)).ToDictionary(option => option.Key, option => option.Id)))
-            .ToList());
+            .ToList()));
     }
 
     [Theory]

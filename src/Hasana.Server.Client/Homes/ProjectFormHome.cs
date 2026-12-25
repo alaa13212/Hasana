@@ -16,11 +16,12 @@ internal sealed class ProjectFormHome(long projectId, IFormService forms) : IFor
     public async Task<int> SaveAsync(FormContentForm content, int version)
     {
         List<FormQuestionForm> sent = content.Questions.ToList();
-        IReadOnlyList<SavedFormQuestion> saved = await forms.SaveFormAsync(content, CancellationToken.None);
-        foreach ((FormQuestionForm question, SavedFormQuestion ids) in sent.Zip(saved))
+        content.Saves = version;
+        SavedForm saved = await forms.SaveFormAsync(content, CancellationToken.None);
+        foreach ((FormQuestionForm question, SavedFormQuestion ids) in sent.Zip(saved.Questions))
             question.Take(ids);
 
-        return version;
+        return saved.Saves;
     }
 
     public Task SetOfferedAsync(long formId, bool isOffered) => forms.SetOfferedAsync(new FormOfferForm { FormId = formId, IsOffered = isOffered }, CancellationToken.None);

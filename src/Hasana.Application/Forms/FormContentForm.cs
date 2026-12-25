@@ -16,6 +16,9 @@ public sealed class FormContentForm : ICompositeForm
 
     public long FormId { get; set; }
 
+    /// <summary>The <see cref="FormBuilderView.Saves" /> of the Form these change; 0 for a Form of a project template.</summary>
+    public int Saves { get; set; }
+
     [ValidDisplayName(Refusal.MissingFormName)]
     public string Name { get; set; } = string.Empty;
 
@@ -41,6 +44,10 @@ public sealed class FormContentForm : ICompositeForm
 
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
+
+    /// <summary>How much of the Form people see at once.</summary>
+    [DefinedValue(Refusal.InvalidFormQuestions)]
+    public FormPace Pace { get; set; }
 
     /// <summary>How the Form asks someone without an account for their name.</summary>
     [DefinedValue(Refusal.InvalidFormQuestions)]
@@ -77,6 +84,7 @@ public sealed class FormContentForm : ICompositeForm
         return new FormContentForm
         {
             FormId = form.Id,
+            Saves = form.Saves,
             Name = form.Name,
             Introduction = form.Introduction,
             AfterSending = form.AfterSending,
@@ -85,6 +93,7 @@ public sealed class FormContentForm : ICompositeForm
             NameParts = form.NameParts.Select(part => new FormNamePartForm(part.Kind, questions.Find(question => question.Id == part.QuestionId)?.Key)).ToList(),
             Target = form.Target,
             SectionId = form.SectionId,
+            Pace = form.Pace,
             NameAsk = form.NameAsk,
             EmailAsk = form.EmailAsk,
         };

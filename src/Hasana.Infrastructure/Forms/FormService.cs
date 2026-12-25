@@ -32,7 +32,8 @@ internal sealed class FormService(
     IMarkdownText markdownText,
     ICurrentSession session,
     IPageLanguage pageLanguage,
-    MalwareScanSettings scanning) : IFormService
+    MalwareScanSettings scanning,
+    TimeProvider clock) : IFormService
 {
     public async Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -52,48 +53,84 @@ internal sealed class FormService(
         await changes.ChangeProjectAsReaderAsync(form.ProjectId, async project =>
         {
             await RequireChangeAsync(project, cancellationToken);
-            if (await db.Forms.CountAsync(item => item.ProjectId == project.Id, cancellationToken) >= Form.MAX_PER_PROJECT)
-                throw new RefusedException(Refusal.TooManyForms);
-
-            added = new Form { ProjectId = project.Id };
-            added.Write(FormContentForm.ForNew(form.Name.Trim(), FormStrings.StartingWords(pageLanguage)));
-            db.Forms.Add(added);
-            Record(added, ProjectActivityKind.FormMade);
+            added = await AddAsync(project, FormContentForm.ForNew(form.Name, FormStrings.StartingWords(pageLanguage)), cancellationToken);
         }, cancellationToken);
         return added!.Id;
+    }
+
+    public async Task<long> CopyFormAsync(CopyFormForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await RequireChangeAsync(form.FormId, cancellationToken);
+        long ownId = await FindProjectIdAsync(form.FormId, cancellationToken);
+        Form? copy = null;
+        await changes.ChangeOnProjectsAsync(new[] { ownId, form.ProjectId }.Distinct().ToArray(), async () =>
+        {
+            await RequireChangeAsync(await ReadProjectAsync(ownId, cancellationToken), cancellationToken);
+            Project other = await projects.RequireReadAsync(form.ProjectId, cancellationToken);
+            await RequireChangeAsync(other, cancellationToken);
+            Form original = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.SavedBy).SingleOrDefaultAsync(item => item.Id == form.FormId, cancellationToken)
+                            ?? throw new RefusedException(Refusal.UnknownForm);
+            string introduction = original.Introduction.WithoutAttachments(cancellationToken);
+            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(original, introduction, default, FormTaskPlaces.NONE, [], false, false)));
+            content.Name = form.Name;
+            if (other.Id != ownId)
+                content.Follow((await ReadPlacesAsync(original.Project, cancellationToken), await ReadPlacesAsync(other, cancellationToken)));
+
+            copy = await AddAsync(other, content, cancellationToken);
+            copy.Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
+            copy.SendTo(content.Target, other.TeamId);
+        }, cancellationToken);
+        return copy!.Id;
     }
 
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
         await RequireChangeAsync(formId, cancellationToken);
-        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
+        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.SavedBy).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = FormStrings.StartingWords(pageLanguage);
-        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
+        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form.Project, cancellationToken),
             await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
             await db.CanOpenFormsToAnyoneAsync(cancellationToken), scanning.IsEnabled));
     }
 
-    public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
+    public async Task<SavedForm> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await RequireChangeAsync(form.FormId, cancellationToken);
         StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(form.Introduction, markdownText, cancellationToken);
         IReadOnlyList<WrittenQuestion> written = [];
+        int saves = 0;
         await ChangeFormAsync(form.FormId, async saved =>
         {
+            if (saved.Saves != form.Saves)
+                throw new RefusedException(Refusal.FormSavedMeanwhile);
+
             await RequireValidAsync(form, saved, cancellationToken);
             saved.Introduce(introduction);
             written = saved.Write(form);
             bool isContentChanged = db.ChangeTracker.HasChanges();
             bool isTargetChanged = await SendToAsync(form.Target, saved, cancellationToken);
-            if (!isContentChanged && !isTargetChanged)
-                return;
+            if (isContentChanged || isTargetChanged)
+            {
+                saved.Version++;
+                saved.MarkSaved(session.RequirePersonId(), clock.GetUtcNow());
+            }
 
-            saved.Version++;
             if (isContentChanged)
                 Record(saved, ProjectActivityKind.FormChanged);
+
+            saves = saved.Saves;
         }, cancellationToken);
-        return written.Select(question => question.ToSaved()).ToList();
+        return new SavedForm(saves, written.Select(question => question.ToSaved()).ToList());
+    }
+
+    public async Task<OpenFormView> PreviewFormAsync(FormContentForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        form.RequireSound();
+        StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(form.Introduction, markdownText, cancellationToken);
+        return OpenFormView.Of(form, await richText.RenderAsync(introduction.Value, cancellationToken));
     }
 
     public async Task SetAudienceAsync(FormAudienceForm form, CancellationToken cancellationToken)
@@ -165,6 +202,20 @@ internal sealed class FormService(
 
     public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsCallerAsync(submission, cancellationToken);
 
+    /// <summary>Adds a closed Form with <paramref name="content" /> to <paramref name="project" />, which is held; refuses one more than a project may have.</summary>
+    private async Task<Form> AddAsync(Project project, FormContentForm content, CancellationToken cancellationToken)
+    {
+        if (await db.Forms.CountAsync(item => item.ProjectId == project.Id, cancellationToken) >= Form.MAX_PER_PROJECT)
+            throw new RefusedException(Refusal.TooManyForms);
+
+        Form added = new() { ProjectId = project.Id };
+        added.Write(content);
+        added.MarkSaved(session.RequirePersonId(), clock.GetUtcNow());
+        db.Forms.Add(added);
+        Record(added, ProjectActivityKind.FormMade);
+        return added;
+    }
+
     /// <summary>
     ///     Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses a team there is not, and any other team than
     ///     the project's for a Form open to anyone.
@@ -218,12 +269,12 @@ internal sealed class FormService(
             throw new RefusedException(Refusal.UnknownSection);
     }
 
-    /// <summary>What the project of <paramref name="form" />, read with it, has for answers to fill.</summary>
-    private async Task<FormTaskPlaces> ReadPlacesAsync(Form form, CancellationToken cancellationToken) =>
-        new(await fields.GetProjectFieldsAsync(form.ProjectId, cancellationToken), await ReadTagsAsync(form.ProjectId, cancellationToken),
-            await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private)
+    /// <summary>What <paramref name="project" /> has for answers to fill.</summary>
+    private async Task<FormTaskPlaces> ReadPlacesAsync(Project project, CancellationToken cancellationToken) =>
+        new(await fields.GetProjectFieldsAsync(project.Id, cancellationToken), await ReadTagsAsync(project.Id, cancellationToken),
+            await projects.CanWorkAsync(project.TeamId, cancellationToken), project.Visibility == ItemVisibility.Private)
         {
-            Sections = await db.Sections.Where(section => section.ProjectId == form.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
+            Sections = await db.Sections.Where(section => section.ProjectId == project.Id).OrderBy(section => section.Position).ThenBy(section => section.Id)
                 .Select(FilterChoice.FromItem<Section>()).ToListAsync(cancellationToken),
         };
 

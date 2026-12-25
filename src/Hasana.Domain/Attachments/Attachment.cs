@@ -67,7 +67,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>Whether it was uploaded for a comment not posted, answers to a Form not sent or a Task template not saved yet. Only whoever uploaded it reads it; nobody reads that of someone without an account.</summary>
     public bool IsDraft { get; set; }
 
-    /// <summary>The comment draft holding the upload, safe from the clean-up of unposted ones; null while no draft holds it.</summary>
+    /// <summary>The draft holding the upload, safe from the clean-up of those not posted or sent; null while no draft holds it.</summary>
     public long? DraftId { get; set; }
 
     /// <summary>The file's name or the link's title.</summary>

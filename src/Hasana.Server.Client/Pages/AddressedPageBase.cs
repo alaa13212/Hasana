@@ -9,7 +9,7 @@ namespace Hasana.Server.Client.Pages;
 /// <summary>A page about one item named by its address, which is read anew when the address names another.</summary>
 public abstract class AddressedPageBase<TAddress> : ActingComponentBase where TAddress : struct, IEquatable<TAddress>
 {
-    private string? _toFocus;
+    private readonly PendingFocus _focus = new();
     private TAddress? _shown;
 
     /// <summary>What the address names.</summary>
@@ -38,16 +38,12 @@ public abstract class AddressedPageBase<TAddress> : ActingComponentBase where TA
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (_toFocus is not { } elementId)
-            return;
-
-        _toFocus = null;
-        await Elements.FocusAsync(elementId);
+        await _focus.GiveAsync(Elements);
     }
 
     /// <summary>Forgets the item shown before the address named another.</summary>
     protected abstract void Forget();
 
     /// <summary>Gives focus to the element with this id once the page has rendered.</summary>
-    protected void FocusOnceShown(string elementId) => _toFocus = elementId;
+    protected void FocusOnceShown(string elementId) => _focus.Ask(elementId);
 }

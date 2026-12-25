@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -47,6 +48,9 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>What the form's link names it by, which nobody can guess.</summary>
     public Guid LinkKey { get; private set; } = Guid.NewGuid();
 
+    /// <summary>How much of the form people see at once as they fill it in.</summary>
+    public FormPace Pace { get; set; }
+
     /// <summary>How the form asks someone without an account for their name.</summary>
     public ContactAsk NameAsk { get; set; }
 
@@ -71,6 +75,14 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
 
+    /// <summary>How many times whoever may change the form saved it, making it included.</summary>
+    public int Saves { get; private set; }
+
+    /// <summary>The id of the person who saved the form last.</summary>
+    public long SavedById { get; private set; }
+
+    public DateTimeOffset SavedAt { get; private set; }
+
     /// <summary>The folded text of the name that search looks in.</summary>
     public string SearchText { get; private set; } = string.Empty;
 
@@ -84,6 +96,8 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     public bool CanBeOffered => Target.CanBeOffered;
 
     public Project Project { get; set; } = null!;
+
+    public Person SavedBy { get; set; } = null!;
 
     public Team? IntakeTeam { get; set; }
 
@@ -116,6 +130,13 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
         Offer(IsOffered);
+    }
+
+    /// <summary>Records that the person with <paramref name="personId" /> saved the form at <paramref name="at" />.</summary>
+    public void MarkSaved(long personId, DateTimeOffset at)
+    {
+        (SavedById, SavedAt) = (personId, at);
+        Saves++;
     }
 
     /// <summary>Gives the form a new link; the one it had leads nowhere.</summary>

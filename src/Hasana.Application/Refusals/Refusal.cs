@@ -1549,4 +1549,7 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>Someone saved the Form after the caller opened it.</summary>
+    FormSavedMeanwhile,
 }

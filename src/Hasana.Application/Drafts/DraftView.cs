@@ -9,7 +9,7 @@ public sealed record DraftView(
     long Version,
     bool IsTaskClosedSince,
     IReadOnlyList<DraftFileView> Files,
-    IReadOnlyList<DraftLinkView> Links)
+    IReadOnlyList<DraftLinkView> Links) : IKeptDraft
 {
     /// <summary>The draft as it compares with its task now, as <paramref name="readout" /> read it.</summary>
     public static DraftView From(Draft draft, DraftReadout readout) => new(

@@ -25,4 +25,12 @@ public sealed class SubmittedAnswer
         changed.Text = text;
         return changed;
     }
+
+    /// <summary>The answer with <paramref name="optionIds" /> as the options picked.</summary>
+    public SubmittedAnswer WithOptions(List<long>? optionIds)
+    {
+        SubmittedAnswer changed = (SubmittedAnswer)MemberwiseClone();
+        changed.OptionIds = optionIds;
+        return changed;
+    }
 }

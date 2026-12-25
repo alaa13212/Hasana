@@ -18,6 +18,6 @@ public interface IDraftService
     /// <summary>Throws away the caller's draft on a task, releasing the files uploaded for it; nothing happens when there is none.</summary>
     Task DiscardDraftAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>The caller's drafts on tasks they may read, most recently saved first.</summary>
+    /// <summary>The caller's drafts of comments on tasks they may read and of Forms, most recently saved first.</summary>
     Task<IReadOnlyList<DraftSummary>> GetMyDraftsAsync(CancellationToken cancellationToken);
 }
