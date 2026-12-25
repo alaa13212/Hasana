@@ -21,7 +21,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Setup_offers_a_secret_and_an_address_an_authenticator_app_opens()
+    public async Task Setup_offers_a_secret_with_an_address_an_authenticator_app_opens_and_a_QR_code()
     {
         await using Install install = await SharedInstallAsync();
 
@@ -31,7 +31,22 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Assert.StartsWith($"otpauth://totp/Al-Noor%20Studio:{Uri.EscapeDataString(install.OmarEmail)}?", setup.Address, StringComparison.Ordinal);
         Assert.Contains($"secret={setup.Secret}", setup.Address, StringComparison.Ordinal);
         Assert.Contains("issuer=Al-Noor%20Studio", setup.Address, StringComparison.Ordinal);
-        Assert.NotEqual(setup.Secret, (await install.OmarCodes.StartSetupAsync(Ct)).Secret);
+        Assert.StartsWith("M4,4", setup.QrCode.Path, StringComparison.Ordinal);
+        AuthenticatorSetup next = await install.OmarCodes.StartSetupAsync(Ct);
+        Assert.NotEqual(setup.Secret, next.Secret);
+        Assert.NotEqual(setup.QrCode.Path, next.QrCode.Path);
+    }
+
+    [Fact]
+    public async Task The_longest_organisation_name_still_gives_a_QR_code_a_camera_can_read()
+    {
+        await using Install install = await IsolatedInstallAsync();
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        await db.Organisations.ExecuteUpdateAsync(update => update.SetProperty(organisation => organisation.Name, new string('漢', 200)), Ct);
+
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+
+        Assert.InRange(setup.QrCode.Size, 29, 100);
     }
 
     [Fact]

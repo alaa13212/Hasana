@@ -319,7 +319,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         return (email, omar);
     }
 
-    private static async Task DeactivateAsync(IPersonService people, string email)
+    internal static async Task DeactivateAsync(IPersonService people, string email)
     {
         long id = (await people.ListAsync(Ct)).Single(person => person.Email == email).Id;
         await people.DeactivateAsync(id, Ct);

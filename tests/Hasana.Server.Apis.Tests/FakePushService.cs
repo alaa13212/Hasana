@@ -29,6 +29,9 @@ internal sealed class FakePushService : HttpMessageHandler
     /// <summary>Whether no message is ever answered.</summary>
     public bool IsSilent { get; set; }
 
+    /// <summary>The one device whose messages are answered while <see cref="IsSilent" />; null for none.</summary>
+    public FakePushDevice? AnsweredDevice { get; set; }
+
     /// <summary>How many messages reached the services, taken or not.</summary>
     public int Asked => Volatile.Read(ref _asked);
 
@@ -48,12 +51,13 @@ internal sealed class FakePushService : HttpMessageHandler
         RefusedDevice = null;
         RetryAfter = null;
         IsSilent = false;
+        AnsweredDevice = null;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _asked);
-        if (IsSilent)
+        if (IsSilent && AnsweredDevice?.Address != request.RequestUri!.OriginalString)
             await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
         if (Refusal is { } status && (RefusedDevice is null || RefusedDevice.Address == request.RequestUri!.OriginalString))
         {

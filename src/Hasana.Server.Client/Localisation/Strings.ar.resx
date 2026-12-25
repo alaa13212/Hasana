@@ -325,7 +325,7 @@
     <value>أرسل لي رابطًا</value>
   </data>
   <data name="ResetLinkSent" xml:space="preserve">
-    <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة.</value>
+    <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة. إن كنا قد أرسلنا رابطًا خلال آخر {1} دقائق، فاستخدم تلك الرسالة.</value>
   </data>
   <data name="SignInWithProvider" xml:space="preserve">
     <value>تسجيل الدخول بحساب منظمتك</value>
@@ -370,7 +370,7 @@
     <value>أسجّل الدخول عبر المزوّد لا بكلمة مرور</value>
   </data>
   <data name="LeaverNotice" xml:space="preserve">
-    <value>لا يمنح المزوّد Hasana رموز تحديث، لذا لا يستطيع Hasana أن يسأله إن كان أحد قد غادر. حين يغادر أحد، عطّل حسابه في Hasana: فهذه أسرع طريقة لإنهاء وصوله.</value>
+    <value>لا يمنح المزوّد Hasana رمز تحديث في كل تسجيل دخول، لذا لا يستطيع Hasana أن يسأله عن كل من يغادر. حين يغادر أحد، عطّل حسابه في Hasana: فهذه أسرع طريقة لإنهاء وصوله.</value>
   </data>
   <data name="Continue" xml:space="preserve">
     <value>متابعة</value>
@@ -724,10 +724,13 @@
     <value>إعداد رمز مصادقة</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+    <value>امسح رمز QR بتطبيق المصادقة، أو أضف إليه السر أدناه، ثم اكتب الرمز الذي يعرضه.</value>
   </data>
   <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
-    <value>أضف هذا السر إلى تطبيق المصادقة، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
+    <value>امسح رمز QR بتطبيق المصادقة، أو أضف إليه السر أدناه، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
+  </data>
+  <data name="AuthenticatorQrCode" xml:space="preserve">
+    <value>رمز QR للسر، لتطبيق المصادقة</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>فتح في تطبيق المصادقة</value>
@@ -737,6 +740,12 @@
   </data>
   <data name="RemoveAuthenticatorCode" xml:space="preserve">
     <value>إزالة رمز المصادقة</value>
+  </data>
+  <data name="AddAuthenticatorCodeEffects" xml:space="preserve">
+    <value>عند إضافة رمز المصادقة يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeEffects" xml:space="preserve">
+    <value>عند إزالة رمز المصادقة يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.</value>
   </data>
   <data name="RefusalAuthenticatorCodeRequired" xml:space="preserve">
     <value>أدخل الرمز الذي يعرضه تطبيق المصادقة.</value>
@@ -758,6 +767,9 @@
   </data>
   <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
     <value>أخطأت في إدخال كلمة المرور مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalTooManySignInAttempts" xml:space="preserve">
+    <value>أُدخلت كلمات مرور خاطئة كثيرة لهذا البريد الإلكتروني. انتظر دقيقة واحدة ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>
@@ -3498,11 +3510,14 @@
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
     <value>GitHub غير متصل. يربطه مشرف مساحة العمل.</value>
   </data>
-  <data name="RefusalGitHubAppNotInstalled" xml:space="preserve">
-    <value>تطبيق GitHub غير مثبت على ذلك المستودع.</value>
-  </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>لا يوجد طلب سحب كهذا في المستودع.</value>
+    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مشرفي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
+    <value>يمكن ربط 10 طلبات سحب جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
+    <value>طلبت قراءة طلبات سحب كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>
@@ -10494,8 +10509,8 @@
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>يغيّر الوكيل الاسم والوصف والمهام المرتبطة والتكرار وعلامة المعلم في مهمة واحدة فقط في كل مرة.</value>
   </data>
-  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
-    <value>أُعيد تعيين كلمة مرورك بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
+  <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
+    <value>أُعيد تعيين كلمة مرورك، أو أُضيف رمز المصادقة أو أُزيل، بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>فرق مساحة العمل هذه وأدوارها تأتي من حساب منظمتك، لذا سجّل الدخول به بدلًا من كلمة المرور.</value>
@@ -11360,5 +11375,17 @@
   </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>اختر المشروع الذي توضع فيه المهمة.</value>
+  </data>
+  <data name="ConfirmInvite" xml:space="preserve">
+    <value>هل الدعوة موجّهة إلى هذا الشخص؟</value>
+  </data>
+  <data name="ConfirmInviteIntro" xml:space="preserve">
+    <value>{0} هو البريد الإلكتروني لحساب {1} الذي يُسجَّل الدخول إليه بحساب المنظمة. تضيف الدعوة كلمة مرور إلى هذا الحساب، فلا ترسلها إلا إذا كانت موجّهة إلى صاحبه.</value>
+  </data>
+  <data name="RefusalInviteNotConfirmed" xml:space="preserve">
+    <value>هذا البريد الإلكتروني لشخص يسجّل الدخول بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
+  </data>
+  <data name="RefusalInvitedPersonChanged" xml:space="preserve">
+    <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
   </data>
 </root>

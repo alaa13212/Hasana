@@ -304,6 +304,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
 
+    /// <summary>As <see cref="Email(Outbox)" />, for a server that also logs into <paramref name="log" />.</summary>
+    internal static Action<IWebHostBuilder> Email(Outbox outbox, ServerLog log) => builder =>
+    {
+        Email(outbox)(builder);
+        builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
+    };
+
     /// <summary>Configuration for a server whose notices also go through <paramref name="channel" />.</summary>
     internal static Action<IWebHostBuilder> Notices(RecordingNoticeChannel channel) => builder =>
     {

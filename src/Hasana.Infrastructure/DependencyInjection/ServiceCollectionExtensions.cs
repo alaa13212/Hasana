@@ -185,6 +185,7 @@ public static class ServiceCollectionExtensions
         services.AddJob<ReleaseLogoFile, ReleaseLogoFileHandler>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
+        services.AddScoped<IPersonAccess, PersonAccess>();
         services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
@@ -202,6 +203,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderConnections, ProviderConnections>();
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
         services.AddScoped<IPasswordSignIns, PasswordSignIns>();
+        services.AddScoped<IPasswordAttempts, PasswordAttempts>();
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();
@@ -435,6 +437,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<OldRuleRunWorker>();
         services.AddHostedService<OldSendingWorker>();
+        services.AddHostedService<OldWrongPasswordWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
@@ -480,7 +483,7 @@ public static class ServiceCollectionExtensions
     private static void AddGitHub(IServiceCollection services)
     {
         services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
-        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME);
+        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME, http => http.Timeout = GitHubClient.ANSWER_TIMEOUT);
         services.AddScoped<IGitHubClient, GitHubClient>();
         services.AddScoped<IGitHubService, GitHubService>();
         services.AddScoped<IPullRequests, PullRequests>();

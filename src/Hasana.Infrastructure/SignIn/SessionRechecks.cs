@@ -63,7 +63,7 @@ internal sealed class SessionRechecks(
         return await CheckGroupsAsync(session with { SignIn = signIn }, cancellationToken);
     }
 
-    /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or had their password reset since its sign-in.</summary>
+    /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or their <see cref="Person.SessionVersion" /> was raised since its sign-in.</summary>
     private Task<Person?> FindCurrentAsync(SessionToRecheck session, CancellationToken cancellationToken) => db.People.AsNoTracking().SingleOrDefaultAsync(
         candidate => candidate.Id == session.PersonId && candidate.DeactivatedAt == null && candidate.SessionVersion == session.SignIn.Version, cancellationToken);
 

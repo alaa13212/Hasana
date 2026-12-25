@@ -40,8 +40,8 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Reset your password", "Email me a link", "The link works for 60 minutes.")]
-    [InlineData("ar", "إعادة تعيين كلمة المرور", "أرسل لي رابطًا", "يعمل الرابط لمدة 60 دقيقة.")]
+    [InlineData("en", "Reset your password", "Email me a link", "The link works for 60 minutes. If one was sent in the last 5 minutes, use that email instead.")]
+    [InlineData("ar", "إعادة تعيين كلمة المرور", "أرسل لي رابطًا", "يعمل الرابط لمدة 60 دقيقة. إن كنا قد أرسلنا رابطًا خلال آخر 5 دقائق، فاستخدم تلك الرسالة.")]
     public void Asking_for_a_reset_link_sends_the_email_and_says_a_link_is_on_its_way(string code, string title, string submit, string sent)
     {
         UseLanguage(code);

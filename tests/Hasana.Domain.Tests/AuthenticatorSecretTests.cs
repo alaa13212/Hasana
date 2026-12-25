@@ -60,6 +60,16 @@ public sealed class AuthenticatorSecretTests
     }
 
     [Fact]
+    public void An_address_holds_a_name_of_30_characters_whole_and_only_the_start_of_a_longer_one()
+    {
+        string name = new('ن', 30);
+
+        Assert.EndsWith($"&issuer={Uri.EscapeDataString(name)}", RFC_SECRET.AddressFor(name, "huda@alnoor.example"), StringComparison.Ordinal);
+        Assert.Equal(RFC_SECRET.AddressFor(name + "ور", "huda@alnoor.example"), RFC_SECRET.AddressFor(name + "س", "huda@alnoor.example"));
+        Assert.EndsWith($"&issuer={Uri.EscapeDataString(name + "…")}", RFC_SECRET.AddressFor(name + "س", "huda@alnoor.example"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_new_secret_is_a_valid_random_secret()
     {
         AuthenticatorSecret secret = AuthenticatorSecret.Create();

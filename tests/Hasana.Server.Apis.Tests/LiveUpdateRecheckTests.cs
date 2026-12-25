@@ -55,11 +55,16 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
     }
 
-    [Fact]
-    public async Task The_connection_of_a_session_ended_by_a_password_reset_closes_by_its_re_check_and_cannot_return()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_connection_of_a_session_ended_by_a_reset_or_an_authenticator_code_closes_by_its_re_check_and_cannot_return(bool isReset)
     {
         await using HubConnection connection = await StartWatchingAsync();
-        await _workspace.ResetPasswordAsync(_omar, new CookieContainer());
+        if (isReset)
+            await _workspace.ResetPasswordAsync(_omar, new CookieContainer());
+        else
+            await new AccountBrowsers(_workspace, _omar).AddCodeAsync(_workspace.Server.CreateSessionBrowser(_omar.Id));
 
         _workspace.Server.Clock.Advance(RECHECK);
 

@@ -40,6 +40,8 @@ jobs:
           node-version: 24
       - name: Editor script
         run: sh scripts/test-editor.sh
+      - name: Compose publishes the port to the server only
+        run: sh scripts/compose.test.sh
       - name: No duplicated blocks
         run: sh scripts/check-duplicates.sh && sh scripts/check-duplicates.test.sh
       - uses: actions/setup-dotnet@v6

@@ -11,7 +11,9 @@ internal sealed class ConfiguredAddress(IConfiguration configuration) : IConfigu
 
     private static readonly string[] SETTINGS = [PUBLIC_URL_KEY, EMAIL_PUBLIC_URL_KEY];
 
-    public string? Root => SETTINGS.Select(key => configuration[key]).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.TrimEnd('/');
+    public string? Root => Roots.FirstOrDefault();
+
+    public IReadOnlyList<string> Roots => SETTINGS.Select(key => configuration[key]).OfType<string>().Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.TrimEnd('/')).ToList();
 
     public bool IsHttps => Uri.TryCreate(Root, UriKind.Absolute, out Uri? root) && root.Scheme == Uri.UriSchemeHttps;
 }

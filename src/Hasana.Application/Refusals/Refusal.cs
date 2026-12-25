@@ -267,7 +267,7 @@ public enum Refusal
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
 
-    /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict or decide.</summary>
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in, be invited, give a verdict or decide.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
@@ -281,6 +281,9 @@ public enum Refusal
 
     /// <summary>Too many passwords were wrong in a row while adding an authenticator code; every password is refused there for a while, whether or not it is right.</summary>
     TooManyPasswordAttempts,
+
+    /// <summary>Too many passwords were wrong in a row at sign-in for one email; every password for it is refused until a minute after the last wrong one that was checked, whether or not it is right.</summary>
+    TooManySignInAttempts,
 
     /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
     ProviderGroupsMissing,
@@ -721,11 +724,14 @@ public enum Refusal
     /// <summary>No GitHub App is connected.</summary>
     GitHubNotConnected,
 
-    /// <summary>The GitHub App is not installed on the repository.</summary>
-    GitHubAppNotInstalled,
-
-    /// <summary>The repository has no such pull request.</summary>
+    /// <summary>Hasana cannot read the pull request at the address: there is none, or the GitHub App may not read it.</summary>
     UnknownPullRequest,
+
+    /// <summary>One request links more new pull requests than it takes.</summary>
+    TooManyPullRequestsAsked,
+
+    /// <summary>The person had GitHub read too many pull requests in a short time, to link them or submit them again.</summary>
+    TooManyPullRequestReads,
 
     /// <summary>GitHub did not answer.</summary>
     GitHubUnreachable,
@@ -1406,8 +1412,8 @@ public enum Refusal
     /// <summary>An agent asks a change of several tasks that only one task at a time takes.</summary>
     AgentChangeForOneTaskOnly,
 
-    /// <summary>The person's password was reset since the session started, so it ends at its next re-check.</summary>
-    SessionEndedByPasswordReset,
+    /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
+    SessionEndedBySecurityChange,
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
@@ -1465,4 +1471,10 @@ public enum Refusal
 
     /// <summary>No project was picked for a new task.</summary>
     MissingProject,
+
+    /// <summary>The email invited is that of a person who signs in through the sign-in provider, and the workspace admin has not confirmed that the invite is for them.</summary>
+    InviteNotConfirmed,
+
+    /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
+    InvitedPersonChanged,
 }

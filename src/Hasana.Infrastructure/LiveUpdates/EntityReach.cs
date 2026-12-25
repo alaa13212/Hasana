@@ -166,6 +166,7 @@ internal static class EntityReach
         typeof(TemplateTaskProject),
         typeof(TemplateTaskTag),
         typeof(UsedSum),
+        typeof(WrongPasswordCount),
     ];
 
     /// <summary>The entities whose every change a screen shows is saved with a row that reaches the screen, each with the entity of that row.</summary>

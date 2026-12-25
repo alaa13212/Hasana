@@ -18,6 +18,10 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHandler
 {
     public const string ISSUER = "https://login.alnoor.example";
+
+    /// <summary>The issuer the provider states while it <see cref="IsGoogle" />.</summary>
+    public const string GOOGLE_ISSUER = "https://accounts.google.com";
+
     public const string CLIENT_ID = "hasana";
     public const string CLIENT_SECRET = "s3cret-the-provider-gave-hasana";
 
@@ -28,12 +32,22 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
     private readonly ConcurrentDictionary<string, Grant> _grants = new();
     private readonly ConcurrentDictionary<string, string> _refreshTokens = new();
+    private readonly ConcurrentDictionary<string, bool> _consented = new();
     private int _configurationCount;
     private int _refreshCount;
     private int _requestCount;
 
     /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
     public bool HasRefreshTokens { get; set; } = true;
+
+    /// <summary>Whether sign-ins bring no refresh token whatever the configuration says.</summary>
+    public bool ShouldWithholdRefreshTokens { get; set; }
+
+    /// <summary>Whether the provider states Google's issuer and gives a refresh token only for offline access, at an account's first sign-in or with the consent screen.</summary>
+    public bool IsGoogle { get; set; }
+
+    /// <summary>Whether the configuration lists the offline access scope and no grants, and only that scope brings a refresh token, as with Microsoft Entra ID.</summary>
+    public bool IsEntra { get; set; }
 
     /// <summary>Whether the provider answers nothing, as when it is down.</summary>
     public bool IsDown { get; set; }
@@ -80,6 +94,8 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>How many requests of any kind Hasana has sent.</summary>
     public int RequestCount => _requestCount;
 
+    private string StatedIssuer => IsGoogle ? GOOGLE_ISSUER : ISSUER;
+
     /// <summary>An OAuth refusal that names <paramref name="error" />.</summary>
     public static HttpResponseMessage Refusal(HttpStatusCode status, string error) => new(status) { Content = JsonContent.Create(new { error }) };
 
@@ -99,7 +115,11 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     {
         _grants.Clear();
         _refreshTokens.Clear();
+        _consented.Clear();
         HasRefreshTokens = true;
+        ShouldWithholdRefreshTokens = false;
+        IsGoogle = false;
+        IsEntra = false;
         IsDown = false;
         IsClientRefused = false;
         IsCodeReadFirst = false;
@@ -130,7 +150,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         Assert.Equal("code", query["response_type"]);
         Assert.Equal("S256", query["code_challenge_method"]);
         string code = Guid.NewGuid().ToString("N");
-        _grants[code] = new Grant(account, query["nonce"]!, query["redirect_uri"]!, query["code_challenge"]!);
+        _grants[code] = new Grant(account, query["nonce"]!, query["redirect_uri"]!, query["code_challenge"]!, ShouldGiveRefreshToken(query, account));
         return new ProviderSignInFinish { Code = code, State = query["state"] };
     }
 
@@ -164,17 +184,37 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         return AnswerConfiguration?.Invoke() ?? Json(Configuration());
     }
 
+    /// <summary>Whether a sign-in of <paramref name="account" /> with <paramref name="query" /> brings a refresh token.</summary>
+    private bool ShouldGiveRefreshToken(Dictionary<string, StringValues> query, ProviderAccount account)
+    {
+        if (!HasRefreshTokens || ShouldWithholdRefreshTokens)
+            return false;
+        if (IsEntra)
+            return query["scope"].ToString().Split(' ').Contains("offline_access");
+
+        return !IsGoogle || (query["access_type"] == "offline" && (_consented.TryAdd(account.Subject, true) || query["prompt"] == "consent"));
+    }
+
+    private string[] Scopes()
+    {
+        string[] scopes = ["openid", "email", "profile"];
+        if (IsGoogle)
+            return scopes;
+
+        return [.. scopes, IsEntra ? "offline_access" : "groups"];
+    }
+
     private object Configuration() => new
     {
-        issuer = ISSUER,
+        issuer = StatedIssuer,
         authorization_endpoint = $"{ISSUER}/authorize",
         token_endpoint = $"{ISSUER}/token",
         jwks_uri = $"{ISSUER}/jwks",
         response_types_supported = new[] { "code" },
         subject_types_supported = new[] { "public" },
         id_token_signing_alg_values_supported = new[] { "RS256" },
-        scopes_supported = new[] { "openid", "email", "profile", "groups" },
-        grant_types_supported = HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
+        scopes_supported = Scopes(),
+        grant_types_supported = IsEntra ? null : HasRefreshTokens ? new[] { "authorization_code", "refresh_token" } : new[] { "authorization_code" },
     };
 
     private async Task<HttpResponseMessage> SendTokensAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -211,7 +251,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             token_type = "Bearer",
             expires_in = 300,
             id_token = IdTokenOf(grant.Account, token => token.Claims["nonce"] = grant.Nonce),
-            refresh_token = HasRefreshTokens ? IssueRefreshToken(grant.Account.Subject) : null,
+            refresh_token = grant.HasRefreshToken ? IssueRefreshToken(grant.Account.Subject) : null,
         });
     }
 
@@ -231,7 +271,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
         SecurityTokenDescriptor token = new()
         {
-            Issuer = ISSUER,
+            Issuer = StatedIssuer,
             Audience = CLIENT_ID,
             IssuedAt = now,
             NotBefore = now,
@@ -249,8 +289,11 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             return Refusal(HttpStatusCode.BadRequest, "invalid_grant");
 
         Interlocked.Increment(ref _refreshCount);
+        if (IsGoogle)
+            _refreshTokens[refreshToken] = subject;
+
         string? idToken = RefreshedAccount is { } account ? IdTokenOf(account, ChangeRefreshedIdToken) : null;
-        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IssueRefreshToken(subject) });
+        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IsGoogle ? null : IssueRefreshToken(subject) });
     }
 
     private string IssueRefreshToken(string subject)
@@ -265,5 +308,5 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         Encoding.UTF8.GetString(Convert.FromBase64String(credentials)) == $"{CLIENT_ID}:{Uri.EscapeDataString(CLIENT_SECRET)}";
 
     /// <summary>An authorization code's sign-in, waiting for Hasana to redeem it.</summary>
-    private sealed record Grant(ProviderAccount Account, string Nonce, string RedirectUri, string CodeChallenge);
+    private sealed record Grant(ProviderAccount Account, string Nonce, string RedirectUri, string CodeChallenge, bool HasRefreshToken);
 }

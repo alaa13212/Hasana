@@ -325,7 +325,7 @@
     <value>Email me a link</value>
   </data>
   <data name="ResetLinkSent" xml:space="preserve">
-    <value>If that email has a password account, a link to reset its password is on its way. The link works for {0} minutes.</value>
+    <value>If that email has a password account, a link to reset its password is on its way. The link works for {0} minutes. If one was sent in the last {1} minutes, use that email instead.</value>
   </data>
   <data name="BackToSignIn" xml:space="preserve">
     <value>Back to sign in</value>
@@ -433,7 +433,7 @@
     <value>I sign in with the provider, not a password</value>
   </data>
   <data name="LeaverNotice" xml:space="preserve">
-    <value>Your provider gives Hasana no refresh tokens, so Hasana cannot ask it whether someone has left. When someone leaves, deactivate them in Hasana: that is the fast way to end their access.</value>
+    <value>Your provider does not give Hasana a refresh token at every sign-in, so Hasana cannot ask it about everyone who leaves. When someone leaves, deactivate them in Hasana: that is the fast way to end their access.</value>
   </data>
   <data name="Continue" xml:space="preserve">
     <value>Continue</value>
@@ -724,10 +724,13 @@
     <value>Set up an authenticator code</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>Add this secret to your authenticator app, then type the code it shows.</value>
+    <value>Scan the QR code with your authenticator app, or add the secret below to it, then type the code it shows.</value>
   </data>
   <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
-    <value>Add this secret to your authenticator app, then enter your password and the code the app shows.</value>
+    <value>Scan the QR code with your authenticator app, or add the secret below to it, then enter your password and the code the app shows.</value>
+  </data>
+  <data name="AuthenticatorQrCode" xml:space="preserve">
+    <value>QR code of the secret for your authenticator app</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>Open in authenticator app</value>
@@ -737,6 +740,12 @@
   </data>
   <data name="RemoveAuthenticatorCode" xml:space="preserve">
     <value>Remove authenticator code</value>
+  </data>
+  <data name="AddAuthenticatorCodeEffects" xml:space="preserve">
+    <value>When you add the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeEffects" xml:space="preserve">
+    <value>When you remove the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
   </data>
   <data name="RefusalAuthenticatorCodeRequired" xml:space="preserve">
     <value>Enter the code your authenticator app shows.</value>
@@ -758,6 +767,9 @@
   </data>
   <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
     <value>Too many wrong passwords. Wait 15 minutes, then try again.</value>
+  </data>
+  <data name="RefusalTooManySignInAttempts" xml:space="preserve">
+    <value>Too many wrong passwords for this email. Wait one minute, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>Only a password account can have an authenticator code.</value>
@@ -3498,11 +3510,14 @@
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
     <value>GitHub is not connected. A workspace admin connects it.</value>
   </data>
-  <data name="RefusalGitHubAppNotInstalled" xml:space="preserve">
-    <value>The GitHub App is not installed on that repository.</value>
-  </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>That repository has no such pull request.</value>
+    <value>Hasana cannot read that pull request. Check its address, or ask a workspace admin whether the GitHub App can read its repository.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
+    <value>One request can link at most 10 new pull requests. Send it with some of them, then change the request to add the others.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
+    <value>You asked for many pull requests in a short time. Wait 10 minutes, then try again.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>GitHub did not answer. Try again.</value>
@@ -10494,8 +10509,8 @@
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>An agent can change names, descriptions, related tasks, repeats and milestones on one task at a time only.</value>
   </data>
-  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
-    <value>Your password was reset after you signed in here. Sign in again.</value>
+  <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
+    <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>
@@ -11360,5 +11375,17 @@
   </data>
   <data name="RefusalMissingProject" xml:space="preserve">
     <value>Choose the project the task goes in.</value>
+  </data>
+  <data name="ConfirmInvite" xml:space="preserve">
+    <value>Is the invite for this person?</value>
+  </data>
+  <data name="ConfirmInviteIntro" xml:space="preserve">
+    <value>{0} is the email of {1}, who already signs in with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
+  </data>
+  <data name="RefusalInviteNotConfirmed" xml:space="preserve">
+    <value>This email belongs to someone who signs in with their organisation account. Confirm that the invite is for them.</value>
+  </data>
+  <data name="RefusalInvitedPersonChanged" xml:space="preserve">
+    <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
   </data>
 </root>
