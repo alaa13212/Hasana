@@ -525,10 +525,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
-    /// <summary>Delivers a notice about a project that Hasana makes as a day starts.</summary>
     private Task ProduceToGoalOwnerAsync(Goal goal, Notice notice, CancellationToken cancellationToken) =>
         goal.OwnerId is { } ownerId ? ProduceForAsync(notice, ownerId, cancellationToken) : Task.CompletedTask;
 
+    /// <summary>Delivers a notice about a project that Hasana makes as a day starts.</summary>
     private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)
     {
         if (told.PersonIds.Length == 0)

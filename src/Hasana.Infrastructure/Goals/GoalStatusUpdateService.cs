@@ -73,12 +73,12 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
             if (!seen.IsIn(update))
                 throw new RefusedException(Refusal.StatusUpdateChanged);
 
-            if (IsOpen(update.Value))
+            if (GoalStatusUpdate.IsOpen(update.Value))
                 RequireOpen(written.Value);
 
             written.WriteTo(update);
             update.IsEdited = true;
-            bool isReopening = goal.ClosingUpdateId == update.Id && IsOpen(written.Value);
+            bool isReopening = goal.ClosingUpdateId == update.Id && GoalStatusUpdate.IsOpen(written.Value);
             if (isReopening)
                 await ReopenAsync(goal, cancellationToken);
 
@@ -104,7 +104,7 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
     {
         RefusalRules.Enforce(form);
         GoalStatus result = form.Result!.Value;
-        if (IsOpen(result))
+        if (GoalStatusUpdate.IsOpen(result))
             throw new RefusedException(Refusal.GoalStatusNotClosing);
 
         return access.ChangeOpenAsync(form.GoalId, async goal =>
@@ -120,12 +120,10 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
     public Task ReopenAsync(long goalId, CancellationToken cancellationToken) =>
         access.ChangeAsync(goalId, goal => goal.IsClosed ? ReopenAsync(goal, cancellationToken) : Task.CompletedTask, cancellationToken);
 
-    private static bool IsOpen(GoalStatus status) => GoalStatusUpdate.OPEN_VALUES.Contains(status);
-
     /// <summary>Refuses a status that only closing a goal gives.</summary>
     private static void RequireOpen(GoalStatus status)
     {
-        if (!IsOpen(status))
+        if (!GoalStatusUpdate.IsOpen(status))
             throw new RefusedException(Refusal.GoalStatusNotOpen);
     }
 

@@ -59,10 +59,10 @@ else
     protected override IEnumerable<LiveItem> Watching => _goal is not null ? [new(LiveItemKind.Goal, GoalId)] : [];
 
     /// <summary>The statuses to pick from: an update that holds a closing one may take any.</summary>
-    private IReadOnlyList<GoalStatus> Values => _edited is { } edited && !GoalStatusUpdate.OPEN_VALUES.Contains(edited.Summary.Value) ? ALL_VALUES : GoalStatusUpdate.OPEN_VALUES;
+    private IReadOnlyList<GoalStatus> Values => _edited is { } edited && !GoalStatusUpdate.IsOpen(edited.Summary.Value) ? ALL_VALUES : GoalStatusUpdate.OPEN_VALUES;
 
     /// <summary>Whether saving the form opens the closed goal again.</summary>
-    private bool IsReopening => _edited is { IsClosing: true } && Form.Value is { } value && GoalStatusUpdate.OPEN_VALUES.Contains(value);
+    private bool IsReopening => _edited is { IsClosing: true } && Form.Value is { } value && GoalStatusUpdate.IsOpen(value);
 
     protected override async Task OnParametersSetAsync()
     {

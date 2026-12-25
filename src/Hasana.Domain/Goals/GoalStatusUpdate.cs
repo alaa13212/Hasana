@@ -25,4 +25,7 @@ public sealed class GoalStatusUpdate : StatusUpdateBase<GoalStatus>
     public Goal Goal { get; set; } = null!;
 
     [DeleteBehavior(DeleteBehavior.Restrict)] public Person Author { get; set; } = null!;
+
+    /// <summary>Whether <paramref name="status" /> is one of an open goal, rather than one a goal closes with.</summary>
+    public static bool IsOpen(GoalStatus status) => OPEN_VALUES.Contains(status);
 }

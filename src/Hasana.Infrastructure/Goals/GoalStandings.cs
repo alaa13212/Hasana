@@ -12,8 +12,8 @@ internal sealed class GoalStandings(HasanaDbContext db, ICurrentSession session,
 {
     public async Task<GoalStanding?> ReadAsync(Goal goal, CancellationToken cancellationToken)
     {
-        if (goal.ClosingUpdateId is { } closingId)
-            return (await db.GoalStatusUpdates.AsNoTracking().SingleAsync(update => update.Id == closingId, cancellationToken)).Progress;
+        if (goal.ClosingUpdateId is { } closingId && await db.GoalStatusUpdates.AsNoTracking().SingleOrDefaultAsync(update => update.Id == closingId, cancellationToken) is { } closing)
+            return closing.Progress;
 
         if (!goal.Measure.IsMeasured)
             return null;
