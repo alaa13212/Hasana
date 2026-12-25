@@ -14,6 +14,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Hasana.Domain.Visibility;
@@ -300,6 +301,19 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.True(refused.IsError);
         Assert.Equal("Refused: ProjectChangeNotAllowed.", TextOf(refused));
         Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
+    }
+
+    [Fact]
+    public async Task A_comment_without_an_author_is_told_to_an_agent_as_a_former_Asana_users()
+    {
+        await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "Ship it" }, Ct);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            await db.Comments.ExecuteUpdateAsync(rows => rows.SetProperty(comment => comment.AuthorId, (long?)null), Ct);
+
+        await using McpClient agent = await OpenAsync(_mona);
+
+        AgentComment read = Assert.Single((await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Comments);
+        Assert.Equal(("Former Asana user", "Ship it"), (read.Author, read.Body));
     }
 
     [Fact]

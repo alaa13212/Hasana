@@ -15,7 +15,7 @@ public sealed record CommentView(long Id, ActorSummary Author, string BodyHtml, 
 
     /// <summary>The view of <paramref name="comment" /> as <paramref name="reading" /> shows it, without attachments.</summary>
     public static CommentView From(IWrittenComment comment, CommentReading reading) =>
-        new(comment.Id, ActorSummary.Of(comment.Author, comment.AuthorKind), reading.BodyHtml, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == reading.CallerId);
+        new(comment.Id, ActorSummary.OfAuthor(comment), reading.BodyHtml, comment.CreatedAt, comment.IsDeleted, comment.AuthorId == reading.CallerId);
 
     /// <summary>
     ///     The view of <paramref name="comment" /> on a task as <paramref name="reading" /> shows it, with its Likes and its attachments, which its author

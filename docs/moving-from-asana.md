@@ -44,7 +44,7 @@ Run the Trial import, and have each lead open a sample of their team's projects 
 
 Things to expect in the result:
 
-- Each imported task has one Activity entry, **Imported from Asana**, dated the import; Asana's change log is not replayed. Tasks keep Asana's created and completed times, and comments keep their Asana author and time.
+- Each imported task has one Activity entry, **Imported from Asana**, dated the import; Asana's change log is not replayed. Tasks keep Asana's created and completed times, and comments keep their Asana author and time. A comment whose author Asana does not name shows as **Former Asana user**; the Import report lists its task.
 - An Asana approval subtask whose approver arrives as a person becomes a Deliverable of a Work review on the parent task, with that approver as reviewer. A pending approval on an open task opens a round, which puts the task In review and pauses its due date. A decided approval is history only and changes nothing about the task. Other approvals stay ordinary subtasks.
 - A Delivery project arrives with Asana's start date, with Asana's due date as its Target finish, and completed on Asana's date when it was completed there. It starts with no Dependency shift; turn one on in Project settings.
 - A Backlog arrives without its dates and status updates, and its milestones become ordinary tasks that keep their due dates. One completed in Asana arrives archived. The Import report lists each of these losses.
