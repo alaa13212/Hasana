@@ -23,6 +23,16 @@ public sealed class HostFilteringTests(PostgresContainer postgres)
         Assert.Equal(All(HttpStatusCode.BadRequest, refused), await AskAsync(workspace, refused));
     }
 
+    [Fact]
+    public async Task An_address_of_its_own_for_emails_is_answered_too()
+    {
+        await using TestWorkspace workspace = await StartAsync((ConfiguredAddress.PUBLIC_URL_KEY, PUBLIC_URL), (ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, "https://tasks.alnoor.example"));
+
+        string[] answered = ["hasana.alnoor.example", "tasks.alnoor.example"];
+
+        Assert.Equal(All(HttpStatusCode.OK, answered), await AskAsync(workspace, answered));
+    }
+
     [Theory]
     [InlineData("https://xn--ogbhs0f.example", "xn--ogbhs0f.example")]
     [InlineData("https://حسنة.example", "xn--ogbhs0f.example")]

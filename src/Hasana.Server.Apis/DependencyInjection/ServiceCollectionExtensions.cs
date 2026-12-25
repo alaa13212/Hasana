@@ -77,13 +77,13 @@ public static class ServiceCollectionExtensions
         options.Secure = address.IsHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 
     /// <summary>
-    ///     Refuses requests that name a host other than the address set for the install or a loopback name, and none when no
-    ///     address is set.
+    ///     Refuses requests that name a host other than that of an address set for the install or a loopback name, and none when
+    ///     no address is set.
     /// </summary>
     private static void ConfigureHostFiltering(HostFilteringOptions options, IConfiguredAddress address)
     {
-        if (address.Root is { } root)
-            options.AllowedHosts = [HostOf(root), .. LOOPBACK_HOSTS];
+        if (address.Roots.Count > 0)
+            options.AllowedHosts = [.. address.Roots.Select(HostOf), .. LOOPBACK_HOSTS];
     }
 
     /// <summary>The host of <paramref name="address" /> as a browser names it in the <c>Host</c> header, without the port.</summary>
