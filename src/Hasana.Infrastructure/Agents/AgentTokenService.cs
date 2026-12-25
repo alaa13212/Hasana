@@ -64,7 +64,7 @@ internal sealed class AgentTokenService(
 
         string hash = TokenHashes.Of(code);
         await AskAheadAsync(db.AgentAuthorizationCodes.Where(candidate => candidate.Hash == hash && candidate.SignInMethod == SignInMethod.Password)
-            .Select(candidate => candidate.PersonId), cancellationToken);
+            .Select(candidate => new SessionToRecheck(candidate.PersonId, new SessionSignIn(candidate.SignInMethod, candidate.SessionVersion, null, null))), cancellationToken);
         IssuedTokens? issued = null;
         await db.ChangeHoldingCodeAsync(hash, async () => issued = await TradeCodeAsync(hash, exchange, cancellationToken));
         return issued ?? throw InvalidGrant();
@@ -79,7 +79,7 @@ internal sealed class AgentTokenService(
         long id = await db.AgentConnections.Where(connection => connection.RefreshFamilyHash == familyHash).Select(connection => connection.Id)
             .SingleOrDefaultAsync(cancellationToken);
         await AskAheadAsync(db.AgentConnections.Where(connection => connection.Id == id && connection.EndedAt == null && connection.SignInMethod == SignInMethod.Password)
-            .Select(connection => connection.PersonId), cancellationToken);
+            .Select(connection => new SessionToRecheck(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, null, null))), cancellationToken);
         IssuedTokens? issued = null;
         await db.ChangeHoldingConnectionAsync(id, async () => issued = await RotateAsync(id, new RefreshAttempt(family, secret, refresh), cancellationToken));
         return issued ?? throw InvalidGrant();
@@ -216,11 +216,11 @@ internal sealed class AgentTokenService(
         return issued;
     }
 
-    /// <summary>Has the sign-in provider asked what the re-check of a grant from the password of <paramref name="people" /> needs, before a transaction opens.</summary>
-    private async Task AskAheadAsync(IQueryable<long> people, CancellationToken cancellationToken)
+    /// <summary>Has the sign-in provider asked what the re-checks of <paramref name="grants" />, all from a password, need, before a transaction opens.</summary>
+    private async Task AskAheadAsync(IQueryable<SessionToRecheck> grants, CancellationToken cancellationToken)
     {
-        foreach (long personId in await people.ToListAsync(cancellationToken))
-            await passwordSignIns.AreOpenToAsync(personId, cancellationToken);
+        foreach (SessionToRecheck grant in await grants.ToListAsync(cancellationToken))
+            await passwordSignIns.AreOpenToAsync(grant.PersonId, grant.SignIn.Version, cancellationToken);
     }
 
     /// <summary>Re-checks a connection's person exactly as a session's is.</summary>

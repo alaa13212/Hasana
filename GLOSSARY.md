@@ -68,7 +68,7 @@ A person who manages the workspace and its organisation settings; the Setup page
 _Avoid_: Admin user, superuser, owner
 
 **Password account**:
-A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes. While the provider's groups are the Team source it signs in only a workspace admin, and only while the Sign-in provider fails: it does not answer or refuses Hasana's client id or secret.
+A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes. While the provider's groups are the Team source it signs in only a workspace admin, and only while the Sign-in provider fails: it does not answer, is no longer at its issuer address, or refuses Hasana's client id or secret, or Hasana can no longer read that secret.
 _Avoid_: Local account, credentials
 
 **Password reset**:

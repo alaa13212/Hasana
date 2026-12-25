@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, ICurrentPerson currentPerson) : ISignInProviderService
+internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, IStartConfiguration startConfiguration, ICurrentPerson currentPerson) : ISignInProviderService
 {
     public async Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -27,6 +27,7 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        startConfiguration.Forget();
         await db.Entry(admin).ReloadAsync(cancellationToken);
         return await SettingsForAsync(admin, provider, cancellationToken);
     }

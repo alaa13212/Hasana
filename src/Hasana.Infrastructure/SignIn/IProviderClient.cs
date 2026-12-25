@@ -8,7 +8,8 @@ internal interface IProviderClient
 {
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer.
+    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer, as a <see cref="ProviderFailingException" />
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, or another issuer is named.
     /// </summary>
     Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken);
 

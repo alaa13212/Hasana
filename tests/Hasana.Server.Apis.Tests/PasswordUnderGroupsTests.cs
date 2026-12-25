@@ -19,6 +19,9 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     private const string MEMBER_EMAIL = "mona@alnoor.example";
     private const string NEW_PASSWORD = "a brand new passphrase";
 
+    /// <summary>A sealed secret no key of the test's install opens.</summary>
+    private static readonly string OTHER_KEYS_SECRET = "v1:" + Convert.ToBase64String(new byte[60]);
+
     private static readonly TimeSpan RECHECK = SessionRecheck.INTERVAL;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -86,6 +89,13 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     [InlineData(Failure.ClientRefused)]
     [InlineData(Failure.ClientUnknown)]
     [InlineData(Failure.ClientRefusedAfterCode)]
+    [InlineData(Failure.EntraAppUnknown)]
+    [InlineData(Failure.EntraAppDisabled)]
+    [InlineData(Failure.ConfigurationDown)]
+    [InlineData(Failure.ConfigurationUnreachable)]
+    [InlineData(Failure.ConfigurationTimedOut)]
+    [InlineData(Failure.ConfigurationNotFound)]
+    [InlineData(Failure.ConfigurationOfAnotherIssuer)]
     public async Task An_admin_signs_in_with_a_password_while_the_provider_fails(Failure failure)
     {
         Fail(failure);
@@ -102,6 +112,10 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     [InlineData(Unclear.OtherJson)]
     [InlineData(Unclear.RefusedWithoutReason)]
     [InlineData(Unclear.OwnSignInRefused)]
+    [InlineData(Unclear.ConfigurationTooOften)]
+    [InlineData(Unclear.ConfigurationServerError)]
+    [InlineData(Unclear.ConfigurationNoJson)]
+    [InlineData(Unclear.ConfigurationWithoutIssuer)]
     public async Task An_answer_that_does_not_show_a_failure_lets_no_password_in(Unclear answer)
     {
         _server.Provider.AnswerTokens = answer switch
@@ -112,9 +126,58 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
             Unclear.RefusedWithoutReason => _ => new HttpResponseMessage(HttpStatusCode.BadRequest),
             _ => null,
         };
+        _server.Provider.AnswerConfiguration = answer switch
+        {
+            Unclear.ConfigurationTooOften => () => new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+            Unclear.ConfigurationServerError => () => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+            Unclear.ConfigurationNoJson => () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>") },
+            Unclear.ConfigurationWithoutIssuer => () => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { error = "slow down" }) },
+            _ => null,
+        };
         _server.Provider.IsOwnSignInRefused = answer == Unclear.OwnSignInRefused;
 
         await RefusedSignInAsync(Refusal.ProviderSignInNeeded, HudaPassword());
+    }
+
+    [Theory]
+    [InlineData(Meanwhile.PasswordReset)]
+    [InlineData(Meanwhile.Deactivated)]
+    [InlineData(Meanwhile.AdminNoMore)]
+    [InlineData(Meanwhile.PasswordSignInOff)]
+    public async Task A_sign_in_stops_at_what_changes_while_the_provider_is_asked(Meanwhile change)
+    {
+        Fail(Failure.TokensDown);
+        HappenOnceWhileAsked(() => ChangeAsync(change));
+
+        CookieContainer browser = await RefusedSignInAsync(Refusal.ProviderSignInNeeded, HudaPassword());
+
+        Assert.Null((await StateAsync(browser)).Person);
+    }
+
+    [Fact]
+    public async Task A_password_session_ends_when_its_password_is_reset_while_the_provider_is_asked()
+    {
+        Fail(Failure.TokensDown);
+        HappenOnceWhileAsked(() => ChangeAsync(Meanwhile.PasswordReset));
+        _server.Clock.Advance(RECHECK);
+
+        Assert.Null((await StateAsync(_huda)).Person);
+    }
+
+    [Fact]
+    public async Task While_the_client_secret_cannot_be_read_an_admins_password_signs_in_goes_on_and_is_reset()
+    {
+        await using (HasanaDbContext db = _server.OpenDatabase())
+            await db.SignInProviders.ExecuteUpdateAsync(setters => setters.SetProperty(provider => provider.EncryptedClientSecret, OTHER_KEYS_SECRET), Ct);
+        CookieContainer browser = new();
+
+        await _server.Api<ISignInService>(browser).SignInAsync(HudaPassword(), Ct);
+
+        Assert.NotNull((await StateAsync(browser)).Person);
+        _server.Clock.Advance(RECHECK);
+        Assert.NotNull((await StateAsync(browser)).Person);
+        Assert.False((await ResetAsync(SetupTests.ADMIN_EMAIL)).Saved.ShouldUseProvider);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => HasanaServer.StartProviderSignInAsync(_server.Api<ISignInService>()));
     }
 
     [Theory]
@@ -357,17 +420,47 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         await db.People.ExecuteUpdateAsync(setters => setters.SetProperty(person => person.IsWorkspaceAdmin, false), Ct);
     }
 
+    /// <summary>Has <paramref name="happening" /> happen the next time Hasana waits for the provider's configuration, and never after.</summary>
+    private void HappenOnceWhileAsked(Func<Task> happening) => _server.Provider.WhileConfigurationIsRead = () =>
+    {
+        _server.Provider.WhileConfigurationIsRead = null;
+        return happening();
+    };
+
+    private async Task ChangeAsync(Meanwhile change)
+    {
+        await using HasanaDbContext db = _server.OpenDatabase();
+        await (change switch
+        {
+            Meanwhile.PasswordReset => ResetAsync(SetupTests.ADMIN_EMAIL),
+            Meanwhile.Deactivated => db.People.ExecuteUpdateAsync(setters => setters.SetProperty(person => person.DeactivatedAt, _server.Clock.GetUtcNow()), Ct),
+            Meanwhile.PasswordSignInOff => db.SignInProviders.ExecuteUpdateAsync(setters => setters.SetProperty(provider => provider.IsPasswordSignInOff, true), Ct),
+            _ => TakeAdminAwayAsync(),
+        });
+    }
+
     private void Fail(Failure failure)
     {
         FakeSignInProvider provider = _server.Provider;
         provider.IsDown = failure == Failure.Down;
         provider.IsClientRefused = failure is Failure.ClientRefused or Failure.ClientRefusedAfterCode;
         provider.IsCodeReadFirst = failure == Failure.ClientRefusedAfterCode;
+        provider.AnswerConfiguration = failure switch
+        {
+            Failure.ConfigurationDown => () => new HttpResponseMessage(HttpStatusCode.BadGateway),
+            Failure.ConfigurationUnreachable => () => throw new HttpRequestException("Connection refused."),
+            Failure.ConfigurationTimedOut => () => throw new TaskCanceledException("Too slow."),
+            Failure.ConfigurationNotFound => () => new HttpResponseMessage(HttpStatusCode.NotFound),
+            Failure.ConfigurationOfAnotherIssuer => () => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { issuer = "https://login.elsewhere.example" }) },
+            _ => null,
+        };
         provider.AnswerTokens = failure switch
         {
             Failure.TokensDown => _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
             Failure.TokensUnreachable => _ => throw new HttpRequestException("Connection refused."),
             Failure.ClientUnknown => _ => FakeSignInProvider.Refusal(HttpStatusCode.BadRequest, "unauthorized_client"),
+            Failure.EntraAppUnknown => grant => grant == "client_credentials" ? FakeSignInProvider.EntraRefusal(700016) : null,
+            Failure.EntraAppDisabled => grant => grant == "client_credentials" ? FakeSignInProvider.EntraRefusal(7000112) : null,
             _ => null,
         };
     }
@@ -381,9 +474,25 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         ClientRefused,
         ClientUnknown,
         ClientRefusedAfterCode,
+        EntraAppUnknown,
+        EntraAppDisabled,
+        ConfigurationDown,
+        ConfigurationUnreachable,
+        ConfigurationTimedOut,
+        ConfigurationNotFound,
+        ConfigurationOfAnotherIssuer,
     }
 
-    /// <summary>An answer of the token endpoint that says neither that the provider is out of reach nor that it refuses Hasana's client.</summary>
+    /// <summary>What happens to an admin's right to sign in with a password while Hasana waits for the provider.</summary>
+    public enum Meanwhile
+    {
+        PasswordReset,
+        Deactivated,
+        AdminNoMore,
+        PasswordSignInOff,
+    }
+
+    /// <summary>An answer of the provider that says neither that it is out of reach nor that it refuses Hasana's client.</summary>
     public enum Unclear
     {
         ServerError,
@@ -391,5 +500,9 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
         OtherJson,
         RefusedWithoutReason,
         OwnSignInRefused,
+        ConfigurationTooOften,
+        ConfigurationServerError,
+        ConfigurationNoJson,
+        ConfigurationWithoutIssuer,
     }
 }

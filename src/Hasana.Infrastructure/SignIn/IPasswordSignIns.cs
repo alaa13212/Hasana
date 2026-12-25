@@ -4,9 +4,9 @@ namespace Hasana.Infrastructure.SignIn;
 internal interface IPasswordSignIns
 {
     /// <summary>
-    ///     Whether the password of the person with <paramref name="personId" /> starts a session and keeps one going: anyone's does while
-    ///     teams are managed in Hasana, and while the provider's groups are the Team source only an active workspace admin's, and only
-    ///     while the provider fails. The provider is asked once, however often this is.
+    ///     Whether the person's password starts a session at <paramref name="sessionVersion" /> and keeps one going: anyone's while teams are managed
+    ///     in Hasana, else only an active workspace admin's while the provider fails. The provider is asked once, and who the person is and whether
+    ///     password sign-in is on are read again after its answer.
     /// </summary>
-    Task<bool> AreOpenToAsync(long personId, CancellationToken cancellationToken);
+    Task<bool> AreOpenToAsync(long personId, int sessionVersion, CancellationToken cancellationToken);
 }

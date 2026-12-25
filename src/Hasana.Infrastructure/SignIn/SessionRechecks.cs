@@ -83,7 +83,7 @@ internal sealed class SessionRechecks(
 
         bool isGoingOn = signIn.IsFromProvider
             ? signIn.HasCurrentGroups(clock.GetUtcNow())
-            : signIn.Method != SignInMethod.Password || await passwordSignIns.AreOpenToAsync(session.PersonId, cancellationToken);
+            : signIn.Method != SignInMethod.Password || await passwordSignIns.AreOpenToAsync(session.PersonId, signIn.Version, cancellationToken);
         return isGoingOn ? SessionRecheck.Continues(signIn) : SessionRecheck.ENDED;
     }
 

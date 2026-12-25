@@ -41,15 +41,15 @@ internal sealed class PasswordLinkCompletion(
         if (!await TrySaveAsync(link, cancellationToken))
             return null;
 
-        bool isPasswordOpen = await passwordSignIns.AreOpenToAsync(person.Id, cancellationToken);
+        bool isPasswordOpen = await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken);
         if (!isPasswordOpen && (held is null || held.Value.Method == SignInMethod.Password))
-            return new SavedPassword(ShouldUseProvider: true);
+            return SavedPassword.FOR_THE_PROVIDER;
 
         SessionSignIn? next = isPasswordOpen && !person.HasAuthenticatorCode ? new SessionSignIn(SignInMethod.Password, person.SessionVersion) : held;
         if (next is { } signIn)
             await session.StartAsync(SignedInPerson.From(person), signIn with { Version = person.SessionVersion });
 
-        return new SavedPassword(ShouldUseProvider: false);
+        return SavedPassword.FOR_PASSWORD_SIGN_IN;
     }
 
     /// <summary>The sign-in of the live session <paramref name="person" /> already has here; null when they have none.</summary>

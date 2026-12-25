@@ -517,7 +517,7 @@
     <value>Sign in with the provider yourself before turning password sign-in off.</value>
   </data>
   <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
-    <value>With these settings no workspace admin could sign in. Allow the email domain of at least one, or keep password sign-in on for one who has a password.</value>
+    <value>With these settings no workspace admin could sign in. Allow the email domain of at least one. Only while teams are managed in Hasana can you instead keep password sign-in on for one who has a password.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>Only workspace admins can do this.</value>

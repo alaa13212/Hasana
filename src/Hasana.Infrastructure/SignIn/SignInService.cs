@@ -65,7 +65,7 @@ internal sealed class SignInService(
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             await RehashAsync(person, signIn.Password, cancellationToken);
 
-        if (!await passwordSignIns.AreOpenToAsync(person.Id, cancellationToken))
+        if (!await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken))
             throw new RefusedException(Refusal.ProviderSignInNeeded);
 
         await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));

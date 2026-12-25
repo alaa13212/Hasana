@@ -39,6 +39,12 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     private const string INVALID_CLIENT = "invalid_client";
     private const string UNAUTHORIZED_CLIENT = "unauthorized_client";
 
+    /// <summary>The code Microsoft Entra ID gives for an app that is not in the directory.</summary>
+    private const int ENTRA_UNKNOWN_APP = 700016;
+
+    /// <summary>The code Microsoft Entra ID gives for an app that is disabled.</summary>
+    private const int ENTRA_DISABLED_APP = 7000112;
+
     /// <summary>What follows the client id in the scope Microsoft Entra ID asks of a client that signs in as itself.</summary>
     private const string OWN_SCOPE_SUFFIX = "/.default";
 
@@ -70,7 +76,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer.
+    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer, as a <see cref="ProviderFailingException" />
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, or another issuer is named.
     /// </summary>
     public async Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken)
     {
@@ -84,14 +91,14 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Sign-in provider configuration unreadable at Issuer={Issuer}", expected);
-            throw new RefusedException(Refusal.ProviderUnreachable);
+            throw ShowsNoProvider(exception) ? new ProviderFailingException(Refusal.ProviderUnreachable) : new RefusedException(Refusal.ProviderUnreachable);
         }
 
         if (configuration.Issuer?.TrimEnd('/') == expected)
             return configuration;
 
         logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
-        throw new RefusedException(Refusal.ProviderUnreachable);
+        throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
     }
 
     /// <summary>
@@ -164,9 +171,13 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         OpenedProvider withWrongSecret = new(provider.Provider, provider.Configuration, RandomTokens.Create());
         try
         {
-            bool isRefused = (await AskForRefusalAsync(provider, madeUpCode, cancellationToken)).IsOfClient
-                             || ((await AskForRefusalAsync(provider, ownSignIn, cancellationToken)).Error == INVALID_CLIENT
-                                 && !(await AskForRefusalAsync(withWrongSecret, madeUpCode, cancellationToken)).IsOfClient);
+            bool isRefused = (await AskForRefusalAsync(provider, madeUpCode, cancellationToken)).IsOfClient;
+            if (!isRefused)
+            {
+                TokenRefusal own = await AskForRefusalAsync(provider, ownSignIn, cancellationToken);
+                isRefused = own.IsOfEntraApp || (own.Error == INVALID_CLIENT && !(await AskForRefusalAsync(withWrongSecret, madeUpCode, cancellationToken)).IsOfClient);
+            }
+
             if (isRefused)
                 logger.LogWarning("Sign-in provider refuses Hasana's client id or secret for Issuer={Issuer}", provider.Configuration.Issuer);
 
@@ -242,17 +253,17 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     {
         using HttpRequestMessage request = TokenRequest(provider, form);
         using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
-        if (response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+        if (IsFromGateway(response.StatusCode))
             response.EnsureSuccessStatusCode();
 
         try
         {
             TokenError? error = JsonSerializer.Deserialize<TokenError>(await response.Content.ReadAsByteArrayAsync(cancellationToken));
-            return new TokenRefusal(response.StatusCode, error?.Error);
+            return new TokenRefusal(response.StatusCode, error?.Error, error?.EntraCodes);
         }
         catch (JsonException)
         {
-            return new TokenRefusal(response.StatusCode, null);
+            return new TokenRefusal(response.StatusCode, null, null);
         }
     }
 
@@ -264,6 +275,24 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             Content = new FormUrlEncodedContent(form),
             Headers = { Authorization = new AuthenticationHeaderValue(BASIC_SCHEME, Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials))) },
         };
+    }
+
+    /// <summary>Whether <paramref name="status" /> is a gateway's word that what is behind it is out of reach.</summary>
+    private static bool IsFromGateway(HttpStatusCode status) =>
+        status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+
+    /// <summary>Whether <paramref name="exception" />, from reading a configuration, says that no provider answers at its address.</summary>
+    private static bool ShowsNoProvider(Exception exception)
+    {
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause.Data[HttpDocumentRetriever.StatusCode] is HttpStatusCode status)
+                return status == HttpStatusCode.NotFound || IsFromGateway(status);
+            if (IsNoAnswer(cause, CancellationToken.None))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether <paramref name="exception" /> says that the provider could not be reached or took too long.</summary>
@@ -290,11 +319,16 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     }
 
     /// <summary>The part of a token endpoint's refusal Hasana reads.</summary>
-    private sealed record TokenError([property: JsonPropertyName("error")] string? Error);
+    private sealed record TokenError(
+        [property: JsonPropertyName("error")] string? Error,
+        [property: JsonPropertyName("error_codes")] int[]? EntraCodes);
 
     /// <summary>How a token endpoint answered a request that names nobody.</summary>
-    private readonly record struct TokenRefusal(HttpStatusCode Status, string? Error)
+    private readonly record struct TokenRefusal(HttpStatusCode Status, string? Error, int[]? EntraCodes)
     {
+        /// <summary>Whether Microsoft Entra ID does not know Hasana's app or has it disabled.</summary>
+        public bool IsOfEntraApp => Error == UNAUTHORIZED_CLIENT && EntraCodes is not null && (EntraCodes.Contains(ENTRA_UNKNOWN_APP) || EntraCodes.Contains(ENTRA_DISABLED_APP));
+
         /// <summary>Whether it is the client that was refused, not the request.</summary>
         public bool IsOfClient => Status == HttpStatusCode.Unauthorized || Error is INVALID_CLIENT or UNAUTHORIZED_CLIENT;
     }
