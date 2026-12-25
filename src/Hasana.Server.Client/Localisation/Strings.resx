@@ -10221,4 +10221,79 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
+  <data name="ShortcutsOnTask" xml:space="preserve">
+    <value>On the open task or highlighted row</value>
+  </data>
+  <data name="ShortcutsInInbox" xml:space="preserve">
+    <value>In the Inbox</value>
+  </data>
+  <data name="ShortcutCompleteTask" xml:space="preserve">
+    <value>Mark complete, or back to To do</value>
+  </data>
+  <data name="ShortcutAssignTask" xml:space="preserve">
+    <value>Pick the assignee</value>
+  </data>
+  <data name="ShortcutAssignToMe" xml:space="preserve">
+    <value>Assign to me, or Claim</value>
+  </data>
+  <data name="ShortcutSetTaskDates" xml:space="preserve">
+    <value>Set the dates</value>
+  </data>
+  <data name="ShortcutDescribeTask" xml:space="preserve">
+    <value>Edit the description</value>
+  </data>
+  <data name="ShortcutCommentOnTask" xml:space="preserve">
+    <value>Write a comment</value>
+  </data>
+  <data name="ShortcutAddSubtask" xml:space="preserve">
+    <value>Add a subtask</value>
+  </data>
+  <data name="ShortcutAddSubtaskSection" xml:space="preserve">
+    <value>Add a section to the subtasks of the open task</value>
+  </data>
+  <data name="ShortcutTagTask" xml:space="preserve">
+    <value>Add a tag</value>
+  </data>
+  <data name="ShortcutAddToProject" xml:space="preserve">
+    <value>Add to a project</value>
+  </data>
+  <data name="ShortcutFollowTask" xml:space="preserve">
+    <value>Follow, or stop following</value>
+  </data>
+  <data name="ShortcutLikeTask" xml:space="preserve">
+    <value>Like, or take the like back</value>
+  </data>
+  <data name="ShortcutHandOffTask" xml:space="preserve">
+    <value>Hand off to another team</value>
+  </data>
+  <data name="ShortcutArchiveItem" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="ShortcutSnoozeItem" xml:space="preserve">
+    <value>Snooze</value>
+  </data>
+  <data name="ShortcutRestoreItem" xml:space="preserve">
+    <value>Move back to the Inbox</value>
+  </data>
+  <data name="ShortcutNotAvailable" xml:space="preserve">
+    <value>Not available to you here: {0}.</value>
+  </data>
+  <data name="TaskAlreadyYours" xml:space="preserve">
+    <value>This task is already assigned to you.</value>
+  </data>
+  <data name="FollowingNamed" xml:space="preserve">
+    <value>You now follow {0}.</value>
+  </data>
+  <data name="StoppedFollowingNamed" xml:space="preserve">
+    <value>You no longer follow {0}.</value>
+  </data>
+  <data name="LikedNamed" xml:space="preserve">
+    <value>You liked {0}.</value>
+  </data>
+  <data name="LikeTakenBackNamed" xml:space="preserve">
+    <value>You took back your like of {0}.</value>
+  </data>
+  <data name="ClaimedNamed" xml:space="preserve">
+    <value>{0} is now assigned to you.</value>
+  </data>
 </root>

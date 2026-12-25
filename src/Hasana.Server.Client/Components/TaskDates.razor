@@ -20,7 +20,7 @@ else
     {
         <PageSection Heading="@Localizer[DateKey]" HeadingLevel="3" Class="task-property">
             <div class="due-date-line">
-                <DateField Id="task-due-date" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsIconShown="true" HasShortcuts="true"
+                <DateField Id="@DUE_DATE_ID" Shortcut="Shortcut.SetTaskDates" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsIconShown="true" HasShortcuts="true"
                            Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
                            HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
@@ -60,6 +60,9 @@ else
 }
 
 @code {
+    /// <summary>The element id of the Due date's control.</summary>
+    public const string DUE_DATE_ID = "task-due-date";
+
     private const string REQUESTED_DATE_ID = "task-requested-date";
 
     /// <summary>The task whose dates this section shows and changes.</summary>

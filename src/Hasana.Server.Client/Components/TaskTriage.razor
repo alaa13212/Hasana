@@ -51,7 +51,7 @@
             }
             @if (Detail.Triage.CanClaim)
             {
-                <ActionButton Id="claim-task" Class="@($"btn-sm {(Detail.Triage.CanTriage && !IsWithoutPeople ? "btn-soft" : "btn-primary")}")" Text="@Localizer["Claim"]" OnClick="ClaimAsync"/>
+                <ActionButton Id="claim-task" Class="@($"btn-sm {(Detail.Triage.CanTriage && !IsWithoutPeople ? "btn-soft" : "btn-primary")}")" Text="@Localizer["Claim"]" Shortcut="Shortcut.AssignToMe" OnClick="ClaimAsync"/>
             }
             @if (Detail.Triage.CanTriage)
             {

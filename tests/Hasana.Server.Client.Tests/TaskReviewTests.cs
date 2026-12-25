@@ -459,7 +459,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InProgress, Review = Review(Deliverable(ReviewOutcome.ChangesRequested)) });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InProgress, Review = Review(Deliverable(ReviewOutcome.ChangesRequested)), CompletionRefusal = Refusal.ReviewOrDecisionOpen });
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Empty(pane.FindAll("#pane-complete"));

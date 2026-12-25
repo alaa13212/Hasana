@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
 using Hasana.Domain.People;
@@ -69,6 +70,9 @@ public sealed record TaskDetail(
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
+    /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
+    public Refusal? CompletionRefusal { get; init; }
+
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
@@ -102,6 +106,7 @@ public sealed record TaskDetail(
             readout.CanFollow)
         {
             Likes = readout.Likes,
+            CompletionRefusal = readout.CompletionRefusal,
         };
     }
 

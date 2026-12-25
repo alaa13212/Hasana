@@ -1,4 +1,4 @@
-<Dropdown IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" IsStartAligned="IsStartAligned" ButtonId="@ButtonId" ContentId="@ContentId" Title="@(IsTextShown ? null : ButtonText)" AriaLabel="@AriaLabel"
+<Dropdown IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" IsStartAligned="IsStartAligned" ButtonId="@ButtonId" ContentId="@ContentId" Title="@(IsTextShown ? null : ButtonText)" AriaLabel="@AriaLabel" Shortcut="Shortcut"
           ButtonClass="@($"btn-sm {(IsTextShown ? null : "btn-square")} {ButtonClass}")" ContentClass="@ContentClass">
     <ButtonContent>
         <Icon Name="ButtonIcon" Class="size-4"/>
@@ -49,6 +49,10 @@
     /// <summary>The classes of the button beside its size, such as <c>btn-ghost</c>.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost";
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>What the button is called for a screen reader.</summary>
     [Parameter, EditorRequired]

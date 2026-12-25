@@ -5,11 +5,12 @@
 @using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
 @inject IBrowserElements Elements
+@inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
     <button @ref="_trigger" id="@Id" type="button" class="@(Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button")" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
-            aria-label="@(ButtonLabel ?? Label)" @onclick="ToggleAsync">
+            aria-label="@(ButtonLabel ?? Label)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="ToggleAsync">
         @(Face ?? ValueFace)
     </button>
     @if (_isOpen)
@@ -110,6 +111,10 @@
     /// <summary>What the button shows in place of the option picked, as a cell of a table does; null for the option.</summary>
     [Parameter]
     public RenderFragment? Face { get; set; }
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>What the button is called for a screen reader; the label when null.</summary>
     [Parameter]

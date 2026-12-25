@@ -15,6 +15,7 @@
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
 @inject IChangeFeed LiveFeed
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <DraftNotes IdPrefix="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
@@ -26,7 +27,7 @@
     <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
             <FormSection>
-                <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                <RichTextField @ref="_editor" Id="@FIELD_ID" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
                                IsSentByKeys="true" FilePlace="Place" HasFileButtonBeside="true" OnFileSent="KeepFileAsync" OnFileLate="KeepLateAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
@@ -54,6 +55,9 @@
 </div>
 
 @code {
+    /// <summary>The element id of the box the comment is written in.</summary>
+    public const string FIELD_ID = "comment-body";
+
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private LiveWatches _watches = null!;
@@ -61,6 +65,7 @@
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
     private NewCommentForm _sent = new();
+    private bool _isToFocus;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -85,6 +90,13 @@
         await _keeper.DisposeAsync();
     }
 
+    /// <summary>Moves focus to the box, as soon as the person's draft is in it.</summary>
+    public void Focus()
+    {
+        _isToFocus = true;
+        StateHasChanged();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
@@ -105,6 +117,12 @@
         _keeper.Notice();
         if (firstRender)
             await _keeper.SaveWhenHiddenAsync(Document);
+
+        if (!_isToFocus || !_keeper.CanTakeTyping)
+            return;
+
+        _isToFocus = false;
+        await Elements.FocusAsync(FIELD_ID);
     }
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;

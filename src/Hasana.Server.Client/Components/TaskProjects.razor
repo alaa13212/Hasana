@@ -5,16 +5,18 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskHomeService HomeService
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="task-projects-section" Heading="@Localizer["TaskProjects"]" HeadingLevel="3" Class="task-projects" Facts="Detail.Homes.Count > 1 ? HomeCount : null">
     <Actions>
-        @if (Detail.CanAddToProject && _candidates.Count > 0)
+        @if (CanAdd)
         {
-            <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
+            <FormDialog Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
                 <OptionField TValue="long?" Id="add-home-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText"
                              Value="_form.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _form.ProjectId"/>
                 @if (_form.ProjectId is not null)
@@ -86,6 +88,9 @@
 </PageSection>
 
 @code {
+    /// <summary>The element id of the dialog that adds the task to a project.</summary>
+    public const string ADD_ID = "add-home";
+
     private readonly AddHomeForm _form = new();
     private readonly HashSet<long> _folded = [];
     private readonly Dictionary<long, IReadOnlyList<SectionView>> _homeSections = new();
@@ -97,6 +102,9 @@
     public TaskDetail Detail { get; set; } = null!;
 
     protected override ReadSource LoadsFor => new(Detail);
+
+    /// <summary>Whether the person may add the task to a project and there is one to add it to.</summary>
+    private bool CanAdd => Detail.CanAddToProject && _candidates.Count > 0;
 
     /// <summary>How many projects the task lives in.</summary>
     private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
@@ -111,6 +119,18 @@
 
     /// <summary>Whether the project of <paramref name="home" /> gives the task custom fields.</summary>
     private bool HasFields(TaskHomeView home) => Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
+
+    /// <summary>Opens the dialog that adds the task to a project once the projects are read; false when there is none to add it to.</summary>
+    public async Task<bool> OpenAsync()
+    {
+        await WhenReadAsync();
+        if (!CanAdd)
+            return false;
+
+        StateHasChanged();
+        await Elements.ShowDialogAsync(ADD_ID);
+        return true;
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

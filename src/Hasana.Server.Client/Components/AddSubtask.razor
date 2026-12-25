@@ -5,12 +5,15 @@
 
 <RefusalForm Id="subtask-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
     <FormSection>
-        <TextField Id="subtask-name" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
+        <TextField Id="@FIELD_ID" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
 
 @code {
+    /// <summary>The element id of the box for the new subtask's name.</summary>
+    public const string FIELD_ID = "subtask-name";
+
     private readonly NewSubtaskForm _form = new();
 
     /// <summary>The id of the task the subtask goes under.</summary>

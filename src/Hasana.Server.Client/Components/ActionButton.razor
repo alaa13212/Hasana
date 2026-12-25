@@ -1,4 +1,9 @@
-<button id="@Id" type="button" class="btn @Class" disabled="@(_isRunning || IsDisabled)" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)" @onclick="RunAsync" @attributes="Attributes">
+@implements IDisposable
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="btn @Class" disabled="@(_isRunning || IsDisabled)" aria-label="@AriaLabel" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, Icon is null ? null : AriaLabel))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="RunAsync" @attributes="Attributes">
     @if (ChildContent is not null)
     {
         @ChildContent
@@ -44,6 +49,10 @@
     [Parameter]
     public string? AriaLabel { get; set; }
 
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
     /// <summary>Whether the action is not open now.</summary>
     [Parameter]
     public bool IsDisabled { get; set; }
@@ -51,6 +60,12 @@
     /// <summary>The action; the button stays disabled until it finishes.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClick { get; set; }
+
+    public void Dispose() => Shortcuts.Changed -= Refresh;
+
+    protected override void OnInitialized() => Shortcuts.Changed += Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private async Task RunAsync()
     {

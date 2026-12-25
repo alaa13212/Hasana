@@ -393,6 +393,46 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_tells_why_it_is_not_completed_by_hand_only_while_the_service_refuses_it()
+    {
+        await RequestAsync(_cast.Sara);
+        await AssertCompletionAsync(Refusal.ReviewOrDecisionOpen);
+
+        await _cast.Mona.Reviews.CancelRequestAsync(_cast.TaskId, Ct);
+        await AssertCompletionAsync(null);
+        Assert.Equal(WorkStatus.Done, (await DetailAsync()).Status);
+
+        await AssertCompletionAsync(null);
+        Assert.Equal(WorkStatus.ToDo, (await DetailAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Rejected_work_tells_that_it_is_not_completed_and_once_closed_as_Rejected_that_it_is_not_reopened()
+    {
+        await RequestAsync(_cast.Sara);
+        await VerdictAsync(_cast.Sara, (Verdict.Reject, "No"));
+        await AssertCompletionAsync(Refusal.RejectedWorkNotCompleted);
+
+        await StatusAsync(WorkStatus.InProgress);
+        await AssertCompletionAsync(Refusal.RejectedWorkNotCompleted);
+
+        await StatusAsync(WorkStatus.Rejected);
+        await AssertCompletionAsync(Refusal.ClosedByReviewNotReopened);
+    }
+
+    [Theory]
+    [InlineData(true, Refusal.ClosedByReviewNotReopened)]
+    [InlineData(false, null)]
+    public async Task An_approved_task_is_completed_by_hand_where_approval_does_not_complete_it(bool isCompleting, Refusal? expected)
+    {
+        await _cast.Lina.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = _cast.ProjectId, ShouldCompleteOnApproval = isCompleting }, Ct);
+        await RequestAsync(_cast.Sara);
+        await VerdictAsync(_cast.Sara, Verdict.Approve);
+
+        await AssertCompletionAsync(expected);
+    }
+
+    [Fact]
     public async Task Work_sent_back_still_hears_its_other_reviewers_and_is_not_taken_up_by_hand()
     {
         await RequestAsync(_cast.Sara, _cast.Omar, _cast.Huda);
@@ -605,6 +645,18 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private Task StatusAsync(WorkStatus status) => _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _cast.TaskId, Status = status }, Ct);
+
+    /// <summary>Checks that the task tells <paramref name="expected" /> of completing it, or reopening it once closed, and that the service then answers the same.</summary>
+    private async Task AssertCompletionAsync(Refusal? expected)
+    {
+        TaskDetail detail = await DetailAsync();
+        Assert.Equal(expected, detail.CompletionRefusal);
+        WorkStatus next = detail.Status == WorkStatus.Done ? WorkStatus.ToDo : WorkStatus.Done;
+        if (expected is { } reason)
+            await TestWorkspace.AssertRefusedAsync(reason, () => StatusAsync(next));
+        else
+            await StatusAsync(next);
+    }
 
     private async Task DeactivateAsync(TestWorkspace.Member person)
     {
