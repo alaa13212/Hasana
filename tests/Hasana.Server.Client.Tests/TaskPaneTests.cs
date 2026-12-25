@@ -685,6 +685,26 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_pane_whose_task_is_gone_closes_without_asking_about_the_words_lost_with_it()
+    {
+        bool isClosed = false;
+        Server.Refuse<ITaskService>(service => service.DescribeTaskAsync(default!, default), Refusal.UnknownTask);
+        IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters
+            .Add(component => component.TaskId, 21)
+            .Add(component => component.OnClose, () => isClosed = true)));
+        pane.EditDescription();
+        pane.Find("#task-description").Input("Unsaved description");
+        Server.Refuse<ITaskService>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+        await ChangeElsewhereAsync(pane, 21);
+        Assert.Empty(pane.FindAll("#task-description"));
+
+        await pane.Find($"#{TaskPane.CLOSE_ID}").ClickAsync();
+
+        Assert.True(isClosed);
+        Assert.Empty(_elements.OpenedDialogs);
+    }
+
+    [Fact]
     public void Assigning_a_task_out_of_sight_closes_the_pane()
     {
         UseLanguage("en");

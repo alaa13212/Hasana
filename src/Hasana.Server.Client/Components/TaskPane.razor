@@ -437,8 +437,8 @@
         await base.DisposeAsync();
     }
 
-    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once its description is saved or the person agrees to lose what is not.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => _descriptionView?.AskBeforeAsync(leave) ?? leave();
+    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once its description is saved or the person agrees to lose what is not; at once when the task is gone.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _task is null || _descriptionView is null ? leave() : _descriptionView.AskBeforeAsync(leave);
 
     protected override async Task OnInitializedAsync()
     {
