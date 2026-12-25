@@ -23,6 +23,8 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
     private const string FORWARDED_HEADER = "X-Forwarded-For";
     private const string VISITOR = "198.51.100.7";
 
+    private static readonly TimeSpan SUM_LIFETIME = TimeSpan.FromMinutes(10);
+
     private HasanaSession Server => Cast.Workspace.Server;
 
     [Fact]
@@ -49,7 +51,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
         }
 
         filled.Sum = right;
-        Server.Clock.Advance(TimeSpan.FromMinutes(10));
+        Server.Clock.Advance(SUM_LIFETIME);
         await TestWorkspace.AssertRefusedAsync(Refusal.SendingNotChecked, () => Outside.SendPublicFormAsync(filled, Ct));
         Assert.Empty(await TaskIdsAsync());
     }
@@ -212,12 +214,31 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
         Assert.Equal((0, 0), await CountKeptAsync());
     }
 
+    [Fact]
+    public async Task A_used_sum_cannot_be_used_again_on_a_server_whose_clock_is_behind()
+    {
+        PublicFormSubmission filled = await FillAsync(await OpenKeyAsync());
+        filled.Sum = await SolveAsync();
+        await Outside.SendPublicFormAsync(filled, Ct);
+        HasanaServer behind = Cast.Workspace.AddServer();
+        behind.Clock.Advance(Server.Clock.GetUtcNow() - behind.Clock.GetUtcNow());
+
+        Server.Clock.Advance(SUM_LIFETIME + UsedSum.KEPT_PAST_EXPIRY - TimeSpan.FromMinutes(1));
+        await Server.RunCheckAsync<OldSendingWorker>();
+        await TestWorkspace.AssertRefusedAsync(Refusal.SendingNotChecked, () => behind.Api<IPublicFormService>().SendPublicFormAsync(filled, Ct));
+        Assert.Equal((1, 1), await CountKeptAsync());
+
+        Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Server.RunCheckAsync<OldSendingWorker>();
+        Assert.Equal((1, 0), await CountKeptAsync());
+    }
+
     [Theory]
     [InlineData(null, "10.9.0.1", "203.0.113.5", "10.9.0.1")]
     [InlineData("10.9.0.1", "10.9.0.1", VISITOR, VISITOR)]
     [InlineData("10.8.0.0/16, 10.9.0.0/16", "10.9.0.1", "192.0.2.1, 198.51.100.7, 10.8.0.4", VISITOR)]
     [InlineData("10.9.0.1", "10.7.0.1", VISITOR, "10.7.0.1")]
-    [InlineData("10.9.0.1", "10.9.0.1", "nobody", "10.9.0.1")]
+    [InlineData("10.9.0.1", "10.9.0.1", "no-address", "10.9.0.1")]
     public async Task A_forwarded_address_counts_only_from_a_trusted_proxy_and_no_address_is_logged(string? trusted, string from, string forwarded, string counted)
     {
         PublicFormSubmission filled = await FillAsync(await OpenKeyAsync());
@@ -228,6 +249,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
             builder.UseSetting(TrustedProxyExtensions.KEY, trusted);
             builder.UseSetting("Logging:LogLevel:Default", nameof(LogLevel.Trace));
             builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", nameof(LogLevel.Trace));
+            builder.UseSetting($"Logging:{typeof(ServerLog).FullName}:LogLevel:Default", nameof(LogLevel.Trace));
             builder.ConfigureLogging(logging => logging.AddProvider(log));
         });
         server.VisitorAddress = IPAddress.Parse(from);
@@ -253,6 +275,20 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
         await using HasanaServer server = new(Server.Database, builder => builder.UseSetting(TrustedProxyExtensions.KEY, trusted));
 
         Assert.Contains($"not {trusted.Split(", ")[^1]}.", Assert.Throws<InvalidOperationException>(() => server.Services).Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("10.9.0.1")]
+    public async Task Trusting_the_forwarded_address_of_anyone_stops_the_start(string? trusted)
+    {
+        await using HasanaServer server = new(Server.Database, builder =>
+        {
+            builder.UseSetting(TrustedProxyExtensions.KEY, trusted);
+            builder.UseSetting(TrustedProxyExtensions.TRUST_ANYONE_KEY, "true");
+        });
+
+        Assert.Contains("ASPNETCORE_FORWARDEDHEADERS_ENABLED", Assert.Throws<InvalidOperationException>(() => server.Services).Message);
     }
 
     private async Task<Guid> OpenKeyAsync() => await Forms.KeyAsync(await OpenToAnyoneAsync());

@@ -167,6 +167,25 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         await DisposeComponentsAsync();
     }
 
+    [Fact]
+    public void Text_an_extension_put_in_the_hidden_question_is_gone_when_the_form_is_sent_again()
+    {
+        IRenderedComponent<MainLayout> page = Show();
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+        page.Find("#" + HiddenQuestion.ID).Change("Al Noor");
+        Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.SendingNotChecked);
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.Contains("Send it again.", page.Find("#fill-form").TextContent));
+        Assert.True(string.IsNullOrEmpty(page.Find("#" + HiddenQuestion.ID).GetAttribute("value")));
+        Server.Answer<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), new PublicFormReceipt("Thanks"));
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(["Al Noor", string.Empty], Sent().Select(sent => sent.HiddenAnswer)));
+        page.WaitForAssertion(() => page.Find("#form-sent"));
+    }
+
     [Theory]
     [InlineData("en", Refusal.SendingNotChecked, "Hasana could not check that a person is sending this. Send it again.")]
     [InlineData("ar", Refusal.SendingNotChecked, "تعذّر على Hasana التحقق من أن شخصًا يرسل هذا. أرسله من جديد.")]

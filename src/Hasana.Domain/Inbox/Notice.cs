@@ -39,7 +39,7 @@ public sealed record Notice
     /// <summary>The verdict the notice tells of, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>

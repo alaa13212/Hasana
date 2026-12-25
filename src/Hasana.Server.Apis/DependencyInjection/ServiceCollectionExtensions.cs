@@ -23,7 +23,6 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using StackExchange.Redis.Configuration;
 
@@ -31,9 +30,6 @@ namespace Hasana.Server.Apis.DependencyInjection;
 
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Where the reading of forwarded headers logs visitors' addresses.</summary>
-    private const string FORWARDING_LOG_CATEGORY = "Microsoft.AspNetCore.HttpOverrides";
-
     /// <summary>
     ///     Registers what a server process needs: with <paramref name="shouldServePages" /> the HTTP API, sessions, the hub and the MCP
     ///     server, and without it only a publisher to browsers, when <paramref name="configuration" /> sets a Redis server.
@@ -64,7 +60,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentBrowser, CookieBrowser>();
         services.AddSingleton(_ => HttpVisitorConnection.LimitReads());
         services.AddScoped<IVisitorConnection, HttpVisitorConnection>();
-        services.AddLogging(logging => logging.AddFilter(FORWARDING_LOG_CATEGORY, LogLevel.None));
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
         AddAgentServer(services);

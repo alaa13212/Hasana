@@ -23,7 +23,7 @@
 
 <RefusalForm @key="Model" Id="fill-form" Model="Model" Send="Send" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
              FindRefusedAnswers="RefusedAnswersOf" OnAnswerChanged="() => OnAnswerChanged.InvokeAsync()" OnMarked="GoToFirstMarkAsync" OnAccepted="OnAccepted" OnRefused="ReadChangedAsync">
-    @Sender
+    @AboveQuestions
     <FormSection>
         @if (Contact is { } contact)
         {
@@ -90,9 +90,9 @@
     [Parameter]
     public RenderFragment? Notice { get; set; }
 
-    /// <summary>What stands above the first question, such as who sends the Form; null for nothing.</summary>
+    /// <summary>What stands above the first question, such as who sends the Form or the question people do not see; null for nothing.</summary>
     [Parameter]
-    public RenderFragment? Sender { get; set; }
+    public RenderFragment? AboveQuestions { get; set; }
 
     /// <summary>Runs as an answer changes.</summary>
     [Parameter]

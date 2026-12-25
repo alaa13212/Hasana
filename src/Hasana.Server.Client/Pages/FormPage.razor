@@ -25,7 +25,7 @@ else
         {
             <FormFill Form="form" Answers="filling" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAccepted="ShowSent">
                 <Notice><RefusalAlert Refusal="Refusal"/></Notice>
-                <Sender><p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p></Sender>
+                <AboveQuestions><p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p></AboveQuestions>
             </FormFill>
         }
     </div>
