@@ -12,7 +12,7 @@ namespace Hasana.Domain.Goals;
 /// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
-public sealed class Goal : INamed
+public sealed class Goal : INamed, IDescribed
 {
     public long Id { get; set; }
 
@@ -35,6 +35,9 @@ public sealed class Goal : INamed
 
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     /// <summary>How the goal is measured.</summary>
     public GoalMeasure Measure { get; private set; } = GoalMeasure.NONE;

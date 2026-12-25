@@ -12,7 +12,7 @@ namespace Hasana.Domain.ProjectTemplates;
 [Index(nameof(TeamId))]
 [Index(nameof(CreatedById))]
 [Index(nameof(ChangedById))]
-public sealed class ProjectTemplate : TemplateBase
+public sealed class ProjectTemplate : TemplateBase, IDescribed
 {
     /// <summary>The kind of the projects made from the template.</summary>
     public ProjectKind Kind { get; set; }
@@ -31,6 +31,9 @@ public sealed class ProjectTemplate : TemplateBase
 
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     public ShiftMode ShiftMode { get; set; }
 

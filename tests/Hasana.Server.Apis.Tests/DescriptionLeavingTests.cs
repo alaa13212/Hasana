@@ -6,7 +6,9 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -90,6 +92,22 @@ public sealed class DescriptionLeavingTests(PostgresContainer postgres) : IAsync
         await _huda.Tasks.LeaveTaskDescriptionAsync(_task, Ct);
 
         Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.MentionedYou));
+    }
+
+    [Fact]
+    public async Task An_Agents_save_settles_what_it_added_and_leaves_what_its_person_is_still_writing()
+    {
+        await SaveAsync(_mona, $"Ask {Omar}");
+        await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(_mona.Browser)).AccessToken);
+
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = $"Ask {Omar} and [@x](hasana:person/{_huda.Id}) about [x](hasana:task/{_other})" } });
+
+        Assert.Equal((0, 0, 1), await SettledAsync());
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.MentionedYou));
+
+        await _mona.Tasks.LeaveTaskDescriptionAsync(_task, Ct);
+        Assert.Equal((1, 1, 1), await SettledAsync());
+        Assert.Equal(1, await _workspace.ToldAsync(_huda, NoticeKind.MentionedYou));
     }
 
     [Fact]

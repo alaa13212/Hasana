@@ -361,9 +361,9 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService>(service => service.DeleteAsync(default!, default));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
-        server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));
+        server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(null));
         server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
-        server.Answer<IDraftService>(service => service.DiscardDraftAsync(default!, default));
+        server.Answer<IDraftService>(service => service.DiscardDraftAsync(0, default));
         server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
         server.Answer<IDeletionService>(service => service.DeleteProjectAsync(0, default));
         server.Answer<IDeletionService>(service => service.RestoreAsync(default!, default));

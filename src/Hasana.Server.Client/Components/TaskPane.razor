@@ -437,6 +437,9 @@
         await base.DisposeAsync();
     }
 
+    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once its description is saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _descriptionView?.AskBeforeAsync(leave) ?? leave();
+
     protected override async Task OnInitializedAsync()
     {
         _isNamePending = SelectName;
@@ -541,12 +544,10 @@
     }
 
     /// <summary>Closes the pane, once the description is saved or the person agrees to lose what is not.</summary>
-    private Task LeaveAsync() => LeaveAsync(OnClose.InvokeAsync);
+    private Task LeaveAsync() => AskBeforeAsync(OnClose.InvokeAsync);
 
     /// <summary>Opens another task in place of this one, as <see cref="LeaveAsync()" /> closes it.</summary>
-    private Task LeaveForAsync(long taskId) => LeaveAsync(() => OnOpen.InvokeAsync(taskId));
-
-    private Task LeaveAsync(Func<Task> leave) => _descriptionView?.AskBeforeAsync(leave) ?? leave();
+    private Task LeaveForAsync(long taskId) => AskBeforeAsync(() => OnOpen.InvokeAsync(taskId));
 
     /// <summary>Closes the pane's menu and reloads after a change made from it.</summary>
     private Task ReloadFromMenuAsync()

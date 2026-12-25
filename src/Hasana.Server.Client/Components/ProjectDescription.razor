@@ -22,7 +22,7 @@
         long projectId = ProjectId;
         return new DescriptionStore
         {
-            Save = (text, isLeaving) => Overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, Description = text, IsLeaving = isLeaving }, CancellationToken.None),
+            Save = save => Overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
             Leave = () => Overviews.LeaveProjectDescriptionAsync(projectId, CancellationToken.None),
         };
     }

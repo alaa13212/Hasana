@@ -4,7 +4,7 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -88,8 +88,7 @@
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
-        DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
-        _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _keeper = new DraftKeeper(new DraftEditor(TaskId, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshFilesAsync));
@@ -154,7 +153,6 @@
     private SaveDraftForm Snapshot() => new()
     {
         TaskId = TaskId,
-        Kind = DraftKind.Comment,
         Text = _form.Body,
         AttachmentIds = [.. _form.AttachmentIds],
         Links = [.. _form.Links],

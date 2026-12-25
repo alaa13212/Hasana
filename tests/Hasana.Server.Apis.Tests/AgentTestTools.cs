@@ -42,7 +42,6 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
         {
             TaskId = taskId,
             Description = description,
-            IsLeaving = true,
         }, cancellationToken);
 
     [McpServerTool(Name = "test_comment", ReadOnly = false)]

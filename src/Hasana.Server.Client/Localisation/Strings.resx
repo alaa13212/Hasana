@@ -3018,9 +3018,6 @@
   <data name="SearchShowingFirst" xml:space="preserve">
     <value>Showing the first {0} of {1}.</value>
   </data>
-  <data name="RefusalUnknownDraftKind" xml:space="preserve">
-    <value>This kind of draft is not kept.</value>
-  </data>
   <data name="RefusalDraftGone" xml:space="preserve">
     <value>This draft was discarded or posted somewhere else.</value>
   </data>
@@ -3038,9 +3035,6 @@
   </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>Attachments: {0}</value>
-  </data>
-  <data name="DraftKindComment" xml:space="preserve">
-    <value>Comment</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>This draft is not being kept. {0}</value>

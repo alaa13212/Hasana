@@ -17,10 +17,6 @@ public static class TextExtensions
     /// <summary>What a web address has before its path, and a mail address nowhere.</summary>
     private const char PATH_START = '/';
 
-    /// <summary><paramref name="text" /> followed by <paramref name="word" /> and a space, with a space between them unless the text is empty or already ends in one.</summary>
-    public static string AppendWord(this string text, string word) =>
-        text.Length == 0 || char.IsWhiteSpace(text[^1]) ? $"{text}{word} " : $"{text} {word} ";
-
     /// <summary><paramref name="text" />, cut to end with an ellipsis when it is longer than <paramref name="length" /> characters.</summary>
     public static string CutTo(this string text, int length)
     {

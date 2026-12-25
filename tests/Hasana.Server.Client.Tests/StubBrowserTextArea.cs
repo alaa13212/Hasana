@@ -21,6 +21,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>Whether the text areas have left the page.</summary>
     public bool IsGone { get; set; }
 
+    /// <summary>Has the text box take what was typed in the editor when the page next asks for it; null for nothing.</summary>
+    public Func<Task>? Unflushed { get; set; }
+
     /// <summary>The sizes set for the selected picture, in order.</summary>
     public List<PictureSize> Sizes { get; } = new();
 
@@ -110,7 +113,12 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return Task.FromResult(Answer);
     }
 
-    public Task FlushAsync(ElementReference textArea) => Task.CompletedTask;
+    public Task FlushAsync(ElementReference textArea)
+    {
+        Func<Task>? flush = Unflushed;
+        Unflushed = null;
+        return flush?.Invoke() ?? Task.CompletedTask;
+    }
 
     public Task PickFilesAsync(ElementReference textArea)
     {

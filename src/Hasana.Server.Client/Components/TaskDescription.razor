@@ -36,9 +36,9 @@
         long taskId = Detail.Id;
         _store = new DescriptionStore
         {
-            Save = (text, isLeaving) => Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = taskId, Description = text, IsLeaving = isLeaving }, CancellationToken.None),
+            Save = save => Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = taskId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
             Leave = () => Tasks.LeaveTaskDescriptionAsync(taskId, CancellationToken.None),
-            Read = async () => (await Tasks.GetTaskAsync(taskId, CancellationToken.None)).Description,
+            Append = markdown => Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = taskId, Markdown = markdown }, CancellationToken.None),
         };
     }
 }

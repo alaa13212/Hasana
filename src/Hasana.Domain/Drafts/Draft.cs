@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Drafts;
 
-/// <summary>Text one person typed on a task and has not posted yet, kept for them alone; a person has at most one of each kind on a task.</summary>
-[Index(nameof(AuthorId), nameof(TaskId), nameof(Kind), IsUnique = true)]
+/// <summary>The comment one person is writing on a task and has not posted yet, kept for them alone; a person has at most one on a task.</summary>
+[Index(nameof(AuthorId), nameof(TaskId), IsUnique = true)]
 [Index(nameof(TaskId))]
 public sealed class Draft
 {
@@ -19,8 +19,6 @@ public sealed class Draft
     public long AuthorId { get; set; }
 
     public long TaskId { get; set; }
-
-    public DraftKind Kind { get; set; }
 
     /// <summary>The text as Markdown, kept as typed but for the names in its mentions, the boxes of its checklists and unknown picture sizes.</summary>
     [StringLength(MAX_TEXT_LENGTH)] public string Text { get; private set; } = string.Empty;
@@ -33,14 +31,14 @@ public sealed class Draft
 
     public DateTimeOffset UpdatedAt { get; set; }
 
-    /// <summary>The links on a comment draft.</summary>
+    /// <summary>The links on the draft.</summary>
     public List<DraftLink> Links { get; set; } = [];
 
     public Person Author { get; set; } = null!;
 
     public TaskItem Task { get; set; } = null!;
 
-    /// <summary>The files uploaded for a comment draft.</summary>
+    /// <summary>The files uploaded for the draft.</summary>
     public List<Attachment> Attachments { get; set; } = [];
 
     public void Write(StoredText text) => Text = text.Value;

@@ -3018,9 +3018,6 @@
   <data name="SearchShowingFirst" xml:space="preserve">
     <value>يظهر أول {0} من {1}.</value>
   </data>
-  <data name="RefusalUnknownDraftKind" xml:space="preserve">
-    <value>هذا النوع من المسودات غير محفوظ.</value>
-  </data>
   <data name="RefusalDraftGone" xml:space="preserve">
     <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
   </data>
@@ -3038,9 +3035,6 @@
   </data>
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
-  </data>
-  <data name="DraftKindComment" xml:space="preserve">
-    <value>التعليق</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>لا تُحفظ هذه المسودة. {0}</value>

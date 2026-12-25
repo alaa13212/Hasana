@@ -1,23 +1,20 @@
 @attribute [Route(TaskTemplatePage.ROUTE)]
-@inherits LoadOnParametersComponentBase
+@inherits TemplatePageBase<TaskTemplateDetail>
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
-@using Hasana.Application.SignIn
 @using Hasana.Application.TaskTemplates
-@using Hasana.Application.Templates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.TaskTemplates
 @inject ITaskTemplateService Templates
 @inject NavigationManager Navigation
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+<TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(Template?.Id == TemplateId ? Template : null)" Context="template">
     <PageHeading Text="@template.Name" IsTyped="true" Crumbs="Crumbs(template.Project)">
         <Facts>
             @if (template.LastChange is { } change)
             {
-                <TemplateLastChange Change="_described ?? change"/>
+                <TemplateLastChange Change="LatestOf(change)"/>
             }
         </Facts>
         <Actions>
@@ -42,29 +39,17 @@
     /// <summary>Where a Task template is shown and changed.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
 
-    private TaskTemplateDetail? _template;
-
-    private TemplateChange? _described;
-
-    [CascadingParameter]
-    private SignedInPerson? Me { get; set; }
-
     /// <summary>The id of the project the template belongs to.</summary>
     [Parameter]
     public long ProjectId { get; set; }
 
-    /// <summary>The id of the Task template the page shows.</summary>
-    [Parameter]
-    public long TemplateId { get; set; }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task<TaskTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken)
     {
         TaskTemplateDetail template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
         if (template.Project.Id != ProjectId)
             throw new RefusedException(Application.Refusals.Refusal.UnknownTaskTemplate);
 
-        _template = template;
-        _described = null;
+        return template;
     }
 
     private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>
@@ -72,9 +57,6 @@
         new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
         new(ProjectLink.TaskTemplatesPathOf(project.Id), Localizer["TaskTemplates"], IsTyped: false),
     ];
-
-    /// <summary>Shows the person as who changed the template last, now that a description of it was saved.</summary>
-    private void NoteChange() => _described = Me is { } me ? new TemplateChange(me.Name, Clock.GetUtcNow(), false) : null;
 
     private async Task DeleteAsync()
     {

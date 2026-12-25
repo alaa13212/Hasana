@@ -1,16 +1,13 @@
 @attribute [Route(ProjectTemplatePage.ROUTE)]
-@inherits LoadOnParametersComponentBase
+@inherits TemplatePageBase<ProjectTemplateDetail>
 @using Hasana.Application.ProjectTemplates
-@using Hasana.Application.SignIn
-@using Hasana.Application.Templates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
 @inject IProjectTemplateService Templates
 @inject NavigationManager Navigation
-@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+<TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(Template?.Id == TemplateId ? Template : null)" Context="template">
     <PageHeading Text="@template.Name" IsTyped="true" Crumbs="[new Crumb(TeamPage.RouteOf(template.TeamId), template.TeamName, IsTyped: true)]">
         <Facts>
             <span>@Localizer["TemplateFor", Localizer.Name(template.Kind)]</span>
@@ -18,7 +15,7 @@
             @if (template.LastChange is { } change)
             {
                 <span aria-hidden="true">·</span>
-                <TemplateLastChange Change="_described ?? change"/>
+                <TemplateLastChange Change="LatestOf(change)"/>
             }
         </Facts>
         <Actions>
@@ -47,30 +44,13 @@
     /// <summary>Where a project template's page lives.</summary>
     public const string ROUTE = "/project-templates/{TemplateId:long}";
 
-    private ProjectTemplateDetail? _template;
     private ProjectFromTemplate? _made;
 
-    private TemplateChange? _described;
-
-    [CascadingParameter]
-    private SignedInPerson? Me { get; set; }
-
-    /// <summary>The id of the project template the page shows.</summary>
-    [Parameter]
-    public long TemplateId { get; set; }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        _template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
-        _described = null;
-    }
-
-    /// <summary>Shows the person as who changed the template last, now that a description of it was saved.</summary>
-    private void NoteChange() => _described = Me is { } me ? new TemplateChange(me.Name, Clock.GetUtcNow(), false) : null;
+    protected override Task<ProjectTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken) => Templates.GetTemplateAsync(TemplateId, cancellationToken);
 
     private async Task DeleteAsync()
     {
-        long teamId = _template!.TeamId;
+        long teamId = Template!.TeamId;
         await ActAsync(() => Templates.DeleteTemplateAsync(TemplateId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(TeamPage.RouteOf(teamId));

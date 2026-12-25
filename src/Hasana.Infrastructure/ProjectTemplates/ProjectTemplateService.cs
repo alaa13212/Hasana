@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -127,19 +128,18 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
     {
         RefusalRules.Enforce(form);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        string standing = string.Empty;
         int version = 0;
         await ChangeHoldingAsync(form.TemplateId, template =>
         {
-            if (description.Value != template.Description)
-            {
-                template.Describe(description);
+            if (template.Describe(description, form.Turn))
                 template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
-            }
 
+            standing = template.Description;
             version = template.DescriptionVersion;
             return Task.CompletedTask;
         }, cancellationToken);
-        return (await richText.ShowAsync(description.Value, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>

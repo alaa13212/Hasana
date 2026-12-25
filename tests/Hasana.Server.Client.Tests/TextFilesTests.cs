@@ -8,7 +8,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -310,7 +309,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         await sending;
 
         SaveDraftForm kept = Saves[^1];
-        Assert.Equal((DraftKind.Comment, "Look ![hero1.png](hasana:attachment/31) "), (kept.Kind, kept.Text));
+        Assert.Equal("Look ![hero1.png](hasana:attachment/31) ", kept.Text);
         Assert.Equal([31], kept.AttachmentIds);
     }
 
@@ -323,7 +322,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.Find(COMMENT).Input("Look");
         Task sending = _textArea.Started[0].FilesOffered([HERO]);
         await CloseAsync();
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(DraftKind.Comment, "Look again", 7, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(new DraftView("Look again", 7, false, [], [])));
 
         gate.SetResult();
         await sending;
@@ -342,12 +341,14 @@ public sealed class TextFilesTests : LocalisedContextBase
         Task sending = DescriptionEditor.FilesOffered([HERO]);
         _textArea.IsGone = true;
         await DisposeComponentsAsync();
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig it now" });
+        Server.Answer<ITaskService>(service => service.AddToTaskDescriptionAsync(default!, default));
 
         gate.SetResult();
         await sending;
 
-        Assert.Equal(["Rig it", "Rig it now ![hero1.png](hasana:attachment/31) "], Described.Select(form => form.Description));
+        Assert.Equal(["Rig it"], Described.Select(form => form.Description));
+        TaskDescriptionAdditionForm added = Assert.Single(Server.Sent<ITaskService, TaskDescriptionAdditionForm>(service => service.AddToTaskDescriptionAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, "![hero1.png](hasana:attachment/31)"), (added.TaskId, added.Markdown));
     }
 
     [Fact]
@@ -415,7 +416,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         _textArea.IsGone = true;
         await DisposeComponentsAsync();
         SaveDraftForm saved = Saves[^1];
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(saved.Kind, saved.Text, 1, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(new DraftView(saved.Text, 1, false, [], [])));
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters

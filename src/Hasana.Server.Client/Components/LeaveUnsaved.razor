@@ -4,10 +4,10 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <NavigationLock ConfirmExternalNavigation="(IsLostOnClosing ?? IsUnsaved)()" OnBeforeInternalNavigation="HoldAsync"/>
-<Modal Id="@DialogId" Title="@Localizer["LeaveUnsavedTitle"]">
+<Modal Id="@DialogId" Title="@Localizer["LeaveUnsavedTitle"]" OnClosed="StayAsync">
     <p>@Localizer["LeaveUnsavedIntro"]</p>
     <div class="dialog-actions">
-        <button id="@($"{Id}-stay")" type="button" class="btn btn-ghost" commandfor="@DialogId" command="close" @onclick="() => OnStay.InvokeAsync()">@Localizer["KeepEditing"]</button>
+        <button id="@($"{Id}-stay")" type="button" class="btn btn-ghost" commandfor="@DialogId" command="close" @onclick="StayAsync">@Localizer["KeepEditing"]</button>
         <button id="@Id" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="LeaveAsync">@Localizer["LeaveUnsaved"]</button>
     </div>
 </Modal>
@@ -47,10 +47,20 @@
             await AskAsync(leave);
     }
 
+    /// <summary>Goes where the person was asked about, once nothing is unsaved; does nothing when they were not asked or answered already.</summary>
+    public async Task GoOnAsync()
+    {
+        if (IsUnsaved() || TakeLeave() is not { } leave)
+            return;
+
+        await Elements.CloseDialogAsync(DialogId);
+        await LeaveAsync(leave);
+    }
+
     /// <summary>Whether nothing is unsaved, once what can be is saved.</summary>
     private async Task<bool> IsNothingLostAsync()
     {
-        if (IsUnsaved() && Settle is not null)
+        if (Settle is not null)
             await Settle();
 
         return !IsUnsaved();
@@ -76,12 +86,24 @@
         });
     }
 
-    private async Task LeaveAsync()
+    /// <summary>What the person was asked about, which is no longer asked.</summary>
+    private Func<Task>? TakeLeave()
+    {
+        Func<Task>? leave = _leave;
+        _leave = null;
+        return leave;
+    }
+
+    private Task StayAsync() => TakeLeave() is null ? Task.CompletedTask : OnStay.InvokeAsync();
+
+    private Task LeaveAsync() => TakeLeave() is { } leave ? LeaveAsync(leave) : Task.CompletedTask;
+
+    private async Task LeaveAsync(Func<Task> leave)
     {
         _isLeaving = true;
         try
         {
-            await _leave!();
+            await leave();
         }
         finally
         {

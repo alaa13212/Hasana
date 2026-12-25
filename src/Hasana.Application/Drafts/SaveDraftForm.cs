@@ -1,18 +1,13 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.Attachments;
-using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
-using Hasana.Domain.Drafts;
 
 namespace Hasana.Application.Drafts;
 
-/// <summary>What saving a draft asks: which draft, its text, the version the screen last saw, the files uploaded for it and its links.</summary>
+/// <summary>What saving a draft asks: the task, the text, the version the screen last saw, the files uploaded for it and its links.</summary>
 public sealed class SaveDraftForm : ICompositeForm
 {
     public long TaskId { get; set; }
-
-    [DefinedValue(Refusal.UnknownDraftKind)]
-    public DraftKind Kind { get; set; }
 
     public string Text { get; set; } = string.Empty;
 

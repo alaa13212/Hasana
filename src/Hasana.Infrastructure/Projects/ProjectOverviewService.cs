@@ -9,6 +9,7 @@ using Hasana.Application.RichText;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
@@ -64,6 +65,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        string standing = string.Empty;
         int version = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
@@ -71,19 +73,19 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             {
                 Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
                 string previous = project.Description;
-                if (description.Value != previous)
+                if (project.Describe(description, form.Turn))
                 {
-                    project.Describe(description);
                     await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, description.Value), cancellationToken);
                 }
 
+                standing = project.Description;
                 version = project.DescriptionVersion;
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveProjectDescriptionAsync(form.ProjectId, cancellationToken);
         }, cancellationToken);
-        return (await richText.ShowAsync(description.Value, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
     }
 
     public Task LeaveProjectDescriptionAsync(long projectId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(projectId), cancellationToken);

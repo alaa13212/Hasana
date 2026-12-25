@@ -186,7 +186,8 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        long[] held = form.IsLeaving || actor.PersonId is null ? [form.TaskId, .. description.Value.Mentions(cancellationToken).IdsOf(MentionKind.Task)] : [form.TaskId];
+        long[] held = form.IsLeaving || actor.IsAgent || actor.PersonId is null ? [form.TaskId, .. description.Value.Mentions(cancellationToken).IdsOf(MentionKind.Task)] : [form.TaskId];
+        string standing = string.Empty;
         int version = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
@@ -194,19 +195,27 @@ internal sealed class TaskService(
             {
                 TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
                 string previous = task.Description;
-                if (description.Value != previous)
-                {
-                    task.Describe(description);
-                    await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-                    await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, description.Value), cancellationToken);
-                }
+                if (task.Describe(description, form.Turn))
+                    await RecordDescriptionAsync(task, previous, cancellationToken);
 
+                standing = task.Description;
                 version = task.DescriptionVersion;
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
         }, cancellationToken);
-        return (await richText.ShowAsync(description.Value, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+    }
+
+    public async Task AddToTaskDescriptionAsync(TaskDescriptionAdditionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        {
+            string previous = task.Description;
+            if (task.Describe(TextLimit.OF_DESCRIPTION.Store(previous.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn()))
+                await RecordDescriptionAsync(task, previous, cancellationToken);
+        }, cancellationToken);
     }
 
     public Task LeaveTaskDescriptionAsync(long taskId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(taskId), cancellationToken);
@@ -372,6 +381,13 @@ internal sealed class TaskService(
         }, cancellationToken);
 
     private static DescribedItem Described(long taskId) => new(DescribedKind.Task, taskId);
+
+    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions.</summary>
+    private async Task RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
+    {
+        await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
+        await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, task.Description), cancellationToken);
+    }
 
     /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
     private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)

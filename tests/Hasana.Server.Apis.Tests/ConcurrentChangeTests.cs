@@ -8,6 +8,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -201,6 +202,36 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         ActivityView latest = (await HistoryAsync(_task))[0];
         DescriptionDiff diff = await _workspace.Server.Api<ITaskActivityService>(_omar.Browser).GetDescriptionChangesAsync(_task, latest.RevisionId!.Value, Ct);
         Assert.Contains("Front and side", string.Concat(diff.Lines.SelectMany(line => line.Parts).Where(part => part.Kind != DiffKind.Added).Select(part => part.Text)));
+    }
+
+    [Fact]
+    public async Task An_editors_older_save_that_arrives_late_changes_nothing_and_answers_what_stands()
+    {
+        Guid editor = Guid.NewGuid();
+        await SaveAsync("From above and below", 2);
+        SavedDescription late = await SaveAsync("From above", 1);
+        SavedDescription next = await SaveAsync("From", 3);
+
+        Assert.Equal(("From above and below", next.Version - 1), (late.Description, late.Version));
+        Assert.Equal("From", (await _omar.Tasks.GetTaskAsync(_task, Ct)).Description);
+
+        Task<SavedDescription> SaveAsync(string text, int number) => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = text, Turn = new SaveTurn { EditorId = editor, Number = number } }, Ct);
+    }
+
+    [Fact]
+    public async Task What_is_added_to_a_description_as_someone_saves_it_loses_nothing()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            long task = await _mona.QuickAddAsync(_project, $"Task {race}");
+            await _mona.DescribeAsync(task, "Front");
+
+            await Task.WhenAll(AddAsync("one"), AddAsync("two"), AddAsync("three"));
+
+            Assert.Equal(["Front", "one", "three", "two"], (await _mona.Tasks.GetTaskAsync(task, Ct)).Description.Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
+
+            Task AddAsync(string word) => _omar.Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = task, Markdown = word }, Ct);
+        }
     }
 
     [Fact]

@@ -5,7 +5,6 @@ namespace Hasana.Application.Drafts;
 /// <summary>One of the caller's drafts as the screen that restores it shows it.</summary>
 /// <param name="IsTaskClosedSince">Whether the task closed after the draft was started.</param>
 public sealed record DraftView(
-    DraftKind Kind,
     string Text,
     long Version,
     bool IsTaskClosedSince,
@@ -14,7 +13,6 @@ public sealed record DraftView(
 {
     /// <summary>The draft as it compares with its task now, as <paramref name="readout" /> read it.</summary>
     public static DraftView From(Draft draft, DraftReadout readout) => new(
-        draft.Kind,
         readout.Text,
         draft.Version,
         readout.Task.IsClosed && !draft.IsTaskClosedAtStart,

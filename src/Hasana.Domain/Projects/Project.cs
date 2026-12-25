@@ -19,7 +19,7 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
+public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported, IDescribed
 {
     private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
         facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
@@ -128,6 +128,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;

@@ -22,7 +22,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported, IDescribed
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -58,6 +58,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     public WorkStatus Status { get; set; }
 

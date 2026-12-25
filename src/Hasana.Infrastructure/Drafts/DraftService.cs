@@ -22,15 +22,14 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 {
     private const int EXCERPT_LENGTH = 160;
 
-    public async Task<FoundDraft> GetDraftAsync(DraftQuery query, CancellationToken cancellationToken)
+    public async Task<FoundDraft> GetDraftAsync(long taskId, CancellationToken cancellationToken)
     {
-        RefusalRules.Enforce(query);
-        if (session.IsAgent || await FindVisibleTaskAsync(query.TaskId, cancellationToken) is not { } task)
+        if (session.IsAgent || await FindVisibleTaskAsync(taskId, cancellationToken) is not { } task)
             return new FoundDraft(null);
 
         long me = session.RequirePersonId();
         Draft? draft = await db.Drafts.AsNoTracking().Include(item => item.Attachments)
-            .Of(me, query).SingleOrDefaultAsync(cancellationToken);
+            .Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
         if (draft is null || IsEmpty(draft))
             return new FoundDraft(null);
 
@@ -50,17 +49,16 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         return version;
     }
 
-    public async Task DiscardDraftAsync(DraftQuery query, CancellationToken cancellationToken)
+    public async Task DiscardDraftAsync(long taskId, CancellationToken cancellationToken)
     {
-        RefusalRules.Enforce(query);
         if (session.IsAgent)
             return;
 
-        await changes.ChangeTasksAsync([query.TaskId], async () =>
+        await changes.ChangeTasksAsync([taskId], async () =>
         {
             long me = session.RequirePersonId();
             await db.HoldPersonAsync(me, cancellationToken);
-            Draft? draft = await db.Drafts.Of(me, query).SingleOrDefaultAsync(cancellationToken);
+            Draft? draft = await db.Drafts.Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
         }, cancellationToken);
@@ -95,7 +93,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         long me = session.RequirePersonId();
         await db.HoldPersonAsync(me, cancellationToken);
         TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, new DraftQuery { TaskId = form.TaskId, Kind = form.Kind }).SingleOrDefaultAsync(cancellationToken);
+        Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, form.TaskId).SingleOrDefaultAsync(cancellationToken);
         Save save = new(text, await FindFilesAsync(form, draft?.Id, cancellationToken), form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList());
         if (save.IsEmpty)
         {
@@ -112,7 +110,6 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         {
             AuthorId = me,
             TaskId = form.TaskId,
-            Kind = form.Kind,
             IsTaskClosedAtStart = task.IsClosed,
         }).Entity;
         bool isChanged = IsChanged(draft, save);

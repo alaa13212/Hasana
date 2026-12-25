@@ -26,9 +26,9 @@
         long templateId = TemplateId;
         _store = new DescriptionStore
         {
-            Save = async (text, _) =>
+            Save = async save =>
             {
-                SavedDescription saved = await Templates.DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = templateId, Description = text }, CancellationToken.None);
+                SavedDescription saved = await Templates.DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = templateId, Description = save.Text, Turn = save.Turn }, CancellationToken.None);
                 await OnDescribed.InvokeAsync(saved);
                 return saved;
             },

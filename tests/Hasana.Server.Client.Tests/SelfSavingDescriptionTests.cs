@@ -373,6 +373,120 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         Assert.Equal("Rig the villain", task.Find(TEXT).GetAttribute("value"));
     }
 
+    [Fact]
+    public async Task Undoing_what_an_unanswered_save_sent_is_saved_too()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        FailSaves();
+        task.Find(TEXT).Input("AB");
+        _clock.Advance(PAUSE);
+        await task.WaitForAssertionAsync(() => Assert.Single(task.FindAll(UNSAVED)));
+
+        AcceptSaves();
+        task.Find(TEXT).Input(TASK.Description);
+        _clock.Advance(PAUSE);
+
+        await task.WaitForAssertionAsync(() => Assert.Empty(task.FindAll(UNSAVED)));
+        Assert.Equal([("AB", false), (TASK.Description, false)], Saves);
+    }
+
+    [Fact]
+    public async Task Undoing_while_a_save_that_fails_is_on_its_way_is_saved_after_it()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
+        task.Find(TEXT).Input("AB");
+        _clock.Advance(PAUSE);
+        await task.WaitForAssertionAsync(() => Assert.Single(Saves));
+        task.Find(TEXT).Input(TASK.Description);
+
+        saving.SetException(new HttpRequestException());
+        await task.WaitForAssertionAsync(() => Assert.Single(task.FindAll(UNSAVED)));
+        _clock.Advance(RETRY);
+
+        await task.WaitForAssertionAsync(() => Assert.Empty(task.FindAll(UNSAVED)));
+        Assert.Equal((TASK.Description, false), Saves[^1]);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Once_a_save_succeeds_while_the_person_is_asked_they_go_where_they_wanted(string code)
+    {
+        UseLanguage(code);
+        FailSaves();
+        IRenderedComponent<TaskDescription> task = Open();
+        task.Find(TEXT).Input("Rig the villain");
+        await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
+        Assert.DoesNotContain("/projects", Navigation.Uri);
+
+        AcceptSaves();
+        _clock.Advance(RETRY);
+
+        await task.WaitForAssertionAsync(() => Assert.EndsWith("/projects", Navigation.Uri));
+        Assert.Equal(["task-description-leave-dialog"], _elements.ClosedDialogs);
+    }
+
+    [Fact]
+    public async Task Closing_the_question_keeps_the_person_where_they_are_once_the_words_are_saved()
+    {
+        FailSaves();
+        IRenderedComponent<TaskDescription> task = Open();
+        task.Find(TEXT).Input("Rig the villain");
+        await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
+
+        await task.Find("#task-description-leave-dialog").TriggerEventAsync("onclose", EventArgs.Empty);
+        AcceptSaves();
+        _clock.Advance(RETRY);
+
+        await task.WaitForAssertionAsync(() => Assert.Empty(task.FindAll(UNSAVED)));
+        Assert.DoesNotContain("/projects", Navigation.Uri);
+        Assert.Equal("Rig the villain", task.Find(TEXT).GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Keystrokes_the_editor_has_not_handed_over_are_saved_before_going_to_another_page()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        _textArea.Unflushed = () => task.Find(TEXT).InputAsync("Last words");
+
+        await task.InvokeAsync(() => Navigation.NavigateTo("/projects"));
+
+        await task.WaitForAssertionAsync(() => Assert.EndsWith("/projects", Navigation.Uri));
+        Assert.Equal([("Last words", true)], Saves);
+    }
+
+    [Fact]
+    public async Task Keystrokes_the_editor_has_not_handed_over_stay_when_others_save()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        _textArea.Unflushed = () => task.Find(TEXT).InputAsync("Last words");
+
+        Read(task, Of("Theirs", ++_version));
+
+        await task.WaitForAssertionAsync(() => Assert.Equal("Last words", task.Find(TEXT).GetAttribute("value")));
+        _clock.Advance(PAUSE);
+        await task.WaitForAssertionAsync(() => Assert.Equal([("Last words", false)], Saves));
+    }
+
+    [Fact]
+    public async Task A_save_sent_as_the_page_closes_is_numbered_after_the_one_still_on_its_way()
+    {
+        IRenderedComponent<TaskDescription> task = Open();
+        TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
+        task.Find(TEXT).Input("One");
+        _clock.Advance(PAUSE);
+        await task.WaitForAssertionAsync(() => Assert.Single(Saves));
+        task.Find(TEXT).Input("One two");
+
+        await task.InvokeAsync(_page.LeaveAsync);
+        saving.SetResult(Of("One two", _version));
+
+        List<TaskDescriptionForm> sent = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)).ToList();
+        Assert.Equal([("One", 1), ("One two", 2)], sent.Select(form => (form.Description, form.Turn.Number)));
+        Assert.Single(sent.Select(form => form.Turn.EditorId).Distinct());
+        Assert.NotEqual(Guid.Empty, sent[0].Turn.EditorId);
+    }
+
     private void AcceptSaves() => Server.Answer<ITaskService, TaskDescriptionForm, SavedDescription>(service => service.DescribeTaskAsync(default!, default),
         form => Of(form.Description, ++_version));
 

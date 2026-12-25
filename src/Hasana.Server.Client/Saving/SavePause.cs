@@ -34,7 +34,7 @@ public sealed class SavePause(TimeProvider clock, TimeSpan idle, Func<Task> save
         _wait = null;
     }
 
-    /// <summary>Counts the longest wait from the next change on, as what was typed is on its way or needs no save.</summary>
+    /// <summary>Counts the longest wait from the next change on.</summary>
     public void Reset() => _changedSince = null;
 
     /// <summary>Drops the save that waits and takes no other.</summary>

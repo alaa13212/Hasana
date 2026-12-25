@@ -31,6 +31,9 @@ public interface ITaskService
     /// <remarks>Those it newly mentions are told, and follow or are related, once the caller leaves the text or some minutes after they last saved it.</remarks>
     Task<SavedDescription> DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
 
+    /// <summary>Puts Markdown at the end of what a task's description says now, under the same rule as <see cref="AddSubtaskAsync" />.</summary>
+    Task AddToTaskDescriptionAsync(TaskDescriptionAdditionForm form, CancellationToken cancellationToken);
+
     /// <summary>Settles the Mentions the caller put into a task's description and that it still has; nothing when there are none.</summary>
     Task LeaveTaskDescriptionAsync(long taskId, CancellationToken cancellationToken);
 

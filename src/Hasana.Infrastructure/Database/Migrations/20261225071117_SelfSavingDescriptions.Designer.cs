@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225052531_SelfSavingDescriptions")]
-internal partial class SelfSavingDescriptions
+[Migration("20261225071117_SelfSavingDescriptions")]
+partial class SelfSavingDescriptions
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -882,12 +882,6 @@ internal partial class SelfSavingDescriptions
                     .HasColumnType("boolean")
                     .HasColumnName("is_task_closed_at_start");
 
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("kind");
-
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
@@ -912,9 +906,9 @@ internal partial class SelfSavingDescriptions
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_drafts_task_id");
 
-                b.HasIndex("AuthorId", "TaskId", "Kind")
+                b.HasIndex("AuthorId", "TaskId")
                     .IsUnique()
-                    .HasDatabaseName("ix_drafts_author_id_task_id_kind");
+                    .HasDatabaseName("ix_drafts_author_id_task_id");
 
                 b.ToTable("drafts");
             });
@@ -1426,6 +1420,19 @@ internal partial class SelfSavingDescriptions
                 b.Property<int>("Visibility")
                     .HasColumnType("integer")
                     .HasColumnName("visibility");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Goals.Goal.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Goals.Goal.Measure#GoalMeasure", b1 =>
                     {
@@ -3443,6 +3450,19 @@ internal partial class SelfSavingDescriptions
                     .HasColumnType("character varying(20)")
                     .HasColumnName("visibility");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.ProjectTemplates.ProjectTemplate.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_project_templates");
 
@@ -3726,6 +3746,19 @@ internal partial class SelfSavingDescriptions
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("visibility");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Projects.Project.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
 
                 b.HasKey("Id")
                     .HasName("pk_projects");
@@ -6084,6 +6117,19 @@ internal partial class SelfSavingDescriptions
                     .HasColumnType("bigint")
                     .HasColumnName("task_template_id");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.TaskTemplates.TaskTemplateTask.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.TaskTemplates.TaskTemplateTask.Repeat#TemplateRepeat", b1 =>
                     {
                         b1.Property<int>("Interval")
@@ -7373,6 +7419,19 @@ internal partial class SelfSavingDescriptions
                 b.Property<DateTimeOffset?>("TriageTargetRemindedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("triage_target_reminded_at");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Tasks.TaskItem.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.Tasks.TaskItem.Repeat#Repeat", b1 =>
                     {

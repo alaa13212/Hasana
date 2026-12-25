@@ -172,10 +172,10 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
             .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
-        Assert.Empty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default)));
+        Assert.Empty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(0, default)));
 
         _changes.Held.SetResult();
-        composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default!, default))));
+        composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(0, default))));
     }
 
     [Theory]

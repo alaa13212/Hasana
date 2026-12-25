@@ -18,7 +18,7 @@
         long goalId = Goal.Id;
         return new DescriptionStore
         {
-            Save = (text, isLeaving) => Goals.DescribeAsync(new GoalDescriptionForm { GoalId = goalId, Description = text, IsLeaving = isLeaving }, CancellationToken.None),
+            Save = save => Goals.DescribeAsync(new GoalDescriptionForm { GoalId = goalId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
             Leave = () => Goals.LeaveDescriptionAsync(goalId, CancellationToken.None),
         };
     }

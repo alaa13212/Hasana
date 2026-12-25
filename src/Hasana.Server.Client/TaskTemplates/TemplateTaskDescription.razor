@@ -16,13 +16,13 @@
 
     protected override void OnInitialized()
     {
-        TemplateTaskDescriptionForm form = new() { TemplateId = Choices.Template.Id, TemplateTaskId = Task.Key };
+        (long templateId, long templateTaskId) = (Choices.Template.Id, Task.Key);
         _store = new DescriptionStore
         {
-            Save = async (text, _) =>
+            Save = async save =>
             {
-                form.Description = text;
-                return await Choices.OnDescribed(form.TemplateTaskId, await Templates.DescribeTaskAsync(form, CancellationToken.None));
+                TemplateTaskDescriptionForm form = new() { TemplateId = templateId, TemplateTaskId = templateTaskId, Description = save.Text, Turn = save.Turn };
+                return await Choices.OnDescribed(templateTaskId, await Templates.DescribeTaskAsync(form, CancellationToken.None));
             },
         };
     }

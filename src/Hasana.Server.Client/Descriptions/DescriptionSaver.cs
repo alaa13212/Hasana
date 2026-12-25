@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
+using Hasana.Domain.Comments;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Saving;
 
 namespace Hasana.Server.Client.Descriptions;
@@ -19,13 +19,15 @@ public sealed class DescriptionSaver : IAsyncDisposable
     /// <summary>How long after the last change the description is saved.</summary>
     public static readonly TimeSpan IDLE = TimeSpan.FromSeconds(2);
 
-
     private readonly DescriptionStore _store;
-    private readonly Func<Task> _changed;
+    private readonly DescriptionScreen _screen;
     private readonly SavePause _pause;
-    private string _standing = string.Empty;
+    private readonly Guid _editorId = Guid.NewGuid();
+    private string? _standing = string.Empty;
     private SavedDescription? _newer;
     private Task _saving = Task.CompletedTask;
+    private int _sentCount;
+    private int _answeredTurn;
     private bool _isSending;
     private bool _isLeaving;
     private bool _isLeaveOwed;
@@ -57,11 +59,11 @@ public sealed class DescriptionSaver : IAsyncDisposable
 
     /// <param name="store">Where the description is kept.</param>
     /// <param name="clock">Times the pauses.</param>
-    /// <param name="changed">Draws the description again after a save, or after one failed.</param>
-    public DescriptionSaver(DescriptionStore store, TimeProvider clock, Func<Task> changed)
+    /// <param name="screen">Where it is written.</param>
+    public DescriptionSaver(DescriptionStore store, TimeProvider clock, DescriptionScreen screen)
     {
         _store = store;
-        _changed = changed;
+        _screen = screen;
         _pause = new SavePause(clock, IDLE, SaveAsync);
     }
 
@@ -75,19 +77,19 @@ public sealed class DescriptionSaver : IAsyncDisposable
     }
 
     /// <summary>Takes <paramref name="server" /> as it was just read, which replaces the text in the editor only when all of that is saved.</summary>
-    public void Read(SavedDescription server)
+    public Task ReadAsync(SavedDescription server)
     {
         if (server.Version < Shown.Version)
-            return;
+            return Task.CompletedTask;
 
         if (server.Version == Shown.Version)
         {
             Shown = server;
-            return;
+            return Task.CompletedTask;
         }
 
         _newer = server;
-        TakeNewer();
+        return TakeNewerAsync();
     }
 
     /// <summary>Opens the editor on the saved description.</summary>
@@ -100,19 +102,17 @@ public sealed class DescriptionSaver : IAsyncDisposable
     }
 
     /// <summary>Takes <paramref name="text" /> as typed, and saves it after a pause.</summary>
-    public void Change(string text)
+    public Task ChangeAsync(string text)
     {
         if (text == Text)
-            return;
+            return Task.CompletedTask;
 
         Text = text;
         if (!IsUnsaved)
-        {
-            Settle();
-            return;
-        }
+            return SettleAsync();
 
         _pause.Await();
+        return Task.CompletedTask;
     }
 
     /// <summary>Saves what changed now, after any save already on its way.</summary>
@@ -133,37 +133,34 @@ public sealed class DescriptionSaver : IAsyncDisposable
     public void Return() => _isLeaving = false;
 
     /// <summary>Closes the editor of a person who may no longer write, unless it holds words that are not saved.</summary>
-    public void CloseIfSaved()
+    public async Task CloseIfSavedAsync()
     {
+        if (!IsOpen)
+            return;
+
+        await _screen.Flush();
         if (IsOpen && !IsUnsaved)
             Close();
     }
 
-    /// <summary>Sends what is left at once, without waiting for a save on its way, as the page is closed.</summary>
+    /// <summary>Sends what is left at once, without waiting for a save on its way, when the page is closed.</summary>
     public async Task AbandonAsync()
     {
         if (!IsOpen)
             return;
 
         _pause.Cancel();
-        try
-        {
-            if (IsUnsaved)
-                await _store.Save(Text, true);
-            else
-                await EndAsync();
-        }
-        catch (Exception)
-        {
-            _pause.Retry();
-        }
+        if (IsUnsaved)
+            await SendAsync(Text, true);
+        else
+            await EndAsync();
     }
 
-    /// <summary>Puts <paramref name="markdown" /> at the end of the description as it is saved now, for a file that was sent after the text left the page.</summary>
+    /// <summary>Puts <paramref name="markdown" /> at the end of the description as it is saved by then, for a file that was sent after the text left the page.</summary>
     public async Task AppendLateAsync(string markdown)
     {
         await _saving;
-        await _store.Save((await _store.Read!()).AppendWord(markdown), true);
+        await _store.Append!(markdown);
     }
 
     /// <summary>Sends what changed, after <paramref name="previous" />; it never fails.</summary>
@@ -173,10 +170,11 @@ public sealed class DescriptionSaver : IAsyncDisposable
         if (!IsOpen)
             return;
 
-        string text = Text;
-        if (text != _standing && !await SendAsync(text))
+        if (Text == _standing)
+            await SettleAsync();
+        else if (!await SendAsync(Text, _isLeaving))
         {
-            await _changed();
+            await _screen.Draw();
             return;
         }
 
@@ -184,24 +182,29 @@ public sealed class DescriptionSaver : IAsyncDisposable
         if (isLeft)
             Close();
 
-        await _changed();
+        await _screen.Draw();
         if (isLeft)
             await EndAsync();
     }
 
-    /// <summary>Sends <paramref name="text" />; whether it was saved.</summary>
-    private async Task<bool> SendAsync(string text)
+    /// <summary>Sends <paramref name="text" />; whether it was saved. A save that fails without an answer is made again after a pause.</summary>
+    private async Task<bool> SendAsync(string text, bool isLeaving)
     {
-        bool isLeaving = _isLeaving;
+        int turn = ++_sentCount;
         _isSending = true;
         _pause.Reset();
         try
         {
-            SavedDescription saved = await _store.Save(text, isLeaving);
-            _standing = text;
-            _isLeaveOwed = !isLeaving;
+            SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }));
             if (saved.Version >= Shown.Version)
                 Shown = saved;
+
+            if (turn < _answeredTurn)
+                return true;
+
+            _answeredTurn = turn;
+            _standing = text;
+            _isLeaveOwed = !isLeaving;
         }
         catch (RefusedException refused)
         {
@@ -210,18 +213,20 @@ public sealed class DescriptionSaver : IAsyncDisposable
         }
         catch (Exception)
         {
+            _standing = null;
             Fail(null);
             _pause.Retry();
             return false;
         }
         finally
         {
-            _isSending = false;
+            if (turn == _sentCount)
+                _isSending = false;
         }
 
         IsFailing = false;
         Refused = null;
-        TakeNewer();
+        await TakeNewerAsync();
         return true;
     }
 
@@ -231,19 +236,22 @@ public sealed class DescriptionSaver : IAsyncDisposable
         Refused = reason;
     }
 
-    /// <summary>Forgets what waited to be saved, as the editor holds what is saved again.</summary>
-    private void Settle()
+    /// <summary>Forgets what waited to be saved.</summary>
+    private Task SettleAsync()
     {
         _pause.Cancel();
         _pause.Reset();
         IsFailing = false;
         Refused = null;
-        TakeNewer();
+        return TakeNewerAsync();
     }
 
     /// <summary>Shows what someone else saved after what is shown, once nothing typed waits to be saved.</summary>
-    private void TakeNewer()
+    private async Task TakeNewerAsync()
     {
+        if (_newer is not null && IsOpen)
+            await _screen.Flush();
+
         if (_newer is not { } newer)
             return;
 

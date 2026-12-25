@@ -29,7 +29,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         {
             id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name }, cancellationToken);
             if (!string.IsNullOrWhiteSpace(task.Description))
-                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description, IsLeaving = true }, cancellationToken);
+                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
             if (task.IsMilestone)
                 await tasks.SetMilestoneAsync(new MilestoneForm { TaskId = id, IsMilestone = true }, cancellationToken);
@@ -115,7 +115,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task.Id, Name = update.Name }, cancellationToken);
 
             if (update.Description is { } description)
-                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task.Id, Description = description, IsLeaving = true }, cancellationToken);
+                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task.Id, Description = description }, cancellationToken);
 
             if (assign is not null)
                 await tasks.AssignTaskAsync(assign, cancellationToken);
@@ -137,7 +137,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         changes.ChangeTogetherAsync(async () =>
         {
             if (update.Description is { } description)
-                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, IsLeaving = true }, cancellationToken);
+                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description }, cancellationToken);
 
             if (update.OwnerId is { } ownerId)
                 await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);

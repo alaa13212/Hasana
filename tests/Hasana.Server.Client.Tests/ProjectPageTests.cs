@@ -5,6 +5,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
@@ -666,6 +667,36 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Rig the hero"), (renamed.TaskId, renamed.Name));
         TaskDescriptionForm described = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "New _words_ and <script>x</script>"), (described.TaskId, described.Description));
+    }
+
+    [Theory]
+    [InlineData("en", false)]
+    [InlineData("ar", false)]
+    [InlineData("en", true)]
+    public async Task Another_task_opens_from_the_page_only_once_the_description_is_saved_or_given_up(string code, bool isBoard)
+    {
+        UseLanguage(code);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(isBoard ? ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH) : ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
+        Server.Fault<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new HttpRequestException());
+        IRenderedComponent<ProjectPage> page = Show();
+        OpenRow(21);
+        page.EditDescription();
+        page.Find("#task-description").Input("Rig the villain");
+
+        OpenRow(DefaultServerAnswers.REVIEW_TASK);
+
+        await page.WaitForAssertionAsync(() => Assert.Equal(["task-description-leave-dialog"], _elements.OpenedDialogs));
+        await page.Find("#task-description-leave-stay").ClickAsync();
+        Assert.Equal("Rig the villain", page.Find("#task-description").GetAttribute("value"));
+
+        OpenRow(DefaultServerAnswers.REVIEW_TASK);
+        await page.WaitForAssertionAsync(() => Assert.Equal(2, _elements.OpenedDialogs.Count));
+        await page.Find("#task-description-leave").ClickAsync();
+
+        await page.WaitForAssertionAsync(() => Assert.Empty(page.FindAll("#task-description")));
+        Assert.Equal(DefaultServerAnswers.REVIEW_TASK, page.FindComponent<Components.TaskPane>().Instance.TaskId);
+
+        void OpenRow(long taskId) => page.Find(isBoard ? $"#board-task-{taskId}" : $"#task-{taskId}").Click();
     }
 
     [Fact]

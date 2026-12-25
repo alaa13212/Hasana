@@ -60,7 +60,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         FoundDraft found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.Query, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         }
         catch (Exception)
         {
@@ -166,7 +166,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         await HoldAsync();
         try
         {
-            await _drafts.DiscardDraftAsync(_editor.Query, CancellationToken.None);
+            await _drafts.DiscardDraftAsync(_editor.TaskId, CancellationToken.None);
             Empty();
         }
         finally
@@ -190,7 +190,7 @@ public sealed class DraftKeeper : IAsyncDisposable
             return;
 
         (long, long) asked = (++_reads, _changes);
-        FoundDraft found = await _drafts.GetDraftAsync(_editor.Query, CancellationToken.None);
+        FoundDraft found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         if (_isHeld || !_isStarted || asked != (_reads, _changes))
             return;
 
@@ -249,7 +249,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         FoundDraft found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.Query, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         }
         catch (Exception)
         {

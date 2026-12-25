@@ -9,7 +9,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -118,7 +117,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await _mona.DescribeAsync(_task, typed);
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = typed }, Ct);
-        await SaveDraftAsync(_mona, (DraftKind.Comment, typed));
+        await SaveDraftAsync(_mona, typed);
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Equal(stored, (await db.Tasks.SingleAsync(task => task.Id == _task, Ct)).Description.TrimEnd());
@@ -235,7 +234,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
         string named = $"[{new string('n', Comment.MAX_BODY_LENGTH)}](hasana:task/{_secretTask})";
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = named }, Ct);
-        await SaveDraftAsync(_mona, (DraftKind.Comment, named));
+        await SaveDraftAsync(_mona, named);
         await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong,
             () => Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = new string('a', Comment.MAX_BODY_LENGTH + 1) }, Ct));
     }
@@ -244,14 +243,14 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_draft_whose_author_lost_access_is_restored_and_listed_with_private_words()
     {
         string typed = $"**Ask** [x](hasana:task/{_secretTask}) by [x](hasana:person/{_huda.Id})";
-        await SaveDraftAsync(_mona, (DraftKind.Comment, typed));
-        Assert.Contains(SECRET_TASK, (await DraftAsync(_mona, DraftKind.Comment))!.Text);
+        await SaveDraftAsync(_mona, typed);
+        Assert.Contains(SECRET_TASK, (await DraftAsync(_mona))!.Text);
         Assert.Equal($"Ask #{_secretTask} {SECRET_TASK} by @Huda Nasser", Assert.Single(await Drafts(_mona).GetMyDraftsAsync(Ct)).Excerpt);
 
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             await db.TeamMemberships.Where(seat => seat.PersonId == _mona.Id).ExecuteDeleteAsync(Ct);
 
-        Assert.StartsWith($"**Ask** [Private task](hasana:task/{_secretTask})", (await DraftAsync(_mona, DraftKind.Comment))!.Text);
+        Assert.StartsWith($"**Ask** [Private task](hasana:task/{_secretTask})", (await DraftAsync(_mona))!.Text);
         Assert.Equal("Ask Private task by @Huda Nasser", Assert.Single(await Drafts(_mona).GetMyDraftsAsync(Ct)).Excerpt);
     }
 
@@ -286,11 +285,11 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
     private IDraftService Drafts(TestWorkspace.Member member) => _workspace.Server.Api<IDraftService>(member.Browser);
 
-    private Task<long> SaveDraftAsync(TestWorkspace.Member member, (DraftKind Kind, string Text) draft) =>
-        Drafts(member).SaveDraftAsync(new SaveDraftForm { TaskId = _task, Kind = draft.Kind, Text = draft.Text }, Ct);
+    private Task<long> SaveDraftAsync(TestWorkspace.Member member, string text) =>
+        Drafts(member).SaveDraftAsync(new SaveDraftForm { TaskId = _task, Text = text }, Ct);
 
-    private async Task<DraftView?> DraftAsync(TestWorkspace.Member member, DraftKind kind) =>
-        (await Drafts(member).GetDraftAsync(new DraftQuery { TaskId = _task, Kind = kind }, Ct)).Draft;
+    private async Task<DraftView?> DraftAsync(TestWorkspace.Member member) =>
+        (await Drafts(member).GetDraftAsync(_task, Ct)).Draft;
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
 

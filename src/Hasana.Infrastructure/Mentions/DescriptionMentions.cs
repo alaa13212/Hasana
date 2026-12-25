@@ -53,6 +53,9 @@ internal sealed class DescriptionMentions(
         own.ForEach(mention => mention.WrittenAt = now);
         if (own.Count > 0 && !isWriting)
             await jobs.EnqueueAtAsync(new WritingEnd(writing.Item, writerId), now + END_AFTER, cancellationToken);
+
+        if (actor.IsAgent)
+            await SettleEachAsync(writing.Item, after.Except(before).Select(added => held[added]).Where(mention => mention.IsNew).ToList(), cancellationToken);
     }
 
     public async Task SettleAsync(DescribedItem item, CancellationToken cancellationToken)
@@ -128,7 +131,12 @@ internal sealed class DescriptionMentions(
     private async Task SettleHeldAsync(Settling settling, CancellationToken cancellationToken)
     {
         (DescribedItem item, long[] linkedTasks) = settling;
-        List<PendingMention> added = await OwnOn(item).Where(mention => mention.IsNew && (mention.Kind != MentionKind.Task || linkedTasks.Contains(mention.TargetId))).ToListAsync(cancellationToken);
+        await SettleEachAsync(item, await OwnOn(item).Where(mention => mention.IsNew && (mention.Kind != MentionKind.Task || linkedTasks.Contains(mention.TargetId))).ToListAsync(cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Settles <paramref name="added" />, new Mentions of the item, within the open change.</summary>
+    private async Task SettleEachAsync(DescribedItem item, List<PendingMention> added, CancellationToken cancellationToken)
+    {
         if (added.Count == 0)
             return;
 

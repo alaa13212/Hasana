@@ -6,8 +6,8 @@ namespace Hasana.Application.Drafts;
 [RemoteService]
 public interface IDraftService
 {
-    /// <summary>The caller's draft of a kind on a task; none when there is none or the task is one they may not read.</summary>
-    Task<FoundDraft> GetDraftAsync(DraftQuery query, CancellationToken cancellationToken);
+    /// <summary>The caller's draft on a task; none when there is none or the task is one they may not read.</summary>
+    Task<FoundDraft> GetDraftAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Keeps the text as the caller's draft and answers its version; 0 when none stands because it is empty. Refuses with <see cref="Refusal.UnknownTask" />,
@@ -15,8 +15,8 @@ public interface IDraftService
     /// </summary>
     Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken);
 
-    /// <summary>Throws away the caller's draft, releasing the files uploaded for it; nothing happens when there is none.</summary>
-    Task DiscardDraftAsync(DraftQuery query, CancellationToken cancellationToken);
+    /// <summary>Throws away the caller's draft on a task, releasing the files uploaded for it; nothing happens when there is none.</summary>
+    Task DiscardDraftAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>The caller's drafts on tasks they may read, most recently saved first.</summary>
     Task<IReadOnlyList<DraftSummary>> GetMyDraftsAsync(CancellationToken cancellationToken);

@@ -5,7 +5,7 @@ namespace Hasana.Infrastructure.Mentions;
 /// <summary>The Mentions people put into the descriptions of tasks, projects and goals, held until their writer leaves the text.</summary>
 internal interface IDescriptionMentions
 {
-    /// <summary>Holds what a save adds to and takes out of the Mentions of a description, within the open change; settles them at once for a change that no person makes.</summary>
+    /// <summary>Holds what a save adds to and takes out of the Mentions of a description, within the open change; settles at once those added by an Agent or by an Actor that is no person.</summary>
     Task HoldAsync(DescriptionWriting writing, CancellationToken cancellationToken);
 
     /// <summary>
