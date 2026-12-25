@@ -296,7 +296,7 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Without_a_form_to_offer_or_while_they_cannot_be_read_the_assignment_is_made_at_once()
+    public async Task Without_a_form_to_offer_or_while_they_cannot_be_read_the_assignment_is_made_at_once()
     {
         Offer();
         IRenderedComponent<AssignmentForms> dialog = Assign();
@@ -310,7 +310,7 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
         Task waiting = dialog.InvokeAsync(() => dialog.Instance.AssignAsync(ASKED));
         Assert.Equal(2, _assigned.Count);
         _clock.Advance(AssignmentForms.READ_LIMIT);
-        dialog.WaitForAssertion(() => Assert.True(waiting.IsCompletedSuccessfully));
+        await waiting;
 
         Assert.Equal(3, _assigned.Count);
         Assert.Empty(_elements.OpenedDialogs);
