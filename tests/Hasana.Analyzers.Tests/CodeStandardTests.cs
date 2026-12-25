@@ -69,6 +69,14 @@ public sealed class CodeStandardTests
         """;
 
     [Fact]
+    public async Task A_tool_of_agents_may_take_three_arguments()
+    {
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/A.cs", "class McpServerToolAttribute : System.Attribute { } class A { [McpServerTool] public void M(int a, int b, int c) { } }"));
+
+        Assert.DoesNotContain("HSN0009", ids);
+    }
+
+    [Fact]
     public async Task Code_that_follows_the_standards_raises_nothing()
     {
         string[] ids = await AnalyzerRun.IdsAsync(("Sample/Clock.cs", CLEAN));

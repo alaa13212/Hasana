@@ -31,9 +31,9 @@ public sealed class ChangeDatesForm
     /// <summary>Whether the Requester and leads are told only once <see cref="ITaskDateService.CloseDateChangeAsync" /> is called or the Undo token expires.</summary>
     public bool IsNoticeHeld { get; set; }
 
-    /// <summary>An agent's <paramref name="change" />, whose notices go out at once.</summary>
-    public static ChangeDatesForm From(AgentDatesChange change) =>
-        new() { TaskId = change.TaskId, Due = change.Due, Start = change.Start, ReasonPreset = change.ReasonPreset, ReasonText = change.ReasonText };
+    /// <summary>An agent's <paramref name="change" /> of the task with <paramref name="taskId" />, whose notices go out at once.</summary>
+    public static ChangeDatesForm From(long taskId, AgentDatesChange change) =>
+        new() { TaskId = taskId, Due = change.Due, Start = change.Start, ReasonPreset = change.ReasonPreset, ReasonText = change.ReasonText };
 
     /// <summary>A change of the Due date alone, cleared by a null <paramref name="date" />.</summary>
     public static ChangeDatesForm ForDueDate(long taskId, DateOnly? date) => new() { TaskId = taskId, Due = new DateUpdate(date) };

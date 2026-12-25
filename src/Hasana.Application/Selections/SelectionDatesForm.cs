@@ -1,3 +1,4 @@
+using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -24,4 +25,8 @@ public sealed class SelectionDatesForm : ISelectionForm
 
     /// <summary>Whether the people concerned are told only once <see cref="ITaskDateService.CloseDateChangeAsync" /> is called or the Undo token expires.</summary>
     public bool IsNoticeHeld { get; set; }
+
+    /// <summary>An agent's <paramref name="change" /> of several tasks, whose notices go out at once.</summary>
+    public static SelectionDatesForm From(AgentDatesChange change) =>
+        new() { TaskIds = [.. change.TaskIds ?? []], Due = change.Due, Start = change.Start, ReasonPreset = change.ReasonPreset, ReasonText = change.ReasonText };
 }

@@ -10233,6 +10233,12 @@
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>An agent sent too many items in one call. It can send fewer at a time.</value>
   </data>
+  <data name="RefusalAgentTasksUnclear" xml:space="preserve">
+    <value>An agent's call must name either one task or a list of tasks.</value>
+  </data>
+  <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
+    <value>An agent can change names, descriptions, related tasks, repeats and milestones on one task at a time only.</value>
+  </data>
   <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
     <value>Your password was reset after you signed in here. Sign in again.</value>
   </data>

@@ -25,12 +25,14 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [Description("Moves a subtask to a section among its parent's subtasks (none for no section) and a place in it: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
     public Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken) => writer.MoveSubtaskAsync(move, cancellationToken);
 
-    [McpServerTool(Name = "update_task", Title = "Update a task")]
+    [McpServerTool(Name = "update_task", Title = "Update tasks")]
     [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. Each list takes at most 100 entries in one call. " +
                  AgentToolText.WRITTEN_MARKDOWN +
                  "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date. " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
+                 AgentToolText.ONE_OR_SEVERAL_TASKS +
+                 "Several tasks take only assigneeId, sectionId with projectId, addTags, removeTags and fields; anything else is refused as AgentChangeForOneTaskOnly. They take tags one of their projects lists already, a field of a project they all are in, and a section of projectId, which may be left out when they share one project; My Tasks sections are not for agents. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 
@@ -62,11 +64,13 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task SetProjectCompletedAsync(long projectId, bool isCompleted, CancellationToken cancellationToken) =>
         writer.SetProjectCompletedAsync(new ProjectCompletionForm { ProjectId = projectId, IsCompleted = isCompleted }, cancellationToken);
 
-    [McpServerTool(Name = "change_dates", Title = "Change a task's dates", UseStructuredContent = true)]
+    [McpServerTool(Name = "change_dates", Title = "Change dates", UseStructuredContent = true)]
     [Description("Moves a task's Due date (due), Start date (start) or both: what you leave out stays, and a due or start with no date clears it. Ask for a reason (reasonPreset, reasonText) only when the Due date moves; it is optional. " +
+                 AgentToolText.ONE_OR_SEVERAL_TASKS +
+                 "For several, dependents not among them shift, and the answer has movedCount, how many had another date, in place of due, start, isMilestone and didStopRepeat. " +
                  "Those concerned are told at once. Moving dates later shifts the task's dependents as each one's project's Shift mode says: the answer lists them in shifted, with their old and new dates, " +
-                 "and those left in conflict in kept, with why (Closed, Paused, NoRight or ShiftModeNone). The answer's undoToken undoes the change and every shift with undo_date_change until its undoExpiresAt.")]
-    public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange dates, CancellationToken cancellationToken) => writer.ChangeDatesAsync(dates, cancellationToken);
+                 "and those left in conflict in kept, with why (Closed, Paused, NoRight or ShiftModeNone). The answer's undoToken undoes the change of every task and every shift with undo_date_change until its undoExpiresAt.")]
+    public Task<AgentDatesResult> ChangeDatesAsync(AgentDatesChange dates, CancellationToken cancellationToken) => writer.ChangeDatesAsync(dates, cancellationToken);
 
     [McpServerTool(Name = "undo_date_change", Title = "Undo a date change")]
     [Description("Undoes a change_dates change, or the shifts of a change_dependencies change, by its undoToken, for a short time after it, as if it never happened; those told of it are told the dates are back. " +
@@ -80,9 +84,16 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  "the answer lists shifted and kept tasks as change_dates does, and its undoToken undoes the shifts, not the links, with undo_date_change.")]
     public Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken) => writer.ChangeDependenciesAsync(change, cancellationToken);
 
-    [McpServerTool(Name = "set_completed", Title = "Complete or reopen a task")]
-    [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused.")]
-    public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) => writer.SetCompletedAsync(taskId, isCompleted, cancellationToken);
+    [McpServerTool(Name = "set_completed", Title = "Complete or reopen tasks")]
+    [Description("Marks a task Done, or puts it back to To do with isCompleted false; a status a review or decision sets is refused. " +
+                 AgentToolText.ONE_OR_SEVERAL_TASKS +
+                 "Several tasks are not completed while a review or any Decision request of one is open. This has no Undo.")]
+    public Task SetCompletedAsync(
+        bool isCompleted,
+        CancellationToken cancellationToken,
+        [Description(AgentTaskText.ONE)] long? taskId = null,
+        [Description(AgentTaskText.SEVERAL)] IReadOnlyList<long>? taskIds = null) =>
+        writer.SetCompletedAsync(new AgentCompletion(isCompleted, taskId, taskIds), cancellationToken);
 
     [McpServerTool(Name = "add_comment", Title = "Add a comment", UseStructuredContent = true)]
     [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, at most 100 of each, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +

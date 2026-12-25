@@ -8,4 +8,8 @@ internal static class AgentToolText
 
     /// <summary>How a file stands in Markdown a tool writes, and what becomes of a checklist.</summary>
     public const string WRITTEN_MARKDOWN = INLINE_FILES + "A checklist is saved as a plain list. ";
+
+    /// <summary>How a tool changes one task or several.</summary>
+    public const string ONE_OR_SEVERAL_TASKS = "Give exactly one of taskId, for one task, and taskIds, for 1 to 100 tasks that all get the same change, each with its own rights and history: all of them change or none does, and one that has the value already is left as it is. " +
+                                               "A refusal of several tasks (SelectionRefused) names each task in the way with its reason. ";
 }
