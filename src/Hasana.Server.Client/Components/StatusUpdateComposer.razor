@@ -2,7 +2,9 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserDocument Document
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -14,7 +16,7 @@
     @if (NotAllowed is null)
     {
         <RefusalForm @key="Form" TModel="StatusUpdateContentBase<TValue>" Id="status-update-form" Model="Form" Send="Send" Class="field-form update-form"
-                     SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="OnRefused">
+                     SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="LeaveAsync" OnRefused="OnRefused">
             <ChildContent>
                 <FormSection>
                     <p class="field-name">@Localizer["StatusUpdateValueLabel"]</p>
@@ -39,13 +41,13 @@
                 </FormSection>
             </ChildContent>
             <BesideSubmit>
-                <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref">@Localizer["Cancel"]</a>
+                <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref" @onclick="LeaveAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
             </BesideSubmit>
         </RefusalForm>
     }
     else
     {
-        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref">@Localizer["Cancel"]</a>
+        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref" @onclick="LeaveAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
     }
 </div>
 
@@ -100,5 +102,10 @@
 
     private IReadOnlyList<TValue?> Choices => Values.Select(value => (TValue?)value).ToList();
 
-    private void Leave() => Navigation.NavigateTo(BackHref);
+    /// <summary>Opens the page of the project or goal in place of this one, so that going back from there does not come here again.</summary>
+    private async Task LeaveAsync()
+    {
+        if (!await Document.GoBackToAsync(BackHref))
+            Navigation.NavigateTo(BackHref, replace: true);
+    }
 }

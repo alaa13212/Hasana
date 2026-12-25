@@ -28,6 +28,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     /// <summary>How many times the page was asked to go back.</summary>
     public int BackSteps { get; private set; }
 
+    /// <summary>The paths the page was asked to go back to.</summary>
+    public List<string> BackPaths { get; } = [];
+
     public Task SetLanguageAsync(Language language) => Task.CompletedTask;
 
     public async Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden)
@@ -62,6 +65,12 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     public Task<bool> GoBackAsync()
     {
         BackSteps++;
+        return Task.FromResult(HasPageBefore);
+    }
+
+    public Task<bool> GoBackToAsync(string path)
+    {
+        BackPaths.Add(path);
         return Task.FromResult(HasPageBefore);
     }
 

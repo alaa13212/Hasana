@@ -6574,7 +6574,7 @@
         min-inline-size: 0;
     }
 
-    /* One line for each goal, its name cut where the column ends; the names do not widen the column. */
+    /* Each goal's name is cut where the column ends; the names do not widen the column. */
     .portfolio-goals-cell {
         display: flex;
         flex-direction: column;
@@ -6584,12 +6584,14 @@
     }
 
     .portfolio-goals-cell > span {
-        flex-wrap: nowrap;
         white-space: nowrap;
     }
 
+    /* Badges that leave a name too little room go under it. */
     .portfolio-goals-cell a {
+        flex: 1 1 5rem;
         min-inline-size: 0;
+        max-inline-size: max-content;
     }
 
     .portfolio-value-refusal {

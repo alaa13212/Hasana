@@ -182,6 +182,23 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Leaving_the_form_goes_back_to_the_goal_it_was_opened_from_or_opens_the_goal(bool isOpenedFromGoal)
+    {
+        StubBrowserDocument document = new() { HasPageBefore = isOpenedFromGoal };
+        Services.AddSingleton<IBrowserDocument>(document);
+        IRenderedComponent<GoalStatusUpdateComposerPage> page = Compose(null);
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string opened = navigation.Uri;
+
+        page.Find("#status-update-cancel").Click();
+
+        Assert.Equal(GoalLink.PathOf(DefaultServerAnswers.GROWTH), Assert.Single(document.BackPaths));
+        Assert.Equal(isOpenedFromGoal ? opened : navigation.ToAbsoluteUri(GoalLink.PathOf(DefaultServerAnswers.GROWTH)).AbsoluteUri, navigation.Uri);
+    }
+
+    [Theory]
     [InlineData("en", "Saving with this status reopens the goal.")]
     [InlineData("ar", "الحفظ بهذه الحالة يعيد فتح الهدف.")]
     public void Editing_the_closing_update_offers_every_status_and_warns_that_an_open_one_reopens_the_goal(string code, string warning)
