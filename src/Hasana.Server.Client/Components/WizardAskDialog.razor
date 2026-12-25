@@ -1,14 +1,21 @@
 @using Hasana.Application.People
 @using Hasana.Application.Teams
 @using Hasana.Application.WizardRounds
+@using Hasana.Domain.Extensions
 @inject IWizardRoundService Rounds
 @inject ITeamService Teams
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@($"wizard-ask-{Round.AttachmentId}")" Title="@Localizer["WizardAskPeople"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Invite" Model="_chosen" OnOpening="StartAsync" Send="SendAsync"
-            OnAccepted="OnAccepted">
-    <PeopleField Id="@($"wizard-asked-{Round.AttachmentId}")" Label="@Localizer["WizardAsked"]" People="_people" Value="_chosen.PersonIds" ValueChanged="ids => _chosen.PersonIds = ids.ToList()"/>
-    <p class="text-muted text-sm">@Localizer["WizardAskHint"]</p>
+<FormDialog Id="@($"wizard-ask-{Round.AttachmentId}")" Title="@Localizer["WizardActionOn", Localizer["WizardAskPeople"], Round.Title.Isolated()]" SubmitText="@Localizer["Save"]" Model="_chosen" OnOpening="StartAsync"
+            Send="SendAsync" OnAccepted="OnAccepted">
+    <ButtonContent>
+        <Icon Name="IconName.Invite" Class="size-4"/>
+        <span>@Localizer["WizardAskPeople"]</span>
+    </ButtonContent>
+    <ChildContent>
+        <PeopleField Id="@($"wizard-asked-{Round.AttachmentId}")" Label="@Localizer["WizardAsked"]" People="_people" Value="_chosen.PersonIds" ValueChanged="ids => _chosen.PersonIds = ids.ToList()"/>
+        <p class="text-muted text-sm">@Localizer["WizardAskHint"]</p>
+    </ChildContent>
 </FormDialog>
 
 @code {
@@ -32,7 +39,7 @@
         _people = await Teams.GetPeopleAsync(CancellationToken.None);
     }
 
-    /// <summary>Sends only what was changed, so that whoever another member named meanwhile stays.</summary>
+    /// <summary>Sends who was added and who was taken away.</summary>
     private Task SendAsync(WizardAskForm chosen) => Rounds.ChangeAskedAsync(new WizardAskForm
     {
         AttachmentId = chosen.AttachmentId,

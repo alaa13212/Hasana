@@ -140,6 +140,10 @@ internal static class DbContextExtensions
     public static Task HoldPersonSharedAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {personId} FOR SHARE", cancellationToken);
 
+    /// <summary>As <see cref="HoldPersonSharedAsync" />, for each of the people with <paramref name="personIds" />.</summary>
+    public static Task HoldPeopleSharedAsync(this DbContext db, long[] personIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = ANY({personIds}) ORDER BY id FOR SHARE", cancellationToken);
+
     /// <summary>
     ///     Keeps the Team source from switching until the open transaction ends, waiting for a switch that is being made; others may
     ///     hold it the same way meanwhile.

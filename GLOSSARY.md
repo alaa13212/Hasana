@@ -481,7 +481,7 @@ A titled text, with files, that a person keeps on their Home page and nobody els
 _Avoid_: Draft (that is text not yet saved on a task or form), Comment
 
 **Today strip**:
-The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
+The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, Wizard rounds they are asked to answer, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
 
 **Inbox queue**:
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).

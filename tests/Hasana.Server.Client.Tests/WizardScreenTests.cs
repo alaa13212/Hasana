@@ -461,6 +461,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SARA]);
         IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT with { CanChange = true, People = [Asked(HUDA)] });
+        Assert.Contains("Checkout", pane.Find("#wizard-ask-1-open").GetAttribute("aria-label"));
         pane.Find("#wizard-ask-1-open").Click();
         Assert.Contains(asked, pane.Find("#wizard-ask-1").TextContent);
         Assert.Contains("Huda Karim", TextOf(pane, "#wizard-asked-1-picked"));

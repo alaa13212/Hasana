@@ -158,6 +158,20 @@ public sealed class WizardAskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Someone_who_asks_themselves_again_keeps_the_item_they_were_asked_with()
+    {
+        await AskAsync(_mona, _omar, _sara);
+        await Files(_omar).RemoveAsync(await FinishAsync(_omar), Ct);
+        await AssertAskedByAsync(_mona, _omar);
+
+        await Rounds(_sara).CloseAsync(_round, Ct);
+        await Rounds(_sara).ReopenAsync(_round, Ct);
+
+        await AssertAskedByAsync(_mona, _sara);
+        await AssertAskedByAsync(_sara, _omar);
+    }
+
+    [Fact]
     public async Task A_round_closed_by_hand_asks_nobody_and_takes_no_answers_until_it_is_reopened()
     {
         await AskAsync(_mona, _omar, _sara);
@@ -308,6 +322,13 @@ public sealed class WizardAskTests(PostgresContainer postgres) : IAsyncLifetime
         await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(item, signal.SignalAsync);
         await change();
         await signal.WaitAsync();
+    }
+
+    private async Task AssertAskedByAsync(TestWorkspace.Member asker, TestWorkspace.Member asked)
+    {
+        InboxItemView item = Assert.Single(await ItemsAsync(asked, InboxQueue.ReviewsForMe));
+        Assert.Equal((asker.Id, false), (item.Actor.Id, item.Standing.IsSettled));
+        Assert.True(await IsTheirMoveAsync(asked));
     }
 
     private async Task AssertTakesNothingAsync(TestWorkspace.Member member)

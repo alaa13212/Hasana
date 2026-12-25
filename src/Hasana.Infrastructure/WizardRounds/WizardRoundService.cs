@@ -222,9 +222,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
     /// <summary>Refuses unless each of <paramref name="personIds" /> is the id of an active person, who stays active until the open change ends.</summary>
     private async Task RequireActiveAsync(long[] personIds, CancellationToken cancellationToken)
     {
-        foreach (long personId in personIds.Order())
-            await db.HoldPersonSharedAsync(personId, cancellationToken);
-
+        await db.HoldPeopleSharedAsync(personIds, cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
         if (people.Count < personIds.Length)
             throw new RefusedException(Refusal.UnknownPerson);

@@ -8,7 +8,7 @@ namespace Hasana.Application.MyWork;
 /// </summary>
 public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, bool IsBack = false)
 {
-    /// <summary>The reviews and decisions the caller owes on the task by kind, the soonest first; empty for none.</summary>
+    /// <summary>The reviews, decisions and Wizard round answers the caller owes on the task by kind, the soonest first; empty for none.</summary>
     public IReadOnlyList<OwedOfKind> Owed { get; init; } = [];
 
     /// <summary>The name of the project with <see cref="ProjectId" />; null for none.</summary>
