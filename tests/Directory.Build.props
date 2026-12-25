@@ -6,6 +6,8 @@
     <!-- Layers with no tests yet still pass; exit code 8 means "zero tests ran". -->
     <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
     <NoWarn>$(NoWarn);HSN0012</NoWarn>
+    <!-- A test run is too short to earn back what profiling the code costs. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

@@ -2,7 +2,8 @@
 # The quick check before a push: duplicated blocks across the solution (scripts/check-duplicates.sh), then whitespace
 # and build for the projects the changes can break (scripts/affected-projects.sh) since the branch they are based on.
 # It runs no tests: run those that cover the change with `dotnet test --filter`.
-# --full adds inspectcode on the changed files (scripts/inspect.sh) and every affected test. It is slow: run it once for
+# --full adds inspectcode on the changed files (scripts/inspect.sh), unused accessors (scripts/unused-accessors.cs) and
+# every affected test. It is slow: run it once for
 # a batch of tickets, on the integration branch with all of them merged, and never on a single ticket.
 # Run: sh scripts/check.sh [--full] [base, such as origin/development]
 set -eu
@@ -51,6 +52,9 @@ if [ -z "$full" ]; then exit 0; fi
 dotnet tool restore > /dev/null
 sh scripts/inspect.sh affected.slnf "$base"
 step inspectcode
+dotnet build Hasana.slnx -v q -nologo
+dotnet run scripts/unused-accessors.cs
+step "unused accessors"
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT

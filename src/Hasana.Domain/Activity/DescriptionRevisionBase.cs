@@ -10,6 +10,7 @@ public abstract class DescriptionRevisionBase<TActivity> : IDescriptionRevision
     // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long Id { get; set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long ActivityId { get; set; }
 
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Before { get; set; } = string.Empty;

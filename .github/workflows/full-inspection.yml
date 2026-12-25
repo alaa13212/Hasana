@@ -1,0 +1,26 @@
+# Runs inspectcode with its solution-wide analysis after every merge. CI leaves that analysis out, because it takes longer
+# than all the rest: scripts/unused-accessors.cs finds most of what it adds, and this workflow finds the others.
+name: Full inspection
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+concurrency:
+  group: full-inspection-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  inspectcode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - name: Build
+        run: dotnet build Hasana.slnx -m -p:RunAnalyzers=false
+      - name: Inspectcode
+        run: sh scripts/inspect.sh --full

@@ -14,12 +14,14 @@ public abstract class TemplateBase : INamed
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long CreatedById { get; set; }
 
     /// <summary>When the template was last changed; null for one never changed.</summary>
     public DateTimeOffset? ChangedAt { get; private set; }
 
     /// <summary>The id of the person who changed the template last; null for one never changed.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long? ChangedById { get; private set; }
 
     /// <summary>How many times the template was changed.</summary>
