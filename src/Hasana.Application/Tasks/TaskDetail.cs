@@ -85,7 +85,7 @@ public sealed record TaskDetail(
             readout.Homes, readout.Fields, readout.Tags,
             readout.Followers, readout.Followers.Any(follower => follower.Id == caller.PersonId),
             readout.CanAddToProject, readout.Dependencies,
-            task.AssigneeTeam is null ? null : Tasks.AssigneeTeam.From(task.AssigneeTeam),
+            task.AssigneeTeam is null ? null : AssigneeTeam.From(task.AssigneeTeam),
             SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, caller.PersonId) && !task.IsClosed,
             readout.Review, readout.Triage,
             task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
