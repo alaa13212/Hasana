@@ -5601,6 +5601,7 @@
         padding: 0;
         border: 0;
         background: transparent;
+        pointer-events: auto;
     }
 
     /* A menu opened near the bottom of the window grows upwards. */

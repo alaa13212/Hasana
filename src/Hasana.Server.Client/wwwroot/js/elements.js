@@ -207,9 +207,10 @@ function showOverPage(menu) {
         else
             following.abort();
     };
-    const sizes = new ResizeObserver(() => follow(keepInWindow));
+    const sizes = new ResizeObserver(() => follow(takeGrowth));
     sizes.observe(menu);
     signal.addEventListener("abort", () => sizes.disconnect());
+    menu.addEventListener("pointerleave", () => follow(keepInWindow), { signal });
     window.addEventListener("resize", () => follow(placeOverPage), { signal });
     document.addEventListener("scroll", event => {
         if (!menu.contains(event.target))
@@ -235,8 +236,17 @@ function placeOverPage(menu) {
     keepInWindow(menu);
 }
 
-/** Moves a popover menu that has grown the least that puts all of it in the window. */
+/** Keeps a popover menu that has grown in the window, without moving what the pointer is on: until it leaves, the menu scrolls instead. */
+function takeGrowth(menu) {
+    if (!menu.matches(":hover"))
+        keepInWindow(menu);
+    else if (menu.style.top)
+        menu.style.maxHeight = `${document.documentElement.clientHeight - parseFloat(menu.style.top) - EDGE_PX}px`;
+}
+
+/** Moves a popover menu the least that puts all of it in the window. */
 function keepInWindow(menu) {
+    menu.style.maxHeight = "";
     const { top, bottom } = menu.style;
     const side = top ? "top" : "bottom";
     const place = parseFloat(top || bottom);
