@@ -21,6 +21,7 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         [new FilterChoice(5, "Spring release")],
         [],
         [],
+        [],
         []);
 
     private readonly FakeTimeProvider _clock = new();

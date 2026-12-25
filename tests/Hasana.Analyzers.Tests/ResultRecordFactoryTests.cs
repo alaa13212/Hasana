@@ -86,6 +86,13 @@ public sealed class ResultRecordFactoryTests
 
             public readonly record struct Point(int X, int Y);
 
+            public readonly record struct Size
+            {
+                public required int Width { get; init; }
+            }
+
+            public readonly record struct UnservedPoint(int X, int Y);
+
             public sealed record NamedCount(int Count) : CountBase(Count);
 
             public abstract record CountBase(int Total);
@@ -117,6 +124,8 @@ public sealed class ResultRecordFactoryTests
                 System.Threading.Tasks.Task<Whole> GetWholeAsync();
 
                 System.Threading.Tasks.Task<Point> GetPointAsync();
+
+                System.Threading.Tasks.Task<Size> GetSizeAsync();
 
                 System.Threading.Tasks.Task<NamedCount> GetCountAsync();
 
@@ -273,6 +282,8 @@ public sealed class ResultRecordFactoryTests
     [InlineData("static NotedCount Read() => new(1);")]
     [InlineData("static Range Read() => new(1);")]
     [InlineData("static Shortened Read() => new(1);")]
+    [InlineData("static Point Read() => new();")]
+    [InlineData("static Point Read() => new Point { X = 1 };")]
     public async Task A_result_without_an_id_whose_construction_may_leave_out_a_value_raises_HSN0023(string member)
     {
         string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
@@ -283,6 +294,8 @@ public sealed class ResultRecordFactoryTests
     [Theory]
     [InlineData("static Whole Read() => new(1) { Name = \"Open\" };")]
     [InlineData("static Point Read() => new(1, 2);")]
+    [InlineData("static Size Read() => new() { Width = 1 };")]
+    [InlineData("static UnservedPoint Read() => new();")]
     [InlineData("static NamedCount Read() => new(1);")]
     [InlineData("static Filter Ask() => new();")]
     [InlineData("static UnservedState Read() => new();")]

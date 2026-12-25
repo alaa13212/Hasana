@@ -31,6 +31,6 @@ public abstract class DatedTasksContextBase : ProjectPageContextBase
     {
         Services.AddSingleton<IBrowserElements>(Elements);
         Services.AddSingleton<IChangeFeed>(Feed);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
     }
 }

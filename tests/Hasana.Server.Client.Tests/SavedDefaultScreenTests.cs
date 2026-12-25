@@ -35,7 +35,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
     }
 
     [Theory]

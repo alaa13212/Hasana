@@ -21,7 +21,7 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Server.Answer<ITaskTemplateService, ProjectTaskTemplates>(service => service.GetTemplatesAsync(0, default), () => _templates);
         Server.Answer<ITaskTemplateService, long>(service => service.CreateTemplateAsync(default!, default), TaskTemplateAnswers.TRAILER);
-        Server.Answer<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), new TaskFromTemplate(DefaultServerAnswers.REVIEW_TASK, new TemplateLeftOut()));
+        Server.Answer<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), new TaskFromTemplate(DefaultServerAnswers.REVIEW_TASK, TemplateLeftOut.NONE));
     }
 
     [Theory]
@@ -120,7 +120,7 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
     public void What_was_left_out_of_the_task_is_told_before_it_opens(string code, string title, string open, string projects, string others)
     {
         UseLanguage(code);
-        TemplateLeftOut leftOut = new() { Projects = ["Second"], Followers = ["Omar", "سارة"], Fields = ["Points"], Tags = ["Urgent"], Files = ["brief.png"], PrivateProjectCount = 2 };
+        TemplateLeftOut leftOut = TemplateLeftOut.NONE with { Projects = ["Second"], Followers = ["Omar", "سارة"], Fields = ["Points"], Tags = ["Urgent"], Files = ["brief.png"], PrivateProjectCount = 2 };
         Server.Answer<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), new TaskFromTemplate(DefaultServerAnswers.REVIEW_TASK, leftOut));
         IRenderedComponent<ProjectPage> page = ShowProject();
         page.Find("#add-task-template-button").Click();

@@ -37,7 +37,7 @@ internal sealed class WorkloadMoveService(
             {
                 WorkloadSeat seat = new(team.Id, person.Id);
                 Placing placing = (await PlacingAsync(task, seat, cancellationToken)).AskingFormOf(team);
-                seats.Add(WorkloadReassignChoice.From(person, new WorkloadReassignReadout(seat, placing.IsSuggested, placing.Refusal)));
+                seats.Add(new WorkloadReassignChoice(seat, person, placing.IsSuggested, placing.Refusal));
             }
         }
 

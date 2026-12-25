@@ -43,7 +43,7 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         IReadOnlySet<long> known = await db.ReadKnownRulesAsync(scope, runs.Select(run => run.SetOffByRuleId), cancellationToken);
         List<RuleRunView> views = runs.Select(run => RuleRunView.From(run, new RuleRunReadout(tasks.GetValueOrDefault(run.TaskId, RuleRunTask.PRIVATE), run.SetOffByRuleId is { } ruleId && known.Contains(ruleId)))).ToList();
         List<RuleEffect> effects = views.SelectMany(run => run.Actions).Select(action => action.Effect).OfType<RuleEffect>().ToList();
-        return RuleRunList.From(new RuleRunListReadout(await all.CountAsync(cancellationToken), views, await parts.ReadNamesAsync(effects, cancellationToken)));
+        return new RuleRunList(await all.CountAsync(cancellationToken), views, await parts.ReadNamesAsync(effects, cancellationToken));
     }
 
     /// <summary>Those of the tasks with <paramref name="taskIds" /> that <paramref name="scope" /> may read, or might before they were deleted.</summary>

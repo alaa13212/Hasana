@@ -46,12 +46,14 @@ internal sealed class LeftOutParts(TemplateOffer offer)
     /// <summary>Leaves out the Milestone mark of <paramref name="task" />.</summary>
     public void AddMilestone(TaskTemplateTask task) => _milestones.Add(task.Name);
 
-    public TemplateLeftOut ToLeftOut() => TemplateLeftOut.From(new TemplateLeftOutReadout(
-        _projects.ToList(),
-        _privateProjectIds.Count,
-        _followers.ToList(),
-        _fields.ToList(),
-        _tags.ToList(),
-        _files,
-        _milestones));
+    public TemplateLeftOut ToLeftOut() => new()
+    {
+        Projects = _projects.ToList(),
+        PrivateProjectCount = _privateProjectIds.Count,
+        Followers = _followers.ToList(),
+        Fields = _fields.ToList(),
+        Tags = _tags.ToList(),
+        Files = _files,
+        Milestones = _milestones,
+    };
 }

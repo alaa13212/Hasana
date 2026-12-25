@@ -25,9 +25,10 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken))
             .ToLookup(membership => membership.TeamId);
         TeamTree tree = new(teams.Select(team => team.ToNode()));
-        return TeamList.From(
+        return new TeamList(
+            standing.IsWorkspaceAdmin,
             teams.Select(team => TeamSummary.From(team, new TeamReadout(tree.RightsIn(team.Id, standing), memberships[team.Id].ToList()))).ToList(),
-            new TeamListReadout(standing.IsWorkspaceAdmin, await db.ReadTeamSourceAsync(cancellationToken)));
+            await db.ReadTeamSourceAsync(cancellationToken));
     }
 
     public async Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken)

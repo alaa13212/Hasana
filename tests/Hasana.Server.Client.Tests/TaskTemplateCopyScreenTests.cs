@@ -25,8 +25,8 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Server.Answer<ITaskTemplateService, TaskTemplateDetail>(service => service.GetTemplateAsync(0, default), TaskTemplateAnswers.Trailer() with { CanChange = false, LastChange = null });
-        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.CopyTemplateAsync(default!, default), new SavedTaskTemplate(COPY, new TemplateLeftOut()));
-        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.SaveTaskAsTemplateAsync(default!, default), new SavedTaskTemplate(COPY, new TemplateLeftOut()));
+        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.CopyTemplateAsync(default!, default), new SavedTaskTemplate(COPY, TemplateLeftOut.NONE));
+        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.SaveTaskAsTemplateAsync(default!, default), new SavedTaskTemplate(COPY, TemplateLeftOut.NONE));
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
     public void What_the_copy_lacks_is_told_before_it_opens(string code, string title, string milestones, string privateProjects, string open)
     {
         UseLanguage(code);
-        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.CopyTemplateAsync(default!, default), new SavedTaskTemplate(COPY, new TemplateLeftOut { Milestones = ["Beta"], PrivateProjectCount = 1 }));
+        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.CopyTemplateAsync(default!, default), new SavedTaskTemplate(COPY, TemplateLeftOut.NONE with { Milestones = ["Beta"], PrivateProjectCount = 1 }));
         IRenderedComponent<TaskTemplatePage> page = ShowTemplate();
         string before = Services.GetRequiredService<NavigationManager>().Uri;
         page.Find("#copy-task-template-project").Change("1");
@@ -111,7 +111,7 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
         pane.Find("#save-task-as-template-form").Submit();
         Assert.Contains("at most 100 subtasks", pane.Find("#save-task-as-template-form").TextContent, StringComparison.Ordinal);
 
-        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.SaveTaskAsTemplateAsync(default!, default), new SavedTaskTemplate(COPY, new TemplateLeftOut { Files = ["brief.png"] }));
+        Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.SaveTaskAsTemplateAsync(default!, default), new SavedTaskTemplate(COPY, TemplateLeftOut.NONE with { Files = ["brief.png"] }));
         pane.Find("#save-task-as-template-form").Submit();
         Assert.Equal("save-left-out", _elements.OpenedDialogs[^1]);
 

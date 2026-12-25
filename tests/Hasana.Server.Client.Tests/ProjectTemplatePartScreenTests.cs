@@ -215,7 +215,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
     public void A_condition_of_the_template_names_roles_next_to_people_and_teams(string code, string offered, string says, string denies)
     {
         UseLanguage(code);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices(TemplateAnswers.CHOICES.People, TemplateAnswers.CHOICES.Teams, [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices(TemplateAnswers.CHOICES.People, TemplateAnswers.CHOICES.Teams, [], [], [], [], []));
         IRenderedComponent<RulePage> page = ShowNewRule();
         page.Find("#rule-conditions").Click();
         page.Find("#rule-filter-add").Click();

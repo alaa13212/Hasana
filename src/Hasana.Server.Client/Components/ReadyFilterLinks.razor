@@ -16,7 +16,7 @@
 @code {
     private static readonly IReadOnlyList<ReadyFilter> READY_FILTERS = Enum.GetValues<ReadyFilter>();
 
-    /// <summary>The search each ready-made filter is put in the place of the filter of.</summary>
+    /// <summary>The search whose filter each ready-made filter replaces.</summary>
     [Parameter]
     public SearchQuery Search { get; set; } = SearchQuery.EMPTY;
 

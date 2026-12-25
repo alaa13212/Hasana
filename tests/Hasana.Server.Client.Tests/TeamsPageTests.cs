@@ -130,7 +130,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
     public void An_empty_workspace_says_it_has_no_teams(string code, string message)
     {
         UseLanguage(code);
-        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), new TeamList(false, []));
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), new TeamList(false, [], TeamSource.Hasana));
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 

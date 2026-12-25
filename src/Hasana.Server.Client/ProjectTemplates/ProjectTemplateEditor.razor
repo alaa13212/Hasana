@@ -89,14 +89,14 @@
     private IReadOnlyList<PortfolioSummary> Portfolios => _portfolios.Count > 0 ? _portfolios : Template.Portfolios;
 
     /// <summary>What the conditions of a view offer: the template's saved sections, tags and Forms, and its fields as they are now.</summary>
-    private FilterEditorSetup Setup => new(FilterChoices.From(new FilterChoicesReadout(
+    private FilterEditorSetup Setup => new(new FilterChoices(
         _people,
         _teams?.Teams.Select(FilterChoice.OfTeam).ToList() ?? [],
         [],
         Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,
         Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList(),
-        Template.Forms)), IsInProject: true);
+        Template.Forms), IsInProject: true);
 
     protected override Refusal SavedMeanwhile => Refusal.ProjectTemplateSavedMeanwhile;
 

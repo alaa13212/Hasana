@@ -140,7 +140,7 @@ internal sealed class TaskService(
             .ToDictionaryAsync(task => task.Id, task => task.TeamId, cancellationToken);
         IReadOnlySet<long> assigning = await hands.ListAssigningTeamsAsync(cancellationToken);
         Dictionary<long, TaskDateRights> dates = (await tasks.ReadDateRightsAsync(listed, null, cancellationToken)).ToDictionary(right => right.TaskId);
-        return teams.Select(task => TaskRowRights.From(task.Key, new TaskRowRightsReadout(assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key)))).ToList();
+        return teams.Select(task => new TaskRowRights(task.Key, assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key))).ToList();
     }
 
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)

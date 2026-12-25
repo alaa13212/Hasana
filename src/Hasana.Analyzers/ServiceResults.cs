@@ -39,7 +39,11 @@ internal sealed class ServiceResults
 
     /// <summary>Whether services return the record and never take it, and it holds an item's id or a value that its construction may leave out.</summary>
     public bool Contains(INamedTypeSymbol record) =>
-        _returned.Contains(record.OriginalDefinition) && !_taken.Contains(record.OriginalDefinition) && (HasId(record) || record.OriginalDefinition.HasOptionalValue());
+        IsResult(record) && (HasId(record) || record.OriginalDefinition.HasOptionalValue());
+
+    /// <summary>Whether services return the record and never take it.</summary>
+    public bool IsResult(INamedTypeSymbol record) =>
+        _returned.Contains(record.OriginalDefinition) && !_taken.Contains(record.OriginalDefinition);
 
     private static bool HasId(INamedTypeSymbol record)
     {

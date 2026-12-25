@@ -71,14 +71,15 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         }
 
         SearchRequest request = form.Kind is null ? new(scope, terms, null, SearchForm.PREVIEW_COUNT) : new(scope, terms, form.Kind, PageSize(form), null, Math.Max(form.Offset, 0));
-        return SearchResults.From(new SearchResultsReadout(
+        return new SearchResults(
             await FindTasksAsync(request, cancellationToken),
             await FindProjectsAsync(request, null, cancellationToken),
             await FindAsync(new SearchSource<Team, TeamSummary>(SearchKind.Team, db.Teams, TeamSummary.From), request, cancellationToken),
             await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken),
             await FindRecordedDecisionsAsync(request, cancellationToken),
             await FindGoalsAsync(request, cancellationToken),
-            await FindFormsAsync(request, cancellationToken)));
+            await FindFormsAsync(request, cancellationToken),
+            Remainder: null);
     }
 
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken)

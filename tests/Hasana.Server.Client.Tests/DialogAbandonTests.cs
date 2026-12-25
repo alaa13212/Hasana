@@ -112,7 +112,7 @@ public sealed class DialogAbandonTests : LocalisedContextBase
     public async Task A_review_dialog_follows_the_request_untouched_or_closed_unsaved_though_it_seats_required_reviewers(bool isAbandoned)
     {
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR]));
+            new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR], [], [], []));
         Review("Video");
         IRenderedComponent<TaskPane> pane = ShowPane();
         if (isAbandoned)

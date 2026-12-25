@@ -377,7 +377,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
             new RuleRunActionView(3, true, RuleEffect.Of(RuleActionKind.AddFollowers) with { Roles = RuleRoles.Requester }, Refusal.RuleNobodyToFollow),
         ]);
         RuleChoices names = RuleChoices.NONE with { People = [new PersonSummary(UNSEEN, "Huda Karim", string.Empty)], Comments = [new RuleCommentExcerpt("Hi", "Hi there")] };
-        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run]) { Names = names });
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [run], names));
 
         IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
         page.Find("#rule-runs-tab").Click();
