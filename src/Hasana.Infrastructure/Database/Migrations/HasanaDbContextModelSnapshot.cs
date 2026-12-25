@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225181200_DeleteAndRetireTeams";
+    public override string LastMigrationId => "20261225221315_TakenSaves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -890,6 +890,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("pending_mentions");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Comments.TakenSave", b =>
+            {
+                b.Property<Guid>("EditorId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("editor_id");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<DateTimeOffset>("TakenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("taken_at");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("EditorId")
+                    .HasName("pk_taken_saves");
+
+                b.HasIndex("TakenAt")
+                    .HasDatabaseName("ix_taken_saves_taken_at");
+
+                b.ToTable("taken_saves");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1686,19 +1714,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Visibility")
                     .HasColumnType("integer")
                     .HasColumnName("visibility");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Goals.Goal.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Goals.Goal.Measure#GoalMeasure", b1 =>
                     {
@@ -4210,32 +4225,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("title_version");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.PrivateNotes.PrivateNote.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "TitleTurn", "Hasana.Domain.PrivateNotes.PrivateNote.TitleTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("title_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("title_turn_number");
-                    });
-
                 b.HasKey("Id")
                     .HasName("pk_private_notes");
 
@@ -4330,19 +4319,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("visibility");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.ProjectTemplates.ProjectTemplate.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
 
                 b.HasKey("Id")
                     .HasName("pk_project_templates");
@@ -4765,19 +4741,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("visibility");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Projects.Project.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
 
                 b.HasKey("Id")
                     .HasName("pk_projects");
@@ -6757,6 +6720,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("kind");
 
+                b.PrimitiveCollection<long[]>("FieldIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("field_ids");
+
                 b.HasKey("RuleId", "Name", "Kind")
                     .HasName("pk_rule_field_namings");
 
@@ -7554,19 +7522,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("TaskTemplateId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_template_id");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.TaskTemplates.TaskTemplateTask.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.TaskTemplates.TaskTemplateTask.Repeat#TemplateRepeat", b1 =>
                     {
@@ -9032,19 +8987,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("TriageTargetRemindedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("triage_target_reminded_at");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.Tasks.TaskItem.DescriptionTurn#SaveTurn", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<Guid>("EditorId")
-                            .HasColumnType("uuid")
-                            .HasColumnName("description_turn_editor_id");
-
-                        b1.Property<int>("Number")
-                            .HasColumnType("integer")
-                            .HasColumnName("description_turn_number");
-                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.Tasks.TaskItem.Repeat#Repeat", b1 =>
                     {

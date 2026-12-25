@@ -1,0 +1,26 @@
+@implements IDisposable
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
+@inject IUnsentTexts Unsent
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Unsent.Items.Count > 0)
+{
+    <button id="unsent-mark" type="button" data-works-offline class="@($"btn btn-ghost btn-sm unsent-mark {(IsAnyRefused ? "text-error" : null)}".TrimEnd())" commandfor="@UnsentList.ID" command="show-modal"
+            title="@CountWords" aria-label="@CountWords">
+        <Icon Name="@(IsAnyRefused ? IconName.ExclamationMark : IconName.CloudOff)" Class="size-5"/>
+        <span aria-hidden="true">@Unsent.Items.Count</span>
+    </button>
+}
+
+@code {
+    private bool IsAnyRefused => Unsent.Items.Any(item => item.Reason is not null);
+
+    private string CountWords => Localizer["UnsentCount".PluralKey(Unsent.Items.Count), Unsent.Items.Count];
+
+    protected override void OnInitialized() => Unsent.Changed += Refresh;
+
+    public void Dispose() => Unsent.Changed -= Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

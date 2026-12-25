@@ -198,36 +198,21 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         AgentList.RequireWithinLimits(
             new AgentList(nameof(change.Add), change.Add?.Count) { Max = Dependency.MAX_PER_TASK },
             new AgentList(nameof(change.Remove), change.Remove?.Count) { Max = Dependency.MAX_PER_TASK });
-        IReadOnlyList<AgentDependencyLink> removed = OncePerLink(change.Remove);
-        IReadOnlyList<AgentDependencyLink> added = OncePerLink(change.Add);
-        long[] taskIds = removed.Concat(added).Select(link => link.OtherTaskId).Append(change.TaskId).Distinct().ToArray();
+        IReadOnlyList<DependencyForm> removals = FormsOf(change.TaskId, change.Remove);
+        IReadOnlyList<DependencyForm> additions = FormsOf(change.TaskId, change.Add);
+        long[] taskIds = removals.Concat(additions).Select(form => form.OtherTaskId!.Value).Append(change.TaskId).Distinct().ToArray();
         await access.RequireReadAllAsync(taskIds, cancellationToken);
-        DateChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(added.Count > 0)), async downstream =>
+        DateChangeResult result = DateChangeResult.NONE;
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(additions.Count > 0)), async downstream =>
         {
-            foreach (DependencyForm form in removed.Select(link => link.FormFor(change.TaskId)))
-            {
-                RefusalRules.Enforce(form);
-                await dependencyEdits.RemoveAsync(form, cancellationToken);
-            }
-
+            await dependencyEdits.RemoveAsync(removals, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
-
-            List<Dependency> links = [];
-            foreach (DependencyForm form in added.Select(link => link.FormFor(change.TaskId)))
-            {
-                RefusalRules.Enforce(form);
-                if (await dependencyEdits.SetAsync(form, cancellationToken) is not { } set)
-                    continue;
-
-                links.Add(set);
-                await changes.SaveSoFarAsync(cancellationToken);
-            }
+            IReadOnlyList<Dependency> links = await dependencyEdits.SetAsync(additions, cancellationToken);
+            await changes.SaveSoFarAsync(cancellationToken);
 
             ShiftCause cause = new(shifts.IssueTicket(isNoticeHeld: false), downstream) { Links = links };
             result = (await shifts.ShiftAsync(cause, cancellationToken)).ToResult(cause.Ticket);
-            foreach (Dependency link in links)
-                await dependencyEdits.TellWaitingAsync(link, cause.Ticket?.Token, cancellationToken);
+            await dependencyEdits.TellWaitingAsync(links, cause.Ticket?.Token, cancellationToken);
         }, cancellationToken);
         return result;
     }
@@ -331,9 +316,13 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     private static AgentList WeekdaysOf(AgentRepeat? repeat) => new(nameof(AgentRepeat.Weekdays), repeat?.Weekdays?.Count);
 
-    /// <summary>Each of <paramref name="links" /> once, as it was last named.</summary>
-    private static List<AgentDependencyLink> OncePerLink(IReadOnlyList<AgentDependencyLink>? links) =>
-        (links ?? []).GroupBy(link => (link.OtherTaskId, link.Direction)).Select(named => named.Last()).ToList();
+    /// <summary>The checked forms of <paramref name="links" /> on the task <paramref name="taskId" />, each link once, as it was last named.</summary>
+    private static List<DependencyForm> FormsOf(long taskId, IReadOnlyList<AgentDependencyLink>? links)
+    {
+        List<DependencyForm> forms = (links ?? []).GroupBy(link => (link.OtherTaskId, link.Direction)).Select(named => named.Last().FormFor(taskId)).ToList();
+        forms.ForEach(RefusalRules.Enforce);
+        return forms;
+    }
 
     /// <summary>The subtask <paramref name="place" /> puts a subtask next to, null when it goes first among none; <paramref name="place" /> is not last.</summary>
     private static Neighbour? Locate(IReadOnlyList<TaskRow> others, AgentPlace place) => place.AfterSubtaskId is { } after

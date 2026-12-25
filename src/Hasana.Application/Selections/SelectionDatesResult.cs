@@ -6,6 +6,9 @@ namespace Hasana.Application.Selections;
 /// <param name="MovedCount">How many of the tasks had another date before.</param>
 public sealed record SelectionDatesResult(int MovedCount)
 {
+    /// <summary>The result of a change that moved nothing.</summary>
+    public static readonly SelectionDatesResult NONE = new(0);
+
     /// <summary>What undoes every date moved, shifts included, until <see cref="UndoExpiresAt" />; null when nothing moved.</summary>
     public Guid? UndoToken { get; init; }
 
@@ -20,4 +23,20 @@ public sealed record SelectionDatesResult(int MovedCount)
 
     /// <summary>The dependents outside the Selection left in conflict, with why.</summary>
     public IReadOnlyList<KeptTask> Kept { get; init; } = [];
+
+    /// <summary>What <paramref name="changes" />, one for each task of the Selection, moved together, with the dependents they shifted and kept.</summary>
+    public static SelectionDatesResult From(IReadOnlyList<DateChangeResult> changes, DateShiftReadout shifts)
+    {
+        int count = changes.Count(change => change.Due.IsMoved || change.Start.IsMoved);
+        return count == 0
+            ? NONE
+            : new SelectionDatesResult(count)
+            {
+                UndoToken = shifts.UndoToken,
+                UndoExpiresAt = shifts.UndoExpiresAt,
+                IsDueDateLater = changes.Any(change => change.IsPushedLater),
+                Shifted = shifts.Shifted,
+                Kept = shifts.Kept,
+            };
+    }
 }

@@ -3,7 +3,7 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Has the Rules looked over that name something which goes or comes back.</summary>
 internal interface IRuleChecks
 {
-    /// <summary>Notes what the save about to be made takes away or brings back, and keeps the names of the sections it removes that Rules name.</summary>
+    /// <summary>Notes what the save about to be made takes away or brings back, and keeps the names of the sections it removes and of the Custom fields it renames that Rules name.</summary>
     Task NoteAsync(CancellationToken cancellationToken);
 
     /// <summary>Queues the check of the Rules that what was noted concerns.</summary>

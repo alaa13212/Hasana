@@ -161,7 +161,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Not saved. The description is too long. Shorten it.")]
     [InlineData("ar", "لم يُحفظ. الوصف طويل جدًا. اختصره.")]
-    public void A_refused_save_says_why_and_is_made_again_once_the_words_change(string code, string words)
+    public async Task A_refused_save_says_why_and_is_made_again_once_the_words_change(string code, string words)
     {
         UseLanguage(code);
         Server.Refuse<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), Refusal.DescriptionTooLong);
@@ -173,7 +173,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         Assert.Single(Saves);
 
         AcceptSaves();
-        task.Find(TEXT).Input("Short");
+        await task.Find(TEXT).InputAsync("Short");
         _clock.Advance(PAUSE);
 
         task.WaitForAssertion(() => Assert.Empty(task.FindAll(UNSAVED)));
@@ -301,14 +301,14 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     }
 
     [Fact]
-    public void What_is_typed_while_a_save_is_on_its_way_stays_and_is_saved_next()
+    public async Task What_is_typed_while_a_save_is_on_its_way_stays_and_is_saved_next()
     {
         IRenderedComponent<TaskDescription> task = Open();
         TaskCompletionSource<SavedDescription> saving = Server.HoldNext<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
         task.Find(TEXT).Input("Rig it");
         _clock.Advance(PAUSE);
         task.WaitForAssertion(() => Assert.Single(Saves));
-        task.Find(TEXT).Input("Rig it today");
+        await task.Find(TEXT).InputAsync("Rig it today");
         _clock.Advance(PAUSE);
         Assert.Single(Saves);
 
@@ -383,7 +383,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         await task.WaitForAssertionAsync(() => Assert.Single(task.FindAll(UNSAVED)));
 
         AcceptSaves();
-        task.Find(TEXT).Input(TASK.Description);
+        await task.Find(TEXT).InputAsync(TASK.Description);
         _clock.Advance(PAUSE);
 
         await task.WaitForAssertionAsync(() => Assert.Empty(task.FindAll(UNSAVED)));
@@ -398,7 +398,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         task.Find(TEXT).Input("AB");
         _clock.Advance(PAUSE);
         await task.WaitForAssertionAsync(() => Assert.Single(Saves));
-        task.Find(TEXT).Input(TASK.Description);
+        await task.Find(TEXT).InputAsync(TASK.Description);
 
         saving.SetException(new HttpRequestException());
         await task.WaitForAssertionAsync(() => Assert.Single(task.FindAll(UNSAVED)));
@@ -476,7 +476,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         task.Find(TEXT).Input("One");
         _clock.Advance(PAUSE);
         await task.WaitForAssertionAsync(() => Assert.Single(Saves));
-        task.Find(TEXT).Input("One two");
+        await task.Find(TEXT).InputAsync("One two");
 
         await task.InvokeAsync(_page.LeaveAsync);
         saving.SetResult(Of("One two", _version));

@@ -1,11 +1,16 @@
 @implements IAsyncDisposable
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
+@inject IConnection Connection
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
 
 <ShortcutList/>
 <CommandPalette @ref="_palette" Me="Me"/>
@@ -18,6 +23,12 @@
 
 @code {
     private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(5);
+
+    /// <summary>The Shortcuts about rows and tasks that need no connection.</summary>
+    private static readonly HashSet<Shortcut> WORKS_OFFLINE =
+    [
+        Shortcut.NextRow, Shortcut.PreviousRow, Shortcut.ColumnToTheLeft, Shortcut.ColumnToTheRight, Shortcut.OpenRow, Shortcut.SelectUp, Shortcut.SelectDown, Shortcut.CopySelection, Shortcut.DescribeTask,
+    ];
 
     private IShortcutListener? _listener;
     private CommandPalette _palette = null!;
@@ -76,6 +87,7 @@
             Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
+            _ when Connection.IsOffline && !WORKS_OFFLINE.Contains(shortcut) => SayOffline(),
             _ when (press.IsInPaneField || Shortcuts.Rows?.Selected is null) && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),
             _ when press.IsInPaneField || Shortcuts.Rows is null => Task.CompletedTask,
             Shortcut.NextRow => Shortcuts.Rows.StepAsync(false),
@@ -90,6 +102,12 @@
             Shortcut.CopySelection => Shortcuts.Rows.CopyAsync(),
             _ => Shortcuts.Rows.ActAsync(shortcut),
         };
+    }
+
+    private Task SayOffline()
+    {
+        Shortcuts.Say(Localizer.Name(Refusal.NoConnection));
+        return Task.CompletedTask;
     }
 
     private Task GoTo(string route)

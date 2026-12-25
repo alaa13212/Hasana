@@ -179,7 +179,7 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
     {
         await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer sara = await SignInSaraAsync(server);
-        using IServiceScope page = TestApiClientFactory.CreateScope(server.CreateOutsideClient(new CookieContainerHandler(sara)));
+        using IServiceScope page = TestApiClientFactory.CreateScope(server.CreateOutsideClient(new FailureDetailHandler(), new CookieContainerHandler(sara)));
         server.Clock.Advance(TimeSpan.FromMinutes(askedAt));
         ReconnectDuringNextCall(server, new Reconnection(sara, TimeSpan.FromMinutes(minutesUntilReconnect)));
 

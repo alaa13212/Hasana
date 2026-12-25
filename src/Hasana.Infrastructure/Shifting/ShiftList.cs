@@ -10,7 +10,8 @@ internal sealed record ShiftList(IReadOnlyList<ShiftedTask> Shifted, IReadOnlyLi
 
     /// <summary>The shift as a change of dependencies answers it: undone under <paramref name="ticket" />, if there is one, when any task moved.</summary>
     public DateChangeResult ToResult(DateChangeTicket? ticket) =>
-        Shifted.Count == 0
-            ? new DateChangeResult { Kept = Kept }
-            : new DateChangeResult { Shifted = Shifted, Kept = Kept, UndoToken = ticket?.Token, UndoExpiresAt = ticket?.ExpiresAt };
+        DateChangeResult.OfShifts(ToReadout(Shifted.Count == 0 ? null : ticket));
+
+    /// <summary>The shift as part of a change that is undone under <paramref name="ticket" />, if there is one.</summary>
+    public DateShiftReadout ToReadout(DateChangeTicket? ticket) => new(Shifted, Kept, ticket?.Token, ticket?.ExpiresAt);
 }

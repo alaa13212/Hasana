@@ -23,7 +23,7 @@ internal sealed class OrganisationBrandingService(HasanaDbContext db, ICurrentPe
     public async Task<OrganisationBranding> GetAsync(CancellationToken cancellationToken)
     {
         Organisation? organisation = await db.Organisations.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        return organisation is null ? new OrganisationBranding() : OrganisationBranding.From(organisation);
+        return organisation is null ? OrganisationBranding.NONE : OrganisationBranding.From(organisation);
     }
 
     public async Task ChangeAsync(BrandingForm form, CancellationToken cancellationToken)

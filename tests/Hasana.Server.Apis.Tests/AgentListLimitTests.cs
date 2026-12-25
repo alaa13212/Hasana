@@ -169,6 +169,37 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task The_links_of_one_call_never_make_a_circle_through_those_that_exist()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        long[] chain = [await _mona.QuickAddAsync(_project, "Ink"), await _mona.QuickAddAsync(_project, "Colour"), await _mona.QuickAddAsync(_project, "Letter")];
+        for (int index = 1; index < chain.Length; index++)
+            await agent.CallOkAsync("change_dependencies", new { change = new { taskId = chain[index], add = new[] { new { otherTaskId = chain[index - 1] } } } });
+
+        string circle = await AnswerAsync(agent, ("change_dependencies", new { change = new { taskId = _task, add = new object[] { new { otherTaskId = chain[0], direction = "Blocking" }, new { otherTaskId = chain[2] } } } }));
+        await agent.CallOkAsync("change_dependencies", new { change = new { taskId = _task, add = new object[] { new { otherTaskId = chain[2], direction = "Blocking" }, new { otherTaskId = chain[0] } } } });
+
+        Assert.Equal("Refused: DependencyCycle.", circle);
+        TaskDependencies added = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Dependencies;
+        Assert.Equal((chain[0], chain[2]), (Assert.Single(added.BlockingTasks).TaskId!.Value, Assert.Single(added.BlockedTasks).TaskId!.Value));
+    }
+
+    [Fact]
+    public async Task A_link_to_another_task_with_the_most_dependencies_is_refused_with_the_others_of_its_call()
+    {
+        await using McpClient agent = await OpenAsync(_mona);
+        long waiting = await _mona.QuickAddAsync(_project, "Ink the hero");
+        await agent.CallOkAsync("create_subtasks", new { subtasks = new { parentId = _task, names = Many(31, index => $"Step {index}") } });
+        long[] steps = (await _mona.Tasks.GetTaskAsync(_task, Ct)).SubtaskSections.SelectMany(section => section.Tasks).Select(row => row.Id).ToArray();
+        await agent.CallOkAsync("change_dependencies", new { change = new { taskId = waiting, add = steps.Take(30).Select(id => new { otherTaskId = id }) } });
+
+        string pastLimit = await AnswerAsync(agent, ("change_dependencies", new { change = new { taskId = steps[30], add = new[] { new { otherTaskId = steps[0] }, new { otherTaskId = waiting } } } }));
+
+        Assert.Equal("Refused: DependencyLimitReached.", pastLimit);
+        Assert.Empty((await _mona.Tasks.GetTaskAsync(steps[30], Ct)).Dependencies.BlockingTasks);
+    }
+
+    [Fact]
     public async Task A_dependency_removed_and_added_in_one_call_stays()
     {
         await using McpClient agent = await OpenAsync(_mona);

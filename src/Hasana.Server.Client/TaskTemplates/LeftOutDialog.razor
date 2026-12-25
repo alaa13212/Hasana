@@ -21,7 +21,7 @@
 </Modal>
 
 @code {
-    private TemplateLeftOut _leftOut = new();
+    private TemplateLeftOut _leftOut = TemplateLeftOut.NONE;
 
     /// <summary>The dialog's element id, which the ids of its parts start with.</summary>
     [Parameter, EditorRequired]

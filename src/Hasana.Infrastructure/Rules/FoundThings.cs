@@ -30,8 +30,8 @@ internal sealed record FoundThings
     /// <summary>The Custom fields of projects that are not deleted, by their ids.</summary>
     public required Dictionary<long, CustomField> Fields { get; init; }
 
-    /// <summary>The names, lower-cased, and kinds of the Custom fields on the list of any project, of those the Rules of Intakes know by name.</summary>
-    public required HashSet<(string Name, CustomFieldKind Kind)> FieldNames { get; init; }
+    /// <summary>The Custom fields on the list of any project, of those the Rules of Intakes know by name.</summary>
+    public required HashSet<NamedField> FieldNames { get; init; }
 
     public required HashSet<long> OptionIds { get; init; }
 
@@ -60,7 +60,7 @@ internal sealed record FoundThings
             RuleThing.Section => RemovedUnless(IsSectionThere(use)),
             RuleThing.Option => RemovedUnless(OptionIds.Contains(id) || !IsOnList(use.WithinId ?? 0, use.Holder)),
             RuleThing.Team => Teams.TryGetValue(id, out Team? team) && team.IsRetired ? RuleFaultReason.Retired : RemovedUnless(team is not null),
-            RuleThing.Field when use.WrittenKind is { } kind => RemovedUnless(FieldNames.Contains((use.WrittenName?.ToLowerInvariant() ?? string.Empty, kind))),
+            RuleThing.Field when use.WrittenKind is not null => RemovedUnless(use.WrittenField is { } field && FieldNames.Contains(field)),
             RuleThing.Field => RemovedUnless(IsOnList(id, use.Holder)),
             RuleThing.Tag => RemovedUnless(use.Holder.ProjectId is { } projectId ? Tags.Contains((projectId, id)) : Tags.Any(listed => listed.TagId == id)),
             RuleThing.Project => RemovedUnless(ProjectIds.Contains(id)),

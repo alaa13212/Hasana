@@ -98,7 +98,7 @@ public sealed record PaletteEntry
         Key = "search",
         Label = localizer.WithUserText("PaletteSearchFor", text),
         Icon = IconName.Search,
-        Href = SearchAddress.Write(new SearchQuery(text)),
+        Href = SearchAddress.Write(SearchQuery.ByWords(text)),
     };
 
     private static RenderFragment UserTextOf(string name) => builder =>

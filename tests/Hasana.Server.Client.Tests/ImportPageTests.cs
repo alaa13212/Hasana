@@ -26,7 +26,7 @@ public sealed class ImportPageTests : LocalisedContextBase
 
     private static readonly AsanaProjectView CRAWLED = new AsanaProjectView(1, "Spring release", false, true, false, 12, 0) { IsCrawled = true, HasTeam = true };
 
-    private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1))
+    private static readonly ImportLoadView LOAD = new(ImportLoadKind.Trial, ImportLoadState.Finished, 2, 1, new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero), null, new ImportAdded(1, 5, 2, 1, 0, 0))
     {
         IsKept = true,
     };
@@ -309,7 +309,7 @@ public sealed class ImportPageTests : LocalisedContextBase
     [InlineData("ar", new[] { 2, 3, 12, 1, 4, 100 }, "المضاف: مشروعان، و3 محافظ، و12 هدفًا، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
     public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int[] counts, string added, string progress)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(counts[0], counts[3], counts[4], counts[5]) { Portfolios = counts[1], Goals = counts[2] } };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(counts[0], counts[3], counts[4], counts[5], counts[1], counts[2]) };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 

@@ -18,8 +18,8 @@ public interface IPrivateNoteService
     /// <summary>Adds an empty Private note and answers its id; refuses with <see cref="Refusal.TooManyPrivateNotes" /> once the caller keeps the most there may be.</summary>
     Task<long> AddNoteAsync(CancellationToken cancellationToken);
 
-    /// <summary>Sets a note's title, and answers which writing of it this is.</summary>
-    Task<int> RenameNoteAsync(PrivateNoteTitleForm form, CancellationToken cancellationToken);
+    /// <summary>Sets a note's title, over whatever it says now, and answers the title that stands.</summary>
+    Task<SavedDescription> RenameNoteAsync(PrivateNoteTitleForm form, CancellationToken cancellationToken);
 
     /// <summary>Sets a note's text as Markdown, over whatever it says now. Its Mentions tell nobody and relate nothing.</summary>
     Task<SavedDescription> DescribeNoteAsync(PrivateNoteTextForm form, CancellationToken cancellationToken);

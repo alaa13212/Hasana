@@ -89,7 +89,7 @@ public sealed class ReviewerTableScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ReportBody> body = Render<ReportBody>(parameters => parameters
-            .Add(report => report.Report, Report() with { Awaited = new ReviewerTable([], new ReviewFigures()) }));
+            .Add(report => report.Report, DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Awaited = new ReviewerTable([], new ReviewFigures()) }));
 
         Assert.Equal(heading, body.Find("#report-awaited h2").TextContent);
         Assert.Equal(empty, body.Find("#report-awaited-empty").TextContent.Trim());
@@ -113,8 +113,6 @@ public sealed class ReviewerTableScreenTests : LocalisedContextBase
 
     private static ReviewerRow Row(Reviewer reviewer, ReviewFigures figures) => new(reviewer, figures);
 
-    private static WorkReport Report() => new(DATES, new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures());
-
     private static string Plain(string text) => string.Concat(text.Where(letter => letter is not ('\u2068' or '\u2069' or '\u200e' or '\u200f'))).Trim();
 
     private static IEnumerable<string> Names(IRenderedComponent<ReportBody> body, string id = "report-given") => body.FindAll($"#{id} tbody th").Select(name => Plain(name.TextContent));
@@ -122,5 +120,5 @@ public sealed class ReviewerTableScreenTests : LocalisedContextBase
     private static IEnumerable<string> People(IRenderedComponent<ReportBody> body) => Names(body).Take(3);
 
     private IRenderedComponent<ReportBody> Show(ReviewerTable table) =>
-        Render<ReportBody>(parameters => parameters.Add(report => report.Report, Report() with { Given = table, Awaited = table }).Add(report => report.Counted, new ReportCondition()));
+        Render<ReportBody>(parameters => parameters.Add(report => report.Report, DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Given = table, Awaited = table }).Add(report => report.Counted, new ReportCondition()));
 }

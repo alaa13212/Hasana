@@ -1653,4 +1653,13 @@ public enum Refusal
 
     /// <summary>The team is under a retired one, which has to be brought back first.</summary>
     ParentTeamRetired,
+
+    /// <summary>The device has no connection to Hasana.</summary>
+    NoConnection,
+
+    /// <summary>Someone else changed the description after the text sent for it was written.</summary>
+    DescriptionChangedMeanwhile,
+
+    /// <summary>A device asked about more copied items than there may be.</summary>
+    TooManyCopiedItems,
 }

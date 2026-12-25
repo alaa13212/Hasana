@@ -28,7 +28,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         new(9, ImportReportKind.CommentAuthorMissing, "1002", "Old site", "Film", null),
     ];
 
-    private static readonly ImportLoadView LATEST = new(ImportLoadKind.Bulk, ImportLoadState.Finished, 2, 2, ENDED, ENDED, new ImportAdded(2, 6, 0, 0));
+    private static readonly ImportLoadView LATEST = new(ImportLoadKind.Bulk, ImportLoadState.Finished, 2, 2, ENDED, ENDED, new ImportAdded(2, 6, 0, 0, 0, 0));
 
     [Theory]
     [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task|Status update shortened|Status update author shown as Former Asana user|Task with comments shown as by a Former Asana user")]
@@ -204,7 +204,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     public void The_report_is_read_again_only_when_another_load_has_ended()
     {
         IRenderedComponent<AsanaImportReport> report = Show("en", new ImportReportView([BULK], BULK, ENTRIES, ENTRIES.Count));
-        report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { Added = new ImportAdded(2, 6, 0, 0) }));
+        report.Render(parameters => parameters.Add(component => component.LatestLoad, LATEST with { Added = new ImportAdded(2, 6, 0, 0, 0, 0) }));
         Assert.Single(Asked());
         Answer(new ImportReportView([LATER, BULK], LATER, ENTRIES.Skip(3).ToList(), 3));
 

@@ -6,6 +6,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.RichText;
 using Markdig;
+using Markdig.Renderers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -84,7 +85,9 @@ internal static class MarkdownExtensions
 
         DocumentDirections.Write(document, cancellationToken);
         using StoppableWriter html = new(cancellationToken);
-        document.ToHtml(html, PIPELINE);
+        HtmlRenderer renderer = new(html);
+        PIPELINE.Setup(renderer);
+        renderer.Render(document);
         return html.ToString();
     }
 

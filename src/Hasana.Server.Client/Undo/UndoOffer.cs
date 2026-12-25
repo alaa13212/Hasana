@@ -47,7 +47,7 @@ public sealed record UndoOffer
     {
         Words = words,
         UndoToken = change.UndoToken,
-        Dates = new DateChangeResult { UndoToken = change.UndoToken, UndoExpiresAt = change.UndoExpiresAt, Shifted = change.Shifted, Kept = change.Kept },
+        Dates = DateChangeResult.OfShifts(new DateShiftReadout(change.Shifted, change.Kept, change.UndoToken, change.UndoExpiresAt)),
         IsReasonAsked = change.IsDueDateLater,
     };
 

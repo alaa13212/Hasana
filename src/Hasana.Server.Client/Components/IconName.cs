@@ -151,4 +151,5 @@ public enum IconName
     Confetti,
     Table,
     LetterCase,
+    CloudOff,
 }

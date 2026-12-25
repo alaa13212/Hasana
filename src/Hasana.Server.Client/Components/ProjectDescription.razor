@@ -2,11 +2,14 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Offline
 @inject IProjectOverviewService Overviews
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="project-description" Store="Store" CanEdit="Overview.CanEdit" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" ProjectId="ProjectId"
-                       Saved="new SavedDescription(Overview.Description, Overview.DescriptionHtml, Overview.DescriptionVersion)" OnChanged="OnChanged" Class="@Class"/>
+                       Saved="SavedDescription.From(Overview)" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
     /// <summary>What the Overview shows of the project.</summary>
@@ -17,12 +20,20 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
+    /// <summary>The name of the project.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
     protected override DescriptionStore CreateStore()
     {
         long projectId = ProjectId;
+        UnsentPlace place = new(UnsentKind.ProjectDescription, projectId);
         return new DescriptionStore
         {
-            Save = save => Overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
+            Place = place,
+            Name = () => Name,
+            Unsent = Unsent,
+            Save = save => Texts.SaveAsync(place, save),
             Leave = () => Overviews.LeaveProjectDescriptionAsync(projectId, CancellationToken.None),
         };
     }

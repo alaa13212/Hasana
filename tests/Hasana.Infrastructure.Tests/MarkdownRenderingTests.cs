@@ -2,11 +2,16 @@ using Hasana.Application.Extensions;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Hasana.Infrastructure.Tests;
 
 public sealed class MarkdownRenderingTests
 {
+    /// <summary>More renderings than run at once in all the tests.</summary>
+    private const int RENDERINGS = 200;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -237,6 +242,33 @@ public sealed class MarkdownRenderingTests
     {
         Assert.Equal("<p dir=\"ltr\"><code dir=\"ltr\">[a](hasana:person/1)</code></p>\n", Render("`[a](hasana:person/1)`", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null))));
     }
+
+    [Fact]
+    public void A_rendering_cancelled_in_a_list_leaves_later_texts_their_paragraphs()
+    {
+        for (int i = 0; i < RENDERINGS; i++)
+            CancelInList();
+
+        Assert.All(Enumerable.Range(0, RENDERINGS), _ => Assert.Equal("<p dir=\"ltr\">x</p>\n", Render("x")));
+    }
+
+    /// <summary>Renders a list that cancels its own rendering when the link in it is written.</summary>
+    private static void CancelInList()
+    {
+        using CancellationTokenSource request = new();
+        MarkdownDocument document = "- [a](https://example.com)".ParseMarkdown(Ct);
+        CancelWithLink(document, request);
+
+        Assert.Throws<OperationCanceledException>(() => document.ToHtml(new Dictionary<MentionLink, LinkedItem>(), request.Token));
+    }
+
+    /// <summary>Has writing the link in <paramref name="document" /> cancel <paramref name="request" />.</summary>
+    private static void CancelWithLink(MarkdownDocument document, CancellationTokenSource request) =>
+        document.Descendants<LinkInline>().Single().GetDynamicUrl = () =>
+        {
+            request.Cancel();
+            return "https://example.com";
+        };
 
     private static string PrivateElement(string kind) => $"<span class=\"mention mention-private\" data-kind=\"{kind}\"></span>";
 

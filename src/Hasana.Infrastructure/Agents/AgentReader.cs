@@ -94,7 +94,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         if (kind is null && offset > 0)
             throw new RefusedException(Refusal.InvalidAgentPage);
 
-        SearchForm form = (query with { Kind = kind }).ToForm();
+        SearchForm form = query.OfKind(kind).ToForm();
         if (kind is not null)
             (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
 
@@ -122,7 +122,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         SearchQuery query = await queries.ReadAsync(request.Query, cancellationToken);
         SearchScope? scope = query.Scope ?? (request.ProjectId is { } id ? new SearchScope(SearchScopeKind.Project, id) : null);
         FilterGroup? where = request.SectionId is { } sectionId ? (query.Where ?? new FilterGroup()).With([SectionCondition(sectionId)]) : query.Where;
-        SearchForm form = (query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm();
+        SearchForm form = query.WithFilter(where).In(scope).OfKind(SearchKind.Task).ToForm();
         (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
         SearchResults found = await search.SearchAsync(form, cancellationToken);
         return PageOf(new SearchGroup<AgentTaskRow>(await projectTasks.ShowAsync(found.Tasks.Items, cancellationToken), found.Tasks.Total), offset);

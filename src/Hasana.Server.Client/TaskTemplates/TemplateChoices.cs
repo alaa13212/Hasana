@@ -56,7 +56,7 @@ public sealed record TemplateChoices
         TemplateTaskView saved = Template.Tasks.First(each => each.Id == task.Key);
         return Described.TryGetValue(task.Key, out SavedDescription? later) && later.Version > saved.DescriptionVersion
             ? later
-            : new SavedDescription(saved.Description, saved.DescriptionHtml, saved.DescriptionVersion);
+            : SavedDescription.From(saved);
     }
 
     /// <summary>The custom fields <paramref name="task" /> can be given a value for, and those it has one for, by project.</summary>

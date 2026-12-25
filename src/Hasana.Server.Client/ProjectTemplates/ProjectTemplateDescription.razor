@@ -1,7 +1,8 @@
-@using Hasana.Application.ProjectTemplates
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Descriptions
-@inject IProjectTemplateService Templates
+@using Hasana.Server.Client.Offline
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="template-description" IsInSection="true" Store="_store" Saved="Saved" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]"/>
@@ -13,6 +14,10 @@
     [Parameter, EditorRequired]
     public long TemplateId { get; set; }
 
+    /// <summary>The name of the project template.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
     /// <summary>The template's description as the page last read or saved it.</summary>
     [Parameter, EditorRequired]
     public SavedDescription Saved { get; set; } = null!;
@@ -23,12 +28,15 @@
 
     protected override void OnInitialized()
     {
-        long templateId = TemplateId;
+        UnsentPlace place = new(UnsentKind.ProjectTemplateDescription, TemplateId);
         _store = new DescriptionStore
         {
+            Place = place,
+            Name = () => Name,
+            Unsent = Unsent,
             Save = async save =>
             {
-                SavedDescription saved = await Templates.DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = templateId, Description = save.Text, Turn = save.Turn }, CancellationToken.None);
+                SavedDescription saved = await Texts.SaveAsync(place, save);
                 await OnDescribed.InvokeAsync(saved);
                 return saved;
             },

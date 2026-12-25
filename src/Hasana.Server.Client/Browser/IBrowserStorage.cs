@@ -11,4 +11,10 @@ public interface IBrowserStorage
 
     /// <summary>Removes what is stored under <paramref name="key" />, if anything.</summary>
     Task RemoveAsync(string key);
+
+    /// <summary>What is stored under every key that starts with <paramref name="prefix" />, by key.</summary>
+    Task<IReadOnlyDictionary<string, string>> ListAsync(string prefix);
+
+    /// <summary>Stores the next value in one step, unless something else than the expected one stands; whether it did.</summary>
+    Task<bool> SwapAsync(StorageSwap swap);
 }

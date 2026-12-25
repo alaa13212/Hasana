@@ -8,6 +8,9 @@ internal interface IDependencyLinks
     /// <summary>Why a dependency of <paramref name="blockedTaskId" /> on <paramref name="blockingTaskId" />, which the two do not have yet, may not be added; within an open change, which it holds apart from the others that add dependencies.</summary>
     Task<DependencyFault> CheckNewAsync(long blockingTaskId, long blockedTaskId, CancellationToken cancellationToken);
 
+    /// <summary>What there is room for among <paramref name="candidates" />, in the same queries however many there are; within an open change, which it holds as <see cref="CheckNewAsync" /> does.</summary>
+    Task<DependencyRoom> ReadRoomAsync(IReadOnlyCollection<Dependency> candidates, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Tells the assignees of the open tasks that waited on <paramref name="closed" />, which has just closed, and brings back to them
     ///     those that wait on nothing any more, within an open change holding it. Notes the places moved on <paramref name="record" />, if any, which

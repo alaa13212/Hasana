@@ -17,7 +17,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
     public async Task<DateChangeResult> ChangeDatesAsync(ChangeDatesForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        DateChangeResult result = new();
+        DateChangeResult result = DateChangeResult.NONE;
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushLaterAsync(form, cancellationToken)), async downstream =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);

@@ -214,7 +214,7 @@ else if (Saved is { } rule)
             throw new RefusedException(Application.Refusals.Refusal.RuleChangeNotAllowed);
 
         _runCount = saved?.Recent?.Count ?? 0;
-        _rules = rules.CanChange ? rules with { Choices = await Home.ReadChoicesAsync(RuleId, cancellationToken) } : rules;
+        _rules = rules.CanChange ? rules.WithChoices(await Home.ReadChoicesAsync(RuleId, cancellationToken)) : rules;
         if (rules.CanChange)
             Fill(saved);
         else

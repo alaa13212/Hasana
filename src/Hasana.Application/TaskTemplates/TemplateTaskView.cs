@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.People;
+using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
@@ -7,7 +8,7 @@ using Hasana.Domain.TaskTemplates;
 namespace Hasana.Application.TaskTemplates;
 
 /// <summary>The task a Task template makes, or one of its subtasks, as the template's page shows it.</summary>
-public sealed record TemplateTaskView
+public sealed record TemplateTaskView : IDescribedItem
 {
     public required long Id { get; init; }
 

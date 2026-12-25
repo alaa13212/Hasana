@@ -1,0 +1,134 @@
+@implements IDisposable
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Offline
+@inject IConnection Connection
+@inject IDeviceCopies Copies
+@inject ITaskService Tasks
+@inject IProjectService Projects
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_isHeld)
+{
+    <div id="offline-held" class="offline-held">
+        <h1 tabindex="-1">@Localizer["OfflineHeldTitle"]</h1>
+        <p>@Localizer["OfflineHeldIntro"]</p>
+        <ul class="offline-places">
+            <li><a href="@MyTasksPage.ROUTE"><Icon Name="IconName.Check" Class="size-5"/>@Localizer["MyTasks"]</a></li>
+            <li><a href="@InboxPage.ROUTE"><Icon Name="IconName.Inbox" Class="size-5"/>@Localizer["Inbox"]</a></li>
+            <li><a href="@Home.ROUTE"><Icon Name="IconName.Home" Class="size-5"/>@Localizer["WidgetKindPrivateNotes"]</a></li>
+        </ul>
+        @if (_stored.Count > 0)
+        {
+            <h2 class="section-title">@Localizer["StoredHere"]</h2>
+            <ul id="offline-stored" class="offline-places">
+                @foreach (StoredPage stored in _stored)
+                {
+                    <li @key="stored.Href"><a href="@stored.Href"><Icon Name="stored.Icon" Class="size-5"/><UserText Text="@stored.Name"/></a></li>
+                }
+            </ul>
+        }
+    </div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    private const int MAX_LISTED = 20;
+
+    private IReadOnlyList<StoredPage> _stored = [];
+    private DateTimeOffset _openedAt;
+    private string _openedPath = string.Empty;
+    private bool _isHeld;
+
+    /// <summary>The page, shown unless it was opened without a connection and needs one.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Address => $"/{Navigation.ToBaseRelativePath(Navigation.Uri)}";
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += Open;
+        Connection.Changed += Decide;
+    }
+
+    protected override Task OnParametersSetAsync() => OpenAsync();
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= Open;
+        Connection.Changed -= Decide;
+    }
+
+    private void Open(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(OpenAsync);
+
+    private void Decide(object? sender, EventArgs args) => _ = InvokeAsync(DecideAsync);
+
+    private Task OpenAsync()
+    {
+        string path = Address.Split('?', '#')[0];
+        if (path != _openedPath || _isHeld)
+            _openedAt = Clock.GetUtcNow();
+
+        _openedPath = path;
+        return DecideAsync();
+    }
+
+    /// <summary>Holds a page that needs a connection when Hasana has not answered since it was opened; one read before that stays.</summary>
+    private async Task DecideAsync()
+    {
+        bool isHeld = Connection.IsOffline && !OfflinePages.IsReadable(Address) && !(Connection.AnsweredAt > _openedAt);
+        bool isToRead = isHeld && !_isHeld;
+        _isHeld = isHeld;
+        StateHasChanged();
+        if (!isToRead)
+            return;
+
+        _stored = await ReadStoredAsync();
+        StateHasChanged();
+    }
+
+    private async Task<IReadOnlyList<StoredPage>> ReadStoredAsync()
+    {
+        try
+        {
+            Dictionary<long, string> projects = (await Projects.GetActiveProjectsAsync(CancellationToken.None)).ToDictionary(project => project.Id, project => project.Name);
+            List<StoredPage> pages = [];
+            foreach (LiveItem item in (await Copies.ListItemsAsync()).Take(MAX_LISTED))
+            {
+                if (item.Kind == LiveItemKind.Project && projects.TryGetValue(item.Id, out string? name))
+                    pages.Add(new StoredPage(name, ProjectLink.PathOf(item.Id), IconName.Projects));
+                else if (item.Kind == LiveItemKind.Task && await FindTaskAsync(item.Id) is { } task)
+                    pages.Add(new StoredPage(task.Name, $"{MyTasksPage.ROUTE}?task={task.Id}", IconName.Check));
+            }
+
+            return pages;
+        }
+        catch (RefusedException)
+        {
+            return [];
+        }
+    }
+
+    private async Task<TaskDetail?> FindTaskAsync(long taskId)
+    {
+        try
+        {
+            return await Tasks.GetTaskAsync(taskId, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A project or task that can be opened from what this device stores.</summary>
+    private sealed record StoredPage(string Name, string Href, IconName Icon);
+}

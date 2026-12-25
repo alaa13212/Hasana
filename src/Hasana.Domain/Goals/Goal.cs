@@ -70,9 +70,6 @@ public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImpo
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
 
-    /// <summary>The last save of the description that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
-
     /// <summary>How the goal is measured.</summary>
     public GoalMeasure Measure { get; private set; } = GoalMeasure.NONE;
 

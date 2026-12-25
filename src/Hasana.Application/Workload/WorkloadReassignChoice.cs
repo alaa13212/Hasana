@@ -8,7 +8,7 @@ namespace Hasana.Application.Workload;
 ///     <paramref name="Refusal" />, or allowed, making them its Suggested assignee in that team's Intake when <paramref name="IsSuggested" /> and its
 ///     assignee otherwise.
 /// </summary>
-public sealed record WorkloadReassignChoice(WorkloadSeat Seat, PersonSummary Person, bool IsSuggested, Refusal? Refusal = null)
+public sealed record WorkloadReassignChoice(WorkloadSeat Seat, PersonSummary Person, bool IsSuggested, Refusal? Refusal)
 {
     /// <summary>Whether the mover may pick the member from the Reassign list: only someone they assign directly. A Hand-off to an Intake is made by dragging.</summary>
     public bool IsPickable => Refusal is null && !IsSuggested;

@@ -1,0 +1,38 @@
+@using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Saver.IsContested)
+{
+    <div id="@Id" class="alert alert-warning alert-soft" role="alert">
+        <span class="flex-1">@Localizer["UnsentContested"]</span>
+        <ActionButton Id="@($"{Id}-compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" OnClick="OnCompare" data-needs-connection/>
+    </div>
+}
+else if (Saver is { IsKept: true, Refused: null })
+{
+    <p id="@Id" class="copy-note" role="status">
+        <Icon Name="IconName.CloudOff" Class="size-4"/>
+        <span>@Localizer["TextStoredHere"]</span>
+    </p>
+}
+else
+{
+    <p id="@Id" class="validation-message text-sm" role="alert">
+        @(Saver.Refused is { } reason ? Localizer["DescriptionRefused", Localizer.Name(reason)] : Localizer["DescriptionNotSaved"])
+    </p>
+}
+
+@code {
+    /// <summary>The note's element id, which that of its button starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What saves the text, whose last save failed.</summary>
+    [Parameter, EditorRequired]
+    public DescriptionSaver Saver { get; set; } = null!;
+
+    /// <summary>Runs when the person asks to see both texts.</summary>
+    [Parameter]
+    public EventCallback OnCompare { get; set; }
+}

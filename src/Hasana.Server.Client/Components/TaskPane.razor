@@ -18,6 +18,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Selecting
@@ -189,6 +190,7 @@
     </Head>
     <ChildContent>
         <div class="task-pane-body">
+            <CopyNote At="_copiedAt"/>
             @if (_isMissing)
             {
                 <p>@Localizer["TaskNotFound"]</p>
@@ -416,6 +418,7 @@
     private TaskDetail? _parent;
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
+    private DateTimeOffset? _copiedAt;
     private StatusGuard _guard = null!;
     private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
@@ -482,6 +485,13 @@
 
     /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
+
+    protected override async Task ReloadOnReturnAsync()
+    {
+        await RefreshAsync();
+        await ReloadFeedAsync();
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -672,6 +682,7 @@
     /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
     private async Task<bool> FetchAsync()
     {
+        CopyReading reading = StartReading();
         try
         {
             TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
@@ -679,9 +690,21 @@
             _candidates = await AssigneeCandidates.ReadAsync(TaskService, task);
             _parent = parent;
             _task = task;
+            _copiedAt = reading.CopiedAt;
+            AwaitNewer(reading);
+        }
+        catch (RefusedException refused) when (refused.Reason == Hasana.Application.Refusals.Refusal.NoConnection)
+        {
+            if (_task?.Id != TaskId)
+                _task = null;
+
+            reading.End();
+            AwaitConnection();
+            return false;
         }
         catch (RefusedException)
         {
+            _copiedAt = null;
             _task = null;
             _parent = null;
             _candidates = AssigneeCandidates.NONE;

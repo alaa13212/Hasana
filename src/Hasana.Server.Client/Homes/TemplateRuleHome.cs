@@ -19,14 +19,8 @@ internal sealed class TemplateRuleHome(long templateId, IProjectTemplatePartServ
 
     public Task<RuleChoices> ReadChoicesAsync(long? ruleId, CancellationToken cancellationToken) => parts.GetRuleChoicesAsync(templateId, ruleId, cancellationToken);
 
-    public async Task<FilterChoices> ReadConditionChoicesAsync(RuleChoices offered, CancellationToken cancellationToken) => (await filters.GetChoicesAsync(projectId: null, cancellationToken)) with
-    {
-        Projects = [],
-        Sections = offered.Sections.Select(FilterChoice.From).ToList(),
-        Tags = offered.Tags,
-        Forms = offered.Forms,
-        Fields = offered.Fields.Select(field => new FilterCustomField(field.Name, field.Kind, field.Options.Select(option => option.Name).ToList())).ToList(),
-    };
+    public async Task<FilterChoices> ReadConditionChoicesAsync(RuleChoices offered, CancellationToken cancellationToken) =>
+        (await filters.GetChoicesAsync(projectId: null, cancellationToken)).ForTemplate(offered);
 
     public Task<SavedRule> SaveAsync(RuleForm form) => parts.SaveRuleAsync(new TemplateRuleForm { TemplateId = templateId, Rule = form }, CancellationToken.None);
 

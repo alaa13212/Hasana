@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What a section, task, Form or project that a <see cref="Rule" /> named was called when it was removed for good, or the Template role that a Rule of a project made from a template still names.</summary>
+/// <summary>What a section, task, Form, Custom field or project that a <see cref="Rule" /> named was called when it was removed for good, or the Template role that a Rule of a project made from a template still names.</summary>
 [PrimaryKey(nameof(Thing), nameof(ThingId), nameof(ProjectId))]
 [Index(nameof(ProjectId))]
 public sealed class RuleGoneName

@@ -24,15 +24,18 @@ internal interface IRuleConditions
     /// <summary>As <see cref="FollowAsync(FilterGroup?, RuleHolder, CancellationToken)" /> for several Rules at once.</summary>
     Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, RuleHolder holder, CancellationToken cancellationToken);
 
-    /// <summary>Has each of <paramref name="conditions" /> of Rules of an Intake that is on a Custom field of projects the caller may not read say nothing of it, as <see cref="FilterCondition.Hide" /> does.</summary>
-    Task HideAsync(IReadOnlyCollection<FilterGroup> conditions, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Has each of <paramref name="conditions" /> of saved Rules of an Intake, by the id of the Rule, that is on a Custom field of projects the caller may not read say nothing of it, as
+    ///     <see cref="FilterCondition.Hide" /> does. A field that is gone or renamed is of the projects that had it.
+    /// </summary>
+    Task HideAsync(IReadOnlyDictionary<long, FilterGroup> conditions, CancellationToken cancellationToken);
 
     /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, for an Intake those that wait there, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
     Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.IncompleteRule" /> conditions with something left to choose, and with <see cref="Refusal.InvalidFilter" /> those that ask for the reader, or
-    ///     name a Template role, or something that is gone or the caller may not read.
+    ///     name a Template role, or something that is gone or the caller may not read. Holds the Custom fields that those of an Intake ask for by name until the open transaction ends.
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 

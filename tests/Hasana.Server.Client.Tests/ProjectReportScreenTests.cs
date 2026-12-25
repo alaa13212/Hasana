@@ -50,6 +50,9 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
             Point((new DateOnly(2026, 11, 29), 7, Took(1, 1), new ReviewFigures())),
             Point((new DateOnly(2026, 12, 6), 3, new CycleFigures(), new ReviewFigures())),
         ],
+        Breakdown = null,
+        Awaited = null,
+        Given = null,
     };
 
     public ProjectReportScreenTests()
@@ -157,7 +160,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
         UseLanguage(code);
         Answer(REPORT with { Tasks = new CycleFigures() });
         IRenderedComponent<ProjectPage> some = Show();
-        Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures()) { Points = REPORT.Points });
+        Answer(DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Points = REPORT.Points });
         IRenderedComponent<ProjectPage> none = Show();
 
         Assert.Equal((message, 4), (some.Find("#report-empty").TextContent, some.FindAll(".report-figure").Count));

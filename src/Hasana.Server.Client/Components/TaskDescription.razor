@@ -2,11 +2,14 @@
 @using Hasana.Application.RichText
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Offline
 @inject ITaskService Tasks
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription @ref="_description" Id="@FIELD_ID" EditId="edit-description" EditShortcut="Shortcut.DescribeTask" IsInSection="true" Store="_store" CanEdit="Detail.CanEdit" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                       Saved="new SavedDescription(Detail.Description, Detail.DescriptionHtml, Detail.DescriptionVersion)" ProjectId="ProjectId"
+                       Saved="SavedDescription.From(Detail)" ProjectId="ProjectId"
                        FilePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnFileSent="OnChanged" OnChanged="OnChanged"/>
 
 @code {
@@ -37,9 +40,13 @@
     protected override void OnInitialized()
     {
         long taskId = Detail.Id;
+        UnsentPlace place = new(UnsentKind.TaskDescription, taskId);
         _store = new DescriptionStore
         {
-            Save = save => Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = taskId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
+            Place = place,
+            Name = () => Detail.Name,
+            Unsent = Unsent,
+            Save = save => Texts.SaveAsync(place, save),
             Leave = () => Tasks.LeaveTaskDescriptionAsync(taskId, CancellationToken.None),
             Append = markdown => Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = taskId, Markdown = markdown }, CancellationToken.None),
         };

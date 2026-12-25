@@ -13080,4 +13080,178 @@
   <data name="RefusalReportNotForAgents" xml:space="preserve">
     <value>Agents see no reports, so they cannot list the tasks behind a number of one.</value>
   </data>
+  <data name="RefusalNoConnection" xml:space="preserve">
+    <value>There is no connection, so this is not possible now.</value>
+  </data>
+  <data name="RefusalDescriptionChangedMeanwhile" xml:space="preserve">
+    <value>Someone else changed this text meanwhile. Compare both texts and pick one.</value>
+  </data>
+  <data name="RefusalTooManyCopiedItems" xml:space="preserve">
+    <value>Too many projects and tasks were asked about at once.</value>
+  </data>
+  <data name="CopyShown" xml:space="preserve">
+    <value>No connection. You see what this device stored</value>
+  </data>
+  <data name="NotStoredHere" xml:space="preserve">
+    <value>No connection, and this is not stored on this device.</value>
+  </data>
+  <data name="NoConnectionYet" xml:space="preserve">
+    <value>No connection. Hasana opens as soon as there is one.</value>
+  </data>
+  <data name="CompareTextsOf" xml:space="preserve">
+    <value>Compare texts: {0}</value>
+  </data>
+  <data name="CopyTextOf" xml:space="preserve">
+    <value>Copy: {0}</value>
+  </data>
+  <data name="DiscardTextOf" xml:space="preserve">
+    <value>Discard: {0}</value>
+  </data>
+  <data name="TextStoredHere" xml:space="preserve">
+    <value>No connection. Your text is stored on this device and sent once the connection is back.</value>
+  </data>
+  <data name="UnsentContested" xml:space="preserve">
+    <value>Someone else changed this text meanwhile. Nothing was replaced.</value>
+  </data>
+  <data name="CompareTexts" xml:space="preserve">
+    <value>Compare texts</value>
+  </data>
+  <data name="CompareTextsTitle" xml:space="preserve">
+    <value>Two texts, pick one</value>
+  </data>
+  <data name="CompareTextsIntro" xml:space="preserve">
+    <value>Someone else changed this text while yours waited. Use one of them, or copy what you need from yours into the newer one first.</value>
+  </data>
+  <data name="YourText" xml:space="preserve">
+    <value>Your text</value>
+  </data>
+  <data name="NewerText" xml:space="preserve">
+    <value>The newer text</value>
+  </data>
+  <data name="UseYourText" xml:space="preserve">
+    <value>Use your text</value>
+  </data>
+  <data name="UseNewerText" xml:space="preserve">
+    <value>Use the newer text</value>
+  </data>
+  <data name="UnsentTitle" xml:space="preserve">
+    <value>Changes not sent</value>
+  </data>
+  <data name="UnsentIntro" xml:space="preserve">
+    <value>These texts are stored on this device only.</value>
+  </data>
+  <data name="UnsentWaiting" xml:space="preserve">
+    <value>Waiting for a connection</value>
+  </data>
+  <data name="UnsentNone" xml:space="preserve">
+    <value>Everything is sent.</value>
+  </data>
+  <data name="SignOutUnsentTitle" xml:space="preserve">
+    <value>Sign out and lose changes?</value>
+  </data>
+  <data name="StaySignedIn" xml:space="preserve">
+    <value>Stay signed in</value>
+  </data>
+  <data name="SignOutLosing" xml:space="preserve">
+    <value>Sign out and lose them</value>
+  </data>
+  <data name="OfflineBar" xml:space="preserve">
+    <value>No connection. You can read what this device stored, and write descriptions and private notes.</value>
+  </data>
+  <data name="VersionReady" xml:space="preserve">
+    <value>A new version of Hasana is ready.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="OfflineHeldTitle" xml:space="preserve">
+    <value>This page needs a connection</value>
+  </data>
+  <data name="OfflineHeldIntro" xml:space="preserve">
+    <value>It opens once the connection is back. Until then you can read these:</value>
+  </data>
+  <data name="StoredHere" xml:space="preserve">
+    <value>Stored on this device</value>
+  </data>
+  <data name="UnsentKindTaskDescription" xml:space="preserve">
+    <value>Description of a task</value>
+  </data>
+  <data name="UnsentKindProjectDescription" xml:space="preserve">
+    <value>Description of a project</value>
+  </data>
+  <data name="UnsentKindGoalDescription" xml:space="preserve">
+    <value>Description of a goal</value>
+  </data>
+  <data name="UnsentKindProjectTemplateDescription" xml:space="preserve">
+    <value>Description of a project template</value>
+  </data>
+  <data name="UnsentKindTemplateTaskDescription" xml:space="preserve">
+    <value>Description of a task in a template</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTitle" xml:space="preserve">
+    <value>Title of a private note</value>
+  </data>
+  <data name="UnsentKindPrivateNoteText" xml:space="preserve">
+    <value>Text of a private note</value>
+  </data>
+  <data name="UnsentKindTaskDescriptionOf" xml:space="preserve">
+    <value>Description of the task {0}</value>
+  </data>
+  <data name="UnsentKindProjectDescriptionOf" xml:space="preserve">
+    <value>Description of the project {0}</value>
+  </data>
+  <data name="UnsentKindGoalDescriptionOf" xml:space="preserve">
+    <value>Description of the goal {0}</value>
+  </data>
+  <data name="UnsentKindProjectTemplateDescriptionOf" xml:space="preserve">
+    <value>Description of the project template {0}</value>
+  </data>
+  <data name="UnsentKindTemplateTaskDescriptionOf" xml:space="preserve">
+    <value>Description of {0} in a template</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTitleOf" xml:space="preserve">
+    <value>Title of the private note {0}</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTextOf" xml:space="preserve">
+    <value>Text of the private note {0}</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="UnsentCountZero" xml:space="preserve">
+    <value>{0} changes not sent</value>
+  </data>
+  <data name="UnsentCountOne" xml:space="preserve">
+    <value>{0} change not sent</value>
+  </data>
+  <data name="UnsentCountTwo" xml:space="preserve">
+    <value>{0} changes not sent</value>
+  </data>
+  <data name="UnsentCountFew" xml:space="preserve">
+    <value>{0} changes not sent</value>
+  </data>
+  <data name="UnsentCountMany" xml:space="preserve">
+    <value>{0} changes not sent</value>
+  </data>
+  <data name="UnsentCountOther" xml:space="preserve">
+    <value>{0} changes not sent</value>
+  </data>
+  <data name="SignOutUnsentIntroZero" xml:space="preserve">
+    <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
+  <data name="SignOutUnsentIntroOne" xml:space="preserve">
+    <value>{0} change was not sent yet. Signing out loses it.</value>
+  </data>
+  <data name="SignOutUnsentIntroTwo" xml:space="preserve">
+    <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
+  <data name="SignOutUnsentIntroFew" xml:space="preserve">
+    <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
+  <data name="SignOutUnsentIntroMany" xml:space="preserve">
+    <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
+  <data name="SignOutUnsentIntroOther" xml:space="preserve">
+    <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
 </root>

@@ -16,7 +16,7 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         MovedTogether moved = await MoveTogetherAsync(new DueDateMoveGroup([move], move.Ticket) { Downstream = move.Downstream }, cancellationToken);
         DateChangeResult change = moved.Changes[0];
         return change.Due.IsMoved || change.Start.IsMoved
-            ? change with { UndoToken = move.Ticket?.Token, UndoExpiresAt = move.Ticket?.ExpiresAt, Shifted = moved.Shifts.Shifted, Kept = moved.Shifts.Kept }
+            ? change.WithShifts(moved.Shifts.ToReadout(move.Ticket))
             : change;
     }
 
@@ -64,13 +64,7 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         if (move.Start is { } start && task.SetStartDate(start.Date).ToRefusal() is { } refusal)
             throw new RefusedException(refusal);
 
-        DateChangeResult result = new()
-        {
-            Due = new DateMove(dueBefore, task.DueDate),
-            Start = new DateMove(startBefore, task.StartDate),
-            DidStopRepeat = due.DidStopRepeat,
-            IsMilestone = task.IsMilestone,
-        };
+        DateChangeResult result = DateChangeResult.From(task, new DateChangeReadout(dueBefore, startBefore, due.DidStopRepeat));
         if (!result.Due.IsMoved && !result.Start.IsMoved)
             return (result, null);
 

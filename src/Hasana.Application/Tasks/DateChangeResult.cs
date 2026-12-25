@@ -5,6 +5,9 @@ namespace Hasana.Application.Tasks;
 /// <summary>A task's dates before and after a Date change, the dependents it shifted and kept, and the token that undoes it all.</summary>
 public sealed record DateChangeResult
 {
+    /// <summary>The result of a change that moved nothing.</summary>
+    public static readonly DateChangeResult NONE = new();
+
     /// <summary>What undoes the change until <see cref="UndoExpiresAt" />; null when nothing changed or the change offers no Undo.</summary>
     public Guid? UndoToken { get; init; }
 
@@ -29,4 +32,23 @@ public sealed record DateChangeResult
 
     /// <summary>The dependent tasks left in conflict, with why.</summary>
     public IReadOnlyList<KeptTask> Kept { get; init; } = [];
+
+    /// <summary>What a change of <paramref name="task" />'s own dates did to it, before any shift.</summary>
+    public static DateChangeResult From(TaskItem task, DateChangeReadout readout) => new()
+    {
+        Due = new DateMove(readout.DueBefore, task.DueDate),
+        Start = new DateMove(readout.StartBefore, task.StartDate),
+        DidStopRepeat = readout.DidStopRepeat,
+        IsMilestone = task.IsMilestone,
+    };
+
+    /// <summary>The result of a change that moved dependents alone.</summary>
+    public static DateChangeResult OfShifts(DateShiftReadout shifts) => NONE.WithShifts(shifts);
+
+    /// <summary>This change with the dependents it shifted and kept, and what undoes it all.</summary>
+    public DateChangeResult WithShifts(DateShiftReadout shifts) =>
+        this with { UndoToken = shifts.UndoToken, UndoExpiresAt = shifts.UndoExpiresAt, Shifted = shifts.Shifted, Kept = shifts.Kept };
 }
+
+/// <summary>A task's dates before a change, and whether it stopped the task's Repeat.</summary>
+public readonly record struct DateChangeReadout(DateOnly? DueBefore, DateOnly? StartBefore, bool DidStopRepeat);

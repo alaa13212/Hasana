@@ -12,6 +12,7 @@ using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.DeviceCopies;
 using Hasana.Application.Drafts;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
@@ -34,6 +35,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.SavedSearches;
@@ -206,7 +208,17 @@ internal static class DefaultServerAnswers
         new TeamSummary(CHARACTERS, "الشخصيات", ART, ADMIN_RIGHTS),
         new TeamSummary(ENGINEERING, "Engineering", null, ADMIN_RIGHTS),
         new TeamSummary(RIGGING, "Rigging", CHARACTERS, ADMIN_RIGHTS),
-    ]);
+    ], TeamSource.Hasana);
+
+    /// <summary>A Report without figures.</summary>
+    public static readonly WorkReport EMPTY_REPORT = new(new ReportDates(default, default), new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures())
+    {
+        LeftOut = 0,
+        Points = [],
+        Breakdown = null,
+        Awaited = null,
+        Given = null,
+    };
 
     private static readonly IReadOnlyList<TeamMember> CHARACTERS_MEMBERS =
     [
@@ -323,7 +335,7 @@ internal static class DefaultServerAnswers
     }
 
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
-        new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList());
+        new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList(), TEAM_LIST.Source);
 
     /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
     public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
@@ -562,8 +574,8 @@ internal static class DefaultServerAnswers
     {
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
         server.Answer<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), new RulesInUse([], 0, 0));
-        server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, []));
-        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, [], RuleChoices.NONE));
+        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
         server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));
@@ -588,6 +600,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), new MyCalendar([], []));
         server.Answer<ITaskCalendarService, IReadOnlyList<CalendarTaskView>>(service => service.GetOfTeamAsync(default, default!, default), []);
         server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
+        server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
@@ -691,7 +704,7 @@ internal static class DefaultServerAnswers
         server.Refuse<IAttachmentTextService>(service => service.GetTextAsync(0, default), Refusal.UnknownAttachment);
         server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 
-        server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], []));
+        server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], [], [], [], []));
         server.Answer<IReviewService>(service => service.RequestApprovalAsync(default!, default));
         server.Answer<IReviewService>(service => service.ChangeRequestAsync(default!, default));
         server.Answer<IReviewService>(service => service.CancelRequestAsync(0, default));

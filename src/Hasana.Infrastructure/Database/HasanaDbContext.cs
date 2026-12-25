@@ -109,6 +109,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<WrongPasswordCount> WrongPasswordCounts => Set<WrongPasswordCount>();
 
+    public DbSet<TakenSave> TakenSaves => Set<TakenSave>();
+
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();

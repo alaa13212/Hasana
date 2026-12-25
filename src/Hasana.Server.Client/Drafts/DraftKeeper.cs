@@ -310,7 +310,7 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
             _standing = print;
             NotKept = null;
         }
-        catch (RefusedException refused)
+        catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
         {
             NotKept = refused.Reason;
             if (refused.Reason == Refusal.DraftGone)

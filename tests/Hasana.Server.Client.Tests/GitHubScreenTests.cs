@@ -59,7 +59,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], Kinds: [GITHUB_KIND]));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], [GITHUB_KIND]));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         Assert.Empty(ask.FindAll("#review-pull-request-0"));
@@ -79,7 +79,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], []));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         Assert.Empty(ask.FindAll("#review-kind-0"));
@@ -108,7 +108,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], []));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [], []));
 
         IRenderedComponent<TaskReview> readable = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull())));
         IRenderedComponent<TaskReview> lost = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull() with { IsUnreadable = true })));
@@ -167,7 +167,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], []));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], []));
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull() with { IsDeciding = false })));
 
         review.Find("#change-review-form").Submit();

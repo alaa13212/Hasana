@@ -142,7 +142,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     public void A_period_in_an_earlier_year_says_its_year(string code, string dates)
     {
         UseLanguage(code);
-        Answer(new WorkReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), new CycleFigures(), new CycleFigures(), NOW, BEFORE) { Points = [new ReportPoint(DATES, new CycleFigures(), NOW)] });
+        Answer(DefaultServerAnswers.EMPTY_REPORT with { Dates = new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), Reviews = NOW, ReviewsBefore = BEFORE, Points = [new ReportPoint(DATES, new CycleFigures(), NOW)] });
 
         IRenderedComponent<MyReportPage> page = RenderPage("?period=own&from=2024-06-01&to=2024-06-30");
 
@@ -248,7 +248,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         CycleFigures took = new() { Completed = 5, Typical = TimeSpan.FromDays(3), Longest = TimeSpan.FromDays(4), ReviewShare = 0.25 };
-        Answer(new WorkReport(DATES, took, new CycleFigures(), NOW, BEFORE) { LeftOut = 2, Points = [new ReportPoint(DATES, took, NOW)] });
+        Answer(DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Tasks = took, Reviews = NOW, ReviewsBefore = BEFORE, LeftOut = 2, Points = [new ReportPoint(DATES, took, NOW)] });
 
         IRenderedComponent<MyReportPage> page = RenderPage();
 
@@ -280,7 +280,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     /// <summary>The change lines of the figures with <paramref name="ids" />.</summary>
     private static IEnumerable<string> ChangesOf(IRenderedComponent<MyReportPage> page, params string[] ids) => ids.Select(id => Plain(page.Find($"#{id} .report-change").TextContent));
 
-    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), now, before) { Points = [new ReportPoint(DATES, new CycleFigures(), now)] });
+    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Reviews = now, ReviewsBefore = before, Points = [new ReportPoint(DATES, new CycleFigures(), now)] });
 
     private void Answer(WorkReport report) =>
         Server.Answer<IReportService, ReportQuery, WorkReport>(service => service.GetMineAsync(default!, default), query =>

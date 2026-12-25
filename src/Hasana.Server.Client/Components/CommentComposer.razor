@@ -10,9 +10,11 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Offline
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
 @inject IDraftService Drafts
+@inject IConnection Connection
 @inject TimeProvider Clock
 @inject IBrowserDocument Document
 @inject IChangeFeed LiveFeed
@@ -87,6 +89,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Connection.Changed -= RestoreOnReturn;
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
     }
@@ -108,8 +111,7 @@
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
-        await _keeper.RestoreAsync();
-        await ReadScansAsync();
+        await RestoreAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -126,6 +128,33 @@
     }
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
+
+    /// <summary>Puts the person's draft in the box, once there is a connection to read it with.</summary>
+    private async Task RestoreAsync()
+    {
+        await _keeper.RestoreAsync();
+        if (_keeper.IsUnread && Connection.IsOffline)
+        {
+            _keeper.Stop();
+            Connection.Changed += RestoreOnReturn;
+            return;
+        }
+
+        await ReadScansAsync();
+    }
+
+    private void RestoreOnReturn(object? sender, EventArgs args)
+    {
+        if (Connection.IsOffline)
+            return;
+
+        Connection.Changed -= RestoreOnReturn;
+        _ = InvokeAsync(async () =>
+        {
+            await RestoreAsync();
+            StateHasChanged();
+        });
+    }
 
     private Task AddAsync(NewCommentForm form)
     {

@@ -25,7 +25,7 @@
     <ChildContent>
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
         <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="Form.Visibility"/>
-        <ProjectTemplateDescription TemplateId="Template.Id" Saved="Description" OnDescribed="KeepAsync"/>
+        <ProjectTemplateDescription TemplateId="Template.Id" Name="@Template.Name" Saved="Description" OnDescribed="KeepAsync"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
                        NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="Form.Sections"/>
@@ -79,7 +79,7 @@
     /// <summary>The latest known description.</summary>
     private SavedDescription Description => _described is { } later && later.Version > Template.DescriptionVersion
         ? later
-        : new SavedDescription(Template.Description, Template.DescriptionHtml, Template.DescriptionVersion);
+        : SavedDescription.From(Template);
 
     /// <summary>Everyone active, then the template's deactivated members.</summary>
     private IReadOnlyList<PersonSummary> People =>
@@ -95,10 +95,8 @@
         [],
         Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,
-        Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList())
-    {
-        Forms = Template.Forms,
-    }, IsInProject: true);
+        Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList(),
+        Template.Forms), IsInProject: true);
 
     protected override Refusal SavedMeanwhile => Refusal.ProjectTemplateSavedMeanwhile;
 

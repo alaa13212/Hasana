@@ -41,7 +41,8 @@ public sealed class SearchPageTests : LocalisedContextBase
             new GoalSummary(51, "Rig twice as fast", 3, "Art", null, new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Quarter, 1), false, ItemVisibility.Private) { Status = GoalStatus.AtRisk },
             new GoalSummary(52, "Own a rig", null, null, null, new GoalYear(new DateOnly(2026, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1), false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true },
         ], 6),
-        new SearchGroup<FormResult>([new FormResult(61, "Rig request", "Art", FORM_KEY)], 1));
+        new SearchGroup<FormResult>([new FormResult(61, "Rig request", "Art", FORM_KEY)], 1),
+        null);
 
     public SearchPageTests()
     {

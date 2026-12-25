@@ -161,7 +161,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     /// <summary><paramref name="time" /> as <see cref="TimeOf" /> reads it.</summary>
     private static string TextOf(DateTimeOffset time) => time.ToString("O", CultureInfo.InvariantCulture);
 
-    /// <summary>Re-checks the session, in services of its own, and notes the outcome in its properties; false when the session has ended, and push in its browser with it.</summary>
+    /// <summary>Re-checks the session, in services of its own, and notes the outcome in its properties; false when the session has ended, and push in its browser with it. The browser of a deactivated person is told so and keeps its cookie, which each later call is refused with too.</summary>
     private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
     {
         long? personId = long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
@@ -177,7 +177,11 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         {
             await scope.ServiceProvider.GetRequiredService<IPushHere>().SilenceAsync(CancellationToken.None);
             context.RejectPrincipal();
-            await context.HttpContext.SignOutAsync();
+            if (recheck.IsDeactivated)
+                context.Response.Headers[SessionRecheck.DEACTIVATED_HEADER] = "1";
+            else
+                await context.HttpContext.SignOutAsync();
+
             return false;
         }
 

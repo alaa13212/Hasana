@@ -28,14 +28,12 @@ internal sealed class ProjectDependencyLines(HasanaDbContext db, IDependencyConf
         long[] barIds = [.. datedIds, .. outsideIds];
         IQueryable<Dependency> drawn = db.Dependencies.Where(link =>
             (datedIds.Contains(link.BlockedTaskId) && knownIds.Contains(link.BlockingTaskId)) || (outsideIds.Contains(link.BlockedTaskId) && barIds.Contains(link.BlockingTaskId)));
-        return new ProjectDependencies
-        {
-            Lines = await conflicts.ReadLinesAsync(drawn, cancellationToken),
-            OutsideTasks = outside.OrderBy(row => row.StartDate ?? row.DueDate).ThenBy(row => row.Id).ToList(),
-            OutsideProjectNames = outsidePages.Where(page => page.PageProjectName is not null).ToDictionary(page => page.Id, page => page.PageProjectName!),
-            TaskIdsWaitingOnPrivate = links.Where(link => link.IsOpen && !readable.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId).Distinct().ToList(),
-            ChangeableTaskIds = await access.FindChangeableAsync(db.Tasks.Where(task => barIds.Contains(task.Id)), cancellationToken),
-        };
+        return ProjectDependencies.From(new ProjectDependenciesReadout(
+            await conflicts.ReadLinesAsync(drawn, cancellationToken),
+            outside,
+            outsidePages.Where(page => page.PageProjectName is not null).ToDictionary(page => page.Id, page => page.PageProjectName!),
+            links.Where(link => link.IsOpen && !readable.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId).Distinct().ToList(),
+            await access.FindChangeableAsync(db.Tasks.Where(task => barIds.Contains(task.Id)), cancellationToken)));
     }
 
     /// <summary>The dated ones of the tasks with <paramref name="blockingIds" /> in no list of the project, themselves or through a task above, open ones alone when the project shows no others.</summary>

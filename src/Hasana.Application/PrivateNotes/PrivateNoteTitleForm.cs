@@ -13,6 +13,6 @@ public sealed class PrivateNoteTitleForm
     [MaxTextLength(Refusal.PrivateNoteTitleTooLong, PrivateNote.MAX_TITLE_LENGTH)]
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>Which of its editor's saves this is; an earlier one changes nothing once a later one stands.</summary>
+    /// <summary>Which of its editor's saves this is; one taken before, or older than one taken, changes nothing.</summary>
     public SaveTurn Turn { get; set; } = new();
 }

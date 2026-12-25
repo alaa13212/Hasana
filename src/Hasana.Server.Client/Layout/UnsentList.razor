@@ -1,0 +1,68 @@
+@implements IDisposable
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
+@inject IUnsentTexts Unsent
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div data-works-offline>
+    <Modal Id="@ID" Title="@Localizer["UnsentTitle"]">
+        <p>@Localizer["UnsentIntro"]</p>
+        <ul id="unsent-items" class="unsent-items">
+            @foreach (UnsentText item in Unsent.Items)
+            {
+                <li @key="item.Place" class="unsent-item">
+                    <div class="unsent-words">
+                        <strong>@NameOf(item)</strong>
+                        <span class="@(item.Reason is null ? "text-muted" : "text-error")">@(item.Reason is { } reason ? Localizer.Name(reason) : Localizer["UnsentWaiting"])</span>
+                        <UserText Text="@item.Text" IsBlock="true" Class="unsent-text"/>
+                    </div>
+                    <div class="unsent-actions">
+                        @if (item.IsContested)
+                        {
+                            <ActionButton Id="@IdOf(item, "compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" AriaLabel="@Localizer["CompareTextsOf", TitleOf(item).Isolated()]" OnClick="() => CompareAsync(item)" data-needs-connection/>
+                        }
+                        <CopyButton Id="@IdOf(item, "copy")" Class="btn-ghost btn-sm" Text="@Localizer["Copy"]" AriaLabel="@Localizer["CopyTextOf", TitleOf(item).Isolated()]" Content="@item.Text"/>
+                        <ActionButton Id="@IdOf(item, "discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" AriaLabel="@Localizer["DiscardTextOf", TitleOf(item).Isolated()]" OnClick="() => DiscardAsync(item)"/>
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (Unsent.Items.Count == 0)
+        {
+            <EmptyLine Text="@Localizer["UnsentNone"]"/>
+        }
+    </Modal>
+    <UnsentComparison @ref="_comparison" Id="unsent-comparison"/>
+</div>
+
+@code {
+    /// <summary>The element id that the mark in the top bar opens the list by.</summary>
+    public const string ID = "unsent-list";
+
+    private UnsentComparison _comparison = null!;
+
+    protected override void OnInitialized() => Unsent.Changed += Refresh;
+
+    public void Dispose() => Unsent.Changed -= Refresh;
+
+    private static string IdOf(UnsentText item, string action) => $"unsent-{item.Place.Kind}-{item.Place.ItemId}-{action}";
+
+    private RenderFragment NameOf(UnsentText item) => string.IsNullOrWhiteSpace(item.Name) ? @<text>@Localizer.Name(item.Place.Kind)</text> : Localizer.WithUserText($"{nameof(UnsentKind)}{item.Place.Kind}Of", item.Name);
+
+    /// <summary>What <see cref="NameOf" /> shows, for a screen reader.</summary>
+    private string TitleOf(UnsentText item) =>
+        string.IsNullOrWhiteSpace(item.Name) ? Localizer.Name(item.Place.Kind) : Localizer[$"{nameof(UnsentKind)}{item.Place.Kind}Of", item.Name.Isolated()];
+
+    private async Task CompareAsync(UnsentText item)
+    {
+        await Elements.CloseDialogAsync(ID);
+        await _comparison.OpenAsync(item.Place, item.Text);
+    }
+
+    private Task DiscardAsync(UnsentText item) => Unsent.DiscardAsync(item.Place);
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

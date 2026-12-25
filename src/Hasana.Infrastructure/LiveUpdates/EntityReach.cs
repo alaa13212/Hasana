@@ -172,6 +172,7 @@ internal static class EntityReach
         typeof(SlackConnection),
         typeof(SlackLink),
         typeof(TaskTemplate),
+        typeof(TakenSave),
         typeof(TaskTemplateTask),
         typeof(GoneTeam),
         typeof(TeamDeparture),

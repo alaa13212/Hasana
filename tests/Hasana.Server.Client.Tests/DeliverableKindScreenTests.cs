@@ -238,7 +238,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     private IRenderedComponent<RequestApproval> Ask(params DeliverableKindView[] kinds)
     {
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], null, kinds));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [], kinds));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
         ask.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IReviewService>(service => service.GetRequestOptionsAsync(0, default))));
         return WaitUntilEditable(ask);
