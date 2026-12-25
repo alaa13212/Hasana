@@ -410,6 +410,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskRemoval, TaskRemoval>();
         services.AddScoped<IDeletedKindHandler, ProjectDeletions>();
         services.AddScoped<IDeletedKindHandler, TaskDeletions>();
+        services.AddScoped<IDeletedKindHandler, GoalDeletions>();
         services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
         services.AddScoped<IDeletedKindHandler, CommentDeletions>();
         services.AddScoped<IDeletedKindHandler, StatusUpdateCommentDeletions>();

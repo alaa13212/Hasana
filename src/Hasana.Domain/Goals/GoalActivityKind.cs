@@ -44,4 +44,10 @@ public enum GoalActivityKind
 
     /// <summary>The goal was opened again.</summary>
     Reopened,
+
+    /// <summary>The goal was deleted.</summary>
+    Deleted,
+
+    /// <summary>The deleted goal was brought back.</summary>
+    Restored,
 }

@@ -94,7 +94,7 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         IReadOnlyList<GoalActivityView> latest = await activityReader.ReadAsync(goalId, LATEST_ACTIVITY + 1, cancellationToken);
         GoalCalendar calendar = await ReadCalendarAsync(cancellationToken);
         GoalStatus? status = await db.Goals.Where(item => item.Id == goalId).Select(GoalSummary.ReadOn(calendar.Today)).Select(summary => summary.Status).SingleOrDefaultAsync(cancellationToken);
-        return GoalDetail.From(goal, new GoalReadout(canEdit, description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
+        return GoalDetail.From(goal, new GoalReadout(canEdit, await access.CanDeleteAsync(goal.TeamId, cancellationToken), description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
             calendar, status));
     }
 
@@ -223,6 +223,18 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         await access.ChangeAsync(form.GoalId, async goal =>
             db.GoalMembers.RemoveRange(await db.GoalMembers.Where(member => member.GoalId == goal.Id && member.PersonId == form.PersonId).ToListAsync(cancellationToken)), cancellationToken);
     }
+
+    public Task DeleteAsync(long goalId, CancellationToken cancellationToken) =>
+        access.ChangeAsReaderAsync(goalId, async goal =>
+        {
+            if (!await access.CanDeleteAsync(goal.TeamId, cancellationToken))
+                throw new RefusedException(Refusal.GoalDeleteNotAllowed);
+
+            await accessRequests.SettleItemAsync(AccessItem.OfGoal(goal.Id), cancellationToken);
+            goal.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            activity.Record(new GoalActivity { GoalId = goal.Id, Kind = GoalActivityKind.Deleted });
+            await notices.ProduceGoalDeletedAsync(goal, cancellationToken);
+        }, cancellationToken);
 
     private static DescribedItem Described(long goalId) => new(DescribedKind.Goal, goalId);
 

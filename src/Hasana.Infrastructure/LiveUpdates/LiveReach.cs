@@ -529,7 +529,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             return [];
 
         long[] changedIds = goalIds.ToArray();
-        List<long> underIds = await db.GoalConnections.AsNoTracking().Where(connection => changedIds.Contains(connection.GoalId) && connection.SubgoalId != null)
+        List<long> underIds = await db.GoalConnections.AsNoTracking().IgnoreQueryFilters().Where(connection => changedIds.Contains(connection.GoalId) && connection.SubgoalId != null)
             .Select(connection => connection.SubgoalId!.Value).ToListAsync(cancellationToken);
         return [.. await GoalsUpFromAsync(db, changedIds, cancellationToken), .. underIds.Select(id => new LiveItem(LiveItemKind.Goal, id))];
     }

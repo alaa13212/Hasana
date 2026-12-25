@@ -6,6 +6,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -92,6 +93,9 @@ public sealed class InboxItem
 
     /// <summary>The result the goal was closed with; null for any other kind.</summary>
     public GoalStatus? GoalResult { get; set; }
+
+    /// <summary>The name of the goal that was deleted; null for any other kind.</summary>
+    [StringLength(DisplayName.MAX_LENGTH)] public string? GoalName { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
@@ -341,6 +345,7 @@ public sealed class InboxItem
         PortfolioId = notice.PortfolioId;
         GoalId = notice.GoalId;
         GoalResult = notice.GoalResult;
+        GoalName = notice.GoalName;
         AccessRequestId = notice.AccessRequestId;
         WizardRoundId = notice.WizardRoundId;
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();

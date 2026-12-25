@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Deletion;
 
-/// <summary>How long a deleted task, project, attachment or comment is kept before it is purged.</summary>
+/// <summary>How long a deleted task, project, goal, attachment or comment is kept before it is purged.</summary>
 public static class DeletionRetention
 {
     public const int DAYS = 30;

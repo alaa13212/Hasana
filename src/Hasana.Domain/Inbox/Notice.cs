@@ -73,6 +73,9 @@ public sealed record Notice
     /// <summary>The result the goal was closed with; null for any other kind.</summary>
     public GoalStatus? GoalResult { get; init; }
 
+    /// <summary>The name of the goal that was deleted; null for any other kind.</summary>
+    public string? GoalName { get; init; }
+
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }
 

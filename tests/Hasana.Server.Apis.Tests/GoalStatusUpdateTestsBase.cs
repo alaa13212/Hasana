@@ -11,7 +11,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     A goal of Art, under Studio, measured from 0 to 200 hours and owned by Mona, and an Organisation goal without a measure owned by Omar: Lina leads Art, Mona is a member of
 ///     it, Omar is a member of Air and Huda belongs to Air too.
 /// </summary>
-public abstract class GoalStatusUpdateTestsBase(PostgresContainer postgres) : IAsyncLifetime
+public abstract class GoalStatusUpdateTestsBase(PostgresContainer postgres, bool isIsolated = false) : IAsyncLifetime
 {
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -25,6 +25,12 @@ public abstract class GoalStatusUpdateTestsBase(PostgresContainer postgres) : IA
 
     private protected TestWorkspace.Member Huda { get; private set; } = null!;
 
+    /// <summary>The id of the team above Art.</summary>
+    protected long Studio { get; private set; }
+
+    /// <summary>The id of the team Lina leads.</summary>
+    protected long Art { get; private set; }
+
     /// <summary>The id of Art's goal.</summary>
     protected long Goal { get; private set; }
 
@@ -33,15 +39,16 @@ public abstract class GoalStatusUpdateTestsBase(PostgresContainer postgres) : IA
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await TestWorkspace.StartAsync(postgres);
-        long art = await Workspace.CreateTeamAsync("Art", await Workspace.CreateTeamAsync("Studio"));
+        Workspace = await (isIsolated ? TestWorkspace.StartIsolatedAsync(postgres) : TestWorkspace.StartAsync(postgres));
+        Studio = await Workspace.CreateTeamAsync("Studio");
+        Art = await Workspace.CreateTeamAsync("Art", Studio);
         long air = await Workspace.CreateTeamAsync("Air");
-        Lina = await Workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        Mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        Lina = await Workspace.AddPersonToAsync("Lina Haddad", (Art, TeamRole.Lead));
+        Mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (Art, TeamRole.Member));
         Omar = await Workspace.AddPersonToAsync("Omar Nasser", (air, TeamRole.Member));
         Huda = await Workspace.AddPersonToAsync("Huda Karim", (air, TeamRole.Member));
         GoalPeriod period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1);
-        Goal = await Goals(Lina).CreateGoalAsync(new NewGoalForm { Name = "Grow signups", TeamId = art, Period = period }, Ct);
+        Goal = await Goals(Lina).CreateGoalAsync(new NewGoalForm { Name = "Grow signups", TeamId = Art, Period = period }, Ct);
         OrganisationGoal = await Goals(Workspace.Admin).CreateGoalAsync(new NewGoalForm { Name = "Enter Egypt", Period = period }, Ct);
         await Goals(Lina).SetOwnerAsync(new GoalOwnerForm { GoalId = Goal, PersonId = Mona.Id }, Ct);
         await Goals(Workspace.Admin).SetOwnerAsync(new GoalOwnerForm { GoalId = OrganisationGoal, PersonId = Omar.Id }, Ct);

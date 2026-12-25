@@ -255,6 +255,9 @@ public enum NoticeKind
     /// <summary>Someone else reopened the recipient's goal.</summary>
     GoalReopened,
 
+    /// <summary>Someone else deleted the recipient's goal.</summary>
+    GoalDeleted,
+
     /// <summary>A goal's Status update mentioned the recipient.</summary>
     MentionedInGoalStatusUpdate,
 

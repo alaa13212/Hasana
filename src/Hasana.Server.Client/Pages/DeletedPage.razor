@@ -17,7 +17,7 @@
                         <span class="font-medium"><UserText Text="@NameOf(item)"/></span>
                         <span class="badge badge-ghost badge-sm">@Localizer.Name(item.Kind)</span>
                     </p>
-                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedIn", item.WithinName)</p>
+                    <p class="text-muted text-sm">@(item.WithinName is { } within ? Localizer.WithUserText("DeletedIn", within) : Localizer.WithUserText("OrganisationGoal"))</p>
                     <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", Formatter.BrowserDate(item.DeletedAt), item.DeletedBy.Name, Formatter.BrowserDate(item.PurgeAt))</p>
                     @if (item.DeletedWithin is { } container)
                     {

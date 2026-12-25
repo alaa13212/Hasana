@@ -1187,6 +1187,9 @@ public enum Refusal
     /// <summary>The caller does not work on the projects of the goal's team, or for an Organisation goal is neither a workspace admin nor a lead of a team with none above.</summary>
     GoalChangeNotAllowed,
 
+    /// <summary>A team's goal is deleted by its lead, a lead above or a workspace admin, an Organisation goal by a workspace admin or a lead of a team with none above.</summary>
+    GoalDeleteNotAllowed,
+
     /// <summary>The person to name Goal owner does not work on the projects of the goal's team, or for an Organisation goal is neither a workspace admin nor more than a guest of a team.</summary>
     GoalOwnerNotEligible,
 

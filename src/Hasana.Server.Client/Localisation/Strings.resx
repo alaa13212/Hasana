@@ -2955,6 +2955,9 @@
   <data name="DeletedKindProject" xml:space="preserve">
     <value>Project</value>
   </data>
+  <data name="DeletedKindGoal" xml:space="preserve">
+    <value>Goal</value>
+  </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>Attachment</value>
   </data>
@@ -7455,6 +7458,9 @@
   <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
     <value>Only people who work on the team’s projects can change its goal, and only workspace admins and the leads of teams with no team above them an Organisation goal.</value>
   </data>
+  <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
+    <value>Only the lead of the goal’s team or of a team above, or a workspace admin, can delete a team’s goal. An organisation goal is deleted only by workspace admins and the leads of teams with no team above.</value>
+  </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
     <value>This person cannot own the goal. The owner of a team’s goal works on the team’s projects, and the owner of an Organisation goal belongs to a team as more than a guest, or is a workspace admin.</value>
   </data>
@@ -7761,6 +7767,12 @@
   <data name="ReopenGoal" xml:space="preserve">
     <value>Reopen goal</value>
   </data>
+  <data name="DeleteGoal" xml:space="preserve">
+    <value>Delete goal</value>
+  </data>
+  <data name="DeleteGoalIntro" xml:space="preserve">
+    <value>The goal {0} is deleted with its status updates, progress, members and connections. Its sub-goals and connected work stay as they are. A workspace admin can restore it for {1} days. Nobody but its owner is told.</value>
+  </data>
   <data name="LatestStatusUpdate" xml:space="preserve">
     <value>Latest status update</value>
   </data>
@@ -7778,6 +7790,12 @@
   </data>
   <data name="GoalActivityReopened" xml:space="preserve">
     <value>reopened the goal</value>
+  </data>
+  <data name="GoalActivityDeleted" xml:space="preserve">
+    <value>deleted the goal</value>
+  </data>
+  <data name="GoalActivityRestored" xml:space="preserve">
+    <value>restored the goal</value>
   </data>
   <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
     <value>deleted the status update “{0}”</value>

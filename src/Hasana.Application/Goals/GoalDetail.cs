@@ -24,6 +24,9 @@ public sealed record GoalDetail(
     /// <summary>Which writing of the description it is.</summary>
     public int DescriptionVersion { get; init; }
 
+    /// <summary>Whether the caller may delete the goal.</summary>
+    public bool CanDelete { get; init; }
+
     /// <summary>Who may read the goal.</summary>
     public ItemVisibility Visibility { get; init; }
 
@@ -42,6 +45,7 @@ public sealed record GoalDetail(
             readout.CanEdit, readout.Description, readout.DescriptionHtml, readout.LatestActivity, readout.HasMoreActivity, readout.Calendar)
         {
             DescriptionVersion = goal.DescriptionVersion,
+            CanDelete = readout.CanDelete,
             Visibility = goal.Visibility,
             Status = readout.Status,
             IsClosed = goal.IsClosed,
@@ -49,9 +53,10 @@ public sealed record GoalDetail(
         };
 }
 
-/// <summary>What a goal's page adds to the goal: whether the caller may change it, its description as shown to them, its latest activity, what picking a period needs and its status.</summary>
+/// <summary>What a goal's page adds to the goal: whether the caller may change it and delete it, its description as shown to them, its latest activity, what picking a period needs and its status.</summary>
 public sealed record GoalReadout(
     bool CanEdit,
+    bool CanDelete,
     string Description,
     string DescriptionHtml,
     IReadOnlyList<GoalActivityView> LatestActivity,

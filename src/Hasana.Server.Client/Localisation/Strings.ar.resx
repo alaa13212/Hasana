@@ -2955,6 +2955,9 @@
   <data name="DeletedKindProject" xml:space="preserve">
     <value>مشروع</value>
   </data>
+  <data name="DeletedKindGoal" xml:space="preserve">
+    <value>هدف</value>
+  </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>مرفق</value>
   </data>
@@ -7455,6 +7458,9 @@
   <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
     <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
   </data>
+  <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
+    <value>لا يستطيع حذف هدف الفريق إلا قائد الفريق أو قائد فريق أعلى منه أو مدير مساحة العمل، ولا حذف هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
     <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مدير لمساحة العمل.</value>
   </data>
@@ -7761,6 +7767,12 @@
   <data name="ReopenGoal" xml:space="preserve">
     <value>إعادة فتح الهدف</value>
   </data>
+  <data name="DeleteGoal" xml:space="preserve">
+    <value>حذف الهدف</value>
+  </data>
+  <data name="DeleteGoalIntro" xml:space="preserve">
+    <value>يُحذف الهدف {0} مع تحديثات حالته وتقدمه وأعضائه وما رُبط به. وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد سوى مالكه.</value>
+  </data>
   <data name="LatestStatusUpdate" xml:space="preserve">
     <value>آخر تحديث حالة</value>
   </data>
@@ -7778,6 +7790,12 @@
   </data>
   <data name="GoalActivityReopened" xml:space="preserve">
     <value>أعاد فتح الهدف</value>
+  </data>
+  <data name="GoalActivityDeleted" xml:space="preserve">
+    <value>حذف الهدف</value>
+  </data>
+  <data name="GoalActivityRestored" xml:space="preserve">
+    <value>استعاد الهدف</value>
   </data>
   <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
     <value>حذف تحديث الحالة «{0}»</value>

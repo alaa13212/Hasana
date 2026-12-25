@@ -158,13 +158,14 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         throw new RefusedException(isCircleReadable ? Refusal.GoalCycle : Refusal.GoalNotConnectable);
     }
 
-    /// <summary>The ids of the goal with <paramref name="goalId" /> and of every goal it sits under at any depth without passing one of <paramref name="hiddenIds" />, each once.</summary>
+    /// <summary>The ids of the goal with <paramref name="goalId" /> and of every goal, not deleted, it sits under at any depth without passing one of <paramref name="hiddenIds" />, each once.</summary>
     private IQueryable<long> SelfAndAbove(long goalId, long[] hiddenIds) =>
         db.Database.SqlQuery<long>($"""
             WITH RECURSIVE above(id) AS (
                 SELECT {goalId}
                 UNION
                 SELECT connection.goal_id FROM goal_connections connection JOIN above ON connection.subgoal_id = above.id
+                JOIN goals goal ON goal.id = connection.goal_id AND goal.deleted_at IS NULL
                 WHERE connection.goal_id <> ALL({hiddenIds}))
             SELECT id AS "Value" FROM above
             """);

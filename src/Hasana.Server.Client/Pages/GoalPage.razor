@@ -6,6 +6,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Domain.Deletion
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Calendar
@@ -16,6 +17,7 @@
 @inject IGoalConnectionService ConnectionService
 @inject IAccessRequestService AccessRequests
 @inject IOrganisationCalendar OrganisationCalendar
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -58,6 +60,14 @@ else
                 @if (goal.CanEdit)
                 {
                     <GoalClosing Goal="goal" OnChanged="ReloadAsync"/>
+                }
+                @if (goal.CanDelete)
+                {
+                    <MoreActionsMenu Id="goal-actions" Name="@goal.Name" @bind-IsOpen="_isMenuOpen">
+                        <ConfirmButton Id="delete-goal" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteGoal"]" Title="@Localizer["DeleteGoal"]" OnConfirm="DeleteAsync">
+                            <Message>@Localizer.WithUserText("DeleteGoalIntro", goal.Name, DeletionRetention.DAYS)</Message>
+                        </ConfirmButton>
+                    </MoreActionsMenu>
                 }
             </Actions>
         </PageHeading>
@@ -206,6 +216,7 @@ else
     private GoalConnections? _connections;
     private GoalProgress? _progress;
     private GoalStatusUpdateList? _updates;
+    private bool _isMenuOpen;
 
     /// <summary>The id of the goal the page shows.</summary>
     [Parameter]
@@ -276,6 +287,16 @@ else
     }
 
     private Task SetPeriodAsync(GoalPeriodForm form) => GoalService.SetPeriodAsync(form, CancellationToken.None);
+
+    /// <summary>Deletes the goal and leaves its page for the list it was in.</summary>
+    private async Task DeleteAsync()
+    {
+        _isMenuOpen = false;
+        string list = _goal is { TeamId: { } teamId } ? GoalLink.TeamPathOf(teamId) : GoalLink.ROOT;
+        await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(list);
+    }
 
     private Task<IReadOnlyList<PersonSummary>> ReadCandidatesAsync(CancellationToken cancellationToken) => GoalService.GetOwnerCandidatesAsync(GoalId, cancellationToken);
 

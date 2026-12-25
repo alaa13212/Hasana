@@ -5285,12 +5285,12 @@
         color: var(--color-error);
     }
 
-    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child) {
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child, .sheet-menu-name + *) {
         position: relative;
         margin-block-start: 0.6rem;
     }
 
-    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child)::before {
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child, .sheet-menu-name + *)::before {
         content: "";
         position: absolute;
         inset-block-start: -0.35rem;

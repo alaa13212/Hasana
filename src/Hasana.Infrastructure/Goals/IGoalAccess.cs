@@ -17,6 +17,9 @@ internal interface IGoalAccess
     /// <summary>Whether the caller may change goals of the team with <paramref name="teamId" />, or Organisation goals when it is null; an agent may change none.</summary>
     Task<bool> CanChangeAsync(long? teamId, CancellationToken cancellationToken);
 
+    /// <summary>Whether the caller may delete goals of the team with <paramref name="teamId" />, or Organisation goals when it is null; an agent may delete none.</summary>
+    Task<bool> CanDeleteAsync(long? teamId, CancellationToken cancellationToken);
+
     /// <summary>Refuses, as <see cref="ChangeAsync" /> does, a caller who may not change the goal with <paramref name="goalId" />.</summary>
     Task RequireChangeAsync(long goalId, CancellationToken cancellationToken);
 
