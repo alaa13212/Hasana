@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -13,6 +14,9 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
         long personId = person.Id;
         await db.ChangeHoldingPersonAsync(personId, async () =>
         {
+            if (!await db.People.AnyAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken))
+                throw new RefusedException(Refusal.PersonDeactivated);
+
             await RecordSeenAsync(groups, cancellationToken);
             WorkspaceStanding standing = GroupMapping.StandingFor(await db.GroupMappings.AsNoTracking().ToListAsync(cancellationToken), groups);
             await SetAsync(personId, standing.Roles, cancellationToken);
@@ -24,7 +28,7 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
 
     public async Task RecordSeenAsync(IReadOnlyList<string> groups, CancellationToken cancellationToken)
     {
-        string[] names = groups.Distinct(StringComparer.Ordinal).Where(name => name.Length <= GroupMapping.MAX_GROUP_LENGTH).ToArray();
+        string[] names = groups.Distinct(StringComparer.Ordinal).Where(name => name.Length <= GroupMapping.MAX_GROUP_LENGTH).Order(StringComparer.Ordinal).ToArray();
         DateTimeOffset now = clock.GetUtcNow();
         await db.Database.ExecuteSqlAsync(
             $"""

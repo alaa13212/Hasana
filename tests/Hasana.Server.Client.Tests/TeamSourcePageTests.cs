@@ -40,6 +40,18 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
     }
 
+    [Theory]
+    [InlineData("en", "If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.")]
+    [InlineData("ar", "إن كان مزوّدك لا يرسل مجموعات الأشخاص إلا عند تسجيل دخولهم، فالتبديل يُسجّل خروج كل من دخل عبره ويُنهي ارتباطات وكلائه خلال 30 دقيقة.")]
+    public void Before_switching_to_the_providers_groups_the_page_says_who_is_signed_out(string code, string hint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal(hint, page.Find("#switch-team-source-hint").TextContent);
+    }
+
     [Fact]
     public void Switching_back_to_Hasana_says_the_memberships_stay()
     {

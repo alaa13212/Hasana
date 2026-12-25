@@ -795,6 +795,9 @@
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>Manage teams in Hasana</value>
   </data>
+  <data name="SwitchToProviderGroupsHint" xml:space="preserve">
+    <value>If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.</value>
+  </data>
   <data name="SwitchToHasanaHint" xml:space="preserve">
     <value>Switching back keeps the memberships as they are now, and workspace admins and leads can edit them again.</value>
   </data>

@@ -28,9 +28,7 @@ internal sealed class SessionRechecks(
 
     public async Task<SessionRecheck> RecheckAsync(SessionToRecheck session, CancellationToken cancellationToken)
     {
-        Person? person = await db.People.AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.Id == session.PersonId && candidate.DeactivatedAt == null, cancellationToken);
-        if (person is null)
+        if (await FindActiveAsync(session.PersonId, cancellationToken) is not { } person)
             return SessionRecheck.ENDED;
 
         SessionSignIn signIn = session.SignIn;
@@ -41,17 +39,23 @@ internal sealed class SessionRechecks(
         {
             try
             {
-                signIn = await TradeAsync(new Trade(person, signIn, refreshToken));
+                signIn = await TradeAsync(new Trade(person, signIn, refreshToken), cancellationToken);
             }
             catch (RefusedException refused)
             {
-                logger.LogWarning("Session re-check failed at the sign-in provider for PersonId={PersonId} Reason={Reason}", person.Id, refused.Reason);
+                logger.LogWarning("Session re-check through the sign-in provider failed for PersonId={PersonId} Reason={Reason}", person.Id, refused.Reason);
                 return SessionRecheck.ENDED;
             }
+
+            if (await FindActiveAsync(session.PersonId, cancellationToken) is null)
+                return SessionRecheck.ENDED;
         }
 
         return await CheckGroupsAsync(signIn, cancellationToken);
     }
+
+    private Task<Person?> FindActiveAsync(long personId, CancellationToken cancellationToken) =>
+        db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken);
 
     /// <summary>
     ///     Ends a session from the provider whose groups are no longer current while they are the Team source; any other goes on, and
@@ -66,30 +70,35 @@ internal sealed class SessionRechecks(
     }
 
     /// <summary>
-    ///     Trades the session's refresh token at the provider one request at a time, follows the groups in the answer and answers the
-    ///     sign-in to hold from now on; a request holding a token traded less than <see cref="ProviderTokenTrade.REUSE_WINDOW" /> ago
-    ///     gets what that trade gave and does neither. Inside an open transaction it joins that transaction.
+    ///     Trades the session's refresh token one request at a time, follows the groups in the answer and answers the sign-in to hold;
+    ///     a token traded less than <see cref="ProviderTokenTrade.REUSE_WINDOW" /> ago gives what that trade gave. It joins an open
+    ///     transaction, and <paramref name="cancellationToken" /> stops it only until the token is sent to the provider.
     /// </summary>
-    private async Task<SessionSignIn> TradeAsync(Trade trade)
+    private async Task<SessionSignIn> TradeAsync(Trade trade, CancellationToken cancellationToken)
     {
         SessionSignIn held = trade.SignIn;
-        await db.ChangeHoldingProviderTokenAsync(trade.TokenHash, async () => held = await TradeHoldingAsync(trade));
+        await db.ChangeTogetherAsync(async () =>
+        {
+            CancellationToken untilAsked = _answers.ContainsKey(trade.TokenHash) ? CancellationToken.None : cancellationToken;
+            await db.HoldProviderTokenAsync(trade.TokenHash, untilAsked);
+            held = await TradeHoldingAsync(trade, untilAsked);
+        });
         return held;
     }
 
-    private async Task<SessionSignIn> TradeHoldingAsync(Trade trade)
+    private async Task<SessionSignIn> TradeHoldingAsync(Trade trade, CancellationToken untilAsked)
     {
         string hash = trade.TokenHash;
         DateTimeOffset now = clock.GetUtcNow();
         DateTimeOffset reusableSince = now - ProviderTokenTrade.REUSE_WINDOW;
         ProviderTokenTrade? made = await db.ProviderTokenTrades.AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.TradedTokenHash == hash && candidate.TradedAt > reusableSince);
+            .SingleOrDefaultAsync(candidate => candidate.TradedTokenHash == hash && candidate.TradedAt > reusableSince, untilAsked);
         if (made is not null)
             return trade.SignIn with { ProviderRefreshToken = secrets.Decrypt(made.EncryptedGivenToken), GroupsReadAt = made.GroupsReadAt ?? trade.SignIn.GroupsReadAt };
 
-        TradeAnswer answer = await AskProviderAsync(trade);
+        TradeAnswer answer = await AskProviderAsync(trade, untilAsked);
         string given = answer.Refresh.RefreshToken;
-        DateTimeOffset? groupsReadAt = await TryFollowGroupsAsync(trade.Person, answer) ? now : null;
+        DateTimeOffset? groupsReadAt = (await TryFollowGroupsAsync(trade.Person, answer))?.GroupsReadAt(now);
         if (given != trade.RefreshToken)
         {
             await db.ProviderTokenTrades.Where(old => old.TradedAt <= reusableSince || old.TradedTokenHash == hash).ExecuteDeleteAsync();
@@ -101,28 +110,28 @@ internal sealed class SessionRechecks(
     }
 
     /// <summary>What the provider gives for the token of <paramref name="trade" />, asked once however often the trade is made again.</summary>
-    private async Task<TradeAnswer> AskProviderAsync(Trade trade)
+    private async Task<TradeAnswer> AskProviderAsync(Trade trade, CancellationToken untilAsked)
     {
         if (_answers.TryGetValue(trade.TokenHash, out TradeAnswer? known))
             return known;
 
-        OpenedProvider provider = await connections.OpenAsync(CancellationToken.None);
+        OpenedProvider provider = await connections.OpenAsync(untilAsked);
         TradeAnswer answer = new(provider, await client.RefreshAsync(provider, trade.RefreshToken, CancellationToken.None));
         _answers[trade.TokenHash] = answer;
         return answer;
     }
 
     /// <summary>
-    ///     While the provider's groups are the Team source, sets the roles of <paramref name="person" /> from the groups in
-    ///     <paramref name="answer" />; false when it names none. Refuses with <see cref="Refusal.ProviderSignInFailed" /> when its
-    ///     ID token fails a check or is another person's.
+    ///     While the provider's groups are the Team source, sets the roles of <paramref name="person" /> from <paramref name="answer" />
+    ///     and answers whom it names; null when it names no groups. Refuses an ID token that fails a check or is another person's with
+    ///     <see cref="Refusal.ProviderSignInFailed" />, and an inactive person with <see cref="Refusal.PersonDeactivated" />.
     /// </summary>
-    private async Task<bool> TryFollowGroupsAsync(Person person, TradeAnswer answer)
+    private async Task<ProviderIdentity?> TryFollowGroupsAsync(Person person, TradeAnswer answer)
     {
         await db.HoldTeamSourceAsync(CancellationToken.None);
         if (await db.ReadTeamSourceAsync(CancellationToken.None) != TeamSource.ProviderGroups
             || await client.IdentifyAsync(answer.Provider, answer.Refresh) is not { } identity)
-            return false;
+            return null;
 
         if (identity.Subject != person.ProviderSubject)
         {
@@ -131,10 +140,10 @@ internal sealed class SessionRechecks(
         }
 
         if (identity.Groups is not { } groups)
-            return false;
+            return null;
 
         await groupMemberships.FollowAsync(person, groups, CancellationToken.None);
-        return true;
+        return identity;
     }
 
     /// <summary>A trade of <paramref name="RefreshToken" /> for the session of <paramref name="Person" /> that came from <paramref name="SignIn" />.</summary>

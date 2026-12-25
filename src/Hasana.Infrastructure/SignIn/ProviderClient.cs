@@ -36,6 +36,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     private const string CODE_VERIFIER_PARAMETER = "code_verifier";
     private const string BASIC_SCHEME = "Basic";
 
+    /// <summary>How long the provider may take to answer one request before it counts as unreachable.</summary>
+    public static readonly TimeSpan ANSWER_TIMEOUT = TimeSpan.FromSeconds(10);
+
     private HttpClient Http => httpClients.CreateClient(HTTP_CLIENT_NAME);
 
     /// <summary>Whether <paramref name="configuration" /> offers the refresh token grant.</summary>
@@ -70,7 +73,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         try
         {
             configuration = await OpenIdConnectConfigurationRetriever.GetAsync(
-                expected + DISCOVERY_PATH, new HttpDocumentRetriever(Http) { RequireHttps = true }, cancellationToken);
+                expected + DISCOVERY_PATH, new HttpDocumentRetriever(Http) { RequireHttps = true }, cancellationToken).WaitAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -136,7 +139,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         refresh.IdToken is { } idToken ? IdentityOf(await CheckAsync(provider, idToken), refresh.RefreshToken) : null;
 
     /// <summary>
-    ///     <paramref name="idToken" /> with its issuer, audience, signature, time and subject checked for <paramref name="provider" />;
+    ///     <paramref name="idToken" /> with its issuer, audience, signature, time, subject and time of issue checked for <paramref name="provider" />;
     ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when one fails.
     /// </summary>
     private async Task<JsonWebToken> CheckAsync(OpenedProvider provider, string idToken)
@@ -154,10 +157,10 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        if (!string.IsNullOrEmpty(token.Subject))
+        if (!string.IsNullOrEmpty(token.Subject) && token.IssuedAt != DateTime.MinValue)
             return token;
 
-        logger.LogWarning("Sign-in provider ID token has no subject for Issuer={Issuer}", provider.Configuration.Issuer);
+        logger.LogWarning("Sign-in provider ID token has no subject or no time of issue for Issuer={Issuer}", provider.Configuration.Issuer);
         throw new RefusedException(Refusal.ProviderSignInFailed);
     }
 
@@ -169,7 +172,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     }
 
     private static ProviderIdentity IdentityOf(JsonWebToken token, string? refreshToken) =>
-        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), refreshToken, GroupsOf(token));
+        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), refreshToken, GroupsOf(token),
+            new DateTimeOffset(token.IssuedAt, TimeSpan.Zero));
 
     private static string? PayloadText(JsonWebToken token, string claim) =>
         token.TryGetPayloadValue(claim, out string? value) ? value : null;
@@ -206,7 +210,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
             logger.LogWarning("Sign-in provider refused the token request with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or JsonException
+                                          || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             logger.LogWarning(exception, "Sign-in provider token endpoint unreachable for Issuer={Issuer}", provider.Configuration.Issuer);
         }

@@ -20,14 +20,7 @@
             <p id="team-source-status">@Localizer[_settings.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
             <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
                           IsDisabled="!IsProviderSource && !_settings.IsProviderConnected" OnClick="SwitchAsync"/>
-            @if (IsProviderSource)
-            {
-                <p id="switch-team-source-hint" class="field-hint">@Localizer["SwitchToHasanaHint"]</p>
-            }
-            else if (!_settings.IsProviderConnected)
-            {
-                <p id="switch-team-source-hint" class="field-hint">@Localizer["ConnectProviderFirstHint"]</p>
-            }
+            <p id="switch-team-source-hint" class="field-hint">@Localizer[SwitchHint]</p>
             @if (Refusal is { } refusal)
             {
                 <RefusalAlert Refusal="refusal" IsSmall="true"/>
@@ -94,6 +87,13 @@
     private TeamList? _teams;
 
     private bool IsProviderSource => _settings?.Source == TeamSource.ProviderGroups;
+
+    private string SwitchHint => (_settings, IsProviderSource) switch
+    {
+        (_, true) => "SwitchToHasanaHint",
+        ({ IsProviderConnected: false }, _) => "ConnectProviderFirstHint",
+        _ => "SwitchToProviderGroupsHint",
+    };
 
     /// <summary>No team yet, then every team.</summary>
     private IReadOnlyList<long?> TeamChoices => [null, .. _teams!.Teams.Select(team => (long?)team.Id)];
