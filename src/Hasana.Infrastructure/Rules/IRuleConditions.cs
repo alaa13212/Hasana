@@ -1,5 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Infrastructure.Rules;
@@ -27,4 +29,13 @@ internal interface IRuleConditions
     ///     name something that is gone or the caller may not read.
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="FollowAsync" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
+    Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="RequireKnownAsync" /> for the followed conditions of a Rule of <paramref name="template" />, read with its setup.</summary>
+    Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>What <paramref name="conditions" /> of Rules of <paramref name="template" />, read with its setup, name, as far as the caller may see it.</summary>
+    Task<SearchNames> NameInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);
 }

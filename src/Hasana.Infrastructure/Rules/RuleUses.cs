@@ -31,6 +31,7 @@ internal static class RuleUses
             .. any.Each(RuleThing.Section, [trigger.SectionId]).Select(use => use with { WithinId = rule.ProjectId }),
             .. any.Each(RuleThing.Person, [trigger.PersonId]),
             .. any.Each(RuleThing.Team, [trigger.TeamId]),
+            .. any.Each(RuleThing.Role, [trigger.RoleId]),
             .. any.Each(RuleThing.Field, [trigger.FieldId]),
             .. any.Each(RuleThing.Option, [trigger.OptionId]).Select(use => use with { WithinId = trigger.FieldId }),
             .. any.Each(RuleThing.Tag, [trigger.TagId]),
@@ -69,6 +70,7 @@ internal static class RuleUses
             .. any.Each(RuleThing.Person, tasks.Select(task => task.PersonId).Prepend(effect.PersonId))
                 .Select(use => use with { IsAssigned = true, Seat = rule.Seats.Find(seat => seat.PersonId == use.Part.Id) }),
             .. any.Each(RuleThing.Team, tasks.Select(task => task.TeamId).Prepend(effect.TeamId)),
+            .. any.Each(RuleThing.Role, effect.RoleIds.Select(id => (long?)id)),
             .. any.Each(RuleThing.Person, effect.People?.Ids.Select(id => (long?)id) ?? []),
             .. any.Each(RuleThing.Person, IdsOf(mentions, MentionKind.Person)),
             .. any.Each(RuleThing.Team, IdsOf(mentions, MentionKind.Team)),

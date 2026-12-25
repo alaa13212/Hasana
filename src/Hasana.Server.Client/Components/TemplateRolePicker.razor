@@ -1,0 +1,28 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<RuleNamePicker Id="@Id" Label="@Label" SearchLabel="@Localizer["FindTemplateRole"]" ChooseText="@Localizer["RuleChooseRole"]" UnnamedText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Role, Value))"
+                Names="Offered.Roles" Value="Value" ValueChanged="ValueChanged"/>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the role is picked for.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What may be named, the Template roles among it.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>The id of the Template role picked; null for none.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+}

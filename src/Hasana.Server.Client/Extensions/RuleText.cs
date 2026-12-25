@@ -81,6 +81,8 @@ public static class RuleText
     private static RulePhrase? Named(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
         (trigger.Kind, trigger.Choice) switch
         {
+            (RuleTriggerKind.AssignedToPerson or RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) when trigger.RoleId is { } roleId => new RulePhrase("RuleTriggerAssignedTo", RoleName(roleId, choices)),
+            (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) when trigger.RoleId is { } roleId => new RulePhrase("RuleTriggerLandedInIntake", RoleName(roleId, choices)),
             (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) =>
                 new RulePhrase("RuleTriggerAssignedTo", PersonName(trigger.PersonId, choices)),
             (RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerAssignedTo", TeamName(trigger.TeamId, choices)),
@@ -130,6 +132,9 @@ public static class RuleText
 
     /// <summary>The words for the team with <paramref name="teamId" />, or that it was removed or is private.</summary>
     internal static RulePhrase TeamName(long? teamId, RuleChoices choices) => NameOf(new NamedPart("RuleTheTeam", RuleThing.Team, teamId, choices.Teams.NameOf(teamId)), choices);
+
+    /// <summary>The words for whoever fills the Template role with <paramref name="roleId" />, or that nobody does or it was removed.</summary>
+    internal static RulePhrase RoleName(long roleId, RuleChoices choices) => NameOf(new NamedPart("RuleTheRole", RuleThing.Role, roleId, choices.Roles.NameOf(roleId)), choices);
 
     /// <summary>The words for the Tag with <paramref name="tagId" />: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it.</summary>
     internal static RulePhrase TagName(long? tagId, RuleChoices choices) =>

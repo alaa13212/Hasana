@@ -14,6 +14,9 @@ public abstract class RuleStepFormBase
 
     public long? TeamId { get; set; }
 
+    /// <summary>The Template role whose filler is meant, in a Rule of a project template.</summary>
+    public long? RoleId { get; set; }
+
     public long? FieldId { get; set; }
 
     public long? OptionId { get; set; }

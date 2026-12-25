@@ -10,5 +10,11 @@ public sealed record ProjectTemplateSummary(long Id, string Name, ProjectKind Ki
 {
     /// <summary>The summary of a project template, as the database reads it.</summary>
     public static readonly Expression<Func<ProjectTemplate, ProjectTemplateSummary>> FROM_TEMPLATE =
-        template => new ProjectTemplateSummary(template.Id, template.Name, template.Kind, template.Visibility, template.TeamId, template.Team.Name);
+        template => new ProjectTemplateSummary(template.Id, template.Name, template.Kind, template.Visibility, template.TeamId, template.Team.Name)
+        {
+            Roles = template.Roles.OrderBy(role => role.Position).Select(role => new TemplateRoleAnswer(role.Id, role.Name)).ToList(),
+        };
+
+    /// <summary>The Template roles whoever makes a project fills, in order.</summary>
+    public IReadOnlyList<TemplateRoleAnswer> Roles { get; init; } = [];
 }

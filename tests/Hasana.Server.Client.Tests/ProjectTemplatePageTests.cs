@@ -27,6 +27,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         TemplateAnswers.LetWorkOnProjects(Server);
+        TemplateAnswers.AnswerParts(Server, TemplateAnswers.PARTS);
         Server.Answer<IProjectTemplateService, ProjectTemplateDetail>(service => service.GetTemplateAsync(0, default), () => _template);
         Server.Answer<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default));
         Server.Answer<IProjectTemplateService>(service => service.DeleteTemplateAsync(0, default));

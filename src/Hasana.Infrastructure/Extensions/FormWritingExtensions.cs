@@ -42,26 +42,15 @@ internal static class FormWritingExtensions
     public static Task<bool> CanOpenFormsToAnyoneAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
         db.Organisations.Select(organisation => organisation.CanOpenFormsToAnyone).SingleAsync(cancellationToken);
 
-    /// <summary>
-    ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions of <paramref name="content" /> in their order and no others; one
-    ///     whose id the Form does not have is a new one. Then gives it the way <paramref name="content" /> names tasks.
-    /// </summary>
-    public static IReadOnlyList<WrittenQuestion> WriteQuestions(this Form form, FormContentForm content)
+    /// <summary>Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the plain texts, questions and section of <paramref name="content" />.</summary>
+    public static IReadOnlyList<WrittenQuestion> Write(this Form form, FormContentForm content)
     {
-        List<FormQuestionForm> wanted = content.Questions;
-        List<WrittenQuestion> written = new();
-        foreach ((FormQuestion question, FormQuestionForm asked) in form.Questions.Arrange(wanted.Select(asked => asked.Id), question => question.Id).Zip(wanted))
-        {
-            question.Write(asked);
-            written.Add(new WrittenQuestion(question, question.WriteOptions(asked)));
-        }
-
-        Dictionary<Guid, FormOption> options = written.SelectMany(item => item.Options).ToDictionary();
-        foreach ((WrittenQuestion item, FormQuestionForm asked) in written.Zip(wanted))
-            item.Question.WriteConditions(asked.ShownFor.Select(key => options[key]).ToHashSet());
-
-        form.WriteName(content, written);
-        return written;
+        form.Name = content.Name.Trim();
+        form.AfterSending = content.AfterSending.Trim();
+        form.SectionId = content.SectionId;
+        form.NameAsk = content.NameAsk;
+        form.EmailAsk = content.EmailAsk;
+        return form.WriteQuestions(content);
     }
 
     /// <summary>
@@ -79,6 +68,28 @@ internal static class FormWritingExtensions
         return !before.SequenceEqual(Shown());
 
         List<(string, int, long)> Shown() => question.Options.OrderBy(option => option.Position).Select(option => (option.Name, option.Position, option.Id)).ToList();
+    }
+
+    /// <summary>
+    ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions of <paramref name="content" /> in their order and no others; one
+    ///     whose id the Form does not have is a new one. Then gives it the way <paramref name="content" /> names tasks.
+    /// </summary>
+    private static IReadOnlyList<WrittenQuestion> WriteQuestions(this Form form, FormContentForm content)
+    {
+        List<FormQuestionForm> wanted = content.Questions;
+        List<WrittenQuestion> written = new();
+        foreach ((FormQuestion question, FormQuestionForm asked) in form.Questions.Arrange(wanted.Select(asked => asked.Id), question => question.Id).Zip(wanted))
+        {
+            question.Write(asked);
+            written.Add(new WrittenQuestion(question, question.WriteOptions(asked)));
+        }
+
+        Dictionary<Guid, FormOption> options = written.SelectMany(item => item.Options).ToDictionary();
+        foreach ((WrittenQuestion item, FormQuestionForm asked) in written.Zip(wanted))
+            item.Question.WriteConditions(asked.ShownFor.Select(key => options[key]).ToHashSet());
+
+        form.WriteName(content, written);
+        return written;
     }
 
     /// <summary>Has <paramref name="form" /> name tasks as <paramref name="content" /> says, the answers among the parts being those of the questions <paramref name="written" />.</summary>

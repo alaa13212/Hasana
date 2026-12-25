@@ -10,7 +10,7 @@ internal interface ITemplateSaving
     WrittenTemplate Read(TaskTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes the tasks of <paramref name="template" />, whose project is loaded and held by the open change, those of <paramref name="written" />; refuses as
+    ///     Makes the tasks of <paramref name="template" />, whose project, or project template with its setup, is loaded and held by the open change, those of <paramref name="written" />; refuses as
     ///     <see cref="ITaskTemplateService.ChangeTemplateAsync" /> says.
     /// </summary>
     Task SaveAsync(TaskTemplate template, WrittenTemplate written, CancellationToken cancellationToken);

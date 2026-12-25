@@ -1,4 +1,5 @@
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 
 namespace Hasana.Application.TaskTemplates;
 
@@ -7,4 +8,7 @@ public sealed record TaskTemplateProject(long Id, string Name, long TeamId, stri
 {
     /// <summary>The project of a Task template, read with its team.</summary>
     public static TaskTemplateProject From(Project project) => new(project.Id, project.Name, project.TeamId, project.Team.Name, project.Kind);
+
+    /// <summary>The project that will be made from <paramref name="template" />, read with its team, under the template's name.</summary>
+    public static TaskTemplateProject From(ProjectTemplate template) => new(ProjectTemplate.NEW_PROJECT_ID, template.Name, template.TeamId, template.Team.Name, template.Kind);
 }

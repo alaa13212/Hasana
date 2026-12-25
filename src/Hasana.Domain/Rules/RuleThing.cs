@@ -15,4 +15,7 @@ public enum RuleThing
     Tag,
     Project,
     Task,
+
+    /// <summary>A Template role that nobody filled.</summary>
+    Role,
 }

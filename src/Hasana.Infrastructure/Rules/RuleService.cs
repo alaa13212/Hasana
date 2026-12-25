@@ -86,6 +86,7 @@ internal sealed class RuleService(
                     await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
 
                 List<RuleEffect> changed = effects.Except(view.Actions).ToList();
+                RequireNoRolesBut(view.Actions, changed);
                 await RequireSectionsAsync(form.ProjectId, changed, cancellationToken);
                 await parts.RequireKnownAsync(form.ProjectId, changed, cancellationToken);
                 if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
@@ -103,6 +104,7 @@ internal sealed class RuleService(
                 throw new RefusedException(Refusal.TooManyRules);
 
             await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
+            RequireNoRolesBut([], effects);
             await RequireSectionsAsync(form.ProjectId, effects, cancellationToken);
             await parts.RequireKnownAsync(form.ProjectId, effects, cancellationToken);
             await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
@@ -188,23 +190,22 @@ internal sealed class RuleService(
 
     private static IEnumerable<RuleEffect> EffectsOf(IEnumerable<Rule> rules) => rules.SelectMany(rule => rule.Actions).Select(action => action.Effect);
 
+    /// <summary>Refuses unless each Template role <paramref name="effects" /> name is one the Rule came with, among <paramref name="held" />: a project has none to choose.</summary>
+    private static void RequireNoRolesBut(IEnumerable<RuleEffect> held, IEnumerable<RuleEffect> effects)
+    {
+        if (effects.SelectMany(effect => effect.RoleIds).Except(held.SelectMany(effect => effect.RoleIds)).Any())
+            throw new RefusedException(Refusal.UnknownTemplateRole);
+    }
+
     private static ConditionsWanted WantedBy(RuleForm form) => new(form.ProjectId, form.Conditions, form.CanRunOnSubtasks);
 
     /// <summary>Makes <paramref name="rule" /> do what <paramref name="form" /> says, saved by the caller now.</summary>
     private void Write(RuleForm form, Rule rule)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        rule.Name = form.Name.Trim();
-        if (form.Trigger.ToTrigger() is { } trigger && trigger != rule.Trigger)
-            rule.StartOn(trigger, now);
-
-        rule.ConditionsText = FilterAddress.Write(form.Conditions);
-        rule.RunOnSubtasks(form.CanRunOnSubtasks, now);
-        rule.CanBeSetOffByRules = form.CanBeSetOffByRules;
-        rule.MarkSaved(session.RequirePersonId(), now);
         db.RuleActions.RemoveRange(rule.Actions);
-        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value)).ToList();
-        PositionedList.Number(rule.Actions);
+        rule.Write(form, now);
+        rule.MarkSaved(session.RequirePersonId(), now);
     }
 
     /// <summary>Keeps what <paramref name="rule" />, saved by the caller now, misses, and that it works better than it did, if it does.</summary>
@@ -273,12 +274,13 @@ internal sealed class RuleService(
         List<TagSummary> tags = await db.Tags
             .Where(tag => tag.Listings.Any(listing => (shouldOffer || isNew && tagIds.Contains(tag.Id)) && listing.ProjectId == projectId || !isNew && tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
+        long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
         if (shouldOffer)
-            choices = choices with { Projects = await parts.ReadProjectsAsync(projectId, cancellationToken) };
+            choices = choices with { Projects = await parts.ReadProjectsAsync(owningTeamId, cancellationToken) };
 
         long[] assignedIds = wanted.Effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
-        return choices.With(await parts.ReadNamesAsync(wanted.Effects, cancellationToken)) with { Assignees = await parts.ReadAssigneesAsync(projectId, shouldOffer ? null : assignedIds, cancellationToken) };
+        return choices.With(await parts.ReadNamesAsync(wanted.Effects, cancellationToken)) with { Assignees = await parts.ReadAssigneesAsync(owningTeamId, shouldOffer ? null : assignedIds, cancellationToken) };
     }
 
     /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section it names is one of the project, a Custom field is on its list and a person is active.</summary>

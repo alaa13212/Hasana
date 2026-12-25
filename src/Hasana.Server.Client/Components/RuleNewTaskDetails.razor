@@ -9,7 +9,7 @@
 {
     <ActionButton Id="@($"{Id}-insert")" Class="btn-ghost btn-sm self-start h-auto text-start" LeadingIcon="IconName.Plus" Text="@Localizer["RuleInsertTaskName"]" OnClick="InsertAsync"/>
 }
-<RuleAssignDetails Id="@Id" Offered="Offered" PersonId="NewTask.PersonId" TeamId="NewTask.TeamId" CanBeNobody="true" OnPicked="AssignAsync"/>
+<RuleAssignDetails Id="@Id" Offered="Offered" Value="new RuleAssigneePick(NewTask.PersonId, NewTask.TeamId, NewTask.RoleId)" CanBeNobody="true" ValueChanged="AssignAsync"/>
 <RuleDayPicker Id="@($"{Id}-due")" Label="@Localizer.Name(RuleDate.Due)" Sides="SIDES" SideText="side => Localizer[SideKeyOf(side)]" Value="NewTask.Due" ValueChanged="PickDueAsync"/>
 
 @code {
@@ -54,9 +54,9 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task AssignAsync((long? PersonId, long? TeamId) assignee)
+    private Task AssignAsync(RuleAssigneePick assignee)
     {
-        (NewTask.PersonId, NewTask.TeamId) = assignee;
+        (NewTask.PersonId, NewTask.TeamId, NewTask.RoleId) = assignee;
         return OnChanged.InvokeAsync();
     }
 

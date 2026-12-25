@@ -55,7 +55,22 @@
 
     private RuleTrigger? Picked => Trigger.Kind is { } kind ? Of(kind, kind.HasOneEntry() ? RuleTriggerChoice.Any : Trigger.Choice) : null;
 
-    private RenderFragment? Details => (Trigger.Kind, Trigger.Choice) switch
+    private RenderFragment? Details => Named is { } named && HasRoles
+        ? @<text>
+              @named
+              <TemplateRolePicker Id="rule-trigger-role" Label="@Localizer["RuleOrRole"]" Offered="Offered" Value="Trigger.RoleId" ValueChanged="PickRoleAsync"/>
+          </text>
+        : Named;
+
+    /// <summary>Whether whoever fills a Template role can take the place of the person or team named.</summary>
+    private bool HasRoles => (Offered.Roles.Count > 0 || Trigger.RoleId is not null) && Trigger is
+    {
+        Kind: RuleTriggerKind.AssignedToPerson or RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake,
+        Choice: RuleTriggerChoice.Chosen,
+    };
+
+    /// <summary>The choices of what the trigger names; null for one that names nothing.</summary>
+    private RenderFragment? Named => (Trigger.Kind, Trigger.Choice) switch
     {
         (RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen) => @<RuleSectionPicker Id="rule-trigger-section" Sections="Offered.Sections" Value="Trigger.SectionId" ValueChanged="PickSectionAsync"/>,
         (RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen) => @<RuleStatusPicker Id="rule-trigger-status" Statuses="STATUSES" Value="Trigger.Status" ValueChanged="PickStatusAsync"/>,
@@ -100,13 +115,19 @@
 
     private Task PickPersonAsync(long? personId)
     {
-        Trigger.PersonId = personId;
+        (Trigger.PersonId, Trigger.RoleId) = (personId, null);
         return TellAsync();
     }
 
     private Task PickTeamAsync(long? teamId)
     {
-        Trigger.TeamId = teamId;
+        (Trigger.TeamId, Trigger.RoleId) = (teamId, null);
+        return TellAsync();
+    }
+
+    private Task PickRoleAsync(long? roleId)
+    {
+        (Trigger.PersonId, Trigger.TeamId, Trigger.RoleId) = (null, null, roleId);
         return TellAsync();
     }
 

@@ -1,0 +1,162 @@
+using Hasana.Application.Forms;
+using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Rules;
+using Hasana.Application.SignIn;
+using Hasana.Application.TaskTemplates;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Forms;
+using Hasana.Domain.Positions;
+using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Search;
+using Hasana.Domain.TaskTemplates;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Rules;
+using Hasana.Infrastructure.TaskTemplates;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.ProjectTemplates;
+
+internal sealed class TemplateParts(
+    HasanaDbContext db,
+    IWorkChanges changes,
+    ITemplateRules templateRules,
+    IRuleConditions conditions,
+    IRuleActionParts ruleParts,
+    IRuleFaults faults,
+    ITemplateCopies copies,
+    IMarkdownText markdownText,
+    ICurrentSession session,
+    TimeProvider clock) : ITemplateParts
+{
+    public async Task KeepAsync(SetupCarry carry, CancellationToken cancellationToken)
+    {
+        (Project project, ProjectTemplate template, SetupIds ids) = carry;
+        List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
+        foreach (Form form in forms)
+        {
+            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(form, form.Introduction.WithoutAttachments(cancellationToken), default, FormTaskPlaces.NONE, [], false)));
+            content.Follow(ids);
+            template.Parts.Add(PartOf(new KeptPart(ProjectTemplatePartKind.Form, form.Name, form.IsOffered), content));
+        }
+
+        List<Rule> rules = await db.Rules.AsNoTracking().Standing().Include(rule => rule.Actions).Where(rule => rule.ProjectId == project.Id)
+            .OrderBy(rule => rule.Position).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
+        foreach (Rule rule in rules)
+        {
+            RuleForm content = RuleForm.From(RuleView.From(rule), project.Id);
+            await conditions.FollowAsync(content.Conditions, project.Id, cancellationToken);
+            content.Follow(ids);
+            template.Parts.Add(PartOf(new KeptPart(ProjectTemplatePartKind.Rule, rule.Name, rule.IsOn), content));
+        }
+
+        PositionedList.Number(template.Parts.Where(part => part.Kind == ProjectTemplatePartKind.Form));
+        PositionedList.Number(template.Parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule));
+        foreach (TaskTemplate taskTemplate in await db.ReadWithPartsAsync(db.TaskTemplates.Where(held => held.ProjectId == project.Id), cancellationToken))
+            await copies.CopyAsync(taskTemplate, template, cancellationToken);
+    }
+
+    public async Task<MadeParts> MakeAsync(SetupCarry carry, CancellationToken cancellationToken)
+    {
+        (Project project, ProjectTemplate template, SetupIds ids) = carry;
+        List<ProjectTemplatePart> parts = await db.ProjectTemplateParts.AsNoTracking().Where(part => part.ProjectTemplateId == template.Id).OrderBy(part => part.Position).ThenBy(part => part.Id)
+            .ToListAsync(cancellationToken);
+        List<string> formsWithoutTeam = [];
+        foreach (ProjectTemplatePart part in parts.Where(part => part.Kind == ProjectTemplatePartKind.Form))
+        {
+            FormContentForm content = part.Read<FormContentForm>();
+            bool isForRole = content.Target.RoleId is not null;
+            content.Follow(ids);
+            Form form = new() { ProjectId = project.Id };
+            form.Write(content);
+            form.Introduce(StoredText.Of(content.Introduction.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
+            form.SendTo(content.Target, project.TeamId);
+            form.Offer(part.IsOn);
+            db.Forms.Add(form);
+            if (isForRole && form.IsAssigningNobody)
+                formsWithoutTeam.Add(form.Name);
+        }
+
+        IReadOnlyList<string> rulesToFix = await MakeRulesAsync(parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule).ToList(), carry, cancellationToken);
+        return new MadeParts(formsWithoutTeam, rulesToFix, await MakeTaskTemplatesAsync(carry, cancellationToken));
+    }
+
+    private ProjectTemplatePart PartOf<T>(KeptPart kept, T content) where T : class
+    {
+        ProjectTemplatePart part = new() { Kind = kept.Kind, Name = kept.Name, IsOn = kept.IsOn };
+        part.Save(new ProjectTemplatePartSave(content.ToPartContent(), session.RequirePersonId(), clock.GetUtcNow()));
+        return part;
+    }
+
+    /// <summary>Makes the Rules <paramref name="parts" /> hold, and answers the names of those that name something they cannot use.</summary>
+    private async Task<IReadOnlyList<string>> MakeRulesAsync(IReadOnlyList<ProjectTemplatePart> parts, SetupCarry carry, CancellationToken cancellationToken)
+    {
+        (Project project, ProjectTemplate template, SetupIds ids) = carry;
+        DateTimeOffset now = clock.GetUtcNow();
+        List<Rule> made = [];
+        foreach (ProjectTemplatePart part in parts)
+        {
+            RuleForm content = templateRules.ContentOf(part);
+            content.Follow(ids);
+            Rule rule = new() { ProjectId = project.Id };
+            rule.Write(content, now);
+            rule.MarkSaved(session.RequirePersonId(), now);
+            if (part.IsOn)
+                rule.SwitchOn(now);
+
+            await ruleParts.SeatAsync(rule, rule.Actions.Select(action => action.Effect).ToList(), cancellationToken);
+            rule.KeepNamed(RuleUses.ThingsOf(rule, cancellationToken));
+            made.Add(rule);
+        }
+
+        PositionedList.Number(made);
+        db.Rules.AddRange(made);
+        HashSet<long> roleIds = made.SelectMany(rule => rule.Actions.SelectMany(action => action.Effect.RoleIds).Concat(rule.TriggerRoleId is { } roleId ? [roleId] : [])).ToHashSet();
+        db.RuleGoneNames.AddRange(template.Roles.Where(role => roleIds.Contains(role.Id)).Select(role => new RuleGoneName { Thing = RuleThing.Role, ThingId = role.Id, ProjectId = project.Id, Name = role.Name }));
+        await changes.SaveSoFarAsync(cancellationToken);
+        foreach ((Rule rule, RuleFindings found) in await faults.FindAsync(made, cancellationToken))
+        {
+            rule.KeepMissing(found);
+            rule.Find(found.Health);
+        }
+
+        return made.Where(rule => rule.Health != RuleHealth.Works).Select(rule => rule.Name).ToList();
+    }
+
+    /// <summary>Copies the Task templates, each role they assign to being whoever fills it, and answers the names of those that lost something.</summary>
+    private async Task<IReadOnlyList<string>> MakeTaskTemplatesAsync(SetupCarry carry, CancellationToken cancellationToken)
+    {
+        (Project project, ProjectTemplate template, SetupIds ids) = carry;
+        List<TaskTemplate> held = await db.ReadWithPartsAsync(db.TaskTemplates.Where(item => item.ProjectTemplateId == template.Id), cancellationToken);
+        long[] personIds = ids.Fills.Values.Select(fill => fill.PersonId).OfType<long>().ToArray();
+        List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking().Where(seat => personIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest).InPlacingOrder(project.TeamId).ToListAsync(cancellationToken);
+        List<string> partial = [];
+        foreach (TaskTemplate taskTemplate in held)
+        {
+            taskTemplate.ProjectTemplate = template;
+            foreach (TaskTemplateTask task in taskTemplate.Tasks.Where(task => task.AssigneeKind == TemplateAssigneeKind.Role))
+                task.GiveTo(task.AssigneeRoleId is { } roleId ? AssigneeOf(ids.FillOf(roleId), seats) : TemplateAssignee.NOBODY);
+
+            if (!(await copies.CopyAsync(taskTemplate, project, cancellationToken)).LeftOut.IsNothing)
+                partial.Add(taskTemplate.Name);
+        }
+
+        return partial;
+    }
+
+    /// <summary>The team that fills a role, or the person in the first team of theirs among <paramref name="seats" />; nobody for a person in none and for a skipped role.</summary>
+    private static TemplateAssignee AssigneeOf(TemplateRoleFill fill, List<TeamMembership> seats)
+    {
+        if (fill.TeamId is { } teamId)
+            return TemplateAssignee.Team(teamId);
+
+        return seats.Find(seat => seat.PersonId == fill.PersonId) is { } seat ? TemplateAssignee.Person(seat.PersonId, seat.TeamId) : TemplateAssignee.NOBODY;
+    }
+
+    /// <summary>What a project template keeps of a Form or Rule besides its content.</summary>
+    private readonly record struct KeptPart(ProjectTemplatePartKind Kind, string Name, bool IsOn);
+}

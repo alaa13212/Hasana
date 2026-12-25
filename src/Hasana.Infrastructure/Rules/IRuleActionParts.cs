@@ -22,11 +22,11 @@ internal interface IRuleActionParts
     /// <summary>What <paramref name="effects" /> name but the sections of their own project, without the Tags and projects the caller may not know, and the start of each of their comments.</summary>
     Task<RuleChoices> ReadNamesAsync(IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken);
 
-    /// <summary>The active projects of the team that owns the project with <paramref name="projectId" />, itself among them, that the caller may read, by name.</summary>
-    Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long projectId, CancellationToken cancellationToken);
+    /// <summary>The active projects of the team with <paramref name="owningTeamId" /> that the caller may read, by name.</summary>
+    Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long owningTeamId, CancellationToken cancellationToken);
 
-    /// <summary>Where a Rule of the project with <paramref name="projectId" /> puts the tasks it assigns to each of <paramref name="personIds" />, or to anyone for null; nobody a task cannot go to.</summary>
-    Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long projectId, long[]? personIds, CancellationToken cancellationToken);
+    /// <summary>Where a Rule of a project of the team with <paramref name="owningTeamId" /> puts the tasks it assigns to each of <paramref name="personIds" />, or to anyone for null; nobody a task cannot go to.</summary>
+    Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long owningTeamId, long[]? personIds, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Keeps in which team <paramref name="rule" /> assigns tasks to each person its actions name: a person whom one of <paramref name="changed" /> names anew

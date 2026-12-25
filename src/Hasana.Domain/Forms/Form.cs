@@ -76,7 +76,7 @@ public sealed class Form : INamed, IWorkRecord
     public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
 
     /// <summary>Whether the form sends to the Intake of the team that owns its project, which alone may offer it.</summary>
-    public bool CanBeOffered => Target == FormTarget.OWN_INTAKE;
+    public bool CanBeOffered => Target.CanBeOffered;
 
     public Project Project { get; set; } = null!;
 

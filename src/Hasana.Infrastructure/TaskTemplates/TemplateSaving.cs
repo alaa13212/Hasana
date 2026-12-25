@@ -30,9 +30,13 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
             throw new RefusedException(Refusal.InvalidTemplateTasks);
 
         await RequireAssigneesAsync(form.Tasks.Select(task => task.Assignee).Except(held.Values.Select(TemplateAssignee.From)).ToList(), cancellationToken);
-        TemplateOffer offer = await offers.ReadAsync(IdsOf(form.Tasks).And(TemplatePartIds.Of(held.Values)), cancellationToken);
+        long[] roleIds = template.ProjectTemplate?.Roles.Select(role => role.Id).ToArray() ?? [];
+        if (form.Tasks.Any(task => task.Assignee.RoleId is { } roleId && !roleIds.Contains(roleId)))
+            throw new RefusedException(Refusal.UnknownTemplateRole);
+
+        TemplateOffer offer = await offers.ReadAsync(IdsOf(form.Tasks).And(TemplatePartIds.Of(held.Values)), template.ProjectTemplate, cancellationToken);
         Dictionary<long, Attachment> uploads = await FindUploadsAsync(form, cancellationToken);
-        IReadOnlyList<IReadOnlySet<long>> projects = TaskTemplate.ProjectsAlong(form.Tasks.Select(task => (task.Depth, task.ProjectIds.AsEnumerable())), template.ProjectId);
+        IReadOnlyList<IReadOnlySet<long>> projects = TaskTemplate.ProjectsAlong(form.Tasks.Select(task => (task.Depth, task.ProjectIds.AsEnumerable())), template.HomeId);
         List<TaskTemplateTask> saved = form.Tasks.Select(task => held.GetValueOrDefault(task.Key) ?? new TaskTemplateTask { TaskTemplate = template }).ToList();
         PositionedList.Number(saved);
         db.TaskTemplateTasks.AddRange(saved.Where(task => task.Id == 0));
@@ -66,7 +70,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
     {
         (TemplateTaskForm wanted, TaskTemplateTask task, TemplateOffer offer, _) = save;
         task.Projects.RemoveAll(listing => offer.IsReadable(listing.ProjectId) && !wanted.ProjectIds.Contains(listing.ProjectId));
-        foreach (long projectId in wanted.ProjectIds.Except(task.Projects.Select(listing => listing.ProjectId)).Where(id => id != task.TaskTemplate.ProjectId).ToList())
+        foreach (long projectId in wanted.ProjectIds.Except(task.Projects.Select(listing => listing.ProjectId)).Where(id => id != task.TaskTemplate.HomeId).ToList())
         {
             if (!offer.CanAddTo(projectId))
                 throw new RefusedException(offer.IsReadable(projectId) ? Refusal.ProjectChangeNotAllowed : Refusal.UnknownProject);
@@ -88,19 +92,17 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         }
 
         task.Fields.RemoveAll(value => offer.IsFieldReadable(value.CustomFieldId) && answers.GetValueOrDefault(value.CustomFieldId).IsEmpty);
+        task.OwnFields.RemoveAll(value => answers.GetValueOrDefault(value.FieldId).IsEmpty);
+        IReadOnlyList<TemplateTaskField> held = task.FieldValues();
         foreach ((long fieldId, FieldAnswer answer) in answers.Where(entry => !entry.Value.IsEmpty))
         {
-            TemplateTaskField? value = task.Fields.SingleOrDefault(field => field.CustomFieldId == fieldId);
-            if (value is not null && new FieldAnswer(value.Text, value.Number, value.OptionId) == answer)
+            if (held.SingleOrDefault(field => field.CustomFieldId == fieldId) is { } value && new FieldAnswer(value.Text, value.Number, value.OptionId) == answer)
                 continue;
 
             if (!offer.IsFieldListed(fieldId, projectIds))
                 throw new RefusedException(Refusal.FieldNotOnTask);
 
-            if (value is null)
-                task.Fields.Add(TemplateTaskField.Of(fieldId, answer));
-            else
-                (value.Text, value.Number, value.OptionId) = answer;
+            task.Give(offer.Fields[fieldId], answer);
         }
     }
 
@@ -154,7 +156,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
     private static void Describe(TaskSave save)
     {
         (TemplateTaskForm wanted, TaskTemplateTask task, _, _) = save;
-        if (wanted.IsMilestone && !task.IsMilestone && task.TaskTemplate.Project.Kind != ProjectKind.Delivery)
+        if (wanted.IsMilestone && !task.IsMilestone && task.TaskTemplate.HomeKind != ProjectKind.Delivery)
             throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
 
         task.Depth = wanted.Depth;
@@ -164,9 +166,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
 
         task.StartAfter = wanted.StartAfter;
         task.DueAfter = wanted.DueAfter;
-        task.AssigneeKind = wanted.Assignee.Kind;
-        task.AssigneeId = wanted.Assignee.PersonId;
-        task.AssigneeTeamId = wanted.Assignee.TeamId;
+        task.GiveTo(wanted.Assignee);
         task.IsMilestone = wanted.IsMilestone;
         task.Repeat = TemplateRepeat.Of(wanted.Repeat.Pattern);
     }

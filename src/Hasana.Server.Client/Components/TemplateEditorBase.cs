@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.Forms;
 using Microsoft.AspNetCore.Components;
@@ -11,6 +12,8 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
 {
     private TTemplate? _shown;
 
+    private string _filled = string.Empty;
+
     /// <summary>The template as it was read; another starts the answers again.</summary>
     [Parameter, EditorRequired]
     public TTemplate Template { get; set; } = null!;
@@ -18,6 +21,9 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
     /// <summary>Runs once the answers are saved, or dropped for someone else's, to read the template again.</summary>
     [Parameter]
     public EventCallback OnSaved { get; set; }
+
+    /// <summary>Whether an answer differs from the template as it was read.</summary>
+    public bool IsChanged => JsonSerializer.Serialize(Form) != _filled;
 
     /// <summary>The answers.</summary>
     protected TForm Form { get; private set; } = new();
@@ -82,5 +88,6 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
         _shown = Template;
         Theirs = null;
         Form = FormOf(Template);
+        _filled = JsonSerializer.Serialize(Form);
     }
 }

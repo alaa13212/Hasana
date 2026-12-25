@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Rules;
 
 namespace Hasana.Application.Search;
 
@@ -9,6 +10,12 @@ public sealed record SearchName(FilterValueType Type, long Id, string? Name)
     /// <summary>The names of the things of <paramref name="type" /> that <paramref name="wanted" /> asks for, in its order.</summary>
     public static IEnumerable<SearchName> ListOf(FilterValueType type, SearchNameReadout wanted) =>
         wanted.Ids.Select(id => new SearchName(type, id, wanted.Found.GetValueOrDefault(id)));
+
+    /// <summary>The name of <paramref name="section" />.</summary>
+    public static SearchName Of(RuleSection section) => new(FilterValueType.Section, section.Id, section.Name);
+
+    /// <summary>The same thing under <paramref name="name" />.</summary>
+    public SearchName Named(string? name) => this with { Name = name };
 }
 
 /// <summary>The ids to name, and the names found for them by id.</summary>

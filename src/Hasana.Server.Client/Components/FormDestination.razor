@@ -14,7 +14,11 @@
                         Value="Content.Target" ValueChanged="SendToAsync"/>
         @if (Content.Target.IsNobody)
         {
-            <p id="form-target-hint" class="field-hint">@Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName)</p>
+            <p id="form-target-hint" class="field-hint">@(Form.IsInTemplate ? @<text>@Localizer["TemplateUnassignedTaskTold"]</text> : Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName))</p>
+        }
+        @if (Content.Target.RoleId is not null)
+        {
+            <p id="form-target-role" class="field-hint">@Localizer["TemplateFormRoleHint"]</p>
         }
         @if (IsOpenToAnyone)
         {
@@ -59,9 +63,9 @@
 
     private bool IsOpenToAnyone => Form.Audience == FormAudience.Anyone;
 
-    /// <summary>The own team's Intake, nobody, then the Intake of every other team, which a Form open to anyone cannot send to.</summary>
+    /// <summary>The own team's Intake, nobody, that of whoever fills each Template role, then the Intake of every other team, which a Form open to anyone cannot send to.</summary>
     private IReadOnlyList<FormTarget> Targets =>
-        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Teams.Where(team => team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id)).Where(target => !IsOpenToAnyone || target.CanTakeFromAnyone)];
+        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Roles.Select(role => FormTarget.Role(role.Id)), .. Form.Teams.Where(team => Form.IsInTemplate || team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id)).Where(target => !IsOpenToAnyone || target.CanTakeFromAnyone)];
 
     /// <summary>The questions whose answer can pick the section.</summary>
     private IReadOnlyList<FormQuestionForm> Pickers => Content.Questions.Where(question => question.Kind.CanPickSection()).ToList();

@@ -33,7 +33,7 @@ else
         <ItemList TItem="TaskTemplateSummary" Id="task-templates" Label="@Localizer["TaskTemplates"]" Items="list.Templates" ItemKey="template => template.Id" ItemClass="@(_ => "row-linked")"
                   EmptyText="@Localizer["NoTaskTemplates"]">
             <ItemTemplate Context="template">
-                <TaskTemplateRow Template="template" ProjectId="ProjectId"/>
+                <TaskTemplateRow Template="template" Path="@ProjectLink.TaskTemplatePathOf(ProjectId, template.Id)"/>
             </ItemTemplate>
         </ItemList>
     </div>

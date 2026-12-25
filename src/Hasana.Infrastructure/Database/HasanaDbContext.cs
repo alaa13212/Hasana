@@ -130,6 +130,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectTemplateField> ProjectTemplateFields => Set<ProjectTemplateField>();
 
+    public DbSet<ProjectTemplateFieldOption> ProjectTemplateFieldOptions => Set<ProjectTemplateFieldOption>();
+
+    public DbSet<ProjectTemplateRole> ProjectTemplateRoles => Set<ProjectTemplateRole>();
+
+    public DbSet<ProjectTemplateRequiredReviewer> ProjectTemplateRequiredReviewers => Set<ProjectTemplateRequiredReviewer>();
+
+    public DbSet<ProjectTemplatePart> ProjectTemplateParts => Set<ProjectTemplatePart>();
+
     public DbSet<ProjectTemplateTag> ProjectTemplateTags => Set<ProjectTemplateTag>();
 
     public DbSet<ProjectTemplateMember> ProjectTemplateMembers => Set<ProjectTemplateMember>();
@@ -143,6 +151,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<TemplateDependency> TemplateDependencies => Set<TemplateDependency>();
 
     public DbSet<TemplateTaskField> TemplateTaskFields => Set<TemplateTaskField>();
+
+    public DbSet<TemplateTaskOwnField> TemplateTaskOwnFields => Set<TemplateTaskOwnField>();
 
     public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
 

@@ -404,7 +404,7 @@ The date a Repeat's pattern last gave: the task's Due date when the Repeat is se
 The pattern that dates a Recurring task's next copy, counted from the Scheduled date (the next occurrence strictly after the completion day) or, for after completion, from the completion day. It needs a Due date.
 
 **Task template**:
-A saved task of one project, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
+A saved task of one project or Project template, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:

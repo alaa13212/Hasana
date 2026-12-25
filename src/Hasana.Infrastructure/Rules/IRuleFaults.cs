@@ -1,4 +1,5 @@
 using Hasana.Application.Rules;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Visibility;
 
@@ -12,6 +13,9 @@ internal interface IRuleFaults
     ///     are named only when <paramref name="reader" /> may read them, never for null.
     /// </summary>
     Task<IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>>> ReadAsync(IReadOnlyCollection<Rule> rules, ReadScope? reader, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ReadAsync" /> for the Rules in <paramref name="template" />, read with its setup.</summary>
+    Task<IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>>> ReadInTemplateAsync(ProjectTemplate template, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken);
 
     /// <summary>What there is to find in <paramref name="rule" />, read with its actions and seats.</summary>
     Task<RuleFindings> FindAsync(Rule rule, CancellationToken cancellationToken);

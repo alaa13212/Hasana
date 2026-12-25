@@ -6,6 +6,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -75,11 +76,43 @@ internal sealed class RuleConditions(
             return;
 
         await FollowAsync(conditions, wanted.ProjectId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        RequireKnown(conditions, await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken));
+    }
+
+    public async Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken)
+    {
+        FilterRules.EnforceTasks(conditions);
+        if (conditions is null)
+            return;
+
+        List<CustomField> fields = template.OwnFields();
+        foreach (FilterCondition condition in conditions.AllConditions().Where(condition => condition.Field == FilterField.CustomField))
+            KeepIds(condition, fields);
+
+        await stale.MarkInTemplateAsync([conditions], new TemplateBounds(await visibility.GetScopeAsync(cancellationToken), template.Id), cancellationToken);
+    }
+
+    public async Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken) =>
+        RequireKnown(conditions, await NameInTemplateAsync(conditions, template, cancellationToken));
+
+    public async Task<SearchNames> NameInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken)
+    {
+        SearchNames names = await namer.NameAsync(new SearchNameForm { Where = conditions }, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+        return new SearchNames(names.Items.Select(item => item switch
+        {
+            { Type: FilterValueType.Section } => item.Named(template.Sections.Find(section => section.Id == item.Id)?.Name),
+            { Type: FilterValueType.Project, Id: ProjectTemplate.NEW_PROJECT_ID } => item.Named(template.Name),
+            _ => item,
+        }).ToList());
+    }
+
+    /// <summary>Refuses <paramref name="conditions" /> as <see cref="IRuleConditions.RequireKnownAsync" /> says, <paramref name="names" /> being what they name.</summary>
+    private static void RequireKnown(FilterGroup conditions, SearchNames names)
+    {
         if (!RuleFilter.IsComplete(conditions))
             throw new RefusedException(Refusal.IncompleteRule);
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        SearchNames names = await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken);
         if (RuleFilter.AsksForReader(conditions) || conditions.AllConditions().Any(RuleFilter.IsGone) || names.Items.Any(item => item.Name is null))
             throw new RefusedException(Refusal.InvalidFilter);
     }

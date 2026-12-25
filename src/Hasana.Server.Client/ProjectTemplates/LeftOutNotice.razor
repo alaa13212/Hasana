@@ -17,6 +17,26 @@
         {
             <p id="not-added-private-portfolios">@Localizer["PrivatePortfoliosLeftOut".PluralKey(Made.PrivatePortfolioCount), Made.PrivatePortfolioCount]</p>
         }
+        @if (Made.LeftOutRolePeople.Count > 0)
+        {
+            <p id="not-added-roles">@Localizer.WithUserText("LeftOutRolePeople", new ListedText(Made.LeftOutRolePeople))</p>
+        }
+        @if (Made.HasUsualReviewRules)
+        {
+            <p id="usual-review-rules">@Localizer["UsualReviewRulesUsed"]</p>
+        }
+        @if (Made.FormsWithoutTeam.Count > 0)
+        {
+            <p id="forms-without-team">@Localizer.WithUserText("FormsWithoutTeam", new ListedText(Made.FormsWithoutTeam))</p>
+        }
+        @if (Made.RulesToFix.Count > 0)
+        {
+            <p id="rules-to-fix">@Localizer.WithUserText("RulesToFix", new ListedText(Made.RulesToFix))</p>
+        }
+        @if (Made.PartialTaskTemplates.Count > 0)
+        {
+            <p id="partial-task-templates">@Localizer.WithUserText("PartialTaskTemplates", new ListedText(Made.PartialTaskTemplates))</p>
+        }
     </div>
     <a id="open-made-project" class="btn btn-sm btn-primary" href="@ProjectPage.RouteOf(Made.ProjectId)">@Localizer["OpenProject"]</a>
 </div>

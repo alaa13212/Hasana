@@ -28,6 +28,7 @@ public static class RuleActionText
         { Kind: RuleActionKind.Assign, PersonId: { } personId } when choices.FaultWith(RuleThing.Person, personId) is not null => null,
         { Kind: RuleActionKind.Assign, PersonId: { } personId } => AssigneeHint(personId, choices),
         { Kind: RuleActionKind.Assign, TeamId: { } teamId } when choices.Teams.NameOf(teamId) is { } team => new RulePhrase("RuleGoesToIntake", team),
+        { Kind: RuleActionKind.Assign, RoleId: { } roleId } when choices.Roles.NameOf(roleId) is not null => new RulePhrase("RuleRoleHint"),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
         { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
@@ -44,8 +45,10 @@ public static class RuleActionText
         { Status: { } status } => new RulePhrase("RuleActionSetTo", RuleText.Words(status)),
         { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", RuleText.AssigneeName(personId, choices)),
         { TeamId: { } teamId } => new RulePhrase("RuleActionAssignTo", RuleText.TeamName(teamId, choices)),
+        { RoleId: { } roleId } => new RulePhrase("RuleActionAssignTo", RuleText.RoleName(roleId, choices)),
         { Kind: RuleActionKind.AddComment, IsComplete: true } => CommentPhrase(action, choices),
-        { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined([.. action.FollowerIds.Select(id => RuleText.PersonName(id, choices)), .. RoleWords(action.Roles)])),
+        { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined(
+            [.. action.FollowerIds.Select(id => RuleText.PersonName(id, choices)), .. action.FollowerRoleIds.Select(id => RuleText.RoleName(id, choices)), .. RoleWords(action.Roles)])),
         { IsComplete: true } when localizer.Told(action.ToEffect()!.Value, choices) is { } told => told,
         _ => new RulePhrase(EnumStringExtensions.KeyOf(action.Kind.Value)),
     };
@@ -120,6 +123,9 @@ public static class RuleActionText
 
         if (task.TeamId is { } teamId)
             details.Add(new RulePhrase("RuleNewTaskFor", RuleText.TeamName(teamId, choices)));
+
+        if (task.RoleId is { } roleId)
+            details.Add(new RulePhrase("RuleNewTaskFor", RuleText.RoleName(roleId, choices)));
 
         if (task.Due is { } due)
             details.Add(due.Offset == 0 ? new RulePhrase("RuleNewTaskDueToday") : new RulePhrase("RuleNewTaskDueIn", localizer.CountInPhrase(due)));

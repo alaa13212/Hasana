@@ -76,18 +76,17 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         };
     }
 
-    public async Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long owningTeamId, CancellationToken cancellationToken)
     {
         IQueryable<Project> readable = db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
-        return await WithSectionsAsync(readable.Where(Project.IsActive).Where(project => db.Projects.Any(own => own.Id == projectId && own.TeamId == project.TeamId)), cancellationToken);
+        return await WithSectionsAsync(readable.Where(Project.IsActive).Where(project => project.TeamId == owningTeamId), cancellationToken);
     }
 
-    public async Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long projectId, long[]? personIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long owningTeamId, long[]? personIds, CancellationToken cancellationToken)
     {
         if (personIds is { Length: 0 })
             return [];
 
-        long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds == null || personIds.Contains(seat.PersonId)).Include(seat => seat.Team).AsNoTracking().ToListAsync(cancellationToken);
         return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }

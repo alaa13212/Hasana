@@ -2,17 +2,19 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Teams
 @inject IProjectService ProjectService
+@inject IProjectTemplateService Templates
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="review-rules-section" Heading="@Localizer["ReviewRules"]">
+<PageSection Id="review-rules-section" Heading="@Localizer["ReviewRules"]" Hint="@(TemplateId is null ? null : Localizer["TemplateReviewRulesHint"].Value)">
     <Actions>
         @if (_rules is { CanEdit: true })
         {
             <FormDialog Id="edit-review-rules" Title="@Localizer["EditReviewRules"]" SubmitText="@Localizer["SaveReviewRules"]" ButtonIcon="IconName.Pencil" Model="_form"
-                        Send="SaveAsync" OnAccepted="ReloadAsync">
+                        Send="SaveAsync" OnAccepted="ShowSavedAsync">
                 <ToggleField Id="approval-completes" Label="@Localizer["ApprovalCompletesTask"]" @bind-Value="_form.ShouldCompleteOnApproval"/>
                 <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
                 <ToggleField Id="merge-required" Label="@Localizer["MustBeMerged"]" @bind-Value="_form.ShouldRequireMerge"/>
@@ -57,21 +59,25 @@
     private ReviewRulesForm? _filledFrom;
     private IReadOnlyList<PersonSummary> _people = [];
 
-    /// <summary>The id of the project whose rules are shown.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>The id of the project whose rules are shown, unless <see cref="TemplateId" /> is set.</summary>
+    [Parameter]
     public long ProjectId { get; set; }
 
-    /// <summary>The name of the team that owns the project, which the note for read-only rules names.</summary>
+    /// <summary>The id of the project template whose rules are shown; null for those of a project.</summary>
+    [Parameter]
+    public long? TemplateId { get; set; }
+
+    /// <summary>The name of the team that owns the project or template, which the note for read-only rules names.</summary>
     [Parameter, EditorRequired]
     public string TeamName { get; set; } = string.Empty;
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Project, ProjectId)];
+    protected override IEnumerable<LiveItem> Watching => TemplateId is null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
-    protected override ReadSource LoadsFor => new(this, ProjectId);
+    protected override ReadSource LoadsFor => new(this, ProjectId, TemplateId);
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        ProjectReviewRules rules = await ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken);
+        ProjectReviewRules rules = await (TemplateId is { } templateId ? Templates.GetReviewRulesAsync(templateId, cancellationToken) : ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken));
         _people = await TeamService.GetPeopleAsync(cancellationToken);
         _rules = rules;
         ReviewRulesForm standing = ReviewRulesForm.Of(ProjectId, rules);
@@ -81,7 +87,15 @@
 
     private async Task SaveAsync(ReviewRulesForm form)
     {
-        await ProjectService.SetReviewRulesAsync(form, CancellationToken.None);
+        await (TemplateId is { } templateId
+            ? Templates.SetReviewRulesAsync(new TemplateReviewRulesForm { TemplateId = templateId, Rules = form }, CancellationToken.None)
+            : ProjectService.SetReviewRulesAsync(form, CancellationToken.None));
         _filledFrom = null;
+    }
+
+    private async Task ShowSavedAsync()
+    {
+        await ReloadAsync();
+        await OnChanged.InvokeAsync();
     }
 }

@@ -1477,4 +1477,22 @@ public enum Refusal
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
     InvitedPersonChanged,
+
+    /// <summary>A Template role has no name.</summary>
+    MissingTemplateRole,
+
+    /// <summary>Two Template roles of a project template share a name.</summary>
+    DuplicateTemplateRole,
+
+    /// <summary>The project template has no Template role with this id, or the role is named where no template is.</summary>
+    UnknownTemplateRole,
+
+    /// <summary>A Template role was filled twice, or with both a person and a team.</summary>
+    InvalidTemplateRoleFill,
+
+    /// <summary>No Form or Rule of a project template the caller may use has this id.</summary>
+    UnknownTemplatePart,
+
+    /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
+    TemplatePartSavedMeanwhile,
 }

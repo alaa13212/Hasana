@@ -6,14 +6,14 @@ namespace Hasana.Infrastructure.Attachments;
 
 /// <summary>
 ///     What holds an attachment: a project, as its Key resource, or a task, or the project that is held for it: that of the Form whose answers, not sent yet, it was uploaded
-///     for, or that of the Task template it is on, null when that is deleted.
+///     for, or that of the Task template it is on, null when that is deleted, or the project template that Task template belongs to.
 /// </summary>
-internal sealed record AttachmentHolder(long? TaskId, long? ProjectId, long? HeldProjectId = null)
+internal sealed record AttachmentHolder(long? TaskId, long? ProjectId, long? HeldProjectId = null, long? ProjectTemplateId = null)
 {
     /// <summary>The holder of an attachment.</summary>
     public static Expression<Func<Attachment, AttachmentHolder>> Of { get; } = attachment =>
         new AttachmentHolder(attachment.TaskId, attachment.ProjectId, attachment.Form != null ? attachment.Form.ProjectId
-            : attachment.TaskTemplate == null ? null : attachment.TaskTemplate.ProjectId);
+            : attachment.TaskTemplate == null ? null : attachment.TaskTemplate.ProjectId, attachment.TaskTemplate == null ? null : attachment.TaskTemplate.ProjectTemplateId);
 
     /// <summary>What a change to the attachment changes for who watches.</summary>
     public LiveItem Item => ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, TaskId!.Value);
