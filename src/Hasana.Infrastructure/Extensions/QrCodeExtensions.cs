@@ -11,7 +11,7 @@ internal static class QrCodeExtensions
     /// <summary>The QR code a camera reads <paramref name="text" /> from.</summary>
     public static QrCode ToQrCode(this string text)
     {
-        Generated code = Generated.EncodeText(text, Generated.Ecc.Medium);
+        Generated code = Generated.EncodeText(text, Generated.Ecc.Low);
         return new QrCode(code.Size + 2 * MARGIN, code.ToGraphicsPath(MARGIN));
     }
 }

@@ -18,6 +18,12 @@ public readonly record struct AuthenticatorSecret(string Text)
     /// <summary>The bytes in a secret.</summary>
     public const int SECRET_BYTES = 20;
 
+    /// <summary>The characters of an issuer that its address holds, so that its QR code stays easy to scan.</summary>
+    private const int ISSUER_LENGTH = 30;
+
+    /// <summary>The characters of an account that its address holds.</summary>
+    private const int ACCOUNT_LENGTH = 64;
+
     private const string OTPAUTH_PREFIX = "otpauth://totp/";
 
     private const int STEP_SECONDS = 30;
@@ -54,11 +60,11 @@ public readonly record struct AuthenticatorSecret(string Text)
         return (truncated % CODE_MODULUS).ToString($"D{DIGITS}", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The otpauth address that holds this secret for <paramref name="account" /> at <paramref name="issuer" />, which an authenticator app opens.</summary>
+    /// <summary>The otpauth address that holds this secret for <paramref name="account" /> at <paramref name="issuer" />, which an authenticator app opens; it holds only the start of a long name.</summary>
     public string AddressFor(string issuer, string account)
     {
-        string name = Uri.EscapeDataString(issuer);
-        return $"{OTPAUTH_PREFIX}{name}:{Uri.EscapeDataString(account)}?secret={Text}&issuer={name}";
+        string name = Uri.EscapeDataString(StartOf(issuer, ISSUER_LENGTH));
+        return $"{OTPAUTH_PREFIX}{name}:{Uri.EscapeDataString(StartOf(account, ACCOUNT_LENGTH))}?secret={Text}&issuer={name}";
     }
 
     /// <summary>The step whose code is <paramref name="code" />, within the drift of <paramref name="now" />; null when none matches.</summary>
@@ -73,6 +79,10 @@ public readonly record struct AuthenticatorSecret(string Text)
 
         return null;
     }
+
+    /// <summary><paramref name="name" />, or its first <paramref name="length" /> characters and an ellipsis when it is longer.</summary>
+    private static string StartOf(string name, int length) =>
+        name.EnumerateRunes().Count() <= length ? name : string.Concat(name.EnumerateRunes().Take(length)).TrimEnd() + "…";
 
     private static bool IsSameCode(string expected, string given) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(given));

@@ -41,7 +41,7 @@
             else
             {
                 <p id="setup-steps">@Localizer[_status.IsPasswordAsked ? "AuthenticatorSetupStepsWithPassword" : "AuthenticatorSetupSteps"]</p>
-                <svg id="setup-qr" class="size-48 bg-white" viewBox="0 0 @_setup.QrCode.Size @_setup.QrCode.Size" shape-rendering="crispEdges" role="img" aria-label="@Localizer["AuthenticatorQrCode"]">
+                <svg id="setup-qr" class="size-64 bg-white" viewBox="0 0 @_setup.QrCode.Size @_setup.QrCode.Size" shape-rendering="crispEdges" role="img" aria-label="@Localizer["AuthenticatorQrCode"]">
                     <path fill="black" d="@_setup.QrCode.Path"/>
                 </svg>
                 <code id="setup-secret" class="code-line" dir="ltr">@_setup.Secret</code>

@@ -38,6 +38,18 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task The_longest_organisation_name_still_gives_a_QR_code_a_camera_can_read()
+    {
+        await using Install install = await SharedInstallAsync();
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        await db.Organisations.ExecuteUpdateAsync(update => update.SetProperty(organisation => organisation.Name, new string('漢', 200)), Ct);
+
+        AuthenticatorSetup setup = await install.OmarCodes.StartSetupAsync(Ct);
+
+        Assert.InRange(setup.QrCode.Size, 29, 100);
+    }
+
+    [Fact]
     public async Task A_member_adds_an_authenticator_code_and_sign_in_then_asks_for_it()
     {
         await using Install install = await SharedInstallAsync();
