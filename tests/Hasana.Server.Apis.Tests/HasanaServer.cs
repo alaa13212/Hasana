@@ -387,7 +387,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         });
 
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
-        TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
+        TestApiClientFactory.CreateScope(CreateDefaultClient(new FailureDetailHandler(), new CookieContainerHandler(cookies)));
 
     private void ClearClientCache()
     {
