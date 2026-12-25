@@ -101,7 +101,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
 
         AsanaImportView view = await Crawl.LoadEverythingAsync();
 
-        Assert.Equal((4, 4, 4), (view.Load!.Added.Goals, view.Load.GoalCount, view.Load.DoneGoals));
+        Assert.Equal((4, 4, 4), (view.Load!.Added.Goals, view.Load.Goals.Count, view.Load.Goals.Done));
         var goals = await db.Goals.OrderBy(goal => goal.AsanaGid).Select(goal => new { goal.AsanaGid, goal.Name, Team = goal.Team == null ? null : goal.Team.Name, IsStamped = goal.ImportLoadId != null }).ToListAsync(Ct);
         Assert.Equal([("6001", "Paint", "Art", true), ("6002", "Grow", null, true), ("6003", "Shine", "Art", true), ("6004", "Loose", null, true)],
             goals.Select(goal => (goal.AsanaGid!, goal.Name, goal.Team, goal.IsStamped)));
@@ -175,8 +175,72 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
         GoalValueRow brought = Assert.Single((await Workspace.Server.Api<IGoalProgressService>(Workspace.Admin.Browser).GetProgressAsync(await GoalIdAsync("Money"), Ct)).Values);
         Assert.Equal((null, true), (brought.Person, brought.IsImported));
         Assert.Equal(
-            [("Outside", ImportReportKind.GoalMeasuredOutside, "$4"), ("Project tasks", ImportReportKind.GoalMeasuredByProjectTasks, "25%"), ("Stuck", ImportReportKind.GoalMeasureDropped, "5"), ("Tasks", ImportReportKind.GoalMeasuredByTasks, "62%")],
+            [("Outside", ImportReportKind.GoalMeasuredOutside, "$4"), ("Project tasks", ImportReportKind.GoalMeasuredByProjectTasks, "25%"), ("Stuck", ImportReportKind.GoalByHandDropped, "5"), ("Tasks", ImportReportKind.GoalMeasuredByTasks, "62%")],
             await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task A_goal_without_a_start_or_target_is_listed_with_how_Asana_measured_it_and_one_of_sub_goals_stays_with_them()
+    {
+        Crawl.OfferGoals(("6001", "No target", "Art", []), ("6002", "No start", "Art", []), ("6003", "Tasks", "Art", []), ("6004", "Project tasks", "Art", []), ("6005", "Outside", "Art", []), ("6006", "Sum from 0", "Art", []),
+            ("6007", "Sum to nothing", "Art", []));
+        Measure("6001", """{"unit":"none","progress_source":"manual","initial_number_value":5,"current_number_value":7,"current_display_value":"7"}""");
+        Measure("6002", """{"unit":"currency","currency_code":"SAR","progress_source":"manual","target_number_value":50,"current_number_value":8,"current_display_value":"8 SAR"}""");
+        Measure("6003", """{"unit":"none","progress_source":"task_completion","current_number_value":3,"current_display_value":"3"}""");
+        Measure("6004", """{"unit":"none","progress_source":"project_task_completion","current_number_value":4,"current_display_value":"4"}""");
+        Measure("6005", """{"unit":"none","progress_source":"external","current_number_value":6,"current_display_value":"6"}""");
+        Measure("6006", """{"unit":"currency","currency_code":"SAR","progress_source":"subgoal_progress","target_number_value":900,"current_number_value":300}""");
+        Measure("6007", """{"unit":"currency","currency_code":"SAR","progress_source":"subgoal_progress","current_number_value":300,"current_display_value":"300 SAR"}""");
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        foreach (string dropped in new[] { "No target", "No start", "Tasks", "Project tasks", "Outside" })
+            Assert.Equal((GoalMeasure.NONE, null), await ProgressAsync(dropped));
+        Assert.Equal((new GoalMeasure(GoalMeasureKind.SubgoalSum, "SAR", 0, 900), null), await ProgressAsync("Sum from 0"));
+        Assert.Equal((GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage), null), await ProgressAsync("Sum to nothing"));
+        Assert.Equal(
+            [
+                ("No start", ImportReportKind.GoalByHandDropped, "8 SAR"), ("No target", ImportReportKind.GoalByHandDropped, "7"), ("Outside", ImportReportKind.GoalByOutsideDropped, "6"),
+                ("Project tasks", ImportReportKind.GoalByProjectTasksDropped, "4"), ("Sum to nothing", ImportReportKind.GoalSumMadeAverage, "300 SAR"), ("Tasks", ImportReportKind.GoalByTasksDropped, "3"),
+            ],
+            await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task An_owner_who_is_deactivated_or_whom_Hasana_does_not_know_does_not_own_the_goal()
+    {
+        TestWorkspace.Member omar = await Workspace.AddPersonToAsync("Omar Said", (Games, TeamRole.Lead));
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        await db.People.Where(person => person.Id == omar.Id).ExecuteUpdateAsync(set => set.SetProperty(person => person.DeactivatedAt, Workspace.Server.Clock.GetUtcNow()), Ct);
+        Crawl.Staff([("601", "Omar Said", omar.Email)]);
+        Crawl.OfferGoals(("6001", "Play", "Games", []), ("6002", "Paint", "Art", []));
+        Crawl.DescribeGoal("6001", """{"owner":{"gid":"601","name":"Omar Said"}}""");
+        Crawl.DescribeGoal("6002", """{"owner":{"gid":"699","name":"Gone Long Ago"}}""");
+        await Crawl.CrawlAsync();
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([null, null], await db.Goals.Select(goal => goal.OwnerId).ToListAsync(Ct));
+        Assert.Equal([("Paint", ImportReportKind.GoalOwnerDropped, "Gone Long Ago"), ("Play", ImportReportKind.GoalOwnerDropped, "Omar Said")], await GoalEntriesAsync());
+    }
+
+    [Fact]
+    public async Task An_Asana_team_whose_goals_go_elsewhere_than_its_projects_is_listed_where_it_loses_the_goal()
+    {
+        long sales = await Workspace.CreateTeamAsync("Sales");
+        Crawl.Offer(("1001", "Pipeline", "Sales"), ("1002", "Old site", "Art"), ("1003", "Lobby", "Games"));
+        Crawl.OfferGoals(("6001", "Secret", "Sales", []), ("6002", "Open", "Sales", []));
+        Crawl.DescribeGoal("6001", """{"privacy_setting":"members_only"}""");
+        foreach (string goal in new[] { "6001", "6002" })
+            Crawl.Asana.Changed[$"memberships/{goal}"] = """{"data":[{"gid":"9001","access_level":"editor","member":{"gid":"team-Sales","resource_type":"team","name":"Sales"}}]}""";
+        await Crawl.CrawlAsync();
+        Assert.Equal(sales, (await RowAsync("Sales")).TeamId);
+        await ChooseTeamAsync("Sales", await TeamIdAsync("Art"));
+
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Equal([("Open", ImportReportKind.GoalEditingLost, "Sales"), ("Secret", ImportReportKind.GoalSharedTeamDropped, "Sales")], await GoalEntriesAsync());
     }
 
     [Fact]
@@ -227,8 +291,8 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
             (await db.GoalMembers.OrderBy(member => member.Goal.Name).ThenBy(member => member.Person.Name).Select(member => new { Goal = member.Goal.Name, member.Person.Name }).ToListAsync(Ct)).Select(member => (member.Goal, member.Name)));
         Assert.Equal(
             [
-                ("Hidden growth", ImportReportKind.GoalEditingLost, "Omar Said"), ("Hidden growth", ImportReportKind.GoalTeamDropped, "Art"), ("Hidden growth", ImportReportKind.GoalTeamDropped, "Sales"),
-                ("Secret", ImportReportKind.GoalEditingLost, "Omar Said"), ("Secret", ImportReportKind.GoalTeamDropped, "Sales"), ("Shared", ImportReportKind.GoalEditingLost, "Omar Said"),
+                ("Hidden growth", ImportReportKind.GoalEditingLost, "Omar Said"), ("Hidden growth", ImportReportKind.GoalSharedTeamDropped, "Art"), ("Hidden growth", ImportReportKind.GoalSharedTeamDropped, "Sales"),
+                ("Secret", ImportReportKind.GoalEditingLost, "Omar Said"), ("Secret", ImportReportKind.GoalSharedTeamDropped, "Sales"), ("Shared", ImportReportKind.GoalEditingLost, "Omar Said"),
             ],
             await GoalEntriesAsync());
         Assert.False(await db.InboxItems.AnyAsync(item => item.GoalId != null, Ct));
@@ -301,7 +365,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
         await Crawl.StartAsync(ImportLoadKind.Project, "Old site");
         AsanaImportView view = await Crawl.UntilLoadedAsync();
 
-        Assert.Equal((ImportLoadState.Finished, 0), (view.Load!.State, view.Load.GoalCount));
+        Assert.Equal((ImportLoadState.Finished, 0), (view.Load!.State, view.Load.Goals.Count));
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Assert.Equal(["Tidy"], await db.Goals.Select(goal => goal.Name).ToListAsync(Ct));
     }
@@ -323,7 +387,85 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
 
         AsanaImportView view = await Crawl.LoadEverythingAsync();
         Assert.Equal((1, 0, 3), (view.Crawl.RefusedItems, view.Load!.Added.Goals, view.Load.Added.Projects));
+        Assert.Empty(view.Crawl.RefusedLists);
         Assert.Equal(0, (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).GoalTeamCount);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task A_refused_list_of_goals_keeps_the_Goal_team_rows_their_teams_and_what_an_earlier_crawl_read(HttpStatusCode answer)
+    {
+        Crawl.OfferGoals(("6001", "Paint", "Art", ["1001"]));
+        Crawl.DescribeGoal("6001", """{"privacy_setting":"members_only"}""");
+        Crawl.Asana.Changed["memberships/6001"] = """{"data":[{"gid":"9001","access_level":"viewer","member":{"gid":"601","resource_type":"user","name":"Nour Aziz"}}]}""";
+        await Crawl.CrawlAsync();
+        await ChooseTeamAsync("Art", Games);
+        Crawl.Asana.Errors["workspaces/100/goals"] = answer;
+
+        await Crawl.CrawlAgainAsync();
+
+        Assert.Equal([RawItemKind.Goals], (await Crawl.Import.GetAsync(Ct)).Crawl.RefusedLists);
+        Assert.Equal([("Art", "Games")], await TeamsOfRowsAsync());
+        await LoadTrialAsync(await TrialAsync("Spring release"));
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(["Nour Aziz"], await db.GoalMembers.Select(member => member.Person.Name).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_teams_chosen_for_Goal_team_rows_outlast_a_deleted_Raw_crawl_and_a_refused_list()
+    {
+        Crawl.OfferGoals(("6001", "Paint", "Art", []));
+        await Crawl.CrawlAsync();
+        await ChooseTeamAsync("Art", Games);
+        await Crawl.Import.DeleteRawCrawlAsync(new RawCrawlDeletion(), Ct);
+        Crawl.Asana.Errors["workspaces/100/goals"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAgainAsync();
+
+        Assert.Equal([("Art", "Games")], await TeamsOfRowsAsync());
+        Assert.Equal(0, (await Crawl.LoadEverythingAsync()).Load!.Added.Goals);
+    }
+
+    [Fact]
+    public async Task A_list_of_goals_over_several_pages_is_read_whole_and_one_refused_after_its_first_page_counts_as_refused()
+    {
+        const string goals = "workspaces/100/goals";
+        Crawl.OfferGoals(("6002", "Second", "Art", []));
+        string second = Crawl.Asana.Changed[goals];
+        Crawl.OfferGoals(("6001", "First", "Art", []));
+        Crawl.Asana.Changed[goals] = Crawl.Asana.Changed[goals][..^1] + ""","next_page":{"offset":"p2"}}""";
+        Crawl.Asana.Changed[$"{goals}?offset=p2"] = second;
+        Crawl.Asana.Errors[$"{goals}?offset=p2"] = HttpStatusCode.Forbidden;
+        await Crawl.CrawlAsync();
+        AsanaImportView refused = await Crawl.Import.GetAsync(Ct);
+        Assert.Equal([RawItemKind.Goals], refused.Crawl.RefusedLists);
+        Assert.Empty(await TeamsOfRowsAsync());
+
+        Crawl.Asana.Errors.Clear();
+        await Crawl.CrawlAgainAsync();
+        await Crawl.LoadEverythingAsync();
+
+        Assert.Empty((await Crawl.Import.GetAsync(Ct)).Crawl.RefusedLists);
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(["First", "Second"], await db.Goals.OrderBy(goal => goal.Name).Select(goal => goal.Name).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Stopping_a_load_removes_the_goals_it_added()
+    {
+        Crawl.OfferGoals(("6001", "Grow", null, []), ("6002", "Paint", "Art", []));
+        await Crawl.CrawlAsync();
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Workspace.Server.Files.SilentKey = await db.RawItems.Where(item => item.Kind == RawItemKind.GoalMembers && item.Gid == "6002").Select(item => item.StorageKey).SingleAsync(Ct);
+        await Crawl.Load.StartAsync(Bulk(), Ct);
+        AsanaImportView running = await Crawl.UntilAsync(view => view.Load!.Goals.Done == 1, "The first goal was not counted.");
+        Assert.Equal(2, running.Load!.Goals.Count);
+        Assert.Equal(["Grow"], await db.Goals.Select(goal => goal.Name).ToListAsync(Ct));
+
+        await Crawl.Load.StopAsync(Ct);
+
+        Assert.Equal(ImportLoadState.Stopped, (await Crawl.Import.GetAsync(Ct)).Load!.State);
+        Assert.Equal((0, 0), (await db.Goals.CountAsync(Ct), await db.Projects.CountAsync(Ct)));
     }
 
     [Fact]

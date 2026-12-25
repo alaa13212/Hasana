@@ -29,7 +29,7 @@ public interface IGoalProgressService
 
     /// <summary>
     ///     Removes any value set by hand for a goal, an earlier one too, and keeps no record of it; the value before the latest is current again once that is removed. Refuses with
-    ///     <see cref="Refusal.UnknownGoal" />, with <see cref="Refusal.GoalValueNotAllowed" /> and with <see cref="Refusal.UnknownGoalValue" />, for one kept by the day too.
+    ///     <see cref="Refusal.UnknownGoal" />, with <see cref="Refusal.GoalValueNotAllowed" /> and with <see cref="Refusal.UnknownGoalValue" />, for one kept by the day or brought by an import too.
     /// </summary>
     Task RemoveValueAsync(long goalId, long valueId, CancellationToken cancellationToken);
 }

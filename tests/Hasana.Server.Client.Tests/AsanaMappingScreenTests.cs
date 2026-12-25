@@ -216,6 +216,20 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void Each_team_picker_and_Show_more_button_is_named_by_its_row_or_section(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW with { GoalTeams = GOAL_VIEW.GoalTeams, ProjectCount = 9, PortfolioCount = 9, GoalTeamCount = 9, UserCount = 9 });
+
+        Assert.Equal(
+            [Localise("Team for the project Spring release", "فريق المشروع Spring release"), Localise("Team for the portfolio Launches", "فريق المحفظة Launches"), Localise("Team for the goals of Art", "الفريق الذي تذهب إليه أهداف Art")],
+            new[] { "mapping-team-1", "portfolio-team-21", "goal-team-team-31" }.Select(id => Plain(page.Find($"label:has(#{id}) .sr-only").TextContent)));
+        Assert.Equal(Localise("Show more: Goals and teams", "عرض المزيد: الأهداف والفرق"), Plain(page.Find("#show-more-goal-teams").GetAttribute("aria-label")));
+        string?[] names = page.FindAll("[id^=show-more-]").Select(button => button.GetAttribute("aria-label")).ToArray();
+        Assert.Equal((4, 4), (names.Length, names.Distinct().Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_portfolio_Asana_does_not_show_says_so_and_not_that_it_waits_for_a_team(string code)
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW with { Portfolios = [new PortfolioMappingRow(22, "Hidden", null, null) { IsUnavailable = true }], PortfolioCount = 1 });
@@ -334,6 +348,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.NotNull(page.Find("#mapping-1")));
         return page;
     }
+
+    private static string? Plain(string? text) => text?.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim();
 
     private string Localise(string english, string arabic) => _code == "ar" ? arabic : english;
 }

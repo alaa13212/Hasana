@@ -384,6 +384,21 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
     }
 
     [Fact]
+    public async Task A_refused_list_of_portfolios_is_named_and_keeps_the_rows_their_teams_and_what_an_earlier_crawl_read()
+    {
+        Crawl.OfferPortfolios(("4001", "Launches", ["1001"]));
+        await Crawl.CrawlAsync();
+        await ChooseTeamAsync("Launches", Games);
+        Crawl.Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.Forbidden;
+
+        await Crawl.CrawlAgainAsync();
+
+        Assert.Equal([RawItemKind.Portfolios], (await Crawl.Import.GetAsync(Ct)).Crawl.RefusedLists);
+        Assert.Equal([("Launches", "Games", false)], (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Portfolios.Select(row => (row.Name, row.TeamName, row.IsUnavailable)));
+        Assert.Equal(1, (await Crawl.LoadEverythingAsync()).Load!.Added.Portfolios);
+    }
+
+    [Fact]
     public async Task A_portfolio_Asana_does_not_share_once_keeps_its_row_and_team_and_is_reported_as_left_out()
     {
         string longName = $"Launches {new string('x', 250)}";
@@ -403,7 +418,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
         Assert.Equal([("4001", ImportReportKind.PortfolioUnavailable)], (await PortfolioEntriesAsync()).Select(entry => (entry.SourceGid, entry.Kind)));
         await Crawl.Load.RemoveTrialAsync(Ct);
         AsanaImportView view = await Crawl.LoadEverythingAsync();
-        Assert.Equal((0, 0), (view.Load!.Added.Portfolios, view.Load.PortfolioCount));
+        Assert.Equal((0, 0), (view.Load!.Added.Portfolios, view.Load.Portfolios.Count));
         Assert.Equal([("4001", ImportReportKind.PortfolioUnavailable), ("4002", ImportReportKind.PortfolioUnavailable), ("4003", ImportReportKind.PortfolioUnavailable)],
             (await PortfolioEntriesAsync()).Select(entry => (entry.SourceGid, entry.Kind)).Order());
 
@@ -475,8 +490,8 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
         }
 
         Assert.Equal(["Web"], await db.Portfolios.Select(portfolio => portfolio.Name).ToListAsync(Ct));
-        AsanaImportView running = await Crawl.UntilAsync(view => view.Load!.DonePortfolios == 1, "The first portfolio was not counted.");
-        Assert.Equal((3, 3, 2), (running.Load!.DoneProjects, running.Load.ProjectCount, running.Load.PortfolioCount));
+        AsanaImportView running = await Crawl.UntilAsync(view => view.Load!.Portfolios.Done == 1, "The first portfolio was not counted.");
+        Assert.Equal((3, 3, 2), (running.Load!.DoneProjects, running.Load.ProjectCount, running.Load.Portfolios.Count));
 
         await Crawl.Load.StopAsync(Ct);
 

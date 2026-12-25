@@ -22,7 +22,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
         await imported.RemoveAsync(new ImportRemoval(load.LoadId, planned.Goal.Gid), cancellationToken);
         GoalFacts facts = await ReadFactsAsync(planned.Goal.Gid, cancellationToken);
         if (facts.Visibility == ItemVisibility.Private)
-            await people.EnsureAsync(facts.Shares.Where(share => !share.IsTeam).Concat(facts.Owner is { } owner ? [owner] : []).Select(share => share.Member).ToList(), cancellationToken);
+            await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         DateOnly undatedDay = facts.NewestUpdateAt is { } postedAt ? calendar.DayOf(postedAt) : calendar.Today;
@@ -61,13 +61,9 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
     private async Task<GoalFacts> ReadFactsAsync(string gid, CancellationToken cancellationToken)
     {
         StoredRawItems items = crawl.SharedItems;
-        JsonObject record = (await crawl.ReadDefinitionsAsync(RawItemKind.Goals, cancellationToken)).GetValueOrDefault(gid) ?? throw new InvalidOperationException($"The crawl holds no record of the goal {gid}.");
-        IEnumerable<AsanaShare?> sharing = await items.ReadLatestAsync(RawItemKind.GoalMembers, gid, cancellationToken) is { } memberships
-            ? memberships.RecordsOf().Select(AsanaShare.Of)
-            : record["followers"].RecordsOf().Select(AsanaShare.OfListed);
-        string? ownerGid = record["owner"].GidOf();
-        JsonNode? updates = await items.ReadAsync(RawItemKind.GoalStatusUpdates, gid, cancellationToken);
-        return new GoalFacts(record, sharing.OfType<AsanaShare>().Where(share => share.Member.Gid != ownerGid).DistinctBy(share => share.Member.Gid).ToList(), updates.RecordsOf().ToList());
+        JsonObject record = await crawl.FindDefinitionAsync(RawItemKind.Goals, gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no record of the goal {gid}.");
+        AsanaShares sharing = AsanaShares.Of(record, await items.ReadLatestAsync(RawItemKind.GoalMembers, gid, cancellationToken));
+        return new GoalFacts(record, sharing, (await items.ReadAsync(RawItemKind.GoalStatusUpdates, gid, cancellationToken)).RecordsOf().ToList());
     }
 
     /// <summary>Measures the goal as Asana did, at the number it was at there, and reports what of that is lost.</summary>
@@ -88,18 +84,17 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
     private async Task ShareAsync(Arrival arrival, CancellationToken cancellationToken)
     {
         (GoalFacts facts, Goal goal, ImportReport report) = arrival;
-        List<HeldShare> held = (await shares.HoldAsync(facts.Owner is { } owner ? [owner, .. facts.Shares] : facts.Shares, cancellationToken)).ToList();
+        HeldShares held = await shares.HoldAsync(facts.Shares, cancellationToken);
         await db.HoldTeamTreeAsync(cancellationToken);
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        if (facts.Owner is not null)
+        if (held.Owner is { } owner)
         {
-            HeldShare named = held[0];
-            if (named.PersonId is { } ownerId && await db.People.AnyAsync(person => person.Id == ownerId && person.DeactivatedAt == null, cancellationToken) && (await RightsOfAsync(ownerId)).CanOwn(goal.TeamId))
+            if (owner.PersonId is { } ownerId && await db.People.AnyAsync(person => person.Id == ownerId && person.DeactivatedAt == null, cancellationToken) && (await RightsOfAsync(ownerId)).CanOwn(goal.TeamId))
                 goal.OwnerId = ownerId;
             else
             {
-                report.Add(new ReportedLoss(ImportReportKind.GoalOwnerDropped, named.Share.Member.Name));
-                held[0] = named with { Share = named.Share with { CanEdit = false } };
+                report.Add(new ReportedLoss(ImportReportKind.GoalOwnerDropped, owner.Share.Member.Name));
+                held = held with { Owner = owner with { Share = owner.Share with { CanEdit = false } } };
             }
         }
 
@@ -107,10 +102,9 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
         {
             Visibility = goal.Visibility,
             TeamId = goal.TeamId,
-            AsanaTeamGid = facts.Record["team"].GidOf(),
             CanChangeAsync = async personId => (await RightsOfAsync(personId)).CanChange(goal.TeamId),
             EditingLost = ImportReportKind.GoalEditingLost,
-            TeamDropped = ImportReportKind.GoalTeamDropped,
+            TeamDropped = ImportReportKind.GoalSharedTeamDropped,
             Report = report,
         };
         goal.Members.AddRange((await shares.SettleAsync(held, target, cancellationToken)).Select(personId => new GoalMember { PersonId = personId }));

@@ -22,13 +22,13 @@
     {
         @if (view.PortfolioCount > 0)
         {
-            <AsanaTeamRows Id="asana-portfolios" RowId="portfolio" Heading="@Localizer["AsanaMappingPortfolios"]" Hint="@Localizer["AsanaMappingPortfoliosHint"]" Rows="view.Portfolios" TotalCount="view.PortfolioCount"
+            <AsanaTeamRows Id="asana-portfolios" RowId="portfolio" TeamKey="AsanaTeamOfPortfolio" Heading="@Localizer["AsanaMappingPortfolios"]" Hint="@Localizer["AsanaMappingPortfoliosHint"]" Rows="view.Portfolios" TotalCount="view.PortfolioCount"
                            IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
         }
 
         @if (view.GoalTeamCount > 0)
         {
-            <AsanaTeamRows Id="asana-goal-teams" RowId="goal-team" Heading="@Localizer["AsanaMappingGoalTeams"]" Hint="@Localizer["AsanaMappingGoalTeamsHint"]" Rows="view.GoalTeams" TotalCount="view.GoalTeamCount"
+            <AsanaTeamRows Id="asana-goal-teams" RowId="goal-team" TeamKey="AsanaTeamOfGoals" Heading="@Localizer["AsanaMappingGoalTeams"]" Hint="@Localizer["AsanaMappingGoalTeamsHint"]" Rows="view.GoalTeams" TotalCount="view.GoalTeamCount"
                            IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangeGoalTeamAsync" OnShowMore="ShowMoreGoalTeamsAsync"/>
         }
     }

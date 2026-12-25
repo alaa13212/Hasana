@@ -7,8 +7,8 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>What Asana holds of a goal to make: its record, who shares it, its owner aside, and its Status updates.</summary>
-internal sealed record GoalFacts(JsonObject Record, IReadOnlyList<AsanaShare> Shares, IReadOnlyList<JsonObject> StatusUpdates)
+/// <summary>What Asana holds of a goal to make: its record, whom it is shared with and its Status updates.</summary>
+internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnlyList<JsonObject> StatusUpdates)
 {
     private const string PUBLIC = "public_to_workspace";
 
@@ -21,9 +21,6 @@ internal sealed record GoalFacts(JsonObject Record, IReadOnlyList<AsanaShare> Sh
 
     /// <summary>Public only when Asana says its whole workspace may see the goal.</summary>
     public ItemVisibility Visibility => Record["privacy_setting"].AsText() == PUBLIC ? ItemVisibility.Public : ItemVisibility.Private;
-
-    /// <summary>The share of its owner; null for a goal with none.</summary>
-    public AsanaShare? Owner => AsanaShare.OfOwner(Record);
 
     /// <summary>When its newest status update was posted; null for a goal with none.</summary>
     public DateTimeOffset? NewestUpdateAt => StatusUpdates.Max(update => update["created_at"].AsMoment());

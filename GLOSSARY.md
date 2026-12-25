@@ -235,7 +235,7 @@ The year, half, quarter or custom dates a Goal runs for; every goal has one. Yea
 _Avoid_: Time period, cycle
 
 **Goal progress**:
-How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand, and the one an automatic goal is at each day, are kept on its **progress line**.
+How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand or brought by an import, and the one an automatic goal is at each day, are kept on its **progress line**.
 _Avoid_: Metric, score
 
 **Goal activity**:
@@ -651,7 +651,7 @@ An Asana approval subtask whose approver arrives as a person, turned into a Deli
 The import after a workspace admin closed it for good: it can never be opened again, only read and its Raw crawl downloaded or deleted.
 
 **Import report**:
-The list each Load leaves for workspace admins of what Asana held that did not arrive as it was.
+The list each Load leaves for workspace admins of what Asana held of its projects, portfolios and goals that did not arrive as it was.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -670,7 +670,7 @@ _Avoid_: Migrated update
 A crawled Asana project's row of the mapping: the Hasana team it goes to, the kind it arrives as (Delivery project or Backlog), whether it is completed, and where its Sign-off stands. Every crawled project has one.
 
 **Goal team row**:
-A row of the mapping for an Asana team that has goals: the Hasana team those goals go to. A company goal has none and becomes an Organisation goal.
+A row of the mapping, seen only by workspace admins until the Bulk import is kept, for an Asana team that has goals: the Hasana team they go to, prefilled with the one most of its projects go to, else the one its name matches. An import that needs a row without a team refuses; a company goal has no row and becomes an Organisation goal.
 
 **Sign-off**:
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. It is advisory: it never blocks a trial or bulk import.
@@ -679,8 +679,8 @@ A signer approving a Project row, or sending it back with a note. The signer is 
 The Asana users of the crawl, each joining the Hasana person with the same email or arriving as a new person, who awaits sign-in or an invite, or is deactivated.
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
+The copy of Asana's data and files exactly as fetched, its portfolios and goals among them, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
 
 **Crawl**:
-The fetching of one Asana workspace into the Raw crawl. One runs at a time, and never beside a Load, which brings it into Hasana.
+The fetching of one Asana workspace, its projects, portfolios and goals, into the Raw crawl; a plan without portfolios or goals counts as having none. One runs at a time, and never beside a Load, which brings it into Hasana.
 _Avoid_: Sync, scrape

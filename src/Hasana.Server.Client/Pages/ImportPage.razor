@@ -96,6 +96,10 @@
                     {
                         <p id="crawl-refused" class="text-warning text-sm">@Localizer.WithUserText("AsanaRefused", BRAND, new LeftToRightText(_view.Crawl.RefusedItems.ToString("N0", CultureInfo.CurrentCulture)))</p>
                     }
+                    @foreach (RawItemKind list in _view.Crawl.RefusedLists)
+                    {
+                        <p @key="list" id="@($"crawl-refused-{list.ToString().ToLowerInvariant()}")" class="text-warning text-sm">@Localizer[$"AsanaRefusedList{list}"]</p>
+                    }
                     @if (Unavailable.Count > 0)
                     {
                         <NameBadges Id="crawl-unavailable" Names="Unavailable.Select(project => project.Name)">@Localizer.WithUserText("AsanaUnavailableProjects", BRAND)</NameBadges>

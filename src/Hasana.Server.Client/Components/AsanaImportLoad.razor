@@ -41,15 +41,15 @@
             </p>
             @if (load.State == ImportLoadState.Running)
             {
-                <progress id="import-progress" class="progress progress-primary w-full" value="@(load.DoneProjects + load.DonePortfolios + load.DoneGoals)" max="@(load.ProjectCount + load.PortfolioCount + load.GoalCount)"></progress>
+                <progress id="import-progress" class="progress progress-primary w-full" value="@(load.DoneProjects + load.Portfolios.Done + load.Goals.Done)" max="@(load.ProjectCount + load.Portfolios.Count + load.Goals.Count)"></progress>
                 <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
-                @if (load.PortfolioCount > 0)
+                @if (load.Portfolios.Count > 0)
                 {
-                    <p id="import-portfolio-count" class="text-sm">@Localizer["AsanaImportPortfolioProgress".PluralKey(load.PortfolioCount), load.DonePortfolios, load.PortfolioCount]</p>
+                    <p id="import-portfolio-count" class="text-sm">@Localizer["AsanaImportPortfolioProgress".PluralKey(load.Portfolios.Count), load.Portfolios.Done, load.Portfolios.Count]</p>
                 }
-                @if (load.GoalCount > 0)
+                @if (load.Goals.Count > 0)
                 {
-                    <p id="import-goal-count" class="text-sm">@Localizer["AsanaImportGoalProgress".PluralKey(load.GoalCount), load.DoneGoals, load.GoalCount]</p>
+                    <p id="import-goal-count" class="text-sm">@Localizer["AsanaImportGoalProgress".PluralKey(load.Goals.Count), load.Goals.Done, load.Goals.Count]</p>
                 }
             }
             @if (load.State == ImportLoadState.Running || load.IsKept)

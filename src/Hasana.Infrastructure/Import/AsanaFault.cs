@@ -9,8 +9,11 @@ internal enum AsanaFault
     /// <summary>The token is refused.</summary>
     TokenRefused,
 
-    /// <summary>The token may not have it, Asana's plan does not offer it, or it is gone.</summary>
+    /// <summary>The token may not have it, or it is gone.</summary>
     Unavailable,
+
+    /// <summary>The plan of the Asana workspace does not offer it.</summary>
+    NotInPlan,
 
     /// <summary>Asana could not take the request as asked.</summary>
     Rejected,

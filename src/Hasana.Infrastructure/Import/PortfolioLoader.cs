@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Teams;
 using Hasana.Domain;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Portfolios;
@@ -25,7 +24,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         string name = planned.Portfolio.Name.AsPlainName(DisplayName.MAX_LENGTH);
         PortfolioFacts? facts = planned.TeamId is null ? null : await ReadFactsAsync(load.LoadId, planned.Portfolio.Gid, cancellationToken);
         if (facts is { Visibility: ItemVisibility.Private })
-            await people.EnsureAsync(facts.Shares.Where(share => !share.IsTeam).Select(share => share.Member).ToList(), cancellationToken);
+            await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
         IReadOnlyDictionary<string, JsonObject> definitions = await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
@@ -62,11 +61,8 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         StoredRawItems items = crawl.SharedItems;
         JsonObject record = await crawl.Portfolios.ReadAsync(gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no record of the portfolio {gid}.");
         JsonNode listed = await items.ReadAsync(RawItemKind.PortfolioItems, gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no items of the portfolio {gid}.");
-        IEnumerable<AsanaShare?> sharing = await items.ReadLatestAsync(RawItemKind.PortfolioMembers, gid, cancellationToken) is { } memberships
-            ? memberships.RecordsOf().Select(AsanaShare.Of)
-            : record["members"].RecordsOf().Select(AsanaShare.OfListed);
         List<JsonObject> held = listed.RecordsOf().Where(item => item.GidOf() is not null).DistinctBy(item => item.GidOf()).ToList();
-        return new PortfolioFacts(record, held, sharing.Prepend(AsanaShare.OfOwner(record)).OfType<AsanaShare>().DistinctBy(share => share.Member.Gid).ToList())
+        return new PortfolioFacts(record, held, AsanaShares.Of(record, await items.ReadLatestAsync(RawItemKind.PortfolioMembers, gid, cancellationToken)))
         {
             ItemRecords = record["custom_field_settings"].RecordsOf().Any() ? await ReadItemRecordsAsync(loadId, held, cancellationToken) : new Dictionary<string, JsonObject>(),
         };

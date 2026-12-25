@@ -4,11 +4,11 @@ namespace Hasana.Infrastructure.Import;
 internal interface IImportShares
 {
     /// <summary>The <paramref name="shares" /> with the people they name, whose rows are held until the open transaction ends.</summary>
-    Task<IReadOnlyList<HeldShare>> HoldAsync(IReadOnlyList<AsanaShare> shares, CancellationToken cancellationToken);
+    Task<HeldShares> HoldAsync(AsanaShares shares, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The ids of the people among <paramref name="shares" /> to add to <paramref name="target" /> as its members: when it is private, each who may not change it anyway. Reports the editing or, for
-    ///     an Asana team other than the one its team became, the access lost.
+    ///     an Asana team that became another Hasana team than the one it goes to, or none, the access lost.
     /// </summary>
-    Task<IReadOnlyList<long>> SettleAsync(IReadOnlyList<HeldShare> shares, ShareTarget target, CancellationToken cancellationToken);
+    Task<IReadOnlyList<long>> SettleAsync(HeldShares shares, ShareTarget target, CancellationToken cancellationToken);
 }

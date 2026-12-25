@@ -1,5 +1,6 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="@Id" Heading="@Heading">
@@ -20,7 +21,7 @@
                 </p>
                 @if (!IsClosed && Teams is not null)
                 {
-                    <MappingTeamPicker Id="@($"{RowId}-team-{row.Id}")" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
+                    <MappingTeamPicker Id="@($"{RowId}-team-{row.Id}")" Label="@Localizer[TeamKey, row.Name.Isolated()]" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
                                        OnChoose="teamId => OnChangeTeam.InvokeAsync(new MappingTeamPick(row.Id, teamId!.Value))"/>
                 }
                 else if (row.TeamName is { } teamName)
@@ -32,7 +33,7 @@
     </ItemList>
     @if (Rows.Count < TotalCount)
     {
-        <ActionButton Id="@($"show-more-{RowId}s")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+        <ActionButton Id="@($"show-more-{RowId}s")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" AriaLabel="@Localizer["AsanaShowMoreOf", Heading.Isolated()]" OnClick="OnShowMore"/>
     }
 </PageSection>
 
@@ -52,6 +53,10 @@
     /// <summary>What the rows decide, shown while the import is open.</summary>
     [Parameter, EditorRequired]
     public string Hint { get; set; } = string.Empty;
+
+    /// <summary>The key of the words that name the team picker of a row, with the row's name in them.</summary>
+    [Parameter, EditorRequired]
+    public string TeamKey { get; set; } = string.Empty;
 
     /// <summary>The rows of the pages read so far.</summary>
     [Parameter, EditorRequired]

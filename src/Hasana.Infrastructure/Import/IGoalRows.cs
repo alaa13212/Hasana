@@ -8,7 +8,7 @@ internal interface IGoalRows
 {
     /// <summary>
     ///     Makes the goals those the crawl read, with what is connected to them, and the Goal team rows those of the Asana teams they belong to, keeping the teams chosen; a goal whose connections Asana
-    ///     refused keeps those it had. The caller saves.
+    ///     refused keeps those it had, and while Asana refuses the list of goals every row stays. The caller saves.
     /// </summary>
     Task SyncAsync(CancellationToken cancellationToken);
 

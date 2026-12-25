@@ -14,7 +14,7 @@ public sealed record GoalProgress
     public required DateTimeOffset LineStartedAt { get; init; }
 
     /// <summary>
-    ///     How far the goal is: the value set last on the line, the starting value while none is, or what an automatic goal is worked out to be now; for a closed goal the
+    ///     How far the goal is: the value set last on the line or brought by an import, the starting value while there is none, or what an automatic goal is worked out to be now; for a closed goal the
     ///     one it closed at. Null while nothing counts towards an automatic goal, and for a goal without a measure.
     /// </summary>
     public required decimal? Current { get; init; }
@@ -22,7 +22,7 @@ public sealed record GoalProgress
     /// <summary>When the goal was at <see cref="Current" />: at its closing, or now.</summary>
     public required DateTimeOffset CurrentAt { get; init; }
 
-    /// <summary>The values on the line, oldest first: those set by hand, or the one kept each day for an automatic goal.</summary>
+    /// <summary>The values on the line, oldest first: those set by hand and the one an import brought, or the one kept each day for an automatic goal.</summary>
     public required IReadOnlyList<GoalValueRow> Values { get; init; }
 
     /// <summary>The values from before the way of measuring or the unit last changed, newest first.</summary>

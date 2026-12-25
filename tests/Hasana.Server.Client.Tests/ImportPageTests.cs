@@ -116,6 +116,18 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Asana did not share the list of goals. An import uses the goals an earlier crawl read, or brings none.")]
+    [InlineData("ar", "لم تشارك Asana قائمة الأهداف. يستخدم الاستيراد الأهداف التي قرأها جلب سابق، وإلا فلا يجلب أي هدف.")]
+    public void A_refused_list_of_goals_is_named_beside_the_count(string code, string said)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Crawl = READY.Crawl with { RefusedItems = 1, RefusedLists = [RawItemKind.Goals] } });
+
+        Assert.Equal(said, page.Find("#crawl-refused-goals").TextContent);
+        Assert.Empty(page.FindAll("#crawl-refused-portfolios"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_crawl_shows_while_Asana_has_not_yet_listed_its_workspaces(string code)
     {
@@ -312,7 +324,7 @@ public sealed class ImportPageTests : LocalisedContextBase
     [InlineData("ar", 12, "استُورد 2 من 12 محفظة")]
     public void The_progress_of_a_load_counts_its_portfolios_after_its_projects(string code, int portfolios, string progress)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, PortfolioCount = portfolios, DonePortfolios = 2 };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, Portfolios = new ImportLoadTally(portfolios, 2) };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 
@@ -327,7 +339,7 @@ public sealed class ImportPageTests : LocalisedContextBase
     [InlineData("ar", 12, "استُورد 2 من 12 هدفًا")]
     public void The_progress_of_a_load_counts_its_goals_after_its_portfolios(string code, int goals, string progress)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, PortfolioCount = 1, DonePortfolios = 1, GoalCount = goals, DoneGoals = 2 };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, Portfolios = new ImportLoadTally(1, 1), Goals = new ImportLoadTally(goals, 2) };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 

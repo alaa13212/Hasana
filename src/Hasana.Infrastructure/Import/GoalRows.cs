@@ -35,7 +35,8 @@ internal sealed class GoalRows(HasanaDbContext db, IRawCrawl crawl, IAsanaTeams 
         }
 
         db.AsanaGoals.RemoveRange(knownGoals.Values);
-        db.AsanaGoalTeams.RemoveRange(knownTeams.Values);
+        if (!await db.RawItems.AnyAsync(item => item.ProjectId == null && item.Kind == RawItemKind.Goals && item.IsRefused, cancellationToken))
+            db.AsanaGoalTeams.RemoveRange(knownTeams.Values);
 
         AsanaGoalTeam? TeamOf(JsonObject record)
         {

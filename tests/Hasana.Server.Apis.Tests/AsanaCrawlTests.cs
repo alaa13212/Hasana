@@ -475,15 +475,11 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.EndsWith(": 2", Assert.Single(await NoticesAsync(_workspace.Admin)).Text);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.PaymentRequired)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.NotFound)]
-    public async Task A_plan_without_portfolios_has_none_whatever_Asana_answers(HttpStatusCode answer)
+    [Fact]
+    public async Task A_plan_without_portfolios_has_none()
     {
         await ReadyAsync();
-        Asana.Errors["workspaces/100/portfolios"] = answer;
+        Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.PaymentRequired;
         await Import.StartCrawlAsync(Ct);
 
         AsanaImportView done = await UntilAsync(CrawlState.Finished);
@@ -491,6 +487,25 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, done.Crawl.RefusedItems);
         Assert.Equal("[]", (await ZipAsync("Spring release"))["shared/portfolios.json"]);
         Assert.DoesNotContain(Asana.Asked, path => path.StartsWith("portfolios/", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.BadRequest)]
+    [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.Forbidden)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.BadRequest)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.Forbidden)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.NotFound)]
+    public async Task A_refused_list_of_portfolios_or_goals_is_counted_and_named(string list, RawItemKind kind, HttpStatusCode answer)
+    {
+        await ReadyAsync();
+        Asana.Errors[$"workspaces/100/{list}"] = answer;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(2, done.Crawl.RefusedItems);
+        Assert.Equal([kind], done.Crawl.RefusedLists);
+        Assert.DoesNotContain($"shared/{list}.json", (await ZipAsync("Spring release")).Keys);
     }
 
     [Fact]

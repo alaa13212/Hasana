@@ -38,7 +38,7 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The paths Asana answers with an error reply, by the status of the reply.</summary>
+    /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
@@ -143,7 +143,7 @@ internal sealed class FakeAsana : HttpMessageHandler
             return limited;
         }
 
-        if (Errors.TryGetValue(asked, out HttpStatusCode error))
+        if (Errors.TryGetValue(asked, out HttpStatusCode error) || Errors.TryGetValue(page, out error))
             return Reply(error, """{"errors":[]}""");
         Changed.TryGetValue(page, out string? changed);
         if (changed is null && asked.EndsWith("/custom_fields", StringComparison.Ordinal))

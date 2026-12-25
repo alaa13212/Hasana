@@ -280,9 +280,11 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
         HashSet<long> imported = (await db.ImportedProjectIds().ToListAsync(cancellationToken)).ToHashSet();
         List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, new AsanaProjectReadout(counts.GetValueOrDefault(project.Id), imported.Contains(project.Id)))).ToList();
+        RawItemKind[] planLists = AsanaKinds.PlanLists;
         CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
         {
             Refused = await items.Refused(round).CountAsync(cancellationToken),
+            RefusedLists = await items.Refused(round).Where(item => planLists.Contains(item.Kind)).Select(item => item.Kind).Order().ToListAsync(cancellationToken),
             HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
         };
         return AsanaImportView.From(import, new AsanaImportReadout(
@@ -345,7 +347,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         }
         catch (AsanaException exception)
         {
-            throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
+            throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable or AsanaFault.NotInPlan ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

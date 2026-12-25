@@ -814,7 +814,7 @@ public enum Refusal
     /// <summary>The project's row has no Hasana team yet.</summary>
     ProjectHasNoTeam,
 
-    /// <summary>No Asana team of that name is without a Hasana team.</summary>
+    /// <summary>No Asana team of that name is without a Hasana team, or the Goal team row does not exist.</summary>
     UnknownAsanaTeam,
 
     /// <summary>A row sent back needs a note, at most as long as a note may be.</summary>

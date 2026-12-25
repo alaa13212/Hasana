@@ -17,4 +17,7 @@ internal interface IRawCrawl
 
     /// <summary>The records of <paramref name="kind" /> that every project shares, by their Asana ids; none when the crawl stored none.</summary>
     Task<IReadOnlyDictionary<string, JsonObject>> ReadDefinitionsAsync(RawItemKind kind, CancellationToken cancellationToken);
+
+    /// <summary>The one of those records with the Asana id <paramref name="gid" />, the others not kept in memory; null when the crawl stored none.</summary>
+    Task<JsonObject?> FindDefinitionAsync(RawItemKind kind, string gid, CancellationToken cancellationToken);
 }

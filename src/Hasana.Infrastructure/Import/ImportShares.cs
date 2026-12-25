@@ -7,25 +7,29 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class ImportShares(HasanaDbContext db, IImportPeople people, IAsanaTeams teams) : IImportShares
 {
-    public async Task<IReadOnlyList<HeldShare>> HoldAsync(IReadOnlyList<AsanaShare> shares, CancellationToken cancellationToken)
+    public async Task<HeldShares> HoldAsync(AsanaShares shares, CancellationToken cancellationToken)
     {
-        List<HeldShare> held = new();
-        foreach (AsanaShare share in shares)
-            held.Add(new HeldShare(share, share.IsTeam ? null : await people.FindAsync(share.Member, cancellationToken)));
+        HeldShare? owner = shares.Owner is { } owning ? await FindAsync(owning, cancellationToken) : null;
+        List<HeldShare> others = new();
+        foreach (AsanaShare share in shares.Others)
+            others.Add(await FindAsync(share, cancellationToken));
 
-        await db.HoldPeopleAsync(held.Select(found => found.PersonId).OfType<long>().ToArray(), cancellationToken);
+        HeldShares held = new(owner, others);
+        await db.HoldPeopleAsync(held.All.Select(found => found.PersonId).OfType<long>().ToArray(), cancellationToken);
         return held;
     }
 
-    public async Task<IReadOnlyList<long>> SettleAsync(IReadOnlyList<HeldShare> shares, ShareTarget target, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<long>> SettleAsync(HeldShares shares, ShareTarget target, CancellationToken cancellationToken)
     {
         bool isPrivate = target.Visibility == ItemVisibility.Private;
+        IReadOnlyDictionary<string, long> teamsBecame = await teams.ReadAsync(shares.All.Where(held => held.Share.IsTeam).Select(held => TeamNameOf(held.Share)).OfType<string>().ToList(), cancellationToken);
         HashSet<long> memberIds = new();
-        foreach ((AsanaShare share, long? personId) in shares)
+        foreach ((AsanaShare share, long? personId) in shares.All)
         {
             if (share.IsTeam)
             {
-                if ((isPrivate || share.CanEdit) && !await BecameTeamOfAsync(share.Member, target, cancellationToken))
+                bool isTeamOfTarget = TeamNameOf(share) is { } name && teamsBecame.TryGetValue(name, out long became) && became == target.TeamId;
+                if ((isPrivate || share.CanEdit) && !isTeamOfTarget)
                     target.Report.Add(new ReportedLoss(isPrivate ? target.TeamDropped : target.EditingLost, share.Member.Name));
 
                 continue;
@@ -47,15 +51,8 @@ internal sealed class ImportShares(HasanaDbContext db, IImportPeople people, IAs
         return memberIds.ToList();
     }
 
-    /// <summary>Whether the team <paramref name="target" /> goes to is the one <paramref name="asanaTeam" /> became.</summary>
-    private async Task<bool> BecameTeamOfAsync(AsanaPerson asanaTeam, ShareTarget target, CancellationToken cancellationToken)
-    {
-        if (target.TeamId is not { } teamId)
-            return false;
+    /// <summary>The name the crawled projects of the Asana team that <paramref name="share" /> names give it.</summary>
+    private static string? TeamNameOf(AsanaShare share) => share.Member.Name?.CutTo(AsanaImport.MAX_NAME_LENGTH);
 
-        if (asanaTeam.Gid == target.AsanaTeamGid)
-            return true;
-
-        return asanaTeam.Name?.CutTo(AsanaImport.MAX_NAME_LENGTH) is { } name && (await teams.ReadAsync([name], cancellationToken)).TryGetValue(name, out long became) && became == teamId;
-    }
+    private async Task<HeldShare> FindAsync(AsanaShare share, CancellationToken cancellationToken) => new(share, share.IsTeam ? null : await people.FindAsync(share.Member, cancellationToken));
 }

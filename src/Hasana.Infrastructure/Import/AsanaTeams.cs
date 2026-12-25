@@ -12,6 +12,9 @@ internal sealed class AsanaTeams(HasanaDbContext db) : IAsanaTeams
     public async Task<IReadOnlyDictionary<string, long>> ReadAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken)
     {
         string[] wanted = names.Distinct().ToArray();
+        if (wanted.Length == 0)
+            return new Dictionary<string, long>();
+
         var counts = await db.ProjectMappings.Crawled().Where(row => row.TeamId != null && wanted.Contains(row.AsanaTeamName))
             .GroupBy(row => new { Name = row.AsanaTeamName!, TeamId = row.TeamId!.Value })
             .Select(team => new { team.Key.Name, team.Key.TeamId, Count = team.Count() })

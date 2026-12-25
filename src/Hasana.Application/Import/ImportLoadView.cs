@@ -8,17 +8,11 @@ namespace Hasana.Application.Import;
 /// </summary>
 public sealed record ImportLoadView(ImportLoadKind Kind, ImportLoadState State, int ProjectCount, int DoneProjects, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, ImportAdded Added)
 {
-    /// <summary>How many portfolios the load brings in, those it leaves out not counted.</summary>
-    public int PortfolioCount { get; init; }
+    /// <summary>The portfolios the load brings in, those it leaves out not counted.</summary>
+    public ImportLoadTally Portfolios { get; init; }
 
-    /// <summary>How many of those are in.</summary>
-    public int DonePortfolios { get; init; }
-
-    /// <summary>How many goals the load brings in.</summary>
-    public int GoalCount { get; init; }
-
-    /// <summary>How many of those are in.</summary>
-    public int DoneGoals { get; init; }
+    /// <summary>The goals the load brings in.</summary>
+    public ImportLoadTally Goals { get; init; }
 
     /// <summary>Whether what the load added stays in Hasana: once it finished, or failed only in its link step.</summary>
     public bool IsKept { get; init; }
@@ -32,9 +26,7 @@ public sealed record ImportLoadView(ImportLoadKind Kind, ImportLoadState State, 
         {
             IsKept = load.IsKept,
             UnmadeLinks = readout.UnmadeLinks,
-            PortfolioCount = readout.Portfolios.Count,
-            DonePortfolios = readout.Portfolios.Done,
-            GoalCount = readout.Goals.Count,
-            DoneGoals = readout.Goals.Done,
+            Portfolios = readout.Portfolios,
+            Goals = readout.Goals,
         };
 }

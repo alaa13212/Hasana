@@ -3865,7 +3865,7 @@
     <value>اختر فريقًا للمشروع أولًا.</value>
   </data>
   <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
-    <value>لا يوجد فريق Asana بهذا الاسم ينتظر فريقًا.</value>
+    <value>لم يعد فريق Asana هذا في القائمة، أو صار له فريق.</value>
   </data>
   <data name="RefusalMissingSendBackNote" xml:space="preserve">
     <value>اكتب ملاحظة لا تتجاوز 1,000 حرف لإعادة الصف.</value>
@@ -5370,7 +5370,7 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>معدّل</value>
   </data>
-  <data name="StatusUpdateImported" xml:space="preserve">
+  <data name="FromAsana" xml:space="preserve">
     <value>من Asana</value>
   </data>
   <data name="FormerAsanaUser" xml:space="preserve">
@@ -11412,8 +11412,8 @@
   <data name="ImportReportKindGoalMeasuredOutside" xml:space="preserve">
     <value>صار يُحدَّد يدويًا بعد أن كانت أداة أخرى تقيسه في Asana، وكان عند</value>
   </data>
-  <data name="ImportReportKindGoalMeasureDropped" xml:space="preserve">
-    <value>وصل بلا قياس لأن Asana لم تعطِ بداية ومستهدفًا صالحين</value>
+  <data name="ImportReportKindGoalByHandDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كان يُحدَّد يدويًا في Asana بلا بداية ومستهدف صالحين</value>
   </data>
   <data name="ImportReportKindGoalOwnerDropped" xml:space="preserve">
     <value>لم يُعيَّن مالكًا للهدف</value>
@@ -11421,7 +11421,7 @@
   <data name="ImportReportKindGoalEditingLost" xml:space="preserve">
     <value>فقد صلاحية تعديل الهدف</value>
   </data>
-  <data name="ImportReportKindGoalTeamDropped" xml:space="preserve">
+  <data name="ImportReportKindGoalSharedTeamDropped" xml:space="preserve">
     <value>فريق لم يُضف إلى الهدف</value>
   </data>
   <data name="AsanaImportAddedGoalsZero" xml:space="preserve">
@@ -11459,5 +11459,35 @@
   </data>
   <data name="AsanaImportGoalProgressOther" xml:space="preserve">
     <value>استُورد {0} من {1} هدف</value>
+  </data>
+  <data name="AsanaShowMoreOf" xml:space="preserve">
+    <value>عرض المزيد: {0}</value>
+  </data>
+  <data name="AsanaTeamOfProject" xml:space="preserve">
+    <value>فريق المشروع {0}</value>
+  </data>
+  <data name="AsanaTeamOfPortfolio" xml:space="preserve">
+    <value>فريق المحفظة {0}</value>
+  </data>
+  <data name="AsanaTeamOfGoals" xml:space="preserve">
+    <value>الفريق الذي تذهب إليه أهداف {0}</value>
+  </data>
+  <data name="AsanaRefusedListGoals" xml:space="preserve">
+    <value>لم تشارك Asana قائمة الأهداف. يستخدم الاستيراد الأهداف التي قرأها جلب سابق، وإلا فلا يجلب أي هدف.</value>
+  </data>
+  <data name="AsanaRefusedListPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وإلا فلا يجلب أي محفظة.</value>
+  </data>
+  <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت Asana تحسبه من مهام مشاريعه ولم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalByTasksDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت Asana تحسبه من مهامه ولم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalByOutsideDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت أداة أخرى تقيسه في Asana التي لم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
+    <value>صار متوسط أهدافه الفرعية بعد أن كانت Asana تجمعها دون مستهدف صالح، وكان عند</value>
   </data>
 </root>

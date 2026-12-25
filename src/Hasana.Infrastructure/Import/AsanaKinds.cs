@@ -65,13 +65,15 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "shared/portfolios.json",
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
-            WhenRefused = WhenRefused.StoreEmpty,
+            KeptWithList = [RawItemKind.Portfolio, RawItemKind.PortfolioItems, RawItemKind.PortfolioMembers],
+            WhenRefused = WhenRefused.NoneOutsidePlan,
         },
         new(RawItemKind.Goals, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"goals?workspace={gid}", GOAL_FIELDS))
         {
             ZipPath = _ => "shared/goals.json",
             Find = goals => goals.SelectMany(goal => FoundInGoal(goal.GidOf()!)),
-            WhenRefused = WhenRefused.StoreEmpty,
+            KeptWithList = [RawItemKind.GoalConnections, RawItemKind.GoalMembers, RawItemKind.GoalStatusUpdates],
+            WhenRefused = WhenRefused.NoneOutsidePlan,
         },
         new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS))
         {
@@ -118,6 +120,9 @@ internal static class AsanaKinds
         new(RawItemKind.GoalMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", MEMBER_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/members.json" },
         new(RawItemKind.GoalStatusUpdates, AsanaScope.Found, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/status_updates.json" },
     ];
+
+    /// <summary>The kinds the workspace has one list of that not every plan of Asana offers.</summary>
+    public static RawItemKind[] PlanLists => ALL.Where(kind => kind.WhenRefused == WhenRefused.NoneOutsidePlan).Select(kind => kind.Kind).ToArray();
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
 

@@ -78,8 +78,20 @@ public enum ImportReportKind
     /// <summary>Another tool measured the goal through Asana; it arrived measured by hand at Asana's figure.</summary>
     GoalMeasuredOutside,
 
-    /// <summary>The goal arrived with no measure: Asana gave no start and target Hasana can measure between.</summary>
-    GoalMeasureDropped,
+    /// <summary>The goal, measured by hand in Asana, arrived with no measure: Asana gave no start and target Hasana can measure between.</summary>
+    GoalByHandDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal Asana worked out from the tasks of its projects.</summary>
+    GoalByProjectTasksDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal Asana worked out from the tasks connected to it.</summary>
+    GoalByTasksDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal another tool measured through Asana.</summary>
+    GoalByOutsideDropped,
+
+    /// <summary>The goal summed its sub-goals in Asana, which gave no target to measure up to; it arrived as their average.</summary>
+    GoalSumMadeAverage,
 
     /// <summary>The goal has no Goal owner: its owner in Asana is no active person who may own it.</summary>
     GoalOwnerDropped,
@@ -88,5 +100,5 @@ public enum ImportReportKind
     GoalEditingLost,
 
     /// <summary>An Asana team the private goal was shared with, whose people were not made Goal members.</summary>
-    GoalTeamDropped,
+    GoalSharedTeamDropped,
 }
