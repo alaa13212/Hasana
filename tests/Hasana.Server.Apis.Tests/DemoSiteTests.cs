@@ -68,7 +68,7 @@ public sealed class DemoSiteTests(DemoInstall install) : IClassFixture<DemoInsta
         Assert.DoesNotContain("evil.example", page);
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task Restoring_a_backup_brings_back_what_was_there()
     {
         DemoRequests requests = new(install.Settings);
