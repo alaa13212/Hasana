@@ -59,6 +59,8 @@ internal sealed class PasswordLinkCompletion(
         {
             held = await access.EndElsewhereAsync(person.Id, cancellationToken);
             await db.Entry(person).ReloadAsync(cancellationToken);
+            if (person.IsDeactivated)
+                throw new RefusedException(Refusal.PersonDeactivated);
         }
         else
         {
