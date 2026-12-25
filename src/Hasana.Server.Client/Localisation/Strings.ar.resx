@@ -10021,13 +10021,13 @@
     <value>آخر تشغيل {0}</value>
   </data>
   <data name="RuleLastStarted" xml:space="preserve">
-    <value>آخر بدء {0}</value>
+    <value>آخر محاولة تشغيل {0}</value>
   </data>
   <data name="RuleStoppedMark" xml:space="preserve">
-    <value>أُوقفت: شُغّلت أكثر من اللازم</value>
+    <value>أُلغي التشغيل: تكرر أكثر من اللازم</value>
   </data>
   <data name="RuleRunStopped" xml:space="preserve">
-    <value>أُوقفت: شغّلتها قواعد أخرى أكثر من اللازم بعد تغيير واحد.</value>
+    <value>أُلغي التشغيل: كررت قواعد أخرى تشغيل هذه القاعدة أكثر من اللازم بعد تغيير واحد.</value>
   </data>
   <data name="RuleSkippedAction" xml:space="preserve">
     <value>تخطّت إجراءً</value>

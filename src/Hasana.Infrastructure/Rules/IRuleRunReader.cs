@@ -5,7 +5,7 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Reads what Rules did in the days their runs are kept, as the caller may see it.</summary>
 internal interface IRuleRunReader
 {
-    /// <summary>What each Rule of the project with <paramref name="projectId" /> did, by Rule id; a Rule that did not run is left out.</summary>
+    /// <summary>What each Rule of the project with <paramref name="projectId" /> did, by Rule id; a Rule without a run, stopped ones included, is left out.</summary>
     Task<IReadOnlyDictionary<long, RecentRuns>> ReadRecentAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>The newest runs of a Rule. A task the caller may not read is told without its name, and its actions without what they do.</summary>

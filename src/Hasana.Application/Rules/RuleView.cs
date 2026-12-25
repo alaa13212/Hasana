@@ -21,7 +21,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>Who saved the Rule last and when; null where that is not asked for.</summary>
     public RuleSave? LastSave { get; init; }
 
-    /// <summary>What the Rule did lately; null when it did not run in the days its runs are kept.</summary>
+    /// <summary>What the Rule did lately; null when it has no run, stopped ones included, in the days its runs are kept.</summary>
     public RecentRuns? Recent { get; init; }
 
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>

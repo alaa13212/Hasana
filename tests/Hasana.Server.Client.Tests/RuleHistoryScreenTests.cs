@@ -262,7 +262,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Last started", "Stopped: started too often", "Stopped: other rules started it too often after one change.")]
-    [InlineData("ar", "آخر بدء", "أُوقفت: شُغّلت أكثر من اللازم", "أُوقفت: شغّلتها قواعد أخرى أكثر من اللازم بعد تغيير واحد.")]
+    [InlineData("ar", "آخر محاولة تشغيل", "أُلغي التشغيل: تكرر أكثر من اللازم", "أُلغي التشغيل: كررت قواعد أخرى تشغيل هذه القاعدة أكثر من اللازم بعد تغيير واحد.")]
     public void A_stopped_run_is_marked_in_the_list_and_says_why_among_the_runs(string code, string started, string mark, string reason)
     {
         UseLanguage(code);
