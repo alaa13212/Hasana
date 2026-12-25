@@ -55,6 +55,20 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_standing_counts_the_tasks_completed_and_those_the_caller_follows()
+    {
+        await _cast.Workspace.ApproveAsync(_ink, (Mona, _cast.Sami));
+        await SetAsync(WorkStatus.Done, _sketch);
+        await Selections.StopFollowingAsync([_sketch, _ink, _paint], Ct);
+        await Selections.FollowAsync([_paint], Ct);
+        await Of(_cast.Sami).FollowAsync([_sketch], Ct);
+
+        SelectionStanding standing = await Selections.GetStandingAsync([_sketch, _ink, _paint], Ct);
+
+        Assert.Equal((2, 1), (standing.CompletedCount, standing.FollowedCount));
+    }
+
+    [Fact]
     public async Task A_review_and_an_open_decision_that_is_not_required_stop_Mark_complete_for_all_and_the_refusal_names_both()
     {
         await Mona.RequestApprovalAsync(_ink, _cast.Sami);

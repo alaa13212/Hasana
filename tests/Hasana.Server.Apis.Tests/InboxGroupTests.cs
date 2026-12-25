@@ -294,6 +294,60 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Rows_picked_together_are_put_away_together_and_a_group_among_them_stays_one_row()
+    {
+        await AssignNewAsync();
+        await AssignNewAsync();
+        long grouped = (await AssignedAsync())[0].Id;
+        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
+        long alone = await AssignNewAsync();
+        long left = await AssignNewAsync();
+        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
+        List<InboxRowPick> rows = [new(grouped, IsGroup: true), new(shown.Single(item => item.TaskId == alone).Id, IsGroup: false)];
+
+        await _inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = rows, Period = SnoozePeriod.OneDay }, Ct);
+        Assert.Equal([null, 2, 2], (await _inbox.GetSnoozedAsync(Ct)).Select(item => item.Group?.Count).Order());
+        Assert.Equal(left, Assert.Single(await AssignedAsync()).TaskId);
+
+        await _inbox.RestoreRowsAsync(new InboxRowsForm { Rows = rows }, Ct);
+        Assert.Empty(await _inbox.GetSnoozedAsync(Ct));
+        Assert.Equal([null, null, 2, 2], (await AssignedAsync()).Select(item => item.Group?.Count).Order());
+
+        await _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, Ct);
+        Assert.Equal([null, 2, 2], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group?.Count).Order());
+        Assert.Equal(left, Assert.Single(await AssignedAsync()).TaskId);
+    }
+
+    [Fact]
+    public async Task Two_parts_of_one_group_picked_together_stay_two_rows()
+    {
+        await ArchiveInTwoPartsAsync();
+        IReadOnlyList<InboxItemView> archived = await _inbox.GetArchivedAsync(Ct);
+        List<InboxRowPick> rows = archived.GroupBy(item => item.Group!.Id).Select(group => new InboxRowPick(group.Max(item => item.Id), IsGroup: true)).ToList();
+
+        await _inbox.RestoreRowsAsync(new InboxRowsForm { Rows = rows }, Ct);
+
+        Assert.Empty(await _inbox.GetArchivedAsync(Ct));
+        Assert.Equal([2, 2, 3, 3, 3], (await AssignedAsync()).Select(item => item.Group!.Count).Order());
+    }
+
+    [Fact]
+    public async Task Rows_of_which_one_is_someone_elses_or_too_many_are_refused_and_nothing_is_put_away()
+    {
+        await AssignNewAsync();
+        long own = Assert.Single(await AssignedAsync()).Id;
+        await _huda.AssignAsync(await _huda.QuickAddAsync(_project, "Mona's"), _mona.Id);
+        long others = Assert.Single(await InboxOf(_mona).GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Id;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = [new(own, IsGroup: false), new(others, IsGroup: false)] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManySelected,
+            () => _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = [.. Enumerable.Range(0, 101).Select(count => new InboxRowPick(own + count, IsGroup: false))] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = [new(own, IsGroup: false)], Period = (SnoozePeriod)99 }, Ct));
+
+        Assert.Equal(own, Assert.Single(await AssignedAsync()).Id);
+    }
+
+    [Fact]
     public async Task An_item_whose_task_is_deleted_stays_in_its_queue_when_its_row_is_archived()
     {
         await AssignNewAsync();

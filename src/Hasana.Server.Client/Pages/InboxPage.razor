@@ -12,6 +12,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
@@ -22,6 +23,7 @@
 @inject ITeamService Teams
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IBrowserElements Elements
+@inject ISelection Selection
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -175,7 +177,7 @@
                         }
                     </ItemTemplate>
                 </ItemList>
-                <RowHighlight @key="_itemsView" Rows="Rows" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
+                <RowHighlight @key="_itemsView" Rows="Rows" PutAway="PutAway" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
     </ChildContent>
@@ -278,6 +280,14 @@
     /// <summary>The rows listed, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> Rows => _rows.Select(TargetOf).ToList();
 
+    /// <summary>What puts the selected rows away or back, as their own buttons do.</summary>
+    private ItemPutAway PutAway => new()
+    {
+        ArchiveAsync = CanArchive ? () => PutSelectedAwayAsync(rows => Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, CancellationToken.None)) : null,
+        SnoozeAsync = IsFeed ? period => PutSelectedAwayAsync(rows => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = rows, Period = period }, CancellationToken.None)) : null,
+        RestoreAsync = IsFeed ? null : () => PutSelectedAwayAsync(rows => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = rows }, CancellationToken.None)),
+    };
+
     /// <summary>Whether the items listed can be archived.</summary>
     private bool CanArchive => Shown != InboxView.Archived;
 
@@ -349,8 +359,8 @@
     };
 
     private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
-        ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsOpenedBeside = false, Actions = ActionsOf(row) }
-        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+        ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsItem = !IsUnfolded(row), IsOpenedBeside = false, Actions = ActionsOf(row) }
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
 
     /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
     private long? NextBeside(IReadOnlyList<InboxItemView> leaving)
@@ -630,22 +640,31 @@
     private Task SnoozeAsync(InboxRow row, SnoozePeriod period)
     {
         SnoozeInboxItemForm form = new() { ItemId = row.Item.Id, Period = period };
-        return PutAwayAsync(row, () => row.IsGroup ? Inbox.SnoozeGroupAsync(form, CancellationToken.None) : Inbox.SnoozeAsync(form, CancellationToken.None));
+        return PutAwayAsync([row], () => row.IsGroup ? Inbox.SnoozeGroupAsync(form, CancellationToken.None) : Inbox.SnoozeAsync(form, CancellationToken.None));
     }
 
     private Task ArchiveAsync(InboxRow row) =>
-        PutAwayAsync(row, () => row.IsGroup ? Inbox.ArchiveGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.ArchiveAsync(row.Item.Id, CancellationToken.None));
+        PutAwayAsync([row], () => row.IsGroup ? Inbox.ArchiveGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.ArchiveAsync(row.Item.Id, CancellationToken.None));
 
     private Task RestoreAsync(InboxRow row) =>
-        PutAwayAsync(row, () => row.IsGroup ? Inbox.RestoreGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.RestoreAsync(row.Item.Id, CancellationToken.None));
+        PutAwayAsync([row], () => row.IsGroup ? Inbox.RestoreGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.RestoreAsync(row.Item.Id, CancellationToken.None));
 
-    /// <summary>Runs <paramref name="change" />, which takes <paramref name="row" /> off the list, then opens the next item when it held the open one and moves focus to the row that took its place, else to the tab.</summary>
-    private async Task PutAwayAsync(InboxRow row, Func<Task> change)
+    private Task PutSelectedAwayAsync(Func<List<InboxRowPick>, Task> change)
     {
-        int place = _rows.FindIndex(listed => listed.Key == row.Key);
-        InboxRow? following = _rows.Skip(place + 1).FirstOrDefault(listed => !row.IsGroup || !listed.IsWithin) ?? _rows.Take(place).LastOrDefault();
-        long? nextId = NextBeside(row.Items);
-        bool isOpen = row.Has(Item);
+        HashSet<string> selectedIds = Selection.Rows.Select(row => row.ElementId).ToHashSet();
+        List<InboxRow> rows = _rows.Where(row => selectedIds.Contains(row.ElementId)).ToList();
+        return PutAwayAsync(rows, () => change(rows.Select(row => new InboxRowPick(row.Item.Id, row.IsGroup)).ToList()));
+    }
+
+    /// <summary>Runs <paramref name="change" />, which takes <paramref name="rows" /> off the list, then opens the next item when they held the open one and moves focus to the row that took their place, else to the tab.</summary>
+    private async Task PutAwayAsync(IReadOnlyList<InboxRow> rows, Func<Task> change)
+    {
+        List<InboxItemView> leaving = rows.SelectMany(row => row.Items).ToList();
+        HashSet<long> leavingIds = leaving.Select(item => item.Id).ToHashSet();
+        int place = _rows.FindLastIndex(listed => rows.Any(row => row.Key == listed.Key));
+        InboxRow? following = _rows.Skip(place + 1).FirstOrDefault(IsStaying) ?? _rows.Take(place).LastOrDefault(IsStaying);
+        long? nextId = NextBeside(leaving);
+        bool isOpen = rows.Any(row => row.Has(Item));
         await ActAsync(change);
         if (Refusal is not null)
             return;
@@ -656,5 +675,8 @@
             Close();
 
         _toFocus = following?.LinkId ?? InboxTabs.IdOf(Shown);
+        return;
+
+        bool IsStaying(InboxRow listed) => listed.Items.Any(item => !leavingIds.Contains(item.Id));
     }
 }

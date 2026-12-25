@@ -124,13 +124,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         : Detail.Sort == TaskSort.Position ? row with { CanMove = true }
         : row with { WhyFixed = Localizer["SortToReorder"].Value };
 
-    /// <summary>Moves a task one place up or down among those shown, and shows the section it goes into.</summary>
+    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down among those shown, and shows the section it goes into.</summary>
     protected async Task MoveRowAsync(RowMove move)
     {
-        if (ShownSections.PlaceBeside(move.Id, move.IsUp) is not { } place)
+        IReadOnlyList<long> movingIds = Selection.MovingWith(move.Id);
+        List<SectionView> staying = ShownSections.Select(section => section.Without(movingIds.Where(id => id != move.Id))).ToList();
+        if (staying.PlaceBeside(move.Id, move.IsUp) is not { } place)
             return;
 
-        SectionView into = ShownSections.First(section => section.Id == place.SectionId);
+        SectionView into = staying.First(section => section.Id == place.SectionId);
         if (into.Tasks.All(task => task.Id != move.Id))
         {
             if (!CanMovePastSection)
@@ -139,19 +141,21 @@ public abstract class TaskArrangementBase : SectionArrangementBase
             await ShowSectionAsync(into);
         }
 
-        await DropItemAsync(place);
+        await MoveTogetherAsync(place, staying.NeighbourOf(place, movingIds));
     }
 
     protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
 
     /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it.</summary>
-    protected override Task DropDraggedAsync(ItemDrop drop)
-    {
-        if (!Selection.IsDraggedWith(drop.ItemId))
-            return DropItemAsync(drop);
+    protected override Task DropDraggedAsync(ItemDrop drop) => MoveTogetherAsync(drop, DropSections.NeighbourOf(drop, Selection.MovingWith(drop.ItemId)));
 
-        IReadOnlyList<long> taskIds = Selection.TaskIds;
-        Neighbour neighbour = DropSections.NeighbourOf(drop, taskIds);
+    /// <summary>Moves a task, and with it the whole Selection when the task is one of it, beside <paramref name="neighbour" />.</summary>
+    private Task MoveTogetherAsync(ItemDrop drop, Neighbour neighbour)
+    {
+        IReadOnlyList<long> taskIds = Selection.MovingWith(drop.ItemId);
+        if (taskIds.Count == 1)
+            return MoveItemAsync(drop, neighbour);
+
         SelectionMoveForm form = new() { TaskIds = [.. taskIds], ProjectId = Detail.Id, SectionId = drop.SectionId, IsDropped = true, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
         return Highlight.ChangeSelectionAsync(() => Selections.MoveAsync(form, CancellationToken.None));
     }

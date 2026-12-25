@@ -19,4 +19,7 @@ public sealed record SectionView(long? Id, string? Name, IReadOnlyList<TaskRow> 
 
     /// <summary>This section with only its open tasks.</summary>
     public SectionView OpenOnly() => this with { Tasks = Tasks.Where(task => !task.Status.IsClosed()).ToList() };
+
+    /// <summary>This section without the tasks with <paramref name="taskIds" />.</summary>
+    public SectionView Without(IEnumerable<long> taskIds) => this with { Tasks = Tasks.ExceptBy(taskIds, task => task.Id).ToList() };
 }

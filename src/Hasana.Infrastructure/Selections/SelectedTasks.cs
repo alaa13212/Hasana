@@ -20,7 +20,7 @@ internal sealed record SelectedTasks(IReadOnlyList<long> Ids, IReadOnlyDictionar
     public static long[] IdsOf(IReadOnlyList<long> taskIds)
     {
         long[] ids = taskIds.Distinct().ToArray();
-        return ids.Length <= SelectionLimits.MAX_TASKS ? ids : throw new RefusedException(Refusal.TooManySelected);
+        return ids.Length <= SelectionLimits.MAX_COUNT ? ids : throw new RefusedException(Refusal.TooManySelected);
     }
 
     /// <summary>Refuses with <see cref="Refusal.SelectionRefused" /> when some task is in the way.</summary>

@@ -540,18 +540,6 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         Assert.Equal(_mouse.RowIds, _mouse.SelectedIds);
     }
 
-    [Fact]
-    public async Task Items_of_the_Inbox_are_not_selected()
-    {
-        RenderSignedIn<InboxPage>(new SignedInPerson(1, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
-        _keys = ShowKeys();
-
-        await _keyboard.PressAsync(Shortcut.SelectDown);
-
-        Assert.Empty(_mouse.RowIds);
-        Assert.Null(_keyboard.Highlighted);
-    }
-
     private static SelectionStanding Named(string name) => new([], [], 0) { Links = [new SelectedTaskLink(11, name, "/projects/1?task=11") { ProjectId = LAUNCH.Id }] };
 
     private static TaskRow Row(long id) => new(id, $"Task {id}", WorkStatus.ToDo, 0);

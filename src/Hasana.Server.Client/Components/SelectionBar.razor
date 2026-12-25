@@ -1,4 +1,6 @@
 @inherits ActingComponentBase
+@implements ISelectedRows
+@using Hasana.Application.SignIn
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Rules
 @using Hasana.Application.Selections
@@ -19,95 +21,89 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="selection-count" class="sr-only" role="status">@(TaskIds.Count > 0 ? CountText : null)</p>
+<SelectionBarFrame CountText="@(TaskIds.Count > 0 ? CountText : null)" Label="@Localizer["Selection"]" OnClear="OnClear">
+    <Messages>
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_waiting is { } waiting)
+        {
+            <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="waiting.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _waiting = null">
+                @Localizer["SelectionWhileWaiting".PluralKey(waiting.Count), waiting.Count]
+            </StatusWarning>
+        }
+    </Messages>
+    <ChildContent>
+        <ActionButton Id="selection-complete" Class="btn-ghost btn-sm" Text="@Localizer["MarkComplete"]" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut.CompleteTask, Localizer["MarkComplete"]))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.CompleteTask)" aria-disabled="@BlockedText(SelectionAction.MarkComplete)"
+                      OnClick="() => ActOnAllAsync(SelectionAction.MarkComplete)">
+            <Icon Name="IconName.Check" Class="size-4"/>
+            <span class="btn-words btn-main-words">@Localizer["MarkComplete"]</span>
+        </ActionButton>
+        @if (BlockingOf(SelectionAction.Assign).Count > 0)
+        {
+            @BlockedButton(SelectionAction.Assign, "Assignee", IconName.Person)
+        }
+        else
+        {
+            <SelectionAssignee TaskIds="TaskIds" OnPick="AssignAsync"/>
+        }
+        @if (BlockingOf(SelectionAction.ChangeDates).Count > 0)
+        {
+            @BlockedButton(SelectionAction.ChangeDates, "DueDate", IconName.Calendar)
+        }
+        else
+        {
+            <DatePicker Id="@DUE_DATE_ID" Shortcut="Shortcut.SetTaskDates" Label="@Localizer["DueDate"]" IsLabelHidden="true" ButtonLabel="@Localizer["DueDate"]" HasShortcuts="true" Value="null"
+                        ValueChanged="date => ChangeAsync(() => ChangeDatesAsync(new SelectionDatesForm { Due = new DateUpdate(date) }))">
+                <Face>
+                    <Icon Name="IconName.Calendar" Class="size-4"/>
+                    <span class="btn-words">@Localizer["DueDate"]</span>
+                </Face>
+            </DatePicker>
+        }
+        <MoreActionsMenu Id="@MOVE_ID" ButtonIcon="IconName.Projects" ButtonText="@Localizer["SelectionMove"]" IsOpen="IsOpen(MOVE_ID)" IsOpenChanged="isOpen => TurnMenuAsync(MOVE_ID, isOpen)">
+            <SelectionMoveItems MenuId="@MOVE_ID" Place="Place" Standing="_standing" OnMove="MoveToAsync" OnAdd="() => OpenFormAsync(SelectionAction.AddToProject, SelectionFormKind.Project)"
+                                OnRemove="RemoveFromProjectAsync"/>
+        </MoreActionsMenu>
+        <MoreActionsMenu Id="@TAGS_ID" ButtonIcon="IconName.Bookmark" ButtonText="@Localizer["Tags"]" IsOpen="IsOpen(TAGS_ID)" IsOpenChanged="isOpen => TurnMenuAsync(TAGS_ID, isOpen)">
+            @if (_standing is { Tags.Count: 0 })
+            {
+                <p class="menu-heading">@Localizer["SelectionNoTags"]</p>
+            }
+            <SelectionTagItems Id="selection-add-tag" MenuId="@TAGS_ID" Heading="@Localizer["AddTag"]" Tags="TagsWhere(tag => tag.TaggedCount < TaskIds.Count)" BlockingOf="tag => tag.BlockingAdd"
+                               OnPick="AddTagAsync"/>
+            <SelectionTagItems Id="selection-remove-tag" MenuId="@TAGS_ID" Heading="@Localizer["TakeTagOff"]" Tags="TagsWhere(tag => tag.TaggedCount > 0)" BlockingOf="tag => tag.BlockingRemove"
+                               OnPick="RemoveTagAsync"/>
+        </MoreActionsMenu>
+        <ActionButton Id="selection-copy" Class="btn-ghost btn-sm" Text="@Localizer["CopyNamesAndLinks"]" title="@Localizer["CopyNamesAndLinks"]" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.CopySelection)" OnClick="CopyAsync">
+            <Icon Name="IconName.Copy" Class="size-4"/>
+            <span class="btn-words">@Localizer["CopyNamesAndLinks"]</span>
+        </ActionButton>
+        <MoreActionsMenu Id="@MORE_ID" IsOpen="IsOpen(MORE_ID)" IsOpenChanged="isOpen => TurnMenuAsync(MORE_ID, isOpen)">
+            @Item(SelectionAction.SetToDo, "MarkNotStarted", IconName.ArrowBackUp)
+            @Item(SelectionAction.SetInProgress, "MarkInProgress", IconName.ChevronRight)
+            @Item(SelectionAction.ChangeDates, "StartDate", IconName.Calendar)
+            @Item(SelectionAction.SetRequestedDate, "RequestedDate", IconName.Calendar)
+            <MoreActionsItem Id="selection-clear-due-date" MenuId="@MORE_ID" Text="@Localizer["SelectionClearDueDate"]" Icon="IconName.Close" IsBlocked="BlockingOf(SelectionAction.ChangeDates).Count > 0"
+                             OnClick="ClearDueDateAsync"/>
+            @if (_standing is { Fields.Count: > 0 } offering)
+            {
+                @Fields(offering.Fields)
+            }
+            @foreach ((SelectionAction action, string key, IconName icon) in PASSING_ON)
+            {
+                @if (_standing?.IsAllowedBySome(action) == true)
+                {
+                    @Item(action, key, icon)
+                }
+            }
+            @Item(SelectionAction.Follow, "Follow", IconName.Bell)
+            @Item(SelectionAction.StopFollowing, "Unfollow", IconName.BellOff)
+            <MoreActionsItem Id="@DELETE_ID" MenuId="@MORE_ID" Class="menu-danger" Text="@Localizer["Delete"]" Icon="IconName.Trash" IsDisabled="_standing is null"
+                             IsBlocked="BlockingOf(SelectionAction.Delete).Count > 0" OnClick="() => ActOnAllAsync(SelectionAction.Delete)"/>
+        </MoreActionsMenu>
+    </ChildContent>
+</SelectionBarFrame>
 @if (TaskIds.Count > 0)
 {
-    <div class="selection-bar-place">
-        <div id="selection-bar" class="selection-bar" role="group" aria-label="@Localizer["Selection"]">
-            <RefusalAlert Refusal="Refusal"/>
-            @if (_waiting is { } waiting)
-            {
-                <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="waiting.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _waiting = null">
-                    @Localizer["SelectionWhileWaiting".PluralKey(waiting.Count), waiting.Count]
-                </StatusWarning>
-            }
-            <div class="selection-bar-line">
-                <span class="selection-bar-count" aria-hidden="true">@CountText</span>
-                <ActionButton Id="selection-complete" Class="btn-ghost btn-sm" Text="@Localizer["MarkComplete"]" title="@Localizer["MarkComplete"]" aria-disabled="@BlockedText(SelectionAction.MarkComplete)"
-                              OnClick="() => ActOnAllAsync(SelectionAction.MarkComplete)">
-                    <Icon Name="IconName.Check" Class="size-4"/>
-                    <span class="btn-words btn-main-words">@Localizer["MarkComplete"]</span>
-                </ActionButton>
-                @if (BlockingOf(SelectionAction.Assign).Count > 0)
-                {
-                    @BlockedButton(SelectionAction.Assign, "Assignee", IconName.Person)
-                }
-                else
-                {
-                    <SelectionAssignee TaskIds="TaskIds" OnPick="AssignAsync"/>
-                }
-                @if (BlockingOf(SelectionAction.ChangeDates).Count > 0)
-                {
-                    @BlockedButton(SelectionAction.ChangeDates, "DueDate", IconName.Calendar)
-                }
-                else
-                {
-                    <DatePicker Id="selection-due-date" Label="@Localizer["DueDate"]" IsLabelHidden="true" ButtonLabel="@Localizer["DueDate"]" HasShortcuts="true" Value="null"
-                                ValueChanged="date => ChangeAsync(() => ChangeDatesAsync(new SelectionDatesForm { Due = new DateUpdate(date) }))">
-                        <Face>
-                            <Icon Name="IconName.Calendar" Class="size-4"/>
-                            <span class="btn-words">@Localizer["DueDate"]</span>
-                        </Face>
-                    </DatePicker>
-                }
-                <MoreActionsMenu Id="@MOVE_ID" ButtonIcon="IconName.Projects" ButtonText="@Localizer["SelectionMove"]" IsOpen="IsOpen(MOVE_ID)" IsOpenChanged="isOpen => TurnMenuAsync(MOVE_ID, isOpen)">
-                    <SelectionMoveItems MenuId="@MOVE_ID" Place="Place" Standing="_standing" OnMove="MoveToAsync" OnAdd="() => OpenFormAsync(SelectionAction.AddToProject, SelectionFormKind.Project)"
-                                        OnRemove="RemoveFromProjectAsync"/>
-                </MoreActionsMenu>
-                <MoreActionsMenu Id="@TAGS_ID" ButtonIcon="IconName.Bookmark" ButtonText="@Localizer["Tags"]" IsOpen="IsOpen(TAGS_ID)" IsOpenChanged="isOpen => TurnMenuAsync(TAGS_ID, isOpen)">
-                    @if (_standing is { Tags.Count: 0 })
-                    {
-                        <p class="menu-heading">@Localizer["SelectionNoTags"]</p>
-                    }
-                    <SelectionTagItems Id="selection-add-tag" MenuId="@TAGS_ID" Heading="@Localizer["AddTag"]" Tags="TagsWhere(tag => tag.TaggedCount < TaskIds.Count)" BlockingOf="tag => tag.BlockingAdd"
-                                       OnPick="AddTagAsync"/>
-                    <SelectionTagItems Id="selection-remove-tag" MenuId="@TAGS_ID" Heading="@Localizer["TakeTagOff"]" Tags="TagsWhere(tag => tag.TaggedCount > 0)" BlockingOf="tag => tag.BlockingRemove"
-                                       OnPick="RemoveTagAsync"/>
-                </MoreActionsMenu>
-                <ActionButton Id="selection-copy" Class="btn-ghost btn-sm" Text="@Localizer["CopyNamesAndLinks"]" title="@Localizer["CopyNamesAndLinks"]" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.CopySelection)" OnClick="CopyAsync">
-                    <Icon Name="IconName.Copy" Class="size-4"/>
-                    <span class="btn-words">@Localizer["CopyNamesAndLinks"]</span>
-                </ActionButton>
-                <MoreActionsMenu Id="@MORE_ID" IsOpen="IsOpen(MORE_ID)" IsOpenChanged="isOpen => TurnMenuAsync(MORE_ID, isOpen)">
-                    @Item(SelectionAction.SetToDo, "MarkNotStarted", IconName.ArrowBackUp)
-                    @Item(SelectionAction.SetInProgress, "MarkInProgress", IconName.ChevronRight)
-                    @Item(SelectionAction.ChangeDates, "StartDate", IconName.Calendar)
-                    @Item(SelectionAction.SetRequestedDate, "RequestedDate", IconName.Calendar)
-                    <MoreActionsItem Id="selection-clear-due-date" MenuId="@MORE_ID" Text="@Localizer["SelectionClearDueDate"]" Icon="IconName.Close" IsBlocked="BlockingOf(SelectionAction.ChangeDates).Count > 0"
-                                     OnClick="ClearDueDateAsync"/>
-                    @if (_standing is { Fields.Count: > 0 } offering)
-                    {
-                        @Fields(offering.Fields)
-                    }
-                    @foreach ((SelectionAction action, string key, IconName icon) in PASSING_ON)
-                    {
-                        @if (_standing?.IsAllowedBySome(action) == true)
-                        {
-                            @Item(action, key, icon)
-                        }
-                    }
-                    @Item(SelectionAction.Follow, "Follow", IconName.Bell)
-                    @Item(SelectionAction.StopFollowing, "Unfollow", IconName.BellOff)
-                    <MoreActionsItem Id="@DELETE_ID" MenuId="@MORE_ID" Class="menu-danger" Text="@Localizer["Delete"]" Icon="IconName.Trash" IsDisabled="_standing is null"
-                                     IsBlocked="BlockingOf(SelectionAction.Delete).Count > 0" OnClick="() => ActOnAllAsync(SelectionAction.Delete)"/>
-                </MoreActionsMenu>
-                <ActionButton Id="selection-clear" Class="btn-ghost btn-sm selection-bar-clear" Text="@Localizer["ClearSelection"]" title="@Localizer["ClearSelection"]" OnClick="OnClear">
-                    <Icon Name="IconName.Close" Class="size-4"/>
-                    <span class="btn-words">@Localizer["ClearSelection"]</span>
-                </ActionButton>
-            </div>
-        </div>
-    </div>
     <ConfirmDialog Id="@DELETE_DIALOG_ID" Title="@Localizer["DeleteTasks".PluralKey(TaskIds.Count), TaskIds.Count]" ConfirmId="@($"{DELETE_ID}-confirm")" ConfirmText="@Localizer["Delete"]" OnConfirm="DeleteAsync">
         <Message>
             @if (_standing is { SubtaskCount: > 0 and var subtasks })
@@ -131,6 +127,7 @@
     private const string MOVE_ID = "selection-move";
     private const string TAGS_ID = "selection-tags";
     private const string MORE_ID = "selection-more";
+    private const string DUE_DATE_ID = "selection-due-date";
     private const string DELETE_ID = "selection-delete";
     private const string DELETE_DIALOG_ID = $"{DELETE_ID}-dialog";
 
@@ -144,6 +141,7 @@
         (SelectionAction.HandOff, "HandOff", IconName.Exchange),
     ];
 
+    private readonly ActionQueue _queue = new();
     private SelectionForms? _forms;
     private SelectionStanding? _standing;
 
@@ -177,11 +175,26 @@
     [Parameter, EditorRequired]
     public EventCallback OnClear { get; set; }
 
-    private string CountText => Localizer["TasksSelected".PluralKey(TaskIds.Count), TaskIds.Count];
+    public string CountKey => "TasksSelected";
+
+    public int Count => TaskIds.Count;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private string CountText => Localizer[CountKey.PluralKey(Count), Count];
 
     protected override ReadSource LoadsFor => new(TaskIds);
 
     protected override IEnumerable<LiveItem> Watching => _watched;
+
+    public Task ActAsync(Shortcut shortcut) => _queue.RunAsync(() => Count == 0 ? Task.CompletedTask : ActNowAsync(shortcut));
+
+    public async Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync()
+    {
+        await ReloadAsync();
+        return _standing is { } standing ? OptionsOf(standing).ToList() : [];
+    }
 
     /// <summary>Copies the names of the tasks, each a link to its task, once any rename made here is saved, and says so.</summary>
     public async Task CopyAsync()
@@ -284,6 +297,103 @@
         return isOpen ? ReloadAsync() : Task.CompletedTask;
     }
 
+    private Task ActNowAsync(Shortcut shortcut) => shortcut switch
+    {
+        Shortcut.CompleteTask => ReadAndActAsync(standing => ActOnAllAsync(AreAllCompleted(standing) ? SelectionAction.SetToDo : SelectionAction.MarkComplete)),
+        Shortcut.AssignTask => PickAssigneeAsync(),
+        Shortcut.AssignToMe => ReadAndActAsync(standing => IsToClaim(standing) ? ActOnAllAsync(SelectionAction.Claim) : AssignToMeAsync()),
+        Shortcut.SetTaskDates => PickDueDateAsync(),
+        Shortcut.TagTask => PressAsync(MoreActionsMenu.ButtonIdOf(TAGS_ID)),
+        Shortcut.AddToProject => OpenFormAsync(SelectionAction.AddToProject, SelectionFormKind.Project),
+        Shortcut.FollowTask => ReadAndActAsync(standing => ActOnAllAsync(AreAllFollowed(standing) ? SelectionAction.StopFollowing : SelectionAction.Follow)),
+        Shortcut.HandOffTask => ActOnAllAsync(SelectionAction.HandOff),
+        _ => SayOnlyOneAsync(shortcut),
+    };
+
+    /// <summary>Reads the tasks again and runs <paramref name="act" /> as they stand then.</summary>
+    private async Task ReadAndActAsync(Func<SelectionStanding, Task> act)
+    {
+        await ReloadAsync();
+        if (_standing is { } standing)
+            await act(standing);
+    }
+
+    private bool AreAllCompleted(SelectionStanding standing) => standing.CompletedCount == Count;
+
+    private bool AreAllFollowed(SelectionStanding standing) => standing.FollowedCount == Count;
+
+    /// <summary>Whether the person takes the tasks on by claiming them rather than by assigning them to themselves: when they may, or when fewer tasks stand in the way of it.</summary>
+    private static bool IsToClaim(SelectionStanding standing)
+    {
+        int blockingClaim = standing.BlockingOf(SelectionAction.Claim).Count;
+        return blockingClaim == 0 || blockingClaim < standing.BlockingOf(SelectionAction.Assign).Count;
+    }
+
+    private Task SayOnlyOneAsync(Shortcut shortcut)
+    {
+        Shortcuts.Say(Localizer["OneTaskAtATime", Localizer.Name(shortcut)]);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What every task allows, as <paramref name="standing" /> tells, in the order the Command palette lists it.</summary>
+    private IEnumerable<SelectionOption> OptionsOf(SelectionStanding standing)
+    {
+        bool areCompleted = AreAllCompleted(standing);
+        bool areFollowed = AreAllFollowed(standing);
+        bool isClaimed = IsToClaim(standing);
+        SelectionProject? project = Place?.ProjectId is { } projectId ? StandingIn(projectId) : null;
+        bool canMove = Place is { Sections.Count: > 1, ProjectId: null } || (Place is { Sections.Count: > 1 } && project is { BlockingMove.Count: 0 });
+        bool canTag = standing.Tags.Any(tag => (tag.TaggedCount < Count && tag.BlockingAdd.Count == 0) || (tag.TaggedCount > 0 && tag.BlockingRemove.Count == 0));
+        (bool IsOffered, SelectionOption Option)[] options =
+        [
+            (IsFree(SelectionAction.MarkComplete), Option("MarkComplete", IconName.Check, SelectionAction.MarkComplete) with { Shortcut = areCompleted ? null : Shortcut.CompleteTask }),
+            (IsFree(SelectionAction.SetInProgress), Option("MarkInProgress", IconName.Clock, SelectionAction.SetInProgress)),
+            (IsFree(SelectionAction.SetToDo), Option("MarkNotStarted", IconName.ArrowBackUp, SelectionAction.SetToDo) with { Shortcut = areCompleted ? Shortcut.CompleteTask : null }),
+            (IsFree(SelectionAction.Assign), OptionFor(Shortcut.AssignTask, IconName.Person, PickAssigneeAsync)),
+            (isClaimed && IsFree(SelectionAction.Claim), Option("Claim", IconName.Person, SelectionAction.Claim) with { Shortcut = Shortcut.AssignToMe }),
+            (!isClaimed && IsFree(SelectionAction.Assign), new SelectionOption("AssignToMe", IconName.Person, () => _queue.RunAsync(AssignToMeAsync)) { Shortcut = Shortcut.AssignToMe }),
+            (IsFree(SelectionAction.Forward), Option("Forward", IconName.Exchange, SelectionAction.Forward)),
+            (IsFree(SelectionAction.Decline), Option("Decline", IconName.Close, SelectionAction.Decline)),
+            (IsFree(SelectionAction.ChangeDates), OptionFor(Shortcut.SetTaskDates, IconName.Calendar, PickDueDateAsync)),
+            (IsFree(SelectionAction.ChangeDates), Option("StartDate", IconName.Calendar, SelectionAction.ChangeDates)),
+            (IsFree(SelectionAction.ChangeDates), new SelectionOption("SelectionClearDueDate", IconName.Close, () => _queue.RunAsync(ClearDueDateAsync))),
+            (IsFree(SelectionAction.SetRequestedDate), Option("RequestedDate", IconName.Calendar, SelectionAction.SetRequestedDate)),
+            (canTag, OptionFor(Shortcut.TagTask, IconName.Bookmark, () => PressAsync(MoreActionsMenu.ButtonIdOf(TAGS_ID)))),
+            (canMove, new SelectionOption("MoveToSection", IconName.Projects, () => PressAsync(MoreActionsMenu.ButtonIdOf(MOVE_ID)))),
+            (IsFree(SelectionAction.AddToProject), OptionFor(Shortcut.AddToProject, IconName.Projects, () => OpenFormAsync(SelectionAction.AddToProject, SelectionFormKind.Project))),
+            (project is { BlockingRemove.Count: 0 }, new SelectionOption("SelectionRemoveFromProject", IconName.Close, () => _queue.RunAsync(() => RemoveFromProjectAsync(project!.ProjectId)))),
+            (!areFollowed && IsFree(SelectionAction.Follow), Option("Follow", IconName.Bell, SelectionAction.Follow) with { Shortcut = Shortcut.FollowTask }),
+            (standing.FollowedCount > 0 && IsFree(SelectionAction.StopFollowing), Option("Unfollow", IconName.BellOff, SelectionAction.StopFollowing) with { Shortcut = areFollowed ? Shortcut.FollowTask : null }),
+            (IsFree(SelectionAction.HandOff), OptionFor(Shortcut.HandOffTask, IconName.Exchange, () => ActOnAllAsync(SelectionAction.HandOff))),
+            (IsFree(SelectionAction.ReturnToIntake), Option("ReturnToIntake", IconName.ArrowBackUp, SelectionAction.ReturnToIntake)),
+            (standing.Links.Count > 0, new SelectionOption("CopyNamesAndLinks", IconName.Copy, CopyAsync) { Shortcut = Shortcut.CopySelection }),
+            (IsFree(SelectionAction.Delete), Option("Delete", IconName.Trash, SelectionAction.Delete)),
+        ];
+        return options.Where(option => option.IsOffered).Select(option => option.Option);
+
+        bool IsFree(SelectionAction action) => standing.BlockingOf(action).Count == 0;
+    }
+
+    private SelectionOption Option(string nameKey, IconName icon, SelectionAction action) => new(nameKey, icon, () => _queue.RunAsync(() => ActOnAllAsync(action)));
+
+    /// <summary>What the key of <paramref name="shortcut" /> does, by the name of the Shortcut.</summary>
+    private static SelectionOption OptionFor(Shortcut shortcut, IconName icon, Func<Task> act) => new(EnumStringExtensions.KeyOf(shortcut), icon, act) { Shortcut = shortcut };
+
+    private Task PickAssigneeAsync() => RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.Assign), () => PressAsync(SelectionAssignee.ID));
+
+    private Task PickDueDateAsync() => RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.ChangeDates), () => PressAsync(DUE_DATE_ID));
+
+    private Task PressAsync(string elementId) => Elements.PressAsync(elementId);
+
+    private Task AssignToMeAsync() => RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.Assign), () => AssignAsync(new SelectionHands(Me!.Id, null)));
+
+    /// <summary>Follows every task, or stops, by <paramref name="change" />, and says so with the words of <paramref name="doneKey" />.</summary>
+    private async Task FollowAsync(Func<IReadOnlyList<long>, CancellationToken, Task> change, string doneKey)
+    {
+        await change(TaskIds, CancellationToken.None);
+        Shortcuts.Say(Localizer[doneKey]);
+    }
+
     private Task ActOnAllAsync(SelectionAction action) => action switch
     {
         SelectionAction.MarkComplete => SetStatusUnlessBlockedAsync(action, WorkStatus.Done),
@@ -296,8 +406,8 @@
         SelectionAction.Decline => OpenFormAsync(action, SelectionFormKind.Decline),
         SelectionAction.ReturnToIntake => OpenFormAsync(action, SelectionFormKind.ReturnToIntake),
         SelectionAction.HandOff => OpenFormAsync(action, SelectionFormKind.HandOff),
-        SelectionAction.Follow => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.FollowAsync(TaskIds, CancellationToken.None)),
-        SelectionAction.StopFollowing => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.StopFollowingAsync(TaskIds, CancellationToken.None)),
+        SelectionAction.Follow => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => FollowAsync(Selections.FollowAsync, "FollowingSelected")),
+        SelectionAction.StopFollowing => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => FollowAsync(Selections.StopFollowingAsync, "StoppedFollowingSelected")),
         SelectionAction.Delete => RunUnlessBlockedAsync(() => BlockingOf(action), AskToDeleteAsync),
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };

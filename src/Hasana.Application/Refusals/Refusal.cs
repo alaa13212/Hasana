@@ -1379,7 +1379,7 @@ public enum Refusal
     /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
     SelectionRefused,
 
-    /// <summary>More tasks are named than a Selection holds.</summary>
+    /// <summary>More tasks, or rows of the Inbox, are named than a Selection holds.</summary>
     TooManySelected,
 
     /// <summary>No project of the task that the caller may read lists the tag.</summary>

@@ -24,7 +24,7 @@ internal readonly record struct AgentList(string Property, int? Count)
         if (isList == taskId is not null)
             throw new RefusedException(Refusal.AgentTasksUnclear);
 
-        RequireWithinLimits(new AgentList(nameof(taskIds), taskIds?.Count) { Max = SelectionLimits.MAX_TASKS });
+        RequireWithinLimits(new AgentList(nameof(taskIds), taskIds?.Count) { Max = SelectionLimits.MAX_COUNT });
         return isList;
     }
 

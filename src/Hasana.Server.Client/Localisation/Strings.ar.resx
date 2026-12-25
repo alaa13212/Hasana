@@ -10327,7 +10327,7 @@
     <value>بعض هذه المهام يمنع التغيير. لم يتغير شيء.</value>
   </data>
   <data name="RefusalTooManySelected" xml:space="preserve">
-    <value>حدد 100 مهمة على الأكثر في المرة الواحدة.</value>
+    <value>حدد 100 على الأكثر في المرة الواحدة.</value>
   </data>
   <data name="RefusalTagNotOffered" xml:space="preserve">
     <value>لا يوجد هذا الوسم في أي من مشاريع المهمة.</value>
@@ -10497,6 +10497,39 @@
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>تغيّرت تواريخ {0} مهمة</value>
   </data>
+  <data name="SelectedItems" xml:space="preserve">
+    <value>العناصر المحددة</value>
+  </data>
+  <data name="ItemsSelectedOne" xml:space="preserve">
+    <value>عنصر واحد محدد</value>
+  </data>
+  <data name="ItemsSelectedTwo" xml:space="preserve">
+    <value>عنصران محددان</value>
+  </data>
+  <data name="ItemsSelectedFew" xml:space="preserve">
+    <value>{0} عناصر محددة</value>
+  </data>
+  <data name="ItemsSelectedMany" xml:space="preserve">
+    <value>{0} عنصرًا محددًا</value>
+  </data>
+  <data name="ItemsSelectedOther" xml:space="preserve">
+    <value>{0} عنصر محدد</value>
+  </data>
+  <data name="InboxSelectionIsFull" xml:space="preserve">
+    <value>يمكنك تحديد {0} عنصر على الأكثر. لم يُحدَّد الباقي.</value>
+  </data>
+  <data name="ItemsOnlyPutAway" xml:space="preserve">
+    <value>لا يمكن في عناصر الوارد المحددة إلا أرشفتها أو تأجيلها أو إعادتها.</value>
+  </data>
+  <data name="OneTaskAtATime" xml:space="preserve">
+    <value>يعمل هذا على مهمة واحدة في كل مرة: {0}. لم يتغير شيء.</value>
+  </data>
+  <data name="FollowingSelected" xml:space="preserve">
+    <value>أنت تتابع كل المهام المحددة الآن.</value>
+  </data>
+  <data name="StoppedFollowingSelected" xml:space="preserve">
+    <value>لم تعد تتابع المهام المحددة.</value>
+  </data>
   <data name="PaneChangesOnlyThisOne" xml:space="preserve">
     <value>حُددت مهمة واحدة. التغييرات هنا تخص هذه المهمة وحدها.</value>
   </data>
@@ -10513,10 +10546,10 @@
     <value>حُددت {0} مهمة. التغييرات هنا تخص هذه المهمة وحدها.</value>
   </data>
   <data name="ShortcutsForSelecting" xml:space="preserve">
-    <value>تحديد المهام</value>
+    <value>التحديد</value>
   </data>
   <data name="SelectingHint" xml:space="preserve">
-    <value>{0} مع النقر يضيف مهمة أو يزيلها، وShift مع النقر يحدد نطاقًا.</value>
+    <value>{0} مع النقر يضيف مهمة أو عنصرًا من الوارد أو يزيله، وShift مع النقر يحدد نطاقًا. وعندها تعمل المفاتيح التي تصلح لعدة مهام على كل المهام المحددة.</value>
   </data>
   <data name="ShortcutSelectUp" xml:space="preserve">
     <value>التحديد إلى أعلى</value>

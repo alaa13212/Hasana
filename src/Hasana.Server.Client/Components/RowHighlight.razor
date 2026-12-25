@@ -10,9 +10,9 @@
 
 @if (Rows.Count > 0)
 {
-    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row.Actions.Count > 0) ? "" : null)" data-selectable="@(HasTasks ? "" : null)"></span>
+    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row.Actions.Count > 0) ? "" : null)" data-selectable="@(Rows.Any(row => row.IsSelectable) ? "" : null)"></span>
 }
-<RowSelection @ref="_selection" Rows="Rows" Place="Place" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" Place="Place" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
 <RowActions @ref="_actions" OnChanged="OnChanged"/>
 
 @code {
@@ -23,7 +23,7 @@
     private int _place = NOWHERE;
     private bool _isShown;
     private Task _lastMove = Task.CompletedTask;
-    private RowSelection _selection = null!;
+    private RowSelection? _selection;
     private RowActions _actions = null!;
 
     /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
@@ -34,11 +34,15 @@
     [Parameter]
     public SelectionPlace? Place { get; set; }
 
+    /// <summary>What puts selected items of the Inbox away; null on a page of tasks.</summary>
+    [Parameter]
+    public ItemPutAway? PutAway { get; set; }
+
     /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
     [Parameter]
     public bool IsPaneOpen { get; set; }
 
-    /// <summary>Moves a row that may move one place up or down.</summary>
+    /// <summary>Moves a row that may move one place up or down, and with it all that are selected when it is one of them.</summary>
     [Parameter]
     public EventCallback<RowMove> OnMove { get; set; }
 
@@ -46,12 +50,12 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private bool HasTasks => Rows.Any(row => row.IsTask);
-
     /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
     private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
 
     public ShortcutTarget? Current => Rows.FirstOrDefault(row => row.ElementId == CurrentElementId);
+
+    public ISelectedRows? Selected => _selection?.Selected;
 
     public void Dispose() => Shortcuts.Leave(this);
 
@@ -98,8 +102,8 @@
         string? currentId = CurrentElementId;
         int from = currentId is null ? Math.Max(PlaceNow(), 0) : PlaceOf(currentId);
         List<ShortcutTarget> onward = (isUp ? Rows.Take(from + 1).Reverse() : Rows.Skip(from)).ToList();
-        ShortcutTarget? beyond = currentId is null ? null : onward.Skip(1).FirstOrDefault(row => row.IsTask);
-        if ((beyond ?? onward.FirstOrDefault(row => row.IsTask)) is not { } next)
+        ShortcutTarget? beyond = currentId is null ? null : onward.Skip(1).FirstOrDefault(row => row.IsSelectable);
+        if ((beyond ?? onward.FirstOrDefault(row => row.IsSelectable)) is not { } next)
             return Task.CompletedTask;
 
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
@@ -108,6 +112,12 @@
 
     public async Task ActAsync(Shortcut shortcut)
     {
+        if (Selected is { } selected)
+        {
+            await ActOnSelectedAsync(selected, shortcut);
+            return;
+        }
+
         if (Current is not { } current)
             return;
 
@@ -131,11 +141,11 @@
     }
 
     /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
-    public Task ChangeSelectionAsync(Func<Task> change) => _selection.ChangeAsync(change);
+    public Task ChangeSelectionAsync(Func<Task> change) => _selection!.ChangeAsync(change);
 
     public Task ActAsync(TaskAction action) => Current is { } current ? _actions.ActAsync(current, action) : Task.CompletedTask;
 
-    public Task CopyAsync() => _selection.CopyAsync();
+    public Task CopyAsync() => _selection!.CopyAsync();
 
     protected override void OnInitialized() => Shortcuts.Follow(this);
 
@@ -175,22 +185,38 @@
         return Browser.HighlightAsync(elementId, shouldReach);
     }
 
-    /// <summary>Moves the highlighted row once the move <paramref name="before" /> it has ended, however it ended.</summary>
+    /// <summary>Runs <paramref name="shortcut" /> on what is selected, and highlights the row that follows when that took all of it off the page.</summary>
+    private async Task ActOnSelectedAsync(ISelectedRows selected, Shortcut shortcut)
+    {
+        int last = PlaceOf(Selection.Rows[^1].ElementId);
+        List<string> onward = Rows.Skip(last + 1).Concat(Rows.Take(last).Reverse()).Select(row => row.ElementId).ToList();
+        await selected.ActAsync(shortcut);
+        if (IsPaneOpen || !_isShown || Selection.Rows.Count > 0 || PlaceNow() != NOWHERE)
+            return;
+
+        if (onward.Find(elementId => PlaceOf(elementId) != NOWHERE) is { } next)
+            await HighlightAsync(next, false);
+    }
+
+    /// <summary>Moves the highlighted row, or the selected ones, once the move <paramref name="before" /> it has ended, however it ended.</summary>
     private async Task MoveAfterAsync(Task before, bool isUp)
     {
         await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         int place = PlaceNow();
-        if (place == NOWHERE)
+        IReadOnlyList<ShortcutTarget> moved = Selected is not null ? Selection.Rows : place == NOWHERE ? [] : [Rows[place]];
+        if (moved.Count == 0)
             return;
 
-        ShortcutTarget row = Rows[place];
-        if (!row.CanMove)
+        if (moved.FirstOrDefault(row => !row.CanMove) is { } @fixed)
         {
-            Shortcuts.Say(row.WhyFixed ?? Localizer["RowsStayInPlace"]);
+            Shortcuts.Say(@fixed.WhyFixed ?? Localizer["RowsStayInPlace"]);
             return;
         }
 
-        await OnMove.InvokeAsync(new RowMove(row.Id, isUp));
+        await OnMove.InvokeAsync(new RowMove((isUp ? moved[0] : moved[^1]).Id, isUp));
+        if (place == NOWHERE)
+            return;
+
         _isShown = true;
         await Browser.HighlightAsync(_elementId, true);
     }

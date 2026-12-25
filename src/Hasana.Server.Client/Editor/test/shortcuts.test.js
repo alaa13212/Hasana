@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listen } from "../../wwwroot/js/shortcuts.js";
 
-const TASK = "#task-pane, [data-highlighted]";
+const SELECTED = "[data-selected]";
+const TASK = `#task-pane, [data-highlighted], ${SELECTED}`;
+const OPEN_TASK = `#task-pane, ${SELECTED}`;
 const DIALOG = "dialog[open], [role=dialog]";
 const COMPLETE = { shortcut: "complete", key: "Enter", isWithControl: true, isWithShift: false, after: null, reach: 6 };
 const FOLLOW = { shortcut: "follow", key: "f", isWithControl: false, isWithShift: false, isPlainCharacter: true, after: null, reach: 6 };
@@ -36,7 +38,12 @@ test("a letter acts on an open task or highlighted row, and N only on an open ta
     assert.deepEqual(press([TASK], { key: "f" }), ["follow"]);
     assert.deepEqual(press([], { key: "f" }), []);
     assert.deepEqual(press([TASK], { key: "n" }), []);
-    assert.deepEqual(press([TASK, "#task-pane"], { key: "n" }), ["section"]);
+    assert.deepEqual(press([TASK, OPEN_TASK], { key: "n" }), ["section"]);
+});
+
+test("the keys of a task are heard while tasks are selected, N included, with no row highlighted and no task open", () => {
+    for (const [key, shortcut] of [[{ key: "f" }, "follow"], [{ key: "n" }, "section"], [{ key: "Enter", ctrlKey: true }, "complete"]])
+        assert.deepEqual(press([TASK, OPEN_TASK, SELECTED], key), [shortcut]);
 });
 
 test("the letters of the Inbox act only where its items are listed", () => {

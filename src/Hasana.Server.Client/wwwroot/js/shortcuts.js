@@ -13,7 +13,7 @@ const ROW_OPENER = "a[href], button";
 const ANYWHERE = "body";
 
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}]`, OPEN_TASK, INBOX_ITEMS];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}], ${SELECTION}`, `${OPEN_TASK}, ${SELECTION}`, INBOX_ITEMS];
 
 /** Where in REACHES a key held down goes on: rows it moves through. */
 const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];

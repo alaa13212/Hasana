@@ -7,6 +7,12 @@ public sealed record SelectionReadout(IReadOnlyDictionary<SelectionAction, IRead
     /// <summary>How many subtasks are below the tasks at any depth, without those selected, also when the caller may not read them.</summary>
     public int SubtaskCount { get; init; }
 
+    /// <summary>How many tasks are completed, those Approved included.</summary>
+    public int CompletedCount { get; init; }
+
+    /// <summary>How many tasks the caller follows.</summary>
+    public int FollowedCount { get; init; }
+
     /// <summary>How many tasks not in progress wait on open tasks.</summary>
     public int WaitingToStartCount { get; init; }
 

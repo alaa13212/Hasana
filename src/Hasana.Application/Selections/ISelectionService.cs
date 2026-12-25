@@ -5,7 +5,7 @@ using Hasana.RemoteService;
 namespace Hasana.Application.Selections;
 
 /// <summary>Changes every task of a Selection or, when any refuses, none, with a <see cref="SelectionRefusedException" />; a task that already has the value is left as it is.</summary>
-/// <remarks>A task named twice counts once; more than <see cref="SelectionLimits.MAX_TASKS" /> refuse with <see cref="Refusal.TooManySelected" />.</remarks>
+/// <remarks>A task named twice counts once; more than <see cref="SelectionLimits.MAX_COUNT" /> refuse with <see cref="Refusal.TooManySelected" />.</remarks>
 [RemoteService]
 public interface ISelectionService
 {

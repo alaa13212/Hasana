@@ -51,4 +51,16 @@ public interface IInboxService
 
     /// <summary>Puts the caller's item and those put away with it in its Inbox group back in their queue, as one group. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
     Task RestoreGroupAsync(long itemId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Puts away for a while the caller's rows picked together, each as <see cref="SnoozeAsync" /> or <see cref="SnoozeGroupAsync" /> does, or none of them. Refuses with
+    ///     <see cref="Refusal.UnknownInboxItem" /> and, for more than a Selection holds, with <see cref="Refusal.TooManySelected" />.
+    /// </summary>
+    Task SnoozeRowsAsync(SnoozeInboxRowsForm form, CancellationToken cancellationToken);
+
+    /// <summary>Archives the caller's rows picked together, each as <see cref="ArchiveAsync" /> or <see cref="ArchiveGroupAsync" /> does, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>
+    Task ArchiveRowsAsync(InboxRowsForm form, CancellationToken cancellationToken);
+
+    /// <summary>Puts the caller's rows picked together back, each as <see cref="RestoreAsync" /> or <see cref="RestoreGroupAsync" /> does, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>
+    Task RestoreRowsAsync(InboxRowsForm form, CancellationToken cancellationToken);
 }

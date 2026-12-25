@@ -10,7 +10,7 @@ public sealed class RuleUseQuery
 {
     public RuleThing Thing { get; set; }
 
-    [MaxCount(Refusal.TooManySelected, SelectionLimits.MAX_TASKS)]
+    [MaxCount(Refusal.TooManySelected, SelectionLimits.MAX_COUNT)]
     public IReadOnlyList<long> Ids { get; set; } = [];
 
     /// <summary>The id of the project whose sections, Custom fields or Tags they are; null for things of no project's lists.</summary>
