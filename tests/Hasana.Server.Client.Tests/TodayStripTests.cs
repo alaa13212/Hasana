@@ -61,8 +61,8 @@ public sealed class TodayStripTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Nothing is late or due today. Late work and answers due today show here.")]
-    [InlineData("ar", "لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم.")]
+    [InlineData("en", "Nothing is late or due today. Late work, answers due today and questions to answer show here.")]
+    [InlineData("ar", "لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب منك الإجابة عنها.")]
     public void An_empty_Today_strip_says_so(string code, string message)
     {
         UseLanguage(code);
