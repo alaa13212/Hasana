@@ -4,7 +4,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Search;
 
-/// <summary>A person, team, project, section or tag a typed value may mean; <c>Detail</c> tells apart sections of one name by the project they belong to.</summary>
+/// <summary>A person, team, project, section, tag or task a typed value may mean; <c>Detail</c> tells apart sections and tasks of one name by their project.</summary>
 public sealed record SearchSuggestion(long Id, string Name, string? Detail = null)
 {
     /// <summary>The suggestion of a task by its name alone, as the database reads it.</summary>

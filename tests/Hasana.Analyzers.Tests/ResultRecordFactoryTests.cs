@@ -16,13 +16,12 @@ public sealed class ResultRecordFactoryTests
 
     private const string ID = "HSN0023";
 
-    /// <summary>A layer with a service that finds items: a result as it is listed, one inside another, and what it takes.</summary>
-    private const string SERVICE = """
-        namespace Hasana.RemoteService
-        {
-            public sealed class RemoteServiceAttribute : System.Attribute;
-        }
+    private const string ATTRIBUTE = "namespace Hasana.RemoteService; public sealed class RemoteServiceAttribute : System.Attribute;";
 
+    private const string VALUE = "namespace Base; public sealed record Subject(long Id);";
+
+    /// <summary>A layer with a service that finds items: a result as it is listed, one inside another, a value of a layer below, and what it takes.</summary>
+    private const string SERVICE = """
         namespace Lower
         {
             public sealed record PaletteItem
@@ -49,7 +48,7 @@ public sealed class ResultRecordFactoryTests
 
             public sealed record Place(long Id);
 
-            public sealed record Found(System.Collections.Generic.IReadOnlyList<PaletteItem> Items, Place Near, int Count);
+            public sealed record Found(System.Collections.Generic.IReadOnlyList<PaletteItem> Items, Place Near, Base.Subject Subject);
 
             public sealed record Unserved(long Id);
 
@@ -195,20 +194,20 @@ public sealed class ResultRecordFactoryTests
     [InlineData("static KeptItem Read() => new(1);")]
     public async Task A_record_of_an_item_that_a_service_returns_built_in_another_layer_raises_HSN0023(string member)
     {
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Lower", SERVICE), ("Upper", Reader(member)));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
 
         Assert.Contains(ID, ids);
     }
 
     [Theory]
-    [InlineData("static PaletteItem Read() => PaletteItem.Of(1);")]
+    [InlineData("static Base.Subject Read() => new(1);")]
     [InlineData("static FindForm Ask() => new(1, null!);")]
     [InlineData("static Place Near() => new(1);")]
     [InlineData("static Unserved Read() => new(1);")]
     [InlineData("static RunList Read() => new([], null);")]
-    public async Task Input_a_record_no_service_returns_and_one_without_an_id_raise_nothing(string member)
+    public async Task Input_a_value_of_a_lower_layer_a_record_no_service_returns_and_one_without_an_id_raise_nothing(string member)
     {
-        string[] ids = await AnalyzerRun.IdsAboveAsync(("Lower", SERVICE), ("Upper", Reader(member)));
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
 
         Assert.DoesNotContain(ID, ids);
     }
@@ -216,7 +215,7 @@ public sealed class ResultRecordFactoryTests
     [Fact]
     public async Task A_record_a_service_returns_built_in_its_own_layer_raises_HSN0023()
     {
-        string[] ids = await AnalyzerRun.IdsAsync(("Sample/Lower.cs", SERVICE), ("Sample/Reader.cs", Reader("static PaletteItem Read() => new() { Id = 1 };")));
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/Remote.cs", ATTRIBUTE), ("Sample/Base.cs", VALUE), ("Sample/Lower.cs", SERVICE), ("Sample/Reader.cs", Reader("static PaletteItem Read() => new() { Id = 1 };")));
 
         Assert.Contains(ID, ids);
     }

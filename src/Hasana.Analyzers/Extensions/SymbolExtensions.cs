@@ -54,7 +54,7 @@ internal static class SymbolExtensions
         return type;
     }
 
-    /// <summary>Whether the type is a record, a record struct of a compiled assembly too, which the compiler reads as a plain struct.</summary>
+    /// <summary>Whether the type is a record or a record struct, of a compiled assembly too.</summary>
     public static bool IsRecordType(this INamedTypeSymbol type) =>
         type.IsRecord
         || type.TypeKind == TypeKind.Struct
