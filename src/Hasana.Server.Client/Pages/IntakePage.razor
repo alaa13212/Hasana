@@ -33,6 +33,9 @@
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                         </div>
                     </Tools>
+                    <Menu>
+                        <RequestWorkMenu TeamId="TeamId" PageRead="_groups"/>
+                    </Menu>
                 </TeamHead>
             }
             <PageTitle>@Localizer["IntakeOf", _groups[0].TeamName.Isolated()]</PageTitle>

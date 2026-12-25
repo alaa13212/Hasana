@@ -49,9 +49,10 @@ internal static class EntityReach
         On<AsanaPortfolio>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaPortfolioItem>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaUser>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
-        On<Project>((project, reach) => AddProjectAccess(project.Id, reach)),
+        OnChange<Project>(AddChangedProject),
         On<ProjectMember>((member, reach) => AddProjectAccess(member.ProjectId, reach)),
         On<ProjectActivity>((entry, reach) => reach.Add(LiveItemKind.Project, entry.ProjectId)),
+        OnChange<Form>(AddForm),
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
@@ -168,7 +169,6 @@ internal static class EntityReach
         [typeof(DecisionOption)] = typeof(DecisionRequest),
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
-        [typeof(Form)] = typeof(ProjectActivity),
         [typeof(FormCondition)] = typeof(ProjectActivity),
         [typeof(FormNamePart)] = typeof(ProjectActivity),
         [typeof(FormOption)] = typeof(ProjectActivity),
@@ -229,6 +229,23 @@ internal static class EntityReach
     {
         if (projectId is { } id)
             reach.Add(LiveItemKind.Project, id);
+    }
+
+    /// <summary>Adds the project, and its Forms when they begin or cease to take answers.</summary>
+    private static void AddChangedProject(PendingChange change, SaveReach reach)
+    {
+        Project project = (Project)change.Entity;
+        AddProjectAccess(project.Id, reach);
+        if (change.HasChanged(nameof(Project.CompletedAt), nameof(Project.IsArchived)))
+            reach.FinishedOrResumedProjectIds.Add(project.Id);
+    }
+
+    private static void AddForm(PendingChange change, SaveReach reach)
+    {
+        Form form = (Form)change.Entity;
+        reach.Add(LiveItemKind.Project, form.ProjectId);
+        if (form.IsOffered || change.HasChanged(nameof(Form.IsOffered)))
+            reach.OfferingProjectIds.Add(form.ProjectId);
     }
 
     private static void AddProjectAccess(long projectId, SaveReach reach)

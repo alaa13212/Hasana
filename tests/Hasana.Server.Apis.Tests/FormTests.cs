@@ -84,7 +84,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
     }
 
     [Fact]
-    public async Task An_agent_makes_changes_opens_and_closes_no_form_even_for_a_lead()
+    public async Task An_agent_makes_changes_opens_closes_and_offers_no_form_even_for_a_lead()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(Postgres);
         long team = await workspace.CreateTeamAsync("Print");
@@ -99,6 +99,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Banner" }));
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_change_form", new Dictionary<string, object?> { ["formId"] = form, ["name"] = "Banner" }));
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = true }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_offer_form", new Dictionary<string, object?> { ["formId"] = form }));
         await forms.SetOpenAsync(new FormOpenForm { FormId = form, IsOpen = true }, Ct);
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
 

@@ -14,6 +14,7 @@ using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
@@ -426,6 +427,9 @@ internal static class DefaultServerAnswers
         server.Answer<ITeamService, long, TeamPolicies>(service => service.GetPoliciesAsync(0, default),
             teamId => new TeamPolicies(teamId, false, false, Team.DEFAULT_TRIAGE_TARGET_WORKING_DAYS, [], [], [], []));
         server.Answer<ITeamService>(service => service.ChangePoliciesAsync(default!, default));
+
+        server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), false);
+        server.Answer<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default), Array.Empty<OfferedForm>());
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);

@@ -7044,6 +7044,42 @@
   <data name="CloseFormForAnswers" xml:space="preserve">
     <value>إيقاف استقبال الإجابات</value>
   </data>
+  <data name="FormIsOffered" xml:space="preserve">
+    <value>معروض ضمن طلبات فريق {0}</value>
+  </data>
+  <data name="FormIsOfferedOnceOpen" xml:space="preserve">
+    <value>يُعرض ضمن طلبات فريق {0} عند فتحه</value>
+  </data>
+  <data name="FormIsOfferedOnceProjectResumes" xml:space="preserve">
+    <value>معروض، لكنه لا يظهر ضمن طلبات فريق {0} ما دام المشروع مكتملًا أو مؤرشفًا</value>
+  </data>
+  <data name="FormIsNotOffered" xml:space="preserve">
+    <value>غير معروض ضمن طلبات فريق {0}</value>
+  </data>
+  <data name="FormCannotBeOffered" xml:space="preserve">
+    <value>لا يعرض فريق {0} إلا نموذجًا يُرسل إلى طلباته.</value>
+  </data>
+  <data name="FormOfferEndsOnSave" xml:space="preserve">
+    <value>بعد الحفظ يُرسل إلى مكان آخر ولا يعود فريق {0} يعرضه.</value>
+  </data>
+  <data name="OfferForm" xml:space="preserve">
+    <value>عرض ضمن طلبات الفريق</value>
+  </data>
+  <data name="StopOfferingForm" xml:space="preserve">
+    <value>إيقاف العرض</value>
+  </data>
+  <data name="RequestWork" xml:space="preserve">
+    <value>طلب عمل</value>
+  </data>
+  <data name="CreateMenu" xml:space="preserve">
+    <value>إنشاء</value>
+  </data>
+  <data name="FindOfferedForm" xml:space="preserve">
+    <value>ابحث عن نموذج أو فريق</value>
+  </data>
+  <data name="NoOfferedForms" xml:space="preserve">
+    <value>لا يعرض أي فريق نموذجًا مفتوحًا.</value>
+  </data>
   <data name="FormSettings" xml:space="preserve">
     <value>إعدادات النموذج</value>
   </data>
@@ -7224,11 +7260,20 @@
   <data name="ProjectActivityFormClosed" xml:space="preserve">
     <value>أغلق النموذج «{0}»</value>
   </data>
+  <data name="ProjectActivityFormOffered" xml:space="preserve">
+    <value>عرض النموذج «{0}» ضمن طلبات الفريق</value>
+  </data>
+  <data name="ProjectActivityFormTakenOffIntake" xml:space="preserve">
+    <value>أزال النموذج «{0}» من طلبات الفريق</value>
+  </data>
   <data name="RefusalUnknownForm" xml:space="preserve">
     <value>هذا النموذج غير موجود.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
     <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+  </data>
+  <data name="RefusalFormNotOfferable" xml:space="preserve">
+    <value>لا يعرض الفريق إلا نموذجًا يُرسل إلى طلباته.</value>
   </data>
   <data name="RefusalFormClosed" xml:space="preserve">
     <value>هذا النموذج مغلق ولا يستقبل إجابات الآن.</value>

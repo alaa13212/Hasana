@@ -1,0 +1,32 @@
+@using Hasana.Server.Client.Navigation
+@implements IDisposable
+@inject IOfferedForms Offered
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Offered.HasAny)
+{
+    <Dropdown ButtonId="create-menu" ContentId="create-menu-content" Title="@Localizer["CreateMenu"]" AriaLabel="@Localizer["CreateMenu"]" ButtonClass="btn-circle btn-ghost"
+              ContentClass="action-menu" @bind-IsOpen="_isOpen">
+        <ButtonContent>
+            <Icon Name="IconName.Plus" Class="size-5"/>
+        </ButtonContent>
+        <ChildContent>
+            <a id="create-request-work" class="btn btn-ghost btn-sm justify-start" href="@RequestWorkPage.ROUTE" @onclick="Close">
+                <Icon Name="IconName.File" Class="size-4"/>
+                @Localizer["RequestWork"]
+            </a>
+        </ChildContent>
+    </Dropdown>
+}
+
+@code {
+    private bool _isOpen;
+
+    protected override void OnInitialized() => Offered.Changed += Refresh;
+
+    public void Dispose() => Offered.Changed -= Refresh;
+
+    private void Close() => _isOpen = false;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

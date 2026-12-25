@@ -5,7 +5,9 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Navigation
 @using Microsoft.AspNetCore.Components.Sections
+@inject IOfferedForms Offered
 
 @if (IsMissing || _form is not { } form || _content is not { } content)
 {
@@ -72,7 +74,8 @@ else
                     }
                     else if (_isInSettings)
                     {
-                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync" OnChanged="MarkChanged"/>
+                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync" OnOfferToggled="ToggleOfferAsync"
+                                          OnChanged="MarkChanged"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -149,10 +152,11 @@ else
             question.Take(ids);
     }
 
-    private Task ShowSaved()
+    private async Task ShowSaved()
     {
         _isSaved = true;
-        return ReloadAsync();
+        await ReloadAsync();
+        _ = Offered.LoadAsync();
     }
 
     private void MarkChanged() => _isChangedSinceSent = true;
@@ -200,8 +204,16 @@ else
         _isInSettings = false;
     }
 
-    private Task ToggleAsync() =>
-        ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = FormId, IsOpen = !_form!.IsOpen }, CancellationToken.None));
+    private Task ToggleAsync() => SwitchAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = FormId, IsOpen = !_form!.IsOpen }, CancellationToken.None));
+
+    private Task ToggleOfferAsync() => SwitchAsync(() => FormService.SetOfferedAsync(new FormOfferForm { FormId = FormId, IsOffered = !_form!.IsOffered }, CancellationToken.None));
+
+    /// <summary>Runs <paramref name="change" />, which opens, closes or offers the Form, and has the navigation follow.</summary>
+    private async Task SwitchAsync(Func<Task> change)
+    {
+        await ActAsync(change);
+        _ = Offered.LoadAsync();
+    }
 
     /// <summary>Goes to the first answer <paramref name="marks" /> hold, in the settings that change it.</summary>
     private void OpenFirstMark(EditContext marks)
