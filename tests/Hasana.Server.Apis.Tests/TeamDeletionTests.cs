@@ -1,5 +1,6 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.Portfolios;
 using Hasana.Application.ProjectTemplates;
@@ -124,13 +125,70 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
 
         await Removals.DeleteAsync(film.Id, Ct);
 
-        Assert.Equal([TemplateAssignee.NOBODY, TemplateAssignee.Team(Cast.StudioId)], (await Templates.Of(Cast.Mona).GetTemplateAsync(template, Ct)).Tasks.Select(task => task.Assignee));
-        Assert.Equal(FormTarget.NOBODY, (await Forms.Of(Cast.Dina).GetFormAsync(form, Ct)).Target);
+        Assert.Equal([TemplateAssignee.NOBODY with { DeletedTeamId = film.Id }, TemplateAssignee.Team(Cast.StudioId)], (await Templates.Of(Cast.Mona).GetTemplateAsync(template, Ct)).Tasks.Select(task => task.Assignee));
+        Assert.Equal(FormTarget.InPlaceOf(film.Id), (await Forms.Of(Cast.Dina).GetFormAsync(form, Ct)).Target);
         long made = await Forms.SendAsync((Cast.Omar, form, "A trailer"));
         Assert.Null((await Cast.Omar.Tasks.GetTaskAsync(made, Ct)).AssigneeTeam);
         RuleView rule = Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules);
         RuleFault fault = Assert.Single(rule.Faults);
         Assert.Equal((RuleThing.Team, "Film"), (fault.Part.Thing, fault.Name));
+    }
+
+    [Fact]
+    public async Task Templates_and_forms_tell_of_the_deleted_team_until_someone_picks_again_even_nobody()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long template = await Templates.CreateOfAsync(new TemplateTaskForm { Name = "Launch", Assignee = TemplateAssignee.Team(film.Id) }, new TemplateTaskForm { Name = "Cut", Depth = 1 });
+        long form = await Forms.OpenAsync(content => content.Target = new FormTarget(film.Id));
+        await Removals.DeleteAsync(film.Id, Ct);
+
+        await Templates.SaveAsync((Cast.Mona, template), tasks => (tasks[0].Name, tasks[1].Assignee) = ("Launch it", TemplateAssignee.NOBODY with { DeletedTeamId = film.Id }));
+        await Forms.ChangeAsync(form, content => content.Introduction = "Tell us more");
+        Assert.Equal([(TemplateAssignee.NOBODY with { DeletedTeamId = film.Id }, "Film"), (TemplateAssignee.NOBODY, null)], await AssigneesAsync());
+        Assert.Equal((FormTarget.InPlaceOf(film.Id), "Film"), await TargetAsync());
+
+        await Templates.SaveAsync((Cast.Mona, template), tasks => tasks[0].Assignee = TemplateAssignee.NOBODY);
+        await Forms.ChangeAsync(form, content => content.Target = FormTarget.NOBODY);
+        Assert.Equal([(TemplateAssignee.NOBODY, null), (TemplateAssignee.NOBODY, null)], await AssigneesAsync());
+        Assert.Equal((FormTarget.NOBODY, null), await TargetAsync());
+
+        await Forms.ChangeAsync(form, content => content.Target = FormTarget.InPlaceOf(film.Id));
+        Assert.Equal((FormTarget.NOBODY, null), await TargetAsync());
+
+        async Task<IEnumerable<(TemplateAssignee, string?)>> AssigneesAsync() =>
+            (await Templates.Of(Cast.Mona).GetTemplateAsync(template, Ct)).Tasks.Select(task => (task.Assignee, task.DeletedTeamName));
+
+        async Task<(FormTarget, string?)> TargetAsync()
+        {
+            FormBuilderView view = await Forms.Of(Cast.Dina).GetFormAsync(form, Ct);
+            return (view.Target, view.DeletedTeamName);
+        }
+    }
+
+    [Fact]
+    public async Task Someone_whose_only_team_it_was_stops_owning_and_reading_a_Private_goal_and_nobody_is_told()
+    {
+        FilmTeam film = await AddFilmAsync();
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = film.Huda.Id, Role = TeamRole.Member }, Ct);
+        IGoalService goals = Api<IGoalService>(Workspace.Admin);
+        long lost = await OwnedAsync("Enter Egypt", film.Rana);
+        long kept = await OwnedAsync("Win a prize", film.Huda);
+        int before = await CountInboxAsync();
+
+        await Removals.DeleteAsync(film.Id, Ct);
+
+        Assert.Equal((null, film.Huda.Id), ((await goals.GetGoalAsync(lost, Ct)).Owner?.Id, (await goals.GetGoalAsync(kept, Ct)).Owner?.Id));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Api<IGoalService>(film.Rana).GetGoalAsync(lost, Ct));
+        Assert.Equal(before, await CountInboxAsync());
+
+        async Task<long> OwnedAsync(string name, TestWorkspace.Member owner)
+        {
+            NewGoalForm form = GoalOf(name, null);
+            form.Visibility = ItemVisibility.Private;
+            long goal = await goals.CreateGoalAsync(form, Ct);
+            await goals.SetOwnerAsync(new GoalOwnerForm { GoalId = goal, PersonId = owner.Id }, Ct);
+            return goal;
+        }
     }
 
     [Fact]
@@ -146,12 +204,6 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
         await film.Rana.QuickAddAsync(Cast.ProjectId, "Still at work");
         await film.Huda.Teams.GetTeamsAsync(Ct);
         Assert.Equal(before, await CountInboxAsync());
-
-        async Task<int> CountInboxAsync()
-        {
-            await using HasanaDbContext db = Workspace.OpenDatabase();
-            return await db.InboxItems.CountAsync(Ct);
-        }
     }
 
     [Fact]
@@ -207,5 +259,11 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
             else
                 Assert.True(assigned is null || made is null);
         }
+    }
+
+    private async Task<int> CountInboxAsync()
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        return await db.InboxItems.CountAsync(Ct);
     }
 }

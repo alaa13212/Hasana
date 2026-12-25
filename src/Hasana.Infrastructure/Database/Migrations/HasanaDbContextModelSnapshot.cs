@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225162648_DeleteAndRetireTeams";
+    public override string LastMigrationId => "20261225170507_DeleteAndRetireTeams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -969,6 +969,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("audience");
 
+                b.Property<long?>("DeletedTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_team_id");
+
                 b.Property<int>("EmailAsk")
                     .HasColumnType("integer")
                     .HasColumnName("email_ask");
@@ -1028,6 +1032,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_forms");
+
+                b.HasIndex("DeletedTeamId")
+                    .HasDatabaseName("ix_forms_deleted_team_id");
 
                 b.HasIndex("IntakeTeamId")
                     .HasDatabaseName("ix_forms_intake_team_id");
@@ -7073,6 +7080,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("assignee_team_id");
 
+                b.Property<long?>("DeletedTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_team_id");
+
                 b.Property<int>("Depth")
                     .HasColumnType("integer")
                     .HasColumnName("depth");
@@ -7157,6 +7168,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AssigneeTeamId")
                     .HasDatabaseName("ix_task_template_tasks_assignee_team_id");
+
+                b.HasIndex("DeletedTeamId")
+                    .HasDatabaseName("ix_task_template_tasks_deleted_team_id");
 
                 b.HasIndex("TaskTemplateId", "Position")
                     .HasDatabaseName("ix_task_template_tasks_task_template_id_position");
@@ -9689,6 +9703,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
             {
+                b.HasOne("Hasana.Domain.Teams.GoneTeam", "DeletedTeam")
+                    .WithMany()
+                    .HasForeignKey("DeletedTeamId")
+                    .HasConstraintName("fk_forms_gone_teams_deleted_team_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "IntakeTeam")
                     .WithMany()
                     .HasForeignKey("IntakeTeamId")
@@ -9707,6 +9726,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SectionId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_forms_sections_section_id");
+
+                b.Navigation("DeletedTeam");
 
                 b.Navigation("IntakeTeam");
 
@@ -11866,6 +11887,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_task_template_tasks_teams_assignee_team_id");
 
+                b.HasOne("Hasana.Domain.Teams.GoneTeam", "DeletedTeam")
+                    .WithMany()
+                    .HasForeignKey("DeletedTeamId")
+                    .HasConstraintName("fk_task_template_tasks_gone_teams_deleted_team_id");
+
                 b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplate", "TaskTemplate")
                     .WithMany("Tasks")
                     .HasForeignKey("TaskTemplateId")
@@ -11878,6 +11904,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AssigneeRole");
 
                 b.Navigation("AssigneeTeam");
+
+                b.Navigation("DeletedTeam");
 
                 b.Navigation("TaskTemplate");
             });

@@ -20,59 +20,45 @@ internal sealed class RetiredTeamInterceptor : SaveChangesInterceptor
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         HasanaDbContext db = (HasanaDbContext)eventData.Context!;
-        List<EntityEntry> entries = db.ChangeTracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList();
-        HashSet<long> given = entries.Select(TeamGivenWorkBy).OfType<long>().ToHashSet();
-        List<TaskItem> ofProjects = entries.Where(entry => entry.Entity is TaskItem { AssigneeTeamId: null } && IsWorkGiven(entry)).Select(entry => (TaskItem)entry.Entity).ToList();
-        if (ofProjects.Count > 0)
+        HashSet<long> teamIds = [];
+        HashSet<long> projectIds = [];
+        foreach (EntityEntry entry in db.ChangeTracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
         {
-            long[] projectIds = ofProjects.Select(task => task.ProjectId).Where(id => id != 0).Distinct().ToArray();
-            given.UnionWith(await db.Projects.IgnoreQueryFilters().Where(project => projectIds.Contains(project.Id)).Select(project => project.TeamId).ToListAsync(cancellationToken));
+            if (TeamWork.Of(entry.Entity) is not { } work || (entry.State != EntityState.Added && !Array.Exists(work.GivenBy, property => entry.Property(property).IsModified)))
+                continue;
+
+            if (work.TeamId is { } teamId)
+                teamIds.Add(teamId);
+            else if (entry.Entity is TaskItem task)
+                projectIds.Add(task.ProjectId);
         }
 
-        await db.RequireTeamsInUseAsync(given.Where(id => id != 0), cancellationToken);
+        projectIds.Remove(0);
+        if (projectIds.Count > 0)
+            teamIds.UnionWith(await db.Projects.IgnoreQueryFilters().Where(project => projectIds.Contains(project.Id)).Select(project => project.TeamId).ToListAsync(cancellationToken));
+
+        await db.RequireTeamsInUseAsync(teamIds.Where(id => id != 0), cancellationToken);
         return result;
     }
 
-    /// <summary>The id of the team <paramref name="entry" /> gives work to; null for none, and for a task of its project's team.</summary>
-    private static long? TeamGivenWorkBy(EntityEntry entry) => IsWorkGiven(entry)
-        ? entry.Entity switch
+    /// <summary>What a team works on: the id of the team, null for none and for a task of its project's team, and the properties whose change gives the team the work.</summary>
+    private readonly record struct TeamWork(long? TeamId, params string[] GivenBy)
+    {
+        /// <summary>The work <paramref name="entity" /> is, which its team is given when it is added too; null when it is none.</summary>
+        public static TeamWork? Of(object entity) => entity switch
         {
-            TaskItem task => task.AssigneeTeamId,
-            Project project => project.TeamId,
-            Portfolio portfolio => portfolio.TeamId,
-            Goal goal => goal.TeamId,
-            ProjectTemplate template => template.TeamId,
-            Deliverable deliverable => deliverable.TeamId,
-            DecisionRound round => round.TeamId,
-            Team team => team.ParentId,
+            TaskItem { IsClosed: false } task => new TeamWork(task.AssigneeTeamId, nameof(TaskItem.AssigneeTeamId), nameof(TaskItem.ProjectId), nameof(TaskItem.ClosedAt), nameof(TaskItem.DeletedAt)),
+            TaskItem closed => new TeamWork(closed.AssigneeTeamId),
+            Deliverable deliverable => new TeamWork(deliverable.TeamId),
+            Project { IsCompleted: false, IsArchived: false } project => new TeamWork(project.TeamId, nameof(Project.TeamId), nameof(Project.CompletedAt), nameof(Project.IsArchived)),
+            Project over => new TeamWork(over.TeamId, nameof(Project.TeamId)),
+            Portfolio portfolio => new TeamWork(portfolio.TeamId, nameof(Portfolio.TeamId)),
+            Goal { IsClosed: false } goal => new TeamWork(goal.TeamId, nameof(Goal.TeamId), nameof(Goal.ClosingUpdateId), nameof(Goal.DeletedAt)),
+            Goal closed => new TeamWork(closed.TeamId, nameof(Goal.TeamId)),
+            ProjectTemplate template => new TeamWork(template.TeamId, nameof(ProjectTemplate.TeamId)),
+            DecisionRound round => new TeamWork(round.TeamId, nameof(DecisionRound.TeamId)),
+            Team team => new TeamWork(team.ParentId, nameof(Team.ParentId)),
             _ => null,
-        }
-        : null;
-
-    /// <summary>Whether <paramref name="entry" /> adds, moves or opens again something a team works on.</summary>
-    private static bool IsWorkGiven(EntityEntry entry) => entry.Entity switch
-    {
-        TaskItem { IsClosed: false } => entry.State == EntityState.Added || HasChanged(entry, nameof(TaskItem.AssigneeTeamId), nameof(TaskItem.ProjectId), nameof(TaskItem.ClosedAt), nameof(TaskItem.DeletedAt)),
-        TaskItem or Deliverable => entry.State == EntityState.Added,
-        Project { IsCompleted: false, IsArchived: false } => entry.State == EntityState.Added || HasChanged(entry, nameof(Project.TeamId), nameof(Project.CompletedAt), nameof(Project.IsArchived)),
-        Project => entry.State == EntityState.Added || HasChanged(entry, nameof(Project.TeamId)),
-        Portfolio => entry.State == EntityState.Added || HasChanged(entry, nameof(Portfolio.TeamId)),
-        Goal { IsClosed: false } => entry.State == EntityState.Added || HasChanged(entry, nameof(Goal.TeamId), nameof(Goal.ClosingUpdateId), nameof(Goal.DeletedAt)),
-        Goal => entry.State == EntityState.Added || HasChanged(entry, nameof(Goal.TeamId)),
-        ProjectTemplate => entry.State == EntityState.Added || HasChanged(entry, nameof(ProjectTemplate.TeamId)),
-        DecisionRound => entry.State == EntityState.Added || HasChanged(entry, nameof(DecisionRound.TeamId)),
-        Team => entry.State == EntityState.Added || HasChanged(entry, nameof(Team.ParentId)),
-        _ => false,
-    };
-
-    private static bool HasChanged(EntityEntry entry, params ReadOnlySpan<string> properties)
-    {
-        foreach (string property in properties)
-        {
-            if (entry.Property(property).IsModified)
-                return true;
-        }
-
-        return false;
+        };
     }
 }

@@ -255,20 +255,35 @@
   <data name="TeamUseFormInProjectTemplate" xml:space="preserve">
     <value>Form in the project template {0}</value>
   </data>
+  <data name="TemplateRuleUseHiddenOne" xml:space="preserve">
+    <value>{0} rule in a project template you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenTwo" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenFew" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenMany" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenOther" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
   <data name="TeamUseHiddenOne" xml:space="preserve">
-    <value>{0} task template or form in a project you cannot read</value>
+    <value>{0} task template or form in a project or project template you cannot read</value>
   </data>
   <data name="TeamUseHiddenTwo" xml:space="preserve">
-    <value>{0} task templates or forms in projects you cannot read</value>
+    <value>{0} task templates or forms in projects or project templates you cannot read</value>
   </data>
   <data name="TeamUseHiddenFew" xml:space="preserve">
-    <value>{0} task templates or forms in projects you cannot read</value>
+    <value>{0} task templates or forms in projects or project templates you cannot read</value>
   </data>
   <data name="TeamUseHiddenMany" xml:space="preserve">
-    <value>{0} task templates or forms in projects you cannot read</value>
+    <value>{0} task templates or forms in projects or project templates you cannot read</value>
   </data>
   <data name="TeamUseHiddenOther" xml:space="preserve">
-    <value>{0} task templates or forms in projects you cannot read</value>
+    <value>{0} task templates or forms in projects or project templates you cannot read</value>
   </data>
   <data name="NoSubTeams" xml:space="preserve">
     <value>No sub-teams yet.</value>
@@ -7362,6 +7377,9 @@
   <data name="FormTeamRetired" xml:space="preserve">
     <value>{0} is retired, so tasks go to nobody until you choose another place.</value>
   </data>
+  <data name="FormTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so tasks go to nobody until you choose another place.</value>
+  </data>
   <data name="FormSection" xml:space="preserve">
     <value>Section</value>
   </data>
@@ -8841,6 +8859,9 @@
   <data name="TemplateTeamRetired" xml:space="preserve">
     <value>{0} is retired, so the task goes to nobody until you choose someone else.</value>
   </data>
+  <data name="TemplateTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so the task goes to nobody until you choose someone else.</value>
+  </data>
   <data name="SubtaskNumber" xml:space="preserve">
     <value>Subtask {0}</value>
   </data>
@@ -9737,6 +9758,9 @@
   </data>
   <data name="RuleFaultRetired" xml:space="preserve">
     <value>{0} (retired)</value>
+  </data>
+  <data name="RuleFaultTeamRetired" xml:space="preserve">
+    <value>{0} (their team is retired)</value>
   </data>
   <data name="RuleFaultNotFilled" xml:space="preserve">
     <value>{0} (nobody fills it)</value>

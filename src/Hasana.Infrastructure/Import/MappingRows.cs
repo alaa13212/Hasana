@@ -28,7 +28,7 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
         if (records.Count == 0)
             return;
 
-        List<Team> teams = await db.Teams.AsNoTracking().Where(team => team.RetiredAt == null).ToListAsync(cancellationToken);
+        List<Team> teams = await db.Teams.AsNoTracking().InUse().ToListAsync(cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
         List<ProjectMapping> rows = [];
         foreach (var record in records)

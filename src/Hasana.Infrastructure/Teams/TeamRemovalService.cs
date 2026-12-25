@@ -2,11 +2,11 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
-using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Goals;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Rules;
@@ -20,6 +20,7 @@ internal sealed class TeamRemovalService(
     ITeamHindrances hindrances,
     ITeamUseReader uses,
     IRuleChecks ruleChecks,
+    IDepartedGoalOwners goalOwners,
     ILiveReach reach,
     ICurrentPerson currentPerson,
     TimeProvider clock) : ITeamRemovalService
@@ -28,18 +29,21 @@ internal sealed class TeamRemovalService(
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         await db.RequireTeamAsync(teamId, cancellationToken);
-        return new TeamRemovalCheck(await hindrances.FindAsync(teamId, removal, cancellationToken), await uses.ReadAsync(teamId, cancellationToken));
+        return TeamRemovalCheck.From(await hindrances.FindAsync(teamId, removal, cancellationToken), await uses.ReadAsync(teamId, cancellationToken));
     }
 
     public Task DeleteAsync(long teamId, CancellationToken cancellationToken) => ChangeAsync(teamId, async held =>
     {
         await RefuseIfHinderedAsync(teamId, TeamRemoval.Delete, cancellationToken);
-        await uses.AssignToNobodyAsync(teamId, cancellationToken);
-        await ForgetInImportAsync(teamId, cancellationToken);
         db.GoneTeams.Add(new GoneTeam { Id = teamId, Name = held.Team.Name });
         Record(held, TeamStanding.Deleted);
         await changes.SaveSoFarAsync(cancellationToken);
+        await uses.AssignToNobodyAsync(teamId, cancellationToken);
+        await ForgetInImportAsync(teamId, cancellationToken);
+        await changes.SaveSoFarAsync(cancellationToken);
         db.Teams.Remove(held.Team);
+        await changes.SaveSoFarAsync(cancellationToken);
+        await goalOwners.ClearAsync(held.MemberIds, [], cancellationToken);
     }, cancellationToken);
 
     public Task RetireAsync(long teamId, CancellationToken cancellationToken) => ChangeAsync(teamId, async held =>
@@ -78,11 +82,9 @@ internal sealed class TeamRemovalService(
             await db.HoldPeopleForAsync(admin.Id, memberIds, cancellationToken);
             await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
             Team team = await db.Teams.SingleOrDefaultAsync(candidate => candidate.Id == teamId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownTeam);
-            List<long> ruleIds = await db.Rules.Standing().Where(rule => rule.TeamId != teamId)
-                .Where(rule => rule.Namings.Any(naming => naming.Thing == RuleThing.Team && naming.ThingId == teamId) || rule.Seats.Any(seat => seat.TeamId == teamId))
-                .Select(rule => rule.Id).ToListAsync(cancellationToken);
+            List<long> ruleIds = await db.Rules.UsingTeams([teamId]).Select(rule => rule.Id).ToListAsync(cancellationToken);
             await reach.RecordTeamAsync(db, teamId, cancellationToken);
-            await decide(new HeldTeam(team, admin));
+            await decide(new HeldTeam(team, admin, memberIds));
             await ruleChecks.QueueAsync(ruleIds, cancellationToken);
         }, cancellationToken);
     });
@@ -113,6 +115,6 @@ internal sealed class TeamRemovalService(
         db.OrganisationSettingChanges.Add(change);
     }
 
-    /// <summary>The team being changed and the workspace admin who changes it.</summary>
-    private readonly record struct HeldTeam(Team Team, Person Admin);
+    /// <summary>The team being changed, the workspace admin who changes it and the ids of its members.</summary>
+    private readonly record struct HeldTeam(Team Team, Person Admin, long[] MemberIds);
 }

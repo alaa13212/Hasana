@@ -11,8 +11,8 @@ internal static class TeamSeatExtensions
     public static async Task<bool> HoldsAssignableSeatAsync(this HasanaDbContext db, long teamId, long personId, CancellationToken cancellationToken)
     {
         await db.HoldPersonSharedAsync(personId, cancellationToken);
-        TeamRole? role = await db.TeamMemberships
-            .Where(membership => membership.PersonId == personId && membership.TeamId == teamId && membership.Team.RetiredAt == null && membership.Person.DeactivatedAt == null)
+        TeamRole? role = await db.TeamMemberships.OfTeamsInUse()
+            .Where(membership => membership.PersonId == personId && membership.TeamId == teamId && membership.Person.DeactivatedAt == null)
             .Select(membership => (TeamRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
         return AssignmentRule.CheckAssignee(role) is null;

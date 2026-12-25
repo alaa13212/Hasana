@@ -10,4 +10,10 @@ public sealed record TeamHindrance(TeamHindranceKind Kind, int Count, IReadOnlyL
 
     /// <summary>How many there are besides the named ones.</summary>
     public int MoreCount => Count - Named.Count;
+
+    /// <summary>That there is nothing of <paramref name="kind" />.</summary>
+    public static TeamHindrance None(TeamHindranceKind kind) => new(kind, 0, []);
+
+    /// <summary>That things of <paramref name="kind" /> were <paramref name="found" />: how many, and the first of those the caller may read.</summary>
+    public static TeamHindrance Of(TeamHindranceKind kind, (int Count, IEnumerable<TeamHindranceItem> Named) found) => new(kind, found.Count, found.Named.ToList());
 }

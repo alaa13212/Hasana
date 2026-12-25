@@ -12,7 +12,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>Deleting and retiring a team from its page, and bringing a retired one back.</summary>
 public sealed class TeamRemovalScreenTests : LocalisedContextBase
 {
-    private static readonly TeamUses NO_USES = new(new RulesInUse([], 0, 0), [], [], 0);
+    private static readonly TeamUses NO_USES = TeamUses.From(new TeamUsesReadout(new RulesInUse([], 0, 0), [], []) { TemplateRuleCount = 0, AssigningCount = 0 });
 
     public TeamRemovalScreenTests()
     {
@@ -49,19 +49,19 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Once this is done, these rules need fixing:", "Task template in Launch", "Form in the project template Film", "2 task templates or forms in projects you cannot read")]
-    [InlineData("ar", "بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:", "قالب مهمة في Launch", "نموذج في قالب المشروع Film", "2 من قوالب المهام أو النماذج في مشاريع لا يمكنك رؤيتها")]
-    public void Deleting_names_what_uses_the_team_first_and_then_leaves_its_page(string code, string rules, string template, string form, string hidden)
+    [InlineData("en", "Once this is done, these rules need fixing:", "Task template in Launch", "Form in the project template Film", "2 task templates or forms in projects or project templates you cannot read", "3 rules in project templates you cannot read")]
+    [InlineData("ar", "بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:", "قالب مهمة في Launch", "نموذج في قالب المشروع Film", "2 من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها", "3 قواعد في قوالب مشاريع لا يمكنك الاطلاع عليها")]
+    public void Deleting_names_what_uses_the_team_first_and_then_leaves_its_page(string code, string rules, string template, string form, string hidden, string hiddenRules)
     {
         UseLanguage(code);
         AnswerCheck(new TeamRemovalCheck([], new TeamUses(new RulesInUse([new RuleInUse(5, "Send to art", "Launch", true)], 0, 0), [new TeamRuleInTemplate("Ask art", "Film")],
-            [new TeamUse(TeamUseKind.TaskTemplate, "Poster", "Launch"), new TeamUse(TeamUseKind.Form, "Request", "Film") { IsOfProjectTemplate = true }], 2)));
+            [new TeamUse(TeamUseKind.TaskTemplate, "Poster", "Launch"), new TeamUse(TeamUseKind.Form, "Request", "Film") { IsOfProjectTemplate = true }], 2) { HiddenTemplateRuleCount = 3 }));
         IRenderedComponent<TeamPage> page = Show();
 
         Open(page, "delete-team");
 
         string note = page.Find("#delete-team-note").TextContent;
-        Assert.All([rules, "Send to art", "Ask art", "Poster", template, "Request", form, hidden], words => Assert.Contains(words, note));
+        Assert.All([rules, "Send to art", "Ask art", "Poster", template, "Request", form, hidden, hiddenRules], words => Assert.Contains(words, note));
         AssertFitsAPhone(page);
         page.Find("#delete-team-confirm").Click();
         Assert.Single(Server.CallsTo<ITeamRemovalService>(service => service.DeleteAsync(0, default)));

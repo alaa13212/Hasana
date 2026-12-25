@@ -121,6 +121,25 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Film was deleted, so tasks go to nobody until you choose another place.")]
+    [InlineData("ar", "حُذف الفريق Film، لذا لا تُسند المهام إلى أحد حتى تختار مكانًا آخر.")]
+    public void A_deleted_team_is_named_where_it_was_picked_until_someone_picks_again_even_nobody(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Target = FormTarget.InPlaceOf(FILM), DeletedTeamName = "Film", Teams = [new FilterChoice(ART, "Art")] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        Assert.Equal(told, page.Find("#form-target-deleted").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#form-target").Click();
+        page.Find("#form-target-option-1").Click();
+
+        Assert.Empty(page.FindAll("#form-target-deleted"));
+        Assert.Equal(FormTarget.NOBODY, Save(page).Target);
+    }
+
+    [Theory]
     [InlineData("en", false, null, "To open forms to anyone with the link, a workspace admin has to allow it in the organisation settings.")]
     [InlineData("ar", false, null, "لفتح النماذج لكل من لديه الرابط، يجب أن يسمح مسؤول مساحة العمل بذلك في إعدادات المنظمة.")]
     [InlineData("en", true, FILM, "A form open to anyone sends only to its own team’s Intake or to nobody.")]

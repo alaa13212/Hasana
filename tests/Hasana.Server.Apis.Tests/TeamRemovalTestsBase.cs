@@ -34,7 +34,7 @@ public abstract class TeamRemovalTestsBase(PostgresContainer postgres) : RuleTes
         return new FilmTeam(id, await Workspace.AddPersonToAsync("Huda Karim", (id, TeamRole.Lead)), await Workspace.AddPersonToAsync("Rana Aziz", (id, TeamRole.Member)));
     }
 
-    private protected static NewGoalForm GoalOf(string name, long teamId) =>
+    private protected static NewGoalForm GoalOf(string name, long? teamId) =>
         new() { Name = name, TeamId = teamId, Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) };
 
     /// <summary>What refuses the team's removal, by kind with how many there are and the names told.</summary>

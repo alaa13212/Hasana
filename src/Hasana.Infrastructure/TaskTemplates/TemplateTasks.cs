@@ -189,7 +189,7 @@ internal sealed class TemplateTasks(
     private async Task<AssignmentPlacement?> PlaceAsync(TemplateAssignee assignee, long teamId, CancellationToken cancellationToken) => assignee.Kind switch
     {
         TemplateAssigneeKind.Nobody => null,
-        TemplateAssigneeKind.Team or TemplateAssigneeKind.Person when await db.Teams.AnyAsync(team => team.Id == assignee.TeamId && team.RetiredAt != null, cancellationToken) => null,
+        TemplateAssigneeKind.Team or TemplateAssigneeKind.Person when await db.IsTeamRetiredAsync(assignee.TeamId, cancellationToken) => null,
         TemplateAssigneeKind.Team => new AssignmentPlacement(assignee.TeamId!.Value),
         TemplateAssigneeKind.Person => await hands.PlaceNewAsync(new AssigneeWish(teamId, assignee.PersonId!.Value, assignee.TeamId), cancellationToken),
         TemplateAssigneeKind.User => await hands.PlaceNewAsync(new AssigneeWish(teamId, session.RequirePersonId()), cancellationToken),

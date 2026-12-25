@@ -292,7 +292,7 @@ internal sealed class RuleService(
         List<RuleSection> sections = await db.Sections.Where(section => section.ProjectId == holder.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
             .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => (personIds.Contains(person.Id) || shouldOffer) && person.DeactivatedAt == null || personIds.Contains(person.Id) && !isNew).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await db.Teams.Where(team => (shouldOffer || teamIds.Contains(team.Id)) && (!isNew || team.RetiredAt == null)).OrderBy(team => team.Name).ThenBy(team => team.Id)
+        List<FilterChoice> teams = await (isNew ? db.Teams.InUse() : db.Teams).Where(team => shouldOffer || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
             .Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
             .Where(field => fieldIds.Contains(field.Id) && (!isNew || !field.IsOffList) && own.Any(project => project.Id == field.ProjectId)

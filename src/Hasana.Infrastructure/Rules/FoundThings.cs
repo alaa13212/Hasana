@@ -17,8 +17,8 @@ internal sealed record FoundThings
 
     public required Dictionary<long, Person> People { get; init; }
 
-    /// <summary>The ids of the teams that take work and that each assigned person is in but as a Guest, by the person's id.</summary>
-    public required ILookup<long, long> TeamsOf { get; init; }
+    /// <summary>The teams that each assigned person is in but as a Guest, retired ones too, by the person's id.</summary>
+    public required ILookup<long, Team> TeamsOf { get; init; }
 
     /// <summary>The id of the team that looks after the Rules of each project or Intake.</summary>
     public required Dictionary<RuleHolder, long> Owners { get; init; }
@@ -108,6 +108,11 @@ internal sealed record FoundThings
         if (!use.IsAssigned)
             return null;
 
-        return use.IsSeatedIn(TeamsOf[use.Part.Id].ToList(), Owners[use.Holder]) ? null : RuleFaultReason.LeftTeam;
+        List<Team> teams = TeamsOf[use.Part.Id].ToList();
+        long ownerId = Owners[use.Holder];
+        if (use.IsSeatedIn(teams.Where(team => !team.IsRetired).Select(team => team.Id).ToList(), ownerId))
+            return null;
+
+        return use.IsSeatedIn(teams.Select(team => team.Id).ToList(), ownerId) ? RuleFaultReason.Retired : RuleFaultReason.LeftTeam;
     }
 }

@@ -50,14 +50,14 @@ public interface ITaskService
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
+    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" />, <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.TeamRetired" />.
     /// </summary>
     Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Passes the caller's own open task to another team's Intake, adding them to its Request chain. Refuses
-    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />
-    ///     or <see cref="Refusal.UnknownTeam" />.
+    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />,
+    ///     <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.TeamRetired" />.
     /// </summary>
     Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken);
 

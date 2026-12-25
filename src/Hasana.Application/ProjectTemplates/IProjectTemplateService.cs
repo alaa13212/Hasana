@@ -24,7 +24,7 @@ public interface IProjectTemplateService
     Task<ProjectTemplateDetail> GetTemplateAsync(long templateId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a project template that holds only the settings a new project of its kind starts with, and answers its id; refuses with <see cref="Refusal.UnknownTeam" /> and with
+    ///     Makes a project template that holds only the settings a new project of its kind starts with, and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" /> and with
     ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller works on the team's projects.
     /// </summary>
     Task<long> CreateTemplateAsync(NewProjectTemplateForm form, CancellationToken cancellationToken);

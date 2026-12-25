@@ -45,7 +45,7 @@ internal sealed class WidgetNumbersService(
     public async Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(TeamNumbersQuery query, CancellationToken cancellationToken)
     {
         long[] teamIds = query.TeamIds?.ToArray() ?? await ReadOwnTeamsAsync(cancellationToken);
-        List<Team> teams = await db.Teams.AsNoTracking().Where(team => teamIds.Contains(team.Id) && team.RetiredAt == null).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        List<Team> teams = await db.Teams.AsNoTracking().InUse().Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
         if (teams.Count == 0)
             return [];
 

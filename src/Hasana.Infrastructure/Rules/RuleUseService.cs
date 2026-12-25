@@ -96,12 +96,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
     private async Task<RuleSearch> OfTeamAsync(IReadOnlyList<long> teamIds, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        RuleSearch naming = Naming(new NamedThings(RuleThing.Team, teamIds));
-        return naming with
-        {
-            Rules = db.Rules.Standing().Where(rule => (rule.TeamId == null || !teamIds.Contains(rule.TeamId.Value))
-                                                      && (naming.Rules.Any(other => other.Id == rule.Id) || rule.Seats.Any(seat => seat.TeamId != null && teamIds.Contains(seat.TeamId.Value)))),
-        };
+        return new RuleSearch(db.Rules.UsingTeams(teamIds), new NamedThings(RuleThing.Team, teamIds));
     }
 
     /// <summary>The Rules that assign someone where they no longer are once they leave the team with <paramref name="teamId" />.</summary>

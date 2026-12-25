@@ -29,6 +29,12 @@ internal partial class DeleteAndRetireTeams : Migration
             type: "timestamp with time zone",
             nullable: true);
 
+        migrationBuilder.AddColumn<long>(
+            name: "deleted_team_id",
+            table: "task_template_tasks",
+            type: "bigint",
+            nullable: true);
+
         migrationBuilder.AlterColumn<long>(
             name: "team_id",
             table: "hand_offs",
@@ -36,6 +42,12 @@ internal partial class DeleteAndRetireTeams : Migration
             nullable: true,
             oldClrType: typeof(long),
             oldType: "bigint");
+
+        migrationBuilder.AddColumn<long>(
+            name: "deleted_team_id",
+            table: "forms",
+            type: "bigint",
+            nullable: true);
 
         migrationBuilder.CreateTable(
             name: "gone_teams",
@@ -49,6 +61,23 @@ internal partial class DeleteAndRetireTeams : Migration
                 table.PrimaryKey("pk_gone_teams", x => x.id);
             });
 
+        migrationBuilder.CreateIndex(
+            name: "ix_task_template_tasks_deleted_team_id",
+            table: "task_template_tasks",
+            column: "deleted_team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_forms_deleted_team_id",
+            table: "forms",
+            column: "deleted_team_id");
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_forms_gone_teams_deleted_team_id",
+            table: "forms",
+            column: "deleted_team_id",
+            principalTable: "gone_teams",
+            principalColumn: "id");
+
         migrationBuilder.AddForeignKey(
             name: "fk_hand_offs_teams_team_id",
             table: "hand_offs",
@@ -56,21 +85,52 @@ internal partial class DeleteAndRetireTeams : Migration
             principalTable: "teams",
             principalColumn: "id",
             onDelete: ReferentialAction.SetNull);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_task_template_tasks_gone_teams_deleted_team_id",
+            table: "task_template_tasks",
+            column: "deleted_team_id",
+            principalTable: "gone_teams",
+            principalColumn: "id");
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropForeignKey(
+            name: "fk_forms_gone_teams_deleted_team_id",
+            table: "forms");
+
+        migrationBuilder.DropForeignKey(
             name: "fk_hand_offs_teams_team_id",
             table: "hand_offs");
+
+        migrationBuilder.DropForeignKey(
+            name: "fk_task_template_tasks_gone_teams_deleted_team_id",
+            table: "task_template_tasks");
 
         migrationBuilder.DropTable(
             name: "gone_teams");
 
+        migrationBuilder.DropIndex(
+            name: "ix_task_template_tasks_deleted_team_id",
+            table: "task_template_tasks");
+
+        migrationBuilder.DropIndex(
+            name: "ix_forms_deleted_team_id",
+            table: "forms");
+
         migrationBuilder.DropColumn(
             name: "retired_at",
             table: "teams");
+
+        migrationBuilder.DropColumn(
+            name: "deleted_team_id",
+            table: "task_template_tasks");
+
+        migrationBuilder.DropColumn(
+            name: "deleted_team_id",
+            table: "forms");
 
         migrationBuilder.AlterColumn<long>(
             name: "team_id",

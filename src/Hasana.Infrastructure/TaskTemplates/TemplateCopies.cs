@@ -112,6 +112,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         AssigneeKind = original.AssigneeKind,
         AssigneeId = original.AssigneeId,
         AssigneeTeamId = original.AssigneeTeamId,
+        DeletedTeamId = original.DeletedTeamId,
         Repeat = TemplateRepeat.Of(original.Repeat?.Pattern),
         Followers = original.Followers.Select(follower => new TemplateTaskFollower { PersonId = follower.PersonId }).ToList(),
     };

@@ -42,7 +42,7 @@
                         <p class="field-hint">@Localizer["FillTemplateRolesHint"]</p>
                         @foreach (TemplateRoleAnswer role in template.Roles)
                         {
-                            <TemplateRoleField @key="role.Id" Id="@($"project-role-{role.Id}")" Role="role" People="_people" Teams="_teams?.Teams ?? []" Value="FillOf(role.Id)" ValueChanged="fill => FillRole(role.Id, fill)"/>
+                            <TemplateRoleField @key="role.Id" Id="@($"project-role-{role.Id}")" Role="role" People="_people" Teams="_teams?.ListInUse() ?? []" Value="FillOf(role.Id)" ValueChanged="fill => FillRole(role.Id, fill)"/>
                         }
                     </fieldset>
                 }

@@ -55,7 +55,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         long projectId = plan.Task.ProjectId;
         long owningId = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         long[] teamIds = _copies.Values.Select(copy => copy.AssigneeTeamId ?? owningId).Distinct().ToArray();
-        List<long> retiredIds = await db.Teams.Where(team => teamIds.Contains(team.Id) && team.RetiredAt != null).Select(team => team.Id).ToListAsync(cancellationToken);
+        HashSet<long> retiredIds = await db.ReadRetiredTeamsAsync(teamIds, cancellationToken);
         foreach (TaskItem copy in _copies.Values.Where(copy => retiredIds.Contains(copy.AssigneeTeamId ?? owningId)))
         {
             if (retiredIds.Contains(owningId) && _copies[plan.Task.Id].AssigneeTeamId is { } teamId)

@@ -21,7 +21,7 @@ public interface IGoalService
     Task<GoalChoices> GetChoicesAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a goal the caller owns and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.UnknownPerson" /> once the caller is deactivated, with <see cref="Refusal.GoalCreationNotAllowed" />
+    ///     Makes a goal the caller owns and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" />, with <see cref="Refusal.UnknownPerson" /> once the caller is deactivated, with <see cref="Refusal.GoalCreationNotAllowed" />
     ///     and with <see cref="Refusal.InvalidGoalPeriod" />. The people it is shared with become its Goal members and are told; refuses with <see cref="Refusal.UnknownPerson" /> for one who is not active.
     /// </summary>
     Task<long> CreateGoalAsync(NewGoalForm form, CancellationToken cancellationToken);

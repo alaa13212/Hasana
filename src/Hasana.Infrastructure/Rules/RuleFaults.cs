@@ -60,8 +60,8 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             ProjectIds = (await ListAsync(projectIds, db.Projects.Where(project => projectIds.Contains(project.Id)).Select(project => project.Id))).ToHashSet(),
             Sections = (await ListAsync(sectionIds, db.Sections.AsNoTracking().Where(section => sectionIds.Contains(section.Id)))).Select(section => (section.ProjectId, section.Id)).ToHashSet(),
             People = (await ListAsync(personIds, db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)))).ToDictionary(person => person.Id),
-            TeamsOf = (await ListAsync(assignedIds, db.TeamMemberships.AsNoTracking().Where(seat => assignedIds.Contains(seat.PersonId) && seat.Team.RetiredAt == null && seat.Role != TeamRole.Guest)))
-                .ToLookup(seat => seat.PersonId, seat => seat.TeamId),
+            TeamsOf = (await ListAsync(assignedIds, db.TeamMemberships.AsNoTracking().Include(seat => seat.Team).Where(seat => assignedIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest)))
+                .ToLookup(seat => seat.PersonId, seat => seat.Team),
             Owners = (await ListAsync(assignedIds, db.Projects.AsNoTracking().Where(project => ownIds.Contains(project.Id)))).Select(project => (Holder: RuleHolder.OfProject(project.Id), project.TeamId))
                 .Concat(holders.Where(holder => holder.IsIntake).Select(holder => (Holder: holder, TeamId: holder.TeamId!.Value))).ToDictionary(owned => owned.Holder, owned => owned.TeamId),
             Teams = (await ListAsync(teamIds, db.Teams.AsNoTracking().Where(team => teamIds.Contains(team.Id)))).ToDictionary(team => team.Id),

@@ -16,17 +16,17 @@ public interface IAsanaMappingService
     /// </summary>
     Task<AsanaMappingView> GetAsync(AsanaMappingQuery query, CancellationToken cancellationToken);
 
-    /// <summary>Sends a project to another team, which clears its sign-off and tells the new signers; workspace admins only. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    /// <summary>Sends a project to another team, which clears its sign-off and tells the new signers; workspace admins only. Refuses with <see cref="Refusal.UnknownTeam" /> and <see cref="Refusal.TeamRetired" />.</summary>
     Task<AsanaMappingView> ChangeTeamAsync(ProjectTeamChoice choice, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Sends a portfolio to a team, which it then goes to whatever team its projects go to; workspace admins only. Refuses with <see cref="Refusal.UnknownPortfolio" />, also for one
-    ///     archived in Asana, <see cref="Refusal.UnknownTeam" /> and, while a load runs, <see cref="Refusal.ImportRunning" />.
+    ///     archived in Asana, <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> and, while a load runs, <see cref="Refusal.ImportRunning" />.
     /// </summary>
     Task<AsanaMappingView> ChangePortfolioTeamAsync(PortfolioTeamChoice choice, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sends the goals of a Goal team row to a team; workspace admins only. Refuses with <see cref="Refusal.UnknownAsanaTeam" />, <see cref="Refusal.UnknownTeam" /> and, while a load runs,
+    ///     Sends the goals of a Goal team row to a team; workspace admins only. Refuses with <see cref="Refusal.UnknownAsanaTeam" />, <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> and, while a load runs,
     ///     <see cref="Refusal.ImportRunning" />.
     /// </summary>
     Task<AsanaMappingView> ChangeGoalTeamAsync(GoalTeamChoice choice, CancellationToken cancellationToken);

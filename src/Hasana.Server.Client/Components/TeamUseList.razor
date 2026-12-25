@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Uses.Rules.HasAny || Uses.TemplateRules.Count > 0)
+@if (Uses.Rules.HasAny || Uses.TemplateRules.Count > 0 || Uses.HiddenTemplateRuleCount > 0)
 {
     <p>@Localizer["RuleUseIntro"]</p>
     <RuleUseList Id="@($"{Id}-rules")" Uses="Uses.Rules"/>
@@ -19,6 +19,10 @@
             </li>
         }
     </ul>
+}
+@if (Uses.HiddenTemplateRuleCount > 0)
+{
+    <p id="@($"{Id}-hidden-template-rules")">@Localizer["TemplateRuleUseHidden".PluralKey(Uses.HiddenTemplateRuleCount), Uses.HiddenTemplateRuleCount]</p>
 }
 @if (Uses.Assigning.Count > 0 || Uses.HiddenCount > 0)
 {

@@ -395,6 +395,17 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.EndsWith("/project-templates/73", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    [Fact]
+    public void A_retired_team_is_offered_no_template_saved_from_a_project()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+        page.Find("#project-actions-button").Click();
+
+        Assert.Equal(["Art", "الشخصيات", "Rigging"], page.FindAll("#save-as-template-team option").Skip(1).Select(option => option.TextContent));
+    }
+
     [Theory]
     [InlineData("en", "Its tasks, dates, Key resources, attached files and history stay behind.", "This project is private.")]
     [InlineData("ar", "أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.", "هذا المشروع خاص.")]

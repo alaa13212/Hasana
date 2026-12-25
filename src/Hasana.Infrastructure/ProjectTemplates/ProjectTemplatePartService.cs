@@ -88,6 +88,7 @@ internal sealed class ProjectTemplatePartService(
             Words = FormStrings.StartingWords(pageLanguage),
             Places = FormTaskPlaces.In(template, template.OwnFields()),
             Teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken),
+            DeletedTeamName = content.Target.DeletedTeamId is { } deletedId ? await db.GoneTeams.Where(team => team.Id == deletedId).Select(team => team.Name).SingleOrDefaultAsync(cancellationToken) : null,
         };
         return TemplateFormDetail.From(readout, content);
     }
@@ -112,7 +113,11 @@ internal sealed class ProjectTemplatePartService(
             if (content.SectionIds().Except(template.Sections.Select(section => section.Id)).Any())
                 throw new RefusedException(Refusal.UnknownSection);
 
-            await RequireTargetAsync(content.Target, template, cancellationToken);
+            FormTarget before = part.Read<FormContentForm>().Target;
+            content.Target = content.Target.After(before);
+            if (content.Target != before)
+                await RequireTargetAsync(content.Target, template, cancellationToken);
+
             part.Name = content.Name.Trim();
             part.IsOn &= content.Target.CanBeOffered;
             part.Save(SaveOf(content));

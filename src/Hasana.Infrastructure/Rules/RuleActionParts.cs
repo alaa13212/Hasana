@@ -153,10 +153,10 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
 
     /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
     private IQueryable<TeamMembership> SeatsFor(long owningTeamId) =>
-        db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null).InPlacingOrder(owningTeamId);
+        db.TeamMemberships.Assignable().InPlacingOrder(owningTeamId);
 
     /// <summary>The places of active people in the team with <paramref name="teamId" /> but as Guests.</summary>
-    private IQueryable<TeamMembership> SeatsIn(long teamId) => db.TeamMemberships.Where(seat => seat.TeamId == teamId && seat.Team.RetiredAt == null && seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null);
+    private IQueryable<TeamMembership> SeatsIn(long teamId) => db.TeamMemberships.Assignable().Where(seat => seat.TeamId == teamId);
 
     /// <summary>The <paramref name="projects" /> by name, each with its sections in their order.</summary>
     private async Task<IReadOnlyList<RuleProject>> WithSectionsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)

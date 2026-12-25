@@ -12,7 +12,7 @@ public enum RuleFaultReason
     /// <summary>The person left the team they are assigned in.</summary>
     LeftTeam,
 
-    /// <summary>The team was retired.</summary>
+    /// <summary>The team was retired, or that in which the person is assigned.</summary>
     Retired,
 
     /// <summary>Neither a person nor a team filled the Template role when the project was made.</summary>

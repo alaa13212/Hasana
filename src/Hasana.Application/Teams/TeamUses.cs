@@ -5,4 +5,18 @@ namespace Hasana.Application.Teams;
 /// <summary>What names a team from elsewhere: Rules, and the Task templates and Forms that assign tasks to it.</summary>
 /// <param name="Assigning">The Task templates and Forms the caller may read, by what they belong to.</param>
 /// <param name="HiddenCount">How many Task templates and Forms the caller may not read.</param>
-public sealed record TeamUses(RulesInUse Rules, IReadOnlyList<TeamRuleInTemplate> TemplateRules, IReadOnlyList<TeamUse> Assigning, int HiddenCount);
+public sealed record TeamUses(RulesInUse Rules, IReadOnlyList<TeamRuleInTemplate> TemplateRules, IReadOnlyList<TeamUse> Assigning, int HiddenCount)
+{
+    /// <summary>How many Rules of project templates the caller may not read.</summary>
+    public int HiddenTemplateRuleCount { get; init; }
+
+    /// <summary>What <paramref name="readout" /> found.</summary>
+    public static TeamUses From(TeamUsesReadout readout) => new(
+        readout.Rules,
+        readout.TemplateRules,
+        readout.Assigning.OrderBy(use => use.HolderName, StringComparer.CurrentCultureIgnoreCase).ThenBy(use => use.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+        readout.AssigningCount - readout.Assigning.Count)
+    {
+        HiddenTemplateRuleCount = readout.TemplateRuleCount - readout.TemplateRules.Count,
+    };
+}

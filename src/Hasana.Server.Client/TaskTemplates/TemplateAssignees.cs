@@ -40,8 +40,11 @@ public sealed record TemplateAssignees(IReadOnlyList<TeamChoice> Teams, TaskTemp
     /// <summary>Whether <paramref name="assignee" /> names a person who left the team or was deactivated.</summary>
     public bool IsGone(TemplateAssignee assignee) => assignee.Kind == TemplateAssigneeKind.Person && SavedOf(assignee) is { IsPersonGone: true };
 
-    /// <summary>The name of the retired team <paramref name="assignee" /> names, or that of the person it names, so that the task goes to nobody; null for none.</summary>
+    /// <summary>The name of the retired team <paramref name="assignee" /> names, or that of the person it names; null for none.</summary>
     public string? RetiredTeamNameOf(TemplateAssignee assignee) => SavedOf(assignee) is { IsTeamRetired: true, TeamName: { } name } ? name : null;
+
+    /// <summary>The name of the deleted team that <paramref name="assignee" />, nobody, was given in place of; null for none.</summary>
+    public string? DeletedTeamNameOf(TemplateAssignee assignee) => assignee.DeletedTeamId is null ? null : SavedOf(assignee)?.DeletedTeamName;
 
     /// <summary>Whether <paramref name="assignee" /> names a team other than the project's.</summary>
     public bool IsOtherTeam(TemplateAssignee assignee) => assignee.TeamId is { } teamId && teamId != Template.Project.TeamId;

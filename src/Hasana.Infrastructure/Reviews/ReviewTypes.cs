@@ -3,6 +3,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
@@ -59,7 +60,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
         if (task.HandOffBeforeAssignee(await ReadHandOffsAsync(task.Id, cancellationToken)) is not { TeamId: { } teamId } link)
             return null;
 
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId && team.RetiredAt == null, cancellationToken))
+        if (!await db.Teams.InUse().AnyAsync(team => team.Id == teamId, cancellationToken))
             return null;
 
         List<long> members = await db.TeamMemberships.AsNoTracking()

@@ -517,6 +517,19 @@ public sealed class PaletteActionTests : ShortcutContextBase
         Assert.Equal(creates, Names.SkipLast(1));
     }
 
+    [Fact]
+    public async Task Nothing_is_created_by_someone_whose_only_team_is_retired()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(team => new TeamRights(null, team.Id == DefaultServerAnswers.ART ? TeamRight.Lead | TeamRight.WorkOnProjects : TeamRight.None)), DefaultServerAnswers.ART));
+        ShowKeys();
+        await OpenAsync();
+
+        await SearchAsync("create");
+
+        Assert.Empty(Names.SkipLast(1));
+    }
+
     [Theory]
     [InlineData(TeamRight.None, new string[0])]
     [InlineData(TeamRight.WorkOnProjects, new[] { "Create task", "Create project" })]

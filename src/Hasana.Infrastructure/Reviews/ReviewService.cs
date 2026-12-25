@@ -285,7 +285,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
         IReadOnlyList<PersonSummary> candidates = await reviewers.ReadDirectCandidatesAsync(task, personId, cancellationToken);
         List<long> required = await ReadRequiredAsync(task, eligible, cancellationToken);
-        List<TeamSummary> teams = (await db.Teams.AsNoTracking().Where(team => team.RetiredAt == null).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
+        List<TeamSummary> teams = (await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
             .Select(TeamSummary.From)
             .ToList();
         IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, personId, cancellationToken);

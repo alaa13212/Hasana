@@ -127,8 +127,7 @@ internal sealed class FormTasks(
     /// <summary>Lands the saved <paramref name="task" /> in the Intake <paramref name="form" /> sends to, or leaves it with nobody and tells the team that owns the project.</summary>
     private async Task SendAsync(TaskItem task, Form form, CancellationToken cancellationToken)
     {
-        bool isTeamRetired = form.IntakeTeamId is { } intakeTeamId && await db.Teams.AnyAsync(team => team.Id == intakeTeamId && team.RetiredAt != null, cancellationToken);
-        if (!form.IsAssigningNobody && !isTeamRetired)
+        if (!form.IsAssigningNobody && !await db.IsTeamRetiredAsync(form.IntakeTeamId, cancellationToken))
         {
             await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.IntakeTeamId ?? form.Project.TeamId))], cancellationToken);
             return;

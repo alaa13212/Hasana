@@ -166,7 +166,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
 
         task.StartAfter = wanted.StartAfter;
         task.DueAfter = wanted.DueAfter;
-        task.GiveTo(wanted.Assignee);
+        task.GiveTo(wanted.Assignee.After(TemplateAssignee.From(task)));
         task.IsMilestone = wanted.IsMilestone;
         task.Repeat = TemplateRepeat.Of(wanted.Repeat.Pattern);
     }

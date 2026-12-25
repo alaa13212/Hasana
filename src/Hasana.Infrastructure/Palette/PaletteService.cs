@@ -105,7 +105,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
 
     /// <summary>The Intakes of the teams in use the person belongs to other than as a guest, by the team's name.</summary>
     private Task<List<PaletteItem>> ReadIntakesAsync(ReadScope scope, CancellationToken cancellationToken) =>
-        db.TeamMemberships.Where(membership => membership.PersonId == scope.PersonId && membership.Role != TeamRole.Guest && membership.Team.RetiredAt == null)
+        db.TeamMemberships.OfTeamsInUse().Where(membership => membership.PersonId == scope.PersonId && membership.Role != TeamRole.Guest)
             .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
             .Select(PaletteItem.FROM_INTAKE).ToListAsync(cancellationToken);
 

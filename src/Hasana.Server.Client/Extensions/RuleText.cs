@@ -71,7 +71,7 @@ public static class RuleText
 
     /// <summary>What <paramref name="fault" /> is about, by its old name and why the Rule cannot use it.</summary>
     public static RulePhrase Told(this RuleFault fault) =>
-        fault.Name is { } name ? new RulePhrase("RuleFault" + fault.Reason, name) { IsFault = true } : new RulePhrase("RuleSomethingRemoved") { IsFault = true };
+        fault.Name is { } name ? new RulePhrase(fault is { Part.Thing: RuleThing.Person, Reason: RuleFaultReason.Retired } ? "RuleFaultTeamRetired" : "RuleFault" + fault.Reason, name) { IsFault = true } : new RulePhrase("RuleSomethingRemoved") { IsFault = true };
 
     /// <summary>What a picker calls something the Rule names that cannot be picked any more; null for no fault.</summary>
     public static string? FaultText(this IStringLocalizer<Strings> localizer, RuleFault? fault) => fault?.Told().Plain(localizer);
@@ -137,7 +137,7 @@ public static class RuleText
 
     /// <summary>The words for a person, or that they were deactivated.</summary>
     internal static object PersonName(long? personId, RuleChoices choices) =>
-        choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam } ? AssigneeName(personId, choices with { Faults = [] }) : AssigneeName(personId, choices);
+        choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam or RuleFaultReason.Retired } ? AssigneeName(personId, choices with { Faults = [] }) : AssigneeName(personId, choices);
 
     /// <summary>The words for a section of the Rules' own project; null for one nobody knows the name of any more.</summary>
     internal static object? SectionName(long? sectionId, RuleChoices choices) =>

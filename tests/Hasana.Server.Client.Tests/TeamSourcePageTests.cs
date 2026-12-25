@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Refusals;
 using Hasana.Application.TeamSources;
+using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Pages;
 
@@ -110,6 +111,16 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         page.Find("#remove-mapping-2").Click();
 
         Assert.Equal([2L], Server.Sent<ITeamSourceService, long>(service => service.UnmapGroupAsync(0, default)));
+    }
+
+    [Fact]
+    public void A_retired_team_is_offered_no_mapping()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TEAM_LIST, DefaultServerAnswers.ART));
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal(["الشخصيات", "Engineering", "Rigging"], page.FindAll("#mapping-team option").Skip(1).Select(option => option.TextContent));
     }
 
     [Fact]

@@ -66,7 +66,7 @@ internal sealed class FormService(
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
         await RequireChangeAsync(formId, cancellationToken);
-        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
+        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.DeletedTeam).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = FormStrings.StartingWords(pageLanguage);
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
             await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken),
@@ -174,9 +174,12 @@ internal sealed class FormService(
         FormTarget before = form.Target;
         bool isOffered = form.IsOffered;
         Team owning = await db.Projects.AsNoTracking().Where(project => project.Id == form.ProjectId).Select(project => project.Team).SingleAsync(cancellationToken);
-        form.SendTo(target, owning.Id);
+        form.SendTo(target.After(before), owning.Id);
         if (form.Target == before)
             return false;
+
+        if (form.IsAssigningNobody && before.IsNobody)
+            return true;
 
         if (form.Audience == FormAudience.Anyone && !form.Target.CanTakeFromAnyone)
             throw new RefusedException(Refusal.PublicFormTargetNotAllowed);

@@ -163,6 +163,26 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Assert.Equal(("Mix", TemplateAssignee.Person(99, DefaultServerAnswers.ART)), (sent.Tasks[3].Name, sent.Tasks[3].Assignee));
     }
 
+    [Theory]
+    [InlineData("en", "Film was deleted, so the task goes to nobody until you choose someone else.")]
+    [InlineData("ar", "حُذف الفريق Film، لذا لا تُسند المهمة إلى أحد حتى تختار غيره.")]
+    public void A_deleted_team_is_marked_until_someone_picks_again_even_nobody(string code, string words)
+    {
+        UseLanguage(code);
+        _template = _template with { Tasks = _template.Tasks.Select(task => task.Id == TaskTemplateAnswers.ORDER ? task with { Assignee = TemplateAssignee.NOBODY with { DeletedTeamId = 6 }, TeamName = null, DeletedTeamName = "Film" } : task).ToList() };
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Equal(["Film", "Omar Haddad"], page.FindAll(".is-gone bdi").Select(name => name.TextContent));
+        page.Find("#template-subtask-2-details").Click();
+        Assert.Equal(words, page.Find("#template-subtask-2-deleted").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#template-subtask-2-assignee").Click();
+        page.Find("#template-subtask-2-assignee-option-0").Click();
+
+        Assert.Empty(page.FindAll("#template-subtask-2-deleted"));
+        Assert.Equal("Omar Haddad", Assert.Single(page.FindAll(".is-gone bdi")).TextContent);
+    }
+
     [Fact]
     public void The_assignees_are_nobody_whoever_uses_it_then_the_projects_team_and_the_other_teams()
     {

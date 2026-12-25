@@ -47,6 +47,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target { get; init; }
 
+    /// <summary>The name of the deleted team the Form sent to before nobody; null for none.</summary>
+    public string? DeletedTeamName { get; init; }
+
     /// <summary>Whether the owning team offers the Form while it is open.</summary>
     public bool IsOffered { get; init; }
 
@@ -74,6 +77,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             NameQuestion = readout.Words.NameQuestion,
             Places = readout.Places,
             Target = target,
+            DeletedTeamName = readout.DeletedTeamName,
             IsOffered = part.IsOn,
             CanBeOffered = target.CanBeOffered,
             Teams = readout.Teams,
@@ -98,6 +102,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             NameParts = FormNamePartView.ListOf(form),
             Places = readout.Places,
             Target = form.Target,
+            DeletedTeamName = form.DeletedTeam?.Name,
             IsOffered = form.IsOffered,
             CanBeOffered = form.CanBeOffered,
             SectionId = form.SectionId,

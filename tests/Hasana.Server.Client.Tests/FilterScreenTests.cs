@@ -165,6 +165,27 @@ public sealed class FilterScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_retired_team_is_a_choice_only_of_a_filter_that_already_has_it()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default),
+            CHOICES with { Teams = [new FilterChoice(3, "Art"), new FilterChoice(4, "Film") { IsRetired = true }] });
+
+        Assert.Equal(["My teams", "Art"], Offered("3"));
+        Assert.Equal(["My teams", "Art", "Film"], Offered("4"));
+
+        IReadOnlyList<string> Offered(string teamId)
+        {
+            FilterGroup filter = new() { Conditions = [new FilterCondition { Field = FilterField.AssigneeTeam, Operator = FilterOperator.Is, Values = [teamId] }] };
+            Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(filter)));
+            IRenderedComponent<SearchPage> page = Render<SearchPage>();
+            page.Find("#filter-builder-toggle").Click();
+            page.Find("#filter-0-values-button").Click();
+            return page.FindAll("#filter-0-values-menu label").Select(choice => choice.TextContent.Trim()).ToList();
+        }
+    }
+
+    [Fact]
     public void Escape_in_a_menu_of_the_panel_closes_the_menu_and_leaves_the_panel()
     {
         UseLanguage("en");

@@ -54,8 +54,8 @@ internal sealed class TaskHands(
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
-            .Where(membership => membership.TeamId == teamId && membership.Team.RetiredAt == null && membership.Person.DeactivatedAt == null)
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().OfTeamsInUse().Include(membership => membership.Person)
+            .Where(membership => membership.TeamId == teamId && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
         return memberships
             .Where(membership => AssignmentRule.Check(attempt with { AssigneeRole = membership.Role }) is null)
@@ -66,15 +66,14 @@ internal sealed class TaskHands(
     }
 
     public async Task<IReadOnlySet<long>> FindTeamsTakingAsync(long personId, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
-        (await db.TeamMemberships
-            .Where(membership => membership.PersonId == personId && teamIds.Contains(membership.TeamId) && membership.Team.RetiredAt == null && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+        (await db.TeamMemberships.Assignable()
+            .Where(membership => membership.PersonId == personId && teamIds.Contains(membership.TeamId))
             .Select(membership => membership.TeamId).ToListAsync(cancellationToken)).ToHashSet();
 
     public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken)
     {
-        List<Team> teams = await db.Teams.AsNoTracking().Where(team => team.RetiredAt == null).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
-            .Where(membership => membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+        List<Team> teams = await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Assignable().Include(membership => membership.Person)
             .OrderBy(membership => membership.Person.Name).ThenBy(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
         ILookup<long, PersonSummary> people = memberships.ToLookup(membership => membership.TeamId, membership => PersonSummary.From(membership.Person));
@@ -90,7 +89,7 @@ internal sealed class TaskHands(
         IntakeRights intake = await triage.ReadRightsAsync(given, cancellationToken);
         bool canGiveAtOnce = given.All(task => !task.IsInIntake || intake.TriagedIds.Contains(task.Id));
         long[] teamIds = given.Select(task => task.AssigningTeamId).Distinct().ToArray();
-        HashSet<long> retired = (await db.Teams.Where(team => teamIds.Contains(team.Id) && team.RetiredAt != null).Select(team => team.Id).ToListAsync(cancellationToken)).ToHashSet();
+        HashSet<long> retired = await db.ReadRetiredTeamsAsync(teamIds, cancellationToken);
         return (await ListDestinationsAsync(cancellationToken))
             .Select(team => canGiveAtOnce && assigning.Contains(team.Id) && given.All(task => retired.Contains(task.AssigningTeamId) || MayMoveTo(task, team.Id)) ? team : team.WithNobody())
             .ToList();
@@ -115,8 +114,7 @@ internal sealed class TaskHands(
 
         long callerId = actor.RequirePersonId();
         long[] teamIds = isTeamOnly ? [teamId] : await ReadAssigningTeamsAsync(cancellationToken);
-        IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking()
-            .Where(seat => teamIds.Contains(seat.TeamId) && seat.Team.RetiredAt == null && seat.Role != TeamRole.Guest && seat.PersonId != callerId && seat.Person.DeactivatedAt == null);
+        IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking().Assignable().Where(seat => teamIds.Contains(seat.TeamId) && seat.PersonId != callerId);
         List<long> recent = await db.TaskActivities
             .Where(entry => entry.ActorId == callerId && entry.Kind == ActivityKind.Assigned && seats.Any(seat => seat.PersonId == entry.TargetId))
             .GroupBy(entry => entry.TargetId!.Value)
@@ -706,7 +704,7 @@ internal sealed class TaskHands(
     });
 
     private Task<bool> IsRetiredAsync(long teamId, CancellationToken cancellationToken) =>
-        reads.OnceAsync((nameof(Team.IsRetired), teamId), () => db.Teams.AnyAsync(team => team.Id == teamId && team.RetiredAt != null, cancellationToken));
+        reads.OnceAsync((nameof(Team.IsRetired), teamId), () => db.IsTeamRetiredAsync(teamId, cancellationToken));
 
     private async Task<AssignmentAttempt> AttemptAsync(long teamId, TeamRole? assigneeRole, CancellationToken cancellationToken)
     {

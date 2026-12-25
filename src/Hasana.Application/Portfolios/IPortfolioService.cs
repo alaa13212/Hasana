@@ -15,7 +15,7 @@ public interface IPortfolioService
     Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Creates a portfolio owned by a team and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.PortfolioCreationNotAllowed" />
+    ///     Creates a portfolio owned by a team and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" />, with <see cref="Refusal.PortfolioCreationNotAllowed" />
     ///     unless the caller leads the team or a team above it, and with <see cref="Refusal.UnknownPerson" /> for a member who is not active. Each member is told.
     /// </summary>
     Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken);

@@ -5,6 +5,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -119,8 +120,8 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             .ToListAsync(cancellationToken);
         HashSet<string> mapped = mappings.Select(mapping => mapping.Group).ToHashSet(StringComparer.Ordinal);
         List<string> seen = await db.SeenGroups.AsNoTracking().Where(group => group.LastSeenAt >= recentSince).Select(group => group.Name).ToListAsync(cancellationToken);
-        List<MemberlessTeam> memberless = await db.Teams.AsNoTracking()
-            .Where(team => team.RetiredAt == null && !db.TeamMemberships.Any(membership => membership.TeamId == team.Id))
+        List<MemberlessTeam> memberless = await db.Teams.AsNoTracking().InUse()
+            .Where(team => !db.TeamMemberships.Any(membership => membership.TeamId == team.Id))
             .OrderBy(team => team.Name).ThenBy(team => team.Id)
             .Select(team => new MemberlessTeam(team.Id, team.Name))
             .ToListAsync(cancellationToken);

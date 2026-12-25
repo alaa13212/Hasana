@@ -48,8 +48,8 @@ internal interface IWorkChanges
     Task ChangeOnTeamAsync(TeamHold hold, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Changes whether the team with <paramref name="teamId" /> takes work, and what names it, holding it so that nothing is given to it meanwhile, for a decision that checks the caller's
-    ///     rights and what the team has.
+    ///     Changes whether the team with <paramref name="teamId" /> takes work, and what names it, holding it, for a decision that checks the caller's rights and what the
+    ///     team has.
     /// </summary>
     Task ChangeTeamStandingAsync(long teamId, Func<Task> decide, CancellationToken cancellationToken);
 

@@ -12,6 +12,10 @@
         <PropertyPicker TValue="FormTarget" Id="@TARGET_ID" Class="assignee-field-picker" Label="@Localizer["FormAssignedTo"]"
                         ButtonLabel="@Localizer["SettingValue", Localizer["FormAssignedTo"], TextOf(Content.Target).Isolated()]" Items="Targets" ItemText="TextOf" SearchLabel="@Localizer["FindTeam"]"
                         Value="Content.Target" ValueChanged="SendToAsync"/>
+        @if (Content.Target.DeletedTeamId is not null && Form.DeletedTeamName is { } deleted)
+        {
+            <p id="form-target-deleted" class="text-warning text-sm" role="status">@Localizer.WithUserText("FormTeamDeleted", deleted)</p>
+        }
         @if (Content.Target.IsNobody)
         {
             <p id="form-target-hint" class="field-hint">@(Form.IsInTemplate ? @<text>@Localizer["TemplateUnassignedTaskTold"]</text> : Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName))</p>

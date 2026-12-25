@@ -9,7 +9,7 @@ internal interface ITeamUseReader
     Task<TeamUses> ReadAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Has every Task template and Form that assigns to the team with <paramref name="teamId" />, those of deleted projects included, assign to nobody. Call it from the decision of a
+    ///     Has every Task template and Form that assigns to the team with <paramref name="teamId" />, those of deleted projects included, assign to nobody in its place, once it is among the gone teams. Call it from the decision of a
     ///     change that holds the team.
     /// </summary>
     Task AssignToNobodyAsync(long teamId, CancellationToken cancellationToken);

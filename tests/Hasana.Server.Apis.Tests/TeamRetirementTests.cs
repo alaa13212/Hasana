@@ -11,6 +11,7 @@ using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
+using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
@@ -134,6 +135,30 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
 
         Assert.Equal(ways.Select(way => (way.Way, (Refusal?)Refusal.TeamRetired)), outcomes);
         Assert.DoesNotContain(film.Id, (await Cast.Dina.Tasks.GetDestinationsAsync(task, Ct)).Select(team => team.Id));
+    }
+
+    [Fact]
+    public async Task Many_tasks_given_to_a_retired_team_are_refused_for_the_team_and_not_each_for_itself()
+    {
+        FilmTeam film = await AddFilmAsync();
+        List<long> tasks = [await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster"), await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Colour")];
+        await Removals.RetireAsync(film.Id, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => Api<ISelectionService>(Cast.Dina).AssignAsync(new SelectionAssignmentForm { TaskIds = tasks, TeamId = film.Id }, Ct));
+    }
+
+    [Fact]
+    public async Task A_Rule_that_assigns_someone_in_a_retired_team_says_the_team_is_retired_and_not_that_they_left_it()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long project = await film.Huda.CreateProjectAsync("Trailer", film.Id);
+        long rule = await Rules.MakeAsync(film.Huda, new RuleForm { ProjectId = project, Name = "To Rana", Trigger = RuleCast.Added, Actions = [RuleCast.AssignTo(film.Rana)] });
+        await CompleteAsync(film.Huda, (project, true));
+        await Removals.RetireAsync(film.Id, Ct);
+
+        RuleFault fault = Assert.Single((await Rules.Of(film.Huda).GetRulesAsync(project, Ct)).Rules.Single(item => item.Id == rule).Faults);
+
+        Assert.Equal((RuleThing.Person, RuleFaultReason.Retired, "Rana Aziz"), (fault.Part.Thing, fault.Reason, fault.Name));
     }
 
     [Fact]
@@ -293,6 +318,49 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
         await Api<IDeletionService>(Workspace.Admin).RestoreAsync(deleted, Ct);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_deleted_task_that_waits_on_the_team_is_not_restored_while_it_is_retired(bool isDecision, bool isSubtask)
+    {
+        FilmTeam film = await AddFilmAsync();
+        long root = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        long waiting = isSubtask ? await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = root, Name = "Colour" }, Ct) : root;
+        await AskAsync(film.Id, (waiting, isDecision));
+        await Api<IDeletionService>(Cast.Mona).DeleteTaskAsync(root, Ct);
+        await Removals.RetireAsync(film.Id, Ct);
+
+        await AssertRestoredOnceBackAsync(film.Id, new DeletedItemForm { Kind = DeletedKind.Task, Id = root });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_deleted_project_with_a_task_that_waits_on_the_team_is_not_restored_while_it_is_retired(bool isDecision)
+    {
+        FilmTeam film = await AddFilmAsync();
+        await AskAsync(film.Id, (await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster"), isDecision));
+        await Api<IDeletionService>(Workspace.Admin).DeleteProjectAsync(Cast.ProjectId, Ct);
+        await Removals.RetireAsync(film.Id, Ct);
+
+        await AssertRestoredOnceBackAsync(film.Id, new DeletedItemForm { Kind = DeletedKind.Project, Id = Cast.ProjectId });
+    }
+
+    [Fact]
+    public async Task A_deleted_task_whose_ask_of_the_team_is_over_is_restored_while_it_is_retired()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        await AskAsync(film.Id, (task, false));
+        await Cast.Mona.Reviews.CancelRequestAsync(task, Ct);
+        await Api<IDeletionService>(Cast.Mona).DeleteTaskAsync(task, Ct);
+        await Removals.RetireAsync(film.Id, Ct);
+
+        await Api<IDeletionService>(Workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = task }, Ct);
+    }
+
     [Fact]
     public async Task A_retired_team_that_is_empty_can_be_deleted()
     {
@@ -332,6 +400,20 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
         await Cast.Dina.AssignTeamAsync(task, teamId);
         await CloseAsync(Cast.Dina, task);
         return task;
+    }
+
+    /// <summary>Has Mona ask the team for a review or a decision on the task.</summary>
+    private Task AskAsync(long teamId, (long TaskId, bool IsDecision) ask) => ask.IsDecision
+        ? Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = ask.TaskId, Question = "Which red?", TeamId = teamId }, Ct)
+        : Cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = ask.TaskId, Deliverables = [new DeliverableForm { TeamId = teamId }] }, Ct);
+
+    /// <summary>That <paramref name="deleted" /> is restored only once the retired team is back.</summary>
+    private async Task AssertRestoredOnceBackAsync(long teamId, DeletedItemForm deleted)
+    {
+        IDeletionService deletions = Api<IDeletionService>(Workspace.Admin);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => deletions.RestoreAsync(deleted, Ct));
+        await Removals.BringBackAsync(teamId, Ct);
+        await deletions.RestoreAsync(deleted, Ct);
     }
 
     private async Task<TeamSummary> FindTeamAsync(long teamId) => (await Workspace.Admin.Teams.GetTeamsAsync(Ct)).Teams.Single(team => team.Id == teamId);
