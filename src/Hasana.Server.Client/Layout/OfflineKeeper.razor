@@ -74,7 +74,7 @@
         }
 
         await FollowAsync();
-        _storing = Clock.CreateTimer(_ => _ = InvokeAsync(StoreAsync), null, STORE_AFTER, STORE_EVERY);
+        _storing = Clock.CreateTimer(_ => InvokeAsync(StoreAsync), null, STORE_AFTER, STORE_EVERY);
     }
 
     private void Follow(object? sender, EventArgs args) => _ = InvokeAsync(FollowAsync);
@@ -90,7 +90,7 @@
         _asking = null;
         if (Connection.IsOffline)
         {
-            _asking = Clock.CreateTimer(_ => _ = InvokeAsync(AskAsync), null, ASK_EVERY, ASK_EVERY);
+            _asking = Clock.CreateTimer(_ => InvokeAsync(AskAsync), null, ASK_EVERY, ASK_EVERY);
             await Browser.TurnAsync(Localizer.Name(Refusal.NoConnection));
             return;
         }

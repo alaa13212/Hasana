@@ -49,7 +49,7 @@ public abstract class SignInStateBase : ComponentBase, IDisposable
         {
             IsUnreachable = true;
             _asking?.Dispose();
-            _asking = _isDisposed ? null : Clock.CreateTimer(_ => _ = InvokeAsync(ReadAgainAsync), null, ASK_EVERY, Timeout.InfiniteTimeSpan);
+            _asking = _isDisposed ? null : Clock.CreateTimer(_ => InvokeAsync(ReadAgainAsync), null, ASK_EVERY, Timeout.InfiniteTimeSpan);
             return;
         }
 

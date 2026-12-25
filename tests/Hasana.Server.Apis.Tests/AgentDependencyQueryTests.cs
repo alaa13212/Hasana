@@ -17,24 +17,24 @@ public sealed class AgentDependencyQueryTests(PostgresContainer postgres) : Quer
         TestWorkspace.Member mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         long project = await mona.CreateProjectAsync("Spring release", art);
         await using McpClient agent = await Workspace.Server.Agents.OpenMcpAsync((await Workspace.Server.Agents.ConnectAsync(mona.Browser)).AccessToken);
-        await CountAsync(3);
+        await CountAsync(agent, 3);
 
-        (int Added, int Removed) one = await CountAsync(1);
-        (int Added, int Removed) many = await CountAsync(10);
+        (int Added, int Removed) one = await CountAsync(agent, 1);
+        (int Added, int Removed) many = await CountAsync(agent, 10);
 
         Assert.True(one is { Added: > 0, Removed: > 0 });
         Assert.Equal(one, many);
 
-        async Task<(int Added, int Removed)> CountAsync(int count)
+        async Task<(int Added, int Removed)> CountAsync(McpClient client, int count)
         {
             long taskId = await AddMineAsync("Ink the hero");
             List<object> links = [];
             for (int index = 0; index < count; index++)
                 links.Add(new { otherTaskId = await AddMineAsync($"Step {index}"), direction });
 
-            int added = await Queries.OfAsync(() => agent.CallOkAsync("change_dependencies", new { change = new { taskId, add = links } }));
+            int added = await Queries.OfAsync(() => client.CallOkAsync("change_dependencies", new { change = new { taskId, add = links } }));
             Assert.Equal(count, await CountLinksAsync(taskId));
-            int removed = await Queries.OfAsync(() => agent.CallOkAsync("change_dependencies", new { change = new { taskId, remove = links } }));
+            int removed = await Queries.OfAsync(() => client.CallOkAsync("change_dependencies", new { change = new { taskId, remove = links } }));
             Assert.Equal(0, await CountLinksAsync(taskId));
             return (added, removed);
         }

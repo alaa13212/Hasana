@@ -131,7 +131,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     /// <summary>What Hasana answers; refused for want of a connection when it cannot be reached, at once when that is known and the call does not find it out.</summary>
     private async Task<TResult> AskAsync<TResult>(string route, Func<Task<TResult>> ask, CancellationToken cancellationToken)
     {
-        if (connection.IsOffline && route != StoredReads.STATE)
+        if (IsKnownLost(route))
             throw new RefusedException(Refusal.NoConnection);
 
         DateTimeOffset askedAt = clock.GetUtcNow();
@@ -156,6 +156,9 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
             throw;
         }
     }
+
+    /// <summary>Whether calling <paramref name="route" /> is of no use, as Hasana cannot be reached and the call is not the one that finds out.</summary>
+    private bool IsKnownLost(string route) => connection.IsOffline && route != StoredReads.STATE;
 
     private void NoteAnswer()
     {

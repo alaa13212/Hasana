@@ -257,14 +257,18 @@ public sealed class MarkdownRenderingTests
     {
         using CancellationTokenSource request = new();
         MarkdownDocument document = "- [a](https://example.com)".ParseMarkdown(Ct);
+        CancelWithLink(document, request);
+
+        Assert.Throws<OperationCanceledException>(() => document.ToHtml(new Dictionary<MentionLink, LinkedItem>(), request.Token));
+    }
+
+    /// <summary>Has writing the link in <paramref name="document" /> cancel <paramref name="request" />.</summary>
+    private static void CancelWithLink(MarkdownDocument document, CancellationTokenSource request) =>
         document.Descendants<LinkInline>().Single().GetDynamicUrl = () =>
         {
             request.Cancel();
             return "https://example.com";
         };
-
-        Assert.Throws<OperationCanceledException>(() => document.ToHtml(new Dictionary<MentionLink, LinkedItem>(), request.Token));
-    }
 
     private static string PrivateElement(string kind) => $"<span class=\"mention mention-private\" data-kind=\"{kind}\"></span>";
 

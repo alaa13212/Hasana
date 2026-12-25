@@ -73,7 +73,7 @@ internal static class RuleQueryExtensions
     /// </summary>
     public static async Task HoldFieldsNamedAsync(this HasanaDbContext db, IEnumerable<NamedField> fields, CancellationToken cancellationToken)
     {
-        if (fields.Select(field => field.Name).Distinct().ToArray() is { Length: > 0 } names)
+        if (fields.Select(field => field.Name).Distinct().ToList() is { Count: > 0 } names)
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM custom_fields WHERE lower(name) = ANY({names}) ORDER BY id FOR SHARE", cancellationToken);
     }
 

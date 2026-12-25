@@ -15,7 +15,8 @@ public sealed class SlowStatementWatchTests(PostgresContainer postgres)
     {
         await using NpgsqlConnection connection = new(postgres.SharedDatabase);
         await connection.OpenAsync(Ct);
-        await using NpgsqlCommand sleep = new("SELECT pg_sleep($1) WHERE $1 > 0", connection) { Parameters = { new NpgsqlParameter { Value = 60.0 } } };
+        await using NpgsqlCommand sleep = new("SELECT pg_sleep($1) WHERE $1 > 0", connection);
+        sleep.Parameters.Add(new NpgsqlParameter { Value = 60.0 });
         using CancellationTokenSource ended = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         Task sleeping = sleep.ExecuteNonQueryAsync(ended.Token);
 

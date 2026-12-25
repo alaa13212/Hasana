@@ -76,7 +76,7 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
             .Concat(db.Dependencies.Where(link => taskIds.Contains(link.BlockedTaskId)).Select(link => link.BlockedTaskId))
             .GroupBy(id => id).Select(links => new { TaskId = links.Key, Count = links.Count() })
             .ToDictionaryAsync(task => task.TaskId, task => task.Count, cancellationToken);
-        return new DependencyRoom(reached.ToLookup(reach => reach.FromId, reach => reach.ToId), counts);
+        return new DependencyRoom(reached.ToLookup(pair => pair.FromId, pair => pair.ToId), counts);
     }
 
     public async Task RemoveOfAsync(long[] taskIds, CancellationToken cancellationToken)
