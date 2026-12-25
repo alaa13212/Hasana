@@ -32,5 +32,6 @@ public abstract class StatusUpdateBase<TValue> : IStatusUpdate where TValue : st
     public bool IsImported { get; set; }
 
     /// <summary>The person who posted the update; null as <see cref="AuthorId" /> is.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global -- Entity Framework sets it.
     public Person? Author { get; set; }
 }

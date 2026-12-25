@@ -1,3 +1,5 @@
+// ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
+
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 

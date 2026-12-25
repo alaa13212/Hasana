@@ -30,7 +30,7 @@ public sealed class SlackConnectionTests(PostgresContainer postgres) : SlackTest
     {
         SlackSettings saved = await Connection.SaveKeysAsync(Keys(), Ct);
 
-        Assert.Equal(new ConnectedSlack(FakeSlack.WORKSPACE_NAME, FakeSlack.CLIENT_ID, null), saved.Connection);
+        Assert.Equal(new ConnectedSlack(FakeSlack.WORKSPACE_NAME, null), saved.Connection);
         Assert.Equal(saved, await Connection.GetSettingsAsync(Ct));
         await using HasanaDbContext db = Workspace.OpenDatabase();
         SlackConnection stored = await db.SlackConnections.SingleAsync(Ct);

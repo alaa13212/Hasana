@@ -316,7 +316,7 @@ public sealed class SlackScreenTests : LocalisedContextBase
         Assert.All([keys, entered, names, on], words => Assert.Contains(words, list, StringComparison.Ordinal));
     }
 
-    private static SlackSettings Connected(SlackProblem? problem = null) => new(new ConnectedSlack(WORKSPACE, "1.2", problem), MANIFEST);
+    private static SlackSettings Connected(SlackProblem? problem = null) => new(new ConnectedSlack(WORKSPACE, problem), MANIFEST);
 
     private static void Enter(IRenderedComponent<SlackPage> page)
     {

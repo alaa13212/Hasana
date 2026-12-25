@@ -1,3 +1,5 @@
+// ReSharper disable UnusedAutoPropertyAccessor.Global -- the answer of Slack sets these, not this code.
+
 using System.Text.Json.Serialization;
 
 namespace Hasana.Infrastructure.Slack;

@@ -13,5 +13,5 @@ internal readonly record struct FoundRow(long ItemId, ReportRowKey Key, string? 
 
     /// <summary>The row of the Review type and Deliverable kind <paramref name="finding" /> tells.</summary>
     public static FoundRow From(ReviewFinding finding) =>
-        new(finding.ItemId, ReportRowKey.Of(new ReviewTypeAndKind(finding.Kind, finding.TypeName, finding.KindName, finding.Carries)), null, true);
+        new(finding.ItemId, ReportRowKey.Of(new ReviewTypeAndKind(finding.Kind, finding.TypeName ?? string.Empty, finding.KindName ?? string.Empty, finding.Carries)), null, true);
 }

@@ -1,3 +1,5 @@
+// ReSharper disable UnusedAutoPropertyAccessor.Global -- an agent reads these answer fields, not this code.
+
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;

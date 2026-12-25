@@ -72,14 +72,13 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
         IQueryable<long> taskIds = work.CompletedIds;
         List<ReviewFinding> onTasks = await db.Deliverables.Where(deliverable => taskIds.Contains(deliverable.Review.TaskId))
             .Select(deliverable => new ReviewFinding(deliverable.Review.TaskId, ReviewKind.WorkReview, deliverable.TypeName,
-                deliverable.Kind != null ? deliverable.Kind.Name : string.Empty, deliverable.Kind != null ? deliverable.Kind.Carries : (DeliverableCarries?)null)).ToListAsync(cancellationToken);
+                deliverable.Kind!.Name, deliverable.Kind!.Carries)).ToListAsync(cancellationToken);
         onTasks.AddRange(await db.DecisionRequests.Where(request => taskIds.Contains(request.TaskId))
-            .Select(request => new ReviewFinding(request.TaskId, ReviewKind.DecisionRequest, request.TypeName, string.Empty, null)).ToListAsync(cancellationToken));
+            .Select(request => new ReviewFinding(request.TaskId, ReviewKind.DecisionRequest, request.TypeName, null, null)).ToListAsync(cancellationToken));
         List<ReviewFinding> asked = await work.Asks
             .Select(ask => new ReviewFinding(ask.Id, ask.DecisionRoundId != null ? ReviewKind.DecisionRequest : ReviewKind.WorkReview,
-                ask.DecisionRound != null ? ask.DecisionRound.Request.TypeName : ask.ReviewRound!.Deliverable.TypeName,
-                ask.ReviewRound!.Deliverable.Kind != null ? ask.ReviewRound.Deliverable.Kind.Name : string.Empty,
-                ask.ReviewRound.Deliverable.Kind != null ? ask.ReviewRound.Deliverable.Kind.Carries : (DeliverableCarries?)null)).ToListAsync(cancellationToken);
+                ask.DecisionRoundId != null ? ask.DecisionRound!.Request.TypeName : ask.ReviewRound!.Deliverable.TypeName,
+                ask.ReviewRound!.Deliverable.Kind!.Name, ask.ReviewRound.Deliverable.Kind!.Carries)).ToListAsync(cancellationToken);
         return Group(new Placed<CycleTime>(counted.Tasks, task => task.TaskId, new RowPlaces(onTasks.Select(FoundRow.From).ToList(), NO_IDS)),
             new Placed<CountedAsk>(counted.Reviews, ask => ask.Times.Id, new RowPlaces(asked.Select(FoundRow.From).ToList(), NO_IDS)));
     }

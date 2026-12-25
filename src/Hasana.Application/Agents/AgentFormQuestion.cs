@@ -1,4 +1,4 @@
-// ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
+// ReSharper disable NotAccessedPositionalProperty.Global, UnusedAutoPropertyAccessor.Global -- an agent reads these answer fields, not this code.
 
 using Hasana.Application.Forms;
 using Hasana.Domain.Forms;
