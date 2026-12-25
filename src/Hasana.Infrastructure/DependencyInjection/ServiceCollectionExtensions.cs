@@ -447,7 +447,7 @@ public static class ServiceCollectionExtensions
     private static void AddGitHub(IServiceCollection services)
     {
         services.TryAddScoped<IHasanaAddress, NoHasanaAddress>();
-        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME);
+        services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME, http => http.Timeout = GitHubClient.ANSWER_TIMEOUT);
         services.AddScoped<IGitHubClient, GitHubClient>();
         services.AddScoped<IGitHubService, GitHubService>();
         services.AddScoped<IPullRequests, PullRequests>();

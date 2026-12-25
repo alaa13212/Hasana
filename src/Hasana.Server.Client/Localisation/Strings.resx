@@ -3529,7 +3529,7 @@
     <value>One request can link at most 10 new pull requests. Send it with some of them, then change the request to add the others.</value>
   </data>
   <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
-    <value>You linked or resubmitted many pull requests in a short time. Wait 10 minutes, then try again.</value>
+    <value>You asked for many pull requests in a short time. Wait 10 minutes, then try again.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>GitHub did not answer. Try again.</value>
