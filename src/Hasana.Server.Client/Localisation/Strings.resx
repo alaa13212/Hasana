@@ -6636,6 +6636,9 @@
   <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
     <value>Arrived Private: Asana did not say who may see it</value>
   </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>Task with comments shown as by a Former Asana user</value>
+  </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>Timeline</value>
   </data>

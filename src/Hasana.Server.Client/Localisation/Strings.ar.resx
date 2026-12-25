@@ -6636,6 +6636,9 @@
   <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
     <value>وصل خاصًا لأن Asana لم توضّح من يمكنه رؤيته</value>
   </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>مهمة يظهر كاتب تعليقات فيها مستخدمًا سابقًا في Asana</value>
+  </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>خط زمني</value>
   </data>

@@ -1,5 +1,6 @@
 using Hasana.Application.Projects;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
@@ -7,11 +8,14 @@ using Hasana.Domain.Rules;
 namespace Hasana.Application.People;
 
 /// <summary>Who made something, as a list of what was done shows them.</summary>
-/// <param name="Id">The id of the person, or of the person the agent acted for; null for an Actor that is no person.</param>
+/// <param name="Id">The id of the person, or of the person the agent acted for; null for an Actor that is no person and for a Former Asana user.</param>
 /// <param name="Name">What the Actor is called; empty unless <see cref="IsNamed" />.</param>
 public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
 {
-    /// <summary>Whether the Actor is told by name; false for a Rule the reader may not know.</summary>
+    /// <summary>Somebody who wrote in Asana and whom Asana did not name.</summary>
+    public static readonly ActorSummary FORMER_ASANA_USER = new(null, string.Empty, ActorKind.Person) { IsNamed = false };
+
+    /// <summary>Whether the Actor is told by name; false for a Rule the reader may not know and for a Former Asana user.</summary>
     public bool IsNamed { get; init; } = true;
 
     /// <summary>The path of the page of a Rule that still stands, when the reader may know it by name; null otherwise.</summary>
@@ -19,6 +23,10 @@ public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
 
     /// <summary>The Actor of <paramref name="kind" />, with <paramref name="person" /> the person behind it, null for an Actor that is no person.</summary>
     public static ActorSummary Of(Person? person, ActorKind kind) => new(person?.Id, kind.NameOf(person), kind) { IsNamed = kind != ActorKind.Rule };
+
+    /// <summary>Who wrote <paramref name="comment" />, whose author is loaded; a Former Asana user for a person's comment without an author.</summary>
+    public static ActorSummary OfAuthor(IWrittenComment comment) =>
+        comment is { AuthorId: null, AuthorKind: ActorKind.Person } ? FORMER_ASANA_USER : Of(comment.Author, comment.AuthorKind);
 
     /// <summary>The Actor of <paramref name="entry" />, whose person and Rule are loaded, a Rule by name only when <paramref name="isRuleKnown" />.</summary>
     public static ActorSummary OfEntry(IActorEntry entry, bool isRuleKnown) =>

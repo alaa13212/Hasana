@@ -26,6 +26,9 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private readonly ImportReport _report = new(scope.Source);
 
+    /// <summary>The tasks the report lists for comments without an author.</summary>
+    private readonly HashSet<TaskItem> _tasksReportedForAuthors = new();
+
     /// <summary>The rows built so far, each task with its comments, likes, attachments and the rest as a row of its own.</summary>
     public IReadOnlyList<IWorkRecord> Rows => _rows;
 
@@ -207,7 +210,11 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             if (approval is not null)
                 body = $"**{approval}**\n\n{body}".CutTo(Comment.MAX_BODY_LENGTH);
 
-            Comment comment = new() { Task = task, AuthorId = PersonOf(story["created_by"].GidOf()) ?? scope.StarterId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
+            long? authorId = PersonOf(story["created_by"].GidOf());
+            if (authorId is null && _tasksReportedForAuthors.Add(task))
+                _report.Add(new ReportedLoss(ImportReportKind.CommentAuthorMissing, task.Name));
+
+            Comment comment = new() { Task = task, AuthorId = authorId, CreatedAt = story["created_at"].AsMoment() ?? scope.Now };
             comment.Write(StoredText.Of(body, markdown));
             _rows.Add(comment);
             foreach (long personId in IdsOf(story["likes"].RecordsOf().Select(like => like["user"].GidOf()), scope.People))

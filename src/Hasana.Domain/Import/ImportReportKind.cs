@@ -62,4 +62,7 @@ public enum ImportReportKind
 
     /// <summary>The project arrived Private with its Asana members: Asana gave no privacy setting Hasana knows.</summary>
     ProjectPrivacyUnknown,
+
+    /// <summary>A task arrived with comments whose author Asana did not name; those comments show a Former Asana user.</summary>
+    CommentAuthorMissing,
 }
