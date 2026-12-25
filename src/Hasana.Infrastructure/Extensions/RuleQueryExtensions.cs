@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -13,6 +14,13 @@ internal static class RuleQueryExtensions
 
     /// <summary>The Rules that run: switched on, in a project that is not completed.</summary>
     public static IQueryable<Rule> Running(this IQueryable<Rule> rules) => rules.Standing().Where(rule => rule.IsOn && rule.Project.CompletedAt == null);
+
+    /// <summary>The Rules nobody deleted that name any of <paramref name="things" />.</summary>
+    public static IQueryable<Rule> Naming(this IQueryable<Rule> rules, NamedThings things)
+    {
+        (RuleThing thing, long[] ids) = (things.Thing, things.Ids.ToArray());
+        return rules.Standing().Where(rule => rule.Namings.Any(naming => naming.Thing == thing && ids.Contains(naming.ThingId)));
+    }
 
     /// <summary>
     ///     The tasks the Rules of each project are about: those the project lists itself or, for Rules that run on subtasks, those below them too. Take it into a local variable before

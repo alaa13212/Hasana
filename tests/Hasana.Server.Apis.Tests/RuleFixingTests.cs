@@ -5,7 +5,6 @@ using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
-using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Comments;
@@ -22,7 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What a Rule does, and says of itself, while something it names is gone, and whom it is told to.</summary>
-public sealed class RuleFixingTests(PostgresContainer postgres) : RuleActionTestsBase(postgres)
+public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTestsBase(postgres)
 {
     [Fact]
     public async Task A_removed_section_skips_the_action_that_moves_there_and_stops_the_rule_that_waits_for_it()
@@ -309,33 +308,4 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleActionTest
     private static RulePart Fault(RuleStepKind step, int? actionPosition = null) => RulePart.Of(step, actionPosition);
 
     private static RuleTriggerForm AssignedTo(TestWorkspace.Member member) => new() { Kind = RuleTriggerKind.AssignedToPerson, Choice = RuleTriggerChoice.Chosen, PersonId = member.Id };
-
-    private RuleForm FormOf((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { ProjectId = Cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
-
-    /// <summary>A Rule that is about the subtasks of the task with <paramref name="taskId" />.</summary>
-    private RuleForm About(long taskId)
-    {
-        RuleForm form = FormOf(("Related", RuleCast.Added), RuleCast.Set(WorkStatus.Done));
-        form.Conditions = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = [$"{taskId}"] }] };
-        return form;
-    }
-
-    private Task<RulesInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesUsingAsync(query, Ct);
-
-    /// <summary>The Rules told to use what <paramref name="query" /> asks about, and whether each stops.</summary>
-    private async Task<IEnumerable<(long, bool)>> StoppingAsync(TestWorkspace.Member member, RuleUseQuery query) => (await UsersOfAsync(member, query)).Rules.Select(rule => (rule.Id, rule.HasToStop));
-
-    private Task RemoveSectionAsync(long sectionId) => Cast.Mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = sectionId }, Ct);
-
-    private Task SeatAsync(TestWorkspace.Member member, long teamId) =>
-        Cast.Workspace.Server.Api<ITeamService>(Cast.Workspace.Admin.Browser).SetMemberAsync(new MembershipForm { TeamId = teamId, PersonId = member.Id, Role = TeamRole.Member }, Ct);
-
-    private async Task<RuleView> ReadAsync(long ruleId) => (await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == ruleId);
-
-    /// <summary>How many notices of a Rule that skips an action, and of one that stopped, <paramref name="member" /> has once the Rules were looked over.</summary>
-    private async Task<(int Skips, int Stopped)> ToldAsync(TestWorkspace.Member member)
-    {
-        await Rules.RunAsync();
-        return (await Cast.Workspace.ToldAsync(member, NoticeKind.RuleSkipsAction), await Cast.Workspace.ToldAsync(member, NoticeKind.RuleStopped));
-    }
 }

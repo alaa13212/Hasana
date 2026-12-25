@@ -76,7 +76,7 @@ internal sealed class RuleService(
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
                 RuleView view = RuleView.From(saved);
                 await stale.MarkAsync(view.Conditions, new ThingBounds(null, form.ProjectId), cancellationToken);
-                if (form.IsAsSaved(view))
+                if (form.IsAsSaved(view) && !await parts.SeatAsync(saved, [], cancellationToken))
                     return;
 
                 if (form.Version != saved.Version)
@@ -93,6 +93,7 @@ internal sealed class RuleService(
 
                 Write(form, saved);
                 await parts.SeatAsync(saved, changed, cancellationToken);
+                saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
                 await RecoverAsync(saved, cancellationToken);
                 Record(saved, ProjectActivityKind.RuleChanged);
                 return;
@@ -109,6 +110,7 @@ internal sealed class RuleService(
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
             await parts.SeatAsync(saved, effects, cancellationToken);
+            saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
             db.Rules.Add(saved);
             Record(saved, ProjectActivityKind.RuleMade);
         }, cancellationToken);
@@ -205,12 +207,13 @@ internal sealed class RuleService(
         PositionedList.Number(rule.Actions);
     }
 
-    /// <summary>Keeps that <paramref name="rule" />, saved by the caller now, works better than it did, if it does.</summary>
+    /// <summary>Keeps what <paramref name="rule" />, saved by the caller now, misses, and that it works better than it did, if it does.</summary>
     private async Task RecoverAsync(Rule rule, CancellationToken cancellationToken)
     {
-        RuleHealth found = RuleFault.HealthOf((await faults.ReadAsync([rule], reader: null, cancellationToken))[rule]);
-        if (found < rule.Health)
-            rule.Find(found);
+        RuleFindings found = await faults.FindAsync(rule, cancellationToken);
+        rule.KeepMissing(found);
+        if (found.Health < rule.Health)
+            rule.Find(found.Health);
     }
 
     /// <summary>The views of <paramref name="rules" /> of the project with <paramref name="projectId" />, with their latest runs, what they name and cannot use, the conditions that name something gone marked and what their comments mention named.</summary>
@@ -233,7 +236,7 @@ internal sealed class RuleService(
         changes.ChangeOnProjectAsync(projectId, async () =>
         {
             await RequireChangeAsync(projectId, cancellationToken);
-            await change(await InOrder(projectId).ToListAsync(cancellationToken));
+            await change(await InOrder(projectId).Include(rule => rule.Namings).AsSplitQuery().ToListAsync(cancellationToken));
         }, cancellationToken);
 
     /// <summary>As <see cref="ChangeRulesAsync" />, for the Rule with <paramref name="ruleId" /> among them; refuses with <see cref="Refusal.UnknownRule" />.</summary>

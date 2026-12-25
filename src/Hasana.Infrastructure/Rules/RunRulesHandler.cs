@@ -130,7 +130,7 @@ internal sealed class RunRulesHandler(
         if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await db.Tasks.AnyAsync(task => task.Id == taskId, cancellationToken))
             return null;
 
-        RuleHealth health = RuleFault.HealthOf((await faults.ReadAsync([rule], reader: null, cancellationToken))[rule]);
+        RuleHealth health = (await faults.FindAsync(rule, cancellationToken)).Health;
         if (health != rule.Health)
             await checks.QueueAsync([rule.Id], cancellationToken);
 

@@ -1,0 +1,21 @@
+@typeparam TItem
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach ((int index, TItem item) in Items.Index())
+{
+    @if (index > 0)
+    {
+        @Localizer["ListSeparator"]
+    }
+    @ItemTemplate(item)
+}
+
+@code {
+    /// <summary>What is listed, in the order shown on one line.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<TItem> Items { get; set; } = [];
+
+    /// <summary>Shows one item.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+}

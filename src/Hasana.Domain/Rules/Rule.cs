@@ -83,7 +83,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>When the Rule was deleted, which leaves only its name for the histories of what it changed; null while it stands.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
 
-    /// <summary>What was missing when the Rule was last looked over, which the leads and Dispatchers of its team were told of.</summary>
+    /// <summary>How far the Rule worked when it was last looked over, which the leads and Dispatchers of its team were told of.</summary>
     public RuleHealth Health { get; private set; }
 
     public Project Project { get; set; } = null!;
@@ -95,6 +95,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     /// <summary>The team each person is assigned in that an action assigns a task to.</summary>
     public List<RuleSeat> Seats { get; set; } = new();
+
+    /// <summary>What the trigger, the conditions and the actions name, each thing once.</summary>
+    public List<RuleNaming> Namings { get; set; } = new();
 
     /// <summary>Whether the Rule, read with its project, is switched on in a project that is not completed.</summary>
     public bool IsRunning => IsOn && Project.CompletedAt is null;
@@ -155,6 +158,34 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         return isWorse;
     }
 
+    /// <summary>Keeps that the Rule, read with its <see cref="Namings" />, names <paramref name="things" /> and nothing else, each with whether the trigger or a condition does.</summary>
+    public void KeepNamed(IReadOnlyDictionary<(RuleThing Thing, long Id), bool> things)
+    {
+        Namings.RemoveAll(naming => !things.ContainsKey((naming.Thing, naming.ThingId)));
+        foreach (((RuleThing thing, long id), bool isNeededToRun) in things)
+        {
+            RuleNaming? naming = Namings.Find(item => item.Thing == thing && item.ThingId == id);
+            if (naming is null)
+                Namings.Add(naming = new RuleNaming { Thing = thing, ThingId = id });
+
+            naming.IsNeededToRun = isNeededToRun;
+        }
+    }
+
+    /// <summary>Keeps which of the <see cref="Namings" /> the Rule was found to miss; true when others are missing than before, or for another reason.</summary>
+    public bool KeepMissing(RuleFindings found)
+    {
+        bool isChanged = false;
+        foreach (RuleNaming naming in Namings)
+        {
+            RuleFaultReason? fault = found.Missing.TryGetValue((naming.Thing, naming.ThingId), out RuleFaultReason reason) ? reason : null;
+            isChanged |= fault != naming.Fault;
+            naming.Fault = fault;
+        }
+
+        return isChanged;
+    }
+
     /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off and with no place among its project's Rules yet.</summary>
     public Rule Copy(string name, DateTimeOffset at)
     {
@@ -163,6 +194,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         copy.RunOnSubtasks(CanRunOnSubtasks, at);
         copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
         copy.Seats = Seats.Select(seat => new RuleSeat { PersonId = seat.PersonId, TeamId = seat.TeamId }).ToList();
+        copy.Namings = Namings.Select(naming => new RuleNaming { Thing = naming.Thing, ThingId = naming.ThingId, IsNeededToRun = naming.IsNeededToRun, Fault = naming.Fault }).ToList();
         PositionedList.Number(copy.Actions);
         return copy;
     }
@@ -175,5 +207,6 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         ConditionsText = null;
         Actions.Clear();
         Seats.Clear();
+        Namings.Clear();
     }
 }

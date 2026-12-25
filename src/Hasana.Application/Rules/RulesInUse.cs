@@ -10,6 +10,6 @@ public sealed record RulesInUse(IReadOnlyList<RuleInUse> Rules, int MoreCount, i
     /// <summary>Whether any Rule uses it.</summary>
     public bool HasAny => Rules.Count + MoreCount + HiddenCount > 0;
 
-    /// <summary>What there is to tell of <paramref name="readable" /> and of <paramref name="hiddenCount" /> Rules the caller may not read.</summary>
-    public static RulesInUse From(IReadOnlyList<RuleInUse> readable, int hiddenCount) => new(readable.Take(MAX_NAMED).ToList(), Math.Max(0, readable.Count - MAX_NAMED), hiddenCount);
+    /// <summary>What there is to tell with <paramref name="named" />, the first <see cref="MAX_NAMED" /> of the Rules the caller may read, and how many Rules they may and may not read.</summary>
+    public static RulesInUse From(IReadOnlyList<RuleInUse> named, (int Readable, int Hidden) counts) => new(named, Math.Max(0, counts.Readable - named.Count), counts.Hidden);
 }

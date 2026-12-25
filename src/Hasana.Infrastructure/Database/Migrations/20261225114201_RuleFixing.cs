@@ -193,15 +193,50 @@ internal partial class RuleFixing : Migration
                 thing = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 thing_id = table.Column<long>(type: "bigint", nullable: false),
                 project_id = table.Column<long>(type: "bigint", nullable: false),
-                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false)
+                name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_rule_gone_names", x => new { x.thing, x.thing_id });
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_gone_projects",
+            columns: table => new
+            {
+                project_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: false),
+                visibility = table.Column<int>(type: "integer", nullable: false),
+                member_ids = table.Column<long[]>(type: "bigint[]", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_gone_projects", x => x.project_id);
                 table.ForeignKey(
-                    name: "fk_rule_gone_names_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
+                    name: "fk_rule_gone_projects_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_namings",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                thing = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                thing_id = table.Column<long>(type: "bigint", nullable: false),
+                is_needed_to_run = table.Column<bool>(type: "boolean", nullable: false),
+                fault = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_namings", x => new { x.rule_id, x.thing, x.thing_id });
+                table.ForeignKey(
+                    name: "fk_rule_namings_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
@@ -243,6 +278,16 @@ internal partial class RuleFixing : Migration
             column: "project_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_rule_gone_projects_team_id",
+            table: "rule_gone_projects",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_namings_thing_thing_id",
+            table: "rule_namings",
+            columns: new[] { "thing", "thing_id" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_rule_seats_person_id",
             table: "rule_seats",
             column: "person_id");
@@ -258,6 +303,12 @@ internal partial class RuleFixing : Migration
     {
         migrationBuilder.DropTable(
             name: "rule_gone_names");
+
+        migrationBuilder.DropTable(
+            name: "rule_gone_projects");
+
+        migrationBuilder.DropTable(
+            name: "rule_namings");
 
         migrationBuilder.DropTable(
             name: "rule_seats");

@@ -1,11 +1,10 @@
-@using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @implements IDisposable
-@inject IRuleUseService RuleUses
+@inject IRuleUseLookup Lookup
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@Id" class="rule-use-note" role="status">
-    @if (_uses is null && !_isRefused)
+    @if (_isLooking)
     {
         <p class="text-muted">@Localizer["RuleUseChecking"]</p>
     }
@@ -19,7 +18,11 @@
 @code {
     private readonly CancellationTokenSource _leaving = new();
     private RulesInUse? _uses;
-    private bool _isRefused;
+    private bool _isLooking = true;
+
+    /// <summary>The dialog the note stands in, which cannot be confirmed while the Rules are looked for; null for none.</summary>
+    [CascadingParameter]
+    private ConfirmDialog? Dialog { get; set; }
 
     /// <summary>The element id of the note.</summary>
     [Parameter, EditorRequired]
@@ -37,16 +40,15 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Dialog?.HoldConfirm();
         try
         {
-            _uses = await RuleUses.FindRulesUsingAsync(Query, _leaving.Token);
+            _uses = await Lookup.FindAsync(Query, _leaving.Token);
         }
-        catch (RefusedException)
+        finally
         {
-            _isRefused = true;
-        }
-        catch (OperationCanceledException) when (_leaving.IsCancellationRequested)
-        {
+            _isLooking = false;
+            Dialog?.ReleaseConfirm();
         }
     }
 }

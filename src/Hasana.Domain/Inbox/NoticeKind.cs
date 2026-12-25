@@ -273,7 +273,7 @@ public enum NoticeKind
     /// <summary>A Public form of a team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, took its last Outside request for the day.</summary>
     FormFullToday,
 
-    /// <summary>A Rule of a project whose team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, skips an action from now on, for something it needs is gone.</summary>
+    /// <summary>A Rule of a project whose team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, skips an action that needs something that is gone.</summary>
     RuleSkipsAction,
 
     /// <summary>As <see cref="RuleSkipsAction" />, for a Rule that does not run any more.</summary>

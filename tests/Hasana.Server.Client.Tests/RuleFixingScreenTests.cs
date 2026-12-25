@@ -6,10 +6,12 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -20,17 +22,19 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     private const long OMAR = 43;
     private const long TAG = 81;
 
-    private static readonly RuleFault MOVES_NOWHERE = RuleFault.Of(RulePart.Of(RuleStepKind.Action, 1).About(RuleThing.Section, DOING), RuleFaultReason.Removed).Called("Doing");
-    private static readonly RuleFault WAITS_FOR_NOBODY = RuleFault.Of(RulePart.Of(RuleStepKind.Trigger).About(RuleThing.Person, OMAR), RuleFaultReason.Deactivated).Called("Omar Haddad");
-    private static readonly RuleFault HIDDEN = RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Section, DOING), RuleFaultReason.Removed);
+    private static readonly RuleFault MOVES_NOWHERE = RuleFault.Of(RulePart.Of(RuleStepKind.Action, 1).About(RuleThing.Section, DOING), (RuleFaultReason.Removed, "Doing"));
+    private static readonly RuleFault WAITS_FOR_NOBODY = RuleFault.Of(RulePart.Of(RuleStepKind.Trigger).About(RuleThing.Person, OMAR), (RuleFaultReason.Deactivated, "Omar Haddad"));
+    private static readonly RuleFault HIDDEN = RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Section, DOING), (RuleFaultReason.Removed, null));
 
     private readonly StubBrowserElements _elements = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
 
     public RuleFixingScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<TimeProvider>(_clock);
     }
 
     [Theory]
@@ -139,18 +143,51 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         TaskCompletionSource<RulesInUse> held = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
-        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), DefaultServerAnswers.LAUNCH_SETTINGS with { CanDelete = true });
-        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
-        Assert.Empty(Server.CallsTo<IRuleUseService>(service => service.FindRulesUsingAsync(default!, default)));
-
-        page.Find("#delete-project").Click();
+        IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
         Assert.Equal(checking, page.Find("#delete-project-uses").TextContent.Trim());
+        Assert.True(page.Find("#delete-project-confirm").HasAttribute("disabled"));
         held.SetResult(new RulesInUse([new RuleInUse(4, "Hand over", "Print", HasToStop: false)], 0, 0));
 
         page.WaitForAssertion(() => Assert.Contains("Hand over", page.Find("#delete-project-uses-rules-4").TextContent, StringComparison.Ordinal));
         Assert.Equal(intro, page.Find("#delete-project-uses p").TextContent);
+        Assert.False(page.Find("#delete-project-confirm").HasAttribute("disabled"));
         RuleUseQuery asked = Assert.Single(Server.Sent<IRuleUseService, RuleUseQuery>(service => service.FindRulesUsingAsync(default!, default)));
         Assert.Equal((RuleThing.Project, DefaultServerAnswers.LAUNCH), (asked.Thing, Assert.Single(asked.Ids)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lookup_that_fails_lets_the_removal_go_on(bool isOffline)
+    {
+        UseLanguage("en");
+        Server.Fault<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), isOffline ? new HttpRequestException("offline") : new RemoteServiceException("fault", 500));
+
+        ShowTags().Find($"#unlist-tag-{TAG}").Click();
+        IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
+
+        Assert.Single(Removed());
+        Assert.Empty(page.Find("#delete-project-uses").TextContent.Trim());
+        Assert.False(page.Find("#delete-project-confirm").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task A_lookup_that_never_answers_is_given_up_and_the_removal_goes_on()
+    {
+        UseLanguage("en");
+        Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        IRenderedComponent<ProjectTags> tags = ShowTags();
+        IRenderedComponent<ProjectSettingsPage> page = AskToDeleteProject();
+        Task removing = tags.Find($"#unlist-tag-{TAG}").ClickAsync();
+        Assert.Empty(Removed());
+        Assert.True(page.Find("#delete-project-confirm").HasAttribute("disabled"));
+
+        await page.InvokeAsync(() => _clock.Advance(IRuleUseLookup.READ_LIMIT));
+
+        await removing.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        page.WaitForAssertion(() => Assert.False(page.Find("#delete-project-confirm").HasAttribute("disabled")));
+        Assert.Empty(page.Find("#delete-project-uses").TextContent.Trim());
+        Assert.Single(Removed());
     }
 
     private static RuleView RuleOf(long id, params RuleFault[] faults) =>
@@ -173,6 +210,17 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     {
         Server.Answer<ITagService, IReadOnlyList<ProjectTagView>>(service => service.GetProjectTagsAsync(0, default), [new ProjectTagView(TAG, "Urgent", default, [], false)]);
         return Render<ProjectTags>(parameters => parameters.Add(list => list.ProjectId, DefaultServerAnswers.LAUNCH).Add(list => list.Settings, DefaultServerAnswers.LAUNCH_SETTINGS));
+    }
+
+    /// <summary>Opens the settings of a project the person may delete, and the dialog that asks to confirm it, which only then looks for Rules.</summary>
+    private IRenderedComponent<ProjectSettingsPage> AskToDeleteProject()
+    {
+        Server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), DefaultServerAnswers.LAUNCH_SETTINGS with { CanDelete = true });
+        int asked = Server.CallsTo<IRuleUseService>(service => service.FindRulesUsingAsync(default!, default)).Count;
+        IRenderedComponent<ProjectSettingsPage> page = Render<ProjectSettingsPage>(parameters => parameters.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
+        Assert.Equal(asked, Server.CallsTo<IRuleUseService>(service => service.FindRulesUsingAsync(default!, default)).Count);
+        page.Find("#delete-project").Click();
+        return page;
     }
 
     private IReadOnlyList<ProjectTagForm> Removed() => Server.Sent<ITagService, ProjectTagForm>(service => service.RemoveProjectTagAsync(default!, default));

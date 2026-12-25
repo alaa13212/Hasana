@@ -12,21 +12,17 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleUsers users) : IRuleChecks
+internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNames goneNames) : IRuleChecks
 {
     private List<NamedThings> _things = [];
     private List<long> _ruleIds = [];
     private List<long> _projectIds = [];
 
-    public void Note()
+    public async Task NoteAsync(CancellationToken cancellationToken)
     {
-        List<EntityEntry<Section>> sections = Entries<Section>(entry => entry.State == EntityState.Deleted);
-        List<EntityEntry<CustomFieldOption>> options = Entries<CustomFieldOption>(entry => entry.State == EntityState.Deleted);
-        db.RuleGoneNames.AddRange(sections.Select(entry => new RuleGoneName { Thing = RuleThing.Section, ThingId = entry.Entity.Id, ProjectId = entry.Entity.ProjectId, Name = entry.Entity.Name }));
-        db.RuleGoneNames.AddRange(options.Select(entry => new RuleGoneName { Thing = RuleThing.Option, ThingId = entry.Entity.Id, ProjectId = ProjectOf(entry.Entity), Name = entry.Entity.Name }));
-
-        Note(RuleThing.Section, sections.Select(entry => entry.Entity.Id));
-        Note(RuleThing.Option, options.Select(entry => entry.Entity.Id));
+        List<Section> sections = Entries<Section>(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity).ToList();
+        await goneNames.KeepSectionsAsync(sections, cancellationToken);
+        Note(RuleThing.Section, sections.Select(section => section.Id));
         Note(RuleThing.Field, Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList))).Select(entry => entry.Entity.Id));
         Note(RuleThing.Tag, Entries<ProjectTag>(entry => entry.State is EntityState.Added or EntityState.Deleted).Select(entry => entry.Entity.TagId));
         Note(RuleThing.Person, Entries<TeamMembership>(entry => entry.State is EntityState.Added or EntityState.Deleted || IsChanged(entry, nameof(TeamMembership.Role))).Select(entry => entry.Entity.PersonId)
@@ -43,7 +39,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleUsers 
         (List<NamedThings> things, List<long> ruleIds, List<long> projectIds) = (_things, _ruleIds, _projectIds);
         Forget();
         foreach (NamedThings named in things)
-            ruleIds.AddRange((await users.FindAsync(named, cancellationToken)).Select(user => user.Rule.Id));
+            ruleIds.AddRange(await IdsNamingAsync(named, cancellationToken));
 
         if (projectIds.Count > 0)
             ruleIds.AddRange(await db.Rules.Standing().Where(rule => projectIds.Contains(rule.ProjectId)).Select(rule => rule.Id).ToListAsync(cancellationToken));
@@ -54,7 +50,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleUsers 
     public void Forget() => (_things, _ruleIds, _projectIds) = ([], [], []);
 
     public async Task QueueUsersAsync(NamedThings things, CancellationToken cancellationToken) =>
-        await QueueAsync((await users.FindAsync(things, cancellationToken)).Select(user => user.Rule.Id), cancellationToken);
+        await QueueAsync(await IdsNamingAsync(things, cancellationToken), cancellationToken);
 
     public async Task QueueOfProjectAsync(long projectId, CancellationToken cancellationToken) =>
         await QueueAsync(await db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Select(rule => rule.Id).ToListAsync(cancellationToken), cancellationToken);
@@ -65,8 +61,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleUsers 
             await jobs.EnqueueAsync(new CheckRules(ids), cancellationToken);
     }
 
-    /// <summary>The id of the project whose list <paramref name="option" />, about to be removed, is of.</summary>
-    private long ProjectOf(CustomFieldOption option) => db.ChangeTracker.Entries<CustomField>().Single(entry => entry.Entity.Id == option.CustomFieldId).Entity.ProjectId;
+    private Task<List<long>> IdsNamingAsync(NamedThings things, CancellationToken cancellationToken) => db.Rules.Naming(things).Select(rule => rule.Id).ToListAsync(cancellationToken);
 
     private List<EntityEntry<T>> Entries<T>(Func<EntityEntry<T>, bool> isMeant) where T : class => db.ChangeTracker.Entries<T>().Where(isMeant).ToList();
 

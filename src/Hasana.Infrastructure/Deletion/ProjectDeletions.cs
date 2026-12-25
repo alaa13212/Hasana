@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted projects.</summary>
-internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ILiveReach reach, ITaskOwnership ownership, ITaskRemoval removal, IRuleChecks rules) : IDeletedKindHandler
+internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ILiveReach reach, ITaskOwnership ownership, ITaskRemoval removal, IRuleChecks rules, IRuleGoneNames ruleNames) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Project;
 
@@ -65,7 +65,9 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             long[] ownedIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id && task.ParentId == null).Select(task => task.Id).ToArrayAsync(cancellationToken);
             await ownership.PassOnAsync(new PassOn(id, ownedIds, false, target.OlderThan is null ? null : deleters[0]), cancellationToken);
             long[] taskIds = await db.Tasks.IgnoreQueryFilters().Where(task => task.ProjectId == id).Select(task => task.Id).ToArrayAsync(cancellationToken);
+            await changes.DeleteInBulkAsync(db.Rules.IgnoreQueryFilters().Where(rule => rule.ProjectId == id), [], cancellationToken);
             await removal.RemoveAsync(taskIds, cancellationToken);
+            await ruleNames.KeepProjectAsync(id, cancellationToken);
             await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => (attachment.ProjectId == id || attachment.TaskTemplate!.ProjectId == id) && attachment.StorageKey != null)
                 .Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken), cancellationToken);
             await changes.DeleteInBulkAsync(db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id), [], cancellationToken);

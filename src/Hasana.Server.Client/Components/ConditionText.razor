@@ -1,5 +1,3 @@
-@inject IStringLocalizer<Strings> Localizer
-
 @if (Words.IsFieldTyped)
 {
     <UserText Text="@Words.Field" Class="@(Words.IsFieldGone ? "rule-fault" : null)"/>
@@ -9,14 +7,7 @@ else
     @Words.Field
 }
 @Words.Words
-@foreach ((int index, ConditionValue value) in Words.Values.Index())
-{
-    @if (index > 0)
-    {
-        @Localizer["ListSeparator"]
-    }
-    <UserText Text="@value.Text" Class="@(value.IsGone ? "rule-fault" : null)"/>
-}
+<SeparatedList Items="Words.Values" Context="value"><ItemTemplate><UserText Text="@value.Text" Class="@(value.IsGone ? "rule-fault" : null)"/></ItemTemplate></SeparatedList>
 
 @code {
     /// <summary>What the condition says.</summary>

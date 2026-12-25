@@ -179,7 +179,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
         services.AddScoped<IRuleFaults, RuleFaults>();
-        services.AddScoped<IRuleUsers, RuleUsers>();
+        services.AddScoped<IRuleGoneNames, RuleGoneNames>();
         services.AddScoped<IRuleChecks, RuleChecks>();
         services.AddScoped<IRuleUseService, RuleUseService>();
         services.AddJob<RunRules, RunRulesHandler>();

@@ -3,8 +3,12 @@ using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -143,6 +147,23 @@ public sealed class TeamPageTests : LocalisedContextBase
         RecordedCall removal = Assert.Single(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.SAAD.Id), (removal.Argument<long>(), removal.Argument<long>(1)));
         Assert.Equal("Remove \u2068Saad Al-Qahtani\u2069", page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").GetAttribute("aria-label"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Removing_a_member_a_rule_uses_names_the_rule_first(string code)
+    {
+        UseLanguage(code);
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Server.AnswerOneRuleUse();
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+
+        page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
+
+        Assert.Equal(DefaultServerAnswers.CHARACTERS, page.AssertNamesRuleUse(Server, ("member-rules-rules", RuleThing.Person, [DefaultServerAnswers.SAAD.Id])).TeamId);
+        Assert.Empty(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
+        page.Find("#member-rules-confirm").Click();
+        Assert.Single(Server.CallsTo<ITeamService>(service => service.RemoveMemberAsync(0, 0, default)));
     }
 
     [Theory]

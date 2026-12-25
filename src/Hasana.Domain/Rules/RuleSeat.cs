@@ -20,4 +20,7 @@ public sealed class RuleSeat : IWorkRecord
     public Person Person { get; set; } = null!;
 
     public Team? Team { get; set; }
+
+    /// <summary>Whether the person, who is in the teams with <paramref name="teamIds" />, still is where they are assigned in a project the team with <paramref name="ownerId" /> owns.</summary>
+    public bool IsHeldIn(IReadOnlyCollection<long> teamIds, long ownerId) => TeamId is { } teamId ? teamIds.Contains(teamId) || teamIds.Contains(ownerId) : teamIds.Count > 0;
 }

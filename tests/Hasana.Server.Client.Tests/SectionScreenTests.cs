@@ -7,14 +7,15 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -65,6 +66,27 @@ public sealed class SectionScreenTests : LocalisedContextBase
             Assert.Equal(move, view.Find("#section-handle-31").GetAttribute("aria-label"));
             Assert.Empty(view.FindAll("#section-handle-none, [id$=-up], [id$=-down]"));
             AssertFitsAPhone(view);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Removing_a_section_a_rule_uses_names_the_rule_first(string code)
+    {
+        UseLanguage(code);
+        Server.AnswerOneRuleUse();
+
+        foreach (IRenderedComponent<TaskArrangementBase> view in Arrangements())
+        {
+            Server.ClearCalls();
+            view.Find("#section-remove-31").Click();
+
+            Assert.Equal(DefaultServerAnswers.LAUNCH, view.AssertNamesRuleUse(Server, ("section-rules-rules", RuleThing.Section, [31])).ProjectId);
+            Assert.Empty(Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default)));
+            AssertFitsAPhone(view);
+
+            view.Find("#section-rules-confirm").Click();
+            Assert.Single(Server.Sent<IProjectService, RemoveSectionForm>(service => service.RemoveSectionAsync(default!, default)));
         }
     }
 

@@ -54,7 +54,7 @@
 
     private string GoneText(string name) => name.Length == 0 ? Localizer["RuleSomethingRemoved"] : Localizer["RuleFaultRemoved", name.Isolated()];
 
-    private string? GoneName(FilterValueType type, long id) => Localizer.FaultText(Faults.FirstOrDefault(fault => fault.Part.Step == RuleStepKind.Conditions && fault.Part.Id == id && fault.Part.Thing.ToString() == type.ToString()));
+    private string? GoneName(FilterValueType type, long id) => Localizer.FaultText(Faults.FirstOrDefault(fault => fault.Part.Step == RuleStepKind.Conditions && fault.Part.Id == id && fault.Part.Thing == RuleThings.NamedBy(type)));
 
     private string NameOf(FilterCondition condition, FilterValueType type, long id) =>
         Names is null ? ConditionNaming.NAME_NOT_READ_YET : Names.NameOf(type, id) ?? Localizer[condition.IsUnavailable ? "RuleSomethingRemoved" : "RuleSomethingPrivate"];

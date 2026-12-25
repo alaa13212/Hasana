@@ -17,6 +17,11 @@ internal static class RuleUses
         .. rule.Actions.OrderBy(action => action.Position).SelectMany(action => InAction(action, rule, cancellationToken).Distinct()),
     ];
 
+    /// <summary>Each thing with an id that <paramref name="rule" />, read with its actions and seats, names, with whether its trigger or a condition does.</summary>
+    public static IReadOnlyDictionary<(RuleThing Thing, long Id), bool> ThingsOf(Rule rule, CancellationToken cancellationToken) =>
+        Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
+            .ToDictionary(named => named.Key, named => named.Contains(true));
+
     private static IEnumerable<RuleUse> InTrigger(Rule rule)
     {
         RuleTrigger trigger = rule.Trigger;
@@ -37,7 +42,7 @@ internal static class RuleUses
         RuleUse any = new(projectId, RulePart.Of(RuleStepKind.Conditions));
         if (condition.Field != FilterField.CustomField)
         {
-            return ThingOf(FilterFields.ShapeOf(condition).ValueType) is { } thing
+            return RuleThings.NamedBy(FilterFields.ShapeOf(condition).ValueType) is { } thing
                 ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? projectId : null })
                 : [];
         }
@@ -62,7 +67,7 @@ internal static class RuleUses
             .. any.Each(RuleThing.Option, [effect.Value?.OptionId]).Select(use => use with { WithinId = effect.FieldId }),
             .. any.Each(RuleThing.Tag, [effect.TagId]),
             .. any.Each(RuleThing.Person, tasks.Select(task => task.PersonId).Prepend(effect.PersonId))
-                .Select(use => use with { IsAssigned = true, SeatTeamId = rule.Seats.Find(seat => seat.PersonId == use.Part.Id)?.TeamId }),
+                .Select(use => use with { IsAssigned = true, Seat = rule.Seats.Find(seat => seat.PersonId == use.Part.Id) }),
             .. any.Each(RuleThing.Team, tasks.Select(task => task.TeamId).Prepend(effect.TeamId)),
             .. any.Each(RuleThing.Person, effect.People?.Ids.Select(id => (long?)id) ?? []),
             .. any.Each(RuleThing.Person, IdsOf(mentions, MentionKind.Person)),
@@ -71,15 +76,4 @@ internal static class RuleUses
     }
 
     private static IEnumerable<long?> IdsOf(IReadOnlyList<MentionLink> mentions, MentionKind kind) => mentions.Where(mention => mention.Kind == kind).Select(mention => (long?)mention.Id);
-
-    private static RuleThing? ThingOf(FilterValueType type) => type switch
-    {
-        FilterValueType.Person => RuleThing.Person,
-        FilterValueType.Team => RuleThing.Team,
-        FilterValueType.Project => RuleThing.Project,
-        FilterValueType.Section => RuleThing.Section,
-        FilterValueType.Tag => RuleThing.Tag,
-        FilterValueType.Task => RuleThing.Task,
-        _ => null,
-    };
 }

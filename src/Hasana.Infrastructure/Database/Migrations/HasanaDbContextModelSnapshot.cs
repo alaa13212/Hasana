@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225092503_RuleFixing";
+    public override string LastMigrationId => "20261225114201_RuleFixing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6108,8 +6108,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
                     .HasColumnName("name");
 
                 b.Property<long>("ProjectId")
@@ -6123,6 +6123,67 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_rule_gone_names_project_id");
 
                 b.ToTable("rule_gone_names");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneProject", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.PrimitiveCollection<long[]>("MemberIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("member_ids");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.Property<int>("Visibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("visibility");
+
+                b.HasKey("ProjectId")
+                    .HasName("pk_rule_gone_projects");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_rule_gone_projects_team_id");
+
+                b.ToTable("rule_gone_projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleNaming", b =>
+            {
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<string>("Thing")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("thing");
+
+                b.Property<long>("ThingId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("thing_id");
+
+                b.Property<string>("Fault")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("fault");
+
+                b.Property<bool>("IsNeededToRun")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_needed_to_run");
+
+                b.HasKey("RuleId", "Thing", "ThingId")
+                    .HasName("pk_rule_namings");
+
+                b.HasIndex("Thing", "ThingId")
+                    .HasDatabaseName("ix_rule_namings_thing_thing_id");
+
+                b.ToTable("rule_namings");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
@@ -10971,16 +11032,28 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_rule_date_runs_tasks_task_id");
             });
 
-        modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneName", b =>
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneProject", b =>
             {
-                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
-                    .HasForeignKey("ProjectId")
+                    .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
-                    .HasConstraintName("fk_rule_gone_names_projects_project_id");
+                    .HasConstraintName("fk_rule_gone_projects_teams_team_id");
 
-                b.Navigation("Project");
+                b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleNaming", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany("Namings")
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_namings_rules_rule_id");
+
+                b.Navigation("Rule");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleRun", b =>
@@ -12248,6 +12321,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
             {
                 b.Navigation("Actions");
+
+                b.Navigation("Namings");
 
                 b.Navigation("Seats");
             });

@@ -92,24 +92,32 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }
 
-    public async Task SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken)
+    public async Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken)
     {
         long[] assignedIds = AssignedIn(rule.Actions.Select(action => action.Effect));
-        rule.Seats.RemoveAll(seat => !assignedIds.Contains(seat.PersonId));
-        long[] anewIds = AssignedIn(changed).Union(assignedIds.Except(rule.Seats.Select(seat => seat.PersonId))).ToArray();
-        if (anewIds.Length == 0)
-            return;
+        bool isChanged = rule.Seats.RemoveAll(seat => !assignedIds.Contains(seat.PersonId)) > 0;
+        if (assignedIds.Length == 0)
+            return isChanged;
 
+        long[] changedIds = AssignedIn(changed);
         long owningTeamId = await db.Projects.Where(project => project.Id == rule.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => anewIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
-        foreach (long personId in anewIds)
+        ILookup<long, long> teamsOf = (await SeatsFor(owningTeamId).Where(seat => assignedIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken)).ToLookup(seat => seat.PersonId, seat => seat.TeamId);
+        foreach (long personId in assignedIds)
         {
+            List<long> teamIds = teamsOf[personId].ToList();
             RuleSeat? kept = rule.Seats.Find(seat => seat.PersonId == personId);
+            if (kept is not null && !changedIds.Contains(personId) && (teamIds.Count == 0 || kept.IsHeldIn(teamIds, owningTeamId)))
+                continue;
+
+            long? teamId = teamIds.Count > 0 ? teamIds[0] : null;
+            isChanged |= kept is null || kept.TeamId != teamId;
             if (kept is null)
                 rule.Seats.Add(kept = new RuleSeat { PersonId = personId });
 
-            kept.TeamId = seats.Find(seat => seat.PersonId == personId)?.TeamId;
+            kept.TeamId = teamId;
         }
+
+        return isChanged;
     }
 
     /// <summary>The ids of the people <paramref name="effects" /> assign tasks to, each once.</summary>
