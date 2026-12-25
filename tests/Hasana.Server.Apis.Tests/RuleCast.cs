@@ -104,26 +104,30 @@ internal sealed class RuleCast(ArtTeamCast cast)
         return await db.Sections.Where(section => section.ProjectId == (projectId ?? cast.ProjectId) && section.Name == name).Select(section => section.Id).SingleAsync(Ct);
     }
 
-    /// <summary>Lets the job worker of <paramref name="worker" />, or of the cast's own server, run until no Rule waits to run.</summary>
+    /// <summary>Lets the job worker of <paramref name="worker" />, or of the cast's own server, run until no Rule waits to run or to be looked over.</summary>
     public async Task RunAsync(HasanaServer? worker = null)
     {
         FakeTimeProvider clock = worker?.Clock ?? cast.Workspace.Server.Clock;
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        for (int tries = 0; await Waiting(db).AnyAsync(Ct); tries++)
+        HashSet<long> begun = new();
+        int idle = 0;
+        while (await NextAsync(db) is { } next)
         {
-            Assert.True(tries < 400, "The Rules did not run: " + string.Join("; ", await Waiting(db).Select(job => job.Attempts + " " + job.LastError).ToListAsync(Ct)));
+            idle = begun.Add(next.Id) ? 0 : idle + 1;
+            Assert.True(idle < 400, $"The Rules stopped at job {next.Id} {next.Type}, attempt {next.Attempts}, leased until {next.LeasedUntil}: {next.LastError}");
+            Assert.True(begun.Count < 400, "The Rules never come to an end");
             clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
         }
 
-        Assert.Empty(await db.Jobs.Where(job => job.Type == typeof(RunRules).FullName && job.FailedAt != null).Select(job => job.LastError).ToListAsync(Ct));
+        Assert.Empty(await db.Jobs.Where(job => (job.Type == typeof(RunRules).FullName || job.Type == typeof(CheckRules).FullName) && job.FailedAt != null).Select(job => job.LastError).ToListAsync(Ct));
     }
 
     /// <summary>Lets the job worker run until <paramref name="count" /> runs of Rules failed and wait for another attempt.</summary>
     public async Task RunUntilFailedAsync(int count)
     {
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        for (int tries = 0; await Waiting(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) < count; tries++)
+        for (int tries = 0; await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) < count; tries++)
         {
             Assert.True(tries < 400, "The Rules did not fail");
             cast.Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -135,15 +139,15 @@ internal sealed class RuleCast(ArtTeamCast cast)
     public async Task<int> CountWaitingAsync()
     {
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        return await Waiting(db).CountAsync(Ct);
+        return await Waiting<RunRules>(db).CountAsync(Ct);
     }
 
     /// <summary>The names of the Rules that wait to run, those of one run in their order, which then never run.</summary>
     public async Task<IReadOnlyList<string>> TakeWaitingAsync()
     {
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        List<string> payloads = await Waiting(db).OrderBy(job => job.Id).Select(job => job.Payload).ToListAsync(Ct);
-        await Waiting(db).ExecuteDeleteAsync(Ct);
+        List<string> payloads = await Waiting<RunRules>(db).OrderBy(job => job.Id).Select(job => job.Payload).ToListAsync(Ct);
+        await Waiting<RunRules>(db).ExecuteDeleteAsync(Ct);
         Dictionary<long, string> names = await db.Rules.ToDictionaryAsync(rule => rule.Id, rule => rule.Name, Ct);
         return payloads.SelectMany(payload => JsonSerializer.Deserialize<RunRules>(payload, JsonSerializerOptions.Web)!.RuleIds).Select(ruleId => names[ruleId]).ToList();
     }
@@ -190,5 +194,9 @@ internal sealed class RuleCast(ArtTeamCast cast)
     public Task MoveAsync(long taskId, long? sectionId) =>
         cast.Mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = cast.ProjectId, SectionId = sectionId }, Ct);
 
-    private static IQueryable<Job> Waiting(HasanaDbContext db) => db.Jobs.Where(job => job.Type == typeof(RunRules).FullName && job.FailedAt == null);
+    /// <summary>The first job that runs Rules or looks them over and has not ended.</summary>
+    private static Task<Job?> NextAsync(HasanaDbContext db) =>
+        Waiting<RunRules>(db).Concat(Waiting<CheckRules>(db)).AsNoTracking().OrderBy(job => job.Id).FirstOrDefaultAsync(Ct);
+
+    private static IQueryable<Job> Waiting<T>(HasanaDbContext db) => db.Jobs.Where(job => job.Type == typeof(T).FullName && job.FailedAt == null);
 }

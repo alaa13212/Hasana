@@ -239,7 +239,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     public void A_removed_section_is_asked_for_again_and_may_be_left_out(string code, string ask)
     {
         UseLanguage(code);
-        Answer(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true });
+        Answer(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, SectionId = UNSEEN });
         IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
         page.Find("#rule-action-0").Click();
         IElement section = page.Find("#rule-action-project-section");
@@ -393,7 +393,6 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         RuleEffect follow = RuleEffect.Of(RuleActionKind.AddFollowers);
         yield return (assign with { PersonId = MONA }, "Assign the task to Mona Al-Saud", "أسنِد المهمة إلى Mona Al-Saud");
         yield return (assign with { TeamId = ART }, "Assign the task to the team “Art”", "أسنِد المهمة إلى الفريق «Art»");
-        yield return (assign, "Assign the task to a person or team that was removed", "أسنِد المهمة إلى شخص أو فريق أُزيل");
         yield return (comment with { Comment = HELLO }, "Add the comment “Hello @Mona Al-Saud”", "أضف التعليق «Hello @Mona Al-Saud»");
         yield return (comment with { Comment = HELLO, Roles = RuleRoles.Requester }, "Add the comment “Hello @Mona Al-Saud” and mention the Requester", "أضف التعليق «Hello @Mona Al-Saud» مع الإشارة إلى طالب المهمة");
         yield return (follow with { People = RulePeople.Of([MONA, SAMI]), Roles = RuleRoles.Assignee }, "Add followers: Mona Al-Saud, سامي ناصر, the assignee", "أضف متابعين: Mona Al-Saud، سامي ناصر، المُسنَد إليه");
@@ -401,7 +400,6 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         RuleEffect field = RuleEffect.Of(RuleActionKind.SetField);
         RuleEffect date = RuleEffect.Of(RuleActionKind.SetDate) with { Date = RuleDate.Due };
         yield return (field with { FieldId = PHASE }, "Set the field “Phase” to something that was removed", "حدِّد الحقل «Phase» بالقيمة شيء أُزيل");
-        yield return (RuleEffect.Of(RuleActionKind.ClearField), "Clear something that was removed", "امسح شيء أُزيل");
         yield return (RuleEffect.Of(RuleActionKind.AddTag) with { TagId = URGENT }, "Add the tag “Urgent”", "أضف الوسم «Urgent»");
         yield return (RuleEffect.Of(RuleActionKind.RemoveTag) with { TagId = UNSEEN }, "Remove a tag that is off the project's list", "أزل وسم ليس في قائمة المشروع");
         yield return (date with { CountedFrom = RuleDate.Start, Day = new RuleDay(3, RuleDayUnit.WorkingDays) }, "Set the due date to 3 working days after the start date", "حدِّد تاريخ الاستحقاق بعد 3 أيام عمل من تاريخ البدء");
@@ -409,8 +407,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         yield return (date with { CountedFrom = RuleDate.Due, Day = new RuleDay(-2, RuleDayUnit.Days) }, "Move the due date 2 days earlier", "قدِّم تاريخ الاستحقاق بمقدار يومين");
         yield return (RuleEffect.Of(RuleActionKind.ClearDate) with { Date = RuleDate.Start }, "Clear the start date", "امسح تاريخ البدء");
         yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, "Add the task to the project “Print”", "أضف المهمة إلى المشروع «Print»");
-        yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true }, "Add the task to the project “Print”, in a section that was removed", "أضف المهمة إلى المشروع «Print»، في قسم أُزيل");
-        yield return (RuleEffect.Of(RuleActionKind.AddToProject), "Add the task to something that was removed", "أضف المهمة إلى شيء أُزيل");
+        yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, SectionId = UNSEEN }, "Add the task to the project “Print”, in a section that was removed", "أضف المهمة إلى المشروع «Print»، في قسم أُزيل");
         yield return (RuleEffect.Of(RuleActionKind.RemoveFromProject), "Remove the task from this project", "أزل المهمة من هذا المشروع");
         RuleNewTasks made = RuleNewTasks.Of([new RuleNewTask("Test: {task}", MONA, null, RuleDay.ON_THE_DATE)])!;
         yield return (RuleEffect.Of(RuleActionKind.CreateTask) with { ProjectId = PRINT, SectionId = QUEUE, NewTasks = made },

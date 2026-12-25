@@ -9,6 +9,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -134,6 +135,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         Notice notice = new() { Kind = NoticeKind.FormFullToday, ActorId = null, TeamId = form.Project.TeamId, ProjectId = form.ProjectId, FormId = form.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(form.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
+    }
+
+    public async Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken)
+    {
+        NoticeKind kind = rule.Health == RuleHealth.Stops ? NoticeKind.RuleStopped : NoticeKind.RuleSkipsAction;
+        Notice notice = new() { Kind = kind, ActorId = null, ProjectId = rule.ProjectId, RuleId = rule.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(rule.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
@@ -592,7 +600,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             gathered.Add(delivery.Notice with
             {
                 ActorKind = kind,
-                RuleId = kind == ActorKind.Rule ? actor.Rule?.RuleId : null,
+                RuleId = kind == ActorKind.Rule ? actor.Rule?.RuleId : delivery.Notice.RuleId,
                 RequesterId = task?.RequesterId,
                 AssigneeId = task?.AssigneeId,
                 ShouldWaitForReminderHour = delivery.Notice.ShouldWaitForReminderHour || actor.Rule is { IsStartedByDay: true },

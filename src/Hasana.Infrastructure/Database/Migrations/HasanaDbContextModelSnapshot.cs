@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225075941_SelfSavingDescriptions";
+    public override string LastMigrationId => "20261225092503_RuleFixing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5808,6 +5808,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("conditions_text");
 
+                b.Property<string>("Health")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("health");
+
                 b.Property<bool>("IsOn")
                     .HasColumnType("boolean")
                     .HasColumnName("is_on");
@@ -5907,24 +5913,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SavedById")
                     .HasDatabaseName("ix_rules_saved_by_id");
 
-                b.HasIndex("TriggerFieldId")
-                    .HasDatabaseName("ix_rules_trigger_field_id");
-
-                b.HasIndex("TriggerOptionId")
-                    .HasDatabaseName("ix_rules_trigger_option_id");
-
-                b.HasIndex("TriggerPersonId")
-                    .HasDatabaseName("ix_rules_trigger_person_id");
-
-                b.HasIndex("TriggerSectionId")
-                    .HasDatabaseName("ix_rules_trigger_section_id");
-
-                b.HasIndex("TriggerTagId")
-                    .HasDatabaseName("ix_rules_trigger_tag_id");
-
-                b.HasIndex("TriggerTeamId")
-                    .HasDatabaseName("ix_rules_trigger_team_id");
-
                 b.HasIndex("ProjectId", "Position")
                     .HasDatabaseName("ix_rules_project_id_position");
 
@@ -5982,10 +5970,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint[]")
                     .HasColumnName("follower_ids");
 
-                b.Property<bool>("HasSection")
-                    .HasColumnType("boolean")
-                    .HasColumnName("has_section");
-
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -6039,27 +6023,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_rule_actions");
-
-                b.HasIndex("FieldId")
-                    .HasDatabaseName("ix_rule_actions_field_id");
-
-                b.HasIndex("OptionId")
-                    .HasDatabaseName("ix_rule_actions_option_id");
-
-                b.HasIndex("PersonId")
-                    .HasDatabaseName("ix_rule_actions_person_id");
-
-                b.HasIndex("ProjectId")
-                    .HasDatabaseName("ix_rule_actions_project_id");
-
-                b.HasIndex("SectionId")
-                    .HasDatabaseName("ix_rule_actions_section_id");
-
-                b.HasIndex("TagId")
-                    .HasDatabaseName("ix_rule_actions_tag_id");
-
-                b.HasIndex("TeamId")
-                    .HasDatabaseName("ix_rule_actions_team_id");
 
                 b.HasIndex("RuleId", "Position")
                     .HasDatabaseName("ix_rule_actions_rule_id_position");
@@ -6130,6 +6093,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_rule_date_runs_task_id");
 
                 b.ToTable("rule_date_runs");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneName", b =>
+            {
+                b.Property<string>("Thing")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("thing");
+
+                b.Property<long>("ThingId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("thing_id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.HasKey("Thing", "ThingId")
+                    .HasName("pk_rule_gone_names");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_rule_gone_names_project_id");
+
+                b.ToTable("rule_gone_names");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
@@ -6286,10 +6279,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint[]")
                     .HasColumnName("follower_ids");
 
-                b.Property<bool>("HasSection")
-                    .HasColumnType("boolean")
-                    .HasColumnName("has_section");
-
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -6341,28 +6330,33 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("RunId", "Position")
                     .HasName("pk_rule_run_actions");
 
-                b.HasIndex("FieldId")
-                    .HasDatabaseName("ix_rule_run_actions_field_id");
+                b.ToTable("rule_run_actions");
+            });
 
-                b.HasIndex("OptionId")
-                    .HasDatabaseName("ix_rule_run_actions_option_id");
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleSeat", b =>
+            {
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("RuleId", "PersonId")
+                    .HasName("pk_rule_seats");
 
                 b.HasIndex("PersonId")
-                    .HasDatabaseName("ix_rule_run_actions_person_id");
-
-                b.HasIndex("ProjectId")
-                    .HasDatabaseName("ix_rule_run_actions_project_id");
-
-                b.HasIndex("SectionId")
-                    .HasDatabaseName("ix_rule_run_actions_section_id");
-
-                b.HasIndex("TagId")
-                    .HasDatabaseName("ix_rule_run_actions_tag_id");
+                    .HasDatabaseName("ix_rule_seats_person_id");
 
                 b.HasIndex("TeamId")
-                    .HasDatabaseName("ix_rule_run_actions_team_id");
+                    .HasDatabaseName("ix_rule_seats_team_id");
 
-                b.ToTable("rule_run_actions");
+                b.ToTable("rule_seats");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
@@ -10926,85 +10920,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_rules_people_saved_by_id");
 
-                b.HasOne("Hasana.Domain.Tasks.CustomField", "TriggerField")
-                    .WithMany()
-                    .HasForeignKey("TriggerFieldId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_custom_fields_trigger_field_id");
-
-                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "TriggerOption")
-                    .WithMany()
-                    .HasForeignKey("TriggerOptionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_custom_field_options_trigger_option_id");
-
-                b.HasOne("Hasana.Domain.People.Person", "TriggerPerson")
-                    .WithMany()
-                    .HasForeignKey("TriggerPersonId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_people_trigger_person_id");
-
-                b.HasOne("Hasana.Domain.Projects.Section", "TriggerSection")
-                    .WithMany()
-                    .HasForeignKey("TriggerSectionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_sections_trigger_section_id");
-
-                b.HasOne("Hasana.Domain.Tasks.Tag", "TriggerTag")
-                    .WithMany()
-                    .HasForeignKey("TriggerTagId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_tags_trigger_tag_id");
-
-                b.HasOne("Hasana.Domain.Teams.Team", "TriggerTeam")
-                    .WithMany()
-                    .HasForeignKey("TriggerTeamId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rules_teams_trigger_team_id");
-
                 b.Navigation("Project");
 
                 b.Navigation("SavedBy");
-
-                b.Navigation("TriggerField");
-
-                b.Navigation("TriggerOption");
-
-                b.Navigation("TriggerPerson");
-
-                b.Navigation("TriggerSection");
-
-                b.Navigation("TriggerTag");
-
-                b.Navigation("TriggerTeam");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleAction", b =>
             {
-                b.HasOne("Hasana.Domain.Tasks.CustomField", "Field")
-                    .WithMany()
-                    .HasForeignKey("FieldId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_custom_fields_field_id");
-
-                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "Option")
-                    .WithMany()
-                    .HasForeignKey("OptionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_custom_field_options_option_id");
-
-                b.HasOne("Hasana.Domain.People.Person", "Person")
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_people_person_id");
-
-                b.HasOne("Hasana.Domain.Projects.Project", "Project")
-                    .WithMany()
-                    .HasForeignKey("ProjectId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_projects_project_id");
-
                 b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
                     .WithMany("Actions")
                     .HasForeignKey("RuleId")
@@ -11012,39 +10934,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_rule_actions_rules_rule_id");
 
-                b.HasOne("Hasana.Domain.Projects.Section", "Section")
-                    .WithMany()
-                    .HasForeignKey("SectionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_sections_section_id");
-
-                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
-                    .WithMany()
-                    .HasForeignKey("TagId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_tags_tag_id");
-
-                b.HasOne("Hasana.Domain.Teams.Team", "Team")
-                    .WithMany()
-                    .HasForeignKey("TeamId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_actions_teams_team_id");
-
-                b.Navigation("Field");
-
-                b.Navigation("Option");
-
-                b.Navigation("Person");
-
-                b.Navigation("Project");
-
                 b.Navigation("Rule");
-
-                b.Navigation("Section");
-
-                b.Navigation("Tag");
-
-                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleDateCause", b =>
@@ -11079,6 +10969,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_rule_date_runs_tasks_task_id");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneName", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_gone_names_projects_project_id");
+
+                b.Navigation("Project");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleRun", b =>
@@ -11120,30 +11022,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleRunAction", b =>
             {
-                b.HasOne("Hasana.Domain.Tasks.CustomField", "Field")
-                    .WithMany()
-                    .HasForeignKey("FieldId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_custom_fields_field_id");
-
-                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "Option")
-                    .WithMany()
-                    .HasForeignKey("OptionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_custom_field_options_option_id");
-
-                b.HasOne("Hasana.Domain.People.Person", "Person")
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_people_person_id");
-
-                b.HasOne("Hasana.Domain.Projects.Project", "Project")
-                    .WithMany()
-                    .HasForeignKey("ProjectId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_projects_project_id");
-
                 b.HasOne("Hasana.Domain.Rules.RuleRun", "Run")
                     .WithMany("Actions")
                     .HasForeignKey("RunId")
@@ -11151,37 +11029,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_rule_run_actions_rule_runs_run_id");
 
-                b.HasOne("Hasana.Domain.Projects.Section", "Section")
-                    .WithMany()
-                    .HasForeignKey("SectionId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_sections_section_id");
+                b.Navigation("Run");
+            });
 
-                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleSeat", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
                     .WithMany()
-                    .HasForeignKey("TagId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_tags_tag_id");
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_seats_people_person_id");
+
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany("Seats")
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_seats_rules_rule_id");
 
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_run_actions_teams_team_id");
-
-                b.Navigation("Field");
-
-                b.Navigation("Option");
+                    .HasConstraintName("fk_rule_seats_teams_team_id");
 
                 b.Navigation("Person");
 
-                b.Navigation("Project");
-
-                b.Navigation("Run");
-
-                b.Navigation("Section");
-
-                b.Navigation("Tag");
+                b.Navigation("Rule");
 
                 b.Navigation("Team");
             });
@@ -12373,6 +12248,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
             {
                 b.Navigation("Actions");
+
+                b.Navigation("Seats");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleRun", b =>

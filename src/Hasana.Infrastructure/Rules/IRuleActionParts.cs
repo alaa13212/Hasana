@@ -27,4 +27,7 @@ internal interface IRuleActionParts
 
     /// <summary>Where a Rule of the project with <paramref name="projectId" /> puts the tasks it assigns to each of <paramref name="personIds" />, or to anyone for null; nobody a task cannot go to.</summary>
     Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long projectId, long[]? personIds, CancellationToken cancellationToken);
+
+    /// <summary>Keeps in which team <paramref name="rule" /> assigns tasks to each person its actions name: a person whom one of <paramref name="changed" /> names anew, others as before.</summary>
+    Task SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken);
 }

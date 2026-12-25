@@ -46,15 +46,15 @@ public sealed class RuleFollowerTests(PostgresContainer postgres) : RuleActionTe
     }
 
     [Fact]
-    public async Task A_deactivated_person_is_left_out_and_cannot_be_chosen_anew()
+    public async Task A_deactivated_person_skips_the_action_and_cannot_be_chosen_anew()
     {
         long rule = await Rules.MakeAsync(("Follow", RuleCast.Added), RuleCast.Follow(RuleRoles.None, Cast.Omar, Cast.Lina));
         await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Omar.Id, Ct);
 
         long task = await AddAsync("Sketch");
 
-        IReadOnlySet<long> followers = await FollowersAsync(task);
-        Assert.Equal((false, true), (followers.Contains(Cast.Omar.Id), followers.Contains(Cast.Lina.Id)));
+        Assert.Equal([Refusal.UnknownPerson], await Rules.SkippedAsync(rule));
+        Assert.DoesNotContain(Cast.Lina.Id, await FollowersAsync(task));
         RuleView saved = Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules);
         RuleForm renamed = RuleForm.From(saved, Cast.ProjectId);
         renamed.Name = "Renamed";

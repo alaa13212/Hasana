@@ -42,13 +42,13 @@
         RuleActionKind.AddFollowers => @<RuleFollowersDetails Action="Action" People="Offered.People" OnChanged="TellAsync"/>,
         RuleActionKind.SetField or RuleActionKind.ClearField => @<RuleSetFieldDetails Action="Action" Fields="Offered.Fields" OnChanged="TellAsync"/>,
         RuleActionKind.AddTag or RuleActionKind.RemoveTag => @<RuleNamePicker Id="rule-action-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]" ChooseText="@Localizer["RuleChooseTag"]"
-                                                                             EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@Localizer["RuleTagOffListChoice"]" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
+                                                                             EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Action.TagId)) ?? Localizer["RuleTagOffListChoice"])" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
         RuleActionKind.SetDate or RuleActionKind.ClearDate => @<RuleSetDateDetails Action="Action" OnChanged="TellAsync"/>,
-        RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" Projects="Offered.Projects.Where(project => project.Id != ProjectId).ToList()" OnChanged="TellAsync"/>,
+        RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" GoneText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Project, Action.ProjectId))" Projects="Offered.Projects.Where(project => project.Id != ProjectId).ToList()" OnChanged="TellAsync"/>,
         RuleActionKind.AddSubtasks => @<RuleSubtasksDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
         RuleActionKind.CreateTask when Action.NewTasks is [{ } task, ..] =>
             @<text>
-                <RuleProjectDetails Action="Action" Projects="Offered.Projects" OnChanged="TellAsync"/>
+                <RuleProjectDetails Action="Action" GoneText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Project, Action.ProjectId))" Projects="Offered.Projects" OnChanged="TellAsync"/>
                 <RuleNewTaskDetails Id="rule-new-task" NewTask="task" Offered="Offered" OnChanged="TellAsync"/>
             </text>,
         _ => null,

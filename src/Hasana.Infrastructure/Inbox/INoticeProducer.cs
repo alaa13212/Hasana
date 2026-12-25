@@ -2,12 +2,13 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Goals;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Projects;
@@ -51,6 +52,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="form" />, which must be loaded, that the Form took its last Outside request for the day.</summary>
     Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="rule" />, which must be loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
+    Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
     Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);

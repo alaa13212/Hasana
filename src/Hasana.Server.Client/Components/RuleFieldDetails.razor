@@ -36,13 +36,14 @@ else
 
     private CustomFieldSummary? Field => Fields.FirstOrDefault(item => item.Id == Trigger.FieldId);
 
-    private static IReadOnlyList<FieldValueChoice> ValuesOf(CustomFieldSummary field) =>
-        [.. RuleTrigger.CHANGES.Select(change => new FieldValueChoice(change, null)), .. field.Options.Select(option => new FieldValueChoice(RuleTriggerChoice.Chosen, option.Id))];
+    /// <summary>The changes and options to choose from, after an option that was removed while the trigger names it.</summary>
+    private IReadOnlyList<FieldValueChoice> ValuesOf(CustomFieldSummary field) =>
+        [.. field.Options.NameOf(Trigger.OptionId) is null && Trigger.OptionId is not null ? [new FieldValueChoice(Trigger.Choice, Trigger.OptionId)] : Array.Empty<FieldValueChoice>(), .. RuleTrigger.CHANGES.Select(change => new FieldValueChoice(change, null)), .. field.Options.Select(option => new FieldValueChoice(RuleTriggerChoice.Chosen, option.Id))];
 
     private string TextOf(CustomFieldSummary field, FieldValueChoice choice) =>
-        choice.OptionId is null
-            ? Localizer[RuleText.ChangeKeyOf(choice.Change)]
-            : Localizer["RuleSetToOption", (field.Options.NameOf(choice.OptionId) ?? string.Empty).Isolated()];
+        choice.OptionId is null ? Localizer[RuleText.ChangeKeyOf(choice.Change)]
+        : field.Options.NameOf(choice.OptionId) is { } name ? Localizer["RuleSetToOption", name.Isolated()]
+        : Localizer["RuleChooseOption"];
 
     private Task PickFieldAsync(long? fieldId)
     {

@@ -507,6 +507,19 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData(NoticeKind.RuleSkipsAction)]
+    [InlineData(NoticeKind.RuleStopped)]
+    public void Opening_an_item_about_a_broken_rule_goes_to_the_rule(NoticeKind kind)
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = kind, TaskId = null, ProjectId = 2, AboutRuleId = 9 });
+
+        Show(InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith(ProjectLink.RulePathOf(2, 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(NoticeKind.DueDateExtendedPastRequested, IconName.Pause)]
     [InlineData(NoticeKind.PullRequestApproved, IconName.Link)]
     [InlineData(NoticeKind.PullRequestChangesRequested, IconName.Link)]

@@ -17,7 +17,7 @@ public sealed record Notice
 
     public ActorKind ActorKind { get; init; }
 
-    /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
+    /// <summary>The id of the Rule whose change produced the notice, or that skips an action or stopped; null for none.</summary>
     public long? RuleId { get; init; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
@@ -58,7 +58,7 @@ public sealed record Notice
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; init; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, which passed its Target finish, or whose Form the notice is about; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, which passed its Target finish, or whose Form or Rule the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
     /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>

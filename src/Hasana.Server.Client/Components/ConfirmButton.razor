@@ -1,13 +1,23 @@
 @inherits ConfirmComponentBase
 
-<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)">
+<button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)" @onclick="() => _openings++">
     <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
 <DialogPlace Section="@DialogSection">
-    <ConfirmDialog Id="@DialogId" Title="@Title" Message="Message" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Text" Alternative="Alternative" OnConfirm="OnConfirm"/>
+    <ConfirmDialog Id="@DialogId" Title="@Title" Message="Message" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Text" Alternative="Alternative" OnConfirm="OnConfirm">
+        <Details>
+            @if (_openings > 0 && Details is not null)
+            {
+                <div @key="_openings">@Details</div>
+            }
+        </Details>
+    </ConfirmDialog>
 </DialogPlace>
 
 @code {
+    /// <summary>How often the dialog was opened; its details are drawn anew each time.</summary>
+    private int _openings;
+
     /// <summary>The words on the button and on the confirming button in its dialog.</summary>
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;

@@ -8916,9 +8916,6 @@
   <data name="RuleActionAssignTo" xml:space="preserve">
     <value>Assign the task to {0}</value>
   </data>
-  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
-    <value>Assign the task to a person or team that was removed</value>
-  </data>
   <data name="RuleActionComment" xml:space="preserve">
     <value>Add a comment</value>
   </data>
@@ -9416,6 +9413,102 @@
   </data>
   <data name="RulePrivateChoice" xml:space="preserve">
     <value>Something private</value>
+  </data>
+  <data name="RuleFaultRemoved" xml:space="preserve">
+    <value>{0} (removed)</value>
+  </data>
+  <data name="RuleFaultDeactivated" xml:space="preserve">
+    <value>{0} (deactivated)</value>
+  </data>
+  <data name="RuleFaultLeftTeam" xml:space="preserve">
+    <value>{0} (left the team)</value>
+  </data>
+  <data name="RuleNeedsFixing" xml:space="preserve">
+    <value>Needs fixing</value>
+  </data>
+  <data name="RuleNeedsFixingStopped" xml:space="preserve">
+    <value>Needs fixing: stopped</value>
+  </data>
+  <data name="RuleFixingStopped" xml:space="preserve">
+    <value>Needs fixing: this rule has stopped</value>
+  </data>
+  <data name="RuleFixingSkips" xml:space="preserve">
+    <value>Needs fixing: this rule skips an action</value>
+  </data>
+  <data name="RuleFixingStoppedHint" xml:space="preserve">
+    <value>It stays switched on. It runs again once you choose something else and save, or once what is missing comes back.</value>
+  </data>
+  <data name="RuleFixingSkipsHint" xml:space="preserve">
+    <value>The rest of the rule goes on. The action is done again once you choose something else and save, or once what is missing comes back.</value>
+  </data>
+  <data name="RuleMissingSection" xml:space="preserve">
+    <value>The section {0}</value>
+  </data>
+  <data name="RuleMissingPerson" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleMissingTeam" xml:space="preserve">
+    <value>The team {0}</value>
+  </data>
+  <data name="RuleMissingField" xml:space="preserve">
+    <value>The field {0}</value>
+  </data>
+  <data name="RuleMissingOption" xml:space="preserve">
+    <value>The option {0}</value>
+  </data>
+  <data name="RuleMissingTag" xml:space="preserve">
+    <value>The tag {0}</value>
+  </data>
+  <data name="RuleMissingProject" xml:space="preserve">
+    <value>The project {0}</value>
+  </data>
+  <data name="RuleMissingTask" xml:space="preserve">
+    <value>The task {0}</value>
+  </data>
+  <data name="RuleUseTitle" xml:space="preserve">
+    <value>{0} is used by rules</value>
+  </data>
+  <data name="RuleUseIntro" xml:space="preserve">
+    <value>Once this is done, these rules need fixing:</value>
+  </data>
+  <data name="RuleUseChecking" xml:space="preserve">
+    <value>Checking which rules use this…</value>
+  </data>
+  <data name="RuleUseStops" xml:space="preserve">
+    <value>Stops until it is fixed</value>
+  </data>
+  <data name="RuleUseSkips" xml:space="preserve">
+    <value>Goes on and skips an action</value>
+  </data>
+  <data name="RuleUseMoreOne" xml:space="preserve">
+    <value>And {0} more rule.</value>
+  </data>
+  <data name="RuleUseHiddenOne" xml:space="preserve">
+    <value>{0} rule in a project you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreTwo" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenTwo" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreFew" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenFew" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreMany" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenMany" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreOther" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenOther" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>something private</value>

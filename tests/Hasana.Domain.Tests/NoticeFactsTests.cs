@@ -94,6 +94,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.WizardRoundAsked, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.WizardRoundFinished, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.FormFullToday, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectForms },
+        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
     };
 
     [Theory]

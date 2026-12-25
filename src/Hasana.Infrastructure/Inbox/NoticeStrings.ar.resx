@@ -246,6 +246,12 @@
   <data name="FormFullToday" xml:space="preserve">
     <value>استقبل النموذج {7} آخر طلب يقبله من الخارج اليوم</value>
   </data>
+  <data name="RuleSkipsAction" xml:space="preserve">
+    <value>تحتاج القاعدة {8} في {7} إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="RuleStopped" xml:space="preserve">
+    <value>تحتاج القاعدة {8} في {7} إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
+  </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
   </data>

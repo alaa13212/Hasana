@@ -4,7 +4,6 @@ using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
@@ -34,25 +33,25 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     public RuleTriggerChoice TriggerChoice { get; private set; }
 
-    /// <summary>The id of the section a move must reach; null for any, and once that section was removed.</summary>
+    /// <summary>The id of the section a move must reach; null for any.</summary>
     public long? TriggerSectionId { get; private set; }
 
     /// <summary>The status that starts the Rule; null for any.</summary>
     public WorkStatus? TriggerStatus { get; private set; }
 
-    /// <summary>The id of the person a task must be assigned to; null for any, and once that person was removed.</summary>
+    /// <summary>The id of the person a task must be assigned to; null for any.</summary>
     public long? TriggerPersonId { get; private set; }
 
-    /// <summary>The id of the team a task must be assigned to or land in the Intake of; null for any, and once that team was removed.</summary>
+    /// <summary>The id of the team a task must be assigned to or land in the Intake of; null for any.</summary>
     public long? TriggerTeamId { get; private set; }
 
-    /// <summary>The id of the Custom field that must change; null for none, and once that field was removed.</summary>
+    /// <summary>The id of the Custom field that must change; null for none.</summary>
     public long? TriggerFieldId { get; private set; }
 
-    /// <summary>The id of the option the field must get; null for any, and once that option was removed.</summary>
+    /// <summary>The id of the option the field must get; null for any.</summary>
     public long? TriggerOptionId { get; private set; }
 
-    /// <summary>The id of the Tag a task must get or lose; null for any, and once that Tag was removed.</summary>
+    /// <summary>The id of the Tag a task must get or lose; null for any.</summary>
     public long? TriggerTagId { get; private set; }
 
     /// <summary>The date that must change or that <see cref="TriggerDayOffset" /> is counted from; null for none.</summary>
@@ -84,24 +83,21 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>When the Rule was deleted, which leaves only its name for the histories of what it changed; null while it stands.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
 
+    /// <summary>What was missing when the Rule was last looked over, which the leads and Dispatchers of its team were told of.</summary>
+    public RuleHealth Health { get; private set; }
+
     public Project Project { get; set; } = null!;
 
     public Person SavedBy { get; set; } = null!;
 
-    public Section? TriggerSection { get; set; }
-
-    public Person? TriggerPerson { get; set; }
-
-    public Team? TriggerTeam { get; set; }
-
-    public CustomField? TriggerField { get; set; }
-
-    public CustomFieldOption? TriggerOption { get; set; }
-
-    public Tag? TriggerTag { get; set; }
-
     /// <summary>What the Rule does, by <see cref="RuleEffectBase.Position" />.</summary>
     public List<RuleAction> Actions { get; set; } = new();
+
+    /// <summary>The team each person is assigned in that an action assigns a task to.</summary>
+    public List<RuleSeat> Seats { get; set; } = new();
+
+    /// <summary>Whether the Rule, read with its project, is switched on in a project that is not completed.</summary>
+    public bool IsRunning => IsOn && Project.CompletedAt is null;
 
     /// <summary>What starts the Rule.</summary>
     public RuleTrigger Trigger => new(TriggerKind, TriggerChoice, TriggerSectionId, TriggerStatus)
@@ -151,13 +147,22 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     public void SwitchOff() => IsOn = false;
 
+    /// <summary>Keeps that the Rule was found as <paramref name="health" /> says; true when that is worse than it was.</summary>
+    public bool Find(RuleHealth health)
+    {
+        bool isWorse = health > Health;
+        Health = health;
+        return isWorse;
+    }
+
     /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off and with no place among its project's Rules yet.</summary>
     public Rule Copy(string name, DateTimeOffset at)
     {
-        Rule copy = new() { ProjectId = ProjectId, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules };
+        Rule copy = new() { ProjectId = ProjectId, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules, Health = Health };
         copy.StartOn(Trigger, at);
         copy.RunOnSubtasks(CanRunOnSubtasks, at);
         copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
+        copy.Seats = Seats.Select(seat => new RuleSeat { PersonId = seat.PersonId, TeamId = seat.TeamId }).ToList();
         PositionedList.Number(copy.Actions);
         return copy;
     }
@@ -169,5 +174,6 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         IsOn = false;
         ConditionsText = null;
         Actions.Clear();
+        Seats.Clear();
     }
 }

@@ -3,7 +3,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names is null once that was removed.</summary>
+/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names may have been removed since.</summary>
 /// <param name="SectionId">The id of the section a move must reach.</param>
 /// <param name="Status">The status the task must get.</param>
 public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoice Choice, long? SectionId, WorkStatus? Status)

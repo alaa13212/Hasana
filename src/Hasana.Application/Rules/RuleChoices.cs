@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -27,6 +28,16 @@ public sealed record RuleChoices(
 
     /// <summary>The start of each comment the Rules add.</summary>
     public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];
+
+    /// <summary>What the Rule they are read for names and cannot use; empty for no one Rule.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<RuleFault> Faults { get; init; } = [];
+
+    /// <summary>These, read for <paramref name="rule" />.</summary>
+    public RuleChoices For(RuleView rule) => this with { Faults = rule.Faults };
+
+    /// <summary>The fault the Rule has with the <paramref name="thing" /> with <paramref name="id" />; null for none.</summary>
+    public RuleFault? FaultWith(RuleThing thing, long? id) => Faults.FirstOrDefault(fault => fault.Part.Thing == thing && fault.Part.Id == id);
 
     /// <summary>These with everything <paramref name="other" /> names but its sections and assignees.</summary>
     public RuleChoices With(RuleChoices other) => this with

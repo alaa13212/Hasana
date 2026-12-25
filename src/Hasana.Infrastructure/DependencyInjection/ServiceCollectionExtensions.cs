@@ -147,7 +147,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
-                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider)));
+                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider), RuleCheckingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -178,7 +178,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleTaskMaker, RuleTaskMaker>();
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
+        services.AddScoped<IRuleFaults, RuleFaults>();
+        services.AddScoped<IRuleUsers, RuleUsers>();
+        services.AddScoped<IRuleChecks, RuleChecks>();
+        services.AddScoped<IRuleUseService, RuleUseService>();
         services.AddJob<RunRules, RunRulesHandler>();
+        services.AddJob<CheckRules, CheckRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
         services.AddScoped<IBrandLogoContentService, OrganisationBrandingService>();

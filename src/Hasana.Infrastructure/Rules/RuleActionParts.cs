@@ -88,10 +88,33 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             return [];
 
         long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        var seats = await db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null && (personIds == null || personIds.Contains(seat.PersonId)))
-            .InPlacingOrder(owningTeamId).Select(seat => new { seat.PersonId, seat.TeamId, seat.Team.Name, seat.Team.IsLeadOnly }).ToListAsync(cancellationToken);
-        return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Name, seat.TeamId == owningTeamId && !seat.IsLeadOnly)).ToList();
+        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds == null || personIds.Contains(seat.PersonId)).Include(seat => seat.Team).AsNoTracking().ToListAsync(cancellationToken);
+        return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }
+
+    public async Task SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken)
+    {
+        long[] assignedIds = AssignedIn(rule.Actions.Select(action => action.Effect));
+        rule.Seats.RemoveAll(seat => !assignedIds.Contains(seat.PersonId));
+        long[] anewIds = AssignedIn(changed).Union(assignedIds.Except(rule.Seats.Select(seat => seat.PersonId))).ToArray();
+        if (anewIds.Length == 0)
+            return;
+
+        long owningTeamId = await db.Projects.Where(project => project.Id == rule.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => anewIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
+        foreach (long personId in anewIds)
+        {
+            RuleSeat? kept = rule.Seats.Find(seat => seat.PersonId == personId);
+            if (kept is null)
+                rule.Seats.Add(kept = new RuleSeat { PersonId = personId });
+
+            kept.TeamId = seats.Find(seat => seat.PersonId == personId)?.TeamId;
+        }
+    }
+
+    /// <summary>The ids of the people <paramref name="effects" /> assign tasks to, each once.</summary>
+    private static long[] AssignedIn(IEnumerable<RuleEffect> effects) =>
+        effects.SelectMany(effect => TasksIn(effect).Select(task => task.PersonId).Prepend(effect.PersonId)).OfType<long>().Distinct().ToArray();
 
     private static long[] PeopleIn(IEnumerable<RuleEffect> effects) =>
         effects.SelectMany(effect => (effect.People?.Ids ?? []).Append(effect.PersonId ?? 0).Concat(TasksIn(effect).Select(task => task.PersonId ?? 0))).Where(id => id != 0).Distinct().ToArray();
@@ -108,6 +131,10 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     private static string[] CommentsIn(IEnumerable<RuleEffect> effects) => effects.Select(effect => effect.Comment).OfType<string>().Distinct().ToArray();
 
     private static IReadOnlyList<RuleNewTask> TasksIn(RuleEffect effect) => effect.NewTasks?.Tasks ?? [];
+
+    /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
+    private IQueryable<TeamMembership> SeatsFor(long owningTeamId) =>
+        db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null).InPlacingOrder(owningTeamId);
 
     /// <summary>The <paramref name="projects" /> by name, each with its sections in their order.</summary>
     private async Task<IReadOnlyList<RuleProject>> WithSectionsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)

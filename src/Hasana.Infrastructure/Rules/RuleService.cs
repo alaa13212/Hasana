@@ -35,6 +35,7 @@ internal sealed class RuleService(
     IStaleConditions stale,
     IRuleRunReader runs,
     IRuleActionParts parts,
+    IRuleFaults faults,
     ISearchNamer namer,
     ICurrentSession session,
     TimeProvider clock) : IRuleService
@@ -68,7 +69,6 @@ internal sealed class RuleService(
         Rule? saved = null;
         await ChangeRulesAsync(form.ProjectId, async rules =>
         {
-            await RequireSectionsAsync(form, cancellationToken);
             await conditions.FollowAsync(form.Conditions, form.ProjectId, cancellationToken);
             RuleTrigger trigger = form.Trigger.ToTrigger()!.Value;
             if (form.RuleId is { } ruleId)
@@ -85,11 +85,15 @@ internal sealed class RuleService(
                 if (trigger != saved.Trigger)
                     await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
 
-                await parts.RequireKnownAsync(form.ProjectId, effects.Except(view.Actions).ToList(), cancellationToken);
+                List<RuleEffect> changed = effects.Except(view.Actions).ToList();
+                await RequireSectionsAsync(form.ProjectId, changed, cancellationToken);
+                await parts.RequireKnownAsync(form.ProjectId, changed, cancellationToken);
                 if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
                     await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
 
                 Write(form, saved);
+                await parts.SeatAsync(saved, changed, cancellationToken);
+                await RecoverAsync(saved, cancellationToken);
                 Record(saved, ProjectActivityKind.RuleChanged);
                 return;
             }
@@ -98,11 +102,13 @@ internal sealed class RuleService(
                 throw new RefusedException(Refusal.TooManyRules);
 
             await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
+            await RequireSectionsAsync(form.ProjectId, effects, cancellationToken);
             await parts.RequireKnownAsync(form.ProjectId, effects, cancellationToken);
             await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
             saved = new Rule { ProjectId = form.ProjectId, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
+            await parts.SeatAsync(saved, effects, cancellationToken);
             db.Rules.Add(saved);
             Record(saved, ProjectActivityKind.RuleMade);
         }, cancellationToken);
@@ -199,19 +205,28 @@ internal sealed class RuleService(
         PositionedList.Number(rule.Actions);
     }
 
-    /// <summary>The views of <paramref name="rules" /> of the project with <paramref name="projectId" />, with their latest runs, the conditions that name something gone marked and what their comments mention named.</summary>
+    /// <summary>Keeps that <paramref name="rule" />, saved by the caller now, works better than it did, if it does.</summary>
+    private async Task RecoverAsync(Rule rule, CancellationToken cancellationToken)
+    {
+        RuleHealth found = RuleFault.HealthOf((await faults.ReadAsync([rule], reader: null, cancellationToken))[rule]);
+        if (found < rule.Health)
+            rule.Find(found);
+    }
+
+    /// <summary>The views of <paramref name="rules" /> of the project with <paramref name="projectId" />, with their latest runs, what they name and cannot use, the conditions that name something gone marked and what their comments mention named.</summary>
     private async Task<IReadOnlyList<RuleView>> ViewsOfAsync(long projectId, List<Rule> rules, CancellationToken cancellationToken)
     {
         Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => RuleFilter.Read(rule.ConditionsText));
         await stale.MarkAsync(new FilterGroup { Groups = filters.Values.OfType<FilterGroup>().ToList() }, new ThingBounds(null, projectId), cancellationToken);
         IReadOnlyDictionary<long, RecentRuns> recent = await runs.ReadRecentAsync(projectId, cancellationToken);
         IReadOnlyDictionary<string, string> comments = await parts.NameCommentsAsync(EffectsOf(rules), cancellationToken);
-        return rules.Select(rule => RuleView.From(rule, new RuleReadout(filters[rule.Id], recent.GetValueOrDefault(rule.Id)) { NamedComments = comments })).ToList();
+        IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>> found = await faults.ReadAsync(rules, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+        return rules.Select(rule => RuleView.From(rule, new RuleReadout(filters[rule.Id], recent.GetValueOrDefault(rule.Id)) { NamedComments = comments, Faults = found[rule] })).ToList();
     }
 
     /// <summary>The standing Rules of the project with <paramref name="projectId" /> and their actions, in the order they run.</summary>
     private IQueryable<Rule> InOrder(long projectId) =>
-        db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Include(rule => rule.Actions.OrderBy(action => action.Position)).OrderBy(rule => rule.Position).ThenBy(rule => rule.Id);
+        db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Include(rule => rule.Actions.OrderBy(action => action.Position)).Include(rule => rule.Seats).OrderBy(rule => rule.Position).ThenBy(rule => rule.Id);
 
     /// <summary>Changes the Rules of a project whose Rules the caller may change, holding the project.</summary>
     private Task ChangeRulesAsync(long projectId, Func<List<Rule>, Task> change, CancellationToken cancellationToken) =>
@@ -253,7 +268,7 @@ internal sealed class RuleService(
             .Where(field => field.ProjectId == projectId && ((fieldIds.Contains(field.Id) || shouldOffer) && !field.IsOffList || fieldIds.Contains(field.Id) && !isNew))
             .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
         List<TagSummary> tags = await db.Tags
-            .Where(tag => tag.Listings.Any(listing => shouldOffer && listing.ProjectId == projectId || tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
+            .Where(tag => tag.Listings.Any(listing => (shouldOffer || isNew && tagIds.Contains(tag.Id)) && listing.ProjectId == projectId || !isNew && tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
         if (shouldOffer)
@@ -270,11 +285,11 @@ internal sealed class RuleService(
             throw new RefusedException(fault);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section the actions of <paramref name="form" /> move to is one of its project.</summary>
-    private async Task RequireSectionsAsync(RuleForm form, CancellationToken cancellationToken)
+    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="effects" /> move to is one of the project with <paramref name="projectId" />.</summary>
+    private async Task RequireSectionsAsync(long projectId, IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
     {
-        long[] named = form.Actions.Where(action => action.Kind == RuleActionKind.MoveToSection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
-        if (await db.Sections.CountAsync(section => section.ProjectId == form.ProjectId && named.Contains(section.Id), cancellationToken) != named.Length)
+        long[] named = effects.Where(action => action.Kind == RuleActionKind.MoveToSection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
+        if (await db.Sections.CountAsync(section => section.ProjectId == projectId && named.Contains(section.Id), cancellationToken) != named.Length)
             throw new RefusedException(Refusal.UnknownSection);
     }
 

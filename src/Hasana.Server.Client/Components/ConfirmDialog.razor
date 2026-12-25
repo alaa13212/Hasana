@@ -3,6 +3,7 @@
 
 <Modal Id="@Id" Title="@Title">
     <p>@Message</p>
+    @Details
     <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@Localizer["Cancel"]</button>
         @Alternative?.Invoke(Id)

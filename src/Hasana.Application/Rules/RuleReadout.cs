@@ -9,4 +9,7 @@ public readonly record struct RuleReadout(FilterGroup? Conditions, RecentRuns? R
 {
     /// <summary>What to show for each stored comment of the Rule's actions, with what it mentions named; null to show them as stored.</summary>
     public IReadOnlyDictionary<string, string>? NamedComments { get; init; }
+
+    /// <summary>What the Rule names and cannot use; null where that is not asked for.</summary>
+    public IReadOnlyList<RuleFault>? Faults { get; init; }
 }
