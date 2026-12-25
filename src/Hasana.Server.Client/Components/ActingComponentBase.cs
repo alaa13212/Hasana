@@ -135,7 +135,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
     {
-        _late?.Forget();
+        _reading?.Forget();
         Refusal = null;
         _isLoadRefusal = false;
         TaskCompletionSource acting = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -153,6 +153,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
                 Refusal = refused.Reason;
             }
 
+            _reading?.Forget();
             changedVersion = _loadVersion;
             if (shouldReload && !isReadByParent)
                 await RunReloadAsync();
@@ -404,7 +405,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         await ReloadOnReturnAsync();
     }
 
-    /// <summary>Reads again as soon as one of the late answers of <paramref name="reading" /> comes, unless something else read again before.</summary>
+    /// <summary>
+    ///     Reads again as soon as one of the late answers of <paramref name="reading" /> comes, unless something else read
+    ///     again before. An answer that failed is asked for anew.
+    /// </summary>
     private async Task TakeLateAsync(CopyReading reading)
     {
         await reading.WhenAnsweredAsync();
@@ -413,6 +417,12 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         StopAwaitingConnection();
         _late = null;
+        if (reading.HasLateFailure)
+        {
+            AwaitConnection();
+            return;
+        }
+
         _answered = reading;
         await ReloadOnReturnAsync();
     }

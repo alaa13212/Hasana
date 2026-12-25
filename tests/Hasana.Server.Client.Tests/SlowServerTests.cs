@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Bunit;
 using Hasana.Application.Refusals;
@@ -89,6 +90,61 @@ public sealed class SlowServerTests : BunitContext
     }
 
     [Fact]
+    public async Task An_answer_from_before_a_change_does_not_show_after_it()
+    {
+        IRenderedComponent<Page> page = await OpenAsync(STORED);
+        await PassAsync(page, TimeSpan.FromSeconds(5));
+        TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task change = page.InvokeAsync(() => page.Instance.ChangeAndReadAsync(changed.Task));
+        await PassAsync(page, TimeSpan.FromSeconds(10));
+        Assert.Single(_server.Calls);
+
+        changed.SetResult();
+        await PassAsync(page, TimeSpan.FromMinutes(1));
+
+        page.WaitForAssertion(() => Assert.Equal(("answer 2", null), (page.Instance.Shown, page.Instance.CopiedNow)));
+        await change;
+    }
+
+    [Fact]
+    public async Task A_late_answer_that_fails_is_asked_for_anew()
+    {
+        _server.FailureCount = 1;
+        IRenderedComponent<Page> page = await OpenAsync(STORED);
+
+        await PassAsync(page, TimeSpan.FromMinutes(1));
+
+        page.WaitForAssertion(() => Assert.Equal(("answer 2", null), (page.Instance.Shown, page.Instance.CopiedNow)));
+    }
+
+    [Fact]
+    public async Task A_server_that_always_fails_late_is_asked_only_once_more()
+    {
+        _server.FailureCount = int.MaxValue;
+        IRenderedComponent<Page> page = await OpenAsync(STORED);
+
+        await PassAsync(page, TimeSpan.FromMinutes(2));
+
+        Assert.Equal(("copy", DefaultServerAnswers.POSTED), (page.Instance.Shown, page.Instance.CopiedNow));
+        Assert.Equal(2, _server.Calls.Count);
+    }
+
+    [Fact]
+    public async Task A_page_without_a_copy_waits_for_the_connection_once_nothing_was_answered_for_long()
+    {
+        _server.Delay = Timeout.InfiniteTimeSpan;
+        await _copies.BelongToAsync(1);
+        IRenderedComponent<Page> page = Render<Page>(parameters => parameters.Add(opened => opened.Routes, [STORED]));
+
+        await PassAsync(page, CopiedReads.LOST_AFTER);
+
+        page.WaitForAssertion(() => Assert.True(_connection.IsOffline));
+        _server.Delay = TimeSpan.Zero;
+        await page.InvokeAsync(_connection.Answer);
+        page.WaitForAssertion(() => Assert.Equal(("answer 2", null), (page.Instance.Shown, page.Instance.CopiedNow)));
+    }
+
+    [Fact]
     public async Task A_server_that_never_answers_counts_as_no_connection_and_what_it_says_once_back_replaces_the_copy()
     {
         _server.Delay = Timeout.InfiniteTimeSpan;
@@ -165,6 +221,9 @@ public sealed class SlowServerTests : BunitContext
         /// <summary>Makes a change that the page does not read again for.</summary>
         public Task ChangeAsync() => ActAsync(() => Task.CompletedTask, false);
 
+        /// <summary>Makes <paramref name="change" /> and reads again after it.</summary>
+        public Task ChangeAndReadAsync(Task change) => ActAsync(() => change);
+
         protected override Task OnInitializedAsync() => LoadAsync();
 
         protected override async Task ReadAsync(CancellationToken cancellationToken)
@@ -188,6 +247,9 @@ public sealed class SlowServerTests : BunitContext
 
         public Refusal? Refusal { get; set; }
 
+        /// <summary>How many calls fail from now on.</summary>
+        public int FailureCount { get; set; }
+
         public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) => InvokeAsync<string>(route, arguments, cancellationToken);
 
         public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
@@ -195,6 +257,9 @@ public sealed class SlowServerTests : BunitContext
             Calls.Add(route);
             string answer = $"answer {Calls.Count}";
             await Task.Delay(Delay, clock, cancellationToken);
+            if (FailureCount-- > 0)
+                throw new RemoteServiceException("failed", (int)HttpStatusCode.InternalServerError);
+
             return Refusal is { } reason ? throw new RefusedException(reason) : (TResult)(object)answer;
         }
     }

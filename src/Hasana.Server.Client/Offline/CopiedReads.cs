@@ -12,7 +12,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     /// <summary>How long Hasana has to answer before a stored copy is shown instead.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long Hasana has to answer anything before the connection counts as lost, once a stored copy is shown instead.</summary>
+    /// <summary>How long Hasana has to answer anything before the connection counts as lost, for a read that this device may store.</summary>
     public static readonly TimeSpan LOST_AFTER = TimeSpan.FromSeconds(30);
 
     public async Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
@@ -45,19 +45,27 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
         catch (TimeoutException)
         {
+            Task watching = asked is null ? WatchAsync(answer, askedAt) : answer;
             if (await FindAsync<TResult>(read) is not { } copied || answer.IsCompleted)
-                return await answer;
+                return await AnswerUnlessLostAsync(answer, watching);
 
             reading?.NoteLate(answer);
-            if (asked is null)
-                _ = WatchAsync(answer, askedAt);
-
             return copied.Take();
         }
     }
 
     /// <summary>Lets <paramref name="answer" />, which nobody waits for any more, fail unnoticed.</summary>
     private static void Ignore(Task answer) => answer.ContinueWith(late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+
+    /// <summary><paramref name="answer" />, refused for want of a connection when <paramref name="watching" /> for it ends with the connection lost.</summary>
+    private async Task<TResult> AnswerUnlessLostAsync<TResult>(Task<TResult> answer, Task watching)
+    {
+        await Task.WhenAny(answer, watching);
+        if (!answer.IsCompleted && connection.IsOffline)
+            throw new RefusedException(Refusal.NoConnection);
+
+        return await answer;
+    }
 
     /// <summary>Counts the connection as lost when <paramref name="answer" /> does not come for <see cref="LOST_AFTER" /> and Hasana answered nothing else since <paramref name="askedAt" />.</summary>
     private async Task WatchAsync(Task answer, DateTimeOffset askedAt)

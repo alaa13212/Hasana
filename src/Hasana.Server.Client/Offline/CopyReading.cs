@@ -20,6 +20,9 @@ public sealed class CopyReading
     /// <summary>Whether a copy stood in for an answer that may still come.</summary>
     public bool IsAnswerLate => _late.Count > 0;
 
+    /// <summary>Whether a late answer came as a failure, which says nothing about what was read.</summary>
+    public bool HasLateFailure => _late.Exists(answer => answer.Exception is { InnerException: not RefusedException });
+
     private CopyReading(IEnumerable<KeyValuePair<string, Task>> answers) => _answers = new Dictionary<string, Task>(answers);
 
     /// <summary>Collects for the reads that the calling method makes from here on, which take what <paramref name="earlier" /> asked for instead of asking again.</summary>
