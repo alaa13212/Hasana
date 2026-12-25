@@ -62,7 +62,7 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
         long goal = await MakeGoalAsync("Orion");
         IDeletionService deletion = Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser);
 
-        await deletion.DeleteGoalAsync(goal, Ct);
+        await Goals(Cast.Workspace.Admin).DeleteAsync(goal, Ct);
         Assert.Equal(0, (await SearchAsync(Cast.Omar, "orion")).Goals.Total);
         Assert.Empty(await PaletteAsync(Cast.Omar, "orion"));
 
