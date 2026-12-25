@@ -1549,4 +1549,49 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>There is no such Notice channel to choose for.</summary>
+    UnknownNoticeChannel,
+
+    /// <summary>No bot token was given for Slack.</summary>
+    MissingSlackToken,
+
+    /// <summary>No client ID was given for Slack.</summary>
+    MissingSlackClientId,
+
+    /// <summary>No client secret was given for Slack.</summary>
+    MissingSlackClientSecret,
+
+    /// <summary>Slack does not accept the bot token given.</summary>
+    SlackTokenRefused,
+
+    /// <summary>The token given for Slack is a person's, not a bot's.</summary>
+    NotSlackBotToken,
+
+    /// <summary>Slack does not accept the client ID and secret given.</summary>
+    SlackClientRefused,
+
+    /// <summary>Slack could not be reached, or gave no clear answer.</summary>
+    SlackUnreachable,
+
+    /// <summary>The install has no https address, which Slack needs.</summary>
+    SlackNeedsHttps,
+
+    /// <summary>The organisation has no connection to Slack.</summary>
+    SlackNotConnected,
+
+    /// <summary>Slack refuses the organisation's connection.</summary>
+    SlackNotWorking,
+
+    /// <summary>A workspace admin turned Slack messages off for everyone.</summary>
+    SlackTurnedOff,
+
+    /// <summary>A sign-in with Slack is not the caller's, too old, or not confirmed by Slack.</summary>
+    SlackSignInFailed,
+
+    /// <summary>The caller signed in to another Slack workspace than the connected one.</summary>
+    OtherSlackWorkspace,
+
+    /// <summary>Another person is linked to the Slack account.</summary>
+    SlackAccountTaken,
 }

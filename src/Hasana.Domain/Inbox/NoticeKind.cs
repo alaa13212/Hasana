@@ -284,4 +284,10 @@ public enum NoticeKind
 
     /// <summary>As <see cref="RuleSkipsAction" />, for a Rule that does not run any more.</summary>
     RuleStopped,
+
+    /// <summary>Slack came to refuse the organisation's connection, which the recipient, a workspace admin, can repair.</summary>
+    SlackRefused,
+
+    /// <summary>Slack came to refuse messages to the recipient's Slack account, which they can link again.</summary>
+    SlackLinkRefused,
 }

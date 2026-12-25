@@ -9328,10 +9328,7 @@
     <value>الإشعارات الفورية</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>يمكن أن يرسل Hasana ما يصل إلى الوارد إشعارًا إلى هاتفك أو حاسوبك. شغّله على كل جهاز، واختر ما يُرسَل.</value>
-  </data>
-  <data name="PushOnThisDevice" xml:space="preserve">
-    <value>هذا الجهاز</value>
+    <value>استقبل الإشعارات على هاتفك أو حاسوبك. شغّلها على كل جهاز.</value>
   </data>
   <data name="PushTurnOn" xml:space="preserve">
     <value>تشغيل</value>
@@ -9873,10 +9870,10 @@
   <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
     <value>بدون تاريخ استحقاق</value>
   </data>
-  <data name="PushChoices" xml:space="preserve">
+  <data name="NoticeChoices" xml:space="preserve">
     <value>ما يُرسَل</value>
   </data>
-  <data name="PushChoicesHint" xml:space="preserve">
+  <data name="NoticeChoicesHint" xml:space="preserve">
     <value>تسري اختياراتك على كل أجهزتك، ولا يراها سواك. ويصل كل شيء إلى الوارد في كل الأحوال.</value>
   </data>
   <data name="PushOffForEveryone" xml:space="preserve">
@@ -9910,7 +9907,7 @@
     <value>ساعة التذكير</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل إشعارات فورية ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
+    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل عبر قنوات الإشعارات ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع.</value>
@@ -11927,5 +11924,194 @@
   </data>
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>سيرسل من ليس لديهم حساب النماذج دون تحقق Cloudflare. وتبقى فحوص Hasana نفسها.</value>
+  </data>
+  <data name="NoticeChannels" xml:space="preserve">
+    <value>قنوات الإشعارات</value>
+  </data>
+  <data name="NoticeChannelsIntro" xml:space="preserve">
+    <value>يمكن أن يصلك ما يأتي إلى الوارد خارج Hasana أيضًا. اختر أين يصلك وماذا يُرسَل.</value>
+  </data>
+  <data name="NoticeChannelPush" xml:space="preserve">
+    <value>الفورية</value>
+  </data>
+  <data name="NoticeChannelSlack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="NoticeChoiceIn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Slack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="SlackIntro" xml:space="preserve">
+    <value>من يربط حسابه في Slack يصله ما يأتي إلى الوارد رسائلَ من Hasana، إليه وحده وليس في أي قناة.</value>
+  </data>
+  <data name="SlackConnectedTo" xml:space="preserve">
+    <value>متصل بمساحة عمل {0} في Slack.</value>
+  </data>
+  <data name="SlackNotConnectedYet" xml:space="preserve">
+    <value>Slack غير متصل.</value>
+  </data>
+  <data name="SlackStopped" xml:space="preserve">
+    <value>ولا يُرسَل شيء حتى تلصق مفاتيح تعمل.</value>
+  </data>
+  <data name="SlackDisconnect" xml:space="preserve">
+    <value>قطع الاتصال مع Slack</value>
+  </data>
+  <data name="SlackDisconnectTitle" xml:space="preserve">
+    <value>قطع الاتصال مع Slack؟</value>
+  </data>
+  <data name="SlackDisconnectMessage" xml:space="preserve">
+    <value>يحذف ذلك المفاتيح وربط الجميع بحساباتهم في Slack. وإن أعدت الاتصال فعلى كل شخص أن يربط حسابه من جديد. وتبقى اختياراتهم محفوظة.</value>
+  </data>
+  <data name="SlackCreateApp" xml:space="preserve">
+    <value>إنشاء التطبيق</value>
+  </data>
+  <data name="SlackCreateAppHint" xml:space="preserve">
+    <value>ينشئ Slack التطبيق من ملف وصف فيه عنوان نسختك من Hasana. ثم ثبّت التطبيق في مساحة عملك من صفحته، بحساب مسؤول دائم: فقد يتوقف التطبيق إذا غادر من ثبّته.</value>
+  </data>
+  <data name="SlackCreateLink" xml:space="preserve">
+    <value>إنشاء التطبيق في Slack</value>
+  </data>
+  <data name="SlackManifest" xml:space="preserve">
+    <value>عرض ملف الوصف</value>
+  </data>
+  <data name="SlackManifestHint" xml:space="preserve">
+    <value>لتلصقه بنفسك، اختر «From a manifest» عندما يسألك Slack عن طريقة إنشاء التطبيق.</value>
+  </data>
+  <data name="SlackManifestCopy" xml:space="preserve">
+    <value>نسخ ملف الوصف</value>
+  </data>
+  <data name="SlackPasteKeys" xml:space="preserve">
+    <value>لصق مفاتيحه</value>
+  </data>
+  <data name="SlackReplaceKeys" xml:space="preserve">
+    <value>استبدال المفاتيح</value>
+  </data>
+  <data name="SlackPasteKeysHint" xml:space="preserve">
+    <value>تُبقي مفاتيح مساحة العمل نفسها في Slack ربط الجميع، وتحذفه مفاتيح مساحة أخرى.</value>
+  </data>
+  <data name="SlackConnectWorkspace" xml:space="preserve">
+    <value>ربط Slack</value>
+  </data>
+  <data name="SlackBotToken" xml:space="preserve">
+    <value>رمز Bot User OAuth Token</value>
+  </data>
+  <data name="SlackBotTokenHint" xml:space="preserve">
+    <value>تجده في Slack ضمن OAuth &amp; Permissions، ويبدأ بـ xoxb-. يخزّنه Hasana مشفّرًا ولا يعرضه مرة أخرى.</value>
+  </data>
+  <data name="SlackClientId" xml:space="preserve">
+    <value>معرّف العميل (Client ID)</value>
+  </data>
+  <data name="SlackClientHint" xml:space="preserve">
+    <value>تجده في Slack ضمن Basic Information مع سر العميل، الذي يخزّنه Hasana مشفّرًا أيضًا.</value>
+  </data>
+  <data name="SlackClientSecret" xml:space="preserve">
+    <value>سر العميل (Client Secret)</value>
+  </data>
+  <data name="SlackConnect" xml:space="preserve">
+    <value>ربط Slack</value>
+  </data>
+  <data name="SlackConnectAgain" xml:space="preserve">
+    <value>الربط من جديد</value>
+  </data>
+  <data name="SlackUnlink" xml:space="preserve">
+    <value>إيقاف استخدام Slack</value>
+  </data>
+  <data name="SlackLinkStateNone" xml:space="preserve">
+    <value>سجّل الدخول مرة واحدة إلى {0} في Slack لتصلك رسائل Hasana هناك. ولا تصل إلى سواك.</value>
+  </data>
+  <data name="SlackLinkStateLinked" xml:space="preserve">
+    <value>تصلك رسائلك في {0} في Slack.</value>
+  </data>
+  <data name="SlackLinkStateRefused" xml:space="preserve">
+    <value>يرفض Slack إرسال الرسائل إلى حسابك في {0}. اربطه من جديد لتصلك.</value>
+  </data>
+  <data name="SlackObstacleTurnedOff" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل رسائل Slack للجميع. ويبقى ربط حسابك واختياراتك محفوظة.</value>
+  </data>
+  <data name="SlackObstacleNotWorking" xml:space="preserve">
+    <value>لا يعمل Slack الآن، فلا تصل الرسائل فيه. وقد أُبلغ مسؤولو مساحة العمل.</value>
+  </data>
+  <data name="SlackObstacleNeedsHttps" xml:space="preserve">
+    <value>يحتاج ربط Slack إلى أن يكون لـ Hasana عنوان يبدأ بـ https. على من يشغّل Hasana أن يضبطه أولًا.</value>
+  </data>
+  <data name="SlackProblemTokenInvalid" xml:space="preserve">
+    <value>لم يعد Slack يقبل رمز الروبوت.</value>
+  </data>
+  <data name="SlackProblemTokenRevoked" xml:space="preserve">
+    <value>أُلغي رمز الروبوت أو انتهت صلاحيته، أو أُغلق الحساب الذي ثبّت التطبيق.</value>
+  </data>
+  <data name="SlackProblemScopeMissing" xml:space="preserve">
+    <value>لا يُسمح للتطبيق بكتابة الرسائل. ثبّته من جديد مع صلاحية chat:write.</value>
+  </data>
+  <data name="SlackProblemAppRestricted" xml:space="preserve">
+    <value>لا تسمح مساحة العمل في Slack بالتطبيق. على أحد مسؤوليها الموافقة عليه.</value>
+  </data>
+  <data name="SlackProblemMessagesTabOff" xml:space="preserve">
+    <value>تبويب Messages في التطبيق متوقف. شغّله في Slack ضمن App Home.</value>
+  </data>
+  <data name="SlackProblemTokenUnreadable" xml:space="preserve">
+    <value>لا يستطيع Hasana قراءة الرمز المخزَّن لأن مفتاحه السري تغيّر.</value>
+  </data>
+  <data name="OrganisationSettingSlackMessages" xml:space="preserve">
+    <value>رسائل Slack</value>
+  </data>
+  <data name="OrganisationSettingSlackPrivateNames" xml:space="preserve">
+    <value>أسماء الأعمال الخاصة في Slack</value>
+  </data>
+  <data name="OrganisationSettingSlackConnection" xml:space="preserve">
+    <value>مفاتيح Slack</value>
+  </data>
+  <data name="SlackMessagesHint" xml:space="preserve">
+    <value>بعد ربط Slack، إيقافها يوقف رسائله للجميع ويُسقط ما ينتظر الإرسال منها. ويبقى ربط الجميع واختياراتهم محفوظة.</value>
+  </data>
+  <data name="SlackPrivateNamesHint" xml:space="preserve">
+    <value>يحتفظ Slack بكل رسالة. وما دام هذا متوقفًا تظهر فيه الأعمال التي لا يحق للجميع قراءتها بلا اسمها ونصها، مثل «مهمة خاصة».</value>
+  </data>
+  <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
+    <value>لا توجد قناة إشعارات كهذه.</value>
+  </data>
+  <data name="RefusalMissingSlackToken" xml:space="preserve">
+    <value>الصق رمز الروبوت.</value>
+  </data>
+  <data name="RefusalMissingSlackClientId" xml:space="preserve">
+    <value>الصق معرّف العميل.</value>
+  </data>
+  <data name="RefusalMissingSlackClientSecret" xml:space="preserve">
+    <value>الصق سر العميل.</value>
+  </data>
+  <data name="RefusalSlackTokenRefused" xml:space="preserve">
+    <value>لا يقبل Slack رمز الروبوت هذا. انسخه من جديد من OAuth &amp; Permissions.</value>
+  </data>
+  <data name="RefusalNotSlackBotToken" xml:space="preserve">
+    <value>هذا الرمز يخص شخصًا. انسخ رمز Bot User OAuth Token الذي يبدأ بـ xoxb-.</value>
+  </data>
+  <data name="RefusalSlackClientRefused" xml:space="preserve">
+    <value>لا يقبل Slack معرّف العميل وسره هذين. انسخهما من جديد من Basic Information.</value>
+  </data>
+  <data name="RefusalSlackUnreachable" xml:space="preserve">
+    <value>لم يُجب Slack. حاول مرة أخرى بعد قليل.</value>
+  </data>
+  <data name="RefusalSlackNeedsHttps" xml:space="preserve">
+    <value>يحتاج Slack إلى أن يكون لـ Hasana عنوان يبدأ بـ https. على من يشغّل Hasana أن يضبطه أولًا.</value>
+  </data>
+  <data name="RefusalSlackNotConnected" xml:space="preserve">
+    <value>لم يعد Slack متصلًا.</value>
+  </data>
+  <data name="RefusalSlackNotWorking" xml:space="preserve">
+    <value>لا يعمل Slack الآن. على أحد مسؤولي مساحة العمل إصلاح الاتصال أولًا.</value>
+  </data>
+  <data name="RefusalSlackTurnedOff" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل رسائل Slack للجميع.</value>
+  </data>
+  <data name="RefusalSlackSignInFailed" xml:space="preserve">
+    <value>لم ينجح تسجيل الدخول عبر Slack. حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalOtherSlackWorkspace" xml:space="preserve">
+    <value>سجّلت الدخول إلى مساحة عمل أخرى في Slack. سجّل الدخول إلى المساحة التي ربطتها منظمتك.</value>
+  </data>
+  <data name="RefusalSlackAccountTaken" xml:space="preserve">
+    <value>يستخدم شخص آخر في Hasana حساب Slack هذا.</value>
   </data>
 </root>

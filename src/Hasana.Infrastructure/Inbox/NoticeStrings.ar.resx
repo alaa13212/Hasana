@@ -513,4 +513,268 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
   </data>
+  <data name="OpenInHasana" xml:space="preserve">
+    <value>الفتح في Hasana</value>
+  </data>
+  <data name="SlackRefused" xml:space="preserve">
+    <value>لم يعد اتصال Hasana مع Slack يعمل، فلا تصل الرسائل فيه إلى أحد</value>
+  </data>
+  <data name="SlackLinkRefused" xml:space="preserve">
+    <value>يرفض Slack إرسال الرسائل إلى حسابك. اربطه من جديد لتصلك</value>
+  </data>
+  <data name="AssignedHidden" xml:space="preserve">
+    <value>أُسندت إليك مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="MentionedYouHidden" xml:space="preserve">
+    <value>تمت الإشارة إليك في تعليق على مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamHidden" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {1} في تعليق على مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="MentionedYouInDescriptionHidden" xml:space="preserve">
+    <value>تمت الإشارة إليك في وصف مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInDescriptionHidden" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {1} في وصف مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="LandedInIntakeHidden" xml:space="preserve">
+    <value>وصلت مهمة خاصة إلى طلبات فريق {1} من {0}</value>
+  </data>
+  <data name="ReviewRequestedHidden" xml:space="preserve">
+    <value>طُلبت منك مراجعة مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="ReviewApprovedHidden" xml:space="preserve">
+    <value>تمت الموافقة على مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="ReviewChangesRequestedHidden" xml:space="preserve">
+    <value>طُلبت تعديلات على مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="ReviewRejectedHidden" xml:space="preserve">
+    <value>رُفضت مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="ReviewCommentedHidden" xml:space="preserve">
+    <value>أُضيف تعليق على مراجعة مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="QuestionAskedHidden" xml:space="preserve">
+    <value>لديك سؤال من {0} عن مهمة خاصة</value>
+  </data>
+  <data name="DeclinedHidden" xml:space="preserve">
+    <value>رُفضت مهمة خاصة بواسطة {0}</value>
+  </data>
+  <data name="MergedAsDuplicateHidden" xml:space="preserve">
+    <value>أُغلقت مهمة خاصة كمكررة بواسطة {0}</value>
+  </data>
+  <data name="DecisionRequestedHidden" xml:space="preserve">
+    <value>طلب منك {0} اتخاذ قرار بشأن مهمة خاصة</value>
+  </data>
+  <data name="DecisionMadeHidden" xml:space="preserve">
+    <value>اتخذ {0} قرارًا بشأن مهمة خاصة</value>
+  </data>
+  <data name="DecisionRevisionAskedHidden" xml:space="preserve">
+    <value>طلب {0} تعديل السؤال في مهمة خاصة</value>
+  </data>
+  <data name="ProposalDeclinedHidden" xml:space="preserve">
+    <value>رفض {0} المقترح في مهمة خاصة</value>
+  </data>
+  <data name="DueDateChangedHidden" xml:space="preserve">
+    <value>غيّر {0} تاريخ الاستحقاق في مهمة خاصة</value>
+  </data>
+  <data name="DueDateChangeUndoneHidden" xml:space="preserve">
+    <value>أعاد {0} تاريخ الاستحقاق في مهمة خاصة إلى ما كان عليه</value>
+  </data>
+  <data name="DueDatePassedRequestedHidden" xml:space="preserve">
+    <value>أخّر {0} تاريخ الاستحقاق في مهمة خاصة إلى ما بعد التاريخ المطلوب</value>
+  </data>
+  <data name="BlockingTaskAddedHidden" xml:space="preserve">
+    <value>جعل {0} مهمة خاصة تنتظر مهمة ما زالت مفتوحة</value>
+  </data>
+  <data name="BlockingTaskCompletedHidden" xml:space="preserve">
+    <value>أكمل {0} مهمة كانت مهمة خاصة تنتظرها</value>
+  </data>
+  <data name="LeftInConflictHidden" xml:space="preserve">
+    <value>غيّر {0} مواعيد، فتعارضت مهمة خاصة مع مهمة تنتظرها</value>
+  </data>
+  <data name="BlockingTaskAddedInConflictHidden" xml:space="preserve">
+    <value>جعل {0} مهمة خاصة تنتظر مهمة ما زالت مفتوحة، ومواعيدهما متعارضة</value>
+  </data>
+  <data name="TriageTargetPassedHidden" xml:space="preserve">
+    <value>تجاوزت مهمة خاصة في طلبات فريق {1} مهلة الفرز</value>
+  </data>
+  <data name="TeamReviewRequestedHidden" xml:space="preserve">
+    <value>طلب {0} من فريق {1} مراجعة مهمة خاصة</value>
+  </data>
+  <data name="TeamDecisionRequestedHidden" xml:space="preserve">
+    <value>طلب {0} من فريق {1} اتخاذ قرار بشأن مهمة خاصة</value>
+  </data>
+  <data name="ReviewHandedHidden" xml:space="preserve">
+    <value>حوّل {0} مراجعة مهمة خاصة إلى زميل</value>
+  </data>
+  <data name="ReviewDeclinedHidden" xml:space="preserve">
+    <value>اعتذر {0} عن مراجعة مهمة خاصة</value>
+  </data>
+  <data name="ReviewDueSoonHidden" xml:space="preserve">
+    <value>اقترب موعد مراجعتك لمهمة خاصة</value>
+  </data>
+  <data name="ReviewLateHidden" xml:space="preserve">
+    <value>تأخرت مراجعتك لمهمة خاصة</value>
+  </data>
+  <data name="ReviewLateForAuthorHidden" xml:space="preserve">
+    <value>تأخرت مراجعة طلبتها على مهمة خاصة</value>
+  </data>
+  <data name="TeamReviewDueSoonHidden" xml:space="preserve">
+    <value>اقترب موعد مراجعة لمهمة خاصة تنتظر أن يوجهها {1}</value>
+  </data>
+  <data name="TeamReviewLateHidden" xml:space="preserve">
+    <value>تأخرت مراجعة لمهمة خاصة تنتظر أن يوجهها {1}</value>
+  </data>
+  <data name="DecisionDueSoonHidden" xml:space="preserve">
+    <value>اقترب موعد قرارك بشأن مهمة خاصة</value>
+  </data>
+  <data name="DecisionLateHidden" xml:space="preserve">
+    <value>تأخر قرارك بشأن مهمة خاصة</value>
+  </data>
+  <data name="DecisionLateForAuthorHidden" xml:space="preserve">
+    <value>تأخر قرار طلبته على مهمة خاصة</value>
+  </data>
+  <data name="TeamDecisionDueSoonHidden" xml:space="preserve">
+    <value>اقترب موعد قرار بشأن مهمة خاصة ينتظر أن يوجهه {1}</value>
+  </data>
+  <data name="TeamDecisionLateHidden" xml:space="preserve">
+    <value>تأخر قرار بشأن مهمة خاصة ينتظر أن يوجهه {1}</value>
+  </data>
+  <data name="WorkRejectedHidden" xml:space="preserve">
+    <value>رفض {0} العمل على مهمة خاصة طلبتها</value>
+  </data>
+  <data name="ClosedAsRejectedHidden" xml:space="preserve">
+    <value>أغلق {0} مهمة خاصة طلبتها بوصفها مرفوضة</value>
+  </data>
+  <data name="DueDateExtendedPastRequestedHidden" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في مهمة خاصة إلى ما بعد التاريخ المطلوب</value>
+  </data>
+  <data name="PullRequestApprovedHidden" xml:space="preserve">
+    <value>وُوفق على طلب السحب في مهمة خاصة</value>
+  </data>
+  <data name="PullRequestChangesRequestedHidden" xml:space="preserve">
+    <value>طُلبت تعديلات على طلب السحب في مهمة خاصة</value>
+  </data>
+  <data name="PullRequestClosedHidden" xml:space="preserve">
+    <value>أُغلق طلب السحب في مهمة خاصة دون دمج</value>
+  </data>
+  <data name="FileInfectedHidden" xml:space="preserve">
+    <value>وُجد برنامج ضار في ملف رفعته إلى مهمة خاصة، فحُظر الملف</value>
+  </data>
+  <data name="FileInfectedOnProjectHidden" xml:space="preserve">
+    <value>وُجد برنامج ضار في ملف رفعته إلى مشروع خاص، فحُظر الملف</value>
+  </data>
+  <data name="QuestionAnsweredHidden" xml:space="preserve">
+    <value>أجاب {0} عن السؤال المطروح على مهمة خاصة</value>
+  </data>
+  <data name="MentionedInStatusUpdateHidden" xml:space="preserve">
+    <value>ذكرك {0} في تحديث حالة لمشروع خاص</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateHidden" xml:space="preserve">
+    <value>ذكر {0} فريق {1} في تحديث حالة لمشروع خاص</value>
+  </data>
+  <data name="MentionedInProjectHidden" xml:space="preserve">
+    <value>تمت الإشارة إليك في وصف مشروع خاص بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInProjectHidden" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {1} في وصف مشروع خاص بواسطة {0}</value>
+  </data>
+  <data name="NamedProjectOwnerHidden" xml:space="preserve">
+    <value>عيّنك {0} مالكًا لمشروع خاص</value>
+  </data>
+  <data name="AddedToProjectHidden" xml:space="preserve">
+    <value>أضافك {0} إلى مشروع خاص</value>
+  </data>
+  <data name="AddedToPortfolioHidden" xml:space="preserve">
+    <value>أضافك {0} إلى محفظة خاصة</value>
+  </data>
+  <data name="NamedGoalOwnerHidden" xml:space="preserve">
+    <value>عيّنك {0} مالكًا لهدف خاص</value>
+  </data>
+  <data name="MentionedInGoalHidden" xml:space="preserve">
+    <value>ذكرك {0} في وصف هدف خاص</value>
+  </data>
+  <data name="MentionedYourTeamInGoalHidden" xml:space="preserve">
+    <value>ذكر {0} فريق {1} في وصف هدف خاص</value>
+  </data>
+  <data name="AddedToGoalHidden" xml:space="preserve">
+    <value>أضافك {0} إلى هدف خاص</value>
+  </data>
+  <data name="GoalClosedAchievedHidden" xml:space="preserve">
+    <value>أغلق {0} هدفًا خاصًا لك بنتيجة «تحقق»</value>
+  </data>
+  <data name="GoalClosedPartlyAchievedHidden" xml:space="preserve">
+    <value>أغلق {0} هدفًا خاصًا لك بنتيجة «تحقق جزئيًا»</value>
+  </data>
+  <data name="GoalClosedMissedHidden" xml:space="preserve">
+    <value>أغلق {0} هدفًا خاصًا لك بنتيجة «لم يتحقق»</value>
+  </data>
+  <data name="GoalClosedDroppedHidden" xml:space="preserve">
+    <value>أغلق {0} هدفًا خاصًا لك بنتيجة «متروك»</value>
+  </data>
+  <data name="GoalReopenedHidden" xml:space="preserve">
+    <value>أعاد {0} فتح هدف خاص لك</value>
+  </data>
+  <data name="GoalDeletedHidden" xml:space="preserve">
+    <value>حذف {0} هدفًا لك</value>
+  </data>
+  <data name="MentionedInGoalStatusUpdateHidden" xml:space="preserve">
+    <value>ذكرك {0} في تحديث حالة لهدف خاص</value>
+  </data>
+  <data name="MentionedYourTeamInGoalStatusUpdateHidden" xml:space="preserve">
+    <value>ذكر {0} فريق {1} في تحديث حالة لهدف خاص</value>
+  </data>
+  <data name="FormFullTodayHidden" xml:space="preserve">
+    <value>استقبل نموذج في مشروع خاص آخر طلب يقبله من الخارج اليوم</value>
+  </data>
+  <data name="RuleSkipsActionHidden" xml:space="preserve">
+    <value>تحتاج قاعدة في مشروع خاص إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="RuleStoppedHidden" xml:space="preserve">
+    <value>تحتاج قاعدة في مشروع خاص إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="FormTaskUnassignedHidden" xml:space="preserve">
+    <value>أرسل {0} مهمة خاصة عبر نموذج، ولم تُسنَد إلى أحد</value>
+  </data>
+  <data name="CommentedOnStatusUpdateHidden" xml:space="preserve">
+    <value>علّق {0} على تحديث الحالة الذي نشرته لمشروع خاص</value>
+  </data>
+  <data name="MentionedInStatusUpdateCommentHidden" xml:space="preserve">
+    <value>ذكرك {0} في تعليق على تحديث حالة لمشروع خاص</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateCommentHidden" xml:space="preserve">
+    <value>ذكر {0} فريق {1} في تعليق على تحديث حالة لمشروع خاص</value>
+  </data>
+  <data name="StatusUpdateDueHidden" xml:space="preserve">
+    <value>تحديث حالة مشروع خاص مستحق اليوم</value>
+  </data>
+  <data name="StatusLateHidden" xml:space="preserve">
+    <value>تأخر تحديث حالة مشروع خاص</value>
+  </data>
+  <data name="MentionedInRecordedDecisionHidden" xml:space="preserve">
+    <value>ذكرك {0} في قرار مسجَّل على مشروع خاص</value>
+  </data>
+  <data name="MentionedYourTeamInRecordedDecisionHidden" xml:space="preserve">
+    <value>ذكر {0} فريق {1} في قرار مسجَّل على مشروع خاص</value>
+  </data>
+  <data name="PastTargetFinishHidden" xml:space="preserve">
+    <value>تجاوز مشروع خاص موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="DecisionSupersededHidden" xml:space="preserve">
+    <value>سجّل {0} قرارًا يحلّ محلّ القرار المتّخذ بشأن مهمة خاصة</value>
+  </data>
+  <data name="DecisionStandsAgainHidden" xml:space="preserve">
+    <value>عاد القرار المتّخذ بشأن مهمة خاصة نافذًا: غيّر {0} القرار المسجَّل الذي حلّ محلّه</value>
+  </data>
+  <data name="MilestoneLateHidden" xml:space="preserve">
+    <value>تجاوز معلم خاص موعده</value>
+  </data>
+  <data name="WizardRoundAskedHidden" xml:space="preserve">
+    <value>طلب منك {0} الإجابة عن مجموعة أسئلة في مهمة خاصة</value>
+  </data>
+  <data name="WizardRoundFinishedHidden" xml:space="preserve">
+    <value>أنهى {0} الإجابة عن مجموعة أسئلة في مهمة خاصة</value>
+  </data>
 </root>

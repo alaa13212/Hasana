@@ -38,6 +38,10 @@
                              @bind-Value="_form.IsAuthenticatorCodeRequired"/>
                 <ToggleField Id="push-on" Label="@Localizer.Name(OrganisationSetting.PushMessages)" @bind-Value="_form.IsPushOn"/>
                 <p class="field-hint">@Localizer["PushMessagesHint"]</p>
+                <ToggleField Id="slack-on" Label="@Localizer.Name(OrganisationSetting.SlackMessages)" @bind-Value="_form.IsSlackOn"/>
+                <p class="field-hint">@Localizer["SlackMessagesHint"]</p>
+                <ToggleField Id="slack-private-names" Label="@Localizer.Name(OrganisationSetting.SlackPrivateNames)" @bind-Value="_form.CanSlackNamePrivateWork"/>
+                <p class="field-hint">@Localizer["SlackPrivateNamesHint"]</p>
                 <ToggleField Id="public-forms" Label="@Localizer.Name(OrganisationSetting.PublicForms)" @bind-Value="_form.CanOpenFormsToAnyone"/>
                 <p class="field-hint">@Localizer["PublicFormsHint"]</p>
                 @if (_form.CanOpenFormsToAnyone && _formsBecomingPublic > 0)

@@ -20,7 +20,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    ```
 
    - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
-   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, the Asana token and the [Turnstile](#public-forms) secret key, and the key pair that signs [push messages](#push-messages). Hasana takes none of them, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
+   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, the Asana token, the [Turnstile](#public-forms) secret key and the [Slack](#slack) keys, and the key pair that signs [push messages](#push-messages). Hasana takes none of them, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
    - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
    - `HASANA_BIND` is the address of the server the port is published on. It defaults to `127.0.0.1`, so only the server itself reaches Hasana, such as a reverse proxy that runs on it. `HASANA_BIND=0.0.0.0` publishes the port to every machine that can reach the server, over plain HTTP.
 3. Start it:
@@ -70,7 +70,7 @@ Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and 
 
 ## Push messages
 
-Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Push messages** in the account menu. An install needs four things for it:
+Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Notice channels** in the account menu. An install needs four things for it:
 
 - **HTTPS.** Browsers allow push only on an `https` address. See [Put it behind HTTPS](#put-it-behind-https).
 - **Its address.** Set `Hasana__PublicUrl` to that `https` address, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). While neither is an `https` address, Hasana offers no push and sends none. It reads the address as it sends, so a device that has push on needs nothing turned on again once it is set.
@@ -91,6 +91,35 @@ A notice waits a minute before it goes. Notices of one Inbox group, or of the Du
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
 Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox. One person can have push on for 20 devices: turning it on for one more ends it on the one they used longest ago.
+
+## Slack
+
+Hasana can send people the notices of their Inbox as messages in Slack, each to the person alone and never in a channel. A workspace admin connects one Slack workspace, and each person who wants the messages then links their own Slack account. Hasana matches nobody by email.
+
+It needs:
+
+- **HTTPS and the install's address.** Slack sends people back only to an `https` address. Set `Hasana__PublicUrl` to it, on the worker containers too, because each message links to its Inbox item. While neither it nor `Hasana__Email__PublicUrl` is an `https` address, nobody can connect or link Slack and no message goes there.
+- **`Hasana__SecretKey`**, which encrypts the Slack keys. If it is lost or changed, messages stop until an admin pastes the keys again.
+- **A way out to Slack.** Let every `hasana` container make HTTPS connections, on port 443, to `slack.com`. Slack does not need to reach your server; only people's browsers do.
+
+To connect it:
+
+1. In Hasana, open **Slack** in the admin menu and choose **Create the app in Slack**. Slack opens with a manifest that holds your install's address and lets the app do two things: write messages and sign people in. If Slack opens without it, choose **From a manifest** there and paste the one the page shows.
+2. In Slack, install the app to your workspace. Use an account that will last, such as one your admins share for such apps: Slack may stop the app when the person who installed it leaves. Add a second person under **Collaborators**, so that the app never has a single owner. A workspace that approves its apps asks one of its admins first.
+3. Copy the **Bot User OAuth Token** from **OAuth & Permissions**, and the **Client ID** and **Client Secret** from **Basic Information**, into the page in Hasana. They are stored encrypted and never shown again.
+4. Tell people to open **Notice channels** in the account menu, choose **Connect Slack** and sign in once.
+
+If you move the install to another address, change the redirect URL of the app in Slack, under **OAuth & Permissions**, to the new address with `/notice-channels` after it.
+
+Hasana sends a person about one message a second, and waits as long as Slack asks it to. When Slack cannot be reached, it retries a message for up to an hour and then drops it; the notice stays in the Inbox. When Slack refuses the bot token, Hasana stops sending, tells workspace admins in the Activity of their Inbox and shows the reason on the **Slack** page. Paste a new token of the same Slack workspace there: every link stays, and nothing missed meanwhile is sent. A token of another Slack workspace deletes every link, as **Disconnect Slack** does.
+
+### What Slack keeps
+
+A message holds the sentence of the Inbox row, a link and up to the first 150 or so letters of what was written. Slack stores it on its servers for as long as your Slack workspace keeps messages, and whoever may export direct messages from that workspace can read it. Hasana does not change or delete a message once it is sent, not even when the task or the comment is deleted, the person is deactivated or Slack is disconnected.
+
+So a task that not everyone in Hasana may read appears as "a private task" with none of its text, and private projects, portfolios, goals and forms without their names. A workspace admin can allow the names and text of private work under **Organisation settings**; the change is listed there. The names of the people who act always appear.
+
+Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected.
 
 ## Public forms
 

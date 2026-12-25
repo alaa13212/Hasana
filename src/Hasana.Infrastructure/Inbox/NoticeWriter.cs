@@ -14,12 +14,14 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
+    private const string HIDDEN_SUFFIX = "Hidden";
     private const string ORGANISATION_SUFFIX = "OfOrganisation";
     private const string RULE_KEY = "ARule";
     private const string NAMED_RULE_KEY = "NamedRule";
     private const string PROJECT_RULES_KEY = "RulesOfProject";
     private const string GROUP_PREFIX = "Group";
     private const string OUTSIDE_KEY = "Outside";
+    private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
@@ -34,6 +36,9 @@ internal sealed class NoticeWriter : INoticeWriter
         key += wording.GoalResult;
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
+
+        if (wording is { IsPrivate: true, AccessKind: null })
+            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
     }
@@ -56,6 +61,8 @@ internal sealed class NoticeWriter : INoticeWriter
         CultureInfo culture = language.CreateCulture();
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
     }
+
+    public string WriteOpen(Language language) => TemplateOf(OPEN_KEY, language.CreateCulture());
 
     /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside.</summary>
     private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording switch

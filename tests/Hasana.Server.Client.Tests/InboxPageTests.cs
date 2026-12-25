@@ -465,6 +465,8 @@ public sealed class InboxPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData(NoticeKind.AgentConnected, null, null, "/connected-agents")]
+    [InlineData(NoticeKind.SlackRefused, null, null, "/admin/slack")]
+    [InlineData(NoticeKind.SlackLinkRefused, null, null, "/notice-channels")]
     [InlineData(NoticeKind.LeftTeam, null, null, "/teams/1/intake")]
     [InlineData(NoticeKind.FileInfected, 2, null, "/projects/2?view=overview")]
     [InlineData(NoticeKind.CrawlFinished, null, null, "/admin/import")]

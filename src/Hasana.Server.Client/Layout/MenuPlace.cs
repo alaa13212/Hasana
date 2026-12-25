@@ -1,5 +1,6 @@
 using Hasana.Application.GitHub;
 using Hasana.Application.Import;
+using Hasana.Application.Slack;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
@@ -32,6 +33,7 @@ public sealed record MenuPlace(string NameKey, string Href, IconName Icon)
         new("SignInProvider", SignInProviderPage.ROUTE, IconName.Key) { Id = "nav-sign-in-provider" },
         new("TeamSource", TeamSourcePage.ROUTE, IconName.Exchange) { Id = "nav-team-source" },
         new("GitHub", GitHubRoutes.SETTINGS_PAGE, IconName.Link) { Id = "nav-github" },
+        new("Slack", SlackRoutes.SETTINGS_PAGE, IconName.Bell) { Id = "nav-slack" },
         new("ImportFromAsana", RawCrawlRoutes.PAGE, IconName.Archive) { Id = "nav-import" },
         new("DeletedItems", DeletedPage.ROUTE, IconName.Trash) { Id = "nav-deleted" },
         new("AgentConnections", AgentConnectionsPage.ROUTE, IconName.Key) { Id = "nav-agent-connections" },

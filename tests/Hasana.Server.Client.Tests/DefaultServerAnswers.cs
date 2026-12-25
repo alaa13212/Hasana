@@ -43,6 +43,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
+using Hasana.Application.Slack;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
@@ -339,8 +340,9 @@ internal static class DefaultServerAnswers
         server.Answer<IPushDeviceService>(service => service.TurnOnAsync(default!, default));
         server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), true);
         server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
-        server.Answer<IPushChoiceService, IReadOnlyList<PushChoiceView>>(service => service.GetAsync(default), PushChoiceView.ListOf([]));
-        server.Answer<IPushChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([], hasSlack: false));
+        server.Answer<INoticeChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<ISlackLinkService, SlackLinkView>(service => service.GetAsync(default), SlackLinkView.NOT_CONNECTED);
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));

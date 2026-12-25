@@ -1,3 +1,4 @@
+using Hasana.Application.Inbox;
 using Hasana.Domain.Localisation;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -8,6 +9,15 @@ namespace Hasana.Infrastructure.Inbox;
 /// </summary>
 internal sealed record NoticeMessage(Language Language, MessageText Text, IReadOnlyList<long> ItemIds, NoticeMessageKind Kind)
 {
+    /// <summary>The path that opens the message in the Inbox.</summary>
+    public string Path => Kind switch
+    {
+        NoticeMessageKind.Single => InboxLink.PathOfMessage(ItemIds),
+        NoticeMessageKind.InboxGroup => InboxLink.PathOfGroup(ItemIds),
+        NoticeMessageKind.MovedDueDates => InboxLink.PathOf(InboxView.All),
+        _ => throw new InvalidOperationException($"No path opens a message of kind {Kind}."),
+    };
+
     /// <summary>The message in which the first of <paramref name="told" />, all about one task, speaks for the others.</summary>
     public static NoticeMessage Lead(IReadOnlyList<ToldItem> told, MessageText text) =>
         new(told[0].Item.Recipient.Language, text, IdsOf(told), NoticeMessageKind.Single);

@@ -19,7 +19,7 @@ else if (_publicKey is { } publicKey && _ability != PushAbility.Unsupported)
             {
                 case PushAbility.NeedsHomeScreen:
                     <p>@Localizer["PushOfferHomeScreen"]</p>
-                    <a id="push-steps" class="btn btn-sm" href="@PushPage.ROUTE">@Localizer["PushOfferSteps"]</a>
+                    <a id="push-steps" class="btn btn-sm" href="@NoticeChannelsPage.ROUTE">@Localizer["PushOfferSteps"]</a>
                     break;
                 case PushAbility.Blocked:
                     <p>@Localizer["PushBlocked"]</p>

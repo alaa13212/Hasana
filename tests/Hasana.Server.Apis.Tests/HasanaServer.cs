@@ -16,6 +16,7 @@ using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
+using Hasana.Infrastructure.Slack;
 using Hasana.Infrastructure.Turnstile;
 using Hasana.Server.Apis.LiveUpdates;
 using Hasana.Server.Client.LiveUpdates;
@@ -92,6 +93,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     /// <summary>The Cloudflare Turnstile every server reaches in place of the real one.</summary>
     internal FakeTurnstile Turnstile { get; } = new();
+
+    /// <summary>The Slack every server reaches in place of the real one.</summary>
+    internal FakeSlack Slack { get; } = new();
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
     public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
@@ -177,6 +181,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         Asana.Reset();
         Push.Reset();
         Turnstile.Reset();
+        Slack.Reset();
         ClearClientCache();
     }
 
@@ -354,6 +359,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Asana);
             services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Push);
             services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => Turnstile);
+            services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Slack);
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });

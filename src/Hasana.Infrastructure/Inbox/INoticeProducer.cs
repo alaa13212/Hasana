@@ -56,6 +56,12 @@ internal interface INoticeProducer
     /// <summary>Tells the workspace admins that Cloudflare Turnstile refuses the organisation's secret key.</summary>
     Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken);
 
+    /// <summary>Tells the workspace admins that Slack refuses the organisation's connection.</summary>
+    Task ProduceSlackRefusedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" /> that Slack refuses messages to their account.</summary>
+    Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken);
+
     /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="rule" />, which must be loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
     Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken);
 

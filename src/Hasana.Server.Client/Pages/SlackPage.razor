@@ -1,0 +1,81 @@
+@attribute [Route(SlackRoutes.SETTINGS_PAGE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Slack
+@using Hasana.Domain.Slack
+@using Hasana.Server.Client.Extensions
+@inject ISlackConnectionService Slack
+@inject IStringLocalizer<Strings> Localizer
+
+<SettingsLayout Heading="@Localizer["Slack"]" Intro="@Localizer["SlackIntro"]">
+    @if (_settings is not { } settings)
+    {
+        <LoadingOrRefusal Refusal="Refusal"/>
+    }
+    else
+    {
+        <RefusalAlert Refusal="Refusal"/>
+        <section class="flex flex-col gap-2">
+            @if (settings.Connection is { } connection)
+            {
+                <p id="slack-status">@Localizer.WithUserText("SlackConnectedTo", connection.WorkspaceName)</p>
+                @if (connection.Problem is { } problem)
+                {
+                    <p id="slack-problem" class="alert alert-soft alert-error" role="status">@Localizer.Name(problem) @Localizer["SlackStopped"]</p>
+                }
+                <ConfirmButton Id="slack-disconnect" Class="btn-outline btn-error self-start" Text="@Localizer["SlackDisconnect"]" Title="@Localizer["SlackDisconnectTitle"]" OnConfirm="DisconnectAsync">
+                    <Message>@Localizer["SlackDisconnectMessage"]</Message>
+                </ConfirmButton>
+            }
+            else
+            {
+                <p id="slack-status">@Localizer["SlackNotConnectedYet"]</p>
+            }
+        </section>
+
+        @if (settings.Manifest is not { } manifest)
+        {
+            <p id="slack-needs-https" class="alert alert-soft alert-warning">@Localizer.Name(Application.Refusals.Refusal.SlackNeedsHttps)</p>
+        }
+        else
+        {
+            <PageSection Id="slack-create" Heading="@Localizer["SlackCreateApp"]" Hint="@Localizer["SlackCreateAppHint"]">
+                <a id="slack-create-link" class="btn btn-primary self-start" href="@manifest.CreateAddress" target="_blank" rel="noopener noreferrer">@Localizer["SlackCreateLink"]</a>
+                <FoldedSection Id="slack-manifest" Heading="@Localizer["SlackManifest"]">
+                    <div class="flex flex-col gap-3">
+                        <p class="field-hint">@Localizer["SlackManifestHint"]</p>
+                        <CopyButton Id="slack-manifest-copy" Class="btn-sm self-start" Text="@Localizer["SlackManifestCopy"]" Content="@manifest.Json"/>
+                        <code id="slack-manifest-json" class="code-line whitespace-pre-wrap" dir="ltr">@manifest.Json</code>
+                    </div>
+                </FoldedSection>
+            </PageSection>
+
+            <PageSection Id="slack-keys" Heading="@Localizer[settings.Connection is null ? "SlackPasteKeys" : "SlackReplaceKeys"]" Hint="@Localizer["SlackPasteKeysHint"]">
+                <RefusalForm Id="slack-keys-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["SlackConnectWorkspace"]" OnAccepted="ForgetTyped">
+                    <FormSection>
+                        <TextField Id="slack-bot-token" Label="@Localizer["SlackBotToken"]" Hint="@Localizer["SlackBotTokenHint"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
+                                   AutoComplete="off" MaxLength="SlackKeysForm.MAX_SECRET_LENGTH" @bind-Value="_form.BotToken"/>
+                        <TextField Id="slack-client-id" Label="@Localizer["SlackClientId"]" Hint="@Localizer["SlackClientHint"]" Direction="TextDirection.Ltr" AutoComplete="off"
+                                   MaxLength="SlackConnection.MAX_CLIENT_ID_LENGTH" @bind-Value="_form.ClientId"/>
+                        <TextField Id="slack-client-secret" Label="@Localizer["SlackClientSecret"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
+                                   AutoComplete="off" MaxLength="SlackKeysForm.MAX_SECRET_LENGTH" @bind-Value="_form.ClientSecret"/>
+                    </FormSection>
+                </RefusalForm>
+            </PageSection>
+        }
+    }
+</SettingsLayout>
+
+@code {
+    private readonly SlackKeysForm _form = new();
+    private SlackSettings? _settings;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _settings = await Slack.GetSettingsAsync(cancellationToken);
+
+    private async Task SaveAsync(SlackKeysForm form) => _settings = await Slack.SaveKeysAsync(form, CancellationToken.None);
+
+    private void ForgetTyped() => (_form.BotToken, _form.ClientId, _form.ClientSecret) = (string.Empty, string.Empty, string.Empty);
+
+    private Task DisconnectAsync() => ActAsync(async () => _settings = await Slack.DisconnectAsync(CancellationToken.None), shouldReload: false);
+}

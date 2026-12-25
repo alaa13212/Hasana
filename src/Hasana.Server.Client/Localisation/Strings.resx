@@ -9328,10 +9328,7 @@
     <value>Push messages</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>Hasana can send what arrives in your Inbox to your phone or computer. Turn it on for each device, and choose what is sent.</value>
-  </data>
-  <data name="PushOnThisDevice" xml:space="preserve">
-    <value>This device</value>
+    <value>Get messages on your phone or computer. Turn them on for each device.</value>
   </data>
   <data name="PushTurnOn" xml:space="preserve">
     <value>Turn on</value>
@@ -9873,10 +9870,10 @@
   <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
     <value>No due date</value>
   </data>
-  <data name="PushChoices" xml:space="preserve">
+  <data name="NoticeChoices" xml:space="preserve">
     <value>What is sent</value>
   </data>
-  <data name="PushChoicesHint" xml:space="preserve">
+  <data name="NoticeChoicesHint" xml:space="preserve">
     <value>Your choices hold on all your devices, and only you see them. Your Inbox gets everything either way.</value>
   </data>
   <data name="PushOffForEveryone" xml:space="preserve">
@@ -9910,7 +9907,7 @@
     <value>Reminder hour</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they are sent as push messages.</value>
+    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>A workspace admin turned push messages off for everyone.</value>
@@ -11927,5 +11924,194 @@
   </data>
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
+  </data>
+  <data name="NoticeChannels" xml:space="preserve">
+    <value>Notice channels</value>
+  </data>
+  <data name="NoticeChannelsIntro" xml:space="preserve">
+    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and what is sent.</value>
+  </data>
+  <data name="NoticeChannelPush" xml:space="preserve">
+    <value>Push</value>
+  </data>
+  <data name="NoticeChannelSlack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="NoticeChoiceIn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Slack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="SlackIntro" xml:space="preserve">
+    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone and never in a channel.</value>
+  </data>
+  <data name="SlackConnectedTo" xml:space="preserve">
+    <value>Connected to the Slack workspace {0}.</value>
+  </data>
+  <data name="SlackNotConnectedYet" xml:space="preserve">
+    <value>Slack is not connected.</value>
+  </data>
+  <data name="SlackStopped" xml:space="preserve">
+    <value>Nothing is sent until you paste keys that work.</value>
+  </data>
+  <data name="SlackDisconnect" xml:space="preserve">
+    <value>Disconnect Slack</value>
+  </data>
+  <data name="SlackDisconnectTitle" xml:space="preserve">
+    <value>Disconnect Slack?</value>
+  </data>
+  <data name="SlackDisconnectMessage" xml:space="preserve">
+    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept.</value>
+  </data>
+  <data name="SlackCreateApp" xml:space="preserve">
+    <value>Create the app</value>
+  </data>
+  <data name="SlackCreateAppHint" xml:space="preserve">
+    <value>Slack makes the app from a manifest that has this install’s address. Then install the app to your workspace from its page, with an admin account that will last: the app may stop when the person who installed it leaves.</value>
+  </data>
+  <data name="SlackCreateLink" xml:space="preserve">
+    <value>Create the app in Slack</value>
+  </data>
+  <data name="SlackManifest" xml:space="preserve">
+    <value>Show the manifest</value>
+  </data>
+  <data name="SlackManifestHint" xml:space="preserve">
+    <value>To paste it yourself, choose “From a manifest” when Slack asks how to create the app.</value>
+  </data>
+  <data name="SlackManifestCopy" xml:space="preserve">
+    <value>Copy the manifest</value>
+  </data>
+  <data name="SlackPasteKeys" xml:space="preserve">
+    <value>Paste its keys</value>
+  </data>
+  <data name="SlackReplaceKeys" xml:space="preserve">
+    <value>Replace the keys</value>
+  </data>
+  <data name="SlackPasteKeysHint" xml:space="preserve">
+    <value>Keys of the same Slack workspace keep everyone’s links. Keys of another one delete them.</value>
+  </data>
+  <data name="SlackConnectWorkspace" xml:space="preserve">
+    <value>Connect Slack</value>
+  </data>
+  <data name="SlackBotToken" xml:space="preserve">
+    <value>Bot User OAuth Token</value>
+  </data>
+  <data name="SlackBotTokenHint" xml:space="preserve">
+    <value>In Slack, under OAuth &amp; Permissions. It starts with xoxb-. Hasana stores it encrypted and never shows it again.</value>
+  </data>
+  <data name="SlackClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="SlackClientHint" xml:space="preserve">
+    <value>In Slack, under Basic Information, with the client secret, which Hasana stores encrypted too.</value>
+  </data>
+  <data name="SlackClientSecret" xml:space="preserve">
+    <value>Client Secret</value>
+  </data>
+  <data name="SlackConnect" xml:space="preserve">
+    <value>Connect Slack</value>
+  </data>
+  <data name="SlackConnectAgain" xml:space="preserve">
+    <value>Connect again</value>
+  </data>
+  <data name="SlackUnlink" xml:space="preserve">
+    <value>Stop using Slack</value>
+  </data>
+  <data name="SlackLinkStateNone" xml:space="preserve">
+    <value>Sign in to {0} in Slack once to get messages from Hasana there. Only you get them.</value>
+  </data>
+  <data name="SlackLinkStateLinked" xml:space="preserve">
+    <value>Your messages go to you in {0} in Slack.</value>
+  </data>
+  <data name="SlackLinkStateRefused" xml:space="preserve">
+    <value>Slack refuses messages to your account in {0}. Connect it again to get them.</value>
+  </data>
+  <data name="SlackObstacleTurnedOff" xml:space="preserve">
+    <value>A workspace admin turned Slack messages off for everyone. Your link and choices are kept.</value>
+  </data>
+  <data name="SlackObstacleNotWorking" xml:space="preserve">
+    <value>Slack is not working now, so no messages arrive there. The workspace admins were told.</value>
+  </data>
+  <data name="SlackObstacleNeedsHttps" xml:space="preserve">
+    <value>Linking Slack needs Hasana to have an https address. Whoever runs Hasana has to set it first.</value>
+  </data>
+  <data name="SlackProblemTokenInvalid" xml:space="preserve">
+    <value>Slack no longer accepts the bot token.</value>
+  </data>
+  <data name="SlackProblemTokenRevoked" xml:space="preserve">
+    <value>The bot token was revoked or has expired, or the account that installed the app was closed.</value>
+  </data>
+  <data name="SlackProblemScopeMissing" xml:space="preserve">
+    <value>The app is not allowed to write messages. Install it again with the chat:write scope.</value>
+  </data>
+  <data name="SlackProblemAppRestricted" xml:space="preserve">
+    <value>The Slack workspace does not let the app in. An admin of that workspace has to approve it.</value>
+  </data>
+  <data name="SlackProblemMessagesTabOff" xml:space="preserve">
+    <value>The app’s Messages tab is off. Turn it on in Slack, under App Home.</value>
+  </data>
+  <data name="SlackProblemTokenUnreadable" xml:space="preserve">
+    <value>Hasana cannot read the stored token, because its secret key changed.</value>
+  </data>
+  <data name="OrganisationSettingSlackMessages" xml:space="preserve">
+    <value>Slack messages</value>
+  </data>
+  <data name="OrganisationSettingSlackPrivateNames" xml:space="preserve">
+    <value>Names of private work in Slack</value>
+  </data>
+  <data name="OrganisationSettingSlackConnection" xml:space="preserve">
+    <value>Slack keys</value>
+  </data>
+  <data name="SlackMessagesHint" xml:space="preserve">
+    <value>Once Slack is connected, off stops its messages for everyone and drops those still waiting. Everyone’s links and choices are kept.</value>
+  </data>
+  <data name="SlackPrivateNamesHint" xml:space="preserve">
+    <value>Slack keeps every message. While this is off, work that not everyone may read shows there without its name or text, such as “a private task”.</value>
+  </data>
+  <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
+    <value>There is no such notice channel.</value>
+  </data>
+  <data name="RefusalMissingSlackToken" xml:space="preserve">
+    <value>Paste the bot token.</value>
+  </data>
+  <data name="RefusalMissingSlackClientId" xml:space="preserve">
+    <value>Paste the client ID.</value>
+  </data>
+  <data name="RefusalMissingSlackClientSecret" xml:space="preserve">
+    <value>Paste the client secret.</value>
+  </data>
+  <data name="RefusalSlackTokenRefused" xml:space="preserve">
+    <value>Slack does not accept this bot token. Copy it again from OAuth &amp; Permissions.</value>
+  </data>
+  <data name="RefusalNotSlackBotToken" xml:space="preserve">
+    <value>This token is a person’s. Copy the Bot User OAuth Token, which starts with xoxb-.</value>
+  </data>
+  <data name="RefusalSlackClientRefused" xml:space="preserve">
+    <value>Slack does not accept this client ID and secret. Copy both again from Basic Information.</value>
+  </data>
+  <data name="RefusalSlackUnreachable" xml:space="preserve">
+    <value>Slack did not answer. Try again in a moment.</value>
+  </data>
+  <data name="RefusalSlackNeedsHttps" xml:space="preserve">
+    <value>Slack needs Hasana to have an https address. Whoever runs Hasana has to set it first.</value>
+  </data>
+  <data name="RefusalSlackNotConnected" xml:space="preserve">
+    <value>Slack is not connected any more.</value>
+  </data>
+  <data name="RefusalSlackNotWorking" xml:space="preserve">
+    <value>Slack is not working now. A workspace admin has to repair its connection first.</value>
+  </data>
+  <data name="RefusalSlackTurnedOff" xml:space="preserve">
+    <value>A workspace admin turned Slack messages off for everyone.</value>
+  </data>
+  <data name="RefusalSlackSignInFailed" xml:space="preserve">
+    <value>Signing in with Slack did not work. Try again.</value>
+  </data>
+  <data name="RefusalOtherSlackWorkspace" xml:space="preserve">
+    <value>You signed in to another Slack workspace. Sign in to the one your organisation connected.</value>
+  </data>
+  <data name="RefusalSlackAccountTaken" xml:space="preserve">
+    <value>Someone else in Hasana uses this Slack account.</value>
   </data>
 </root>
