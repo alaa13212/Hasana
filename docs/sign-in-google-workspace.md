@@ -48,12 +48,13 @@ Only after you have signed in with Google, turn Password account sign-in off, if
 ## How people join
 
 - A person signs in with Google. Hasana needs Google to say the email is verified and the domain to be on the allowed list; otherwise it refuses.
+- If you remove a domain from the list, people who signed in with Google with an email on it are signed out at their next re-check, within 30 minutes, and their agents stop. Their work stays, and they can sign in again if you add the domain back. Sessions started with a password or an [`admin-link`](install.md#when-nobody-can-sign-in) go on. Hasana goes by the email Google last gave for the person, and refuses a list that would let no workspace admin sign in.
 - Someone already in Hasana with the same email joins that account on their first Google sign-in. Someone with no account gets one made, named as Google names them.
 - One Hasana account links to one Google account. If another Google account later presents the same email, Hasana refuses.
 - If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
 
 ## Leavers and teams
 
-- Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
+- Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end one person's access.
 - When a workspace admin is deactivated or loses the role, the links of the invites they sent stop working. The invites stay on **Invite people** (`/invites`), where another admin can resend them with a new link. If the person becomes an admin again, their links that were not resent and have not expired work again.
 - Choose **Managed in Hasana** under **Team source** because Google's [list of ID token claims](https://developers.google.com/identity/openid-connect/reference) has no groups claim.

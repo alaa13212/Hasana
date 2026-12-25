@@ -114,6 +114,9 @@ public enum Refusal
     /// <summary>Password sign-in can be turned off only by a workspace admin who has signed in through the provider.</summary>
     ProviderSignInNotTried,
 
+    /// <summary>With these sign-in settings no workspace admin could sign in.</summary>
+    NoAdminCouldSignIn,
+
     /// <summary>Only workspace admins may do this.</summary>
     WorkspaceAdminsOnly,
 

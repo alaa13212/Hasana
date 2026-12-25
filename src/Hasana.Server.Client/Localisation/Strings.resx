@@ -420,6 +420,9 @@
   <data name="AllowedDomainsHint" xml:space="preserve">
     <value>Only verified emails on these domains can sign in. Separate them with commas.</value>
   </data>
+  <data name="AllowedDomainsRemovalHint" xml:space="preserve">
+    <value>If you remove a domain, people who signed in through the provider with an email on it are signed out within 30 minutes and their agents stop; their work stays.</value>
+  </data>
   <data name="ProviderCallbackAddress" xml:space="preserve">
     <value>Register this callback address with your provider:</value>
   </data>
@@ -509,6 +512,9 @@
   </data>
   <data name="RefusalProviderSignInNotTried" xml:space="preserve">
     <value>Sign in with the provider yourself before turning password sign-in off.</value>
+  </data>
+  <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
+    <value>With these settings no workspace admin could sign in. Allow the email domain of at least one, or keep password sign-in on for one who has a password.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>Only workspace admins can do this.</value>

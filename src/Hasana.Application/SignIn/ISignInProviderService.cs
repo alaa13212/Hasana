@@ -11,15 +11,16 @@ public interface ISignInProviderService
     Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Connects the sign-in provider in <paramref name="form" />, replacing the one connected before; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when its configuration cannot be read.
+    ///     Connects the sign-in provider in <paramref name="form" />, replacing the one before; refuses with <see cref="Refusal.ProviderUnreachable" />
+    ///     when its configuration cannot be read and with <see cref="Refusal.NoAdminCouldSignIn" /> when no workspace admin could sign in.
+    ///     A session or agent connection from the provider whose person's email domain is no longer allowed ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Turns password sign-in on or off; turning it off refuses with <see cref="Refusal.ProviderSignInNotTried" />
-    ///     until the admin asking has signed in through the connected provider. While it is off, a session or agent
-    ///     connection that came from a password ends at its next re-check.
+    ///     Turns password sign-in on or off; turning it off refuses with <see cref="Refusal.ProviderSignInNotTried" /> until the admin asking has
+    ///     signed in through the connected provider, and with <see cref="Refusal.NoAdminCouldSignIn" /> when it lets no workspace admin in.
+    ///     While it is off, a session or agent connection that came from a password ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> SwitchPasswordSignInAsync(PasswordSignInSwitch change, CancellationToken cancellationToken);
 }

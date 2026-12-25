@@ -360,6 +360,9 @@
   <data name="AllowedDomainsHint" xml:space="preserve">
     <value>لا يسجّل الدخول إلا من لديه بريد موثَّق على هذه النطاقات. افصل بينها بفواصل.</value>
   </data>
+  <data name="AllowedDomainsRemovalHint" xml:space="preserve">
+    <value>إذا أزلت نطاقًا، يُسجَّل خروج من دخلوا عبر المزوّد ببريد عليه خلال 30 دقيقة ويتوقف وكلاؤهم، ويبقى عملهم.</value>
+  </data>
   <data name="ProviderCallbackAddress" xml:space="preserve">
     <value>سجّل عنوان الرجوع هذا لدى المزوّد:</value>
   </data>
@@ -509,6 +512,9 @@
   </data>
   <data name="RefusalProviderSignInNotTried" xml:space="preserve">
     <value>سجّل الدخول عبر المزوّد بنفسك قبل إيقاف تسجيل الدخول بكلمة المرور.</value>
+  </data>
+  <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
+    <value>بهذه الإعدادات لن يستطيع أي مشرف على مساحة العمل تسجيل الدخول. اسمح بنطاق بريد أحدهم على الأقل، أو أبقِ تسجيل الدخول بكلمة المرور مفعَّلًا لمن لديه كلمة مرور.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>لا يستطيع هذا إلا مشرفو مساحة العمل.</value>

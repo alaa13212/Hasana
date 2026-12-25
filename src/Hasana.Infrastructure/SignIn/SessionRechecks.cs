@@ -47,8 +47,16 @@ internal sealed class SessionRechecks(
                 return SessionRecheck.ENDED;
             }
 
-            if (await FindActiveAsync(session.PersonId, cancellationToken) is null)
+            if (await FindActiveAsync(session.PersonId, cancellationToken) is not { } current)
                 return SessionRecheck.ENDED;
+
+            person = current;
+        }
+
+        if (signIn.IsFromProvider && !await IsAllowedAsync(person, cancellationToken))
+        {
+            logger.LogInformation("Session re-check ended a provider session, its email domain is no longer allowed for PersonId={PersonId}", person.Id);
+            return SessionRecheck.ENDED;
         }
 
         return await CheckGroupsAsync(signIn, cancellationToken);
@@ -56,6 +64,10 @@ internal sealed class SessionRechecks(
 
     private Task<Person?> FindActiveAsync(long personId, CancellationToken cancellationToken) =>
         db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken);
+
+    /// <summary>Whether the connected provider's allowed email domains, as they are now, let <paramref name="person" /> sign in.</summary>
+    private async Task<bool> IsAllowedAsync(Person person, CancellationToken cancellationToken) =>
+        await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is { } provider && provider.Allows(person);
 
     /// <summary>
     ///     Ends a session from the provider whose groups are no longer current while they are the Team source; any other goes on, and
@@ -70,7 +82,7 @@ internal sealed class SessionRechecks(
     }
 
     /// <summary>
-    ///     Trades the session's refresh token one request at a time, follows the groups in the answer and answers the sign-in to hold;
+    ///     Trades the session's refresh token one request at a time, follows the email and groups in the answer and answers the sign-in to hold;
     ///     a token traded less than <see cref="ProviderTokenTrade.REUSE_WINDOW" /> ago gives what that trade gave. It joins an open
     ///     transaction, and <paramref name="cancellationToken" /> stops it only until the token is sent to the provider.
     /// </summary>
@@ -98,7 +110,7 @@ internal sealed class SessionRechecks(
 
         TradeAnswer answer = await AskProviderAsync(trade, untilAsked);
         string given = answer.Refresh.RefreshToken;
-        DateTimeOffset? groupsReadAt = (await TryFollowGroupsAsync(trade.Person, answer))?.GroupsReadAt(now);
+        DateTimeOffset? groupsReadAt = (await TryFollowAsync(trade.Person, answer))?.GroupsReadAt(now);
         if (given != trade.RefreshToken)
         {
             await db.ProviderTokenTrades.Where(old => old.TradedAt <= reusableSince || old.TradedTokenHash == hash).ExecuteDeleteAsync();
@@ -122,15 +134,41 @@ internal sealed class SessionRechecks(
     }
 
     /// <summary>
-    ///     While the provider's groups are the Team source, sets the roles of <paramref name="person" /> from <paramref name="answer" />
-    ///     and answers whom it names; null when it names no groups. Refuses an ID token that fails a check or is another person's with
-    ///     <see cref="Refusal.ProviderSignInFailed" />, and an inactive person with <see cref="Refusal.PersonDeactivated" />.
+    ///     Notes the email <paramref name="answer" /> gives for <paramref name="person" /> and, while the provider's groups are the Team source,
+    ///     sets their roles from it and answers whom it names; null when it sets none. Refuses an email that is not verified, and, while
+    ///     the groups are the source, what <see cref="IdentifyAsync" /> refuses and an inactive person.
     /// </summary>
-    private async Task<ProviderIdentity?> TryFollowGroupsAsync(Person person, TradeAnswer answer)
+    private async Task<ProviderIdentity?> TryFollowAsync(Person person, TradeAnswer answer)
     {
         await db.HoldTeamSourceAsync(CancellationToken.None);
-        if (await db.ReadTeamSourceAsync(CancellationToken.None) != TeamSource.ProviderGroups
-            || await client.IdentifyAsync(answer.Provider, answer.Refresh) is not { } identity)
+        bool isGroupsSource = await db.ReadTeamSourceAsync(CancellationToken.None) == TeamSource.ProviderGroups;
+        ProviderIdentity? identity;
+        try
+        {
+            identity = await IdentifyAsync(person, answer);
+        }
+        catch (RefusedException) when (!isGroupsSource)
+        {
+            return null;
+        }
+
+        if (identity?.Email is not null)
+            await NoteEmailAsync(person, identity);
+
+        if (!isGroupsSource || identity?.Groups is not { } groups)
+            return null;
+
+        await groupMemberships.FollowAsync(person, groups, CancellationToken.None);
+        return identity;
+    }
+
+    /// <summary>
+    ///     Whom the ID token of <paramref name="answer" /> names, or null when it has none; refuses one that fails a check or is not
+    ///     that of <paramref name="person" /> with <see cref="Refusal.ProviderSignInFailed" />.
+    /// </summary>
+    private async Task<ProviderIdentity?> IdentifyAsync(Person person, TradeAnswer answer)
+    {
+        if (await client.IdentifyAsync(answer.Provider, answer.Refresh) is not { } identity)
             return null;
 
         if (identity.Subject != person.ProviderSubject)
@@ -139,11 +177,15 @@ internal sealed class SessionRechecks(
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        if (identity.Groups is not { } groups)
-            return null;
-
-        await groupMemberships.FollowAsync(person, groups, CancellationToken.None);
         return identity;
+    }
+
+    private Task NoteEmailAsync(Person person, ProviderIdentity identity)
+    {
+        if (!identity.HasVerifiedEmail)
+            throw new RefusedException(Refusal.ProviderEmailNotVerified);
+
+        return db.People.Where(candidate => candidate.Id == person.Id).NoteProviderEmailAsync(identity.Email, CancellationToken.None);
     }
 
     /// <summary>A trade of <paramref name="RefreshToken" /> for the session of <paramref name="Person" /> that came from <paramref name="SignIn" />.</summary>

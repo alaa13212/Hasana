@@ -50,8 +50,10 @@ internal sealed class ProviderSignIns(
         OpenedProvider opened = await connections.OpenAsync(cancellationToken);
         DateTimeOffset askedAt = clock.GetUtcNow();
         ProviderIdentity identity = await client.RedeemAsync(opened, new ProviderAnswer(ticket, finish.Code!), cancellationToken);
-        if (identity.Email is null || !identity.IsEmailVerified || !EmailAddress.IsValid(identity.Email))
+        if (!identity.HasVerifiedEmail)
             throw new RefusedException(Refusal.ProviderEmailNotVerified);
+
+        await db.People.Where(person => person.ProviderSubject == identity.Subject).NoteProviderEmailAsync(identity.Email, cancellationToken);
         if (!opened.Provider.AllowsEmail(identity.Email))
             throw new RefusedException(Refusal.ProviderEmailNotAllowed);
 
@@ -119,6 +121,7 @@ internal sealed class ProviderSignIns(
         }
 
         person.ProviderSubject = identity.Subject;
+        person.ProviderEmail = normalised;
         try
         {
             await db.SaveChangesAsync(cancellationToken);
