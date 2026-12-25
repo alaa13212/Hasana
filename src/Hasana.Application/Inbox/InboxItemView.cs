@@ -15,6 +15,12 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The name of the task, project, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
     public string? Subject { get; init; }
 
+    /// <summary>The name of the project whose page shows the task the item is about; null for none the recipient reads and for an item about no task.</summary>
+    public string? TaskProject { get; init; }
+
+    /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
+    public InboxGroupView? Group { get; init; }
+
     /// <summary>The view of <paramref name="item" />, which needs its actor and Rule loaded, with what <paramref name="readout" /> read beside it; an item about a project links to that project.</summary>
     public static InboxItemView From(InboxItem item, InboxItemReadout readout) =>
         new(item.Id, item.Kind, item.ActorKind == ActorKind.Rule ? ActorSummary.OfRule(readout.IsRuleKnown ? item.Rule : null) : ActorSummary.Of(item.Actor, item.ActorKind), item.TaskId, item.ProjectId ?? readout.PageProjectId, readout.Text, item.CreatedAt, item.IsNew,
@@ -22,5 +28,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
         {
             Subject = readout.Subject,
             GoalId = item.GoalId,
+            TaskProject = readout.PageProjectName,
+            Group = readout.Group,
         };
 }

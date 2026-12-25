@@ -83,69 +83,95 @@
             }
             else
             {
-                <ItemList TItem="InboxItemView" Id="inbox-items" Items="_items" EmptyText="@EmptyText" IsPlain="true" ItemKey="item => item.Id" ItemId="ItemElementId" ItemClass="RowClass" ItemHeading="HeadingOf">
-                    <ItemTemplate Context="item">
+                <ItemList TItem="InboxRow" Id="inbox-items" Items="_rows" EmptyText="@EmptyText" IsPlain="true" ItemKey="row => row.Key" ItemId="row => row.ElementId" ItemClass="RowClass" ItemHeading="row => _headings.GetValueOrDefault(row.Key)">
+                    <ItemTemplate Context="row">
                         <span class="inbox-dot">
-                            @if (IsFeed && item.IsNew)
+                            @if (IsFeed && row.IsNew)
                             {
                                 <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
                             }
                         </span>
-                        @if (IconOf(item.Kind) is { } icon)
+                        @if (!row.IsWithin)
                         {
-                            <span class="avatar-initials avatar-initials-sm" aria-hidden="true"><Icon Name="icon" Class="size-3.5"/></span>
-                        }
-                        else
-                        {
-                            <ActorAvatar Actor="item.Actor" IsSmall="true"/>
+                            @if (IconOf(row.Item.Kind) is { } icon)
+                            {
+                                <span class="avatar-initials avatar-initials-sm" aria-hidden="true"><Icon Name="icon" Class="size-3.5"/></span>
+                            }
+                            else
+                            {
+                                <ActorAvatar Actor="row.Item.Actor" IsSmall="true"/>
+                            }
                         }
                         <div class="inbox-words">
-                            <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
-                            @if (!string.IsNullOrEmpty(item.Asked))
+                            @if (row.IsGroup)
                             {
-                                <p class="item-asked text-muted" dir="auto" title="@item.Asked">@item.Asked</p>
+                                <InboxGroupFold Row="row" IsOpen="IsUnfolded(row)" OnTurn="() => Turn(row)"/>
+                            }
+                            else
+                            {
+                                <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
+                                    @if (row.IsWithin && row.Item.Subject is { } name)
+                                    {
+                                        <span class="inbox-which"><UserText Text="@name"/></span>
+                                    }
+                                    else
+                                    {
+                                        <InboxSentence Row="row"/>
+                                    }
+                                </a>
+                                @if (row.IsWithin && row.Item.TaskProject is { } project)
+                                {
+                                    <span class="inbox-project text-muted" title="@project"><UserText Text="@project"/></span>
+                                }
+                                @if (!string.IsNullOrEmpty(row.Item.Asked))
+                                {
+                                    <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
+                                }
                             }
                         </div>
                         <div class="inbox-facts text-muted">
-                            @if (item.Standing.IsSettled)
+                            @if (!row.IsGroup)
                             {
-                                <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
+                                @if (row.Item.Standing.IsSettled)
+                                {
+                                    <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
+                                }
+                                else if (row.Item.Standing.DueDate is { } due)
+                                {
+                                    <DueWhen Day="due" IsRequested="row.Item.Standing.IsRequestedDate"/>
+                                }
+                                @if (row.Item.Standing.MoreCount > 0)
+                                {
+                                    <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(row.Item.Standing.MoreCount), row.Item.Standing.MoreCount]</span>
+                                }
                             }
-                            else if (item.Standing.DueDate is { } due)
-                            {
-                                <DueWhen Day="due" IsRequested="item.Standing.IsRequestedDate"/>
-                            }
-                            @if (item.Standing.MoreCount > 0)
-                            {
-                                <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(item.Standing.MoreCount), item.Standing.MoreCount]</span>
-                            }
-                            @if (Shown == InboxView.Snoozed && item.SnoozedUntil is { } until)
+                            @if (Shown == InboxView.Snoozed && row.Item.SnoozedUntil is { } until)
                             {
                                 <span class="snoozed-until">@Localizer["SnoozedUntil"] <RelativeTime At="until"/></span>
                             }
                         </div>
                         <div class="inbox-end">
-                            <span class="inbox-time"><RelativeTime At="item.At"/></span>
+                            <span class="inbox-time"><RelativeTime At="row.Item.At"/></span>
                             <div class="row-tools">
                                 @if (IsFeed)
                                 {
-                                    <SnoozeMenu ItemId="item.Id" ItemText="@item.Text" OnPick="period => SnoozeAsync(item, period)"/>
+                                    <SnoozeMenu Key="@row.Key" ItemText="@row.Text" OnPick="period => SnoozeAsync(row, period)"/>
                                 }
                                 else
                                 {
-                                    <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
-                                                  OnClick="() => RestoreAsync(item)"/>
+                                    <ActionButton Id="@($"restore-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", row.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
+                                                  OnClick="() => RestoreAsync(row)"/>
                                 }
                                 @if (CanArchive)
                                 {
-                                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
-                                                  OnClick="() => ArchiveAsync(item)"/>
+                                    <ActionButton Id="@($"archive-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", row.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
+                                                  OnClick="() => ArchiveAsync(row)"/>
                                 }
                             </div>
                         </div>
-                        @if (item.AccessRequest is { } request)
+                        @if (row.Item.AccessRequest is { } request)
                         {
-                            <div class="inbox-answer"><AccessRequestAnswer Kind="item.Kind" Request="request" OnChanged="ReloadAsync"/></div>
+                            <div class="inbox-answer"><AccessRequestAnswer Kind="row.Item.Kind" Request="request" OnChanged="ReloadAsync"/></div>
                         }
                     </ItemTemplate>
                 </ItemList>
@@ -182,8 +208,20 @@
         [InboxView.All, InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity];
 
     private readonly HashSet<long> _listedAsNew = [];
+
+    /// <summary>The ids of the items whose Inbox group shows them.</summary>
+    private readonly HashSet<long> _unfolded = [];
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
+
+    /// <summary>The items as rows, an Inbox group in one.</summary>
+    private List<InboxRow> _folded = [];
+
+    /// <summary>The rows listed, those of unfolded groups below them.</summary>
+    private List<InboxRow> _rows = [];
+
+    /// <summary>What opens the groups of days, by the key of the row it stands above.</summary>
+    private Dictionary<string, string> _headings = [];
     private InboxView? _listedView;
 
     /// <summary>The view whose items show; null until they are read.</summary>
@@ -231,12 +269,10 @@
     /// <summary>What the view lists that opens beside it, in order: the requests of the Intake view, else the items about a task.</summary>
     private IReadOnlyList<long> StepIds => Shown == InboxView.Intake
         ? (_intake ?? []).SelectMany(group => group.Tasks).Select(row => row.Id).ToList()
-        : (_items ?? []).Where(item => item.TaskId is not null).Select(item => item.Id).ToList();
+        : _folded.SelectMany(row => row.Items).Where(item => item.TaskId is not null).Select(item => item.Id).ToList();
 
-    /// <summary>The items listed, as Shortcuts act on them.</summary>
-    private List<ShortcutTarget> Rows => _items!
-        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null, TaskId = item.TaskId, Actions = ActionsOf(item) })
-        .ToList();
+    /// <summary>The rows listed, as Shortcuts act on them.</summary>
+    private List<ShortcutTarget> Rows => _rows.Select(TargetOf).ToList();
 
     /// <summary>Whether the items listed can be archived.</summary>
     private bool CanArchive => Shown != InboxView.Archived;
@@ -245,14 +281,7 @@
     private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;
 
     /// <summary>What comes after the opened one, by the order it was opened in, and is still listed; null for none.</summary>
-    private long? NextId
-    {
-        get
-        {
-            HashSet<long> listed = StepIds.ToHashSet();
-            return _openedAmong.SkipWhile(id => id != OpenedId).Skip(1).Where(listed.Contains).Select(id => (long?)id).FirstOrDefault();
-        }
-    }
+    private long? NextId => NextBeside([]);
 
     /// <summary>Whether what the opened item asks of the person is done, by them or another.</summary>
     private bool IsOpenedSettled => Shown == InboxView.Intake
@@ -309,6 +338,17 @@
         _ => InboxView.AssignedToMe,
     };
 
+    private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
+        ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsOpenedBeside = false, Actions = ActionsOf(row) }
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+
+    /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
+    private long? NextBeside(IReadOnlyList<InboxItemView> leaving)
+    {
+        HashSet<long> listed = StepIds.Except(leaving.Select(item => item.Id)).ToHashSet();
+        return _openedAmong.SkipWhile(id => id != OpenedId).Skip(1).Where(listed.Contains).Select(id => (long?)id).FirstOrDefault();
+    }
+
     private int NewIn(InboxView view) =>
         view == InboxView.All ? _queues!.Sum(summary => summary.NewCount)
         : QueueOf(view) is { } queue ? _queues!.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
@@ -350,6 +390,7 @@
     {
         await base.OnInitializedAsync();
         _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
+        ListRows();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -383,8 +424,9 @@
             InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
             InboxView.Intake => [],
             InboxView.All => await ReadEverythingAsync(cancellationToken),
-            _ => NewFirst(await Inbox.GetItemsAsync(Queue!.Value, cancellationToken)),
+            _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
         };
+        Fold();
         _itemsView = _listedView;
         _itemsReadFor = asked;
     }
@@ -396,19 +438,67 @@
         foreach (InboxQueueSummary summary in _queues!)
             items.AddRange(await Inbox.GetItemsAsync(summary.Queue, cancellationToken));
 
-        return NewFirst(items);
+        return items.DistinctBy(item => item.Id).ToList();
     }
 
-    /// <summary>Each of <paramref name="items" /> once: those new since the view was opened first, then the latest.</summary>
-    private List<InboxItemView> NewFirst(IReadOnlyList<InboxItemView> items)
+    /// <summary>Puts the items read in rows: in a feed those with something new since the view was opened first, then the latest.</summary>
+    private void Fold()
     {
-        _listedAsNew.UnionWith(items.Where(item => item.IsNew).Select(item => item.Id));
-        return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
+        _folded = InboxRow.ListOf(_items!);
+        if (IsFeed)
+        {
+            _listedAsNew.UnionWith(_items!.Where(item => item.IsNew).Select(item => item.Id));
+            _folded = _folded.OrderByDescending(IsListedAsNew).ThenByDescending(row => row.Item.At).ToList();
+        }
+
+        ListRows();
+    }
+
+    /// <summary>Lists the rows with those of unfolded groups below them, and what opens each day.</summary>
+    private void ListRows()
+    {
+        _rows = _folded.SelectMany(row => IsUnfolded(row) ? [row, .. row.Unfold()] : new[] { row }).ToList();
+        _headings = [];
+        if (!IsFeed || _calendar is not { } calendar)
+            return;
+
+        string? above = null;
+        foreach (InboxRow row in _folded)
+        {
+            string heading = IsListedAsNew(row) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(row.Item.At), calendar);
+            if (heading != above)
+                _headings.Add(row.Key, heading);
+
+            above = heading;
+        }
+    }
+
+    private bool IsListedAsNew(InboxRow row) => row.Items.Any(item => _listedAsNew.Contains(item.Id));
+
+    private bool IsUnfolded(InboxRow row) => row.IsGroup && row.Items.Any(item => _unfolded.Contains(item.Id));
+
+    /// <summary>Unfolds a group in place, or folds it again.</summary>
+    private void Turn(InboxRow group)
+    {
+        bool isOpen = IsUnfolded(group);
+        foreach (InboxItemView item in group.Items)
+        {
+            if (isOpen)
+                _unfolded.Remove(item.Id);
+            else
+                _unfolded.Add(item.Id);
+        }
+
+        ListRows();
+    }
+
+    private void TurnShown(InboxRow group)
+    {
+        Turn(group);
+        StateHasChanged();
     }
 
     protected override string AddressOf(SavedViewSettings settings) => InboxLink.PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
-
-    private static string LinkIdOf(long itemId) => $"inbox-open-{itemId}";
 
     /// <summary>The address that opens what <see cref="StepIds" /> names by <paramref name="id" />.</summary>
     private string StepPath(long id) => Shown == InboxView.Intake ? IntakeTaskPath(id) : InboxLink.PathOf(Shown, id);
@@ -431,23 +521,8 @@
             await Elements.FocusIfLostAsync(StepFocusId);
     }
 
-    private static string ItemElementId(InboxItemView item) => $"inbox-item-{item.Id}";
-
-    private string RowClass(InboxItemView item) => $"inbox-row row-linked {(item.IsNew && IsFeed ? "is-new" : null)} {(item.Id == _openItemId ? "task-row-open" : null)}";
-
-    /// <summary>What opens the group <paramref name="item" /> starts in a feed: that it is new, else the day it came; null for the others and for what was put away.</summary>
-    private string? HeadingOf(InboxItemView item)
-    {
-        if (!IsFeed || _calendar is not { } calendar)
-            return null;
-
-        int place = _items!.ToList().IndexOf(item);
-        string group = GroupOf(item, calendar);
-        return place > 0 && GroupOf(_items![place - 1], calendar) == group ? null : group;
-    }
-
-    private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
+    private string RowClass(InboxRow row) =>
+        $"inbox-row row-linked {(row.IsNew && IsFeed ? "is-new" : null)} {(row.IsWithin ? "is-within" : null)} {(!row.IsGroup && row.Has(_openItemId) ? "task-row-open" : null)}";
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen, with the others its message stands for, reading the Inbox again for one that is not listed; one not listed then opens nothing.</summary>
     private async Task OpenAsync()
@@ -463,6 +538,12 @@
         InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
         _openTaskId = opened?.TaskId;
         _openProjectId = opened?.ProjectId;
+        if (opened is not null)
+        {
+            _unfolded.Add(opened.Id);
+            ListRows();
+        }
+
         FollowOpening();
         if (asked is { } itemId && With is { Length: > 0 } others)
             await ActAsync(() => Inbox.MarkItemsSeenAsync([itemId, .. others], CancellationToken.None));
@@ -488,7 +569,7 @@
     private void Close()
     {
         if (OpenedId is { } id)
-            _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : LinkIdOf(id);
+            _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : _rows.Find(row => !row.IsGroup && row.Has(id))?.LinkId;
 
         _openTaskId = null;
         Navigation.NavigateTo(InboxLink.PathOf(Shown));
@@ -502,36 +583,42 @@
             await Inbox.MarkQueueSeenAsync(each, CancellationToken.None);
     });
 
-    /// <summary>What Shortcuts do to <paramref name="item" /> itself: each presses the button its row shows.</summary>
-    private IReadOnlyList<RowAction> ActionsOf(InboxItemView item) =>
+    /// <summary>What Shortcuts do to <paramref name="row" /> itself: each presses the button it shows.</summary>
+    private IReadOnlyList<RowAction> ActionsOf(InboxRow row) =>
     [
-        new(Shortcut.ArchiveItem, () => InvokeAsync(() => ArchiveAsync(item))) { IsAllowed = CanArchive },
-        new(Shortcut.SnoozeItem, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(item.Id))) { IsAllowed = IsFeed },
-        new(Shortcut.RestoreItem, () => InvokeAsync(() => RestoreAsync(item))) { IsAllowed = !IsFeed },
+        new(Shortcut.ArchiveItem, () => InvokeAsync(() => ArchiveAsync(row))) { IsAllowed = CanArchive },
+        new(Shortcut.SnoozeItem, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(row.Key))) { IsAllowed = IsFeed },
+        new(Shortcut.RestoreItem, () => InvokeAsync(() => RestoreAsync(row))) { IsAllowed = !IsFeed },
     ];
 
-    private Task ArchiveAsync(InboxItemView item) => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None));
-
-    private Task RestoreAsync(InboxItemView item) => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None));
-
-    private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
-        PutAwayAsync(item, () => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));
-
-    /// <summary>Runs <paramref name="change" />, which takes <paramref name="item" /> off the list, then opens the next item when it was the open one and moves focus to the row that took its place, else to the tab.</summary>
-    private async Task PutAwayAsync(InboxItemView item, Func<Task> change)
+    private Task SnoozeAsync(InboxRow row, SnoozePeriod period)
     {
-        List<long> ids = _items!.Select(listed => listed.Id).ToList();
-        int place = ids.IndexOf(item.Id);
-        long? nextId = NextId;
+        SnoozeInboxItemForm form = new() { ItemId = row.Item.Id, Period = period };
+        return PutAwayAsync(row, () => row.IsGroup ? Inbox.SnoozeGroupAsync(form, CancellationToken.None) : Inbox.SnoozeAsync(form, CancellationToken.None));
+    }
+
+    private Task ArchiveAsync(InboxRow row) =>
+        PutAwayAsync(row, () => row.IsGroup ? Inbox.ArchiveGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.ArchiveAsync(row.Item.Id, CancellationToken.None));
+
+    private Task RestoreAsync(InboxRow row) =>
+        PutAwayAsync(row, () => row.IsGroup ? Inbox.RestoreGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.RestoreAsync(row.Item.Id, CancellationToken.None));
+
+    /// <summary>Runs <paramref name="change" />, which takes <paramref name="row" /> off the list, then opens the next item when it held the open one and moves focus to the row that took its place, else to the tab.</summary>
+    private async Task PutAwayAsync(InboxRow row, Func<Task> change)
+    {
+        int place = _rows.FindIndex(listed => listed.Key == row.Key);
+        InboxRow? following = _rows.Skip(place + 1).FirstOrDefault(listed => !row.IsGroup || !listed.IsWithin) ?? _rows.Take(place).LastOrDefault();
+        long? nextId = NextBeside(row.Items);
+        bool isOpen = row.Has(Item);
         await ActAsync(change);
         if (Refusal is not null)
             return;
 
-        if (item.Id == Item && nextId is { } opening)
+        if (isOpen && nextId is { } opening)
             Navigation.NavigateTo(StepPath(opening));
-        else if (item.Id == Item)
+        else if (isOpen)
             Close();
 
-        _toFocus = ids.Count > 1 ? LinkIdOf(ids[place + 1 < ids.Count ? place + 1 : place - 1]) : InboxTabs.IdOf(Shown);
+        _toFocus = following?.LinkId ?? InboxTabs.IdOf(Shown);
     }
 }

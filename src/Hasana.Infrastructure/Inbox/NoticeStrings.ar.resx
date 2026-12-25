@@ -330,4 +330,115 @@
   <data name="MoreAboutTaskOther" xml:space="preserve">
     <value>و{0} إشعار آخر عن هذه المهمة</value>
   </data>
+  <data name="RulesOfProject" xml:space="preserve">
+    <value>قواعد المشروع {0}</value>
+  </data>
+  <data name="GroupAssignedTwo" xml:space="preserve">
+    <value>أُسندت إليك مهمتان بواسطة {0}</value>
+  </data>
+  <data name="GroupAssignedFew" xml:space="preserve">
+    <value>أُسندت إليك {1:N0} مهام بواسطة {0}</value>
+  </data>
+  <data name="GroupAssignedMany" xml:space="preserve">
+    <value>أُسندت إليك {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupAssignedOther" xml:space="preserve">
+    <value>أُسندت إليك {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupLandedInIntakeTwo" xml:space="preserve">
+    <value>وصلت مهمتان إلى طلبات فريق {2} من {0}</value>
+  </data>
+  <data name="GroupLandedInIntakeFew" xml:space="preserve">
+    <value>وصلت {1:N0} مهام إلى طلبات فريق {2} من {0}</value>
+  </data>
+  <data name="GroupLandedInIntakeMany" xml:space="preserve">
+    <value>وصلت {1:N0} مهمة إلى طلبات فريق {2} من {0}</value>
+  </data>
+  <data name="GroupLandedInIntakeOther" xml:space="preserve">
+    <value>وصلت {1:N0} مهمة إلى طلبات فريق {2} من {0}</value>
+  </data>
+  <data name="GroupTriageTargetPassedTwo" xml:space="preserve">
+    <value>تجاوزت مهمتان في طلبات فريق {2} مهلة الفرز</value>
+  </data>
+  <data name="GroupTriageTargetPassedFew" xml:space="preserve">
+    <value>تجاوزت {1:N0} مهام في طلبات فريق {2} مهلة الفرز</value>
+  </data>
+  <data name="GroupTriageTargetPassedMany" xml:space="preserve">
+    <value>تجاوزت {1:N0} مهمة في طلبات فريق {2} مهلة الفرز</value>
+  </data>
+  <data name="GroupTriageTargetPassedOther" xml:space="preserve">
+    <value>تجاوزت {1:N0} مهمة في طلبات فريق {2} مهلة الفرز</value>
+  </data>
+  <data name="GroupReviewApprovedTwo" xml:space="preserve">
+    <value>تمت الموافقة على مهمتين بواسطة {0}</value>
+  </data>
+  <data name="GroupReviewApprovedFew" xml:space="preserve">
+    <value>تمت الموافقة على {1:N0} مهام بواسطة {0}</value>
+  </data>
+  <data name="GroupReviewApprovedMany" xml:space="preserve">
+    <value>تمت الموافقة على {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupReviewApprovedOther" xml:space="preserve">
+    <value>تمت الموافقة على {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupDeclinedTwo" xml:space="preserve">
+    <value>رُفضت مهمتان بواسطة {0}</value>
+  </data>
+  <data name="GroupDeclinedFew" xml:space="preserve">
+    <value>رُفضت {1:N0} مهام بواسطة {0}</value>
+  </data>
+  <data name="GroupDeclinedMany" xml:space="preserve">
+    <value>رُفضت {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupDeclinedOther" xml:space="preserve">
+    <value>رُفضت {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupMergedAsDuplicateTwo" xml:space="preserve">
+    <value>أُغلقت مهمتان كمكررتين بواسطة {0}</value>
+  </data>
+  <data name="GroupMergedAsDuplicateFew" xml:space="preserve">
+    <value>أُغلقت {1:N0} مهام كمكررة بواسطة {0}</value>
+  </data>
+  <data name="GroupMergedAsDuplicateMany" xml:space="preserve">
+    <value>أُغلقت {1:N0} مهمة كمكررة بواسطة {0}</value>
+  </data>
+  <data name="GroupMergedAsDuplicateOther" xml:space="preserve">
+    <value>أُغلقت {1:N0} مهمة كمكررة بواسطة {0}</value>
+  </data>
+  <data name="GroupBlockingTaskAddedTwo" xml:space="preserve">
+    <value>جعل {0} مهمتين من مهامك تنتظران مهام ما زالت مفتوحة</value>
+  </data>
+  <data name="GroupBlockingTaskAddedFew" xml:space="preserve">
+    <value>جعل {0} {1:N0} مهام من مهامك تنتظر مهام ما زالت مفتوحة</value>
+  </data>
+  <data name="GroupBlockingTaskAddedMany" xml:space="preserve">
+    <value>جعل {0} {1:N0} مهمة من مهامك تنتظر مهام ما زالت مفتوحة</value>
+  </data>
+  <data name="GroupBlockingTaskAddedOther" xml:space="preserve">
+    <value>جعل {0} {1:N0} مهمة من مهامك تنتظر مهام ما زالت مفتوحة</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedTwo" xml:space="preserve">
+    <value>أُكملت مهام كانت تنتظرها مهمتان من مهامك بواسطة {0}</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedFew" xml:space="preserve">
+    <value>أُكملت مهام كانت تنتظرها {1:N0} مهام من مهامك بواسطة {0}</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedMany" xml:space="preserve">
+    <value>أُكملت مهام كانت تنتظرها {1:N0} مهمة من مهامك بواسطة {0}</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedOther" xml:space="preserve">
+    <value>أُكملت مهام كانت تنتظرها {1:N0} مهمة من مهامك بواسطة {0}</value>
+  </data>
+  <data name="GroupFormTaskUnassignedTwo" xml:space="preserve">
+    <value>أُرسلت مهمتان عبر نماذج بواسطة {0}، ولم تُسنَدا إلى أحد</value>
+  </data>
+  <data name="GroupFormTaskUnassignedFew" xml:space="preserve">
+    <value>أُرسلت {1:N0} مهام عبر نماذج بواسطة {0}، ولم تُسنَد إلى أحد</value>
+  </data>
+  <data name="GroupFormTaskUnassignedMany" xml:space="preserve">
+    <value>أُرسلت {1:N0} مهمة عبر نماذج بواسطة {0}، ولم تُسنَد إلى أحد</value>
+  </data>
+  <data name="GroupFormTaskUnassignedOther" xml:space="preserve">
+    <value>أُرسلت {1:N0} مهمة عبر نماذج بواسطة {0}، ولم تُسنَد إلى أحد</value>
+  </data>
 </root>

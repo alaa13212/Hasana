@@ -330,4 +330,115 @@
   <data name="MoreAboutTaskOther" xml:space="preserve">
     <value>and {0} more about this task</value>
   </data>
+  <data name="RulesOfProject" xml:space="preserve">
+    <value>The rules of {0}</value>
+  </data>
+  <data name="GroupAssignedTwo" xml:space="preserve">
+    <value>{0} assigned you {1:N0} tasks</value>
+  </data>
+  <data name="GroupAssignedFew" xml:space="preserve">
+    <value>{0} assigned you {1:N0} tasks</value>
+  </data>
+  <data name="GroupAssignedMany" xml:space="preserve">
+    <value>{0} assigned you {1:N0} tasks</value>
+  </data>
+  <data name="GroupAssignedOther" xml:space="preserve">
+    <value>{0} assigned you {1:N0} tasks</value>
+  </data>
+  <data name="GroupLandedInIntakeTwo" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks to {2}'s Intake</value>
+  </data>
+  <data name="GroupLandedInIntakeFew" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks to {2}'s Intake</value>
+  </data>
+  <data name="GroupLandedInIntakeMany" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks to {2}'s Intake</value>
+  </data>
+  <data name="GroupLandedInIntakeOther" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks to {2}'s Intake</value>
+  </data>
+  <data name="GroupTriageTargetPassedTwo" xml:space="preserve">
+    <value>{1:N0} tasks in {2}'s Intake have passed the triage target</value>
+  </data>
+  <data name="GroupTriageTargetPassedFew" xml:space="preserve">
+    <value>{1:N0} tasks in {2}'s Intake have passed the triage target</value>
+  </data>
+  <data name="GroupTriageTargetPassedMany" xml:space="preserve">
+    <value>{1:N0} tasks in {2}'s Intake have passed the triage target</value>
+  </data>
+  <data name="GroupTriageTargetPassedOther" xml:space="preserve">
+    <value>{1:N0} tasks in {2}'s Intake have passed the triage target</value>
+  </data>
+  <data name="GroupReviewApprovedTwo" xml:space="preserve">
+    <value>{0} approved {1:N0} tasks</value>
+  </data>
+  <data name="GroupReviewApprovedFew" xml:space="preserve">
+    <value>{0} approved {1:N0} tasks</value>
+  </data>
+  <data name="GroupReviewApprovedMany" xml:space="preserve">
+    <value>{0} approved {1:N0} tasks</value>
+  </data>
+  <data name="GroupReviewApprovedOther" xml:space="preserve">
+    <value>{0} approved {1:N0} tasks</value>
+  </data>
+  <data name="GroupDeclinedTwo" xml:space="preserve">
+    <value>{0} declined {1:N0} tasks</value>
+  </data>
+  <data name="GroupDeclinedFew" xml:space="preserve">
+    <value>{0} declined {1:N0} tasks</value>
+  </data>
+  <data name="GroupDeclinedMany" xml:space="preserve">
+    <value>{0} declined {1:N0} tasks</value>
+  </data>
+  <data name="GroupDeclinedOther" xml:space="preserve">
+    <value>{0} declined {1:N0} tasks</value>
+  </data>
+  <data name="GroupMergedAsDuplicateTwo" xml:space="preserve">
+    <value>{0} closed {1:N0} tasks as duplicates</value>
+  </data>
+  <data name="GroupMergedAsDuplicateFew" xml:space="preserve">
+    <value>{0} closed {1:N0} tasks as duplicates</value>
+  </data>
+  <data name="GroupMergedAsDuplicateMany" xml:space="preserve">
+    <value>{0} closed {1:N0} tasks as duplicates</value>
+  </data>
+  <data name="GroupMergedAsDuplicateOther" xml:space="preserve">
+    <value>{0} closed {1:N0} tasks as duplicates</value>
+  </data>
+  <data name="GroupBlockingTaskAddedTwo" xml:space="preserve">
+    <value>{0} made {1:N0} of your tasks wait on tasks that are still open</value>
+  </data>
+  <data name="GroupBlockingTaskAddedFew" xml:space="preserve">
+    <value>{0} made {1:N0} of your tasks wait on tasks that are still open</value>
+  </data>
+  <data name="GroupBlockingTaskAddedMany" xml:space="preserve">
+    <value>{0} made {1:N0} of your tasks wait on tasks that are still open</value>
+  </data>
+  <data name="GroupBlockingTaskAddedOther" xml:space="preserve">
+    <value>{0} made {1:N0} of your tasks wait on tasks that are still open</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedTwo" xml:space="preserve">
+    <value>{0} completed tasks that {1:N0} of your tasks were waiting on</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedFew" xml:space="preserve">
+    <value>{0} completed tasks that {1:N0} of your tasks were waiting on</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedMany" xml:space="preserve">
+    <value>{0} completed tasks that {1:N0} of your tasks were waiting on</value>
+  </data>
+  <data name="GroupBlockingTaskCompletedOther" xml:space="preserve">
+    <value>{0} completed tasks that {1:N0} of your tasks were waiting on</value>
+  </data>
+  <data name="GroupFormTaskUnassignedTwo" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks through forms, and nobody is assigned to them</value>
+  </data>
+  <data name="GroupFormTaskUnassignedFew" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks through forms, and nobody is assigned to them</value>
+  </data>
+  <data name="GroupFormTaskUnassignedMany" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks through forms, and nobody is assigned to them</value>
+  </data>
+  <data name="GroupFormTaskUnassignedOther" xml:space="preserve">
+    <value>{0} sent {1:N0} tasks through forms, and nobody is assigned to them</value>
+  </data>
 </root>

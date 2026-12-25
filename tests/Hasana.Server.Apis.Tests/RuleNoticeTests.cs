@@ -3,6 +3,9 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -129,6 +132,54 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
         Assert.Equal((mentioned.Id, NoticeKind.Assigned, "Mona Al-Saud", true), (told.Id, told.Kind, told.Actor.Name, told.IsNew));
     }
 
+    [Fact]
+    public async Task What_the_rules_of_a_project_did_is_one_group_named_by_the_project_and_apart_from_a_persons_own_changes()
+    {
+        await Rules.MakeAsync(("Sketches", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
+        await AddAsync("Sketch");
+        await AddAsync("Ink");
+        long byHand = await Cast.Mona.QuickAddAsync(await Cast.Mona.CreateProjectAsync("Ideas", Cast.ArtId), "By hand");
+        await Cast.Mona.AssignAsync(byHand, Cast.Dina.Id);
+
+        IReadOnlyList<InboxItemView> items = await ItemsAsync(Cast.Dina, InboxQueue.AssignedToMe);
+
+        Assert.Null(items.Single(item => item.TaskId == byHand).Group);
+        Assert.Equal([("The rules of \u2068Spring release\u2069 assigned you 2 tasks", "Spring release")],
+            items.Where(item => item.TaskId != byHand).Select(item => (item.Group!.Text, item.Group.Subject)).Distinct());
+    }
+
+    [Fact]
+    public async Task A_group_names_the_project_of_its_rules_while_the_rule_of_one_of_its_items_is_known()
+    {
+        await Rules.MakeAsync(("Sketches", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
+        await AddAsync("Sketch");
+        long newest = await AddAsync("Ink");
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+            await db.InboxItems.Where(item => item.TaskId == newest).ExecuteUpdateAsync(set => set.SetProperty(item => item.RuleId, (long?)null), Ct);
+
+        Assert.Equal(["The rules of \u2068Spring release\u2069 assigned you 2 tasks"], (await ItemsAsync(Cast.Dina, InboxQueue.AssignedToMe)).Select(item => item.Group!.Text).Distinct());
+    }
+
+    [Fact]
+    public async Task Two_rules_of_a_project_the_reader_may_not_read_are_one_group_that_names_neither_it_nor_them()
+    {
+        long secret = await Cast.Mona.CreateProjectAsync("Zeppelin", (Cast.ArtId, ItemVisibility.Private));
+        long design = await Cast.Workspace.CreateTeamAsync("Design");
+        TestWorkspace.Member lead = await Cast.Workspace.AddPersonToAsync("Nora Hadi", (design, TeamRole.Lead));
+        foreach ((string name, RuleTriggerForm trigger) in new[] { ("On arrival", RuleCast.Added), ("Once started", RuleCast.Gets(WorkStatus.InProgress)) })
+        {
+            long rule = await Rules.MakeAsync(Cast.Mona, new RuleForm { ProjectId = secret, Name = name, Trigger = trigger, Actions = [RuleCast.SendTo(design)] });
+            long task = await Cast.Mona.QuickAddAsync(secret, name);
+            await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
+            await Rules.RunAsync();
+            await Rules.Of(Cast.Mona).DeleteRuleAsync(rule, Ct);
+        }
+
+        IReadOnlyList<InboxItemView> items = await ItemsAsync(lead, InboxQueue.TeamIntake);
+        Assert.Equal([("A rule sent 2 tasks to \u2068Design\u2069's Intake", null)], items.Select(item => (item.Group!.Text, item.Group.Subject)).Distinct());
+        Assert.All(items, item => Assert.Null(item.TaskProject));
+    }
+
     private static string Mention(TestWorkspace.Member member) => $"[@x](hasana:person/{member.Id})";
 
     /// <summary>Asserts that no notice is kept behind an Inbox item.</summary>
@@ -137,6 +188,9 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         Assert.False(await db.InboxItems.AnyAsync(item => item.InFrontId != null, Ct));
     }
+
+    private Task<IReadOnlyList<InboxItemView>> ItemsAsync(TestWorkspace.Member member, InboxQueue queue) =>
+        Cast.Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(queue, Ct);
 
     private async Task SeeAsync(TestWorkspace.Member member, long taskId) =>
         await Cast.Workspace.Server.Api<IInboxService>(member.Browser).MarkItemsSeenAsync((await Rules.InboxAsync(member, taskId)).Select(row => row.Item.Id).ToArray(), Ct);

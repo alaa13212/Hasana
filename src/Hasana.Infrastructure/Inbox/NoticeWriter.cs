@@ -17,6 +17,8 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string ORGANISATION_SUFFIX = "OfOrganisation";
     private const string RULE_KEY = "ARule";
     private const string NAMED_RULE_KEY = "NamedRule";
+    private const string PROJECT_RULES_KEY = "RulesOfProject";
+    private const string GROUP_PREFIX = "Group";
     private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
@@ -33,6 +35,18 @@ internal sealed class NoticeWriter : INoticeWriter
             key += PROJECT_SUFFIX;
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+    }
+
+    public string WriteGroup(GroupWording wording, Language language)
+    {
+        CultureInfo culture = language.CreateCulture();
+        string actor = wording switch
+        {
+            { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
+            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
+            _ => wording.Actor.Isolated(),
+        };
+        return string.Format(culture, TemplateOf(GROUP_PREFIX + wording.Kind + wording.Count.PluralForm(), culture), actor, wording.Count, wording.Team.Isolated());
     }
 
     public string WriteMore(int count, Language language)

@@ -19,6 +19,7 @@ namespace Hasana.Domain.Inbox;
 /// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 [Index(nameof(CauseId), nameof(TaskId))]
+[Index(nameof(RecipientId), nameof(GroupKey))]
 public sealed class InboxItem
 {
     private static readonly TimeSpan THREE_HOURS = TimeSpan.FromHours(3);
@@ -92,6 +93,15 @@ public sealed class InboxItem
 
     /// <summary>The id of the item in the Inbox that tells the recipient of the same change and task and asks as much or more; null for an item in the Inbox itself.</summary>
     public long? InFrontId { get; set; }
+
+    /// <summary>What the item has in common with those it can form an Inbox group with, as <see cref="InboxGroupKey" /> writes it; null for one that stands alone.</summary>
+    [StringLength(InboxGroupKey.MAX_LENGTH)] public string? GroupKey { get; private set; }
+
+    /// <summary>Which of the recipient's Inbox groups with the same <see cref="GroupKey" /> the item is in, counting from 0.</summary>
+    public int GroupNumber { get; private set; }
+
+    /// <summary>Whether the item was put away with its Inbox group, which then takes no new arrivals.</summary>
+    public bool IsGroupClosed { get; private set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -207,9 +217,10 @@ public sealed class InboxItem
         Renew(notice.At);
     }
 
-    /// <summary>Makes the item tell what <paramref name="other" />, saved before, tells the same recipient of a task, seen, snoozed or archived as that one is.</summary>
+    /// <summary>Makes the item tell what <paramref name="other" />, saved before, tells the same recipient of a task, seen, snoozed or archived as that one is, in no Inbox group.</summary>
     public void ChangeTo(InboxItem other)
     {
+        LeaveGroup();
         Queue = other.Queue;
         Kind = other.Kind;
         ActorId = other.ActorId;
@@ -228,6 +239,36 @@ public sealed class InboxItem
         SnoozedUntil = other.SnoozedUntil;
         ArchivedAt = other.ArchivedAt;
     }
+
+    /// <summary>Puts the item in the recipient's Inbox group of <paramref name="key" /> with <paramref name="number" />.</summary>
+    public void JoinGroup(InboxGroupKey key, int number)
+    {
+        GroupKey = key.ToString();
+        GroupNumber = number;
+        IsGroupClosed = false;
+    }
+
+    /// <summary>Takes the item out of its Inbox group for good.</summary>
+    public void LeaveGroup()
+    {
+        GroupKey = null;
+        GroupNumber = 0;
+        IsGroupClosed = false;
+    }
+
+    /// <summary>Moves the item from its Inbox group, if it is in one, to the one with <paramref name="number" /> and the same key, which takes no new arrivals on the item's account.</summary>
+    public void MoveToClosedGroup(int number)
+    {
+        if (GroupKey is null)
+            return;
+
+        GroupNumber = number;
+        IsGroupClosed = true;
+    }
+
+    /// <summary>Whether the item was not told anew, put away, put back or moved to another Inbox group since it was read as <paramref name="earlier" />.</summary>
+    public bool StandsAs(InboxItem earlier) =>
+        CreatedAt == earlier.CreatedAt && ArchivedAt == earlier.ArchivedAt && SnoozedUntil == earlier.SnoozedUntil && GroupKey == earlier.GroupKey && GroupNumber == earlier.GroupNumber;
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;
@@ -259,6 +300,7 @@ public sealed class InboxItem
 
     private void Tell(Notice notice)
     {
+        LeaveGroup();
         Queue = QueueOf(notice.Kind, notice.StakeOf(RecipientId));
         Kind = notice.Kind;
         ActorId = notice.ActorId;

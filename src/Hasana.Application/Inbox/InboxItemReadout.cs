@@ -8,6 +8,12 @@ namespace Hasana.Application.Inbox;
 /// </summary>
 public readonly record struct InboxItemReadout(string Text, long? PageProjectId, AccessRequestView? AccessRequest = null, string? Asked = null, InboxItemStanding Standing = default, string? Subject = null)
 {
+    /// <summary>The name of the project <c>PageProjectId</c> names; null for none.</summary>
+    public string? PageProjectName { get; init; }
+
+    /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
+    public InboxGroupView? Group { get; init; }
+
     /// <summary>Whether the recipient may know by name the Rule whose change the item tells of.</summary>
     public bool IsRuleKnown { get; init; }
 }

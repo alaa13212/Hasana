@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225073629_RulesAssignCommentAndFollow";
+    public override string LastMigrationId => "20261225073932_GroupInboxItems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2676,9 +2676,22 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("goal_result");
 
+                b.Property<string>("GroupKey")
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("group_key");
+
+                b.Property<int>("GroupNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("group_number");
+
                 b.Property<long?>("InFrontId")
                     .HasColumnType("bigint")
                     .HasColumnName("in_front_id");
+
+                b.Property<bool>("IsGroupClosed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_group_closed");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -2787,6 +2800,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CauseId", "TaskId")
                     .HasDatabaseName("ix_inbox_items_cause_id_task_id");
+
+                b.HasIndex("RecipientId", "GroupKey")
+                    .HasDatabaseName("ix_inbox_items_recipient_id_group_key");
 
                 b.HasIndex("RecipientId", "Queue", "CreatedAt")
                     .HasDatabaseName("ix_inbox_items_recipient_id_queue_created_at");

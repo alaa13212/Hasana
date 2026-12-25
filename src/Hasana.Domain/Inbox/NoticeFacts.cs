@@ -5,27 +5,27 @@ namespace Hasana.Domain.Inbox;
 /// <summary>
 ///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
 ///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for, the least it
-///     weighs in any queue and whether it tells of a mention.
+///     weighs in any queue, whether it tells of a mention and whether alike ones fold into an Inbox group.
 /// </summary>
-public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false)
+public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false, bool CanGroup = false)
 {
     /// <summary>The kinds that tell of a task waiting for somebody to be assigned, whose items are taken back when it leaves within the change that brought it.</summary>
     public static readonly NoticeKind[] ARRIVALS = [NoticeKind.LandedInIntake, NoticeKind.FormTaskUnassigned];
 
     private static readonly FrozenDictionary<NoticeKind, NoticeFacts> FACTS = new Dictionary<NoticeKind, NoticeFacts>
     {
-        { NoticeKind.Assigned, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.Assignment, Answerer: InboxAnswerer.Reader) },
+        { NoticeKind.Assigned, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.Assignment, Answerer: InboxAnswerer.Reader, CanGroup: true) },
         { NoticeKind.MentionedYou, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Mention, IsMention: true) },
         { NoticeKind.MentionedYourTeam, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.TeamMention, IsMention: true) },
-        { NoticeKind.LandedInIntake, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team) },
+        { NoticeKind.LandedInIntake, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team, CanGroup: true) },
         { NoticeKind.ReviewRequested, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
-        { NoticeKind.ReviewApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
+        { NoticeKind.ReviewApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, CanGroup: true) },
         { NoticeKind.ReviewChangesRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewRejected, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.ReviewCommented, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.QuestionAsked, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.Answer) },
-        { NoticeKind.Declined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
-        { NoticeKind.MergedAsDuplicate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester) },
+        { NoticeKind.Declined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, CanGroup: true) },
+        { NoticeKind.MergedAsDuplicate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, CanGroup: true) },
         { NoticeKind.DecisionRequested, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Decision, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.DecisionMade, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, Subject: InboxSubject.Decision) },
         { NoticeKind.DecisionRevisionAsked, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee, Subject: InboxSubject.Decision) },
@@ -34,7 +34,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.LeftTeam, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Intake) },
         { NoticeKind.DueDateChanged, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
         { NoticeKind.DueDatePassedRequested, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.DateChange) },
-        { NoticeKind.TriageTargetPassed, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team) },
+        { NoticeKind.TriageTargetPassed, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team, CanGroup: true) },
         { NoticeKind.TeamReviewRequested, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Team) },
         { NoticeKind.TeamDecisionRequested, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Decision, Answerer: InboxAnswerer.Team) },
         { NoticeKind.ReviewHanded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
@@ -65,13 +65,13 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.MappingSentBack, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
         { NoticeKind.MentionedInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.MentionedYourTeamInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
-        { NoticeKind.BlockingTaskAdded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
+        { NoticeKind.BlockingTaskAdded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, CanGroup: true) },
         { NoticeKind.NamedProjectOwner, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.AddedToProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.MentionedYourTeamInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.DueDateChangeUndone, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
-        { NoticeKind.BlockingTaskCompleted, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing) },
+        { NoticeKind.BlockingTaskCompleted, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing, CanGroup: true) },
         { NoticeKind.LeftInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.BlockingTaskAddedInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.ImportLinksFailed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
@@ -98,7 +98,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.GoalReopened, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.MentionedInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.MentionedYourTeamInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
-        { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake) },
+        { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake, CanGroup: true) },
     }.ToFrozenDictionary();
 
     /// <summary>The facts of <paramref name="kind" />.</summary>

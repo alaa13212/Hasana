@@ -15,4 +15,15 @@ public sealed record DeliveredNotice(Notice Notice, Person Recipient, InboxItem 
         InboxItem item = InboxItem.Of(notices[0], recipient.Id);
         return new DeliveredNotice(notices[0], recipient, item, notices.Skip(1).Select(other => InboxItem.Behind(item, other)).ToList());
     }
+
+    /// <summary>The notice in <paramref name="earlier" />, an item that told of the same task before and now tells it instead, with what stands behind it.</summary>
+    public DeliveredNotice In(InboxItem earlier)
+    {
+        earlier.ChangeTo(Notice);
+        earlier.CauseId = Item.CauseId;
+        foreach (InboxItem behind in Behind)
+            behind.InFront = earlier;
+
+        return this with { Item = earlier };
+    }
 }
