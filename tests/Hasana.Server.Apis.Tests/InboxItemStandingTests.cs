@@ -7,6 +7,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Reviews;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -49,14 +50,14 @@ public sealed class InboxItemStandingTests(PostgresContainer postgres) : IAsyncL
         InboxItemView asked = Assert.Single(await InboxOf(_sara).GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
         Assert.Equal(("Ship flat or painted?", new InboxItemStanding(roundOneDue)), (asked.Asked, asked.Standing));
 
-        await InboxOf(_sara).SnoozeAsync(new SnoozeInboxItemForm { ItemId = asked.Id, Period = SnoozePeriod.OneDay }, Ct);
+        await InboxOf(_sara).SnoozeAsync(new InboxRowPick(asked.Id, IsGroup: false), SnoozePeriod.OneDay);
         InboxItemView snoozed = Assert.Single(await InboxOf(_sara).GetSnoozedAsync(Ct));
         Assert.Equal(("Ship flat or painted?", new InboxItemStanding(roundOneDue)), (snoozed.Asked, snoozed.Standing));
 
-        await InboxOf(_sara).ArchiveAsync(asked.Id, Ct);
+        await InboxOf(_sara).ArchiveAsync(asked.Id);
         InboxItemView archived = Assert.Single(await InboxOf(_sara).GetArchivedAsync(Ct));
         Assert.Equal(("Ship flat or painted?", new InboxItemStanding(roundOneDue)), (archived.Asked, archived.Standing));
-        await InboxOf(_sara).RestoreAsync(asked.Id, Ct);
+        await InboxOf(_sara).RestoreAsync(asked.Id);
 
         DecisionRequestView decision = Assert.Single((await _sara.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!);
         await _sara.DecisionRequests.DecideAsync(new DecideForm

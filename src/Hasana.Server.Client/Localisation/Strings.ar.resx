@@ -1536,6 +1536,9 @@
   <data name="SnoozePeriodOneWeek" xml:space="preserve">
     <value>أسبوع واحد</value>
   </data>
+  <data name="RefusalInboxItemChangedSince" xml:space="preserve">
+    <value>تغيّر عنصر في هذه الأثناء، فلم يُنفَّذ شيء. أعد تحميل الصفحة وحاول مجددًا.</value>
+  </data>
   <data name="RefusalUnknownInboxItem" xml:space="preserve">
     <value>لم يعد هذا العنصر في الوارد. أعد تحميل الصفحة.</value>
   </data>

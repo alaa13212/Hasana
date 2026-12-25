@@ -157,17 +157,17 @@
                             <div class="row-tools">
                                 @if (IsFeed)
                                 {
-                                    <SnoozeMenu Key="@row.Key" ItemText="@row.Text" OnPick="period => SnoozeAsync(row, period)"/>
+                                    <SnoozeMenu Key="@row.Key" ItemText="@row.Text" OnPick="period => SnoozeAsync([row], period)"/>
                                 }
                                 else
                                 {
                                     <ActionButton Id="@($"restore-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", row.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
-                                                  OnClick="() => RestoreAsync(row)"/>
+                                                  OnClick="() => RestoreAsync([row])"/>
                                 }
                                 @if (CanArchive)
                                 {
                                     <ActionButton Id="@($"archive-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", row.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
-                                                  OnClick="() => ArchiveAsync(row)"/>
+                                                  OnClick="() => ArchiveAsync([row])"/>
                                 }
                             </div>
                         </div>
@@ -283,10 +283,12 @@
     /// <summary>What puts the selected rows away or back, as their own buttons do.</summary>
     private ItemPutAway PutAway => new()
     {
-        ArchiveAsync = CanArchive ? () => PutSelectedAwayAsync(rows => Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, CancellationToken.None)) : null,
-        SnoozeAsync = IsFeed ? period => PutSelectedAwayAsync(rows => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = rows, Period = period }, CancellationToken.None)) : null,
-        RestoreAsync = IsFeed ? null : () => PutSelectedAwayAsync(rows => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = rows }, CancellationToken.None)),
+        ArchiveAsync = CanArchive ? () => ArchiveAsync(SelectedRows) : null,
+        SnoozeAsync = IsFeed ? period => SnoozeAsync(SelectedRows, period) : null,
+        RestoreAsync = IsFeed ? null : () => RestoreAsync(SelectedRows),
     };
+
+    private IReadOnlyList<InboxRow> SelectedRows => _rows.Where(row => Selection.Rows.Any(selected => selected.ElementId == row.ElementId)).ToList();
 
     /// <summary>Whether the items listed can be archived.</summary>
     private bool CanArchive => Shown != InboxView.Archived;
@@ -632,32 +634,20 @@
     /// <summary>What Shortcuts do to <paramref name="row" /> itself: each presses the button it shows.</summary>
     private IReadOnlyList<RowAction> ActionsOf(InboxRow row) =>
     [
-        new(Shortcut.ArchiveItem, () => InvokeAsync(() => ArchiveAsync(row))) { IsAllowed = CanArchive },
+        new(Shortcut.ArchiveItem, () => InvokeAsync(() => ArchiveAsync([row]))) { IsAllowed = CanArchive },
         new(Shortcut.SnoozeItem, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(row.Key))) { IsAllowed = IsFeed },
-        new(Shortcut.RestoreItem, () => InvokeAsync(() => RestoreAsync(row))) { IsAllowed = !IsFeed },
+        new(Shortcut.RestoreItem, () => InvokeAsync(() => RestoreAsync([row]))) { IsAllowed = !IsFeed },
     ];
 
-    private Task SnoozeAsync(InboxRow row, SnoozePeriod period)
-    {
-        SnoozeInboxItemForm form = new() { ItemId = row.Item.Id, Period = period };
-        return PutAwayAsync([row], () => row.IsGroup ? Inbox.SnoozeGroupAsync(form, CancellationToken.None) : Inbox.SnoozeAsync(form, CancellationToken.None));
-    }
+    private Task SnoozeAsync(IReadOnlyList<InboxRow> rows, SnoozePeriod period) =>
+        PutAwayAsync(rows, picks => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = picks, Period = period }, CancellationToken.None));
 
-    private Task ArchiveAsync(InboxRow row) =>
-        PutAwayAsync([row], () => row.IsGroup ? Inbox.ArchiveGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.ArchiveAsync(row.Item.Id, CancellationToken.None));
+    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, picks => Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None));
 
-    private Task RestoreAsync(InboxRow row) =>
-        PutAwayAsync([row], () => row.IsGroup ? Inbox.RestoreGroupAsync(row.Item.Id, CancellationToken.None) : Inbox.RestoreAsync(row.Item.Id, CancellationToken.None));
-
-    private Task PutSelectedAwayAsync(Func<List<InboxRowPick>, Task> change)
-    {
-        HashSet<string> selectedIds = Selection.Rows.Select(row => row.ElementId).ToHashSet();
-        List<InboxRow> rows = _rows.Where(row => selectedIds.Contains(row.ElementId)).ToList();
-        return PutAwayAsync(rows, () => change(rows.Select(row => new InboxRowPick(row.Item.Id, row.IsGroup)).ToList()));
-    }
+    private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None));
 
     /// <summary>Runs <paramref name="change" />, which takes <paramref name="rows" /> off the list, then opens the next item when they held the open one and moves focus to the row that took their place, else to the tab.</summary>
-    private async Task PutAwayAsync(IReadOnlyList<InboxRow> rows, Func<Task> change)
+    private async Task PutAwayAsync(IReadOnlyList<InboxRow> rows, Func<List<InboxRowPick>, Task> change)
     {
         List<InboxItemView> leaving = rows.SelectMany(row => row.Items).ToList();
         HashSet<long> leavingIds = leaving.Select(item => item.Id).ToHashSet();
@@ -665,7 +655,7 @@
         InboxRow? following = _rows.Skip(place + 1).FirstOrDefault(IsStaying) ?? _rows.Take(place).LastOrDefault(IsStaying);
         long? nextId = NextBeside(leaving);
         bool isOpen = rows.Any(row => row.Has(Item));
-        await ActAsync(change);
+        await ActAsync(() => change(rows.Select(row => new InboxRowPick(row.Item.Id, row.IsGroup)).ToList()));
         if (Refusal is not null)
             return;
 

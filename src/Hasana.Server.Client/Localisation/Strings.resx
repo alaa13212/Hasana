@@ -1536,6 +1536,9 @@
   <data name="SnoozePeriodOneWeek" xml:space="preserve">
     <value>1 week</value>
   </data>
+  <data name="RefusalInboxItemChangedSince" xml:space="preserve">
+    <value>An item changed in the meantime, so nothing was done. Reload the page and try again.</value>
+  </data>
   <data name="RefusalUnknownInboxItem" xml:space="preserve">
     <value>That item is no longer in your Inbox. Reload the page.</value>
   </data>

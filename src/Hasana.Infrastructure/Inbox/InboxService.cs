@@ -50,26 +50,6 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
 
     public async Task MarkSeenAsync(long itemId, CancellationToken cancellationToken) => await MarkSeenAsync([await FindAsync(itemId, cancellationToken)], cancellationToken);
 
-    public Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        return ChangeRowsAsync([new InboxRowPick(form.ItemId, IsGroup: false)], item => SnoozeAsync(item, form.Period, cancellationToken), cancellationToken);
-    }
-
-    public Task SnoozeGroupAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(form);
-        return ChangeRowsAsync([new InboxRowPick(form.ItemId, IsGroup: true)], together => SnoozeAsync(together, form.Period, cancellationToken), cancellationToken);
-    }
-
-    public Task ArchiveAsync(long itemId, CancellationToken cancellationToken) => ChangeRowsAsync([new InboxRowPick(itemId, IsGroup: false)], item => ArchiveAsync(item, cancellationToken), cancellationToken);
-
-    public Task ArchiveGroupAsync(long itemId, CancellationToken cancellationToken) => ChangeRowsAsync([new InboxRowPick(itemId, IsGroup: true)], together => ArchiveAsync(together, cancellationToken), cancellationToken);
-
-    public Task RestoreAsync(long itemId, CancellationToken cancellationToken) => ChangeRowsAsync([new InboxRowPick(itemId, IsGroup: false)], item => RestoreAsync(item, cancellationToken), cancellationToken);
-
-    public Task RestoreGroupAsync(long itemId, CancellationToken cancellationToken) => ChangeRowsAsync([new InboxRowPick(itemId, IsGroup: true)], together => RestoreAsync(together, cancellationToken), cancellationToken);
-
     public Task SnoozeRowsAsync(SnoozeInboxRowsForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
@@ -128,17 +108,19 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
 
     /// <summary>
     ///     Makes <paramref name="change" /> to the items of <paramref name="rows" />: one alone leaves its Inbox group for good; one with its group takes along those of the group that are
-    ///     no newer and put away as it is, if it is, and they become a group of their own that takes no arrivals.
+    ///     no newer and put away as it is, if it is, and they become a group of their own that takes no arrivals. Refuses when an item a row names changes meanwhile, and leaves out others that do.
     /// </summary>
     private async Task ChangeRowsAsync(IReadOnlyList<InboxRowPick> rows, Func<IReadOnlyList<InboxItem>, Task> change, CancellationToken cancellationToken)
     {
         Dictionary<long, InboxItem> named = await FindAllAsync(rows.Select(row => row.ItemId).Distinct().ToArray(), cancellationToken);
         HashSet<long> aloneIds = rows.Where(row => !row.IsGroup).Select(row => row.ItemId).ToHashSet();
-        List<InboxItem> leads = rows.Where(row => row.IsGroup && !aloneIds.Contains(row.ItemId)).Select(row => named[row.ItemId]).Distinct().ToList();
-        List<InboxItem> grouped = await ReadGroupsAsync(leads, cancellationToken);
+        List<InboxItem> grouped = await ReadGroupsAsync(named.Keys.Where(id => !aloneIds.Contains(id)).ToArray(), cancellationToken);
         List<InboxItem> shown = named.Values.Concat(grouped).DistinctBy(item => item.Id).ToList();
         await ChangeShownAsync(shown, async standing =>
         {
+            if (named.Keys.Except(standing.Select(item => item.Id)).Any())
+                throw new RefusedException(Refusal.InboxItemChangedSince);
+
             Dictionary<string, int> last = await ReadLastNumbersAsync(standing, cancellationToken);
             foreach (InboxItem item in standing.Where(item => aloneIds.Contains(item.Id)))
                 item.LeaveGroup();
@@ -154,23 +136,13 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         }, cancellationToken);
     }
 
-    /// <summary>The caller's items in the Inbox groups of <paramref name="leads" /> that are no newer than the one of them in their group and put away as it is, if it is.</summary>
-    private async Task<List<InboxItem>> ReadGroupsAsync(IReadOnlyList<InboxItem> leads, CancellationToken cancellationToken)
-    {
-        string[] keys = leads.Select(lead => lead.GroupKey).OfType<string>().Distinct().ToArray();
-        if (keys.Length == 0)
-            return [];
-
-        int[] numbers = leads.Select(lead => lead.GroupNumber).Distinct().ToArray();
-        List<InboxItem> together = await (await OwnAsync(cancellationToken)).AsNoTracking()
-            .Where(item => item.GroupKey != null && keys.Contains(item.GroupKey) && numbers.Contains(item.GroupNumber)).ToListAsync(cancellationToken);
-        return together.Where(item => leads.Any(lead => IsPutAwayWith(item, lead))).ToList();
-    }
-
-    /// <summary>Whether <paramref name="item" /> is in the Inbox group of <paramref name="lead" />, no newer and put away as it is, if it is.</summary>
-    private static bool IsPutAwayWith(InboxItem item, InboxItem lead) =>
-        item.GroupKey == lead.GroupKey && item.GroupNumber == lead.GroupNumber && item.ArchivedAt == lead.ArchivedAt && item.SnoozedUntil == lead.SnoozedUntil
-        && (item.CreatedAt < lead.CreatedAt || (item.CreatedAt == lead.CreatedAt && item.Id <= lead.Id));
+    /// <summary>The caller's items in the Inbox groups of those with <paramref name="leadIds" /> that are no newer than the one of them in their group and put away as it is, if it is.</summary>
+    private async Task<List<InboxItem>> ReadGroupsAsync(long[] leadIds, CancellationToken cancellationToken) =>
+        await (await OwnAsync(cancellationToken)).AsNoTracking()
+            .Where(item => db.InboxItems.Any(lead => leadIds.Contains(lead.Id) && lead.GroupKey != null && item.RecipientId == lead.RecipientId && item.GroupKey == lead.GroupKey
+                                                     && item.GroupNumber == lead.GroupNumber && item.ArchivedAt == lead.ArchivedAt && item.SnoozedUntil == lead.SnoozedUntil
+                                                     && (item.CreatedAt < lead.CreatedAt || (item.CreatedAt == lead.CreatedAt && item.Id <= lead.Id))))
+            .ToListAsync(cancellationToken);
 
     /// <summary>The highest number an Inbox group has under each key of <paramref name="held" />.</summary>
     private async Task<Dictionary<string, int>> ReadLastNumbersAsync(IReadOnlyList<InboxItem> held, CancellationToken cancellationToken)
@@ -181,7 +153,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
             .Select(group => new { group.Key, Last = group.Max(item => item.GroupNumber) }).ToDictionaryAsync(group => group.Key, group => group.Last, cancellationToken);
     }
 
-    /// <summary>Makes <paramref name="change" /> to those of <paramref name="shown" />, the caller's items as read before, that still stand as they were read, if any, holding them with their Inbox groups.</summary>
+    /// <summary>Makes <paramref name="change" /> to those of <paramref name="shown" />, the caller's items as read before, that still stand as they were read, holding them with their Inbox groups.</summary>
     private async Task ChangeShownAsync(IReadOnlyList<InboxItem> shown, Func<IReadOnlyList<InboxItem>, Task> change, CancellationToken cancellationToken)
     {
         if (shown.Count == 0)
@@ -192,9 +164,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         await db.ChangeHoldingInboxItemsAsync(shown, async () =>
         {
             List<InboxItem> held = await db.InboxItems.Where(item => itemIds.Contains(item.Id)).ToListAsync(cancellationToken);
-            List<InboxItem> standing = held.Where(item => item.StandsAs(earlier[item.Id])).ToList();
-            if (standing.Count > 0)
-                await change(standing);
+            await change(held.Where(item => item.StandsAs(earlier[item.Id])).ToList());
         });
     }
 

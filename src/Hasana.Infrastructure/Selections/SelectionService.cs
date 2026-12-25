@@ -54,7 +54,9 @@ internal sealed class SelectionService(
         return SelectionStanding.From(new SelectionReadout(blocking, selectedTags.StandingOn(tasks), await reader.ReadLinksAsync(tasks, cancellationToken))
         {
             SubtaskCount = removal.SubtaskCount,
-            CompletedCount = tasks.Readable.Count - reviewed.IdsNotAt(WorkStatus.Done).Count(),
+            NotStartedCount = reviewed.CountAt(WorkStatus.ToDo),
+            InProgressCount = reviewed.CountAt(WorkStatus.InProgress),
+            CompletedCount = reviewed.CountAt(WorkStatus.Done),
             FollowedCount = await reader.CountFollowedAsync(tasks, cancellationToken),
             WaitingToStartCount = reviewed.IdsNotAt(WorkStatus.InProgress).Count(waitingIds.Contains),
             WaitingToCompleteCount = reviewed.IdsNotAt(WorkStatus.Done).Count(waitingIds.Contains),

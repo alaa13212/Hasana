@@ -12,6 +12,9 @@ public interface ISelectedRows
     /// <summary>Runs what <paramref name="shortcut" /> does on all of them once those before it have ended, or says that it can't be done to several.</summary>
     Task ActAsync(Shortcut shortcut);
 
+    /// <summary>Runs <paramref name="change" />, which changes all of them, once those before it have ended.</summary>
+    Task ChangeAsync(Func<Task> change);
+
     /// <summary>Reads what the person may do to every one of them.</summary>
     Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync();
 }

@@ -12,12 +12,7 @@
     {
         @if (option.Shortcut == Shortcut.SnoozeItem)
         {
-            <MoreActionsMenu @key="option.NameKey" Id="@SNOOZE_ID" ButtonIcon="option.Icon" ButtonText="@Localizer[option.NameKey]" @bind-IsOpen="_isSnoozeOpen">
-                @foreach (SnoozePeriod period in PERIODS)
-                {
-                    <MoreActionsItem @key="period" Id="@($"{SNOOZE_ID}-{period}")" MenuId="@SNOOZE_ID" Text="@Localizer.Name(period)" OnClick="() => SnoozeAsync(period)"/>
-                }
-            </MoreActionsMenu>
+            <SnoozeMenu @key="option.NameKey" Key="@SNOOZE_KEY" OnPick="SnoozeAsync"/>
         }
         else
         {
@@ -31,12 +26,9 @@
 </SelectionBarFrame>
 
 @code {
-    private const string SNOOZE_ID = "selection-snooze";
-
-    private static readonly IReadOnlyList<SnoozePeriod> PERIODS = Enum.GetValues<SnoozePeriod>();
+    private const string SNOOZE_KEY = "selection";
 
     private readonly ActionQueue _queue = new();
-    private bool _isSnoozeOpen;
 
     /// <summary>How many rows are selected, an Inbox group folded in one counting as one.</summary>
     [Parameter, EditorRequired]
@@ -58,13 +50,13 @@
         get
         {
             if (PutAway.ArchiveAsync is { } archive)
-                yield return new SelectionOption("Archive", IconName.Archive, () => RunAsync(archive)) { Shortcut = Shortcut.ArchiveItem };
+                yield return new SelectionOption("Archive", IconName.Archive, () => ChangeAsync(archive)) { Shortcut = Shortcut.ArchiveItem };
 
             if (PutAway.SnoozeAsync is not null)
-                yield return new SelectionOption("Snooze", IconName.Clock, () => Elements.PressAsync(MoreActionsMenu.ButtonIdOf(SNOOZE_ID))) { Shortcut = Shortcut.SnoozeItem };
+                yield return new SelectionOption("Snooze", IconName.Clock, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(SNOOZE_KEY))) { Shortcut = Shortcut.SnoozeItem };
 
             if (PutAway.RestoreAsync is { } restore)
-                yield return new SelectionOption("RestoreToInbox", IconName.ArrowBackUp, () => RunAsync(restore)) { Shortcut = Shortcut.RestoreItem };
+                yield return new SelectionOption("RestoreToInbox", IconName.ArrowBackUp, () => ChangeAsync(restore)) { Shortcut = Shortcut.RestoreItem };
         }
     }
 
@@ -77,14 +69,9 @@
         return Task.CompletedTask;
     }
 
+    public Task ChangeAsync(Func<Task> change) => _queue.RunAsync(() => Count > 0 ? change() : Task.CompletedTask);
+
     public Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync() => Task.FromResult<IReadOnlyList<SelectionOption>>(Offered.ToList());
 
-    private Task SnoozeAsync(SnoozePeriod period)
-    {
-        _isSnoozeOpen = false;
-        return RunAsync(() => PutAway.SnoozeAsync!(period));
-    }
-
-    /// <summary>Runs <paramref name="change" /> on what is selected once the one before has ended, unless that left nothing selected.</summary>
-    private Task RunAsync(Func<Task> change) => _queue.RunAsync(() => Count > 0 ? change() : Task.CompletedTask);
+    private Task SnoozeAsync(SnoozePeriod period) => ChangeAsync(() => PutAway.SnoozeAsync!(period));
 }

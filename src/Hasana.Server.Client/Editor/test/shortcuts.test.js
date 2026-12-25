@@ -22,12 +22,17 @@ function elementIn(selectors, isTyped = false) {
 }
 
 /** The Shortcuts run by one press on a page that shows what these selectors find. */
-function press(shown, key, target = elementIn([])) {
+function press(shown, key, target = elementIn([]), onRun = () => {}) {
     const run = [];
     globalThis.window = new EventTarget();
     globalThis.document = { querySelector: selector => shown.includes(selector) ? {} : null, querySelectorAll: () => [] };
     Object.defineProperty(globalThis, "navigator", { value: { platform: "Win32" }, configurable: true });
-    listen([COMPLETE, FOLLOW, SECTION, ARCHIVE], { invokeMethodAsync: async (_, shortcut) => run.push(shortcut) });
+    listen([COMPLETE, FOLLOW, SECTION, ARCHIVE], {
+        invokeMethodAsync: async (_, shortcut, isInPaneField) => {
+            run.push(shortcut);
+            onRun(shortcut, isInPaneField);
+        },
+    });
     const event = new Event("keydown", { cancelable: true });
     Object.defineProperty(event, "target", { value: target });
     window.dispatchEvent(Object.assign(event, { code: "", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, repeat: false, ...key }));
@@ -80,6 +85,15 @@ test("Ctrl+Enter leaves the task alone in the comment and the description, and i
 
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, own), []);
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, elementIn([], true)), []);
+});
+
+test("Ctrl+Enter tells whether it was typed in a field of the pane, where it is for the open task alone", () => {
+    const told = [];
+    const complete = { key: "Enter", ctrlKey: true };
+    for (const target of [elementIn(["#task-pane"], true), elementIn(["#task-pane"]), elementIn([])])
+        press([TASK, SELECTED], complete, target, (_, isInPaneField) => told.push(isInPaneField));
+
+    assert.deepEqual(told, [true, false, false]);
 });
 
 test("Ctrl+Enter acts though a link or button has focus", () => {

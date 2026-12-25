@@ -179,6 +179,7 @@ public sealed class SelectionScreenTests : LocalisedContextBase
 
         foreach (string item in new[] { "setinprogress", "settodo", "follow", "stopfollowing" })
         {
+            AnswerStanding(new SelectionStanding([], [], 0) { FollowedCount = item == "stopfollowing" ? 1 : 0 });
             await OpenMoreAsync(page);
             await page.Find($"#selection-{item}").ClickAsync();
         }

@@ -202,14 +202,14 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await AssignNewAsync();
         await AssignNewAsync();
-        await _inbox.ArchiveGroupAsync((await AssignedAsync())[0].Id, Ct);
+        await _inbox.ArchiveAsync((await AssignedAsync())[0].Id, isGroup: true);
 
         IReadOnlyList<InboxItemView> archived = await _inbox.GetArchivedAsync(Ct);
         Assert.Equal([2, 2], archived.Select(item => item.Group!.Count));
         Assert.Empty(await AssignedAsync());
         Assert.Equal(0, await CountAsync(InboxQueue.AssignedToMe));
         long whileAway = await AssignNewAsync();
-        await _inbox.RestoreGroupAsync(archived[0].Id, Ct);
+        await _inbox.RestoreAsync(archived[0].Id, isGroup: true);
         await _inbox.MarkSeenAsync((await AssignedAsync()).Single(item => item.TaskId == whileAway).Id, Ct);
         long later = await AssignNewAsync();
 
@@ -224,7 +224,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         await AssignNewAsync();
         await AssignNewAsync();
         await _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
-        await _inbox.SnoozeGroupAsync(new SnoozeInboxItemForm { ItemId = (await AssignedAsync())[0].Id, Period = SnoozePeriod.ThreeHours }, Ct);
+        await _inbox.SnoozeAsync(new InboxRowPick((await AssignedAsync())[0].Id, IsGroup: true), SnoozePeriod.ThreeHours);
         Assert.Equal([2, 2], (await _inbox.GetSnoozedAsync(Ct)).Select(item => item.Group!.Count));
         Assert.Empty(await AssignedAsync());
 
@@ -245,7 +245,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         long shown = (await AssignedAsync())[0].Id;
         long unshown = await AssignNewAsync();
 
-        await _inbox.ArchiveGroupAsync(shown, Ct);
+        await _inbox.ArchiveAsync(shown, isGroup: true);
 
         Assert.Equal(unshown, Assert.Single(await AssignedAsync()).TaskId);
         Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
@@ -258,11 +258,11 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
 
         IReadOnlyList<InboxItemView> archived = await _inbox.GetArchivedAsync(Ct);
         Assert.Equal([2, 2, 3, 3, 3], archived.Select(item => item.Group!.Count));
-        await _inbox.RestoreGroupAsync(archived.First(item => item.Group!.Count == 3).Id, Ct);
+        await _inbox.RestoreAsync(archived.First(item => item.Group!.Count == 3).Id, isGroup: true);
 
         Assert.Empty((await AssignedAsync()).Select(item => item.TaskId!.Value).Intersect(second));
         Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
-        await _inbox.RestoreGroupAsync((await _inbox.GetArchivedAsync(Ct))[0].Id, Ct);
+        await _inbox.RestoreAsync((await _inbox.GetArchivedAsync(Ct))[0].Id, isGroup: true);
 
         Assert.Empty(await _inbox.GetArchivedAsync(Ct));
         ILookup<int, long> rows = (await AssignedAsync()).ToLookup(item => item.Group!.Count, item => item.TaskId!.Value);
@@ -277,7 +277,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
             await AssignNewAsync();
         long shown = (await AssignedAsync())[0].Id;
         long[] newer = [await AssignNewAsync(), await AssignNewAsync()];
-        await _inbox.SnoozeGroupAsync(new SnoozeInboxItemForm { ItemId = shown, Period = SnoozePeriod.ThreeHours }, Ct);
+        await _inbox.SnoozeAsync(new InboxRowPick(shown, IsGroup: true), SnoozePeriod.ThreeHours);
         Assert.Equal([2, 2], (await AssignedAsync()).Select(item => item.Group!.Count));
 
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
@@ -285,7 +285,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([2, 2, 3, 3, 3], back.Select(item => item.Group!.Count).Order());
         Assert.Equal(2, await CountAsync(InboxQueue.AssignedToMe));
         long joining = await AssignNewAsync();
-        await _inbox.ArchiveGroupAsync(back.First(item => item.Group!.Count == 3).Id, Ct);
+        await _inbox.ArchiveAsync(back.First(item => item.Group!.Count == 3).Id, isGroup: true);
 
         Assert.Equal([3, 3, 3], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group!.Count));
         IReadOnlyList<InboxItemView> left = await AssignedAsync();
@@ -332,6 +332,25 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Picking_groups_leaves_others_that_share_the_key_of_one_and_the_number_of_another()
+    {
+        TestWorkspace.Member sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
+        long[] first = [await AssignNewAsync(), await AssignNewAsync()];
+        await _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
+        long[] second = [await AssignNewAsync(), await AssignNewAsync()];
+        long[] saras = [await _huda.QuickAddAsync(_project, "Lamp"), await _huda.QuickAddAsync(_project, "Chair")];
+        foreach (long task in saras)
+            await sara.AssignAsync(task, _huda.Id);
+        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
+        List<InboxRowPick> rows = [.. new[] { second, saras }.Select(tasks => new InboxRowPick(shown.First(item => tasks.Contains(item.TaskId!.Value)).Id, IsGroup: true))];
+
+        await _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, Ct);
+
+        Assert.Equal(first, (await AssignedAsync()).Select(item => item.TaskId!.Value).Order());
+        Assert.Equal([2, 2, 2, 2], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group!.Count));
+    }
+
+    [Fact]
     public async Task Rows_of_which_one_is_someone_elses_or_too_many_are_refused_and_nothing_is_put_away()
     {
         await AssignNewAsync();
@@ -355,7 +374,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         await AssignNewAsync();
         await DeleteAsync(deleted);
 
-        await _inbox.ArchiveGroupAsync((await AssignedAsync())[0].Id, Ct);
+        await _inbox.ArchiveAsync((await AssignedAsync())[0].Id, isGroup: true);
         await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = deleted }, Ct);
 
         InboxItemView back = Assert.Single(await AssignedAsync());
@@ -363,27 +382,31 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([2, 2], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group!.Count));
     }
 
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task An_item_told_anew_as_it_is_put_away_stays_New_in_its_queue(bool isNewest, bool isAlone)
+    [Fact]
+    public async Task An_item_of_a_group_told_anew_as_the_row_is_put_away_stays_New_in_its_queue()
     {
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
-        long[] tasks = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
-        long renewed = tasks[isNewest ? 2 : 1];
-        await _mona.AssignAsync(renewed, _mona.Id);
-        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        (long renewed, IReadOnlyList<InboxItemView> shown) = await ShowThreeAsync(1);
 
-        await InTurnAsync(() => _mona.AssignAsync(renewed, _huda.Id),
-            () => isAlone ? _inbox.ArchiveAsync(shown.Single(item => item.TaskId == renewed).Id, Ct) : _inbox.ArchiveGroupAsync(shown[0].Id, Ct));
+        Assert.Equal((null, null), await TellAnewDuringAsync(renewed, () => _inbox.ArchiveAsync(shown[0].Id, isGroup: true)));
 
-        InboxItemView left = (await AssignedAsync())[0];
+        InboxItemView left = Assert.Single(await AssignedAsync());
         Assert.Equal((renewed, true), (left.TaskId, left.IsNew));
-        Assert.Equal(isAlone ? 0 : 2, (await _inbox.GetArchivedAsync(Ct)).Count);
-        Assert.Equal(isAlone ? 3 : 1, (await AssignedAsync()).Count);
+        Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rows_are_all_left_when_an_item_one_of_them_names_is_told_anew_meanwhile(bool isGroup)
+    {
+        (long renewed, IReadOnlyList<InboxItemView> shown) = await ShowThreeAsync(2);
+        long named = shown.Single(item => item.TaskId == renewed).Id;
+        List<InboxRowPick> rows = isGroup ? [new(named, IsGroup: true)] : [new(named, IsGroup: false), new(shown[^1].Id, IsGroup: false)];
+
+        Assert.Equal((null, Refusal.InboxItemChangedSince), await TellAnewDuringAsync(renewed, () => _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, Ct)));
+
+        Assert.Empty(await _inbox.GetArchivedAsync(Ct));
+        Assert.Equal(3, (await AssignedAsync()).Count);
     }
 
     [Theory]
@@ -397,7 +420,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         long shown = (await AssignedAsync())[0].Id;
         long arriving = await AddAsync();
 
-        await InTurnAsync(() => isArchived ? _inbox.ArchiveGroupAsync(shown, Ct) : _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct), () => _mona.AssignAsync(arriving, _huda.Id));
+        await InTurnAsync(() => isArchived ? _inbox.ArchiveAsync(shown, isGroup: true) : _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct), () => _mona.AssignAsync(arriving, _huda.Id));
 
         InboxItemView arrived = (await AssignedAsync()).Single(item => item.TaskId == arriving);
         Assert.Equal((null, true), (arrived.Group, arrived.IsNew));
@@ -448,11 +471,11 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         long alone = (await AssignedAsync())[1].Id;
 
         if (isSnoozed)
-            await _inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = alone, Period = SnoozePeriod.OneDay }, Ct);
+            await _inbox.SnoozeAsync(new InboxRowPick(alone, IsGroup: false), SnoozePeriod.OneDay);
         else
-            await _inbox.ArchiveAsync(alone, Ct);
+            await _inbox.ArchiveAsync(alone);
         Assert.Equal([2, 2], (await AssignedAsync()).Select(item => item.Group!.Count));
-        await _inbox.RestoreAsync(alone, Ct);
+        await _inbox.RestoreAsync(alone);
 
         IReadOnlyList<InboxItemView> items = await AssignedAsync();
         Assert.Equal([2, null, 2], items.Select(item => item.Group?.Count));
@@ -467,10 +490,10 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         await AssignNewAsync();
         long shown = (await AssignedAsync())[0].Id;
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).ArchiveGroupAsync(shown, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).RestoreGroupAsync(shown, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).SnoozeGroupAsync(new SnoozeInboxItemForm { ItemId = shown }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _inbox.SnoozeGroupAsync(new SnoozeInboxItemForm { ItemId = shown, Period = (SnoozePeriod)42 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).ArchiveAsync(shown, isGroup: true));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).RestoreAsync(shown, isGroup: true));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).SnoozeAsync(new InboxRowPick(shown, IsGroup: true), SnoozePeriod.ThreeHours));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _inbox.SnoozeAsync(new InboxRowPick(shown, IsGroup: true), (SnoozePeriod)42));
 
         Assert.Equal(2, (await AssignedAsync()).Count);
     }
@@ -514,15 +537,31 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         long[] first = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
         long shown = (await AssignedAsync())[0].Id;
         long[] second = [await AssignNewAsync(), await AssignNewAsync()];
-        await _inbox.ArchiveGroupAsync(shown, Ct);
+        await _inbox.ArchiveAsync(shown, isGroup: true);
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await _inbox.ArchiveGroupAsync((await AssignedAsync())[0].Id, Ct);
+        await _inbox.ArchiveAsync((await AssignedAsync())[0].Id, isGroup: true);
         return (first, second);
     }
 
+    /// <summary>Assigns three tasks to Huda and takes back the one at <paramref name="renewed" />; that task and the items as Huda then sees them.</summary>
+    private async Task<(long Renewed, IReadOnlyList<InboxItemView> Shown)> ShowThreeAsync(int renewed)
+    {
+        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        long[] tasks = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
+        await _mona.AssignAsync(tasks[renewed], _mona.Id);
+        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        return (tasks[renewed], shown);
+    }
+
+    /// <summary>Has Mona assign <paramref name="task" /> to Huda again while <paramref name="change" /> to Huda's Inbox waits for it.</summary>
+    private Task<(Refusal? First, Refusal? Second)> TellAnewDuringAsync(long task, Func<Task> change) => OutcomesInTurnAsync(() => _mona.AssignAsync(task, _huda.Id), change);
+
     /// <summary>Makes the two changes to Huda's Inbox so that the second waits for the first.</summary>
-    private async Task InTurnAsync(Func<Task> first, Func<Task> second) =>
-        Assert.Equal((null, null), await _workspace.Server.InTurnAsync($"SELECT 1 FROM inbox_items WHERE recipient_id = {_huda.Id} ORDER BY id FOR NO KEY UPDATE", (first, second)));
+    private async Task InTurnAsync(Func<Task> first, Func<Task> second) => Assert.Equal((null, null), await OutcomesInTurnAsync(first, second));
+
+    private Task<(Refusal? First, Refusal? Second)> OutcomesInTurnAsync(Func<Task> first, Func<Task> second) =>
+        _workspace.Server.InTurnAsync($"SELECT 1 FROM inbox_items WHERE recipient_id = {_huda.Id} ORDER BY id FOR NO KEY UPDATE", (first, second));
 
     /// <summary>Has Mona and Huda work in Art on <paramref name="workspace" />, with a project of Mona's.</summary>
     private async Task FillAsync(TestWorkspace workspace)

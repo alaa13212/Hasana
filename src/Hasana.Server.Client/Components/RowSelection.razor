@@ -7,18 +7,17 @@
 @inject IShortcuts Shortcuts
 @inject NavigationManager Navigation
 
-@if (PutAway is null)
+@if (PutAway is not null)
 {
-    <SelectionBar @ref="_tasks" TaskIds="Selection.TaskIds" Place="Place" OnClear="ClearAsync" OnChanged="OnChanged"/>
+    <InboxSelectionBar @ref="_bar" Count="Selection.Rows.Count" PutAway="PutAway" OnClear="ClearAsync"/>
 }
 else
 {
-    <InboxSelectionBar @ref="_items" Count="Selection.Rows.Count" PutAway="PutAway" OnClear="ClearAsync"/>
+    <SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" OnOne="OnOne" OnClear="ClearAsync" OnChanged="OnChanged"/>
 }
 
 @code {
-    private SelectionBar? _tasks;
-    private InboxSelectionBar? _items;
+    private ISelectedRows? _bar;
     private IRowMarks? _marks;
     private string _selectedAt = string.Empty;
     private bool _isDisposed;
@@ -43,12 +42,16 @@ else
     [Parameter]
     public ItemPutAway? PutAway { get; set; }
 
+    /// <summary>Runs with a Shortcut that works on one task at a time when exactly one is selected.</summary>
+    [Parameter]
+    public EventCallback<Shortcut> OnOne { get; set; }
+
     /// <summary>Runs after the selected tasks were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
     /// <summary>What Shortcuts act on together; null while nothing is selected, or only the task they act on anyway.</summary>
-    public ISelectedRows? Selected => Selection.Rows.Count == 0 || IsOnlyTaskAtHand ? null : PutAway is null ? _tasks : _items;
+    public ISelectedRows? Selected => Selection.Rows.Count == 0 || IsOnlyTaskAtHand ? null : _bar;
 
     private bool IsOnlyTaskAtHand => Selection.TaskIds is [{ } only] && only == (Shortcuts.OpenTask?.TaskId ?? RowOf(CurrentElementId())?.TaskId);
 
@@ -63,10 +66,10 @@ else
     }
 
     /// <summary>Copies the names and links of the selected tasks, or says that items of the Inbox are only put away.</summary>
-    public Task CopyAsync() => _tasks?.CopyAsync() ?? _items!.ActAsync(Shortcut.CopySelection);
+    public Task CopyAsync() => _bar!.ActAsync(Shortcut.CopySelection);
 
     /// <summary>Runs <paramref name="change" />, which changes the selected tasks, and names those in its way.</summary>
-    public Task ChangeAsync(Func<Task> change) => _tasks!.ChangeAsync(change);
+    public Task ChangeAsync(Func<Task> change) => _bar!.ChangeAsync(change);
 
     public Task ToggleAsync(string elementId)
     {

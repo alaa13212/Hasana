@@ -26,9 +26,6 @@ public sealed class InboxSelectionTests : ShortcutContextBase
         Services.AddSingleton<IBrowserSelecting>(_mouse);
         Services.AddSingleton<IBrowserClipboard>(new StubBrowserClipboard());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Server.Answer<IInboxService>(service => service.ArchiveRowsAsync(default!, default));
-        Server.Answer<IInboxService>(service => service.SnoozeRowsAsync(default!, default));
-        Server.Answer<IInboxService>(service => service.RestoreRowsAsync(default!, default));
         DefaultServerAnswers.AnswerInbox(Server, [Grouped(11), Grouped(12), .. DefaultServerAnswers.INBOX_ITEMS]);
     }
 
@@ -74,9 +71,11 @@ public sealed class InboxSelectionTests : ShortcutContextBase
         IRenderedComponent<InboxPage> page = ShowInbox(InboxView.All);
         await _mouse.ToggleAsync("inbox-item-1", "inbox-item-3");
 
+        Assert.Equal("Z", page.Find("#snooze-selection").GetAttribute("aria-keyshortcuts"), ignoreCase: true);
+
         await Keyboard.PressAsync(Shortcut.SnoozeItem);
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#selection-snooze-OneDay")));
-        await page.Find("#selection-snooze-OneDay").ClickAsync();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#snooze-selection-OneDay")));
+        await page.Find("#snooze-selection-OneDay").ClickAsync();
 
         SnoozeInboxRowsForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxRowsForm>(service => service.SnoozeRowsAsync(default!, default)));
         Assert.Equal(SnoozePeriod.OneDay, sent.Period);
@@ -93,7 +92,7 @@ public sealed class InboxSelectionTests : ShortcutContextBase
         IRenderedComponent<InboxPage> page = ShowInbox(view);
         await _mouse.ToggleAsync("inbox-item-1", "inbox-item-2");
         Assert.Equal(canArchive, page.FindAll("#selection-archive").Count == 1);
-        Assert.Empty(page.FindAll("#selection-snooze-button"));
+        Assert.Empty(page.FindAll("#snooze-selection"));
 
         await Keyboard.PressAsync(Shortcut.RestoreItem);
 

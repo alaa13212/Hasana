@@ -12,6 +12,9 @@ internal sealed record SelectedReviews(SelectedTasks Tasks, IReadOnlyDictionary<
     /// <summary>The ids of the tasks the caller may read that do not have <paramref name="status" /> yet.</summary>
     public IEnumerable<long> IdsNotAt(WorkStatus status) => Tasks.Readable.Values.Where(task => !IsAt(task, status)).Select(task => task.Id);
 
+    /// <summary>How many tasks the caller may read have <paramref name="status" /> already.</summary>
+    public int CountAt(WorkStatus status) => Tasks.Readable.Values.Count(task => IsAt(task, status));
+
     /// <summary>The tasks that cannot be given <paramref name="status" />.</summary>
     public IReadOnlyList<BlockingTask> BlockingOf(WorkStatus status) =>
         Tasks.BlockingChange(task => IsAt(task, status), task => new ReviewedTask(task, States[task.Id]).CheckSelectedStatus(status)?.ToRefusal());

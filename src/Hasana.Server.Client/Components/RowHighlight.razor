@@ -12,7 +12,7 @@
 {
     <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row.Actions.Count > 0) ? "" : null)" data-selectable="@(Rows.Any(row => row.IsSelectable) ? "" : null)"></span>
 }
-<RowSelection @ref="_selection" Rows="Rows" Place="Place" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" Place="Place" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
 <RowActions @ref="_actions" OnChanged="OnChanged"/>
 
 @code {
@@ -123,7 +123,7 @@
 
         if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
         {
-            if (TaskAction.Of(shortcut) is { } onTask)
+            if (TaskAction.Of(shortcut) is { } onTask && (!onTask.IsForOpenTaskOnly || Selection.Has(current)))
                 await _actions.ActAsync(current, onTask);
 
             return;
@@ -184,6 +184,9 @@
         _isShown = true;
         return Browser.HighlightAsync(elementId, shouldReach);
     }
+
+    /// <summary>Runs <paramref name="shortcut" />, which works on one task at a time, on the only one selected.</summary>
+    private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? _actions.ActAsync(only, action) : Task.CompletedTask;
 
     /// <summary>Runs <paramref name="shortcut" /> on what is selected, and highlights the row that follows when that took all of it off the page.</summary>
     private async Task ActOnSelectedAsync(ISelectedRows selected, Shortcut shortcut)

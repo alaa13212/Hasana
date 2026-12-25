@@ -165,7 +165,6 @@ public sealed class SelectionKeyTests : ShortcutContextBase
     [Theory]
     [InlineData("list", "task-", Shortcut.MoveRowUp, null, 11L, false)]
     [InlineData("list", "task-", Shortcut.MoveRowDown, SECTION, 14L, true)]
-    [InlineData("board", "board-task-", Shortcut.MoveRowUp, null, 11L, false)]
     public async Task Ctrl_and_an_arrow_moves_all_together_beside_a_task_that_stays(string view, string prefix, Shortcut shortcut, long? section, long neighbour, bool isAfter)
     {
         await SelectAsync(view, prefix);
@@ -178,26 +177,107 @@ public sealed class SelectionKeyTests : ShortcutContextBase
         Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.MoveTaskAsync(default!, default)));
     }
 
-    [Theory]
-    [InlineData("list", "my-task-")]
-    [InlineData("board", "my-card-")]
-    public async Task My_Tasks_move_together_with_the_keys(string view, string prefix)
+    [Fact]
+    public async Task On_a_board_the_cards_of_each_column_move_within_it()
     {
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
-            new MyTasks([MyTaskLists.Group(Mine(11), Mine(12), Mine(15)), MyTaskLists.Group(Mine(13), Mine(14)) with { SectionId = LATER, Name = "Later" }]));
-        ShowKeys();
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"{MyTasksPage.ROUTE}?view={view}");
-        RenderSignedIn<MyTasksPage>(ME);
-        await _mouse.ToggleAsync($"{prefix}12", $"{prefix}13");
+        await SelectAsync("board", "board-task-");
+        await Keyboard.PressAsync(Shortcut.MoveRowUp);
+        Assert.Equal([(null, 11L, "12")], Moves());
+
+        await Keyboard.PressAsync(Shortcut.MoveRowDown);
+
+        Assert.Equal([(null, 11L, "12"), (null, 15L, "12"), (SECTION, 14L, "13")], Moves());
+
+        IEnumerable<(long?, long, string)> Moves() =>
+            Server.Sent<ISelectionService, SelectionMoveForm>(service => service.MoveAsync(default!, default)).Select(form => (form.SectionId, form.NeighbourId!.Value, string.Join(' ', form.TaskIds)));
+    }
+
+    [Fact]
+    public async Task My_Tasks_move_together_with_the_keys()
+    {
+        await SelectMineAsync("list", "my-task-");
 
         await Keyboard.PressAsync(Shortcut.MoveRowUp);
         await Keyboard.PressAsync(Shortcut.MoveRowDown);
 
-        IReadOnlyList<SelectionMyTasksMoveForm> sent = Server.Sent<ISelectionService, SelectionMyTasksMoveForm>(service => service.MoveMyTasksAsync(default!, default));
-        Assert.Equal([(null, 11L), (LATER, null)], sent.Select(form => (form.SectionId, form.BeforeTaskId)));
-        Assert.All(sent, form => Assert.Equal([12L, 13L], form.TaskIds));
+        Assert.Equal([(null, 11L, "12 13"), (LATER, null, "12 13")], MyMoves());
+    }
 
-        static MyTaskRow Mine(long id) => new(Row(id), null, true);
+    [Fact]
+    public async Task On_the_board_of_My_Tasks_the_cards_of_each_column_move_within_it()
+    {
+        await SelectMineAsync("board", "my-card-");
+
+        await Keyboard.PressAsync(Shortcut.MoveRowUp);
+        await Keyboard.PressAsync(Shortcut.MoveRowDown);
+
+        Assert.Equal([(null, 11L, "12"), (null, null, "12"), (LATER, null, "13")], MyMoves());
+    }
+
+    [Theory]
+    [InlineData("en", "Mark not started", "Mark in progress")]
+    [InlineData("ar", "تحديد كغير مبدوءة", "تحديد كقيد التنفيذ")]
+    public async Task While_every_selected_task_is_completed_the_bar_and_the_palette_offer_no_completing(string code, string notStarted, string inProgress)
+    {
+        UseLanguage(code);
+        AnswerStanding(Standing() with { CompletedCount = 2 });
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        Assert.Equal(notStarted, page.Find("#selection-complete").TextContent.Trim());
+        await page.Find("#selection-more-button").ClickAsync();
+        Assert.Empty(page.FindAll("#selection-settodo"));
+
+        await _palette.InvokeAsync(_palette.Instance.OpenAsync);
+        Assert.Equal([inProgress, notStarted], Actions.Take(2));
+        await page.Find("#selection-complete").ClickAsync();
+
+        Assert.Equal(WorkStatus.ToDo, Assert.Single(Server.Sent<ISelectionService, SelectionStatusForm>(service => service.SetStatusAsync(default!, default))).Status);
+    }
+
+    [Theory]
+    [InlineData("#selection-tags-button", "T")]
+    [InlineData("#selection-copy", "C")]
+    public async Task The_buttons_of_the_bar_name_their_keys(string button, string key)
+    {
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+
+        Assert.Contains(key, page.Find(button).GetAttribute("aria-keyshortcuts"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Ctrl_and_Enter_in_a_field_of_the_pane_completes_the_open_task_alone(bool isInPaneField)
+    {
+        Answer(MINE_TO_CHANGE);
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, TASK)));
+        page.WaitForElement("#task-pane #task-name");
+
+        await Keyboard.PressAsync(Shortcut.CompleteTask, isInPaneField);
+
+        Assert.Equal(isInPaneField ? [WorkStatus.Done] : [], Statuses());
+        Assert.Equal(isInPaneField ? 0 : 1, Server.CallsTo<ISelectionService>(service => service.SetStatusAsync(default!, default)).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Keys_for_one_task_work_on_the_only_one_left_selected(bool isAnotherOpen)
+    {
+        Answer(MINE_TO_CHANGE);
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        if (isAnotherOpen)
+        {
+            await page.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, 14)));
+            page.WaitForElement("#task-pane #task-name");
+        }
+
+        await _mouse.ToggleAsync("task-13");
+        Assert.Equal(["task-12"], _mouse.SelectedIds);
+        await Keyboard.PressAsync(Shortcut.AddSubtaskSection);
+
+        Assert.Empty(Said);
+        page.WaitForAssertion(() => Assert.Contains("task-row-open", page.Find("#task-12").ClassList));
     }
 
     [Theory]
@@ -257,6 +337,22 @@ public sealed class SelectionKeyTests : ShortcutContextBase
         await _mouse.ToggleAsync($"{prefix}12", $"{prefix}13");
         return page;
     }
+
+    /// <summary>Shows My Tasks, of 11, 12 and 15 above 13 and 14 in Later, and selects 12 and 13.</summary>
+    private Task SelectMineAsync(string view, string prefix)
+    {
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
+            new MyTasks([MyTaskLists.Group(Mine(11), Mine(12), Mine(15)), MyTaskLists.Group(Mine(13), Mine(14)) with { SectionId = LATER, Name = "Later" }]));
+        ShowKeys();
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"{MyTasksPage.ROUTE}?view={view}");
+        RenderSignedIn<MyTasksPage>(ME);
+        return _mouse.ToggleAsync($"{prefix}12", $"{prefix}13");
+
+        static MyTaskRow Mine(long id) => new(Row(id), null, true);
+    }
+
+    private IEnumerable<(long?, long?, string)> MyMoves() =>
+        Server.Sent<ISelectionService, SelectionMyTasksMoveForm>(service => service.MoveMyTasksAsync(default!, default)).Select(form => (form.SectionId, form.BeforeTaskId, string.Join(' ', form.TaskIds)));
 
     private IRenderedComponent<ProjectPage> ShowProjectPage(string view)
     {

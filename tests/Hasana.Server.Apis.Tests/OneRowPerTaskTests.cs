@@ -371,7 +371,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
         foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
         {
             foreach (InboxItemView item in await inbox.GetItemsAsync(queue, Ct))
-                await inbox.ArchiveAsync(item.Id, Ct);
+                await inbox.ArchiveAsync(item.Id);
         }
     }
 

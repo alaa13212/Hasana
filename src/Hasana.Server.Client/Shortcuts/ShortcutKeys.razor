@@ -49,7 +49,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || await Browser.ListenAsync(ShortcutKey.ALL, shortcut => InvokeAsync(() => RunAsync(shortcut))) is not { } listener)
+        if (!firstRender || await Browser.ListenAsync(ShortcutKey.ALL, press => InvokeAsync(() => RunAsync(press))) is not { } listener)
             return;
 
         if (_isDisposed)
@@ -62,8 +62,9 @@
         Shortcuts.Recognise(listener.IsMac);
     }
 
-    private Task RunAsync(Shortcut shortcut)
+    private Task RunAsync(ShortcutPress press)
     {
+        Shortcut shortcut = press.Shortcut;
         bool isLeftToRight = Language.Current.Direction == TextDirection.Ltr;
         return shortcut switch
         {
@@ -75,8 +76,8 @@
             Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
-            _ when Shortcuts.Rows?.Selected is null && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),
-            _ when Shortcuts.Rows is not { } => Task.CompletedTask,
+            _ when (press.IsInPaneField || Shortcuts.Rows?.Selected is null) && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),
+            _ when press.IsInPaneField || Shortcuts.Rows is null => Task.CompletedTask,
             Shortcut.NextRow => Shortcuts.Rows.StepAsync(false),
             Shortcut.PreviousRow => Shortcuts.Rows.StepAsync(true),
             Shortcut.ColumnToTheLeft => Shortcuts.Rows.StepColumnAsync(!isLeftToRight),

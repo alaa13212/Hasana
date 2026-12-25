@@ -6,6 +6,7 @@ using Hasana.Application.Settings;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Agents;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -83,8 +84,8 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
     private protected Task DealWithAsync(long itemId, string dealt) => dealt switch
     {
         "seen" => HudaInbox.MarkSeenAsync(itemId, Ct),
-        "archived" => HudaInbox.ArchiveAsync(itemId, Ct),
-        _ => HudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.ThreeHours }, Ct),
+        "archived" => HudaInbox.ArchiveAsync(itemId),
+        _ => HudaInbox.SnoozeAsync(new InboxRowPick(itemId, IsGroup: false), SnoozePeriod.ThreeHours),
     };
 
     /// <summary>Runs <paramref name="act" /> while the install's address is set to <paramref name="address" />.</summary>

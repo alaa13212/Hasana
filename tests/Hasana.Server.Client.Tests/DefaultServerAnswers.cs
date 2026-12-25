@@ -703,13 +703,10 @@ internal static class DefaultServerAnswers
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetArchivedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService>(service => service.MarkQueueSeenAsync(default, default));
-        server.Answer<IInboxService>(service => service.SnoozeAsync(default!, default));
-        server.Answer<IInboxService>(service => service.ArchiveAsync(0, default));
+        server.Answer<IInboxService>(service => service.SnoozeRowsAsync(default!, default));
+        server.Answer<IInboxService>(service => service.ArchiveRowsAsync(default!, default));
         server.Answer<IInboxService>(service => service.MarkSeenAsync(0, default));
         server.Answer<IInboxService>(service => service.MarkItemsSeenAsync(default!, default));
-        server.Answer<IInboxService>(service => service.RestoreAsync(0, default));
-        server.Answer<IInboxService>(service => service.SnoozeGroupAsync(default!, default));
-        server.Answer<IInboxService>(service => service.ArchiveGroupAsync(0, default));
-        server.Answer<IInboxService>(service => service.RestoreGroupAsync(0, default));
+        server.Answer<IInboxService>(service => service.RestoreRowsAsync(default!, default));
     }
 }

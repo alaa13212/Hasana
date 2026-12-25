@@ -16,6 +16,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Agents;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol;
@@ -155,7 +156,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
             Assert.Equal("⁨Desk helper⁩ was connected to your account", item.Text);
         });
         await inbox.MarkSeenAsync(items[0].Id, Ct);
-        await inbox.ArchiveAsync(items[0].Id, Ct);
+        await inbox.ArchiveAsync(items[0].Id);
         Assert.Single(await inbox.GetItemsAsync(InboxQueue.Activity, Ct));
     }
 
