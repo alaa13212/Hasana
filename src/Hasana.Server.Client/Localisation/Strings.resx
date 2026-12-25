@@ -10279,13 +10279,16 @@
     <value>a bracket needs 4 to 32 options, so the file shows as code.</value>
   </data>
   <data name="WizardProblemKindWrongEvidence" xml:space="preserve">
-    <value>a piece of its evidence is of an unknown kind or incomplete, so the file shows as code.</value>
+    <value>its evidence is of an unknown kind, incomplete or too large, so the file shows as code.</value>
   </data>
   <data name="WizardMore" xml:space="preserve">
     <value>More details</value>
   </data>
   <data name="WizardStake" xml:space="preserve">
     <value>At stake</value>
+  </data>
+  <data name="WizardNumbered" xml:space="preserve">
+    <value>{0} {1}</value>
   </data>
   <data name="WizardTable" xml:space="preserve">
     <value>Table</value>

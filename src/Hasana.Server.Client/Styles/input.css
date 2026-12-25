@@ -661,6 +661,7 @@
 
     .wizard-subtitle {
         font-weight: 600;
+        outline: none;
     }
 
     .wizard-asked,

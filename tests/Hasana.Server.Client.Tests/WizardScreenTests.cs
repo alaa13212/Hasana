@@ -221,6 +221,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Assert.Contains(recommended, Plain("#wizard-question-recommended"));
         Assert.Contains(range, Plain("#wizard-question-number-hint"));
         viewer.Find("#wizard-question-recommended").Click();
+        Assert.Equal("wizard-question-number", _elements.Focused[^1]);
         Assert.Equal([new WizardReply("size") { Number = 4500 }], Sent());
 
         viewer.Find("#wizard-go-3").Click();
@@ -462,7 +463,9 @@ public sealed class WizardScreenTests : LocalisedContextBase
         viewer.Find("#wizard-question-rank-1-up").Click();
         viewer.Find("#wizard-question-recommended").Click();
         Assert.Empty(viewer.FindAll("#wizard-question-recommended"));
+        Assert.Equal("wizard-question-rank-2-handle", _elements.Focused[^1]);
         viewer.Find("#wizard-question-clear").Click();
+        Assert.Equal("wizard-title", _elements.Focused[^1]);
 
         string[] recommended = ["Mail", "Tax", "سلة"];
         Assert.Equal([recommended, ["Tax", "Mail", "سلة"], recommended, null], Sent().Select(reply => reply.Order));
@@ -517,8 +520,44 @@ public sealed class WizardScreenTests : LocalisedContextBase
         IReadOnlyList<IElement> popups = viewer.FindAll(".wizard-popups button");
         Assert.Equal(["Names", more], popups.Select(button => button.TextContent.Trim()));
         Assert.All(popups, button => Assert.Null(button.Closest("fieldset")));
-        Assert.Contains("Long", viewer.Find($"#{popups[0].GetAttribute("commandfor")}").TextContent);
+        string dialog = $"#{popups[0].GetAttribute("commandfor")}";
+        Assert.DoesNotContain("Long", viewer.Find(dialog).TextContent);
+        popups[0].Click();
+        Assert.Contains("Long", viewer.Find(dialog).TextContent);
+        Assert.Empty(viewer.FindAll(".wizard-popup .wizard-table"));
         AssertFitsAPhone(viewer);
+    }
+
+    [Theory]
+    [InlineData("en", "More details", "Table", "Picture")]
+    [InlineData("ar", "تفاصيل أخرى", "جدول", "صورة")]
+    public async Task Popups_tables_and_pictures_without_words_are_named_by_their_question_and_numbered(string code, string more, string table, string picture)
+    {
+        UseLanguage(code);
+        const string TABLE = """{ "kind": "table", "columns": ["Name"], "rows": [["A"]] }""";
+        const string PICTURE = """{ "kind": "image", "src": "data:image/png;base64,iVBORw0KGgo=" }""";
+        WizardRound round = WizardFileReader.Read($$"""
+            { "config": { "title": "Launch" }, "questions": [
+              { "id": "a", "section": "S", "title": "سلة", "options": ["Yes"], "detail": [{{TABLE}}, {{PICTURE}}, {{PICTURE}}],
+                "extra": [{ "blocks": [{{TABLE}}] }, { "label": "Costs", "blocks": [{{TABLE}}] }, { "blocks": [{{TABLE}}] }] },
+              { "id": "b", "section": "S", "title": "Mail", "options": ["Yes"], "detail": [{{TABLE}}, {{PICTURE}}], "extra": { "blocks": [{{TABLE}}] } }
+            ] }
+            """).Round!;
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(round, null, null));
+
+        Assert.Equal([$"{more} 1", "Costs", $"{more} 2"], viewer.FindAll(".wizard-popups button").Select(button => button.TextContent.Trim()));
+        Assert.Equal([$"{more} 1: سلة", null, $"{more} 2: سلة"], NamesOf(".wizard-popups button", "aria-label"));
+        Assert.Equal($"{more} 2: سلة", WithoutIsolates(TextOf(viewer, "#wizard-question-popup-3-dialog-title")));
+        Assert.Equal([$"{picture} 1: سلة", $"{picture} 2: سلة"], NamesOf(".wizard-picture img", "alt"));
+        viewer.Find("#wizard-question-popup-3").Click();
+        Assert.Equal([$"{table} 1: سلة", $"{table} 4: سلة"], NamesOf(".wizard-table", "aria-label"));
+
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Equal([$"{more}: Mail"], NamesOf(".wizard-popups button", "aria-label"));
+        Assert.Equal([$"{table} 1: Mail"], NamesOf(".wizard-table", "aria-label"));
+        Assert.Equal([$"{picture}: Mail"], NamesOf(".wizard-picture img", "alt"));
+
+        IEnumerable<string?> NamesOf(string selector, string attribute) => viewer.FindAll(selector).Select(element => element.GetAttribute(attribute) is { } name ? WithoutIsolates(name) : null);
     }
 
     [Theory]

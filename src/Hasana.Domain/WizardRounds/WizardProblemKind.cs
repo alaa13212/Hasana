@@ -35,7 +35,7 @@ public enum WizardProblemKind
     /// <summary>A bracket has fewer or more options than the format allows.</summary>
     WrongBracket,
 
-    /// <summary>A piece of evidence is of a kind nobody knows, says nothing, is a table whose rows do not fit its columns or is a picture that cannot show.</summary>
+    /// <summary>A piece of evidence is of a kind nobody knows, has a source but no words, is a table too large to show or whose rows do not fit its columns, or is a picture that cannot show; or a question has too many pieces.</summary>
     WrongEvidence,
 
     MissingOptions,

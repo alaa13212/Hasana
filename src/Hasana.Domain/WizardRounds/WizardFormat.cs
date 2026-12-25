@@ -23,6 +23,9 @@ internal static class WizardFormat
     /// <summary>The most options a bracket has.</summary>
     public const int MAX_BRACKET = 32;
 
+    /// <summary>The most rounds a bracket has.</summary>
+    public const int MAX_ROUNDS = 5;
+
     public const string EVIDENCE_TEXT = "text";
 
     public const string EVIDENCE_QUOTE = "quote";

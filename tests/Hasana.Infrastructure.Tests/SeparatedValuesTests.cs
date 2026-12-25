@@ -1,3 +1,4 @@
+using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Attachments;
 
 namespace Hasana.Infrastructure.Tests;
@@ -14,7 +15,7 @@ public sealed class SeparatedValuesTests
         string text = string.Concat(Enumerable.Repeat("a,", 5 * MEGABYTE));
         long before = GC.GetAllocatedBytesForCurrentThread();
 
-        Assert.Null(SeparatedValues.Read(text, new TableLimits(1_001, 200_000), Ct));
+        Assert.Null(SeparatedValues.Read(text, TableLimits.VIEWER, Ct));
 
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 40 * MEGABYTE);
     }

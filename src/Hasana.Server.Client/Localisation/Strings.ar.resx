@@ -10279,13 +10279,16 @@
     <value>يحتاج سؤال التصفيات إلى ما بين 4 خيارات و32 خيارًا، لذا يُعرض الملف شيفرةً.</value>
   </data>
   <data name="WizardProblemKindWrongEvidence" xml:space="preserve">
-    <value>فيه دليل من نوع غير معروف أو غير مكتمل، لذا يُعرض الملف شيفرةً.</value>
+    <value>فيه أدلة من نوع غير معروف أو غير مكتملة أو كبيرة جدًّا، لذا يُعرض الملف شيفرةً.</value>
   </data>
   <data name="WizardMore" xml:space="preserve">
     <value>تفاصيل أخرى</value>
   </data>
   <data name="WizardStake" xml:space="preserve">
     <value>ما على المحك</value>
+  </data>
+  <data name="WizardNumbered" xml:space="preserve">
+    <value>{0} {1}</value>
   </data>
   <data name="WizardTable" xml:space="preserve">
     <value>جدول</value>

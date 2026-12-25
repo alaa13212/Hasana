@@ -80,6 +80,7 @@ internal sealed class WizardRoundReader(JsonElement root)
 
         WizardRange? range = kind == WizardQuestionKind.Number ? ReadRange(record) : null;
         HashSet<string> offered = LabelsOf(options);
+        (List<WizardEvidence> evidence, List<WizardPopup> popups) = WizardEvidenceReader.ReadAll(record);
         WizardQuestion question = new(RequireId(record, _ids), section, RequireWords(record, "title"), kind)
         {
             Question = record.FilledWordsOf("question"),
@@ -94,8 +95,8 @@ internal sealed class WizardRoundReader(JsonElement root)
             Because = record.FilledWordsOf("because"),
             Range = range,
             Lines = kind == WizardQuestionKind.Table ? ReadLines(record, offered) : [],
-            Evidence = record.ListOf("detail").Select(WizardEvidenceReader.Read).ToList(),
-            Popups = WizardEvidenceReader.ReadPopups(record),
+            Evidence = evidence,
+            Popups = popups,
             Links = record.ListOf("links").Select(ReadLink).ToList(),
         };
         return question.RecommendedOrder is { } order && !question.IsWholeOrder(order) ? throw Not(WizardProblemKind.WrongRecommendation) : question;

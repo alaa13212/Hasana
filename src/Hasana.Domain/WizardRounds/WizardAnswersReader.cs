@@ -32,7 +32,7 @@ internal static class WizardAnswersReader
 
     private static WizardMatch ReadMatch(JsonElement match)
     {
-        if (match.NumberOf("round") is not ({ } round and >= 1 and <= WizardFormat.MAX_BRACKET) || match.ListOf("pair").Select(WizardJsonExtensions.ReadWords).ToList() is not [var first, var second])
+        if (match.NumberOf("round") is not ({ } round and >= 1 and <= WizardFormat.MAX_ROUNDS) || match.ListOf("pair").Select(WizardJsonExtensions.ReadWords).ToList() is not [var first, var second])
             throw WizardJsonExtensions.Wrong();
 
         string? winner = match.WordsOf("winner");

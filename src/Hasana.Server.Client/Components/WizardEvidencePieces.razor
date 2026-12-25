@@ -1,4 +1,6 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @foreach ((int index, WizardEvidence piece) in Evidence.Index())
@@ -23,7 +25,7 @@
             {
                 <p id="@id" class="wizard-source"><UserText Text="@piece.Text"/></p>
             }
-            <div class="wizard-table" role="region" tabindex="0" aria-labelledby="@(piece.Text.Length > 0 ? id : null)" aria-label="@(piece.Text.Length > 0 ? null : Localizer["WizardTable"].Value)">
+            <div class="wizard-table" role="region" tabindex="0" aria-labelledby="@(piece.Text.Length > 0 ? id : null)" aria-label="@(piece.Text.Length > 0 ? null : NameOf("WizardTable", piece))">
                 <table class="text-table" dir="@Language.Current.HtmlDirection">
                     <thead>
                         <tr>
@@ -49,7 +51,7 @@
             break;
         case WizardEvidenceKind.Picture when piece.Picture is { } picture:
             <figure class="wizard-picture">
-                <img src="@picture" alt="@(piece.Text.Length > 0 ? piece.Text : Localizer["WizardPicture"])"/>
+                <img src="@picture" alt="@(piece.Text.Length > 0 ? piece.Text : NameOf("WizardPicture", piece))"/>
                 @if (piece.Text.Length > 0)
                 {
                     <figcaption class="wizard-source" aria-hidden="true"><UserText Text="@piece.Text"/></figcaption>
@@ -79,9 +81,20 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<WizardEvidence> Evidence { get; set; } = [];
 
+    /// <summary>The question they are evidence of, which names a table or picture that has no words of its own.</summary>
+    [Parameter, EditorRequired]
+    public WizardQuestion Question { get; set; } = null!;
+
     /// <summary>What the element ids of the pieces start with.</summary>
     [Parameter, EditorRequired]
     public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>The name of <paramref name="piece" />, which has no words of its own, from the words under <paramref name="key" /> and the question.</summary>
+    private string NameOf(string key, WizardEvidence piece)
+    {
+        IEnumerable<WizardEvidence> unnamed = Question.Evidence.Concat(Question.Popups.SelectMany(popup => popup.Evidence)).Where(other => other.Kind == piece.Kind && other.Text.Length == 0 && other.Address is null);
+        return Localizer["WizardActionOn", Localizer.Numbered(key, unnamed.NumberOf(piece)), Question.Title.Isolated()];
+    }
 
     /// <summary>The line above a piece that says where it is from; nothing when the file does not say.</summary>
     private static RenderFragment SourceOf(WizardEvidence piece) => @<text>

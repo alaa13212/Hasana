@@ -1,38 +1,51 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="wizard-popups">
-    @foreach ((int index, WizardPopup popup) in Popups.Index())
+    @foreach ((int index, WizardPopup popup) in Question.Popups.Index())
     {
-        <button id="@IdOf(index)" type="button" class="btn btn-sm" commandfor="@DialogIdOf(index)" command="show-modal" aria-haspopup="dialog">
+        <button id="@IdOf(index)" type="button" class="btn btn-sm" commandfor="@DialogIdOf(index)" command="show-modal" aria-haspopup="dialog"
+                aria-label="@(popup.Label is null ? NameOf(popup) : null)" @onclick="() => _opened.Add(index)">
             @if (popup.Label is { } label)
             {
                 <UserText Text="@label"/>
             }
             else
             {
-                @Localizer["WizardMore"]
+                @WordsOf(popup)
             }
         </button>
     }
 </div>
-@foreach ((int index, WizardPopup popup) in Popups.Index())
+@foreach ((int index, WizardPopup popup) in Question.Popups.Index())
 {
-    <Modal Id="@DialogIdOf(index)" Title="@(popup.Label?.Isolated() ?? Localizer["WizardMore"])" BoxClass="is-wide">
-        <div class="wizard-popup">
-            <WizardEvidencePieces Evidence="popup.Evidence" IdStart="@($"{IdOf(index)}-piece")"/>
-        </div>
+    <Modal Id="@DialogIdOf(index)" Title="@(popup.Label?.Isolated() ?? NameOf(popup))" BoxClass="is-wide">
+        @if (_opened.Contains(index))
+        {
+            <div class="wizard-popup">
+                <WizardEvidencePieces Evidence="popup.Evidence" Question="Question" IdStart="@($"{IdOf(index)}-piece")"/>
+            </div>
+        }
     </Modal>
 }
 
 @code {
+    private readonly HashSet<int> _opened = new();
+
+    /// <summary>The question whose popups show.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<WizardPopup> Popups { get; set; } = [];
+    public WizardQuestion Question { get; set; } = null!;
 
     /// <summary>What the element ids of the buttons and dialogs start with.</summary>
     [Parameter, EditorRequired]
     public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>The words on the button of <paramref name="popup" />, which has no label.</summary>
+    private LocalizedString WordsOf(WizardPopup popup) => Localizer.Numbered("WizardMore", Question.Popups.Where(other => other.Label is null).NumberOf(popup));
+
+    private string NameOf(WizardPopup popup) => Localizer["WizardActionOn", WordsOf(popup), Question.Title.Isolated()];
 
     private string IdOf(int index) => $"{IdStart}-popup-{index + 1}";
 

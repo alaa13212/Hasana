@@ -1,8 +1,10 @@
 @using System.Globalization
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Viewing
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="@Id" class="wizard-question" aria-labelledby="@TitleId">
@@ -12,7 +14,7 @@
     }
     else
     {
-        <h4 id="@TitleId" class="wizard-subtitle"><UserText Text="@Question.Title"/></h4>
+        <h4 id="@TitleId" class="wizard-subtitle" tabindex="-1"><UserText Text="@Question.Title"/></h4>
     }
     @if (Question.Question is { } asked)
     {
@@ -22,7 +24,7 @@
     {
         <UserText Text="@context" IsBlock="true" Class="wizard-context"/>
     }
-    <WizardEvidencePieces Evidence="Question.Evidence" IdStart="@($"{Id}-evidence")"/>
+    <WizardEvidencePieces Evidence="Question.Evidence" Question="Question" IdStart="@($"{Id}-evidence")"/>
     @if (Question.Links is [_, ..])
     {
         <ul class="wizard-links">
@@ -43,7 +45,7 @@
     }
     @if (Question.Popups is [_, ..])
     {
-        <WizardPopups Popups="Question.Popups" IdStart="@Id"/>
+        <WizardPopups Question="Question" IdStart="@Id"/>
     }
 
     <fieldset class="wizard-given" disabled="@IsClosed">
@@ -76,7 +78,7 @@
             <WizardNumberBox Id="@($"{Id}-number")" Range="range" LabelledBy="@TitleId" Value="Reply.Number" OnTyped="TypeNumberAsync"/>
             @if (Question.RecommendedNumber is { } wanted)
             {
-                <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank with { Number = wanted })"/>
+                <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="@(() => AnswerAsync(Blank with { Number = wanted }, $"{Id}-number"))"/>
             }
         }
         @if (Question.Because is { } because)
@@ -96,7 +98,7 @@
         <WizardNote Id="@($"{Id}-note")" LabelledBy="@TitleId" Value="@Reply.Note" OnTyped="NoteAsync"/>
         @if (Reply.IsAnswered || Reply.Winners.Count > 0)
         {
-            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClear"], Question.Title.Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank)"/>
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClear"], Question.Title.Isolated()]" OnClick="() => AnswerAsync(Blank, TitleId)"/>
         }
     </fieldset>
 </section>
@@ -138,6 +140,14 @@
     {
         Task saving = Sheet.AnswerAsync(Blank with { Choice = option.Label });
         await OnPicked.InvokeAsync();
+        await saving;
+    }
+
+    /// <summary>Gives <paramref name="reply" /> and moves focus to the element with <paramref name="focusId" />.</summary>
+    private async Task AnswerAsync(WizardReply reply, string focusId)
+    {
+        Task saving = Sheet.AnswerAsync(reply);
+        await Elements.FocusAsync(focusId);
         await saving;
     }
 

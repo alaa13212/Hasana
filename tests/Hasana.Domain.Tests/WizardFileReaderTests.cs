@@ -50,6 +50,8 @@ public sealed class WizardFileReaderTests
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "table", "columns": ["A", "B"], "rows": [["1"]] }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "table", "rows": [] }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "javascript:alert(1)" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "text": "No picture" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "clip", "text": "" }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:image/svg+xml;base64,PHN2Zy8+" }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:text/html;base64,PGI+" }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:image/png;base64,not data" }] }""", WizardProblemKind.WrongEvidence)]
@@ -102,6 +104,7 @@ public sealed class WizardFileReaderTests
     [InlineData("""[{ "id": "a", "section": "S", "title": "T", "options": ["A"] }]""", WizardProblemKind.BareList)]
     [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "ranked", "answer": "A" }] }""", WizardProblemKind.WrongPart)]
     [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "picked", "answer": "A", "matches": [{ "round": 1, "pair": ["A", "B"], "winner": "C" }] }] }""", WizardProblemKind.WrongPart)]
+    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "picked", "answer": "A", "matches": [{ "round": 6, "pair": ["A", "B"], "winner": "A" }] }] }""", WizardProblemKind.WrongPart)]
     [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "status": "picked" }] }""", WizardProblemKind.WrongPart)]
     public void A_file_that_looks_like_a_round_says_why_it_is_not_one(string text, WizardProblemKind problem) =>
         Assert.Equal(problem, WizardFileReader.Read(text).Problem?.Kind);
@@ -199,6 +202,39 @@ public sealed class WizardFileReaderTests
         WizardPopup inFollowUp = Assert.Single(question.FollowUps[0].Popups);
         Assert.Equal((null, "Later"), (inFollowUp.Label, inFollowUp.Evidence[0].Text));
     }
+
+    [Fact]
+    public void Evidence_with_nothing_in_it_is_left_out()
+    {
+        WizardQuestion question = WizardFileReader.Read(Round("""
+            { "id": "a", "section": "S", "title": "A", "options": ["Yes"],
+              "detail": [{ "kind": "note", "text": "" }, { "kind": "text", "text": "Kept" }, { "kind": "code" }, { "kind": "quote", "text": " ", "src": "" }, { "kind": "image", "text": "" }],
+              "extra": [{ "label": "Nothing", "blocks": [{ "kind": "stake", "text": "" }] }] }
+            """)).Round!.Questions[0];
+
+        Assert.Equal("Kept", Assert.Single(question.Evidence).Text);
+        Assert.Empty(question.Popups);
+    }
+
+    [Theory]
+    [InlineData(1_000, 1, true)]
+    [InlineData(1_001, 1, false)]
+    [InlineData(199, 1_000, true)]
+    [InlineData(200, 1_000, false)]
+    public void A_table_larger_than_the_viewer_shows_is_wrong_evidence(int rows, int columns, bool isRead)
+    {
+        string row = $"[{string.Join(',', Enumerable.Repeat("1", columns))}]";
+        string table = $$"""{ "kind": "table", "columns": {{row}}, "rows": [{{string.Join(',', Enumerable.Repeat(row, rows))}}] }""";
+
+        AssertReads(isRead, $$""" "detail": [{{table}}] """);
+        AssertReads(isRead, $$""" "extra": { "blocks": [{{table}}] } """);
+    }
+
+    [Theory]
+    [InlineData(25, true)]
+    [InlineData(26, false)]
+    public void A_question_holds_only_so_many_pieces_of_evidence_with_those_of_its_popups(int inPopup, bool isRead) =>
+        AssertReads(isRead, $$""" "detail": [{{Notes(25)}}], "extra": { "blocks": [{{Notes(inPopup)}}] } """);
 
     [Theory]
     [InlineData(4, "", 3, "A-B")]
@@ -374,6 +410,12 @@ public sealed class WizardFileReaderTests
         string cut = WizardAnswersFile.NameFor(new string('a', 246) + "😀.json", 42);
         Assert.Equal(new string('a', 246) + ".42.json", cut);
     }
+
+    private static string Notes(int count) => string.Join(',', Enumerable.Repeat("""{ "kind": "note", "text": "N" }""", count));
+
+    /// <summary>Checks that a question with <paramref name="parts" /> is read, or else refused as wrong evidence.</summary>
+    private static void AssertReads(bool isRead, string parts) =>
+        Assert.Equal(isRead ? null : WizardProblemKind.WrongEvidence, WizardFileReader.Read(Round($$"""{ "id": "a", "section": "S", "title": "A", "options": ["Yes"], {{parts}} }""")).Problem?.Kind);
 
     private static string Round(string questions) => $$"""{ "config": { "title": "Checkout", "needs_wizard": "0.4.0" }, "questions": [{{questions}}] }""";
 }

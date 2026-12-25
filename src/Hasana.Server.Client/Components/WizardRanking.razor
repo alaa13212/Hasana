@@ -23,7 +23,7 @@ else
         }
         @if (Question.RecommendedOrder is { } recommended && !IsRecommended)
         {
-            <ActionButton Id="@($"{IdStart}-recommended")" Class="btn-sm" Text="@Localizer["WizardUseRecommendedOrder"]" OnClick="() => Sheet.AnswerAsync(Ordered(recommended))"/>
+            <ActionButton Id="@($"{IdStart}-recommended")" Class="btn-sm" Text="@Localizer["WizardUseRecommendedOrder"]" OnClick="() => TakeRecommendedAsync(recommended)"/>
         }
     </div>
 }
@@ -104,6 +104,13 @@ else
         Task saving = Sheet.AnswerAsync(Ordered(Order));
         await OnPicked.InvokeAsync();
         await saving;
+    }
+
+    /// <summary>Puts the options in the <paramref name="recommended" /> order and gives focus to the handle of the first.</summary>
+    private Task TakeRecommendedAsync(IReadOnlyList<string> recommended)
+    {
+        _focusOwed = $"{IdOf(recommended[0])}-handle";
+        return Sheet.AnswerAsync(Ordered(recommended));
     }
 
     /// <summary>Moves the option at <paramref name="place" /> by one and gives focus to the element with <paramref name="focusId" />; does nothing at either end of the list.</summary>
