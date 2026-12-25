@@ -140,6 +140,8 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData("https://updates.push.services.mozilla.com/wpush/v2/a", true)]
     [InlineData("https://web.push.apple.com/a", true)]
     [InlineData("https://db5p.notify.windows.com/w/?token=a", true)]
+    [InlineData("https://fcm.googleapis.com:443/fcm/send/a", true)]
+    [InlineData("https://fcm.googleapis.com:8443/fcm/send/a", false)]
     [InlineData("http://fcm.googleapis.com/fcm/send/a", false)]
     [InlineData("https://fcm.googleapis.com.evil.example/a", false)]
     [InlineData("https://evilpush.apple.com.example/a", false)]
@@ -267,6 +269,79 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
 
             Assert.Equal(1, (await StandingAsync(_huda.Browser)).Devices + (await StandingAsync(_mona.Browser)).Devices);
         }
+    }
+
+    [Fact]
+    public async Task Turning_push_on_past_the_limit_ends_it_on_the_persons_device_used_longest_ago()
+    {
+        using FakePushDevice monas = new();
+        await PushOn(_mona.Browser).TurnOnAsync(monas.Form, Ct);
+        await PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await PushOn(_hudaLaptop).TurnOnAsync(_laptop.Form, Ct);
+        await FillAsync(PushDevice.MAX_PER_PERSON - 2);
+        await PushOn(_huda.Browser).RenewAsync(_phone.Form, Ct);
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));
+
+        CookieContainer added = await TurnOnNewAsync();
+
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(added));
+        Assert.True((await StandingAsync(_huda.Browser)).IsOnHere);
+        Assert.False((await StandingAsync(_hudaLaptop)).IsOnHere);
+        Assert.Equal((true, 1), await StandingAsync(_mona.Browser));
+        Assert.False(await PushOn(_hudaLaptop).RenewAsync(_laptop.Form, Ct));
+        await PushOn(_hudaLaptop).TurnOnAsync(_laptop.Form, Ct);
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));
+    }
+
+    [Fact]
+    public async Task Turning_push_on_again_at_the_limit_ends_it_nowhere()
+    {
+        await PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
+        await PushOn(_hudaLaptop).TurnOnAsync(_laptop.Form, Ct);
+        await FillAsync(PushDevice.MAX_PER_PERSON - 2);
+
+        await PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
+
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_huda.Browser));
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));
+    }
+
+    [Fact]
+    public async Task Browsers_turning_push_on_at_once_stay_within_the_limit_and_keep_it_on()
+    {
+        await FillAsync(PushDevice.MAX_PER_PERSON - 1);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE", Ct);
+
+        Task phone = PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
+        Task laptop = PushOn(_hudaLaptop).TurnOnAsync(_laptop.Form, Ct);
+        await _workspace.WaitForBlockedAsync(2);
+        await stall.CommitAsync(Ct);
+        await Task.WhenAll(phone, laptop);
+
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_huda.Browser));
+        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));
+    }
+
+    /// <summary>Turns push on for Huda in <paramref name="count" /> new browsers, a minute apart.</summary>
+    private async Task FillAsync(int count)
+    {
+        for (int added = 0; added < count; added++)
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+            await TurnOnNewAsync();
+        }
+    }
+
+    /// <summary>Turns push on for Huda in a new browser and returns it.</summary>
+    private async Task<CookieContainer> TurnOnNewAsync()
+    {
+        CookieContainer browser = _workspace.Server.CreateSessionBrowser(_huda.Id);
+        using FakePushDevice device = new();
+        await PushOn(browser).TurnOnAsync(device.Form, Ct);
+        return browser;
     }
 
     private IPushDeviceService PushOn(CookieContainer browser) => _workspace.Server.Api<IPushDeviceService>(browser);

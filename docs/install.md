@@ -59,7 +59,7 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
 
 - **HTTPS.** Browsers allow push only on an `https` address. See [Put it behind HTTPS](#put-it-behind-https).
 - **Its address.** Set `Hasana__PublicUrl` to that `https` address, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). While neither is an `https` address, Hasana offers no push and sends none. It reads the address as it sends, so a device that has push on needs nothing turned on again once it is set.
-- **A way out to the push services.** Messages go through the service of each browser's maker, encrypted so that only the person's device can read them. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections to:
+- **A way out to the push services.** Messages go through the service of each browser's maker, encrypted so that only the person's device can read them. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, to:
 
   | Host | Browsers |
   | --- | --- |
@@ -73,7 +73,7 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
 
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
-Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox.
+Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox. One person can have push on for 20 devices: turning it on for one more ends it on the one they used longest ago.
 
 ## Upgrade
 

@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Push;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Push;
@@ -11,7 +12,7 @@ public interface IPushDeviceService
     Task<PushSetup> GetAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Turns push on for the caller in the calling browser, in place of anyone it was on for there. Refuses with <see cref="Refusal.UnknownPushService" />, <see cref="Refusal.InvalidPushKeys" />,
+    ///     Turns push on for the caller in the calling browser, in place of anyone it was on for there and, past <see cref="PushDevice.MAX_PER_PERSON" /> devices, of the caller's device used longest ago. Refuses with <see cref="Refusal.UnknownPushService" />, <see cref="Refusal.InvalidPushKeys" />,
     ///     <see cref="Refusal.PushNotSetUp" /> on an install that cannot send push, <see cref="Refusal.PushTurnedOff" /> while a workspace admin has push off for everyone,
     ///     and <see cref="Refusal.SessionEndedByPasswordReset" /> in a session from before the caller's password was last reset.
     /// </summary>
