@@ -56,6 +56,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Select(document => document.ToHtml(items, cancellationToken)).ToList();
     }
 
+    public async Task<string> RenderForOutsideAsync(string markdown, CancellationToken cancellationToken)
+    {
+        MarkdownDocument[] documents = ReadText.ReadAll([markdown], _slowReads, cancellationToken).Select(text => text.Document).ToArray();
+        await ColourAsync(documents, cancellationToken);
+        return documents[0].ToHtml(new Dictionary<MentionLink, LinkedItem>(), cancellationToken);
+    }
+
     public async Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken)
     {
         if (markdown.LongestPart() > MAX_FILE_PART_LENGTH)

@@ -28,7 +28,7 @@ public sealed record WizardFileView(WizardRound? Round, WizardReading? Answers, 
         bool isWrittenHere = attachment.Answers is not null;
         return new WizardFileView(file.Round, file.Answers, file.Problem)
         {
-            AnsweredBy = isWrittenHere ? PersonSummary.From(attachment.AddedBy) : null,
+            AnsweredBy = isWrittenHere ? PersonSummary.From(attachment.AddedBy!) : null,
             AnsweredAt = isWrittenHere ? attachment.AddedAt : null,
         };
     }

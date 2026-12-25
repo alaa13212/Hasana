@@ -8,7 +8,7 @@
     <a id="@($"form-{Form.Id}")" class="row-link font-medium wrap-anywhere" href="@(CanChange ? EditPath : FillPath)"><UserText Text="@Form.Name"/></a>
     @if (CanChange)
     {
-        <span id="@($"form-state-{Form.Id}")" class="text-muted text-sm">@Localizer[Form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</span>
+        <span id="@($"form-state-{Form.Id}")" class="text-muted text-sm">@Localizer.Name(Form.Audience)</span>
     }
     <span id="@($"form-target-{Form.Id}")" class="text-muted text-sm">
         @(Form.IntakeTeamName is { } team ? Localizer.WithUserText("FormSendsToIntake", team) : Localizer.WithUserText("FormAssignsNobody"))
@@ -60,7 +60,7 @@
 
     private string EditPath => ProjectLink.FormPathOf(ProjectId, Form.Id);
 
-    private string FillPath => FormLink.PathOf(Form.Id);
+    private string FillPath => FormLink.PathOf(Form.LinkKey);
 
     private Task ToggleAsync()
     {

@@ -48,7 +48,7 @@
                       OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.TARGET_ID)"/>
     </dd>
     <dt>@Localizer["Requester"]</dt>
-    <dd>@Localizer["WhoeverSendsForm"]</dd>
+    <dd id="form-task-requester">@Localizer[Form.Audience == FormAudience.Anyone ? "WhoeverSendsFormSignedIn" : "WhoeverSendsForm"]</dd>
     <dt>@Localizer["RequestedDate"]</dt>
     <dd id="form-task-requested-date">
         @if (On(FormAnswerPlace.RequestedDate) is { Count: > 0 } dates)
@@ -110,6 +110,10 @@
     }
     <dt>@Localizer["Description"]</dt>
     <dd id="form-task-description">
+        @if (Form.Audience == FormAudience.Anyone && (Content.NameAsk != ContactAsk.NotAsked || Content.EmailAsk != ContactAsk.NotAsked))
+        {
+            <span id="contact-written" class="text-muted">@Localizer["ContactWritten"]</span>
+        }
         @FilledOrAsked(On(FormAnswerPlace.Description), AskFor("description", Localizer["Description"], () => AskedFor(FormQuestionKind.LongText, FormAnswerPlace.Description)))
         @if (Places.IsPrivate)
         {

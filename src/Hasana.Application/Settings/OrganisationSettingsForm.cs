@@ -38,6 +38,9 @@ public sealed class OrganisationSettingsForm
     [HourOfDay(Refusal.InvalidReminderHour)]
     public int ReminderHour { get; set; } = Organisation.DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether a Form can be opened to anyone, with or without an account; while it cannot, one that was asks people to sign in.</summary>
+    public bool CanOpenFormsToAnyone { get; set; }
+
     /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
     public static OrganisationSettingsForm From(OrganisationSettings settings) => new()
     {
@@ -49,6 +52,7 @@ public sealed class OrganisationSettingsForm
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired,
         IsPushOn = settings.IsPushOn,
         ReminderHour = settings.ReminderHour,
+        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone,
     };
 
     /// <summary>The values the form holds.</summary>
@@ -62,5 +66,6 @@ public sealed class OrganisationSettingsForm
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
         IsPushOn = IsPushOn,
         ReminderHour = ReminderHour,
+        CanOpenFormsToAnyone = CanOpenFormsToAnyone,
     };
 }

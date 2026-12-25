@@ -26,4 +26,7 @@ public sealed record OrganisationSettingValues
 
     /// <summary>The Reminder hour, from 0 to 23.</summary>
     public int ReminderHour { get; init; }
+
+    /// <summary>Whether a Form can be opened to anyone, with or without an account.</summary>
+    public bool CanOpenFormsToAnyone { get; init; }
 }

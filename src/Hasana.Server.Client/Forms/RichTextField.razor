@@ -130,6 +130,9 @@
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
+    /// <summary>Whether the text holds Mentions or files of Hasana, rather than formatting only.</summary>
+    private bool CanName => CanMention || FilePlace is not null;
+
     private string LabelId => $"{Id}-label";
 
     private string FieldId => $"{Id}-field";
@@ -331,7 +334,7 @@
     }
 
     private async Task<IReadOnlyDictionary<long, FileState>> FindFileStatesAsync(IReadOnlyList<long> ids) =>
-        (await Attachments.GetBlockedAsync(ids.ToArray(), CancellationToken.None)).ToDictionary(blocked => blocked.Key, blocked => FileState.Of(blocked.Value, Localizer));
+        (CanName ? await Attachments.GetBlockedAsync(ids.ToArray(), CancellationToken.None) : new Dictionary<long, ScanState>()).ToDictionary(blocked => blocked.Key, blocked => FileState.Of(blocked.Value, Localizer));
 
     private async Task OpenLinkAsync()
     {
@@ -375,7 +378,7 @@
             await ChangeAsync(text);
     }
 
-    private async Task<string?> FindPathAsync(string address) => MentionLink.TryParse(address, out MentionLink link) ? (await FindAsync(link))?.Path : null;
+    private async Task<string?> FindPathAsync(string address) => CanName && MentionLink.TryParse(address, out MentionLink link) ? (await FindAsync(link))?.Path : null;
 
     private async Task<LinkText?> FindPastedAsync(string address) =>
         CanMention && Navigation.ItemAt(address) is { } link && await FindAsync(link) is { } item ? new LinkText(link.TextFor(item.Name), link.ToAddress()) : null;

@@ -14,4 +14,10 @@ internal sealed class StubBrowserStorage : IBrowserStorage
         Values[key] = value;
         return Task.FromResult(true);
     }
+
+    public Task RemoveAsync(string key)
+    {
+        Values.Remove(key);
+        return Task.CompletedTask;
+    }
 }

@@ -102,6 +102,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>Whether the task is a Milestone, a point its owning Delivery project reaches, whose <see cref="DueDate" /> is a plain date: no original, push, reason or pause.</summary>
     public bool IsMilestone { get; private set; }
 
+    /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
+    public bool IsOutside { get; init; }
+
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
 

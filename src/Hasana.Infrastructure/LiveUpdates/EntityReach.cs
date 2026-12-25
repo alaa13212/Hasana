@@ -381,8 +381,8 @@ internal static class EntityReach
 
     private static void AddAttachment(Attachment file, SaveReach reach)
     {
-        if (file.IsDraft)
-            reach.Add(LiveItemKind.Drafts, file.AddedById);
+        if (file is { IsDraft: true, AddedById: { } adderId })
+            reach.Add(LiveItemKind.Drafts, adderId);
         else if (file.ProjectId is { } keyResourceOf)
             reach.Add(LiveItemKind.Project, keyResourceOf);
         else if (file.TaskId is { } taskId)

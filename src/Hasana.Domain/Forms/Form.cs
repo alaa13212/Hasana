@@ -9,6 +9,7 @@ namespace Hasana.Domain.Forms;
 
 /// <summary>A set of questions that belongs to one project and turns each submission into a task there.</summary>
 [Index(nameof(ProjectId))]
+[Index(nameof(LinkKey), IsUnique = true)]
 public sealed class Form : INamed, IWorkRecord
 {
     public const int MAX_PER_PROJECT = 20;
@@ -28,8 +29,17 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>The plain text shown after sending; empty for none.</summary>
     [StringLength(MAX_AFTER_SENDING_LENGTH)] public string AfterSending { get; set; } = string.Empty;
 
-    /// <summary>Whether the form takes answers.</summary>
-    public bool IsOpen { get; set; }
+    /// <summary>Who may send the form.</summary>
+    public FormAudience Audience { get; set; }
+
+    /// <summary>What the form's link names it by, which nobody can guess.</summary>
+    public Guid LinkKey { get; private set; } = Guid.NewGuid();
+
+    /// <summary>How the form asks someone without an account for their name.</summary>
+    public ContactAsk NameAsk { get; set; }
+
+    /// <summary>How the form asks someone without an account for their email.</summary>
+    public ContactAsk EmailAsk { get; set; }
 
     /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
     public bool IsNamedByPattern { get; set; }
@@ -43,11 +53,11 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
-    /// <summary>How many times the form's texts, questions and target were saved.</summary>
+    /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
 
     /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
-    public bool IsTakingAnswers => IsOpen && Project.IsTakingFormAnswers;
+    public bool IsTakingAnswers => Audience != FormAudience.Nobody && Project.IsTakingFormAnswers;
 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
@@ -73,6 +83,9 @@ public sealed class Form : INamed, IWorkRecord
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
     }
+
+    /// <summary>Gives the form a new link; the one it had leads nowhere.</summary>
+    public void ReplaceLink() => LinkKey = Guid.NewGuid();
 
     /// <summary>
     ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, or none when <paramref name="isNamedByPattern" />, at

@@ -3,6 +3,7 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @inject IFormService FormService
 @inject NavigationManager Navigation
@@ -89,5 +90,5 @@ else
 
     private void OpenCreated() => Navigation.NavigateTo(ProjectLink.FormPathOf(ProjectId, _createdId));
 
-    private Task SetOpenAsync(long formId, bool isOpen) => ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+    private Task SetOpenAsync(long formId, bool isOpen) => ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = formId, Audience = isOpen ? FormAudience.Organisation : FormAudience.Nobody }, CancellationToken.None));
 }

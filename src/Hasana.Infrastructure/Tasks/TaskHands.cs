@@ -136,7 +136,7 @@ internal sealed class TaskHands(
 
     public async Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken)
     {
-        long callerId = actor.RequirePersonId();
+        long? callerId = actor.PersonId;
         DateTimeOffset now = clock.GetUtcNow();
         long[] receivingIds = given.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();
         Dictionary<long, string> names = await db.Teams.Where(team => receivingIds.Contains(team.Id)).ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
@@ -144,7 +144,9 @@ internal sealed class TaskHands(
         await notices.ProducePlacedAsync(given.Where(IsTold).ToList(), cancellationToken);
         foreach ((TaskItem task, AssignmentPlacement placement) in given)
         {
-            db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = placement.AssigneeId ?? callerId });
+            if ((placement.AssigneeId ?? callerId) is { } followerId)
+                db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = followerId });
+
             activity.Record(task, placement.AssigneeId is { } assigneeId
                 ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId }
                 : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId) { AssigneeTeamId = placement.TeamId });

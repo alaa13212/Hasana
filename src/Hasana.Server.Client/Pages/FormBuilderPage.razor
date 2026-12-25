@@ -1,11 +1,14 @@
 @attribute [Route(FormBuilderPage.ROUTE)]
-@inherits FormPageBase
+@inherits AddressedPageBase<long>
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Forms
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
 @using Microsoft.AspNetCore.Components.Sections
+@inject IFormService FormService
 
 @if (IsMissing || _form is not { } form || _content is not { } content)
 {
@@ -20,12 +23,12 @@ else
                 <ChildContent>
                     <PageHeading Text="@form.Name" IsTyped="true" Crumbs="Crumbs(form.Project)">
                         <Facts>
-                            <span id="form-is-open">@Localizer[form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</span>
+                            <span id="form-is-open">@Localizer.Name(form.Audience)</span>
                         </Facts>
                         <Actions>
                             @if (form.IsOpen)
                             {
-                                <a id="form-visit" class="btn btn-ghost btn-sm" href="@FormLink.PathOf(FormId)">@Localizer["VisitForm"]</a>
+                                <a id="form-visit" class="btn btn-ghost btn-sm" href="@FormLink.PathOf(form.LinkKey)">@Localizer["VisitForm"]</a>
                             }
                             <ActionButton Id="form-settings" Class="btn-sm" LeadingIcon="IconName.Settings" Text="@Localizer["FormSettings"]" OnClick="OpenSettings"/>
                         </Actions>
@@ -72,7 +75,7 @@ else
                     }
                     else if (_isInSettings)
                     {
-                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnToggled="ToggleAsync" OnChanged="MarkChanged"/>
+                        <FormSettingsPane Form="form" Content="content" OnClose="ClosePane" OnAudiencePicked="OpenToAsync" OnLinkReplaced="ReplaceLinkAsync" OnChanged="MarkChanged"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -80,6 +83,7 @@ else
     </RefusalForm>
     <SectionOutlet SectionName="@FormQuestionSettings.DIALOG_SECTION"/>
     <SectionOutlet SectionName="@FormAnswerFills.DIALOG_SECTION"/>
+    <SectionOutlet SectionName="@FormSettingsPane.DIALOG_SECTION"/>
 }
 
 @code {
@@ -102,6 +106,12 @@ else
     /// <summary>The id of the project the Form belongs to.</summary>
     [Parameter]
     public long ProjectId { get; set; }
+
+    /// <summary>The id of the Form.</summary>
+    [Parameter]
+    public long FormId { get; set; }
+
+    protected override long Address => FormId;
 
     protected override IEnumerable<LiveItem> Watching => _form is not null ? WATCHED.Select(kind => new LiveItem(kind, ProjectId)) : [];
 
@@ -200,8 +210,10 @@ else
         _isInSettings = false;
     }
 
-    private Task ToggleAsync() =>
-        ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = FormId, IsOpen = !_form!.IsOpen }, CancellationToken.None));
+    private Task OpenToAsync(FormAudience audience) =>
+        ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = FormId, Audience = audience }, CancellationToken.None));
+
+    private Task ReplaceLinkAsync() => ActAsync(() => FormService.ReplaceLinkAsync(FormId, CancellationToken.None));
 
     /// <summary>Goes to the first answer <paramref name="marks" /> hold, in the settings that change it.</summary>
     private void OpenFirstMark(EditContext marks)

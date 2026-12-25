@@ -46,7 +46,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await UploadAsync(_mona, ("hero.png", [7, 8, 9]));
 
         AttachmentView listed = Assert.Single((await DetailAsync()).Attachments!);
-        Assert.Equal((id, "hero.png", 3L, true, "Mona Al-Saud", true), (listed.Id, listed.Name, listed.Size, listed.IsImage, listed.AddedBy.Name, listed.CanRemove));
+        Assert.Equal((id, "hero.png", 3L, true, "Mona Al-Saud", true), (listed.Id, listed.Name, listed.Size, listed.IsImage, listed.AddedBy!.Name, listed.CanRemove));
         using HttpResponseMessage response = await Files(_sara).DownloadAsync(id);
         Assert.Equal([7, 8, 9], await response.Content.ReadAsByteArrayAsync(Ct));
         Assert.Contains((ActivityKind.AttachmentAdded, null, "hero.png"), await HistoryAsync());

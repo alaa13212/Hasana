@@ -73,7 +73,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [McpServerTool(Name = "test_set_form_open", ReadOnly = false)]
     [Description("Opens or closes a Form.")]
     public Task SetFormOpenAsync(long formId, bool isOpen, CancellationToken cancellationToken) =>
-        forms.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, cancellationToken);
+        forms.SetAudienceAsync(new FormAudienceForm { FormId = formId, Audience = isOpen ? FormAudience.Organisation : FormAudience.Nobody }, cancellationToken);
 
     [McpServerTool(Name = "test_make_task_template", ReadOnly = false)]
     [Description("Makes a Task template in a project.")]

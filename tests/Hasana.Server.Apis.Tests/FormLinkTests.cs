@@ -250,7 +250,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
         }, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.FormChanged, () => Forms.Of(Cast.Omar).SendAsync(early, Ct));
-        IReadOnlyList<FormQuestionView> questions = (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Questions;
+        IReadOnlyList<FormQuestionView> questions = (await Forms.ReadAsync(Cast.Omar, form)).Questions;
         Assert.Equal(["Print", "Mobile app", "Web"], questions[6].Options.Select(option => option.Name));
         Assert.Equal([questions[6].Options[1].Id], questions[8].ShownFor);
         long task = await Forms.SendAsync((Cast.Omar, form, "A banner"), filling => FormCast.Pick(filling.Answers[6], 0));
@@ -327,7 +327,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
             content.Questions[6].Options = content.Questions[6].Options.Select(option => option with { TagId = tag }).ToList();
         });
 
-        OpenFormView open = await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct);
+        OpenFormView open = await Forms.ReadAsync(Cast.Omar, form);
 
         Assert.All(open.Questions, question => Assert.Null(question.CustomFieldId));
         Assert.All(open.Questions.SelectMany(question => question.Options), option => Assert.Equal((null, null), (option.FieldOptionId, option.TagId)));
@@ -364,9 +364,9 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
         }));
         Assert.Equal("Banner request", await NameAsync(" ", _ => { }));
 
-        int version = (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Version;
+        int version = (await Forms.ReadAsync(Cast.Omar, form)).Version;
         await Forms.ChangeAsync(form, _ => { });
-        Assert.Equal(version, (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Version);
+        Assert.Equal(version, (await Forms.ReadAsync(Cast.Omar, form)).Version);
         await Forms.ChangeAsync(form, content =>
         {
             content.Remove(content.Questions[2]);
@@ -376,7 +376,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
 
         async Task<string> NameAsync(string first, Action<FormFilling> answer)
         {
-            FormFilling filling = new(await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct), DateOnly.MinValue);
+            FormFilling filling = new(await Forms.ReadAsync(Cast.Omar, form), DateOnly.MinValue);
             filling.Answers[0].Line = first;
             answer(filling);
             long task = (await Forms.Of(Cast.Omar).SendAsync(filling.ToSubmission(), Ct)).TaskId;
@@ -390,7 +390,7 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
     public async Task A_name_longer_than_a_tasks_is_cut()
     {
         long form = await Forms.OpenAsync(content => content.NameByPattern());
-        FormFilling filling = new(await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct), DateOnly.MinValue);
+        FormFilling filling = new(await Forms.ReadAsync(Cast.Omar, form), DateOnly.MinValue);
         filling.Answers[0].Line = new string('a', QuestionAnswer.MAX_LINE_LENGTH);
 
         long task = (await Forms.Of(Cast.Omar).SendAsync(filling.ToSubmission(), Ct)).TaskId;

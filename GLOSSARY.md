@@ -419,7 +419,7 @@ An AI assistant a person connects to Hasana, acting as that person with their ri
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
-Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule or a date that passed. One that is no person acts under its own name and is never a Requester, an assignee or a Follower.
+Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule, a date that passed or whoever sends an Outside request. One that is no person acts under its own name and is never a Requester, an assignee or a Follower.
 _Avoid_: User, system user, service account
 
 **Attachment**:

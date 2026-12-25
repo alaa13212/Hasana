@@ -1378,4 +1378,16 @@ public enum Refusal
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
+
+    /// <summary>A Form is open to nobody, to the organisation or to anyone.</summary>
+    UnknownFormAudience,
+
+    /// <summary>The organisation does not let Forms be opened to anyone.</summary>
+    PublicFormsOff,
+
+    /// <summary>A Form open to anyone sends to the Intake of the team that owns its project, or to nobody.</summary>
+    PublicFormTargetNotAllowed,
+
+    /// <summary>Only people signed in may send the Form.</summary>
+    FormNeedsSignIn,
 }

@@ -20,7 +20,7 @@
         }
     </ul>
 }
-<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
+<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" IsLinksOnly="IsLinksOnly" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
 
 @code {
     private LiveWatches _watches = null!;
@@ -37,6 +37,10 @@
     /// <summary>The answer the files and links are added to and taken off.</summary>
     [Parameter, EditorRequired]
     public QuestionAnswer Answer { get; set; } = null!;
+
+    /// <summary>Whether only links are taken.</summary>
+    [Parameter]
+    public bool IsLinksOnly { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }

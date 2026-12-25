@@ -116,6 +116,43 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", 1, "One form becomes open to anyone with its link when you save.")]
+    [InlineData("en", 3, "3 forms become open to anyone with their link when you save.")]
+    [InlineData("ar", 2, "يصبح نموذجان مفتوحين لكل من لديه رابطهما عند الحفظ.")]
+    [InlineData("ar", 3, "تصبح 3 نماذج مفتوحة لكل من لديه رابطها عند الحفظ.")]
+    public void Allowing_public_forms_again_first_shows_how_many_become_public(string code, int count, string told)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), count);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Assert.False(page.Find("#public-forms").HasAttribute("checked"));
+        Assert.Empty(page.FindAll("#public-forms-count"));
+
+        page.Find("#public-forms").Change(true);
+
+        Assert.Equal(told, page.Find("#public-forms-count").TextContent);
+        page.Find("form").Submit();
+        Assert.True(Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default))).CanOpenFormsToAnyone);
+        Assert.Empty(page.FindAll("#public-forms-count"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Forms open to anyone", "Off", "On")]
+    [InlineData("ar", "النماذج المفتوحة للجميع", "متوقف", "قيد التشغيل")]
+    public void The_change_list_shows_public_forms_as_a_switch(string code, string name, string before, string after)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.PublicForms, From = ["False"], To = ["True"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Contains(name, page.Find("#change-list ol").TextContent);
+        Assert.Equal([before, after], page.FindAll("#change-list ol dd").Select(value => value.TextContent.Trim()));
+    }
+
+    [Theory]
     [InlineData("en", "Push messages", "On", "Off")]
     [InlineData("ar", "الإشعارات الفورية", "قيد التشغيل", "متوقف")]
     public void The_change_list_shows_push_as_a_switch_and_the_Reminder_hour_as_a_time(string code, string push, string before, string after)

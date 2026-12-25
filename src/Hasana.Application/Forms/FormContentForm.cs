@@ -8,7 +8,7 @@ using Hasana.Domain.Forms;
 
 namespace Hasana.Application.Forms;
 
-/// <summary>The texts, questions and target of a Form as they are saved, all together.</summary>
+/// <summary>The texts, questions, target and the way it asks for a name and email of a Form as they are saved, all together.</summary>
 public sealed class FormContentForm : ICompositeForm
 {
     /// <summary>The key of the question that named the task when <see cref="NameByPattern" /> was called; null for none.</summary>
@@ -42,6 +42,14 @@ public sealed class FormContentForm : ICompositeForm
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
+    /// <summary>How the Form asks someone without an account for their name.</summary>
+    [DefinedValue(Refusal.InvalidFormQuestions)]
+    public ContactAsk NameAsk { get; set; }
+
+    /// <summary>How the Form asks someone without an account for their email.</summary>
+    [DefinedValue(Refusal.InvalidFormQuestions)]
+    public ContactAsk EmailAsk { get; set; }
+
     /// <summary>The question whose answer picks the section; null for none.</summary>
     [JsonIgnore]
     public FormQuestionForm? SectionPicker => Questions.Find(question => question.IsSectionPicker);
@@ -73,6 +81,8 @@ public sealed class FormContentForm : ICompositeForm
             NameParts = form.NameParts.Select(part => new FormNamePartForm(part.Kind, questions.Find(question => question.Id == part.QuestionId)?.Key)).ToList(),
             Target = form.Target,
             SectionId = form.SectionId,
+            NameAsk = form.NameAsk,
+            EmailAsk = form.EmailAsk,
         };
     }
 

@@ -1,8 +1,9 @@
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 
 namespace Hasana.Application.Branding;
 
-/// <summary>The organisation's name, logos and brand colours.</summary>
+/// <summary>The organisation's name, logos and brand colours, and the language it speaks to whoever has no other.</summary>
 public sealed record OrganisationBranding
 {
     public string Name { get; init; } = string.Empty;
@@ -15,6 +16,9 @@ public sealed record OrganisationBranding
 
     public string? DarkColour { get; init; }
 
+    /// <summary>The organisation's language; null before setup.</summary>
+    public Language? DefaultLanguage { get; init; }
+
     public static OrganisationBranding From(Organisation organisation) => new()
     {
         Name = organisation.Name,
@@ -22,6 +26,7 @@ public sealed record OrganisationBranding
         DarkLogoId = organisation.DarkLogoId,
         Colour = organisation.Colour,
         DarkColour = organisation.DarkColour,
+        DefaultLanguage = organisation.DefaultLanguage,
     };
 
     /// <summary>A form that leaves this branding as it is, for a workspace admin to change.</summary>

@@ -15,14 +15,19 @@ internal static class FormFillingExtensions
 {
     private const string PARAGRAPH_BREAK = "\n\n";
 
+    private const string SENDER_NAME_KEY = "SenderName";
+    private const string SENDER_EMAIL_KEY = "SenderEmail";
     private const string YES_KEY = "Yes";
     private const string NO_KEY = "No";
 
-    /// <summary>The Markdown of the answer that opens the description, then of the others, each under its question in bold; empty when there is none.</summary>
+    /// <summary>
+    ///     The Markdown of the name and email of someone without an account, then of the answer that opens the description, then of the others, each but that one under its question
+    ///     in bold; empty when there is none.
+    /// </summary>
     public static string ToDescription(this FormOutcome outcome, CancellationToken cancellationToken)
     {
-        IEnumerable<string> written = outcome.Written.Select(answer => $"**{answer.Question.Label.ToMarkdownLine()}**{PARAGRAPH_BREAK}{MarkdownOf(answer, cancellationToken)}");
-        return string.Join(PARAGRAPH_BREAK, outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written);
+        IEnumerable<string> written = outcome.Written.Select(answer => UnderQuestion(answer.Question.Label, MarkdownOf(answer, cancellationToken)));
+        return string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written));
     }
 
     /// <summary>The plain words of <paramref name="answer" />, given to a question of a kind that a name can hold, on one line.</summary>
@@ -36,6 +41,22 @@ internal static class FormFillingExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer.Question.Kind, null),
     };
 
+    /// <summary>The listed language <paramref name="words" /> read in the direction of; the workspace default for words without letters.</summary>
+    public static Language LanguageOf(string words) =>
+        Language.LISTED.FirstOrDefault(language => language.Direction == WordTally.Of(words).Direction) ?? Language.WORKSPACE_DEFAULT;
+
+    private static string UnderQuestion(string question, string answer) => $"**{question.ToMarkdownLine()}**{PARAGRAPH_BREAK}{answer}";
+
+    /// <summary>The name and the email given by someone without an account, less an empty one, each under its question.</summary>
+    private static IEnumerable<string> ContactLines(this FormOutcome outcome)
+    {
+        if (outcome.Contact is not { } contact)
+            return [];
+
+        return new[] { (Key: SENDER_NAME_KEY, Answer: contact.Name), (Key: SENDER_EMAIL_KEY, Answer: contact.Email) }.Where(given => given.Answer.Length > 0)
+            .Select(given => UnderQuestion(FormStrings.Get(given.Key, outcome.Language), given.Answer.ToMarkdownLine()));
+    }
+
     private static string MarkdownOf(QuestionAnswer answer, CancellationToken cancellationToken) => answer.Question.Kind switch
     {
         FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(cancellationToken),
@@ -43,10 +64,6 @@ internal static class FormFillingExtensions
         FormQuestionKind.Date => answer.ToLine(),
         _ => answer.ToLine().ToMarkdownLine(),
     };
-
-    /// <summary>The listed language <paramref name="words" /> read in the direction of; the workspace default for words without letters.</summary>
-    private static Language LanguageOf(string words) =>
-        Language.LISTED.FirstOrDefault(language => language.Direction == WordTally.Of(words).Direction) ?? Language.WORKSPACE_DEFAULT;
 
     /// <summary><paramref name="markdown" /> with the block of code it ends in closed.</summary>
     private static string WithClosedCode(this string markdown, CancellationToken cancellationToken) =>

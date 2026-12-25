@@ -65,7 +65,7 @@ public sealed class FormChoiceTests(PostgresContainer postgres) : FormTestsBase(
             FormCast.Question(FormQuestionKind.YesNo, "Urgent?"),
             FormCast.Question(FormQuestionKind.ShortText, "Anything else?"),
         ]));
-        IReadOnlyList<FormQuestionView> questions = (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Questions;
+        IReadOnlyList<FormQuestionView> questions = (await Forms.ReadAsync(Cast.Omar, form)).Questions;
         FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"));
         sent.Answers.AddRange(
         [
@@ -196,7 +196,7 @@ public sealed class FormChoiceTests(PostgresContainer postgres) : FormTestsBase(
     public async Task An_answer_to_a_hidden_question_sent_through_the_API_is_dropped_whatever_it_holds()
     {
         long form = await Forms.OpenAsync(Chain);
-        IReadOnlyList<FormQuestionView> questions = (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Questions;
+        IReadOnlyList<FormQuestionView> questions = (await Forms.ReadAsync(Cast.Omar, form)).Questions;
         FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"), filling => FormCast.Pick(filling.Answers[2], 0));
         sent.Answers.AddRange(
         [

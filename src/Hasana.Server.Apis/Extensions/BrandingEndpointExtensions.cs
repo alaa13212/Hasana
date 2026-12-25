@@ -1,4 +1,5 @@
 using Hasana.Application.Branding;
+using Hasana.Application.Forms;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -14,6 +15,8 @@ public static class BrandingEndpointExtensions
     private const string LASTING_CACHE = "public, max-age=31536000, immutable";
     private const string PRIVATE_CACHE = "private, no-store";
     private const string PAGE_CACHE = "no-cache";
+    private const string ROBOTS_HEADER = "X-Robots-Tag";
+    private const string NOT_LISTED = "noindex, nofollow";
     private const string PAGE = "index.html";
     private const string PAGE_TYPE = "text/html; charset=utf-8";
     private const string FAVICON_SLOT = $"rel=\"icon\" type=\"image/png\" href=\"{BrandingRoutes.DEFAULT_ICON}\"";
@@ -34,7 +37,7 @@ public static class BrandingEndpointExtensions
 
     /// <summary>
     ///     Serves the interface's page for every other address, already carrying the brand colours and icons, or with
-    ///     Hasana's own look when they cannot be read.
+    ///     Hasana's own look when they cannot be read, and keeps the pages where Forms are filled in out of search engines.
     /// </summary>
     public static IEndpointRouteBuilder MapBrandedPage(this IEndpointRouteBuilder endpoints)
     {
@@ -79,6 +82,9 @@ public static class BrandingEndpointExtensions
         }
 
         http.Response.Headers.CacheControl = PAGE_CACHE;
+        if (FormLink.TryRead(http.Request.Path, out _))
+            http.Response.Headers[ROBOTS_HEADER] = NOT_LISTED;
+
         return Results.Content(page, PAGE_TYPE);
     }
 

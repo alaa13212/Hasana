@@ -23,7 +23,7 @@ else
     {
         ActorKind.GitHub => IconName.PullRequest,
         ActorKind.Rule => IconName.Bolt,
-        ActorKind.Person => IconName.Person,
+        ActorKind.Person or ActorKind.Outside => IconName.Person,
         _ => IconName.Clock,
     };
 }

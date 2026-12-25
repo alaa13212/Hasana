@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddLocalization();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IBrowserStorage, BrowserStorage>();
+        services.AddSingleton<PublicFormDrafts>();
         services.AddSingleton<IBrowserDocument, BrowserDocument>();
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
         services.AddSingleton<IBrowserShortcuts, BrowserShortcuts>();

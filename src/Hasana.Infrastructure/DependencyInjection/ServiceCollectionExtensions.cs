@@ -160,6 +160,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IChangeActor, ChangeActor>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<IFormService, FormService>();
+        services.AddScoped<IPublicFormService, PublicFormService>();
+        services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormTasks, FormTasks>();
         services.AddScoped<IRuleService, RuleService>();
         services.AddScoped<IRuleConditions, RuleConditions>();

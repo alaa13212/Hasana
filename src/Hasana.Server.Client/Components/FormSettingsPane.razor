@@ -1,4 +1,6 @@
 @using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,15 +10,35 @@
     </Bar>
     <ChildContent>
         <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
-            <div class="flex flex-col items-start gap-2">
-                <p id="form-state">@Localizer[Form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</p>
-                <ActionButton Id="form-toggle" Class="btn-sm" Text="@Localizer[Form.IsOpen ? "CloseFormForAnswers" : "OpenFormForAnswers"]" OnClick="OnToggled"/>
+            <div class="flex flex-col gap-2">
+                <DescribedChoice TValue="FormAudience" Id="form-audience" Label="@Localizer["WhoFillsForm"]" Items="Audiences" ItemText="Localizer.Name" ItemDescription="DescriptionOf"
+                                 Value="Form.Audience" ValueChanged="OnAudiencePicked"/>
+                @if (Form.Audience == FormAudience.Anyone)
+                {
+                    <p id="form-public-warning" class="alert alert-soft alert-warning" role="status">@Localizer[Form.CanOpenToAnyone ? "AnyoneReadsForm" : "PublicFormsAreOff"]</p>
+                }
+                else if (!CanPickAnyone)
+                {
+                    <p id="form-public-hint" class="field-hint">@Localizer[Form.CanOpenToAnyone ? "PublicFormTargets" : "PublicFormsNotAllowed"]</p>
+                }
             </div>
             @if (Form.IsOpen)
             {
                 <div class="copy-block">
-                    <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.Id)).ToString()"/>
+                    <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.LinkKey)).ToString()"/>
+                    <ConfirmButton Id="replace-form-link" Class="btn-ghost btn-sm self-start" Text="@Localizer["ReplaceLink"]" Title="@Localizer["ReplaceLinkTitle"]" DialogSection="@DIALOG_SECTION" OnConfirm="OnLinkReplaced">
+                        <Message>@Localizer["ReplaceLinkMessage"]</Message>
+                    </ConfirmButton>
                 </div>
+            }
+            @if (Form.Audience == FormAudience.Anyone)
+            {
+                <section class="field-form" aria-labelledby="form-contact">
+                    <h3 id="form-contact" class="font-semibold">@Localizer["FormContact"]</h3>
+                    <p class="field-hint">@Localizer["FormContactHint"]</p>
+                    <EnumField TEnum="ContactAsk" Id="form-name-ask" Label="@Localizer["Name"]" @bind-Value="Content.NameAsk"/>
+                    <EnumField TEnum="ContactAsk" Id="form-email-ask" Label="@Localizer["Email"]" @bind-Value="Content.EmailAsk"/>
+                </section>
             }
             <FormDestination Form="Form" Content="Content" OnChanged="OnChanged"/>
             <FormNaming Content="Content" NameQuestion="@Form.NameQuestion" OnChanged="OnChanged"/>
@@ -28,6 +50,9 @@
 </SidePane>
 
 @code {
+    /// <summary>The section outlet the dialogs of the settings stand in, outside the form they are part of.</summary>
+    public const string DIALOG_SECTION = "form-settings-dialogs";
+
     /// <summary>The Form as it is saved.</summary>
     [Parameter, EditorRequired]
     public FormBuilderView Form { get; set; } = null!;
@@ -40,11 +65,23 @@
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Opens the Form for answers, or closes an open one.</summary>
+    /// <summary>Opens the Form to those picked, or closes it.</summary>
     [Parameter, EditorRequired]
-    public EventCallback OnToggled { get; set; }
+    public EventCallback<FormAudience> OnAudiencePicked { get; set; }
+
+    /// <summary>Gives the Form a new link in place of its own.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnLinkReplaced { get; set; }
 
     /// <summary>Runs once tasks are named another way or go elsewhere.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>Whether the organisation allows Public forms, and the tasks, as saved and as being changed, go where those of one may.</summary>
+    private bool CanPickAnyone => Form.CanOpenToAnyone && new[] { Form.Target, Content.Target }.All(target => target.IsNobody || target == FormTarget.OWN_INTAKE);
+
+    private IReadOnlyList<FormAudience> Audiences =>
+        CanPickAnyone || Form.Audience == FormAudience.Anyone ? Enum.GetValues<FormAudience>() : [FormAudience.Nobody, FormAudience.Organisation];
+
+    private string DescriptionOf(FormAudience audience) => Localizer[$"{EnumStringExtensions.KeyOf(audience)}Hint"];
 }

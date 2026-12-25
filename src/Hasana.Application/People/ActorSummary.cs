@@ -9,7 +9,7 @@ namespace Hasana.Application.People;
 
 /// <summary>Who made something, as a list of what was done shows them.</summary>
 /// <param name="Id">The id of the person, or of the person the agent acted for; null for an Actor that is no person and for a Former Asana user.</param>
-/// <param name="Name">What the Actor is called; empty unless <see cref="IsNamed" />.</param>
+/// <param name="Name">What the Actor is called; empty unless <see cref="IsNamed" />, and for someone outside.</param>
 public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
 {
     /// <summary>Somebody who wrote in Asana and whom Asana did not name.</summary>

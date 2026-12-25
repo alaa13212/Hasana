@@ -14,7 +14,7 @@ internal sealed class NewTasks(HasanaDbContext db, IActivityLog activity, TimePr
         OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(wanted.ProjectId);
         await sections.RequireAsync(wanted.SectionId, cancellationToken);
         int position = await sections.NextPlaceAsync(wanted.SectionId, cancellationToken);
-        TaskItem task = new() { ProjectId = wanted.ProjectId, Name = wanted.Name, CreatedAt = clock.GetUtcNow() };
+        TaskItem task = new() { ProjectId = wanted.ProjectId, Name = wanted.Name, CreatedAt = clock.GetUtcNow(), IsOutside = wanted.IsOutside };
         task.Homes.Add(new TaskHome { ProjectId = wanted.ProjectId, SectionId = wanted.SectionId, Position = position });
         db.Tasks.Add(task);
         activity.Record(task, wanted.Made);

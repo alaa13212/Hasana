@@ -288,6 +288,9 @@
   <data name="GoalPrivateOfOrganisation" xml:space="preserve">
     <value>هدف خاص للمنظمة</value>
   </data>
+  <data name="Outside" xml:space="preserve">
+    <value>شخص من الخارج</value>
+  </data>
   <data name="ARule" xml:space="preserve">
     <value>إحدى القواعد</value>
   </data>

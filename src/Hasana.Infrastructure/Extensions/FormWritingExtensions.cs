@@ -4,6 +4,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Forms;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,11 +22,31 @@ internal static class FormWritingExtensions
         .AsSplitQuery();
 
     /// <summary>The Form of <paramref name="forms" /> with <paramref name="formId" />, its project and its questions, not tracked; refuses unless it takes answers.</summary>
-    public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken)
+    public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken) =>
+        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken));
+
+    /// <summary>The Form of <paramref name="forms" /> whose link has <paramref name="key" />, as <see cref="FindOpenAsync(IQueryable{Form}, long, CancellationToken)" /> reads it.</summary>
+    public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
+        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken));
+
+    /// <summary>The Public form whose link has <paramref name="key" />, read as an open one; refuses as <see cref="IPublicFormService" /> says.</summary>
+    public static async Task<Form> FindPublicFormAsync(this HasanaDbContext db, Guid key, CancellationToken cancellationToken)
     {
-        Form form = await forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
-                    ?? throw new RefusedException(Refusal.UnknownForm);
-        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
+        if (await db.Forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken) is not { IsTakingAnswers: true } found)
+            throw new RefusedException(Refusal.FormClosed);
+
+        return found.Audience == FormAudience.Anyone && await db.CanOpenFormsToAnyoneAsync(cancellationToken) ? found : throw new RefusedException(Refusal.FormNeedsSignIn);
+    }
+
+    /// <summary>Whether the organisation lets Forms be opened to anyone.</summary>
+    public static Task<bool> CanOpenFormsToAnyoneAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
+        db.Organisations.Select(organisation => organisation.CanOpenFormsToAnyone).SingleAsync(cancellationToken);
+
+    /// <summary>Takes every link to something in Hasana out of the texts of <paramref name="submission" />.</summary>
+    public static void RemoveHasanaLinks(this FormSubmission submission, CancellationToken cancellationToken)
+    {
+        foreach (SubmittedAnswer answer in submission.Answers)
+            answer.Text = answer.Text?.WithoutHasanaLinks(cancellationToken);
     }
 
     /// <summary>
@@ -78,6 +99,16 @@ internal static class FormWritingExtensions
         IEnumerable<long?> held = wanted.Select(part => form.NameParts.Find(item => item.Kind == part.Kind && item.Question == part.Question)?.Id);
         foreach ((FormNamePart part, (FormNamePartKind Kind, FormQuestion? Question) named) in form.NameParts.Arrange(held, part => part.Id).Zip(wanted))
             (part.Kind, part.Question) = named;
+    }
+
+    private static IQueryable<Form> ForAnswers(this IQueryable<Form> forms) => forms.AsNoTracking().WithQuestions().Include(form => form.Project);
+
+    private static Form RequireOpen(Form? form)
+    {
+        if (form is null)
+            throw new RefusedException(Refusal.UnknownForm);
+
+        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
     }
 
     private static void Write(this FormQuestion question, FormQuestionForm content)

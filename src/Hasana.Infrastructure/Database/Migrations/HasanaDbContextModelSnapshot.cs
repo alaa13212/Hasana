@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225025149_TrackAccess";
+    public override string LastMigrationId => "20261225052059_AddPublicForms";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -497,7 +497,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("added_at");
 
-                b.Property<long>("AddedById")
+                b.Property<long?>("AddedById")
                     .HasColumnType("bigint")
                     .HasColumnName("added_by_id");
 
@@ -888,6 +888,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("after_sending");
 
+                b.Property<int>("Audience")
+                    .HasColumnType("integer")
+                    .HasColumnName("audience");
+
+                b.Property<int>("EmailAsk")
+                    .HasColumnType("integer")
+                    .HasColumnName("email_ask");
+
                 b.Property<long?>("IntakeTeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("intake_team_id");
@@ -906,15 +914,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_named_by_pattern");
 
-                b.Property<bool>("IsOpen")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_open");
+                b.Property<Guid>("LinkKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("link_key");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
+
+                b.Property<int>("NameAsk")
+                    .HasColumnType("integer")
+                    .HasColumnName("name_ask");
 
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
@@ -933,6 +945,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("IntakeTeamId")
                     .HasDatabaseName("ix_forms_intake_team_id");
+
+                b.HasIndex("LinkKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_forms_link_key");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_forms_project_id");
@@ -2816,6 +2832,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("BacklogCompletionWindowDays")
                     .HasColumnType("integer")
                     .HasColumnName("backlog_completion_window_days");
+
+                b.Property<bool>("CanOpenFormsToAnyone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("can_open_forms_to_anyone");
 
                 b.Property<string>("Colour")
                     .HasMaxLength(7)
@@ -7221,6 +7241,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_milestone");
 
+                b.Property<bool>("IsOutside")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_outside");
+
                 b.Property<bool>("IsWithReviewers")
                     .HasColumnType("boolean")
                     .HasColumnName("is_with_reviewers");
@@ -7998,7 +8022,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("AddedById")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_attachments_people_added_by_id");
 
                 b.HasOne("Hasana.Domain.Comments.Comment", "Comment")

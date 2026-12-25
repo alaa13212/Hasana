@@ -84,7 +84,8 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public ScanState Scan { get; set; }
 
-    public long AddedById { get; set; }
+    /// <summary>The id of whoever added it; null for someone outside, who sent it through a Public form.</summary>
+    public long? AddedById { get; set; }
 
     public DateTimeOffset AddedAt { get; set; }
 
@@ -109,7 +110,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public RecordedDecision? RecordedDecision { get; set; }
 
-    public Person AddedBy { get; set; } = null!;
+    public Person? AddedBy { get; set; }
 
     public Draft? Draft { get; set; }
 

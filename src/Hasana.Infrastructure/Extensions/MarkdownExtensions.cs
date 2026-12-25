@@ -134,6 +134,10 @@ internal static class MarkdownExtensions
     public static string WithoutAttachments(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (kind, link) =>
         kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
 
+    /// <summary><paramref name="markdown" /> without its links to anything in Hasana, attachments among them.</summary>
+    public static string WithoutHasanaLinks(this string markdown, CancellationToken cancellationToken = default) =>
+        markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (_, _) => string.Empty);
+
     /// <summary>
     ///     <paramref name="markdown" />, as it is stored, with each attachment it shows or links to, by its id among <paramref name="replacements" />, replaced by the one with the
     ///     id it has there, or left out where that is null.

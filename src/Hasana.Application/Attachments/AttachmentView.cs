@@ -4,6 +4,7 @@ using Hasana.Domain.Attachments;
 namespace Hasana.Application.Attachments;
 
 /// <summary>An attachment as a screen lists it; <c>Url</c> is null for a file and <c>CommentId</c> for one that is on no comment.</summary>
+/// <param name="AddedBy">Who added it; null for someone outside, who sent it through a Public form.</param>
 /// <param name="CanRemove">Whether the caller may take it off.</param>
 public sealed record AttachmentView(
     long Id,
@@ -11,7 +12,7 @@ public sealed record AttachmentView(
     string? Url,
     long Size,
     bool IsImage,
-    PersonSummary AddedBy,
+    PersonSummary? AddedBy,
     DateTimeOffset AddedAt,
     bool CanRemove = false,
     long? CommentId = null,
@@ -36,5 +37,5 @@ public sealed record AttachmentView(
     public static AttachmentView From(Attachment attachment, bool canRemove) =>
         new(attachment.Id, attachment.Name, attachment.Url, attachment.Size,
             attachment.Url is null && AttachmentMedia.Of(attachment.Name).Display == AttachmentDisplay.Image,
-            PersonSummary.From(attachment.AddedBy), attachment.AddedAt, canRemove, attachment.CommentId, attachment.Scan);
+            attachment.AddedById is null ? null : PersonSummary.From(attachment.AddedBy!), attachment.AddedAt, canRemove, attachment.CommentId, attachment.Scan);
 }

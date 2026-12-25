@@ -21,9 +21,11 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
 {
     private const long BANNER = 71;
 
+    private static readonly Guid BANNER_KEY = new("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a01");
+
     private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false, HasLetterShortcuts: true);
 
-    private static readonly OpenFormView BANNER_FORM = new(BANNER, 1, "Banner request", string.Empty,
+    private static readonly OpenFormView BANNER_FORM = new(BANNER, BANNER_KEY, 1, "Banner request", string.Empty,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true) { Limits = new FormAnswerLimits { MaxCharacters = 60 } },
         new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false) { Options = [new FormOptionView(21, "Web"), new FormOptionView(22, "تطبيق")] },
@@ -48,7 +50,7 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserFiles>(_files);
         Services.AddSingleton<IChangeFeed>(_changes);
-        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(0, default), BANNER_FORM);
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), BANNER_FORM);
         Server.Answer<IFormService, SentForm>(service => service.SendAsync(default!, default), new SentForm(44, string.Empty));
         Server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
     }
@@ -250,5 +252,5 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
     private IRenderedComponent<FormPage> Show() =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters
             .Add(value => value.Value, OMAR)
-            .AddChildContent<FormPage>(form => form.Add(page => page.FormId, BANNER))).FindComponent<FormPage>();
+            .AddChildContent<FormPage>(form => form.Add(page => page.Key, BANNER_KEY))).FindComponent<FormPage>();
 }

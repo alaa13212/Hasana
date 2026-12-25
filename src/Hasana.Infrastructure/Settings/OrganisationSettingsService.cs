@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
@@ -46,6 +47,12 @@ internal sealed class OrganisationSettingsService(
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<int> CountFormsOpenToAnyoneAsync(CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        return await db.Forms.CountAsync(form => form.Audience == FormAudience.Anyone && form.Project.CompletedAt == null && !form.Project.IsArchived, cancellationToken);
     }
 
     public async Task<IReadOnlyList<SettingChange>> GetChangesAsync(CancellationToken cancellationToken)
