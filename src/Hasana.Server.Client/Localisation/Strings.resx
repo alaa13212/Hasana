@@ -3916,7 +3916,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing is late or due today. Late work and answers due today show here.</value>
+    <value>Nothing is late or due today. Late work, answers due today and questions to answer show here.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -8569,7 +8569,7 @@
     <value>Drafts</value>
   </data>
   <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
-    <value>Late work and answers due today</value>
+    <value>Late work, answers due today and questions to answer</value>
   </data>
   <data name="AboutWidgetKindUpNext" xml:space="preserve">
     <value>Your next tasks, reviews and decisions, soonest first</value>

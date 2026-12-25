@@ -3916,7 +3916,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم.</value>
+    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب منك الإجابة عنها.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -8569,7 +8569,7 @@
     <value>المسودات</value>
   </data>
   <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
-    <value>الأعمال المتأخرة والردود المستحقة اليوم</value>
+    <value>الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب الإجابة عنها</value>
   </data>
   <data name="AboutWidgetKindUpNext" xml:space="preserve">
     <value>مهامك ومراجعاتك وقراراتك التالية، الأقرب موعدًا أولًا</value>

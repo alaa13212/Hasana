@@ -27,11 +27,10 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
         Rerouting rerouting = new(change.RoutersBefore, routers);
         List<long> keepers = await db.MyTaskPlaces.Where(place => place.SectionId != null && taskIds.Contains(place.TaskId)).Select(place => place.PersonId).Distinct().ToListAsync(cancellationToken);
         long[] touched = [.. keepers.Union(rerouting.PersonIds).Union(change.Asked.SelectMany(asked => asked.PeopleIn(routers)))];
-        foreach (long personId in change.PersonIds.Union(touched).Order())
-            await db.HoldPersonSharedAsync(personId, cancellationToken);
-
         if (change.PersonIds.Count == 0 && touched.Length == 0)
             return;
+
+        await db.HoldPeopleSharedAsync(change.PersonIds.Union(touched).ToArray(), cancellationToken);
 
         IReadOnlyList<WaitingAnswer> answers = await owedAnswers.ReadWaitingAsync(taskIds, rerouting.TeamIds, cancellationToken);
         long[] otherTeamIds = answers.Select(answer => answer.TeamId).OfType<long>().Except(routers.Keys).ToArray();

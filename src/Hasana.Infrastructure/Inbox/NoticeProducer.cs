@@ -458,7 +458,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken)
     {
-        db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && round.PersonIds.Contains(item.RecipientId))
+        long? makerId = MakerId();
+        db.InboxItems.RemoveRange(await db.InboxItems
+            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != makerId && round.PersonIds.Contains(item.RecipientId))
             .ToListAsync(cancellationToken));
         await ProduceAboutWizardRoundAsync(NoticeKind.WizardRoundAsked, round, cancellationToken);
     }
