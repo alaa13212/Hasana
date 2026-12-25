@@ -25,10 +25,10 @@
 
     private IReadOnlyList<OfferedForm>? _forms;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        await LoadAsync();
-        await Offered.LoadAsync();
+        _ = Offered.LoadAsync();
+        return LoadAsync();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _forms = await FormService.GetOfferedFormsAsync(new OfferedFormsQuery(), cancellationToken);

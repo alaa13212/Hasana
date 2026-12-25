@@ -202,6 +202,15 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Request_work_lists_the_forms_without_waiting_for_the_navigation()
+    {
+        Offer(OFFERED);
+        Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
+
+        Assert.NotEmpty(Render<RequestWorkPage>().FindAll($"#request-form-{BANNER}"));
+    }
+
+    [Fact]
     public void Buttons_that_change_a_form_do_not_wait_for_the_navigation()
     {
         Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
