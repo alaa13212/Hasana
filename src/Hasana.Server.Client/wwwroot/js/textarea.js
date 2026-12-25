@@ -1,4 +1,5 @@
 import { editingOf, editorFor, editorOf } from "./editing.js";
+import { replaceText } from "./plainText.js";
 
 export { showText, startEditing } from "./editing.js";
 
@@ -47,7 +48,7 @@ export async function setLink(textArea, link) {
     const selected = value.slice(start, end);
     const from = start + selected.length - selected.trimStart().length;
     const words = (link.words || link.address).replace(/[\\[\]]/g, "\\$&");
-    textArea.setRangeText(link.address ? `[${words}](<${link.address.replace(/[<>]/g, encodeURIComponent)}>)` : link.words, from, from + selected.trim().length, "end");
+    replaceText(textArea, link.address ? `[${words}](<${link.address.replace(/[<>]/g, encodeURIComponent)}>)` : link.words, from, from + selected.trim().length);
     return textArea.value;
 }
 
@@ -59,7 +60,7 @@ export async function format(textArea, name) {
 
     textArea.focus();
     if (name === "divider" || name === "table")
-        textArea.setRangeText(name === "table" ? TABLE : DIVIDER, textArea.selectionEnd, textArea.selectionEnd, "end");
+        replaceText(textArea, name === "table" ? TABLE : DIVIDER, textArea.selectionEnd, textArea.selectionEnd);
     else if (name === "codeBlock")
         fence(textArea);
     else if (LINE_STARTS[name])
@@ -100,7 +101,7 @@ function fence(textArea) {
 function surround(textArea, open, close) {
     const { selectionStart: start, selectionEnd: end, value } = textArea;
     const selected = value.slice(start, end);
-    textArea.setRangeText(open + selected + close, start, end, "preserve");
+    replaceText(textArea, open + selected + close, start, end);
     textArea.setSelectionRange(start + open.length, start + open.length + selected.length);
 }
 
@@ -113,7 +114,9 @@ function startLines(textArea, { marker, prefix }) {
     const lines = value.slice(from, to).split("\n");
     const isMarked = lines.every((line) => marker.test(line));
     const changed = lines.map((line, index) => (isMarked ? "" : prefix(index)) + line.replace(marker, ""));
-    textArea.setRangeText(changed.join("\n"), from, to, "select");
+    const text = changed.join("\n");
+    replaceText(textArea, text, from, to);
+    textArea.setSelectionRange(from, from + text.length);
 }
 
 /** Puts Markdown in place of what is typed in textArea from an @ or a / on, and returns the text box's new text. */

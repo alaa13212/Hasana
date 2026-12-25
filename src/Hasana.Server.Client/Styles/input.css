@@ -11213,6 +11213,15 @@
         flex: none;
     }
 
+    /* What one row cannot hold goes to a second. */
+    :is(.is-bar-under, .editor-field:focus-within) .editor-bar {
+        align-items: start;
+
+        > .editor-toolbar {
+            flex-wrap: wrap;
+        }
+    }
+
     .editor-toolbar .btn[aria-pressed=true] {
         background: color-mix(in oklab, var(--color-primary) 16%, transparent);
         color: var(--color-primary);
@@ -11265,8 +11274,12 @@
 
     @media (pointer: fine) {
         @container (width < 30rem) {
+            main .editor-toolbar {
+                gap: 1px;
+            }
+
             main .editor-toolbar .btn.btn-sm.btn-square {
-                inline-size: 1.75rem !important;
+                inline-size: 1.6rem !important;
                 min-inline-size: 0;
             }
         }
@@ -11409,11 +11422,11 @@
         inset-block-end: var(--phone-bar, 0);
     }
 
-    :root:has(.editor-phone-bar:popover-open) :is(#task-pane .task-pane-foot:not(:focus-within), .form-save-bar) {
+    :root:has(.editor-phone-bar:popover-open) :is(#task-pane .task-pane-foot:not(:focus-within), .form-save-bar, .template-save) {
         position: static;
     }
 
-    :root:has(.editor-phone-bar:popover-open) body {
+    :root:has(.editor-phone-bar:popover-open) :is(body, #task-pane, .dialog-box) {
         padding-block-end: var(--phone-bar, 0);
     }
 

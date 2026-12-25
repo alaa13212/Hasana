@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>What <c>js/editing.js</c> and <c>js/typed.js</c> call as a person writes.</summary>
+/// <summary>What <c>js/editing.js</c>, <c>js/typed.js</c> and <c>js/tableTools.js</c> call as a person writes.</summary>
 internal sealed class EditorListener(EditorSettings settings)
 {
     [JSInvokable]

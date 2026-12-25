@@ -6,6 +6,8 @@ const MENU = { id: "menu", listId: "menu-options", optionId: "menu-option-0" };
 
 globalThis.MutationObserver = class {
     disconnect() {}
+
+    observe() {}
 };
 globalThis.document = { hasFocus: () => true, getElementById: () => null };
 

@@ -11,6 +11,20 @@ export function emptyTable({ nodes }) {
     return nodes.table.create(null, [nodes.table_header_row.create(null, cells(nodes.table_header)), ...rows]);
 }
 
+/** Gives every row of the tables in tree, a text read as Markdown, as many cells as the longest row of its table. */
+export function evenRows(tree) {
+    if (tree.type === "table") {
+        const width = Math.max(...tree.children.map(({ children }) => children.length));
+        tree.align = Array.from({ length: width }, (_, column) => tree.align?.[column] ?? null);
+        for (const { children } of tree.children) {
+            while (children.length < width)
+                children.push({ type: "tableCell", children: [] });
+        }
+    }
+
+    tree.children?.forEach(evenRows);
+}
+
 /** What each table button does to the table the cursor is in, by the button's name. */
 export function tableEditsOf(view) {
     return { addRow: { run: addRow }, addColumn: { run: addColumn }, deleteRow: { run: removeRow }, deleteColumn: { run: removeColumn }, deleteTable: { run: () => deleteTable(view.state, view.dispatch) } };

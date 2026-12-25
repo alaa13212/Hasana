@@ -45,7 +45,7 @@ function deleteReached(view, event) {
     return true;
 }
 
-/** What the browser shows selected, which a phone's keyboard may have changed since the editor last read it. */
+/** What the browser shows selected. */
 function shownRanges(view) {
     const selection = view.dom.ownerDocument.getSelection();
     return selection.isCollapsed || !view.dom.contains(selection.anchorNode) ? [] : [selection.getRangeAt(0)];

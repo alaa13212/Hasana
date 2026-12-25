@@ -22,7 +22,7 @@ export function formatsOf(view, ctx) {
         quote: { run: call(toggleBlockquoteCommand), isOn: () => isWithin(nodes.blockquote) },
         code: mark(marks.inlineCode),
         codeBlock: { run: toggleCodeBlock, isOn: () => isWithin(nodes.code_block) },
-        table: { run: () => addBlock(emptyTable(view.state.schema)), isOn: () => isInTable(view.state) },
+        table: { run: () => addBlock(emptyTable(view.state.schema)), isOn: () => false },
         divider: { run: () => addBlock(nodes.hr.create()), isOn: () => false },
     };
 
@@ -78,13 +78,10 @@ export function formatsOf(view, ctx) {
         view.dispatch(change.scrollIntoView());
     }
 
-    /** Puts block after the paragraph the cursor is in, or in place of an empty one, with the cursor in the first text of block or after it; does nothing in a table. */
+    /** Puts block after the paragraph the cursor is in, or in place of an empty one, with the cursor in the first text of block or after it; from a table, puts it after the table. */
     function addBlock(block) {
         const { state } = view;
         const { $from } = state.selection;
-        if (isInTable(state))
-            return;
-
         const change = state.tr;
         const isEmpty = $from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1;
         const at = isEmpty ? $from.before(1) : $from.after(1);

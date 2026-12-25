@@ -611,7 +611,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
         Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
         Assert.Equal(
-            ["Heading 1", "Heading 2", "Heading 3", "Bold", "Italic", "Strikethrough", "Link", "Bulleted list", "Numbered list", "Quote", "Code", "Code block", "Divider"],
+            ["Heading 1", "Heading 2", "Heading 3", "Bold", "Italic", "Strikethrough", "Link", "Bulleted list", "Numbered list", "Quote", "Code", "Code block", "Table", "Divider"],
             page.FindAll("#task-description-toolbar button").Select(button => button.GetAttribute("aria-label")));
         Assert.All(page.FindAll("#task-description-toolbar button"), button =>
         {

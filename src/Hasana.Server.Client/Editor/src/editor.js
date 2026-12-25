@@ -22,8 +22,6 @@ import { deletePiece, deletePieceBefore } from "./pieces.js";
 import { goBelow, tableAt, tableEditsOf } from "./tables.js";
 import { fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, undoPlaces, uploads } from "./uploads.js";
 
-/** The room kept between the cursor and the sides of the window. */
-const ROOM_PX = 5;
 /** The name of the bar's button that opens the link box. */
 const LINK = "link";
 const LEFT_OUT = new Set([
@@ -38,10 +36,10 @@ const KIT = [
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
  * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
- * needs a space. coveredHeight answers how much of the window's end a bar over the text covers. keepFile keeps the file of a pasted picture and answers its key, onArrived hears the keys of those that stand in the text, and
+ * needs a space. onScroll runs after each scroll to the cursor. keepFile keeps the file of a pasted picture and answers its key, onArrived hears the keys of those that stand in the text, and
  * onLeftOut runs for each picture or file that is pasted and does not go in.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, coveredHeight, keepFile, onArrived, onLeftOut, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, onScroll, keepFile, onArrived, onLeftOut, ...settings }) {
     const addresses = addressesOf(settings);
     const files = filesOf(settings);
     let arriving = {};
@@ -54,6 +52,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             transformPasted: fitTable,
             handlePaste: paste,
             handleClick: pressLink,
+            handleScrollToSelection: tellScroll,
             handleKeyDown: keydownHandler({
                 "Mod-e": (state, dispatch) => toggleMark(state.schema.marks.inlineCode)(state, dispatch),
                 "Mod-Shift-x": (state, dispatch) => toggleMark(state.schema.marks.strike_through)(state, dispatch),
@@ -87,7 +86,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             ctx.set(rootCtx, root);
             ctx.set(preserveSourceCtx, true);
             ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", rule: "-" }));
-            ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable, scrollMargin: roomAround(ROOM_PX, coveredHeight), scrollThreshold: roomAround(0, coveredHeight) });
+            ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable });
         })
         .use(KIT).use([hasanaMarkdown(settings), mention, mentionView(settings), heading, linkView(settings), picture, cells, files.view, uploads({ onArrived }), codeView(settings), directions, history, gapCursorPlugin, addresses.plugin, behaviour].flat())
         .create();
@@ -104,6 +103,15 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         } catch {
             return false;
         }
+    }
+
+    /** Runs onScroll once the editor has scrolled to the cursor. */
+    function tellScroll(view) {
+        queueMicrotask(() => {
+            if (!view.isDestroyed)
+                onScroll();
+        });
+        return false;
     }
 
     function noteArrival(transfer, isPasted) {
@@ -324,18 +332,6 @@ function unwrapPieces({ doc, schema, tr }) {
 /** Names the language choice of each code block in dom by its number; name holds {0} for the number. */
 function nameCodeBlocks(dom, name) {
     dom.querySelectorAll(".editor-code > select").forEach((choice, index) => choice.ariaLabel = name.replace("{0}", index + 1));
-}
-
-/** room between the cursor and the top and bottom of the window, with what coveredHeight answers more at the bottom. */
-function roomAround(room, coveredHeight) {
-    return {
-        top: room,
-        left: room,
-        right: room,
-        get bottom() {
-            return room + coveredHeight();
-        },
-    };
 }
 
 function copySerializerOf(schema) {

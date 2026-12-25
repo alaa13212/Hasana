@@ -2,7 +2,8 @@ import { gather, within } from "./asking.js";
 import { INTERLUDE } from "./elements.js";
 import { describe, forget, offer } from "./files.js";
 import { takeOpening } from "./page.js";
-import { coveredHeight, PhoneBar } from "./phoneBar.js";
+import { keepOverBar, PhoneBar } from "./phoneBar.js";
+import { replaceText } from "./plainText.js";
 import { TableTools } from "./tableTools.js";
 import { runsIntoWord, TypedBoxes } from "./typed.js";
 
@@ -85,7 +86,7 @@ class Editing {
         this.#plain = plainSource(textArea);
         this.#boxes = new TypedBoxes(this.#box, () => this.#source, listener);
         this.#tableTools = new TableTools(settings.tableToolsId, listener);
-        this.#phoneBar = new PhoneBar(this.#box, settings.phoneBarId);
+        this.#phoneBar = new PhoneBar(this.#box, settings.phoneBarId, () => this.#keepInSight());
     }
 
     get isShown() {
@@ -242,7 +243,7 @@ class Editing {
         }
 
         if (markdown)
-            this.#textArea.setRangeText(markdown, this.#textArea.selectionStart, this.#textArea.selectionEnd, "end");
+            replaceText(this.#textArea, markdown, this.#textArea.selectionStart, this.#textArea.selectionEnd);
 
         return this.#textArea.value;
     }
@@ -318,7 +319,7 @@ class Editing {
                 onLink: link => this.#boxes.pressLink(link),
                 onMention: address => this.#openMention(address),
                 runsIntoWord,
-                coveredHeight,
+                onScroll: () => this.#keepInSight(),
                 keepFile: offer,
                 onArrived: keys => {
                     this.#notePlaced(keys);
@@ -494,6 +495,12 @@ class Editing {
             window.open(path, "_blank", "noopener");
     }
 
+    /** Keeps the cursor over the bar on a phone's keyboard. */
+    #keepInSight() {
+        if (this.isShown)
+            keepOverBar(this.#editor.dom, this.#editor.caret(0), this.#textArea.form?.querySelector("[type=submit]"));
+    }
+
     /** Marks the buttons of the bar whose format the selected text has. */
     #press() {
         for (const button of document.getElementById(this.#settings.toolbarId)?.querySelectorAll("[data-format]") ?? [])
@@ -521,11 +528,11 @@ function plainSource(textArea) {
         replaceBefore(length, markdown) {
             const end = textArea.selectionEnd;
             const isSpaced = /^\s/.test(textArea.value.slice(end));
-            textArea.setRangeText(isSpaced ? markdown.trimEnd() : markdown, end - length, end, "end");
+            replaceText(textArea, isSpaced ? markdown.trimEnd() : markdown, end - length, end);
         },
         typeSign(sign) {
             const end = textArea.selectionEnd;
-            textArea.setRangeText((runsIntoWord(textArea.value.slice(0, end)) ? " " : "") + sign, end, end, "end");
+            replaceText(textArea, (runsIntoWord(textArea.value.slice(0, end)) ? " " : "") + sign, end, end);
         },
     };
 }

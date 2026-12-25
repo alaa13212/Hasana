@@ -121,7 +121,7 @@
     [Parameter]
     public EventCallback<SentFile> OnFileLate { get; set; }
 
-    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in the bar.</summary>
+    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar; a phone's bar keeps its own.</summary>
     [Parameter]
     public bool HasFileButtonBeside { get; set; }
 
@@ -363,11 +363,10 @@
         StateHasChanged();
     }
 
-    private async Task SetPictureSizeAsync(PictureSize size)
+    private Task SetPictureSizeAsync(PictureSize size)
     {
         _pictureSize = size;
-        if (await TextArea.SetPictureSizeAsync(_textArea, size) is { } text)
-            await ChangeAsync(text);
+        return ChangeWithAsync(TextArea.SetPictureSizeAsync(_textArea, size));
     }
 
     private async Task ClosePictureAsync()
@@ -385,12 +384,11 @@
         _pressedLink = null;
     }
 
-    private async Task SetLinkAsync(LinkText link)
+    private Task SetLinkAsync(LinkText link)
     {
         _link = null;
         _pressedLink = null;
-        if (await TextArea.SetLinkAsync(_textArea, link) is { } text)
-            await ChangeAsync(text);
+        return ChangeWithAsync(TextArea.SetLinkAsync(_textArea, link));
     }
 
     private async Task CloseLinkAsync()
@@ -409,17 +407,11 @@
     /// <summary>Takes out what was typed to find <paramref name="tool" /> and does what it does.</summary>
     private async Task UseAsync(EditorTool tool)
     {
-        if (await TextArea.ReplaceTypedAsync(_textArea, string.Empty) is { } text)
-            await ChangeAsync(text);
-
+        await ChangeWithAsync(TextArea.ReplaceTypedAsync(_textArea, string.Empty));
         await tool.Run();
     }
 
-    private async Task OpenMentionsAsync()
-    {
-        if (await TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN) is { } text)
-            await ChangeAsync(text);
-    }
+    private Task OpenMentionsAsync() => ChangeWithAsync(TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN));
 
     private async Task<string?> FindPathAsync(string address) => MentionLink.TryParse(address, out MentionLink link) ? (await FindAsync(link))?.Path : null;
 
