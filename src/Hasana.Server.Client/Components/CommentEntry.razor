@@ -8,12 +8,12 @@
 <ActorAvatar Actor="Comment.Author"/>
 <div class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
     <div class="flex flex-wrap items-baseline gap-2 text-sm">
-        <span class="font-medium"><UserText Text="@Comment.Author.Name"/></span>
+        <span class="font-medium"><ActorName Actor="Comment.Author"/></span>
         <RelativeTime At="Comment.CreatedAt"/>
         @if (Comment.Likes is { } likes)
         {
             <LikeButton Id="@($"like-{IdPrefix}-{Comment.Id}")" Kind="LikedKind.Comment" ItemId="Comment.Id" Likes="likes"
-                        Label="@Localizer["LikeComment", Comment.Author.Name.Isolated(), Formatter.BrowserTime(Comment.CreatedAt)]" OnChanged="OnLiked"/>
+                        Label="@Localizer["LikeComment", AuthorName.Isolated(), Formatter.BrowserTime(Comment.CreatedAt)]" OnChanged="OnLiked"/>
         }
     </div>
     @if (Comment.IsDeleted)
@@ -59,4 +59,7 @@ else if (Comment.IsOwn)
     /// <summary>Runs with the comment's id when its author restores it.</summary>
     [Parameter]
     public EventCallback<long> OnRestore { get; set; }
+
+    /// <summary>What the author is called.</summary>
+    private string AuthorName => Comment.Author.IsNamed ? Comment.Author.Name : Localizer["FormerAsanaUser"];
 }

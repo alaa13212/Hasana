@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,6 +36,20 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     private const string CODE_CHALLENGE_METHOD = "S256";
     private const string CODE_VERIFIER_PARAMETER = "code_verifier";
     private const string BASIC_SCHEME = "Basic";
+    private const string INVALID_CLIENT = "invalid_client";
+    private const string UNAUTHORIZED_CLIENT = "unauthorized_client";
+
+    /// <summary>The code Microsoft Entra ID gives for an app that is not in the directory.</summary>
+    private const int ENTRA_UNKNOWN_APP = 700016;
+
+    /// <summary>The code Microsoft Entra ID gives for an app that is disabled.</summary>
+    private const int ENTRA_DISABLED_APP = 7000112;
+
+    /// <summary>What follows the client id in the scope Microsoft Entra ID asks of a client that signs in as itself.</summary>
+    private const string OWN_SCOPE_SUFFIX = "/.default";
+
+    /// <summary>How long the provider may take to answer one request before it counts as unreachable.</summary>
+    public static readonly TimeSpan ANSWER_TIMEOUT = TimeSpan.FromSeconds(10);
 
     private HttpClient Http => httpClients.CreateClient(HTTP_CLIENT_NAME);
 
@@ -61,7 +76,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
     /// <summary>
     ///     Reads the configuration and signing keys of the provider at <paramref name="issuer" />; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer.
+    ///     <see cref="Refusal.ProviderUnreachable" /> when they cannot be read or name another issuer, as a <see cref="ProviderFailingException" />
+    ///     when there is no answer, a gateway says there is none, nothing is at the address, or another issuer is named.
     /// </summary>
     public async Task<OpenIdConnectConfiguration> DiscoverAsync(string issuer, CancellationToken cancellationToken)
     {
@@ -70,19 +86,19 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         try
         {
             configuration = await OpenIdConnectConfigurationRetriever.GetAsync(
-                expected + DISCOVERY_PATH, new HttpDocumentRetriever(Http) { RequireHttps = true }, cancellationToken);
+                expected + DISCOVERY_PATH, new HttpDocumentRetriever(Http) { RequireHttps = true }, cancellationToken).WaitAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Sign-in provider configuration unreadable at Issuer={Issuer}", expected);
-            throw new RefusedException(Refusal.ProviderUnreachable);
+            throw ShowsNoProvider(exception) ? new ProviderFailingException(Refusal.ProviderUnreachable) : new RefusedException(Refusal.ProviderUnreachable);
         }
 
         if (configuration.Issuer?.TrimEnd('/') == expected)
             return configuration;
 
         logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
-        throw new RefusedException(Refusal.ProviderUnreachable);
+        throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
     }
 
     /// <summary>
@@ -104,6 +120,82 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
+        JsonWebToken token = await CheckAsync(provider, idToken);
+        if (!token.TryGetPayloadValue(NONCE_CLAIM, out string? nonce) || nonce != answer.Ticket.Nonce)
+        {
+            logger.LogWarning("Sign-in provider ID token has the wrong nonce for Issuer={Issuer}", provider.Configuration.Issuer);
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
+        return IdentityOf(token, tokens.RefreshToken);
+    }
+
+    /// <summary>
+    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" />; refuses with
+    ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
+    /// </summary>
+    public async Task<ProviderRefresh> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken)
+    {
+        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
+        {
+            [OpenIdConnectParameterNames.GrantType] = REFRESH_TOKEN_GRANT,
+            [OpenIdConnectParameterNames.RefreshToken] = refreshToken,
+        }, cancellationToken);
+        return new ProviderRefresh(tokens.RefreshToken ?? refreshToken, tokens.IdToken);
+    }
+
+    /// <summary>
+    ///     Who <paramref name="refresh" />'s ID token names, checked as at a sign-in except for the nonce, or null when it has none;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when a check fails.
+    /// </summary>
+    public async Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh) =>
+        refresh.IdToken is { } idToken ? IdentityOf(await CheckAsync(provider, idToken), refresh.RefreshToken) : null;
+
+    /// <summary>
+    ///     Whether <paramref name="provider" />'s token endpoint answers and takes Hasana's client id and secret, tried without a person signing in.
+    ///     An answer that settles neither counts as taken.
+    /// </summary>
+    public async Task<bool> TakesClientAsync(OpenedProvider provider, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> madeUpCode = new()
+        {
+            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.AuthorizationCode,
+            [OpenIdConnectParameterNames.Code] = RandomTokens.Create(),
+            [CODE_VERIFIER_PARAMETER] = RandomTokens.Create(),
+        };
+        Dictionary<string, string> ownSignIn = new()
+        {
+            [OpenIdConnectParameterNames.GrantType] = OpenIdConnectGrantTypes.ClientCredentials,
+            [OpenIdConnectParameterNames.Scope] = provider.ClientId + OWN_SCOPE_SUFFIX,
+        };
+        OpenedProvider withWrongSecret = new(provider.Provider, provider.Configuration, RandomTokens.Create());
+        try
+        {
+            bool isRefused = (await AskForRefusalAsync(provider, madeUpCode, cancellationToken)).IsOfClient;
+            if (!isRefused)
+            {
+                TokenRefusal own = await AskForRefusalAsync(provider, ownSignIn, cancellationToken);
+                isRefused = own.IsOfEntraApp || (own.Error == INVALID_CLIENT && !(await AskForRefusalAsync(withWrongSecret, madeUpCode, cancellationToken)).IsOfClient);
+            }
+
+            if (isRefused)
+                logger.LogWarning("Sign-in provider refuses Hasana's client id or secret for Issuer={Issuer}", provider.Configuration.Issuer);
+
+            return !isRefused;
+        }
+        catch (Exception exception) when (IsNoAnswer(exception, cancellationToken))
+        {
+            logger.LogWarning(exception, "Sign-in provider token endpoint does not answer for Issuer={Issuer}", provider.Configuration.Issuer);
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     <paramref name="idToken" /> with its issuer, audience, signature, time, subject and time of issue checked for <paramref name="provider" />;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when one fails.
+    /// </summary>
+    private async Task<JsonWebToken> CheckAsync(OpenedProvider provider, string idToken)
+    {
         TokenValidationResult result = await new JsonWebTokenHandler().ValidateTokenAsync(idToken, new TokenValidationParameters
         {
             ValidIssuer = provider.Configuration.Issuer,
@@ -117,28 +209,11 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        if (!token.TryGetPayloadValue(NONCE_CLAIM, out string? nonce) || nonce != answer.Ticket.Nonce || string.IsNullOrEmpty(token.Subject))
-        {
-            logger.LogWarning("Sign-in provider ID token has the wrong nonce or no subject for Issuer={Issuer}", provider.Configuration.Issuer);
-            throw new RefusedException(Refusal.ProviderSignInFailed);
-        }
+        if (!string.IsNullOrEmpty(token.Subject) && token.IssuedAt != DateTime.MinValue)
+            return token;
 
-        return new ProviderIdentity(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), tokens.RefreshToken, GroupsOf(token));
-    }
-
-    /// <summary>
-    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" /> and answers the refresh token to keep
-    ///     from now on, which is the new one when the provider rotates them; refuses with
-    ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
-    /// </summary>
-    public async Task<string> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken)
-    {
-        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
-        {
-            [OpenIdConnectParameterNames.GrantType] = REFRESH_TOKEN_GRANT,
-            [OpenIdConnectParameterNames.RefreshToken] = refreshToken,
-        }, cancellationToken);
-        return tokens.RefreshToken ?? refreshToken;
+        logger.LogWarning("Sign-in provider ID token has no subject or no time of issue for Issuer={Issuer}", provider.Configuration.Issuer);
+        throw new RefusedException(Refusal.ProviderSignInFailed);
     }
 
     /// <summary>Whether now is at or after <paramref name="from" />, when there is one, and before <paramref name="until" />.</summary>
@@ -147,6 +222,10 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         DateTime now = clock.GetUtcNow().UtcDateTime;
         return (from is null || from <= now) && until is { } end && now < end;
     }
+
+    private static ProviderIdentity IdentityOf(JsonWebToken token, string? refreshToken) =>
+        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), refreshToken, GroupsOf(token),
+            new DateTimeOffset(token.IssuedAt, TimeSpan.Zero));
 
     private static string? PayloadText(JsonWebToken token, string claim) =>
         token.TryGetPayloadValue(claim, out string? value) ? value : null;
@@ -160,21 +239,69 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         return PayloadText(token, GROUPS_CLAIM) is { Length: > 0 } single ? [single] : null;
     }
 
-    /// <summary>Whether the token's <c>email_verified</c> claim is true, sent as a JSON Boolean or as the text "true".</summary>
-    private static bool IsEmailVerified(JsonWebToken token)
+    /// <summary>Whether the token's <c>email_verified</c> claim is true, sent as a JSON Boolean or as the text "true"; null when the token has no such claim.</summary>
+    private static bool? IsEmailVerified(JsonWebToken token)
     {
         if (token.TryGetPayloadValue(EMAIL_VERIFIED_CLAIM, out bool isVerified))
             return isVerified;
 
-        return string.Equals(PayloadText(token, EMAIL_VERIFIED_CLAIM), bool.TrueString, StringComparison.OrdinalIgnoreCase);
+        return PayloadText(token, EMAIL_VERIFIED_CLAIM) is { } text ? string.Equals(text, bool.TrueString, StringComparison.OrdinalIgnoreCase) : null;
     }
+
+    /// <summary>The token endpoint's answer to <paramref name="form" />, which names nobody; throws as for no answer when a gateway says the provider is out of reach.</summary>
+    private async Task<TokenRefusal> AskForRefusalAsync(OpenedProvider provider, Dictionary<string, string> form, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = TokenRequest(provider, form);
+        using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
+        if (IsFromGateway(response.StatusCode))
+            response.EnsureSuccessStatusCode();
+
+        try
+        {
+            TokenError? error = JsonSerializer.Deserialize<TokenError>(await response.Content.ReadAsByteArrayAsync(cancellationToken));
+            return new TokenRefusal(response.StatusCode, error?.Error, error?.EntraCodes);
+        }
+        catch (JsonException)
+        {
+            return new TokenRefusal(response.StatusCode, null, null);
+        }
+    }
+
+    private static HttpRequestMessage TokenRequest(OpenedProvider provider, Dictionary<string, string> form)
+    {
+        string credentials = $"{Uri.EscapeDataString(provider.ClientId)}:{Uri.EscapeDataString(provider.ClientSecret)}";
+        return new HttpRequestMessage(HttpMethod.Post, provider.Configuration.TokenEndpoint)
+        {
+            Content = new FormUrlEncodedContent(form),
+            Headers = { Authorization = new AuthenticationHeaderValue(BASIC_SCHEME, Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials))) },
+        };
+    }
+
+    /// <summary>Whether <paramref name="status" /> is a gateway's word that what is behind it is out of reach.</summary>
+    private static bool IsFromGateway(HttpStatusCode status) =>
+        status is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+
+    /// <summary>Whether <paramref name="exception" />, from reading a configuration, says that no provider answers at its address.</summary>
+    private static bool ShowsNoProvider(Exception exception)
+    {
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause.Data[HttpDocumentRetriever.StatusCode] is HttpStatusCode status)
+                return status == HttpStatusCode.NotFound || IsFromGateway(status);
+            if (IsNoAnswer(cause, CancellationToken.None))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="exception" /> says that the provider could not be reached or took too long.</summary>
+    private static bool IsNoAnswer(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
     private async Task<TokenResponse> RequestTokensAsync(OpenedProvider provider, Dictionary<string, string> form, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, provider.Configuration.TokenEndpoint);
-        request.Content = new FormUrlEncodedContent(form);
-        string credentials = $"{Uri.EscapeDataString(provider.ClientId)}:{Uri.EscapeDataString(provider.ClientSecret)}";
-        request.Headers.Authorization = new AuthenticationHeaderValue(BASIC_SCHEME, Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
+        using HttpRequestMessage request = TokenRequest(provider, form);
         try
         {
             using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
@@ -183,12 +310,27 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
             logger.LogWarning("Sign-in provider refused the token request with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        catch (Exception exception) when (exception is JsonException || IsNoAnswer(exception, cancellationToken))
         {
             logger.LogWarning(exception, "Sign-in provider token endpoint unreachable for Issuer={Issuer}", provider.Configuration.Issuer);
         }
 
         throw new RefusedException(Refusal.ProviderSignInFailed);
+    }
+
+    /// <summary>The part of a token endpoint's refusal Hasana reads.</summary>
+    private sealed record TokenError(
+        [property: JsonPropertyName("error")] string? Error,
+        [property: JsonPropertyName("error_codes")] int[]? EntraCodes);
+
+    /// <summary>How a token endpoint answered a request that names nobody.</summary>
+    private readonly record struct TokenRefusal(HttpStatusCode Status, string? Error, int[]? EntraCodes)
+    {
+        /// <summary>Whether Microsoft Entra ID does not know Hasana's app or has it disabled.</summary>
+        public bool IsOfEntraApp => Error == UNAUTHORIZED_CLIENT && EntraCodes is not null && (EntraCodes.Contains(ENTRA_UNKNOWN_APP) || EntraCodes.Contains(ENTRA_DISABLED_APP));
+
+        /// <summary>Whether it is the client that was refused, not the request.</summary>
+        public bool IsOfClient => Status == HttpStatusCode.Unauthorized || Error is INVALID_CLIENT or UNAUTHORIZED_CLIENT;
     }
 
     /// <summary>The part of a token endpoint's answer Hasana reads.</summary>

@@ -52,6 +52,27 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void An_admin_sees_why_a_user_of_unknown_membership_arrives_deactivated_while_they_can_still_choose(string code)
+    {
+        AsanaUserRow unknown = NEW_PERSON with { Arrival = PersonArrival.Deactivated, IsMembershipUnknown = true };
+        AsanaMappingView view = ADMIN_VIEW with { Users = [unknown, JOINS with { IsMembershipUnknown = true }] };
+
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, view);
+
+        string reason = Localise("so they arrive deactivated unless you choose otherwise", "فيصل معطَّلًا ما لم تختر غير ذلك");
+        Assert.Equal(Localise("Membership unknown", "العضوية غير معروفة"), Assert.Single(page.FindAll("#asana-user-10 .badge")).TextContent);
+        Assert.Contains(reason, page.Find("#asana-user-10").TextContent);
+        Assert.NotNull(page.Find("#arrival-10"));
+        Assert.Single(page.FindAll("#asana-user-12 .badge-warning"));
+        Assert.DoesNotContain(reason, page.Find("#asana-user-12").TextContent);
+        AssertFitsAPhone(page);
+
+        IRenderedComponent<ImportPage> closed = ShowAsAdmin(code, view with { IsClosed = true });
+        Assert.DoesNotContain(reason, closed.Find("#asana-user-10").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void An_admin_changes_a_team_makes_a_team_and_chooses_how_a_person_arrives(string code)
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code);

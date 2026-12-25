@@ -42,6 +42,8 @@ internal sealed class AgentApprovals(
         if (!await db.People.AnyAsync(person => person.Id == approval.PersonId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.PersonDeactivated);
 
+        await db.RequireCurrentSignInAsync(approval.PersonId, signIn, cancellationToken);
+
         DateTimeOffset now = clock.GetUtcNow();
         await db.AgentAuthorizationCodes.Where(expired => expired.ExpiresAt < now).ExecuteDeleteAsync(cancellationToken);
         string code = RandomTokens.Create();
@@ -55,7 +57,9 @@ internal sealed class AgentApprovals(
             Access = approval.Access,
             Resource = check.Resource,
             SignInMethod = signIn.Method,
+            SessionVersion = signIn.Version,
             EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null,
+            GroupsReadAt = signIn.GroupsReadAt,
             ExpiresAt = now + AgentAuthorizationCode.LIFETIME,
         });
         await db.SaveChangesAsync(cancellationToken);

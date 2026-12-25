@@ -147,7 +147,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             if (user.IsArrivalFixed || await db.People.AnyAsync(person => person.Email == user.Email, cancellationToken))
                 throw new RefusedException(Refusal.AsanaUserArrivalFixed);
 
-            user.Arrival = choice.Arrival;
+            user.ChooseArrival(choice.Arrival);
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(admin, new AsanaMappingQuery(), cancellationToken);

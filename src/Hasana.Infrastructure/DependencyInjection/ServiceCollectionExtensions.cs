@@ -185,10 +185,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailBranding, EmailBranding>();
         services.TryAddScoped<IPendingProviderSignIn, NoPendingProviderSignIn>();
         services.AddSingleton<IOrganisationSecrets, OrganisationSecrets>();
-        services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME);
-        services.AddScoped<IProviderClient, ProviderClient>();
+        services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME, http => http.Timeout = ProviderClient.ANSWER_TIMEOUT);
+        services.AddSingleton<IProviderClient, ProviderClient>();
+        services.AddSingleton<IStartConfiguration, StartConfiguration>();
         services.AddScoped<IProviderConnections, ProviderConnections>();
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
+        services.AddScoped<IPasswordSignIns, PasswordSignIns>();
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();

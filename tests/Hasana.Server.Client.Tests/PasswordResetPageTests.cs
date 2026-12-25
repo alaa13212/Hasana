@@ -58,6 +58,16 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("form"));
     }
 
+    [Theory]
+    [InlineData("en", "When you save it, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]
+    [InlineData("ar", "عند حفظها يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.")]
+    public void The_page_of_the_link_says_what_a_new_password_ends(string code, string effects)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(effects, OpenLink().Find("#reset-effects").TextContent);
+    }
+
     [Fact]
     public void A_new_password_from_the_link_is_sent_and_goes_home()
     {
@@ -101,6 +111,20 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
         IRenderedComponent<ResetPasswordPage> link = OpenLink();
         AssertOffersProviderOnly(link, notice);
         Assert.Empty(link.FindAll($"a[href='{ForgotPasswordPage.ROUTE}']"));
+    }
+
+    [Theory]
+    [InlineData("en", "Save password", "Your password is saved. Sign in with your organisation account to go on.")]
+    [InlineData("ar", "حفظ كلمة المرور", "حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.")]
+    public void A_new_password_that_starts_no_session_is_said_to_be_saved_with_the_provider_beside_it(string code, string submit, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(true));
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+        AssertSendsToProviderOnceSaved(page, notice);
     }
 
     [Theory]

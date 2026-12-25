@@ -1,6 +1,7 @@
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Organisations;
@@ -29,7 +30,7 @@ internal sealed class InviteService(
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
-        List<Invite> invites = await db.Invites.Include(invite => invite.Person)
+        List<Invite> invites = await db.Invites.Include(invite => invite.Person).Include(invite => invite.InvitedBy)
             .OrderByDescending(invite => invite.SentAt).ThenByDescending(invite => invite.Id)
             .ToListAsync(cancellationToken);
         return invites.Select(invite => WaitingInvite.From(invite, now)).ToList();
@@ -76,7 +77,7 @@ internal sealed class InviteService(
         return new InviteDetails(organisation.Name, invite.Person.Name, invite.Person.Email);
     }
 
-    public async Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken)
+    public async Task<SavedPassword> AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken)
     {
         Invite invite = await FindUsableAsync(form.Token, cancellationToken);
         RefusalRules.Enforce(form);
@@ -85,16 +86,19 @@ internal sealed class InviteService(
             throw new RefusedException(Refusal.AlreadyHasPasswordAccount);
 
         person.Language = form.Language!;
-        if (!await completion.TryCompleteAsync(invite, form.Password, cancellationToken))
-            throw new RefusedException(Refusal.InvalidInviteLink);
+        return await completion.TryCompleteAsync(invite, form.Password, cancellationToken)
+               ?? throw new RefusedException(Refusal.InvalidInviteLink);
     }
 
     /// <summary>The invite behind <paramref name="token" />, with its person, while it can still be accepted.</summary>
     private async Task<Invite> FindUsableAsync(string token, CancellationToken cancellationToken)
     {
         string hash = SecretToken.HashOf(token);
-        Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken)
-                        ?? throw new RefusedException(Refusal.InvalidInviteLink);
+        Invite? invite = await db.Invites.Include(candidate => candidate.Person).Include(candidate => candidate.InvitedBy)
+            .SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken);
+        if (invite is not { IsSenderAdmin: true })
+            throw new RefusedException(Refusal.InvalidInviteLink);
+
         return invite.IsExpiredAt(clock.GetUtcNow()) ? throw new RefusedException(Refusal.InviteExpired) : invite;
     }
 

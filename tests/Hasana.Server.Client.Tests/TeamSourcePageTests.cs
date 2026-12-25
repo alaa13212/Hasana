@@ -40,6 +40,31 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
     }
 
+    [Theory]
+    [InlineData("en", "If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.")]
+    [InlineData("ar", "إن كان مزوّدك لا يرسل مجموعات الأشخاص إلا عند تسجيل دخولهم، فالتبديل يُسجّل خروج كل من دخل عبره ويُنهي ارتباطات وكلائه خلال 30 دقيقة.")]
+    public void Before_switching_to_the_providers_groups_the_page_says_who_is_signed_out(string code, string hint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal(hint, page.Find("#switch-team-source-hint").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.")]
+    [InlineData("ar", "ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.")]
+    public void Before_switching_to_the_providers_groups_the_page_says_that_password_sessions_end(string code, string hint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal(hint, page.Find("#switch-team-source-passwords").TextContent);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void Switching_back_to_Hasana_says_the_memberships_stay()
     {
@@ -50,13 +75,14 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
             _settings with { Source = TeamSource.ProviderGroups });
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
-        Assert.Equal("Team memberships follow the provider's groups at every sign-in, and Hasana does not change them.", page.Find("#team-source-status").TextContent.Trim());
+        Assert.Equal("Team memberships follow the provider's groups at every sign-in and every 30 minutes of use, and Hasana does not change them. When the provider does not send a person's groups again, they sign in again 24 hours after their groups were last read.", page.Find("#team-source-status").TextContent.Trim());
         Assert.Equal("Manage teams in Hasana", page.Find("#switch-team-source").TextContent);
         page.Find("#switch-team-source").Click();
 
         Assert.Equal([TeamSource.Hasana],
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
         Assert.Contains("keeps the memberships", page.Find("#switch-team-source-hint").TextContent);
+        Assert.Empty(page.FindAll("#switch-team-source-passwords"));
     }
 
     [Fact]

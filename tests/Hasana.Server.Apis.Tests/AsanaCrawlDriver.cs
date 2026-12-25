@@ -184,14 +184,14 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         Asana.Changed[$"portfolios/{gid}"] = new JsonObject { ["data"] = record.DeepClone() }.ToJsonString();
     }
 
-    /// <summary>Has Asana list exactly <paramref name="projects" />, each with the Asana team named, and no portfolio.</summary>
+    /// <summary>Has Asana list exactly <paramref name="projects" />, open to its whole workspace and with the Asana team named, and no portfolio.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
     {
         OfferPortfolios();
         Asana.Changed["workspaces/100/projects"] = Data(projects.Select(project => new JsonObject { ["gid"] = project.Gid, ["name"] = project.Name, ["archived"] = false }));
         foreach ((string gid, string name, string? team) in projects)
         {
-            JsonObject record = new() { ["gid"] = gid, ["name"] = name, ["archived"] = false };
+            JsonObject record = new() { ["gid"] = gid, ["name"] = name, ["archived"] = false, ["privacy_setting"] = "public_to_workspace" };
             if (team is not null)
                 record["team"] = new JsonObject { ["gid"] = $"5{gid}", ["name"] = team };
 
@@ -199,11 +199,12 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         }
     }
 
-    /// <summary>Has Asana list exactly <paramref name="users" />, each a member unless <paramref name="memberships" /> says otherwise.</summary>
-    public void Staff((string Gid, string Name, string? Email)[] users, string memberships = """{"data":[]}""")
+    /// <summary>Has Asana list exactly <paramref name="users" />, and <paramref name="memberships" /> as its reply on their memberships, or each as an active member when that is null.</summary>
+    public void Staff((string Gid, string Name, string? Email)[] users, string? memberships = null)
     {
         Asana.Changed["workspaces/100/users"] = Data(users.Select(user => new JsonObject { ["gid"] = user.Gid, ["name"] = user.Name, ["email"] = user.Email }));
-        Asana.Changed["workspaces/100/workspace_memberships"] = memberships;
+        Asana.Changed["workspaces/100/workspace_memberships"] = memberships
+            ?? Data(users.Select(user => new JsonObject { ["user"] = new JsonObject { ["gid"] = user.Gid }, ["is_active"] = true, ["is_guest"] = false }));
     }
 
     /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>

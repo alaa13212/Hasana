@@ -55,8 +55,14 @@ public sealed class AgentConnection
     /// <summary>How the person signed in to the session they approved the client in.</summary>
     public SignInMethod SignInMethod { get; set; }
 
+    /// <summary>The <see cref="Person.SessionVersion" /> of the session they approved the client in.</summary>
+    public int SessionVersion { get; set; }
+
     /// <summary>The sign-in provider's refresh token the connection is re-checked with, encrypted; null when it holds none.</summary>
     public string? EncryptedProviderToken { get; set; }
+
+    /// <summary>When the groups the person's roles were last set from were read, as the provider sent them for this connection or the session it was allowed from; null when they were not.</summary>
+    public DateTimeOffset? GroupsReadAt { get; set; }
 
     public Person Person { get; set; } = null!;
 

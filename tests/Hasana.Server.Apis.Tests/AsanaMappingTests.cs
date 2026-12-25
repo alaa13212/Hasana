@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json.Nodes;
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
@@ -16,6 +18,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>The mapping of the crawled Asana projects to teams, their sign-off by leads, and the People table.</summary>
 public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const string MEMBERSHIPS = "workspaces/100/workspace_memberships";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -268,7 +272,7 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
     {
         _crawl.Offer(("1001", "Spring release", "Art"));
         _crawl.Staff([("601", "Member", "member@alnoor.example"), ("602", "Guest", "guest@alnoor.example"), ("603", "Leaver", "leaver@alnoor.example"), ("604", "Nameless", null)],
-            """{"data":[{"user":{"gid":"602"},"is_active":true,"is_guest":true},{"user":{"gid":"603"},"is_active":false,"is_guest":false}]}""");
+            """{"data":[{"user":{"gid":"601"},"is_active":true,"is_guest":false},{"user":{"gid":"602"},"is_active":true,"is_guest":true},{"user":{"gid":"603"},"is_active":false,"is_guest":false}]}""");
         await _crawl.CrawlAsync();
 
         IReadOnlyList<AsanaUserRow> users = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Users;
@@ -320,6 +324,214 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal([("Old site", "Art", MappingSignOff.Awaiting), ("Spring release", "Art", MappingSignOff.SignedOff)], again.Projects.Select(row => (row.ProjectName, row.TeamName, row.SignOff)));
         Assert.Equal([("Member", PersonArrival.Deactivated), ("Newcomer", PersonArrival.AwaitsInvite)], again.Users.Select(user => (user.Name, user.Arrival!.Value)));
         Assert.Equal([1], await AwaitingAsync(_lead));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_user_whose_membership_Asana_refuses_or_leaves_out_arrives_deactivated_with_the_reason_until_an_admin_chooses_otherwise(bool isRefused)
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", "noura@alnoor.example")], """{"data":[]}""");
+        if (isRefused)
+            _crawl.Asana.Errors[MEMBERSHIPS] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAsync();
+
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.Equal((PersonArrival.Deactivated, true, true), (noura.Arrival, noura.CanChoose, noura.IsMembershipUnknown));
+        Assert.Equal((false, true), (noura.IsGuest, noura.IsActive));
+
+        await Mapping.ChooseArrivalAsync(new UserArrivalChoice { UserId = noura.UserId, Arrival = PersonArrival.AwaitsInvite }, Ct);
+        await _crawl.CrawlAgainAsync();
+
+        noura = await UserAsync("Noura");
+        Assert.Equal((PersonArrival.AwaitsInvite, true), (noura.Arrival, noura.IsMembershipUnknown));
+    }
+
+    [Theory]
+    [InlineData("is_active", true)]
+    [InlineData("is_guest", false)]
+    public async Task A_user_whose_membership_leaves_out_one_of_its_two_flags_arrives_deactivated_as_unknown(string flag, bool isSet)
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        JsonObject membership = new() { ["user"] = new JsonObject { ["gid"] = "601" }, [flag] = isSet };
+        _crawl.Staff([("601", "Noura", "noura@alnoor.example")], new JsonObject { ["data"] = new JsonArray(membership) }.ToJsonString());
+        await _crawl.CrawlAsync();
+
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.Equal((PersonArrival.Deactivated, true, true), (noura.Arrival, noura.CanChoose, noura.IsMembershipUnknown));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, PersonArrival.AwaitsInvite)]
+    [InlineData(true, false, true, PersonArrival.AwaitsSignIn)]
+    [InlineData(true, true, false, PersonArrival.Deactivated)]
+    [InlineData(true, true, true, PersonArrival.Deactivated)]
+    [InlineData(false, false, false, PersonArrival.Deactivated)]
+    [InlineData(false, false, true, PersonArrival.Deactivated)]
+    public async Task An_unknown_user_a_later_crawl_shows_to_be_a_member_keeps_a_choice_to_arrive_active_and_a_guest_or_leaver_does_not(bool isActive, bool isGuest, bool isChosen, PersonArrival expected)
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", "noura@alnoor.example")], Memberships());
+        await _crawl.CrawlAsync();
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.True(noura.IsMembershipUnknown);
+        if (isChosen)
+            await Mapping.ChooseArrivalAsync(new UserArrivalChoice { UserId = noura.UserId, Arrival = PersonArrival.AwaitsSignIn }, Ct);
+
+        _crawl.Asana.Changed[MEMBERSHIPS] = Memberships(("601", isActive, isGuest));
+        await _crawl.CrawlAgainAsync();
+
+        noura = await UserAsync("Noura");
+        Assert.Equal((expected, isActive, isGuest, false), (noura.Arrival, noura.IsActive, noura.IsGuest, noura.IsMembershipUnknown));
+    }
+
+    [Fact]
+    public async Task A_later_crawl_that_gives_no_email_keeps_the_known_one_so_the_user_still_joins_their_person()
+    {
+        TestWorkspace.Member imported = await _workspace.AddPersonAsync("Noura");
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", imported.Email), ("602", "Sami", "sami@alnoor.example")]);
+        await _crawl.CrawlAsync();
+
+        _crawl.Staff([("601", "Noura", null), ("602", "Sami", null)]);
+        await _crawl.CrawlAgainAsync();
+
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.Equal((imported.Email, imported.Id), (noura.Email, noura.Joins?.Id));
+        AsanaUserRow sami = await UserAsync("Sami");
+        Assert.Equal(("sami@alnoor.example", PersonArrival.AwaitsInvite, true), (sami.Email, sami.Arrival, sami.CanChoose));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_user_whose_email_changes_in_Asana_still_joins_the_person_they_joined_also_a_deactivated_one(bool isDeactivated)
+    {
+        TestWorkspace.Member imported = await _workspace.AddPersonAsync("Noura");
+        if (isDeactivated)
+        {
+            await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+            await db.People.Where(person => person.Id == imported.Id).ExecuteUpdateAsync(set => set.SetProperty(person => person.DeactivatedAt, _workspace.Server.Clock.GetUtcNow()), Ct);
+        }
+
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", imported.Email)]);
+        await _crawl.CrawlAsync();
+
+        _crawl.Staff([("601", "Noura", "noura.new@alnoor.example")]);
+        await _crawl.CrawlAgainAsync();
+
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.Equal((imported.Email, imported.Id, isDeactivated), (noura.Email, noura.Joins?.Id, noura.IsJoinedDeactivated));
+    }
+
+    [Fact]
+    public async Task An_email_Asana_now_gives_another_user_is_theirs_and_both_users_take_what_the_crawl_gives()
+    {
+        TestWorkspace.Member first = await _workspace.AddPersonAsync("First");
+        TestWorkspace.Member second = await _workspace.AddPersonAsync("Second");
+        TestWorkspace.Member third = await _workspace.AddPersonAsync("Third");
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "A", first.Email), ("602", "B", second.Email), ("603", "C", third.Email), ("604", "D", "d@alnoor.example"), ("605", "E", "e@alnoor.example")]);
+        await _crawl.CrawlAsync();
+
+        _crawl.Staff([("601", "A", second.Email), ("602", "B", first.Email), ("603", "C", "c@alnoor.example"), ("604", "D", third.Email), ("605", "E", null), ("606", "F", "e@alnoor.example")]);
+        await _crawl.CrawlAgainAsync();
+
+        Assert.Equal(
+            [("A", second.Email, second.Id), ("B", first.Email, first.Id), ("C", "c@alnoor.example", null), ("D", third.Email, third.Id), ("E", null, null), ("F", "e@alnoor.example", null)],
+            (await UsersAsync()).Select(user => (user.Name, user.Email, user.Joins?.Id)));
+    }
+
+    [Fact]
+    public async Task A_later_crawl_brings_a_known_users_facts_up_to_date_and_works_out_again_an_arrival_nobody_chose()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Guest later", "a@alnoor.example"), ("602", "Left later", "b@alnoor.example"), ("603", "Unlisted later", "c@alnoor.example"), ("604", "Old name", "d@alnoor.example"), ("605", "Back later", "e@alnoor.example")],
+            Memberships(("601", true, false), ("602", true, false), ("603", true, false), ("604", true, false), ("605", false, false)));
+        await _crawl.CrawlAsync();
+        Assert.Equal([PersonArrival.Deactivated, PersonArrival.AwaitsInvite, PersonArrival.AwaitsInvite, PersonArrival.AwaitsInvite, PersonArrival.AwaitsInvite], (await UsersAsync()).Select(user => user.Arrival!.Value));
+
+        _crawl.Staff([("601", "Guest later", "a@alnoor.example"), ("602", "Left later", "b@alnoor.example"), ("604", "New name", "new@alnoor.example"), ("605", "Back later", "e@alnoor.example")],
+            Memberships(("601", true, true), ("602", false, false), ("603", true, false), ("604", true, false), ("605", true, false)));
+        await _crawl.CrawlAgainAsync();
+
+        Assert.Equal(
+            [
+                ("Back later", "e@alnoor.example", false, true, PersonArrival.AwaitsInvite),
+                ("Guest later", "a@alnoor.example", true, true, PersonArrival.Deactivated),
+                ("Left later", "b@alnoor.example", false, false, PersonArrival.Deactivated),
+                ("New name", "new@alnoor.example", false, true, PersonArrival.AwaitsInvite),
+                ("Unlisted later", "c@alnoor.example", false, false, PersonArrival.Deactivated),
+            ],
+            (await UsersAsync()).Select(user => (user.Name, user.Email, user.IsGuest, user.IsActive, user.Arrival!.Value)));
+    }
+
+    [Theory]
+    [InlineData(MEMBERSHIPS)]
+    [InlineData("workspaces/100/users")]
+    public async Task A_list_refused_to_a_later_crawl_never_makes_a_known_user_more_trusted(string refused)
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Guest", "a@alnoor.example"), ("602", "Leaver", "b@alnoor.example"), ("603", "Member", "c@alnoor.example")],
+            Memberships(("601", true, true), ("602", false, false), ("603", true, false)));
+        await _crawl.CrawlAsync();
+
+        _crawl.Asana.Changed[MEMBERSHIPS] = Memberships(("601", true, true), ("602", false, false), ("603", false, false));
+        _crawl.Asana.Errors[refused] = HttpStatusCode.Forbidden;
+        await _crawl.CrawlAgainAsync();
+
+        IReadOnlyList<AsanaUserRow> users = await UsersAsync();
+        Assert.All(users, user => Assert.Equal(PersonArrival.Deactivated, user.Arrival));
+        bool isMembershipRefused = refused == MEMBERSHIPS;
+        Assert.Equal([("Guest", true, true, false), ("Leaver", false, false, false), ("Member", false, isMembershipRefused, isMembershipRefused)],
+            users.Select(user => (user.Name, user.IsGuest, user.IsActive, user.IsMembershipUnknown)));
+    }
+
+    [Fact]
+    public async Task A_chosen_arrival_stays_through_later_crawls_but_a_choice_to_arrive_active_ends_when_the_user_leaves_Asana_becomes_a_guest_or_loses_their_email()
+    {
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        (string Gid, string Name, string? Email)[] staff = [("601", "Chosen guest", "a@alnoor.example"), ("602", "Known leaver", "b@alnoor.example"), ("603", "Leaves", "c@alnoor.example"), ("604", "No email", "d@alnoor.example"), ("605", "Off", "e@alnoor.example"), ("606", "Turns guest", "f@alnoor.example")];
+        _crawl.Staff(staff, Memberships(("601", true, true), ("602", false, false), ("603", true, false), ("604", true, false), ("605", true, false), ("606", true, false)));
+        await _crawl.CrawlAsync();
+        foreach (AsanaUserRow user in await UsersAsync())
+            await Mapping.ChooseArrivalAsync(new UserArrivalChoice { UserId = user.UserId, Arrival = user.Name == "Off" ? PersonArrival.Deactivated : PersonArrival.AwaitsSignIn }, Ct);
+
+        staff[3].Email = null;
+        _crawl.Staff([.. staff, ("607", "Took email", "d@alnoor.example")],
+            Memberships(("601", true, true), ("602", false, false), ("603", false, false), ("604", true, false), ("605", true, false), ("606", true, true), ("607", true, false)));
+        await _crawl.CrawlAgainAsync();
+
+        Assert.Equal(
+            [
+                ("Chosen guest", PersonArrival.AwaitsSignIn),
+                ("Known leaver", PersonArrival.AwaitsSignIn),
+                ("Leaves", PersonArrival.Deactivated),
+                ("No email", PersonArrival.Deactivated),
+                ("Off", PersonArrival.Deactivated),
+                ("Took email", PersonArrival.AwaitsInvite),
+                ("Turns guest", PersonArrival.Deactivated),
+            ],
+            (await UsersAsync()).Select(user => (user.Name, user.Arrival!.Value)));
+    }
+
+    [Fact]
+    public async Task A_person_already_imported_stays_as_they_are_when_they_leave_Asana_and_their_row_says_they_are_inactive_there()
+    {
+        TestWorkspace.Member imported = await _workspace.AddPersonAsync("Noura");
+        _crawl.Offer(("1001", "Spring release", "Art"));
+        _crawl.Staff([("601", "Noura", imported.Email)]);
+        await _crawl.CrawlAsync();
+
+        _crawl.Staff([("601", "Noura", imported.Email)], Memberships(("601", false, false)));
+        await _crawl.CrawlAgainAsync();
+
+        AsanaUserRow noura = await UserAsync("Noura");
+        Assert.Equal((imported.Id, false, false, null), (noura.Joins!.Id, noura.IsJoinedDeactivated, noura.IsActive, noura.Arrival));
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Null((await db.People.SingleAsync(person => person.Id == imported.Id, Ct)).DeactivatedAt);
     }
 
     [Fact]
@@ -451,6 +663,20 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal((AsanaMappingQuery.PAGE_SIZE, AsanaMappingQuery.PAGE_SIZE, 0), (ofLead.Projects.Count, ofLead.ProjectCount, ofLead.Users.Count));
         Assert.DoesNotContain(ofLead.Projects, row => row.ProjectName == "Project 000");
     }
+
+    private static string Memberships(params (string Gid, bool IsActive, bool IsGuest)[] memberships) => new JsonObject
+    {
+        ["data"] = new JsonArray(memberships.Select(JsonNode (membership) => new JsonObject
+        {
+            ["user"] = new JsonObject { ["gid"] = membership.Gid },
+            ["is_active"] = membership.IsActive,
+            ["is_guest"] = membership.IsGuest,
+        }).ToArray()),
+    }.ToJsonString();
+
+    private async Task<IReadOnlyList<AsanaUserRow>> UsersAsync() => (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Users;
+
+    private async Task<AsanaUserRow> UserAsync(string name) => (await UsersAsync()).Single(user => user.Name == name);
 
     private async Task CrawlOneAsync()
     {

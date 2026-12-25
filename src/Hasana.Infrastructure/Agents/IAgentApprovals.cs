@@ -15,7 +15,8 @@ internal interface IAgentApprovals
 
     /// <summary>
     ///     The address that takes the browser back to the client with a code for <paramref name="approval" />, made in a
-    ///     session that came from <paramref name="signIn" />, or with what is wrong with its request; refuses with <see cref="Refusal.PersonDeactivated" />.
+    ///     session that came from <paramref name="signIn" />, or with what is wrong with its request; refuses with <see cref="Refusal.PersonDeactivated" />,
+    ///     and with <see cref="Refusal.SessionEndedByPasswordReset" /> when the sign-in is from before the person's password was last reset.
     /// </summary>
     Task<string> IssueAsync(AgentApproval approval, SessionSignIn signIn, CancellationToken cancellationToken);
 

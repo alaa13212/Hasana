@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authorization;
 
@@ -11,7 +12,7 @@ namespace Hasana.Application.Invites;
 [RemoteService]
 public interface IInviteService
 {
-    /// <summary>The invites waiting to be accepted, expired ones included, newest first.</summary>
+    /// <summary>The invites waiting to be accepted, expired ones and those whose link stopped working included, newest first.</summary>
     [Authorize]
     Task<IReadOnlyList<WaitingInvite>> ListAsync(CancellationToken cancellationToken);
 
@@ -24,23 +25,24 @@ public interface IInviteService
     Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sends the invite again with a fresh link good for <see cref="InviteLink.LIFETIME" />; the old link stops working.
+    ///     Sends the invite again with a fresh link of the caller's own, good for <see cref="InviteLink.LIFETIME" />; the old link stops working.
     ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
     /// </summary>
     [Authorize]
     Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Who the invite behind this link is for; refuses with <see cref="Refusal.InvalidInviteLink" /> or
-    ///     <see cref="Refusal.InviteExpired" />.
+    ///     Who the invite behind this link is for; refuses with <see cref="Refusal.InvalidInviteLink" />, also
+    ///     while the person who sent the link is no active workspace admin, or with <see cref="Refusal.InviteExpired" />.
     /// </summary>
     [AllowAnonymous]
     Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets the invited person's password, uses up the invite and starts their session; refuses with
-    ///     <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, leaving the invite waiting.
+    ///     Sets the invited person's password, uses up the invite and starts their session, unless only the sign-in provider signs them in now; refuses as
+    ///     <see cref="OpenAsync" /> does, and with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, leaving the
+    ///     invite waiting.
     /// </summary>
     [AllowAnonymous]
-    Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
+    Task<SavedPassword> AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
 }

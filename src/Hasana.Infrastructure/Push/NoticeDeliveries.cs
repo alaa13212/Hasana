@@ -32,8 +32,8 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
 
         long deviceId = taken[0].PushDeviceId;
         PushDevice? device = await db.PushDevices.AsNoTracking()
-            .SingleOrDefaultAsync(target => target.Id == deviceId && target.Address != null && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
-        PushOutcome outcome = device is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(taken, device, cancellationToken);
+            .SingleOrDefaultAsync(target => target.Id == deviceId && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
+        PushOutcome outcome = device is null || device.IsQuiet(clock.GetUtcNow()) ? new PushOutcome(PushResult.Refused) : await TrySendAsync(taken, device, cancellationToken);
         if (outcome.Result == PushResult.Trouble)
         {
             await PostponeAsync(taken, outcome, cancellationToken);

@@ -56,6 +56,18 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task The_connection_of_a_session_ended_by_a_password_reset_closes_by_its_re_check_and_cannot_return()
+    {
+        await using HubConnection connection = await StartWatchingAsync();
+        await _workspace.ResetPasswordAsync(_omar, new CookieContainer());
+
+        _workspace.Server.Clock.Advance(RECHECK);
+
+        await _closed.Task.WaitAsync(TIMEOUT, Ct);
+        await Assert.ThrowsAsync<HttpRequestException>(() => connection.StartAsync(Ct));
+    }
+
+    [Fact]
     public async Task The_connection_of_a_person_who_signed_out_ends_and_cannot_return()
     {
         await using HubConnection connection = await StartWatchingAsync();

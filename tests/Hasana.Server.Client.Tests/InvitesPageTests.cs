@@ -26,7 +26,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
-            [new WaitingInvite(7, "سارة", "sara@alnoor.example", EXPIRES, false)]);
+            [new WaitingInvite(7, "سارة", "sara@alnoor.example", EXPIRES, false, false)]);
 
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
@@ -84,7 +84,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
-            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true)]);
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, true, false)]);
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
         Assert.Contains("Expired 15 Dec", page.Find("#invite-7").TextContent);
 
@@ -94,12 +94,34 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", false, "Link no longer works", "Resend the invite to make a new link.")]
+    [InlineData("ar", true, "لم يعد الرابط يعمل", "أعد إرسال الدعوة لإنشاء رابط جديد.")]
+    public void An_invite_whose_link_stopped_working_says_so_and_can_be_resent(string code, bool isExpired, string state, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, isExpired, true)]);
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+        Assert.Equal(state, page.Find("#invite-7 .text-error").TextContent);
+        Assert.EndsWith(hint, page.Find(".section-hint").TextContent);
+        AssertFitsAPhone(page);
+
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
+        page.Find("#invite-7 button").Click();
+
+        Assert.Equal([7L], Server.Sent<IInviteService, long>(service => service.ResendAsync(0, default)));
+        Assert.Empty(page.FindAll("#invite-7 .text-error"));
+        Assert.Empty(page.FindAll(".section-hint"));
+    }
+
     [Fact]
     public void A_refused_resend_is_explained_until_one_succeeds()
     {
         UseLanguage("en");
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
-            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
         Server.Refuse<IInviteService>(service => service.ResendAsync(0, default), Refusal.UnknownInvite);
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
@@ -134,7 +156,7 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
             new SignInState(true, DefaultServerAnswers.ADMIN, false, IsPasswordSignInOn: false, IsProviderConnected: true));
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
-            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
 
         IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
 
@@ -146,12 +168,24 @@ public sealed class InvitesPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "and then sign in with their organisation account.")]
+    [InlineData("ar", "ثم يسجّل الدخول بحساب منظمته.")]
+    public void While_teams_come_from_the_providers_groups_invites_say_that_people_sign_in_through_it(string code, string end)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
+        Assert.EndsWith(end, Render<InvitesPage>().Find(".settings-intro").TextContent);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Invites_fit_a_phone(string code)
     {
         UseLanguage(code);
         Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
-            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
 
         AssertFitsAPhone(Render<InvitesPage>());
     }

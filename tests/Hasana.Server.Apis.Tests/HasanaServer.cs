@@ -160,6 +160,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public void ResetForReuse()
     {
         _clock = new FakeTimeProvider(START);
+        Services.GetRequiredService<IStartConfiguration>().Forget();
         _provider?.Reset();
         Files.Clear();
         GitHub.Reset();
