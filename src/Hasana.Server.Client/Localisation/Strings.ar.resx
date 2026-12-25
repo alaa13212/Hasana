@@ -8965,7 +8965,7 @@
     <value>أجهزتك</value>
   </data>
   <data name="PushDevicesHint" xml:space="preserve">
-    <value>لا يرى هذه القائمة سواك. تسجيل الخروج من جهاز يوقف إشعاراته الفورية.</value>
+    <value>لا يرى هذه القائمة سواك. تسجيل الخروج من جهاز يوقف إشعاراته الفورية. والجهاز الذي لم تفتح Hasana عليه منذ {0} أيام لا تصل إليه الإشعارات حتى تفتحه عليه من جديد.</value>
   </data>
   <data name="NoPushDevices" xml:space="preserve">
     <value>الإشعارات الفورية لا تعمل على أي جهاز بعد.</value>
@@ -8985,8 +8985,8 @@
   <data name="PushDeviceRemove" xml:space="preserve">
     <value>إزالة {0}، آخر استخدام {1}</value>
   </data>
-  <data name="PushDeviceExpired" xml:space="preserve">
-    <value>لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.</value>
+  <data name="PushDeviceQuiet" xml:space="preserve">
+    <value>لن تصل إليه الإشعارات حتى تفتح Hasana عليه من جديد بعد تسجيل الدخول.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>متصفح</value>

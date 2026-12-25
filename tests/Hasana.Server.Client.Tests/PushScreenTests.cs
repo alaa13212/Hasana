@@ -10,13 +10,17 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class PushScreenTests : LocalisedContextBase
 {
     private const string KEY = "the-public-key";
+
+    private static readonly TimeSpan HOUR = TimeSpan.FromHours(1);
 
     private static readonly PushDeviceView HERE = new(7, PushBrowser.Edge, PushSystem.Windows, DefaultServerAnswers.POSTED, true, false);
     private static readonly PushDeviceView PHONE = new(8, PushBrowser.Chrome, PushSystem.Android, DefaultServerAnswers.POSTED, false, false);
@@ -190,6 +194,64 @@ public sealed class PushScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Using_an_open_page_or_opening_a_message_in_it_renews_the_device_at_most_once_an_hour()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        StubBrowserDocument document = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        Services.AddSingleton<IBrowserDocument>(document);
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, true, [HERE]));
+        IRenderedComponent<PushKeeper> keeper = Render<PushKeeper>();
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        clock.Advance(HOUR - TimeSpan.FromSeconds(1));
+        await document.ShowAsync();
+        navigation.NavigateTo("/inbox");
+        Assert.Equal(1, Renewals());
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await document.ShowAsync();
+        Assert.Equal(2, Renewals());
+        clock.Advance(HOUR);
+        navigation.NavigateTo("/teams");
+        Assert.Equal(3, Renewals());
+        clock.Advance(HOUR);
+        await Push.OpenAsync("http://localhost/inbox?view=all&item=12");
+        Assert.Equal(4, Renewals());
+
+        await keeper.Instance.DisposeAsync();
+        clock.Advance(HOUR);
+        await document.ShowAsync();
+        navigation.NavigateTo("/teams");
+        Assert.Equal(4, Renewals());
+    }
+
+    [Fact]
+    public async Task A_renewal_that_failed_is_made_again_at_the_next_use()
+    {
+        StubBrowserDocument document = new();
+        Services.AddSingleton<IBrowserDocument>(document);
+        Push.Ability = PushAbility.Allowed;
+        Server.Fault<IPushDeviceService, PushSetup>(service => service.GetAsync(default), new HttpRequestException("offline"));
+        Render<PushKeeper>();
+        AnswerWith(new PushSetup(KEY, true, [HERE]));
+
+        await document.ShowAsync();
+
+        Assert.Equal(1, Renewals());
+    }
+
+    [Theory]
+    [InlineData("en", "for 3 days gets none until you open it there again.")]
+    [InlineData("ar", "منذ 3 أيام لا تصل إليه الإشعارات حتى تفتحه عليه من جديد.")]
+    public void The_page_says_after_how_many_days_push_stops(string code, string words)
+    {
+        UseLanguage(code);
+
+        Assert.Contains(words, Render<PushPage>().Find("#push-devices").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_registration_Hasana_does_not_know_for_the_person_is_dropped()
     {
         Push.Ability = PushAbility.Allowed;
@@ -217,20 +279,20 @@ public sealed class PushScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Push messages are on for this device.", "Gets no messages until Hasana is next opened there.")]
-    [InlineData("ar", "الإشعارات الفورية تعمل على هذا الجهاز.", "لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.")]
-    public void An_expired_device_is_still_on_and_listed(string code, string on, string expired)
+    [InlineData("en", "Push messages are on for this device.", "Gets no messages until you next open Hasana there, signed in.")]
+    [InlineData("ar", "الإشعارات الفورية تعمل على هذا الجهاز.", "لن تصل إليه الإشعارات حتى تفتح Hasana عليه من جديد بعد تسجيل الدخول.")]
+    public void A_quiet_device_is_still_on_and_listed(string code, string on, string quiet)
     {
         UseLanguage(code);
         Push.Ability = PushAbility.Allowed;
-        AnswerWith(new PushSetup(KEY, true, [HERE with { IsExpired = true }, PHONE with { IsExpired = true }]));
+        AnswerWith(new PushSetup(KEY, true, [HERE with { IsQuiet = true }, PHONE with { IsQuiet = true }]));
 
         IRenderedComponent<PushPage> page = Render<PushPage>();
 
         Assert.Equal(on, page.Find("#push-here [role=status]").TextContent);
         Assert.Equal(2, page.FindAll("#push-device-list li").Count);
-        Assert.DoesNotContain(expired, page.Find("#push-device-7").TextContent, StringComparison.Ordinal);
-        Assert.Contains(expired, page.Find("#push-device-8").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(quiet, page.Find("#push-device-7").TextContent, StringComparison.Ordinal);
+        Assert.Contains(quiet, page.Find("#push-device-8").TextContent, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -321,6 +383,8 @@ public sealed class PushScreenTests : LocalisedContextBase
 
         Assert.Null(Push.Held);
     }
+
+    private int Renewals() => Server.CallsTo<IPushDeviceService>(service => service.RenewAsync(default!, default)).Count;
 
     private void AnswerWith(PushSetup setup) => Server.Answer<IPushDeviceService, PushSetup>(service => service.GetAsync(default), setup);
 

@@ -61,3 +61,17 @@ export function watchHidden(listener) {
         }
     };
 }
+
+/** Tells the listener whenever the page shows again after it was hidden. */
+export function watchShown(listener) {
+    const shown = () => {
+        if (document.visibilityState === 'visible')
+            listener.invokeMethodAsync('ShownAsync');
+    };
+    document.addEventListener('visibilitychange', shown);
+    return {
+        remove() {
+            document.removeEventListener('visibilitychange', shown);
+        }
+    };
+}

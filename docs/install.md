@@ -68,6 +68,8 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
 
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
+Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox.
+
 ## Upgrade
 
 1. [Back up](backups.md) the database, then the files.
