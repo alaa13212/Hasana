@@ -1,11 +1,14 @@
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
+using Hasana.Application.Forms;
+using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Teams;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -21,6 +24,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class SearchPageTests : LocalisedContextBase
 {
+    private static readonly Guid FORM_KEY = new("6f1c2a52-6f0f-4f3b-9f53-3f0f9f1a7d11");
+
     private static readonly SearchResults FOUND = new(
         new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release"), new TaskResult(22, "Review shots", WorkStatus.Done, null, null)], 7),
         new SearchGroup<ProjectSummary>([new ProjectSummary(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, 3, "Art")], 1),
@@ -30,7 +35,13 @@ public sealed class SearchPageTests : LocalisedContextBase
         [
             new RecordedDecisionResult(new RecordedDecisionSummary(41, 1, "Ship the rig in May", new DateOnly(2026, 12, 7), []), "Spring release"),
             new RecordedDecisionResult(new RecordedDecisionSummary(42, 1, "Rent a rig", new DateOnly(2026, 12, 1), [], WithdrawnAt: new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)), "Spring release"),
-        ], 2));
+        ], 2),
+        new SearchGroup<GoalSummary>(
+        [
+            new GoalSummary(51, "Rig twice as fast", 3, "Art", null, new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Quarter, 1), false, ItemVisibility.Private) { Status = GoalStatus.AtRisk },
+            new GoalSummary(52, "Own a rig", null, null, null, new GoalYear(new DateOnly(2026, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1), false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true },
+        ], 6),
+        new SearchGroup<FormResult>([new FormResult(61, "Rig request", "Art", FORM_KEY)], 1));
 
     public SearchPageTests()
     {
@@ -41,8 +52,8 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Search", "Search tasks, projects, teams, people and Recorded decisions.")]
-    [InlineData("ar", "البحث", "ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.")]
+    [InlineData("en", "Search", "Search tasks, projects, teams, people, Recorded decisions, goals and open forms.")]
+    [InlineData("ar", "البحث", "ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة والأهداف والنماذج المفتوحة.")]
     public void Without_words_the_page_says_what_can_be_searched_for_and_asks_the_server_nothing(string code, string title, string hint)
     {
         UseLanguage(code);
@@ -56,17 +67,17 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Tasks", "Projects", "Teams", "People", "Recorded decisions", "See all")]
-    [InlineData("ar", "المهام", "المشاريع", "الفرق", "الأشخاص", "القرارات المسجَّلة", "عرض الكل")]
+    [InlineData("en", "Tasks", "Projects", "Teams", "People", "Recorded decisions", "Goals", "Forms", "See all")]
+    [InlineData("ar", "المهام", "المشاريع", "الفرق", "الأشخاص", "القرارات المسجَّلة", "الأهداف", "النماذج", "عرض الكل")]
     public void Results_are_grouped_by_kind_with_their_whole_count_and_a_way_to_see_all_of_a_kind(string code, string tasks, string projects, string teams, string people, string decisions,
-        string seeAll)
+        string goals, string forms, string seeAll)
     {
         UseLanguage(code);
 
         IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
 
-        Assert.Equal([tasks, projects, teams, people, decisions], page.FindAll("section h2").Select(heading => heading.TextContent));
-        Assert.Equal(["7", "1", "1", "1", "2"], page.FindAll("section > .section-head .section-count").Select(count => count.TextContent));
+        Assert.Equal([tasks, projects, teams, people, decisions, goals, forms], page.FindAll("section h2").Select(heading => heading.TextContent));
+        Assert.Equal(["7", "1", "1", "1", "2", "6", "1"], page.FindAll("section > .section-head .section-count").Select(count => count.TextContent));
         Assert.Equal(seeAll, page.Find("#search-task-all").TextContent);
         Assert.EndsWith("/search?q=rig&kind=task", page.Find("#search-task-all").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-project-all"));
@@ -80,6 +91,27 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(TeamLink.PathOf(3), page.Find("#search-team-3 a").GetAttribute("href"));
         Assert.Empty(page.FindAll("#search-empty"));
         Assert.Equal("rig", Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))).Text);
+    }
+
+    [Theory]
+    [InlineData("en", "Organisation goal", "At risk", "Q1 2027")]
+    [InlineData("ar", "هدف المنظمة", "معرّض للخطر", "الربع الأول 2027")]
+    public void A_goal_shows_its_team_period_and_status_dimmed_once_closed_and_a_form_its_team_and_each_opens_its_page(string code, string organisation, string atRisk, string period)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        Assert.EndsWith("/search?q=rig&kind=goal", page.Find("#search-goal-all").GetAttribute("href"));
+        Assert.Equal(GoalLink.PathOf(51), page.Find("#search-goal-51 a").GetAttribute("href"));
+        Assert.Equal(atRisk, page.Find("#search-goal-51 .status-badge").TextContent);
+        Assert.Equal(["Art", organisation], page.FindAll("#search-goal-items .goal-team").Select(cell => cell.TextContent.Trim()));
+        Assert.Equal(period, page.Find("#search-goal-51 .goal-period").TextContent);
+        Assert.DoesNotContain("goal-closed", page.Find("#search-goal-51").ClassList);
+        Assert.Contains("goal-closed", page.Find("#search-goal-52").ClassList);
+        Assert.Equal(FormLink.PathOf(FORM_KEY), page.Find("#search-form-61 a").GetAttribute("href"));
+        Assert.Equal("Art", page.Find("#search-form-61 .item-cell bdi[dir=auto]").TextContent);
+        AssertFitsAPhone(page);
     }
 
     [Theory]

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
+using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
@@ -12,6 +13,8 @@ using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.People;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -64,7 +67,9 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             await FindProjectsAsync(request, null, cancellationToken),
             await FindAsync(new SearchSource<Team, TeamSummary>(SearchKind.Team, db.Teams, TeamSummary.From), request, cancellationToken),
             await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken),
-            await FindRecordedDecisionsAsync(request, cancellationToken));
+            await FindRecordedDecisionsAsync(request, cancellationToken),
+            await FindGoalsAsync(request, cancellationToken),
+            await FindFormsAsync(request, cancellationToken));
     }
 
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken)
@@ -150,6 +155,31 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         return new SearchGroup<RecordedDecisionResult>(shown.Select(RecordedDecisionResult.From).ToList(), total);
+    }
+
+    /// <summary>The goals the searcher may read that have every word in the name or the description, those with the words in the name first and the open before the closed among each.</summary>
+    private async Task<SearchGroup<GoalSummary>> FindGoalsAsync(SearchRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.Includes(SearchKind.Goal))
+            return SearchGroup<GoalSummary>.Empty;
+
+        IQueryable<Goal> found = db.Goals.AsNoTracking().Where(request.Scope.Goals).MatchingAll(goal => goal.SearchText, request.Terms);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        List<GoalSummary> shown = await found.OrderByDescending(SearchExtensions.MatchesAll<Goal>(goal => goal.NameSearchText, request.Terms))
+            .ThenBy(goal => goal.ClosingUpdateId != null).ThenBy(goal => goal.Name).ThenBy(goal => goal.Id)
+            .Skip(request.Skip).Take(request.Take)
+            .Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
+        return new SearchGroup<GoalSummary>(shown, await found.CountAsync(cancellationToken));
+    }
+
+    private async Task<SearchGroup<FormResult>> FindFormsAsync(SearchRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.Includes(SearchKind.Form))
+            return SearchGroup<FormResult>.Empty;
+
+        IQueryable<Form> found = db.Forms.Where(Form.IsFoundBy(request.Scope)).NamedWith(request.Terms);
+        List<FormResult> shown = await found.Skip(request.Skip).Take(request.Take).Select(FormResult.FROM_FORM).ToListAsync(cancellationToken);
+        return new SearchGroup<FormResult>(shown, await found.CountAsync(cancellationToken));
     }
 
     private static async Task<SearchGroup<TResult>> FindAsync<TRow, TResult>(SearchSource<TRow, TResult> source, SearchRequest request, CancellationToken cancellationToken)

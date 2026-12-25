@@ -12,4 +12,9 @@ public enum SearchKind
     Person,
 
     RecordedDecision,
+
+    Goal,
+
+    /// <summary>A Form that takes answers.</summary>
+    Form,
 }

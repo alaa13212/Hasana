@@ -3001,7 +3001,7 @@
     <value>ابحث</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.</value>
+    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة والأهداف والنماذج المفتوحة.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>لا شيء يطابق «{0}».</value>
@@ -3020,6 +3020,12 @@
   </data>
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>القرارات المسجَّلة</value>
+  </data>
+  <data name="SearchKindGoal" xml:space="preserve">
+    <value>الأهداف</value>
+  </data>
+  <data name="SearchKindForm" xml:space="preserve">
+    <value>النماذج</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>عرض الكل</value>
@@ -8279,6 +8285,9 @@
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>لوحة الأوامر</value>
+  </data>
+  <data name="PaletteGoalClosed" xml:space="preserve">
+    <value>مغلق</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
     <value>نفّذ أو أنشئ أو انتقل إلى أي شيء</value>

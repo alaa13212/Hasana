@@ -8506,7 +8506,8 @@
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
-    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
+    .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
     .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
@@ -9042,6 +9043,7 @@
 
     .list-row.task-done .link,
     .list-row.task-done .row-link,
+    .list-row.goal-closed .row-link,
     .task-done > .list-row .link,
     .board-card.task-done .link,
     .task-done .task-title-input:not(:focus) {

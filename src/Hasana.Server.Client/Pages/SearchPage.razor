@@ -1,6 +1,8 @@
 @attribute [Route(SearchPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Filtering
+@using Hasana.Application.Forms
+@using Hasana.Application.Goals
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.SavedSearches
@@ -155,6 +157,23 @@
                     </ItemTemplate>
                 </SearchSection>
 
+                <SearchSection TItem="GoalSummary" Kind="SearchKind.Goal" Group="_results.Goals" SeeAllHref="@SeeAllOf(SearchKind.Goal)" TableClass="goal-list" ItemId="goal => GoalRowId(goal.Id)" ItemClass="GoalRowClass">
+                    <ItemTemplate Context="goal">
+                        <GoalNameCell Goal="goal"/>
+                        <GoalTeamCell Goal="goal"/>
+                        <span class="item-cell goal-period">@Localizer.PeriodName(goal.Period, _today)</span>
+                    </ItemTemplate>
+                </SearchSection>
+
+                <SearchSection TItem="FormResult" Kind="SearchKind.Form" Group="_results.Forms" SeeAllHref="@SeeAllOf(SearchKind.Form)" TableClass="found-form-table" ItemId="form => FormRowId(form.Id)">
+                    <ItemTemplate Context="form">
+                        <span class="item-name">
+                            <a class="row-link font-medium" href="@FormLink.PathOf(form.LinkKey)" title="@form.Name"><UserText Text="@form.Name"/></a>
+                        </span>
+                        <span class="item-cell"><span class="truncate" title="@form.TeamName"><UserText Text="@form.TeamName"/></span></span>
+                    </ItemTemplate>
+                </SearchSection>
+
                 <RowHighlight @key="_resultsAddress" Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
@@ -188,6 +207,9 @@
     private long? _openDecisionId;
     private SavedSearchSummary? _saved;
     private long? _loadedSavedId;
+
+    /// <summary>Today in the organisation's calendar; the first day there is while that is not known.</summary>
+    private DateOnly _today;
 
     /// <summary>The words the address searches for.</summary>
     [Parameter, SupplyParameterFromQuery(Name = SearchAddress.TEXT_QUERY)]
@@ -265,7 +287,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        await OrganisationCalendar.ReadAsync(CancellationToken.None);
+        _today = (await OrganisationCalendar.ReadAsync(CancellationToken.None))?.Today ?? default;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -334,6 +356,8 @@
         .. results.Projects.Items.Select(project => LinkRow(ProjectRowId(project.Id), project.Id, ProjectLink.PathOf(project.Id))),
         .. results.Teams.Items.Select(team => LinkRow(TeamRowId(team.Id), team.Id, TeamLink.PathOf(team.Id))),
         .. results.RecordedDecisions.Items.Select(result => new ShortcutTarget(DecisionRowId(result.Decision.Id), result.Decision.Id, () => ShowDecisionAsync(result.Decision.Id)) { IsOpenedBeside = false }),
+        .. results.Goals.Items.Select(goal => LinkRow(GoalRowId(goal.Id), goal.Id, GoalLink.PathOf(goal.Id))),
+        .. results.Forms.Items.Select(form => LinkRow(FormRowId(form.Id), form.Id, FormLink.PathOf(form.LinkKey))),
     ];
 
     private static string TaskRowId(long taskId) => $"search-task-{taskId}";
@@ -343,6 +367,12 @@
     private static string TeamRowId(long teamId) => $"search-team-{teamId}";
 
     private static string DecisionRowId(long decisionId) => $"search-recorded-decision-{decisionId}";
+
+    private static string GoalRowId(long goalId) => $"search-goal-{goalId}";
+
+    private static string FormRowId(long formId) => $"search-form-{formId}";
+
+    private static string GoalRowClass(GoalSummary goal) => $"row-linked {(goal.IsClosed ? "goal-closed" : null)}";
 
     private ShortcutTarget LinkRow(string elementId, long id, string address) => new(elementId, id, () => InvokeAsync(() => Navigation.NavigateTo(address))) { IsOpenedBeside = false };
 

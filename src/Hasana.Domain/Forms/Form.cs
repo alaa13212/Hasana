@@ -4,7 +4,9 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
@@ -12,7 +14,7 @@ namespace Hasana.Domain.Forms;
 /// <summary>A set of questions that belongs to one project and turns each submission into a task there.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(LinkKey), IsUnique = true)]
-public sealed class Form : INamed, IWorkRecord
+public sealed class Form : INamed, IWorkRecord, ISearchable
 {
     public const int MAX_PER_PROJECT = 20;
     public const int MAX_QUESTIONS = 100;
@@ -69,6 +71,9 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
 
+    /// <summary>The folded text of the name that search looks in.</summary>
+    public string SearchText { get; private set; } = string.Empty;
+
     /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
     public bool IsTakingAnswers => IS_TAKING_ANSWERS(this);
 
@@ -89,6 +94,12 @@ public sealed class Form : INamed, IWorkRecord
 
     /// <summary>The parts of the name of a Form named by them, by <see cref="FormNamePart.Position" />.</summary>
     public List<FormNamePart> NameParts { get; set; } = new();
+
+    /// <summary>The forms that whoever has <paramref name="scope" /> finds by name: those taking answers that a team offers or whose project they may read.</summary>
+    public static Expression<Func<Form, bool>> IsFoundBy(ReadScope scope) => TAKING_ANSWERS.And(IS_OFFERED_AND_OPEN.Or(scope.Projects.Of((Form form) => form.Project)));
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 
     /// <summary>Replaces the text above the questions.</summary>
     public void Introduce(StoredText introduction) => Introduction = introduction.Value;

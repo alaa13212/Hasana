@@ -10,12 +10,12 @@ internal static class MentionRankingExtensions
     private const string ANY_TEXT = "%";
 
     /// <summary>Those of <paramref name="items" /> that have every one of <paramref name="words" />, with how well they match.</summary>
-    public static IQueryable<RankedMention> Rank(this IQueryable<MentionCandidate> items, MentionWords words)
+    public static IQueryable<RankedCandidate<T>> Rank<T>(this IQueryable<T> items, MentionWords words) where T : NamedCandidate
     {
         string typed = words.Typed;
         string start = string.Join(' ', words.Terms.Select(term => term.Variants[0])) + ANY_TEXT;
         string laterStart = $"{ANY_TEXT} {start}";
-        return items.MatchingAll(item => item.SearchText, words.Terms).Select(item => new RankedMention
+        return items.MatchingAll(item => item.SearchText, words.Terms).Select(item => new RankedCandidate<T>
         {
             Item = item,
             Match = SearchFunctions.Unaccent(item.Name).ToLower() == SearchFunctions.Unaccent(typed).ToLower() ? MentionMatch.Whole
