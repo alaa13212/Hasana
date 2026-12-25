@@ -144,7 +144,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             await db.RequireOpenImportAsync(cancellationToken);
             AsanaUser user = await db.AsanaUsers.SingleOrDefaultAsync(candidate => candidate.Id == choice.UserId, cancellationToken)
                              ?? throw new RefusedException(Refusal.UnknownAsanaUser);
-            if (user.IsArrivalFixed || await db.People.AnyAsync(person => person.Email == user.Email, cancellationToken))
+            if (user.IsArrivalFixed || user.PersonId is not null || await db.People.AnyAsync(person => person.Email == user.Email, cancellationToken))
                 throw new RefusedException(Refusal.AsanaUserArrivalFixed);
 
             user.ChooseArrival(choice.Arrival);
@@ -255,8 +255,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
     private async Task<IReadOnlyList<AsanaUserRow>> ReadUsersAsync(AsanaMappingQuery query, CancellationToken cancellationToken)
     {
         var joined = await (from user in db.AsanaUsers.AsNoTracking()
-                            join person in db.People.AsNoTracking() on user.Email equals person.Email into matches
-                            from person in matches.DefaultIfEmpty()
+                            from person in db.People.AsNoTracking().Where(person => person.Id == user.PersonId || (user.PersonId == null && person.Email == user.Email)).DefaultIfEmpty()
                             orderby user.Name, user.Id
                             select new { User = user, Person = person })
             .Take(PagesOf(query.UserPages))

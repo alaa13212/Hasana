@@ -130,6 +130,16 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task The_sign_in_of_a_deactivated_person_leaves_their_email_as_it_was()
+    {
+        await DeactivateSaraAsync();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => SignInAsync(MOVED));
+
+        Assert.Equal(OLD, await EmailOfSaraAsync());
+    }
+
+    [Fact]
     public async Task After_a_change_of_provider_whoever_has_the_old_email_now_joins_as_a_new_person()
     {
         await SignInAsync(MOVED);
@@ -203,6 +213,42 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         Assert.Empty(_outbox.Sent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_deactivated_person_is_not_invited_nor_asked_about(bool isConfirmed)
+    {
+        await DeactivateSaraAsync();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.InviteAsync(FormFor(isConfirmed ? _sara : null), Ct));
+
+        Assert.Empty(await Admin.ListAsync(Ct));
+        Assert.Empty(_outbox.Sent);
+    }
+
+    [Fact]
+    public async Task An_invite_of_a_person_deactivated_since_is_not_sent_again()
+    {
+        SentInvite sent = await Admin.InviteAsync(FormFor(_sara), Ct);
+        await DeactivateSaraAsync();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.ResendAsync(sent.Id, Ct));
+
+        Assert.Single(_outbox.Sent);
+    }
+
+    [Fact]
+    public async Task An_invite_waiting_for_the_admin_who_sends_it_does_not_yet_hold_the_invited_person()
+    {
+        Assert.True(_workspace.Admin.Id < _sara);
+        RivalChange holdingBoth = new($"SELECT 1 FROM people WHERE id = {_workspace.Admin.Id} FOR UPDATE",
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {_sara} FOR UPDATE NOWAIT", Ct));
+
+        await holdingBoth.GoFirstAsync(Server, () => Admin.InviteAsync(FormFor(_sara), Ct));
+
+        Assert.Single(_outbox.SentTo(OLD));
+    }
+
     [Fact]
     public async Task An_invite_confirmed_while_the_persons_email_changes_is_not_sent()
     {
@@ -230,6 +276,8 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     }
 
     private static InviteForm FormFor(long? confirmedPersonId) => new() { Name = "Salem Nasser", Email = OLD, ConfirmedPersonId = confirmedPersonId };
+
+    private Task DeactivateSaraAsync() => Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_sara, Ct);
 
     /// <summary>Sara's email changing to the new one in another request.</summary>
     private RivalChange Moving() => new($"SELECT 1 FROM people WHERE id = {_sara} FOR UPDATE",

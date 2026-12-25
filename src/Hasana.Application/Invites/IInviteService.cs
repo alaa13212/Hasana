@@ -18,7 +18,7 @@ public interface IInviteService
 
     /// <summary>
     ///     Invites the person with this email, emailing the link when the install sends email; someone already invited gets a fresh one. Refuses with
-    ///     <see cref="Refusal.AlreadyHasPasswordAccount" />, <see cref="Refusal.PasswordSignInOff" />, or an <see cref="UnconfirmedInviteException" /> or
+    ///     <see cref="Refusal.AlreadyHasPasswordAccount" />, <see cref="Refusal.PersonDeactivated" />, <see cref="Refusal.PasswordSignInOff" />, or an <see cref="UnconfirmedInviteException" /> or
     ///     <see cref="Refusal.InvitedPersonChanged" /> as <see cref="InviteForm.ConfirmedPersonId" /> tells.
     /// </summary>
     [Authorize]
@@ -26,7 +26,7 @@ public interface IInviteService
 
     /// <summary>
     ///     Sends the invite again with a fresh link of the caller's own, good for <see cref="InviteLink.LIFETIME" />; the old link stops working.
-    ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
+    ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, and with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
     /// </summary>
     [Authorize]
     Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken);

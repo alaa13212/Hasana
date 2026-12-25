@@ -74,7 +74,7 @@
     private const string FORM_ID = "invite";
     private const string CONFIRM_ID = "confirm-invite";
 
-    private readonly InviteForm _form = new();
+    private InviteForm _form = new();
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
@@ -135,8 +135,7 @@
         {
             _sent = await InviteService.InviteAsync(new InviteForm { Name = _form.Name, Email = holder.Email, ConfirmedPersonId = holder.Id }, CancellationToken.None);
             _sentTo = holder.Name;
-            _form.Name = string.Empty;
-            _form.Email = string.Empty;
+            _form = new InviteForm();
         });
     }
 

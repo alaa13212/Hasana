@@ -131,6 +131,19 @@ internal static class DbContextExtensions
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);
 
     /// <summary>
+    ///     As <see cref="HoldEmailAsync" />, also holding the person with <paramref name="callerId" />, unless they have the email, as <see cref="HoldPersonSharedAsync" /> does,
+    ///     both in the order of their ids.
+    /// </summary>
+    public static Task HoldEmailForAsync(this DbContext db, long callerId, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE email = {email} AND id <= {callerId} FOR NO KEY UPDATE;
+             SELECT 1 FROM people WHERE id = {callerId} FOR SHARE;
+             SELECT 1 FROM people WHERE email = {email} AND id > {callerId} FOR NO KEY UPDATE
+             """,
+            cancellationToken);
+
+    /// <summary>
     ///     Holds the rows of the person linked to <paramref name="subject" /> at the sign-in provider and of the one with the normalised
     ///     <paramref name="email" /> until the open transaction ends, as <see cref="HoldPeopleAsync" /> does.
     /// </summary>

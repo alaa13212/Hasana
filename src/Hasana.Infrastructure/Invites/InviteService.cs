@@ -41,8 +41,9 @@ internal sealed class InviteService(
     {
         RefusalRules.Enforce(form);
         string email = EmailAddress.Normalise(form.Email);
-        await db.HoldEmailAsync(email, cancellationToken);
+        await db.HoldEmailForAsync(admin.Id, email, cancellationToken);
         Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email, cancellationToken);
+        RequireActive(person);
         if (person is { HasPasswordAccount: true })
             throw new RefusedException(Refusal.AlreadyHasPasswordAccount);
 
@@ -65,6 +66,7 @@ internal sealed class InviteService(
     {
         Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.Id == inviteId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownInvite);
+        RequireActive(invite.Person);
         invite.InvitedBy = admin;
         return invite;
     }, cancellationToken);
@@ -99,6 +101,13 @@ internal sealed class InviteService(
             throw new RefusedException(Refusal.InvalidInviteLink);
 
         return invite.IsExpiredAt(clock.GetUtcNow()) ? throw new RefusedException(Refusal.InviteExpired) : invite;
+    }
+
+    /// <summary>Refuses to invite <paramref name="person" />, if there is one, when they are deactivated.</summary>
+    private static void RequireActive(Person? person)
+    {
+        if (person is { IsDeactivated: true })
+            throw new RefusedException(Refusal.PersonDeactivated);
     }
 
     /// <summary>

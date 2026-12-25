@@ -40,7 +40,11 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         if (_known.TryGetValue(person.Gid, out long known))
             return known;
 
-        string email = new Arriving(person, await db.AsanaUsers.AsNoTracking().SingleOrDefaultAsync(user => user.Gid == person.Gid, cancellationToken)).Email;
+        AsanaUser? user = await db.AsanaUsers.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Gid == person.Gid, cancellationToken);
+        if (user?.PersonId is { } joined)
+            return joined;
+
+        string email = new Arriving(person, user).Email;
         return await db.People.AsNoTracking().Where(candidate => candidate.Email == email).Select(candidate => (long?)candidate.Id).SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -53,10 +57,20 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
         return db.AsanaUsers.AsNoTracking().Where(user => gids.Contains(user.Gid)).ToDictionaryAsync(user => user.Gid, cancellationToken);
     }
 
-    /// <summary>Finds or makes the person each of <paramref name="missing" /> is, taking what the crawl lists of them from <paramref name="users" />.</summary>
+    /// <summary>
+    ///     Finds or makes the person each of <paramref name="missing" /> is, taking what the crawl lists of them from <paramref name="users" />: the one the user joined before, or else the
+    ///     one with their email, whom the user has then joined.
+    /// </summary>
     private async Task MakeAsync(List<AsanaPerson> missing, IReadOnlyDictionary<string, AsanaUser> users, CancellationToken cancellationToken)
     {
-        List<Arriving> arriving = missing.Select(person => new Arriving(person, users.GetValueOrDefault(person.Gid))).ToList();
+        foreach (AsanaUser user in users.Values)
+        {
+            if (user.PersonId is { } joined)
+                _known[user.Gid] = joined;
+        }
+
+        List<Arriving> arriving = MissingAmong(missing).Select(person => new Arriving(person, users.GetValueOrDefault(person.Gid))).ToList();
+        string[] joining = arriving.Where(person => person.User?.Email is not null).Select(person => person.Asana.Gid).ToArray();
         string[] wanted = arriving.Select(person => person.Email).ToArray();
         Dictionary<string, long> ids = new();
         for (int attempt = 1; ids.Count < wanted.Distinct().Count(); attempt++)
@@ -65,6 +79,14 @@ internal sealed class ImportPeople(HasanaDbContext db, TimeProvider clock) : IIm
             DateTimeOffset now = clock.GetUtcNow();
             Dictionary<string, Person> made = arriving.Where(person => !existing.ContainsKey(person.Email)).DistinctBy(person => person.Email).ToDictionary(person => person.Email, person => person.ToNewPerson(now));
             db.People.AddRange(made.Values);
+            foreach (AsanaUser user in await db.AsanaUsers.Where(user => joining.Contains(user.Gid)).ToListAsync(cancellationToken))
+            {
+                if (made.TryGetValue(user.Email!, out Person? person))
+                    user.Person = person;
+                else
+                    user.PersonId = existing[user.Email!];
+            }
+
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
