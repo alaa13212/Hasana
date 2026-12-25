@@ -87,7 +87,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -579,7 +579,7 @@ The tie between a person and their one Slack account, made by the person signing
 _Avoid_: Slack user, connection
 
 **Push device**:
-A browser on one device where a person turned push on; signing out there or removing it from their list ends it. An install offers push, and sends any, only while its address is set to an https one.
+A browser on one device where a person turned push on; signing out there or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails or the browser's push service no longer knows it; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
 _Avoid_: Subscription, endpoint
 
 **Reminder hour**:

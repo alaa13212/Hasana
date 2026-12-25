@@ -17,7 +17,7 @@ public interface IPushDeviceService
     /// </summary>
     Task TurnOnAsync(PushDeviceForm form, CancellationToken cancellationToken);
 
-    /// <summary>Notes that Hasana was opened on the calling browser and keeps its latest address and keys; false, ending push there for anyone else, when push is not on there for the caller.</summary>
+    /// <summary>Notes that the caller opened Hasana, or a message from it, on the calling browser and keeps its latest address and keys; false, ending push there for anyone else, when push is not on there for the caller.</summary>
     Task<bool> RenewAsync(PushDeviceForm form, CancellationToken cancellationToken);
 
     /// <summary>Ends push on one of the caller's devices; refuses any other with <see cref="Refusal.UnknownPushDevice" />.</summary>

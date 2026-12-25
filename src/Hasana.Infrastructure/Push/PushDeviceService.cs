@@ -19,10 +19,11 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
     {
         long me = actor.RequirePersonId();
         Guid? here = browser.Key;
+        PushDeviceReadout readout = new(here, clock.GetUtcNow());
         List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(device => device.PersonId == me)
             .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).ToListAsync(cancellationToken);
         return new PushSetup(await FindPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
-            devices.Select(device => PushDeviceView.From(device, here)).ToList())
+            devices.Select(device => PushDeviceView.From(device, readout)).ToList())
         {
             IsOffForEveryone = !await IsPushOnAsync(cancellationToken),
         };

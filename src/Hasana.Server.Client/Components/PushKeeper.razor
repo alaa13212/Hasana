@@ -5,57 +5,94 @@
 @implements IAsyncDisposable
 @inject IPushDeviceService Devices
 @inject IBrowserPush Push
+@inject IBrowserDocument Document
+@inject TimeProvider Clock
 @inject NavigationManager Navigation
 @inject ILogger<PushKeeper> Logger
 
 @code {
-    private IAsyncDisposable? _watch;
+    /// <summary>How long a renewal stands before the person's next use of the page makes another.</summary>
+    private static readonly TimeSpan RENEW_AFTER = TimeSpan.FromHours(1);
+
+    private readonly List<IAsyncDisposable> _watches = [];
+    private DateTimeOffset? _renewedAt;
+    private bool _isRenewing;
     private bool _isDisposed;
 
     public async ValueTask DisposeAsync()
     {
         _isDisposed = true;
-        if (_watch is not null)
-            await _watch.DisposeAsync();
+        Navigation.LocationChanged -= RenewForPageOpened;
+        foreach (IAsyncDisposable watch in _watches)
+            await watch.DisposeAsync();
     }
 
-    /// <summary>Opens what a message is about in this page, and keeps Hasana's push device and the browser's registration in step.</summary>
+    /// <summary>Opens what a message is about in this page, and keeps Hasana's push device and the browser's registration in step as the person uses the page.</summary>
     protected override async Task OnInitializedAsync()
     {
-        IAsyncDisposable watch = await Push.WatchOpenedAsync(OpenAsync);
-        if (_isDisposed)
-        {
-            await watch.DisposeAsync();
-            return;
-        }
-
-        _watch = watch;
-        if (await Push.ReadAbilityAsync() == PushAbility.Allowed)
-            await TryRenewAsync();
+        Navigation.LocationChanged += RenewForPageOpened;
+        await HoldAsync(await Push.WatchOpenedAsync(OpenAsync));
+        await HoldAsync(await Document.WatchShownAsync(() => InvokeAsync(TryRenewAsync)));
+        await TryRenewAsync();
     }
 
-    private Task OpenAsync(string address) => InvokeAsync(() => Navigation.NavigateTo(address));
+    /// <summary>Keeps <paramref name="watch" /> until the component is disposed, which it may be already.</summary>
+    private async Task HoldAsync(IAsyncDisposable watch)
+    {
+        if (_isDisposed)
+            await watch.DisposeAsync();
+        else
+            _watches.Add(watch);
+    }
 
-    /// <summary>Renews the registration, leaving it as it is when Hasana cannot be asked.</summary>
+    private Task OpenAsync(string address) => InvokeAsync(async () =>
+    {
+        Navigation.NavigateTo(address);
+        await TryRenewAsync();
+    });
+
+    private void RenewForPageOpened(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(TryRenewAsync);
+
+    /// <summary>Renews the registration unless it was renewed less than <see cref="RENEW_AFTER" /> ago, leaving it as it is when Hasana cannot be asked.</summary>
     private async Task TryRenewAsync()
     {
+        if (_isDisposed || _isRenewing || Clock.GetUtcNow() - _renewedAt < RENEW_AFTER)
+            return;
+
+        _isRenewing = true;
         try
         {
-            await RenewAsync();
+            if (await Push.ReadAbilityAsync() != PushAbility.Allowed)
+                return;
+
+            if (await RenewAsync())
+                _renewedAt = Clock.GetUtcNow();
+            else
+                Logger.LogWarning("Push: the browser gave no registration, so its push device was not renewed.");
         }
         catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
         {
             Logger.LogWarning(exception, "Push: renewing this browser's registration failed.");
         }
+        finally
+        {
+            _isRenewing = false;
+        }
     }
 
-    /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for.</summary>
-    private async Task RenewAsync()
+    /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for; false when push is on here but the browser gives no registration.</summary>
+    private async Task<bool> RenewAsync()
     {
         PushSetup setup = await Devices.GetAsync(CancellationToken.None);
-        PushDeviceForm? registration = setup is { IsOnHere: true, PublicKey: { } key } ? await Push.RegisterAsync(key) : await Push.FindAsync();
-        if (registration is not null && !await IsRenewedAsync(registration))
+        string? key = setup.IsOnHere ? setup.PublicKey : null;
+        PushDeviceForm? registration = key is not null ? await Push.RegisterAsync(key) : await Push.FindAsync();
+        if (registration is null)
+            return key is null;
+
+        if (!await IsRenewedAsync(registration))
             await Push.EndAsync();
+
+        return true;
     }
 
     private async Task<bool> IsRenewedAsync(PushDeviceForm registration)
