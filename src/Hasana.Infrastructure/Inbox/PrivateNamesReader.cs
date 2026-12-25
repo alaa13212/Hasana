@@ -12,7 +12,7 @@ internal sealed class PrivateNamesReader(HasanaDbContext db) : IPrivateNamesRead
     {
         ReadScope anybody = ReadScope.ANYBODY;
         long[] ids = items.Select(item => item.Id).ToArray();
-        List<long> named = await db.InboxItems.Where(item => ids.Contains(item.Id) && item.GoalName == null
+        List<long> named = await db.InboxItems.Where(item => ids.Contains(item.Id) && item.GoalName == null && item.AsanaProjectId == null
                                                                                    && (item.TaskId == null || db.Tasks.Where(anybody.Tasks).Any(task => task.Id == item.TaskId))
                                                                                    && (item.ProjectId == null || db.Projects.Where(anybody.Projects).Any(project => project.Id == item.ProjectId))
                                                                                    && (item.PortfolioId == null || db.Portfolios.Where(anybody.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))

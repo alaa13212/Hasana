@@ -68,6 +68,7 @@ public sealed class SlackTroubleTests(PostgresContainer postgres) : SlackTestsBa
     [InlineData("token_revoked", SlackProblem.TokenRevoked)]
     [InlineData("missing_scope", SlackProblem.ScopeMissing)]
     [InlineData("access_denied", SlackProblem.AppRestricted)]
+    [InlineData("restricted_action", SlackProblem.AppRestricted)]
     [InlineData("messages_tab_disabled", SlackProblem.MessagesTabOff)]
     public async Task A_refused_token_stops_everyones_messages_and_tells_workspace_admins_once(string error, SlackProblem problem)
     {
@@ -116,6 +117,30 @@ public sealed class SlackTroubleTests(PostgresContainer postgres) : SlackTestsBa
         await MentionInTasksAsync(1);
         await PassAsync(MINUTE);
         Assert.Equal([NoticeKind.SlackRefused, NoticeKind.SlackRefused], await ActivityOfAsync(Workspace.Admin));
+    }
+
+    [Fact]
+    public async Task A_refusal_of_the_old_token_that_comes_after_the_repair_leaves_the_repaired_connection_working()
+    {
+        await ConnectAsync();
+        await Mona.AssignAsync(TaskId, Huda.Id);
+        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        (Slack.HeldUntil, Slack.Error) = (released.Task, "token_revoked");
+        Workspace.Server.Clock.Advance(MINUTE);
+        Task sending = Workspace.Server.SendDueNoticesAsync();
+        while (Slack.Asked == 0)
+            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
+
+        await Connection.SaveKeysAsync(Keys(FakeSlack.NEW_TOKEN), Ct);
+        released.SetResult();
+        await sending;
+        (Slack.HeldUntil, Slack.Error) = (null, null);
+
+        Assert.Null((await Connection.GetSettingsAsync(Ct)).Connection!.Problem);
+        Assert.Empty(await ActivityOfAsync(Workspace.Admin));
+        await MentionHudaAsync("after the repair");
+        await PassAsync(MINUTE);
+        Assert.Contains("after the repair", Assert.Single(TextsToHuda()), StringComparison.Ordinal);
     }
 
     [Theory]

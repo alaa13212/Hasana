@@ -11968,7 +11968,7 @@
     <value>Create the app</value>
   </data>
   <data name="SlackCreateAppHint" xml:space="preserve">
-    <value>Slack makes the app from a manifest that has this install’s address. Then install the app to your workspace from its page, with an admin account that will last: the app may stop when the person who installed it leaves.</value>
+    <value>Slack makes the app from a manifest that has this install’s address. Then install the app to your Slack workspace from its page, with an admin account that will last: the app may stop when the person who installed it leaves.</value>
   </data>
   <data name="SlackCreateLink" xml:space="preserve">
     <value>Create the app in Slack</value>
@@ -12046,7 +12046,7 @@
     <value>The app is not allowed to write messages. Install it again with the chat:write scope.</value>
   </data>
   <data name="SlackProblemAppRestricted" xml:space="preserve">
-    <value>The Slack workspace does not let the app in. An admin of that workspace has to approve it.</value>
+    <value>The Slack workspace does not let the app in, or not post. An admin of that workspace has to allow it.</value>
   </data>
   <data name="SlackProblemMessagesTabOff" xml:space="preserve">
     <value>The app’s Messages tab is off. Turn it on in Slack, under App Home.</value>

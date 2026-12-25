@@ -6900,7 +6900,7 @@
         }
     }
 
-    /* Beside an open task and on a phone an item is two lines: its words, then when and what stands. */
+    /* Beside an open task and on a phone an item is its words in full, then when and what stands. */
     @container inbox (width < 46rem) {
         .list-plain .list-row.inbox-row {
             position: relative;
@@ -6919,9 +6919,7 @@
 
         .inbox-sentence {
             flex: 1 1 calc(100% - 4rem);
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
+            overflow-wrap: anywhere;
             white-space: normal;
         }
 

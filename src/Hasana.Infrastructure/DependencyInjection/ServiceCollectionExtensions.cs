@@ -385,6 +385,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
+        services.AddScoped<IPersonalStates, PersonalStates>();
         AddSlack(services);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<IInboxGroups, InboxGroups>();

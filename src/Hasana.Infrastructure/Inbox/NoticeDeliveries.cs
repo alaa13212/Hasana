@@ -225,7 +225,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         }
     }
 
-    /// <summary>Saves when each of <paramref name="taken" /> is next tried, drops those with no try left, and pauses their receiver when the other end asked for it.</summary>
+    /// <summary>Saves when each of <paramref name="taken" /> is next tried, drops those with no try left, and pauses their receiver, or the whole channel, when the other end asked for it.</summary>
     private async Task PostponeAsync(IReadOnlyList<NoticeDelivery> taken, SendingTrouble trouble, CancellationToken cancellationToken)
     {
         if (taken.Count == 0)

@@ -48,6 +48,21 @@ public sealed class SlackScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Replace the keys")]
+    [InlineData("ar", "استبدال المفاتيح")]
+    public void Once_connected_the_keys_are_replaced_and_creating_the_app_is_folded_after_them(string code, string replace)
+    {
+        UseLanguage(code);
+        AnswerSettings(Connected());
+
+        IRenderedComponent<SlackPage> page = Render<SlackPage>();
+
+        Assert.Equal(replace, page.Find("#slack-keys-form button[type=submit]").TextContent.Trim());
+        Assert.NotNull(page.Find("#slack-keys ~ details#slack-create #slack-create-link:not(.btn-primary)"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Slack does not accept this bot token. Copy it again from OAuth & Permissions.")]
     [InlineData("ar", "لا يقبل Slack رمز الروبوت هذا. انسخه من جديد من OAuth & Permissions.")]
     public void Keys_Slack_refuses_are_told_and_what_was_typed_stays(string code, string told)
@@ -156,6 +171,34 @@ public sealed class SlackScreenTests : LocalisedContextBase
 
         Assert.Contains(told, page.Find("#slack-link [role=alert]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(page.Find("#slack-connect"));
+    }
+
+    [Theory]
+    [InlineData("en", "Slack is not connected any more.")]
+    [InlineData("ar", "لم يعد Slack متصلًا.")]
+    public void Someone_who_comes_back_after_Slack_was_disconnected_is_told(string code, string told)
+    {
+        UseLanguage(code);
+        AnswerLink(SlackLinkView.NOT_CONNECTED);
+        Server.Refuse<ISlackLinkService, SlackLinkView>(service => service.CompleteAsync(default!, default), Refusal.SlackNotConnected);
+
+        IRenderedComponent<NoticeChannelsPage> page = ComeBack("?code=c0de&state=st8");
+
+        Assert.Contains(told, page.Find("#slack-link [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#slack-connect, #slack-state"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Choices_that_cannot_be_read_say_so_without_push_too(string code)
+    {
+        UseLanguage(code);
+        Server.Answer<IPushDeviceService, PushSetup>(service => service.GetAsync(default), new PushSetup(null, false, []));
+        Server.Refuse<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), Refusal.UnknownPerson);
+
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
+
+        Assert.NotEmpty(page.Find("#notice-choices [role=alert]").TextContent.Trim());
     }
 
     [Fact]

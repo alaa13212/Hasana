@@ -1,32 +1,26 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.GitHub;
 
-internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, ICurrentSession session, IHasanaAddress address, IDataProtectionProvider protection, TimeProvider clock) : IGitHubService
+internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IOrganisationSecrets secrets, ICurrentPerson currentPerson, IHasanaAddress address, IPersonalStates states) : IGitHubService
 {
-    private const string STATE_PURPOSE = "Hasana GitHub App manifest";
     private const int NAME_SUFFIX_BYTES = 3;
 
     /// <summary>The advisory lock that keeps the organisation to one connection.</summary>
     private const long CONNECTION_LOCK_KEY = 0x48_41_53_41_4E_47;
 
-    /// <summary>How long an admin has to create the app on GitHub.</summary>
-    private static readonly TimeSpan STATE_LIFETIME = TimeSpan.FromHours(1);
+    private static readonly StatePurpose APP_CREATION = new("Hasana GitHub App manifest", TimeSpan.FromHours(1), Refusal.GitHubKeysRefused);
 
     private static readonly JsonSerializerOptions MANIFEST_OPTIONS = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
@@ -56,8 +50,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
         string server = ServerOf(form.ServerAddress);
         string organisation = form.Organisation.Trim();
         string owner = organisation.Length == 0 ? string.Empty : $"/organizations/{Uri.EscapeDataString(organisation)}";
-        string expiry = (clock.GetUtcNow() + STATE_LIFETIME).ToString("O", CultureInfo.InvariantCulture);
-        string state = Protector().Protect(string.Join('\n', session.RequirePersonId().ToInvariantString(), expiry, server));
+        string state = states.Seal(APP_CREATION, server);
         string manifest = JsonSerializer.Serialize(new
         {
             Name = $"Hasana {Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(NAME_SUFFIX_BYTES))}",
@@ -74,7 +67,7 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
     public async Task<GitHubSettings> CompleteManifestAsync(GitHubManifestAnswer answer, CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        string server = ServerIn(answer.State);
+        string server = states.Open(APP_CREATION, answer.State);
         return await ConnectAsync(server, () => client.ConvertManifestAsync(server, answer.Code, cancellationToken), cancellationToken);
     }
 
@@ -139,27 +132,6 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
 
     /// <summary>Runs <paramref name="change" /> while nothing else changes the GitHub connection.</summary>
     private Task ChangeHoldingGitHubConnectionAsync(Func<Task> change) => db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({CONNECTION_LOCK_KEY})", change);
-
-    /// <summary>The server the admin asking started creating an app on, refused unless the state is theirs and not expired.</summary>
-    private string ServerIn(string state)
-    {
-        string[] parts;
-        try
-        {
-            parts = Protector().Unprotect(state).Split('\n');
-        }
-        catch (CryptographicException)
-        {
-            throw new RefusedException(Refusal.GitHubKeysRefused);
-        }
-
-        bool isTheirs = parts is [{ } person, { } expiry, _]
-                        && person.ParseInvariant<long>() == session.RequirePersonId()
-                        && DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) > clock.GetUtcNow();
-        return isTheirs ? parts[2] : throw new RefusedException(Refusal.GitHubKeysRefused);
-    }
-
-    private IDataProtector Protector() => protection.CreateProtector(STATE_PURPOSE);
 
     private GitHubSettings SettingsOf(GitHubConnection? connection) => new(
         connection is null ? null : ConnectedGitHubApp.From(connection),

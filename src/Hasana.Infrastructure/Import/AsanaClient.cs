@@ -87,10 +87,7 @@ internal sealed class AsanaClient(IHttpClientFactory clients, TimeProvider clock
 
         string message = string.Create(CultureInfo.InvariantCulture, $"Asana answered {(int)response.StatusCode} to {asked}.");
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
-        {
-            RetryConditionHeaderValue? retry = response.Headers.RetryAfter;
-            throw new AsanaException(AsanaFault.Limited, message) { RetryAfter = retry?.Delta ?? retry?.Date - clock.GetUtcNow() ?? DEFAULT_RETRY_AFTER };
-        }
+            throw new AsanaException(AsanaFault.Limited, message) { RetryAfter = response.Headers.RetryAfter.PauseFrom(clock.GetUtcNow()) ?? DEFAULT_RETRY_AFTER };
 
         throw new AsanaException(response.StatusCode switch
         {

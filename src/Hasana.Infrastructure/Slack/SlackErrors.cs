@@ -12,7 +12,7 @@ internal static class SlackErrors
     /// <summary>The codes that say only one account gets no messages.</summary>
     public static readonly FrozenSet<string> OF_PERSON = new[]
     {
-        "channel_not_found", "is_archived", "user_disabled", "user_not_found", "user_not_visible", "cannot_dm_bot", "restricted_action", "restricted_action_read_only_channel",
+        "channel_not_found", "is_archived", "user_disabled", "user_not_found", "user_not_visible", "cannot_dm_bot", "restricted_action_read_only_channel",
     }.ToFrozenSet();
 
     /// <summary>The codes of trouble that passes.</summary>
@@ -32,6 +32,7 @@ internal static class SlackErrors
         ["missing_scope"] = SlackProblem.ScopeMissing,
         ["team_access_not_granted"] = SlackProblem.AppRestricted,
         ["app_access_restricted"] = SlackProblem.AppRestricted,
+        ["restricted_action"] = SlackProblem.AppRestricted,
         ["access_denied"] = SlackProblem.AppRestricted,
         ["no_permission"] = SlackProblem.AppRestricted,
         ["enterprise_is_restricted"] = SlackProblem.AppRestricted,

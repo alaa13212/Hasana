@@ -22,6 +22,6 @@ internal interface INoticeOutlet
     /// <summary>Notes that the held receiver with <paramref name="receiverId" /> is about to be sent a message.</summary>
     Task NoteSendingAsync(long receiverId, CancellationToken cancellationToken);
 
-    /// <summary>Sends nothing to the receiver with <paramref name="receiverId" /> before <paramref name="until" />, as the other end asked.</summary>
+    /// <summary>Sends nothing before <paramref name="until" />, as the other end asked when sent to the receiver with <paramref name="receiverId" />: to that receiver, or to the whole channel where one other end takes the messages of all.</summary>
     Task PauseAsync(long receiverId, DateTimeOffset until, CancellationToken cancellationToken);
 }

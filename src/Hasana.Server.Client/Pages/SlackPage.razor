@@ -38,19 +38,15 @@
         }
         else
         {
-            <PageSection Id="slack-create" Heading="@Localizer["SlackCreateApp"]" Hint="@Localizer["SlackCreateAppHint"]">
-                <a id="slack-create-link" class="btn btn-primary self-start" href="@manifest.CreateAddress" target="_blank" rel="noopener noreferrer">@Localizer["SlackCreateLink"]</a>
-                <FoldedSection Id="slack-manifest" Heading="@Localizer["SlackManifest"]">
-                    <div class="flex flex-col gap-3">
-                        <p class="field-hint">@Localizer["SlackManifestHint"]</p>
-                        <CopyButton Id="slack-manifest-copy" Class="btn-sm self-start" Text="@Localizer["SlackManifestCopy"]" Content="@manifest.Json"/>
-                        <code id="slack-manifest-json" class="code-line whitespace-pre-wrap" dir="ltr">@manifest.Json</code>
-                    </div>
-                </FoldedSection>
-            </PageSection>
+            @if (settings.Connection is null)
+            {
+                <PageSection Id="slack-create" Heading="@Localizer["SlackCreateApp"]" Hint="@Localizer["SlackCreateAppHint"]">
+                    @CreationOf(manifest, "btn-primary")
+                </PageSection>
+            }
 
-            <PageSection Id="slack-keys" Heading="@Localizer[settings.Connection is null ? "SlackPasteKeys" : "SlackReplaceKeys"]" Hint="@Localizer["SlackPasteKeysHint"]">
-                <RefusalForm Id="slack-keys-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["SlackConnectWorkspace"]" OnAccepted="ForgetTyped">
+            <PageSection Id="slack-keys" Heading="@Localizer[settings.Connection is null ? "SlackPasteKeys" : "SlackReplaceKeys"]" Hint="@(settings.Connection is null ? null : Localizer["SlackPasteKeysHint"].Value)">
+                <RefusalForm Id="slack-keys-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer[settings.Connection is null ? "SlackConnectWorkspace" : "SlackReplaceKeys"]" OnAccepted="ForgetTyped">
                     <FormSection>
                         <TextField Id="slack-bot-token" Label="@Localizer["SlackBotToken"]" Hint="@Localizer["SlackBotTokenHint"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
                                    AutoComplete="off" MaxLength="SlackKeysForm.MAX_SECRET_LENGTH" @bind-Value="_form.BotToken"/>
@@ -61,6 +57,16 @@
                     </FormSection>
                 </RefusalForm>
             </PageSection>
+
+            @if (settings.Connection is not null)
+            {
+                <FoldedSection Id="slack-create" Heading="@Localizer["SlackCreateApp"]">
+                    <div class="flex flex-col gap-2">
+                        <p class="section-hint">@Localizer["SlackCreateAppHint"]</p>
+                        @CreationOf(manifest, "btn-sm")
+                    </div>
+                </FoldedSection>
+            }
         }
     }
 </SettingsLayout>
@@ -72,6 +78,19 @@
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _settings = await Slack.GetSettingsAsync(cancellationToken);
+
+    /// <summary>The link that creates the app in Slack, whose button has <paramref name="buttonClass" />, and the manifest to paste there.</summary>
+    private RenderFragment CreationOf(SlackManifest manifest, string buttonClass) =>
+        @<text>
+            <a id="slack-create-link" class="@($"btn {buttonClass} self-start")" href="@manifest.CreateAddress" target="_blank" rel="noopener noreferrer">@Localizer["SlackCreateLink"]</a>
+            <FoldedSection Id="slack-manifest" Heading="@Localizer["SlackManifest"]">
+                <div class="flex flex-col gap-3">
+                    <p class="field-hint">@Localizer["SlackManifestHint"]</p>
+                    <CopyButton Id="slack-manifest-copy" Class="btn-sm self-start" Text="@Localizer["SlackManifestCopy"]" Content="@manifest.Json"/>
+                    <code id="slack-manifest-json" class="code-line whitespace-pre-wrap" dir="ltr">@manifest.Json</code>
+                </div>
+            </FoldedSection>
+        </text>;
 
     private async Task SaveAsync(SlackKeysForm form) => _settings = await Slack.SaveKeysAsync(form, CancellationToken.None);
 

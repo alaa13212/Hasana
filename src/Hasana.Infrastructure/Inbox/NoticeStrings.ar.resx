@@ -675,6 +675,9 @@
   <data name="MentionedYourTeamInStatusUpdateHidden" xml:space="preserve">
     <value>ذكر {0} فريق {1} في تحديث حالة لمشروع خاص</value>
   </data>
+  <data name="MappingSentBackHidden" xml:space="preserve">
+    <value>أعاد {0} ربط أحد مشاريع Asana للمراجعة</value>
+  </data>
   <data name="MentionedInProjectHidden" xml:space="preserve">
     <value>تمت الإشارة إليك في وصف مشروع خاص بواسطة {0}</value>
   </data>

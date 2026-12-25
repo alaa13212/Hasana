@@ -12,7 +12,7 @@ public enum SlackProblem
     /// <summary>The app may not write messages.</summary>
     ScopeMissing,
 
-    /// <summary>The Slack workspace does not let the app in.</summary>
+    /// <summary>The Slack workspace does not let the app in, or not post.</summary>
     AppRestricted,
 
     /// <summary>The app's Messages tab is off.</summary>

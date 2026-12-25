@@ -105,7 +105,7 @@ It needs:
 To connect it:
 
 1. In Hasana, open **Slack** in the admin menu and choose **Create the app in Slack**. Slack opens with a manifest that holds your install's address and lets the app do two things: write messages and sign people in. If Slack opens without it, choose **From a manifest** there and paste the one the page shows.
-2. In Slack, install the app to your workspace. Use an account that will last, such as one your admins share for such apps: Slack may stop the app when the person who installed it leaves. Add a second person under **Collaborators**, so that the app never has a single owner. A workspace that approves its apps asks one of its admins first.
+2. In Slack, install the app to your Slack workspace. Use an account that will last, such as one your admins share for such apps: Slack may stop the app when the person who installed it leaves. Add a second person under **Collaborators**, so that the app never has a single owner. A workspace that approves its apps asks one of its admins first.
 3. Copy the **Bot User OAuth Token** from **OAuth & Permissions**, and the **Client ID** and **Client Secret** from **Basic Information**, into the page in Hasana. They are stored encrypted and never shown again.
 4. Tell people to open **Notice channels** in the account menu, choose **Connect Slack** and sign in once.
 
@@ -117,7 +117,7 @@ Hasana sends a person about one message a second, and waits as long as Slack ask
 
 A message holds the sentence of the Inbox row, a link and up to the first 150 or so letters of what was written. Slack stores it on its servers for as long as your Slack workspace keeps messages, and whoever may export direct messages from that workspace can read it. Hasana does not change or delete a message once it is sent, not even when the task or the comment is deleted, the person is deactivated or Slack is disconnected.
 
-So a task that not everyone in Hasana may read appears as "a private task" with none of its text, and private projects, portfolios, goals and forms without their names. A workspace admin can allow the names and text of private work under **Organisation settings**; the change is listed there. The names of the people who act always appear.
+So a task that not everyone in Hasana may read appears as "a private task" with none of its text, and private projects, portfolios, goals and forms, and any Asana project, without their names. A workspace admin can allow the names and text of private work under **Organisation settings**; the change is listed there. The names of the people who act always appear.
 
 Slack tells Hasana only which account signed in and in which Slack workspace. Hasana keeps those two and deletes the link when the person unlinks or is deactivated, or when Slack is disconnected.
 

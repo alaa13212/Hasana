@@ -8,11 +8,14 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -164,6 +167,31 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
         Assert.StartsWith("Lina Haddad added you to a private goal\n", Assert.Single(TextsToHuda()), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false, "Lina Haddad sent back the Asana mapping of a project\n")]
+    [InlineData(true, "Lina Haddad sent back the Asana mapping of Quiet work\n")]
+    public async Task An_Asana_project_is_named_only_once_an_admin_allows_names(bool canNamePrivateWork, string told)
+    {
+        await ConnectAsync();
+        await LinkAsync(Workspace.Admin, "U0ADMIN");
+        await Workspace.Server.Api<IPersonLanguageService>(Workspace.Admin.Browser).SaveAsync(Language.Find("en")!, Ct);
+        await Workspace.Server.Api<INoticeChoiceService>(Workspace.Admin.Browser).SetAsync(new NoticeChoiceForm { Channel = NoticeChannel.Slack, Topic = NoticeTopic.RestOfActivity, IsOn = true }, Ct);
+        await ChangeSettingsAsync(form => form.CanSlackNamePrivateWork = canNamePrivateWork);
+        TestWorkspace.Member lina = await Workspace.AddPersonToAsync("Lina Haddad", (ArtId, TeamRole.Lead));
+        await using (AsyncServiceScope scope = Workspace.Server.Services.CreateAsyncScope())
+        {
+            HasanaDbContext db = scope.ServiceProvider.GetRequiredService<HasanaDbContext>();
+            AsanaProject project = db.AsanaProjects.Add(new AsanaProject { Gid = "1001", Name = "Quiet work" }).Entity;
+            await db.SaveChangesAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<INoticeProducer>().ProduceMappingSentBackAsync(new MappingSentBack(lina.Id, project.Id), Ct);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await PassAsync(MINUTE);
+
+        Assert.StartsWith(told, Plain(Assert.Single(Slack.TextsTo("U0ADMIN"))), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_project_made_private_within_the_minute_is_not_named()
     {
@@ -183,7 +211,7 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
     {
         ResourceSet written = new ResourceManager(typeof(NoticeStrings)).GetResourceSet(CultureInfo.GetCultureInfo(culture), createIfNotExists: true, tryParents: false)!;
         Dictionary<string, string> sentences = written.Cast<DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
-        string[] about = Enum.GetNames<NoticeKind>().Except(["AccessRequested", "AccessGranted", "AccessDeclined", "MappingSentBack"]).ToArray();
+        string[] about = Enum.GetNames<NoticeKind>().Except(["AccessRequested", "AccessGranted", "AccessDeclined"]).ToArray();
         const string without = "Hidden";
 
         IEnumerable<string> naming = sentences.Where(sentence => about.Any(kind => sentence.Key.StartsWith(kind, StringComparison.Ordinal)) && !sentence.Key.EndsWith(without, StringComparison.Ordinal) && ItemName.IsMatch(sentence.Value)).Select(sentence => sentence.Key);

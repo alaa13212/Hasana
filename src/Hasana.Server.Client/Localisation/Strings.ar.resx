@@ -11968,7 +11968,7 @@
     <value>إنشاء التطبيق</value>
   </data>
   <data name="SlackCreateAppHint" xml:space="preserve">
-    <value>ينشئ Slack التطبيق من ملف وصف فيه عنوان نسختك من Hasana. ثم ثبّت التطبيق في مساحة عملك من صفحته، بحساب مسؤول دائم: فقد يتوقف التطبيق إذا غادر من ثبّته.</value>
+    <value>ينشئ Slack التطبيق من ملف وصف فيه عنوان نسختك من Hasana. ثم ثبّت التطبيق في مساحة عملك في Slack من صفحته، بحساب مسؤول دائم: فقد يتوقف التطبيق إذا غادر من ثبّته.</value>
   </data>
   <data name="SlackCreateLink" xml:space="preserve">
     <value>إنشاء التطبيق في Slack</value>
@@ -11998,7 +11998,7 @@
     <value>رمز Bot User OAuth Token</value>
   </data>
   <data name="SlackBotTokenHint" xml:space="preserve">
-    <value>تجده في Slack ضمن OAuth &amp; Permissions، ويبدأ بـ xoxb-. يخزّنه Hasana مشفّرًا ولا يعرضه مرة أخرى.</value>
+    <value>تجده في Slack ضمن OAuth &amp; Permissions، ويبدأ بـ xoxb-‎. يخزّنه Hasana مشفّرًا ولا يعرضه مرة أخرى.</value>
   </data>
   <data name="SlackClientId" xml:space="preserve">
     <value>معرّف العميل (Client ID)</value>
@@ -12046,7 +12046,7 @@
     <value>لا يُسمح للتطبيق بكتابة الرسائل. ثبّته من جديد مع صلاحية chat:write.</value>
   </data>
   <data name="SlackProblemAppRestricted" xml:space="preserve">
-    <value>لا تسمح مساحة العمل في Slack بالتطبيق. على أحد مسؤوليها الموافقة عليه.</value>
+    <value>لا تسمح مساحة العمل في Slack بالتطبيق أو بأن يرسل الرسائل. على أحد مسؤوليها السماح بذلك.</value>
   </data>
   <data name="SlackProblemMessagesTabOff" xml:space="preserve">
     <value>تبويب Messages في التطبيق متوقف. شغّله في Slack ضمن App Home.</value>
@@ -12085,7 +12085,7 @@
     <value>لا يقبل Slack رمز الروبوت هذا. انسخه من جديد من OAuth &amp; Permissions.</value>
   </data>
   <data name="RefusalNotSlackBotToken" xml:space="preserve">
-    <value>هذا الرمز يخص شخصًا. انسخ رمز Bot User OAuth Token الذي يبدأ بـ xoxb-.</value>
+    <value>هذا الرمز يخص شخصًا. انسخ رمز Bot User OAuth Token الذي يبدأ بـ xoxb-‎.</value>
   </data>
   <data name="RefusalSlackClientRefused" xml:space="preserve">
     <value>لا يقبل Slack معرّف العميل وسره هذين. انسخهما من جديد من Basic Information.</value>

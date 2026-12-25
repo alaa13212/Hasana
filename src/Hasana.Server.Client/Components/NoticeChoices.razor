@@ -5,13 +5,16 @@
 @inject INoticeChoiceService Choices
 @inject IStringLocalizer<Strings> Localizer
 
-@if (HasPush || HasSlack)
+@if (HasPush || HasSlack || Refusal is not null)
 {
     <PageSection Id="notice-choices" Heading="@Localizer["NoticeChoices"]" Hint="@Localizer["NoticeChoicesHint"]">
         <RefusalAlert Refusal="Refusal"/>
         @if (_choices is not { } choices)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+            if (Refusal is null)
+            {
+                <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+            }
         }
         else if (HasPush && HasSlack)
         {

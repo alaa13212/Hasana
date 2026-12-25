@@ -675,6 +675,9 @@
   <data name="MentionedYourTeamInStatusUpdateHidden" xml:space="preserve">
     <value>{0} mentioned {1} in a status update of a private project</value>
   </data>
+  <data name="MappingSentBackHidden" xml:space="preserve">
+    <value>{0} sent back the Asana mapping of a project</value>
+  </data>
   <data name="MentionedInProjectHidden" xml:space="preserve">
     <value>{0} mentioned you in the description of a private project</value>
   </data>

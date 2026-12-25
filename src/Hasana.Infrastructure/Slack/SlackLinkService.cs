@@ -1,18 +1,14 @@
-using System.Globalization;
-using System.Security.Cryptography;
 using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Slack;
 using Hasana.Application.Validation;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Slack;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Secrets;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -27,11 +23,10 @@ internal sealed class SlackLinkService(
     IChangeActor actor,
     ICurrentSession session,
     IConfiguredAddress address,
-    IDataProtectionProvider protection,
+    IPersonalStates states,
     TimeProvider clock,
     ILogger<SlackLinkService> logger) : ISlackLinkService
 {
-    private const string STATE_PURPOSE = "Hasana sign-in with Slack";
     private const string AUTHORIZE_ADDRESS = "https://slack.com/openid/connect/authorize";
     private const string ISSUER = "https://slack.com";
     private const string WORKSPACE_PARAMETER = "team";
@@ -39,12 +34,9 @@ internal sealed class SlackLinkService(
     private const string USER_CLAIM = "https://slack.com/user_id";
     private const string WORKSPACE_CLAIM = "https://slack.com/team_id";
 
-    /// <summary>How long a person has to sign in.</summary>
-    private static readonly TimeSpan STATE_LIFETIME = TimeSpan.FromMinutes(15);
+    private static readonly StatePurpose SIGN_IN = new("Hasana sign-in with Slack", TimeSpan.FromMinutes(15), Refusal.SlackSignInFailed);
 
     private string ReturnAddress => address.Root + SlackRoutes.NOTICE_CHANNELS_PAGE;
-
-    private IDataProtector Protector => protection.CreateProtector(STATE_PURPOSE);
 
     public async Task<SlackLinkView> GetAsync(CancellationToken cancellationToken)
     {
@@ -58,17 +50,15 @@ internal sealed class SlackLinkService(
 
     public async Task<SlackSignIn> StartAsync(CancellationToken cancellationToken)
     {
-        long me = actor.RequirePersonId();
         SlackConnection connection = await GetOpenConnectionAsync(cancellationToken);
         string nonce = RandomTokens.Create();
-        string expiry = (clock.GetUtcNow() + STATE_LIFETIME).ToString("O", CultureInfo.InvariantCulture);
         return new SlackSignIn(QueryStrings.Append(AUTHORIZE_ADDRESS,
         [
             (OpenIdConnectParameterNames.ResponseType, OpenIdConnectResponseType.Code),
             (OpenIdConnectParameterNames.ClientId, connection.ClientId),
             (OpenIdConnectParameterNames.RedirectUri, ReturnAddress),
             (OpenIdConnectParameterNames.Scope, OpenIdConnectScope.OpenId),
-            (OpenIdConnectParameterNames.State, Protector.Protect(string.Join('\n', me.ToInvariantString(), expiry, nonce))),
+            (OpenIdConnectParameterNames.State, states.Seal(SIGN_IN, nonce)),
             (OpenIdConnectParameterNames.Nonce, nonce),
             (WORKSPACE_PARAMETER, connection.WorkspaceId),
         ]));
@@ -78,7 +68,7 @@ internal sealed class SlackLinkService(
     {
         long me = actor.RequirePersonId();
         RefusalRules.Enforce(answer);
-        string nonce = NonceIn(answer.State, me);
+        string nonce = states.Open(SIGN_IN, answer.State);
         SlackConnection connection = await GetOpenConnectionAsync(cancellationToken);
         SlackReply<SlackSignInTokens> reply = await client.RedeemAsync(new SlackCode(answer.Code, ReturnAddress, new SlackApp(connection.ClientId, SecretOf(connection))), cancellationToken);
         if (reply.Answer is not { } tokens)
@@ -169,24 +159,6 @@ internal sealed class SlackLinkService(
             return SlackObstacle.NotWorking;
 
         return address.IsHttps ? null : SlackObstacle.NeedsHttps;
-    }
-
-    /// <summary>The nonce of the sign-in the person with <paramref name="me" /> started; refuses a <paramref name="state" /> that is not theirs or too old.</summary>
-    private string NonceIn(string state, long me)
-    {
-        try
-        {
-            if (Protector.Unprotect(state).Split('\n') is [{ } person, { } expiry, { } nonce]
-                && person.ParseInvariant<long>() == me
-                && DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) > clock.GetUtcNow())
-                return nonce;
-        }
-        catch (CryptographicException)
-        {
-            logger.LogWarning("A sign-in with Slack came back with a state Hasana did not give.");
-        }
-
-        throw new RefusedException(Refusal.SlackSignInFailed);
     }
 
     /// <summary>The client secret of <paramref name="connection" />; refuses with <see cref="Refusal.SlackNotWorking" /> one that cannot be read, as after the install's secret key changed.</summary>

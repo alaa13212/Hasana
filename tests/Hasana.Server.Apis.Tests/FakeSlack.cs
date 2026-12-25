@@ -48,6 +48,9 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The one account whose messages are answered while <see cref="IsSilent" />; null for none.</summary>
     public string? AnsweredAccount { get; set; }
 
+    /// <summary>What every message waits for before it is answered; null for nothing.</summary>
+    public Task? HeldUntil { get; set; }
+
     /// <summary>Whether every call but a message is answered with a page that is no JSON.</summary>
     public bool IsDown { get; set; }
 
@@ -65,6 +68,7 @@ internal sealed class FakeSlack : HttpMessageHandler
         RetryAfter = null;
         IsSilent = false;
         AnsweredAccount = null;
+        HeldUntil = null;
         IsDown = false;
         SignInWorkspace = WORKSPACE;
     }
@@ -136,6 +140,9 @@ internal sealed class FakeSlack : HttpMessageHandler
         string account = message["channel"]!.GetValue<string>();
         if (IsSilent && AnsweredAccount != account)
             await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
+
+        if (HeldUntil is { } released)
+            await released.WaitAsync(cancellationToken);
 
         if (Status is { } status)
         {

@@ -6,28 +6,32 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_view is { WorkspaceName: { } workspace } view)
+@if (_view?.WorkspaceName is not null || Refusal is not null)
 {
     <PageSection Id="slack-link" Heading="@Localizer.Name(NoticeChannel.Slack)">
         <RefusalAlert Refusal="Refusal"/>
-        @if (view.Obstacle is { } obstacle)
+        @if (_view is { WorkspaceName: { } workspace } view)
         {
-            <p id="slack-obstacle" class="@(obstacle == SlackObstacle.TurnedOff ? null : "alert alert-soft alert-warning")">@Localizer.Name(obstacle)</p>
+            if (view.Obstacle is { } obstacle)
+            {
+                <p id="slack-obstacle" class="@(obstacle == SlackObstacle.TurnedOff ? null : "alert alert-soft alert-warning")">@Localizer.Name(obstacle)</p>
+            }
+
+            <div class="push-switch">
+                @if (view.Obstacle is null)
+                {
+                    <p id="slack-state" role="status">@Localizer.WithUserText($"SlackLinkState{view.State}", workspace)</p>
+                }
+                @if (view.State != SlackLinkState.Linked && view.Obstacle is null)
+                {
+                    <ActionButton Id="slack-connect" Class="btn-primary btn-sm" Text="@Localizer[view.State == SlackLinkState.Refused ? "SlackConnectAgain" : "SlackConnect"]" OnClick="ConnectAsync"/>
+                }
+                @if (view.State != SlackLinkState.None)
+                {
+                    <ActionButton Id="slack-unlink" Class="btn-sm" Text="@Localizer["SlackUnlink"]" OnClick="UnlinkAsync"/>
+                }
+            </div>
         }
-        <div class="push-switch">
-            @if (view.Obstacle is null)
-            {
-                <p id="slack-state" role="status">@Localizer.WithUserText($"SlackLinkState{view.State}", workspace)</p>
-            }
-            @if (view.State != SlackLinkState.Linked && view.Obstacle is null)
-            {
-                <ActionButton Id="slack-connect" Class="btn-primary btn-sm" Text="@Localizer[view.State == SlackLinkState.Refused ? "SlackConnectAgain" : "SlackConnect"]" OnClick="ConnectAsync"/>
-            }
-            @if (view.State != SlackLinkState.None)
-            {
-                <ActionButton Id="slack-unlink" Class="btn-sm" Text="@Localizer["SlackUnlink"]" OnClick="UnlinkAsync"/>
-            }
-        </div>
     </PageSection>
 }
 
