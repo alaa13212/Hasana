@@ -1,4 +1,6 @@
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Names;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -38,12 +40,6 @@ internal sealed class AppreciationNotices(HasanaDbContext db, TimeProvider clock
         if (takenBack.ThankedPersonId is not { } recipientId || await HoldAsync(new ThankedPerson(takenBack.TaskId, recipientId), cancellationToken) is not { } item)
             return;
 
-        if (item is { IsNew: true, ArchivedAt: null, SnoozedUntil: null })
-        {
-            db.AppreciationNews.RemoveRange(await db.AppreciationNews
-                .Where(news => news.TaskId == takenBack.TaskId && news.GiverId == takenBack.PersonId && news.RecipientId == recipientId && news.ToldAt == item.CreatedAt).ToListAsync(cancellationToken));
-        }
-
         long? newestGiverId = await db.Appreciations.Where(other => other.TaskId == takenBack.TaskId && other.ThankedPersonId == recipientId && other.PersonId != takenBack.PersonId)
             .OrderByDescending(other => other.GivenAt).ThenByDescending(other => other.PersonId).Select(other => (long?)other.PersonId).FirstOrDefaultAsync(cancellationToken);
         if (newestGiverId is null)
@@ -59,27 +55,24 @@ internal sealed class AppreciationNotices(HasanaDbContext db, TimeProvider clock
             item.MarkSeen(now);
     }
 
-    public Task<bool> IsNewAsync(ThankedPerson thanked, CancellationToken cancellationToken)
-    {
-        DateTimeOffset now = clock.GetUtcNow();
-        return ItemOf(thanked).AnyAsync(item => item.SeenAt == null && (item.ArchivedAt != null || item.SnoozedUntil == null || item.SnoozedUntil <= now), cancellationToken);
-    }
+    public Task<bool> IsNewAsync(ThankedPerson thanked, CancellationToken cancellationToken) =>
+        ItemOf(thanked).Where(InboxItem.SnoozedAt(clock.GetUtcNow()).Not()).AnyAsync(item => item.SeenAt == null, cancellationToken);
 
-    public async Task<IReadOnlyDictionary<long, AppreciationGivers>> ReadGiversAsync(IReadOnlyList<InboxItem> items, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<long, NamesAndOthers>> ReadGiversAsync(IReadOnlyList<InboxItem> items, CancellationToken cancellationToken)
     {
         long[] itemIds = items.Where(item => item.Kind == NoticeKind.Appreciated).Select(item => item.Id).ToArray();
         if (itemIds.Length == 0)
-            return new Dictionary<long, AppreciationGivers>();
+            return new Dictionary<long, NamesAndOthers>();
 
         var given = await db.InboxItems.Where(item => itemIds.Contains(item.Id)).Select(item => new
         {
             item.Id,
             Newest = db.Appreciations.Where(appreciation => appreciation.TaskId == item.TaskId && appreciation.ThankedPersonId == item.RecipientId)
-                .OrderByDescending(appreciation => appreciation.GivenAt).ThenByDescending(appreciation => appreciation.PersonId).Take(AppreciationGivers.MOST_NAMED)
+                .OrderByDescending(appreciation => appreciation.GivenAt).ThenByDescending(appreciation => appreciation.PersonId).Take(NamesAndOthers.MOST_NAMED)
                 .Select(appreciation => appreciation.Person.Name).ToList(),
             Count = db.Appreciations.Count(appreciation => appreciation.TaskId == item.TaskId && appreciation.ThankedPersonId == item.RecipientId),
         }).ToListAsync(cancellationToken);
-        return given.Where(item => item.Count > 0).ToDictionary(item => item.Id, item => AppreciationGivers.Of(item.Newest, item.Count));
+        return given.Where(item => item.Count > 0).ToDictionary(item => item.Id, item => NamesAndOthers.UpToThree(item.Newest, item.Count));
     }
 
     /// <summary>Notes that <paramref name="given" /> makes the item of the person with <paramref name="recipientId" /> New; false, noting nothing, when its giver did so within a day before.</summary>

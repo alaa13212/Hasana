@@ -520,18 +520,18 @@
     <value>{0} و{1}</value>
   </data>
   <data name="GiversFew" xml:space="preserve">
-    <value>{0}، {1} و{2}</value>
+    <value>{0} و{1} و{2}</value>
   </data>
   <data name="GiversAndOthersTwo" xml:space="preserve">
-    <value>{0}، {1} وشخصين آخرين</value>
+    <value>{0} و{1} وشخصين آخرين</value>
   </data>
   <data name="GiversAndOthersFew" xml:space="preserve">
-    <value>{0}، {1} و{2:N0} آخرين</value>
+    <value>{0} و{1} و{2:N0} آخرين</value>
   </data>
   <data name="GiversAndOthersMany" xml:space="preserve">
-    <value>{0}، {1} و{2:N0} شخصًا آخر</value>
+    <value>{0} و{1} و{2:N0} شخصًا آخر</value>
   </data>
   <data name="GiversAndOthersOther" xml:space="preserve">
-    <value>{0}، {1} و{2:N0} شخص آخر</value>
+    <value>{0} و{1} و{2:N0} شخص آخر</value>
   </data>
 </root>

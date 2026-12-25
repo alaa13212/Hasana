@@ -1,4 +1,6 @@
+@using System.Text.RegularExpressions
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Inbox
 
 @foreach (Part part in Parts)
 {
@@ -6,18 +8,26 @@
 }
 
 @code {
+    /// <summary>A name between the marks that keep it apart from the words around it.</summary>
+    private static readonly Regex ISOLATED_NAME = new("\u2068[^\u2069]*\u2069");
+
     /// <summary>The Inbox row whose words are shown: who and what it is about in full, the words between them quieter.</summary>
     [Parameter, EditorRequired]
     public InboxRow Row { get; set; } = null!;
 
     private string Text => Row.Text;
 
+    /// <summary>Where the words say who: every name for Appreciations, else that of the actor.</summary>
+    private IEnumerable<Part?> Who => Row is { IsGroup: false, Item.Kind: NoticeKind.Appreciated }
+        ? ISOLATED_NAME.Matches(Text).Select(Part? (match) => new Part(match.Index, match.Value, "inbox-who"))
+        : [PlaceOf(Row.Item.Actor.Name, "inbox-who")];
+
     private IEnumerable<Part> Parts
     {
         get
         {
             string? subject = Row.IsGroup ? Row.Item.Group!.Subject : Row.Item.Subject;
-            List<Part> named = new[] { PlaceOf(Row.Item.Actor.Name, "inbox-who"), PlaceOf(subject, "inbox-which") }.OfType<Part>().OrderBy(part => part.Start).ToList();
+            List<Part> named = new[] { PlaceOf(subject, "inbox-which") }.Concat(Who).OfType<Part>().OrderBy(part => part.Start).ToList();
             int read = 0;
             foreach (Part part in named.Where(part => part.Start >= read))
             {

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Names;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -10,9 +11,6 @@ namespace Hasana.Server.Client.Extensions;
 public static class UserTextExtensions
 {
     private const string FIRST_PLACEHOLDER = "{0}";
-
-    /// <summary>How many names stand beside a count of the others.</summary>
-    private const int NAMED_BESIDE_OTHERS = 2;
 
     private static readonly Regex PLACEHOLDER = new(@"\{([0-9]+)\}");
 
@@ -75,17 +73,14 @@ public static class UserTextExtensions
         }
     };
 
-    /// <summary><paramref name="names" />, two or more, in one line of words: all of them up to <paramref name="mostNamed" />, two or three, else the first two and a count of the others.</summary>
-    public static RenderFragment NamesOf(this IStringLocalizer<Strings> localizer, IReadOnlyList<string> names, int mostNamed)
+    /// <summary><paramref name="names" />, one or more, in one line of words, with a count of the others if there are any.</summary>
+    public static RenderFragment NamesOf(this IStringLocalizer<Strings> localizer, NamesAndOthers names) => names switch
     {
-        int others = names.Count - NAMED_BESIDE_OTHERS;
-        return names.Count switch
-        {
-            2 => localizer.WithUserText("NamesTwo", names[0], names[1]),
-            3 when mostNamed >= 3 => localizer.WithUserText("NamesThree", names[0], names[1], names[2]),
-            _ => localizer.WithUserText("NamesAndOthers".PluralKey(others), names[0], names[1], others.ToString()),
-        };
-    }
+        { Others: > 0 } => localizer.WithUserText("NamesAndOthers".PluralKey(names.Others), names.Names[0], names.Names[1], names.Others.ToString()),
+        { Names: [string first, string second, string third] } => localizer.WithUserText("NamesThree", first, second, third),
+        { Names: [string first, string second] } => localizer.WithUserText("NamesTwo", first, second),
+        _ => NameOf(names.Names[0]),
+    };
 
     /// <summary>
     ///     <paramref name="option" /> as plain text for an option of a list: its name as it is typed, and each text among <paramref name="others" />,
@@ -108,4 +103,11 @@ public static class UserTextExtensions
         LocalizedString separator = localizer["ListSeparator"];
         return new LocalizedString(separator.Name, string.Join(separator, words));
     }
+
+    private static RenderFragment NameOf(string name) => builder =>
+    {
+        builder.OpenComponent<UserText>(0);
+        builder.AddComponentParameter(1, nameof(UserText.Text), name);
+        builder.CloseComponent();
+    };
 }

@@ -437,7 +437,7 @@ _Avoid_: Trashed, Archived (an archived project stays visible)
 ## Inbox
 
 **Notice**:
-What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it.
+What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it, except that of an Appreciation, which stays in the Inbox.
 _Avoid_: Notification, alert
 
 **Notice channel**:

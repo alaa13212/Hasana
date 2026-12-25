@@ -3,8 +3,8 @@ using System.Resources;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
-using Hasana.Infrastructure.Appreciations;
 
 namespace Hasana.Infrastructure.Inbox;
 
@@ -71,7 +71,7 @@ internal sealed class NoticeWriter : INoticeWriter
     };
 
     /// <summary>The isolated names of <paramref name="givers" />, with a count of those it leaves unnamed.</summary>
-    private static string GiversOf(AppreciationGivers givers, CultureInfo culture)
+    private static string GiversOf(NamesAndOthers givers, CultureInfo culture)
     {
         string[] names = givers.Names.Select(name => name.Isolated()).ToArray();
         return givers.Others > 0 ? string.Format(culture, TemplateOf(GIVERS_KEY + OTHERS_SUFFIX + givers.Others.PluralForm(), culture), names[0], names[1], givers.Others)

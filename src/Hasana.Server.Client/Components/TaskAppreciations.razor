@@ -3,6 +3,7 @@
 @using Hasana.Application.Appreciations
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
 @using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
@@ -84,9 +85,6 @@
     /// <summary>How many stickers show before the rest are unfolded.</summary>
     private const int SHOWN = 5;
 
-    /// <summary>The most givers a celebration names all of.</summary>
-    private const int MOST_NAMED = 3;
-
     private CelebrationPlayer _player = null!;
     private bool _isUnfolded;
     private bool _isSaving;
@@ -166,7 +164,7 @@
             return;
 
         List<string> givers = unseen.Select(given => given.Name).ToList();
-        _player.Play(unseen.Select(given => given.Celebration).Distinct().ToList(), Localizer.WithUserText("AppreciationFrom", givers.Count == 1 ? givers[0] : Localizer.NamesOf(givers, MOST_NAMED)));
+        _player.Play(unseen.Select(given => given.Celebration).Distinct().ToList(), Localizer.WithUserText("AppreciationFrom", Localizer.NamesOf(NamesAndOthers.UpToThree(givers, givers.Count))));
     }
 
     /// <summary>Gives the reader's Appreciation, or changes the one they gave, and plays it.</summary>

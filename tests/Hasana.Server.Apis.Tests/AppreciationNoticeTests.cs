@@ -36,7 +36,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
 
     [Theory]
     [InlineData("en", "Dina Saleh appreciated Sketch|Sami Nasser and Dina Saleh appreciated Sketch|Lina Farouk, Sami Nasser and Dina Saleh appreciated Sketch|Omar Haddad, Lina Farouk and 2 others appreciated Sketch")]
-    [InlineData("ar", "وصلك شكر على Sketch من Dina Saleh|وصلك شكر على Sketch من Sami Nasser وDina Saleh|وصلك شكر على Sketch من Lina Farouk، Sami Nasser وDina Saleh|وصلك شكر على Sketch من Omar Haddad، Lina Farouk وشخصين آخرين")]
+    [InlineData("ar", "وصلك شكر على Sketch من Dina Saleh|وصلك شكر على Sketch من Sami Nasser وDina Saleh|وصلك شكر على Sketch من Lina Farouk وSami Nasser وDina Saleh|وصلك شكر على Sketch من Omar Haddad وLina Farouk وشخصين آخرين")]
     public async Task One_item_names_up_to_three_givers_or_two_and_a_count_newest_first(string language, string sentences)
     {
         await _cast.Workspace.Server.Api<IPersonLanguageService>(_cast.Mona.Browser).SaveAsync(Language.Find(language)!, Ct);
@@ -111,7 +111,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task The_only_giver_who_takes_theirs_back_and_gives_again_brings_a_New_item_only_when_the_first_was_never_seen(bool isFirstSeen)
+    public async Task The_only_giver_who_takes_theirs_back_and_gives_again_brings_an_item_that_is_not_New_and_a_celebration(bool isFirstSeen)
     {
         await GiveAsync(_cast.Dina);
         if (isFirstSeen)
@@ -121,8 +121,27 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
         Assert.Empty(await ToldAsync());
         await GiveAsync(_cast.Dina);
 
-        Assert.Equal(!isFirstSeen, (await SingleAsync()).IsNew);
+        Assert.False((await SingleAsync()).IsNew);
+        Assert.True((await ReadAsync()).HasUnseen);
         Assert.Single(await SeeAsync());
+    }
+
+    [Fact]
+    public async Task One_of_two_givers_who_takes_theirs_back_before_the_assignee_looks_does_not_make_the_item_New_again_that_day()
+    {
+        await GiveAsync(_cast.Dina);
+        await SeeAsync();
+        await GiveAsync(_cast.Sami);
+        await Service(_cast.Sami).TakeBackAppreciationAsync(_task, Ct);
+        Assert.True((await SingleAsync()).IsNew);
+        Assert.Empty(await SeeAsync());
+
+        await GiveAsync(_cast.Sami);
+
+        InboxItemView again = await SingleAsync();
+        Assert.False(again.IsNew);
+        Assert.Equal("Sami Nasser and Dina Saleh appreciated Sketch", Plain(again.Text));
+        Assert.Equal("Sami Nasser", Assert.Single(await SeeAsync()).Name);
     }
 
     [Fact]

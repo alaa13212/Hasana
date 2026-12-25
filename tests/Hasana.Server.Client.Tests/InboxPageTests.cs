@@ -85,6 +85,24 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "\u2068Huda\u2069, \u2068سارة\u2069 and 2 others appreciated \u2068Sketch\u2069")]
+    [InlineData("ar", "وصلك شكر على \u2068Sketch\u2069 من \u2068Huda\u2069 و\u2068سارة\u2069 وشخصين آخرين")]
+    public void Appreciations_show_every_giver_they_name_as_who(string code, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
+        [
+            new InboxItemView(5, NoticeKind.Appreciated, new PersonSummary(1, "Huda", "huda@alnoor.example").AsActor(), 21, 1, text, DefaultServerAnswers.POSTED, true) { Subject = "Sketch" },
+        ]);
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal(["\u2068Huda\u2069", "\u2068سارة\u2069"], page.FindAll("#inbox-item-5 .inbox-who").Select(who => who.TextContent));
+        Assert.Equal("\u2068Sketch\u2069", page.Find("#inbox-item-5 .inbox-which").TextContent);
+        Assert.Equal(text, string.Concat(page.FindAll("#inbox-item-5 .inbox-sentence span").Select(part => part.TextContent)));
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("ar")]
     public void An_infected_file_shows_a_file_icon_in_place_of_a_persons_avatar(string code)

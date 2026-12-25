@@ -1,15 +1,12 @@
 @using Hasana.Application.People
 @using Hasana.Application.Teams
+@using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (People.Count == 1)
+@if (People.Count > 0)
 {
-    <UserText Text="@People[0].Name"/>
-}
-else if (People.Count > 1)
-{
-    @Localizer.NamesOf(People.Select(person => person.Name).ToList(), NAMED)
+    @Localizer.NamesOf(NamesAndOthers.UpToTwo(People.Select(person => person.Name).ToList()))
 }
 
 @foreach ((int index, TeamSummary team) in Teams.Index())
@@ -22,9 +19,6 @@ else if (People.Count > 1)
 }
 
 @code {
-    /// <summary>The most people that are all named; of more, the rest are counted.</summary>
-    private const int NAMED = 2;
-
     /// <summary>The people named, in one line of words.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<PersonSummary> People { get; set; } = [];

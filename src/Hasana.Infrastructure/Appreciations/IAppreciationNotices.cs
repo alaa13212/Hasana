@@ -1,4 +1,5 @@
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Names;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Appreciations;
@@ -23,5 +24,5 @@ internal interface IAppreciationNotices
     Task<bool> IsNewAsync(ThankedPerson thanked, CancellationToken cancellationToken);
 
     /// <summary>Who gave the Appreciations that those of <paramref name="items" /> about some tell of, by the id of the item.</summary>
-    Task<IReadOnlyDictionary<long, AppreciationGivers>> ReadGiversAsync(IReadOnlyList<InboxItem> items, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<long, NamesAndOthers>> ReadGiversAsync(IReadOnlyList<InboxItem> items, CancellationToken cancellationToken);
 }

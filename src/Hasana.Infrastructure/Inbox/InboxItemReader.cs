@@ -6,6 +6,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Appreciations;
@@ -41,7 +42,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
         IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken);
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(rules, language));
-        IReadOnlyDictionary<long, AppreciationGivers> givers = await appreciations.ReadGiversAsync(read, cancellationToken);
+        IReadOnlyDictionary<long, NamesAndOthers> givers = await appreciations.ReadGiversAsync(read, cancellationToken);
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
         {
             IsRuleKnown = item.RuleId is { } ruleId && rules.Contains(ruleId),
@@ -107,6 +108,6 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         public InboxGroupView? Group { get; init; }
 
         /// <summary>Who gave the Appreciations the item tells of; null for one of any other kind.</summary>
-        public AppreciationGivers? Givers { get; init; }
+        public NamesAndOthers? Givers { get; init; }
     }
 }
