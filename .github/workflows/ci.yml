@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        share: [1, 2, 3, 4]
     steps:
       # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4, 5, 6]
+        share: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
