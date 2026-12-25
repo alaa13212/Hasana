@@ -1,15 +1,13 @@
+@inherits KeyHandlingBase
 @using System.Globalization
 @using Hasana.Application.ActivityGrids
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@implements IAsyncDisposable
-@inject IBrowserKeyboard Keyboard
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="activity-scroll" dir="rtl">
-    <div class="activity-squares" dir="ltr" role="group" aria-label="@PeriodText" style="@($"--weeks: {_weeks.Count}")" @ref="_grid" @onkeydown="MoveAsync" @onpointerleave="() => _pointed = null">
+    <div class="activity-squares" dir="ltr" role="group" aria-label="@PeriodText" style="@($"--weeks: {_weeks.Count}")" @ref="KeyTarget" @onkeydown="MoveAsync" @onpointerleave="() => _pointed = null">
         <span class="activity-corner" aria-hidden="true"></span>
         @for (int place = 0; place < WorkingCalendar.DAYS_IN_WEEK; place++)
         {
@@ -46,20 +44,14 @@
 
 @code {
     private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
-    private const string ARROW_RIGHT_KEY = "ArrowRight";
-    private const string ARROW_LEFT_KEY = "ArrowLeft";
-    private const string ARROW_DOWN_KEY = "ArrowDown";
-    private const string ARROW_UP_KEY = "ArrowUp";
 
-    private static readonly string[] ARROW_KEYS = [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY];
+    private static readonly string[] ARROW_KEYS = [KeyNames.ARROW_RIGHT, KeyNames.ARROW_LEFT, KeyNames.ARROW_DOWN, KeyNames.ARROW_UP];
 
     private readonly Dictionary<DateOnly, ElementReference> _days = [];
     private ActivityGridView? _shown;
     private IReadOnlyList<ActivityGridWeek> _weeks = [];
     private IReadOnlyDictionary<DateOnly, ActivityGridDay> _active = new Dictionary<DateOnly, ActivityGridDay>();
     private IReadOnlyDictionary<DateOnly, string> _words = new Dictionary<DateOnly, string>();
-    private ElementReference _grid;
-    private IAsyncDisposable? _keyDefaults;
     private DateOnly _reachable;
     private DateOnly? _pointed;
     private DateOnly? _focused;
@@ -84,14 +76,10 @@
     [Parameter, EditorRequired]
     public EventCallback<DateOnly> OnPick { get; set; }
 
+    protected override IReadOnlyList<string> HandledKeys => ARROW_KEYS;
+
     /// <summary>What the day last pointed at or focused holds, else how much the whole grid does.</summary>
     private string Facts => (_pointed ?? _focused) is { } day ? _words[day] : Localizer["FinishedWorkPeriod", PeriodText.Isolated(), Localizer.FinishedWorkTotal(Grid.Days.Sum(active => active.Total))];
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_keyDefaults is not null)
-            await _keyDefaults.DisposeAsync();
-    }
 
     /// <summary>Puts the focus on the square the Tab key reaches.</summary>
     public ValueTask FocusAsync() => _days[_reachable].FocusAsync();
@@ -109,12 +97,6 @@
         _reachable = Grid.To;
         _pointed = null;
         _focused = null;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            _keyDefaults = await Keyboard.PreventDefaultsAsync(_grid, ARROW_KEYS);
     }
 
     /// <summary>The short name of the weekday at <paramref name="place" /> of a column, from 0.</summary>
@@ -137,10 +119,10 @@
     {
         int days = key.Key switch
         {
-            ARROW_RIGHT_KEY => WorkingCalendar.DAYS_IN_WEEK,
-            ARROW_LEFT_KEY => -WorkingCalendar.DAYS_IN_WEEK,
-            ARROW_DOWN_KEY => 1,
-            ARROW_UP_KEY => -1,
+            KeyNames.ARROW_RIGHT => WorkingCalendar.DAYS_IN_WEEK,
+            KeyNames.ARROW_LEFT => -WorkingCalendar.DAYS_IN_WEEK,
+            KeyNames.ARROW_DOWN => 1,
+            KeyNames.ARROW_UP => -1,
             _ => 0,
         };
         DateOnly day = _reachable.AddDays(days);

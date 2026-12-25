@@ -1,0 +1,211 @@
+@inherits KeyHandlingBase
+@using System.Globalization
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="date-month">
+    <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="() => ShowMonthAsync(BACKWARD)"/>
+    <span aria-live="polite">@Focused.ToMonthAndYear()</span>
+    <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="() => ShowMonthAsync(FORWARD)"/>
+</div>
+<table role="grid" @ref="KeyTarget" @onkeydown="HandleKeyAsync" @onmouseleave="() => OnPoint.InvokeAsync(null)">
+    <thead>
+    <tr>
+        @foreach (DateOnly day in FirstDay.WeeksOfMonth(Focused).First())
+        {
+            <th scope="col" class="@(Calendar.IsWorkingDay(day) ? null : NON_WORKING_DAY_CLASS)" abbr="@Format.GetDayName(day.DayOfWeek)">@Format.GetShortestDayName(day.DayOfWeek)</th>
+        }
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (DateOnly[] week in FirstDay.WeeksOfMonth(Focused))
+    {
+        <tr>
+            @foreach (DateOnly day in week)
+            {
+                bool isWorkingDay = Calendar.IsWorkingDay(day);
+                <td @key="day" role="gridcell" class="@CellClass(day, isWorkingDay)" aria-selected="@(IsPicked(day) ? "true" : "false")">
+                    <button type="button" class="@DayClass(day)" tabindex="@(day == Focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
+                            data-date="@day.ToIsoDate()"
+                            aria-label="@NameOf(day)"
+                            aria-current="@(day == Calendar.Today ? CURRENT_DATE : null)"
+                            title="@RemarksOn(day, isWorkingDay)"
+                            disabled="@(day > LatestDay)"
+                            @ref="_days[day]" @onclick="() => OnPick.InvokeAsync(day)" @onmouseenter="pointer => PointAsync(pointer, day)">
+                        @day.Day.ToString(CultureInfo.CurrentCulture)
+                    </button>
+                </td>
+            }
+        </tr>
+    }
+    </tbody>
+</table>
+
+@code {
+    private const string CURRENT_DATE = "date";
+    private const int REACHABLE_TAB_INDEX = 0;
+    private const int UNREACHABLE_TAB_INDEX = -1;
+    private const int FORWARD = 1;
+    private const int BACKWARD = -1;
+    private const string DAY_NAME_FORMAT = "d MMMM";
+    private const string DAY_NAME_WITH_YEAR_FORMAT = "d MMMM yyyy";
+    private const string DAY_CLASS = "btn btn-ghost date-day";
+    private const string NON_WORKING_DAY_CLASS = "non-working-day";
+    private const string OUTSIDE_DAY_CLASS = "outside-day";
+    private const string RANGE_START_CLASS = "range-start";
+    private const string RANGE_END_CLASS = "range-end";
+    private const string BETWEEN_CLASS = "date-between";
+    private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
+    private const string TODAY_CLASS = "today";
+    private const string PAST_DAY_CLASS = "past-day";
+
+    private static readonly string[] GRID_KEYS =
+        [KeyNames.ARROW_RIGHT, KeyNames.ARROW_LEFT, KeyNames.ARROW_DOWN, KeyNames.ARROW_UP, KeyNames.PAGE_DOWN, KeyNames.PAGE_UP, KeyNames.HOME, KeyNames.END, KeyNames.ENTER];
+
+    private static DateTimeFormatInfo Format => CultureInfo.CurrentCulture.DateTimeFormat;
+
+    private readonly Dictionary<DateOnly, ElementReference> _days = new();
+    private bool _shouldFocusDay;
+
+    /// <summary>The organisation's working calendar, which says which days to shade.</summary>
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    /// <summary>The day the keys move from, whose month shows.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Focused { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly> FocusedChanged { get; set; }
+
+    /// <summary>The dates picked.</summary>
+    [Parameter, EditorRequired]
+    public DateRange Dates { get; set; }
+
+    /// <summary>The last day that can be picked; null for any.</summary>
+    [Parameter]
+    public DateOnly? LatestDay { get; set; }
+
+    /// <summary>The days marked in the month.</summary>
+    [Parameter]
+    public IReadOnlyList<DateMark> Marks { get; set; } = [];
+
+    /// <summary>Runs with the day the person picks.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnPick { get; set; }
+
+    /// <summary>Runs with the day the person is on as they press Enter.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnEnter { get; set; }
+
+    /// <summary>Runs with the day the person points at or moves to, and with null once they point elsewhere.</summary>
+    [Parameter]
+    public EventCallback<DateOnly?> OnPoint { get; set; }
+
+    protected override IReadOnlyList<string> HandledKeys => GRID_KEYS;
+
+    /// <summary>The organisation's first day of the week, which the columns start from.</summary>
+    private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;
+
+    /// <summary>Moves focus to the focused day once it shows.</summary>
+    public void FocusDay()
+    {
+        _shouldFocusDay = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!_shouldFocusDay || !_days.TryGetValue(Focused, out ElementReference day))
+            return;
+
+        _shouldFocusDay = false;
+        await day.FocusAsync();
+    }
+
+    /// <summary><paramref name="day" /> as a screen reader says it, with what it is marked for; null where its number says it all.</summary>
+    private string? NameOf(DateOnly day)
+    {
+        string[] marks = MarksOn(day).Select(mark => mark.Name).ToArray();
+        if (IsInMonth(day) && marks.Length == 0)
+            return null;
+
+        string name = day.ToString(day.Year == Calendar.Today.Year ? DAY_NAME_FORMAT : DAY_NAME_WITH_YEAR_FORMAT, CultureInfo.CurrentCulture);
+        return string.Join(Localizer["ListSeparator"], marks.Prepend(name));
+    }
+
+    /// <summary>What <paramref name="day" /> is marked for and whether it is a day off, shown on hover; null for neither.</summary>
+    private string? RemarksOn(DateOnly day, bool isWorkingDay)
+    {
+        string[] remarks = [.. MarksOn(day).Select(mark => mark.Name), .. isWorkingDay ? Array.Empty<string>() : [Localizer["NonWorkingDay"]]];
+        return remarks.Length == 0 ? null : string.Join(Localizer["ListSeparator"], remarks);
+    }
+
+    private IEnumerable<DateMark> MarksOn(DateOnly day) => Marks.Where(mark => mark.Day == day);
+
+    /// <summary>What shades the cell of <paramref name="day" />: a day off, and its place in the range.</summary>
+    private string CellClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]
+    {
+        isWorkingDay ? null : NON_WORKING_DAY_CLASS,
+        Dates.Start < Dates.End && day == Dates.Start ? RANGE_START_CLASS : null,
+        Dates.Start < Dates.End && day == Dates.End ? RANGE_END_CLASS : null,
+        day > Dates.Start && day < Dates.End ? BETWEEN_CLASS : null,
+    }.OfType<string>());
+
+    private string DayClass(DateOnly day) => string.Join(' ', new[]
+    {
+        DAY_CLASS,
+        IsPicked(day) ? SELECTED_DAY_CLASS : null,
+        day == Calendar.Today ? TODAY_CLASS : null,
+        day < Calendar.Today && !IsPicked(day) ? PAST_DAY_CLASS : null,
+        IsInMonth(day) ? null : OUTSIDE_DAY_CLASS,
+    }.Concat(MarksOn(day).Select(mark => mark.Class)).OfType<string>());
+
+    private bool IsInMonth(DateOnly day) => day.Month == Focused.Month;
+
+    private bool IsPicked(DateOnly day) => day == Dates.End || day == Dates.Start;
+
+    /// <summary>Tells that <paramref name="day" /> is pointed at, unless it came under a pointer that did not move.</summary>
+    private Task PointAsync(MouseEventArgs pointer, DateOnly day) => pointer is { MovementX: 0, MovementY: 0 } ? Task.CompletedTask : OnPoint.InvokeAsync(day);
+
+    private async Task HandleKeyAsync(KeyboardEventArgs key)
+    {
+        if (key.Key == KeyNames.ENTER)
+        {
+            await OnEnter.InvokeAsync(Focused);
+            return;
+        }
+
+        if (DayAfter(key.Key) is not { } day)
+            return;
+
+        DateOnly reachable = day > LatestDay ? LatestDay.Value : day;
+        _shouldFocusDay = true;
+        await FocusedChanged.InvokeAsync(reachable);
+        await OnPoint.InvokeAsync(reachable);
+    }
+
+    /// <summary>The day <paramref name="key" /> moves the focus to, or null when it is no movement key.</summary>
+    private DateOnly? DayAfter(string key)
+    {
+        bool isRightToLeft = Language.Current.Direction == TextDirection.Rtl;
+        return key switch
+        {
+            KeyNames.ARROW_RIGHT => Focused.AddDays(isRightToLeft ? BACKWARD : FORWARD),
+            KeyNames.ARROW_LEFT => Focused.AddDays(isRightToLeft ? FORWARD : BACKWARD),
+            KeyNames.ARROW_DOWN => Focused.AddDays(WorkingCalendar.DAYS_IN_WEEK),
+            KeyNames.ARROW_UP => Focused.AddDays(-WorkingCalendar.DAYS_IN_WEEK),
+            KeyNames.PAGE_DOWN => Focused.AddMonths(FORWARD),
+            KeyNames.PAGE_UP => Focused.AddMonths(BACKWARD),
+            KeyNames.HOME => FirstDay.FirstDayOfWeekOf(Focused),
+            KeyNames.END => FirstDay.FirstDayOfWeekOf(Focused).AddDays(WorkingCalendar.DAYS_IN_WEEK - 1),
+            _ => null,
+        };
+    }
+
+    private Task ShowMonthAsync(int direction) => FocusedChanged.InvokeAsync(Focused.AddMonths(direction));
+}

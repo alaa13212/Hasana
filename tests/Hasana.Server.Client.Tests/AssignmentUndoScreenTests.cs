@@ -50,22 +50,30 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
     public void Accepting_from_triage_holds_notices_and_offers_Undo(string code, string headline)
     {
         UseLanguage(code);
-        TaskDetail waiting = DefaultServerAnswers.BARE_TASK_DETAIL with
-        {
-            Name = "Rig the hero",
-            AssigneeTeam = new AssigneeTeam(1, "Art"),
-            Triage = new TriageRights(CanTriage: true, CanClaim: false),
-        };
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
-        IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
-            .Add(component => component.Detail, waiting)
-            .Add(component => component.Teams, []));
-        triage.WaitForElement("#accept-task-form");
+        IRenderedComponent<TaskTriage> triage = ShowTriage();
         triage.Find("#accept-task-form").Submit();
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.True(sent.IsNoticeHeld);
         message.WaitForAssertion(() => Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "9 dec - 11 dec")]
+    [InlineData("ar", "9 ديسمبر - 11 ديسمبر")]
+    public void Accepting_from_triage_takes_the_range_typed_with_it(string code, string typed)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskTriage> triage = ShowTriage();
+
+        triage.Find("#accept-due-date").Click();
+        triage.Find("#accept-due-date-end").Input(typed);
+        triage.Find("#accept-due-date-end").KeyDown("Enter");
+        triage.Find("#accept-task-form").Submit();
+
+        AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Equal((new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 11)), (sent.StartDate, sent.DueDate));
     }
 
     [Theory]
@@ -87,5 +95,20 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.True(sent.IsNoticeHeld);
         message.WaitForAssertion(() => Assert.Contains(headline, message.Find("#undo-message [role=status]").TextContent));
+    }
+
+    private IRenderedComponent<TaskTriage> ShowTriage()
+    {
+        TaskDetail waiting = DefaultServerAnswers.BARE_TASK_DETAIL with
+        {
+            Name = "Rig the hero",
+            AssigneeTeam = new AssigneeTeam(1, "Art"),
+            Triage = new TriageRights(CanTriage: true, CanClaim: false),
+        };
+        IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
+            .Add(component => component.Detail, waiting)
+            .Add(component => component.Teams, []));
+        triage.WaitForElement("#accept-task-form");
+        return triage;
     }
 }

@@ -21,8 +21,8 @@ const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
 
-/** A menu the browser opens over the page and closes itself, on Escape too. */
-const POPOVER = "[popover]:popover-open";
+/** A menu the browser opens over the page, which closes on Escape by itself, unlike one with a backdrop of its own. */
+const POPOVER = "[popover]:popover-open:not([data-phone-sheet], [data-menu-backdrop])";
 
 /** A list or box open in the page itself, which closes on Escape pressed in it. */
 const OPEN_LIST = "[data-closes-on-escape]";
@@ -315,7 +315,12 @@ function closeMenu(event) {
         return true;
 
     event.stopImmediatePropagation();
-    backdrop.click();
+    const menu = backdrop.nextElementSibling;
+    if (menu?.matches(OPEN_LIST))
+        menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    else
+        backdrop.click();
+
     return true;
 }
 

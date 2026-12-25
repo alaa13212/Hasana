@@ -244,7 +244,7 @@ internal sealed class TaskHands(
         AssignTaskForm form = request.Form;
         RefusalRules.Enforce(form);
         AssignmentChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayShiftDependentsAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             if (actor.Rule is not null && IsWhereAsked(task, form))
                 return;
@@ -261,7 +261,7 @@ internal sealed class TaskHands(
 
             DateChangeResult? dateResult = null;
             if (placement.AssigneeId is not null)
-                dateResult = await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream, Trace = trace }, cancellationToken);
+                dateResult = await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { StartDate = form.StartDate, Downstream = downstream, Trace = trace }, cancellationToken);
             else
                 await ApplyIntakeArrivalAsync(task, new IntakeArrival(placement, trace), cancellationToken);
 
@@ -366,9 +366,12 @@ internal sealed class TaskHands(
         };
     }
 
-    /// <summary>Whether <paramref name="form" /> names a Due date later than the task's, or one for a task without, as only such a move shifts dependents.</summary>
-    private async Task<bool> MayPushDueLaterAsync(AssignTaskForm form, CancellationToken cancellationToken)
+    /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without.</summary>
+    private async Task<bool> MayShiftDependentsAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
+        if (form.StartDate is not null)
+            return true;
+
         if (form.DueDate is not { } due)
             return false;
 
@@ -484,33 +487,36 @@ internal sealed class TaskHands(
             trace?.Entries.Add(entry);
         }
 
-        await RequireDueDateChangeAllowedAsync(task, assignment, cancellationToken);
+        await RequireDateChangeAllowedAsync(task, assignment, cancellationToken);
         task.Place(placement, clock.GetUtcNow());
         task.LeaveIntake();
-        return await ApplyDueDateOnAssignAsync(task, assignment, cancellationToken);
+        return await ApplyDatesOnAssignAsync(task, assignment, cancellationToken);
     }
 
-    private async Task RequireDueDateChangeAllowedAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
+    private async Task RequireDateChangeAllowedAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
     {
-        if (assignment.IsInIntake || assignment.DueDate is not { } explicitDue || explicitDue == task.DueDate)
+        bool isDueMoved = assignment.DueDate is { } due && due != task.DueDate;
+        bool isStartMoved = assignment.StartDate is { } start && start != task.StartDate;
+        if (assignment.IsInIntake || (!isDueMoved && !isStartMoved))
             return;
 
         await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
     }
 
-    /// <summary>Gives the task the Due date the assignment names or, accepting from Intake, defaults to; answers the Date change that can be undone, or null.</summary>
-    private async Task<DateChangeResult?> ApplyDueDateOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
+    /// <summary>Gives the task the dates the assignment names, the Due date by default when accepting from Intake; answers the Date change that can be undone, or null.</summary>
+    private async Task<DateChangeResult?> ApplyDatesOnAssignAsync(TaskItem task, DirectAssignment assignment, CancellationToken cancellationToken)
     {
         DateOnly? due = assignment.DueDate;
         if (due is null && assignment.IsInIntake)
             due = DueWhenAccepted(task, await db.IsRepeatCopyAsync(task.Id, cancellationToken));
 
-        if (due is null)
+        if (due is null && assignment.StartDate is null)
             return null;
 
         DateChangeResult moved = await moves.MoveAsync(new DueDateMove(task, assignment.IsInIntake ? DueDateMoveKind.Accepting : DueDateMoveKind.ByHand)
         {
-            Due = new DateUpdate(due),
+            Due = due is null ? null : new DateUpdate(due),
+            Start = assignment.StartDate is { } start ? new DateUpdate(start) : null,
             Ticket = assignment.Trace?.Ticket,
             Downstream = assignment.Downstream,
         }, cancellationToken);
@@ -754,6 +760,9 @@ internal sealed class TaskHands(
     /// <summary>A direct assignment with the optional Due date set when accepting from Intake.</summary>
     private readonly record struct DirectAssignment(AssignmentPlacement Placement, DateOnly? DueDate, bool IsInIntake)
     {
+        /// <summary>The Start date the assignment names; null for none.</summary>
+        public DateOnly? StartDate { get; init; }
+
         /// <summary>The tasks downstream of the task that the change already holds; null when it holds only the task.</summary>
         public HeldDownstream? Downstream { get; init; }
 

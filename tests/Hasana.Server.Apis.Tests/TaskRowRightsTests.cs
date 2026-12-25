@@ -48,6 +48,30 @@ public sealed class TaskRowRightsTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_row_says_what_the_task_pane_says_a_change_of_the_dates_reaches()
+    {
+        long asked = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the cape");
+        await _cast.Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = asked, Date = THURSDAY }, Ct);
+        await _cast.Mona.AssignTeamAsync(asked, _cast.StudioId);
+
+        foreach (TestWorkspace.Member reader in new[] { _cast.Mona, _cast.Lina })
+        {
+            TaskDetail pane = await reader.Tasks.GetTaskAsync(asked, Ct);
+            TaskDateStakes stakes = Assert.Single(await RightsAsync(reader, asked)).Dates!.Stakes;
+            Assert.Equal(new TaskDateStakes { RequestedDate = THURSDAY, IsRequesterTold = reader != _cast.Mona }, stakes);
+            Assert.Equal(TaskDateStakes.From(pane, reader.Id), stakes);
+        }
+    }
+
+    [Fact]
+    public async Task A_row_says_that_clearing_the_Due_date_stops_a_Repeat()
+    {
+        await _cast.Mona.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = _sketch, Kind = RepeatKind.Weekly, Weekdays = [DayOfWeek.Friday] }, Ct);
+
+        Assert.Equal(new TaskDateStakes { HasRepeat = true }, Assert.Single(await RightsAsync(_cast.Mona, _sketch)).Dates!.Stakes);
+    }
+
+    [Fact]
     public async Task Someone_beside_the_assignee_may_assign_the_task_but_not_move_its_dates()
     {
         TaskRowRights right = Assert.Single(await RightsAsync(_huda, _sketch));

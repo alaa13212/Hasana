@@ -80,3 +80,28 @@ test("Ctrl+Enter acts though a link or button has focus", () => {
 
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, link), ["complete"]);
 });
+
+test("Escape pressed outside an open date picker is passed to the picker, and closes other menus by their backdrop", () => {
+    assert.deepEqual(escapeOutside("[data-closes-on-escape]"), ["Escape"]);
+    assert.deepEqual(escapeOutside(null), ["backdrop"]);
+});
+
+/** What Escape does to an open menu that answers to this selector: the key it is passed, or the click on its backdrop. */
+function escapeOutside(selector) {
+    const done = [];
+    globalThis.KeyboardEvent = class extends Event {
+        constructor(type, { key, ...init }) {
+            super(type, init);
+            this.key = key;
+        }
+    };
+    const menu = { matches: each => each === selector, contains: () => false, dispatchEvent: event => done.push(event.key) };
+    const backdrop = { parentElement: { contains: () => false }, nextElementSibling: menu, click: () => done.push("backdrop") };
+    globalThis.window = new EventTarget();
+    globalThis.document = { querySelector: () => null, querySelectorAll: each => each === "[data-menu-backdrop]" ? [backdrop] : [] };
+    listen([], { invokeMethodAsync: async () => {} });
+    const event = new Event("keydown", { cancelable: true });
+    Object.defineProperty(event, "target", { value: elementIn([]) });
+    window.dispatchEvent(Object.assign(event, { key: "Escape", code: "Escape", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, repeat: false }));
+    return done;
+}

@@ -63,7 +63,7 @@ public interface ITaskService
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />, and with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
+    ///     Refuses its dates as <see cref="ITaskDateService.ChangeDatesAsync" /> does, and with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />, and with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
     /// </summary>
     Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 

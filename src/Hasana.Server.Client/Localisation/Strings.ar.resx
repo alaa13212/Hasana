@@ -12291,4 +12291,37 @@
   <data name="AddPastedTasksOther" xml:space="preserve">
     <value>إضافة {0} مهمة</value>
   </data>
+  <data name="DatesDone" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="DateExamples" xml:space="preserve">
+    <value>28 ديسمبر أو +3</value>
+  </data>
+  <data name="DateRangeExamples" xml:space="preserve">
+    <value>الجمعة أو 20 - 28 ديسمبر</value>
+  </data>
+  <data name="DateNotUnderstood" xml:space="preserve">
+    <value>لم يُفهم هذا التاريخ. جرّب 28 ديسمبر أو الجمعة أو +3.</value>
+  </data>
+  <data name="DatesTaking" xml:space="preserve">
+    <value>{0} – {1}، {2}</value>
+  </data>
+  <data name="ClearDateStopsRepeat" xml:space="preserve">
+    <value>مسح التاريخ يوقف التكرار أيضًا.</value>
+  </data>
+  <data name="DueDateClockStopped" xml:space="preserve">
+    <value>الوقت متوقف أثناء انتظار مراجعة أو قرار، ويتأخر تاريخ الاستحقاق وحده بعد ذلك.</value>
+  </data>
+  <data name="PastRequestedTellsLeads" xml:space="preserve">
+    <value>بعد التاريخ المطلوب، {0}، يُبلَّغ قادة الفريق.</value>
+  </data>
+  <data name="PastRequested" xml:space="preserve">
+    <value>هذا بعد التاريخ المطلوب، {0}.</value>
+  </data>
+  <data name="DueDateTellsRequester" xml:space="preserve">
+    <value>يُبلَّغ طالب المهمة عند تغيير تاريخ الاستحقاق.</value>
+  </data>
+  <data name="AcceptTellsRequester" xml:space="preserve">
+    <value>يُبلَّغ طالب المهمة إذا تغيّر تاريخ الاستحقاق إلى يوم غير التاريخ المطلوب، {0}.</value>
+  </data>
 </root>
