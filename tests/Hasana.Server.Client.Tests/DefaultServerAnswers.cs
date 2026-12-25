@@ -546,6 +546,7 @@ internal static class DefaultServerAnswers
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
+        server.Answer<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), new RulesInUse([], 0, 0));
         server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, []));
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);

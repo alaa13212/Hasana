@@ -1,0 +1,97 @@
+using Hasana.Application.Rules;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Rules;
+
+internal sealed class RuleFaults(HasanaDbContext db) : IRuleFaults
+{
+    public async Task<IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>>> ReadAsync(IReadOnlyCollection<Rule> rules, ReadScope? reader, CancellationToken cancellationToken)
+    {
+        Dictionary<Rule, IReadOnlyList<RuleUse>> uses = rules.ToDictionary(rule => rule, rule => RuleUses.Of(rule, cancellationToken));
+        List<RuleUse> all = uses.Values.SelectMany(used => used).ToList();
+        FoundThings found = await ReadThingsAsync(all, cancellationToken);
+        List<RuleUse> gone = all.Where(use => found.ReasonAgainst(use) is not null).ToList();
+        IReadOnlyDictionary<(RuleThing, long), string> names = reader is null || gone.Count == 0 ? new Dictionary<(RuleThing, long), string>() : await NameAsync(gone, reader, cancellationToken);
+        return uses.ToDictionary(used => used.Key, IReadOnlyList<RuleFault> (used) => used.Value.Where(use => found.ReasonAgainst(use) is not null).Select(FaultOf).Distinct().ToList());
+
+        RuleFault FaultOf(RuleUse use) => RuleFault.Of(use.Part, (found.ReasonAgainst(use)!.Value, names.GetValueOrDefault((use.Part.Thing, use.Part.Id)) ?? use.WrittenName));
+    }
+
+    public async Task<RuleFindings> FindAsync(Rule rule, CancellationToken cancellationToken) => (await FindAsync([rule], cancellationToken))[rule];
+
+    public async Task<IReadOnlyDictionary<Rule, RuleFindings>> FindAsync(IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken) =>
+        (await ReadAsync(rules, reader: null, cancellationToken)).ToDictionary(found => found.Key, found => FindingsOf(found.Value));
+
+    private static RuleFindings FindingsOf(IReadOnlyList<RuleFault> faults) =>
+        new(RuleFault.HealthOf(faults), faults.Where(fault => fault.Part.Id != 0).DistinctBy(fault => (fault.Part.Thing, fault.Part.Id)).ToDictionary(fault => (fault.Part.Thing, fault.Part.Id), fault => fault.Reason));
+
+    private static long[] IdsOf(IEnumerable<RuleUse> uses, RuleThing thing) => uses.Where(use => use.Part.Thing == thing && use.Part.Id != 0).Select(use => use.Part.Id).Distinct().ToArray();
+
+    /// <summary>Reads what there is of everything <paramref name="uses" /> name.</summary>
+    private async Task<FoundThings> ReadThingsAsync(List<RuleUse> uses, CancellationToken cancellationToken)
+    {
+        long[] ownIds = uses.Select(use => use.ProjectId).Distinct().ToArray();
+        long[] assignedIds = uses.Where(use => use.IsAssigned).Select(use => use.Part.Id).Distinct().ToArray();
+        (long[] projectIds, long[] sectionIds, long[] personIds, long[] teamIds) = (IdsOf(uses, RuleThing.Project), IdsOf(uses, RuleThing.Section), IdsOf(uses, RuleThing.Person), IdsOf(uses, RuleThing.Team));
+        (long[] fieldIds, long[] optionIds, long[] tagIds, long[] taskIds) = (IdsOf(uses, RuleThing.Field), IdsOf(uses, RuleThing.Option), IdsOf(uses, RuleThing.Tag), IdsOf(uses, RuleThing.Task));
+        return new FoundThings
+        {
+            ProjectIds = (await ListAsync(projectIds, db.Projects.Where(project => projectIds.Contains(project.Id)).Select(project => project.Id))).ToHashSet(),
+            Sections = (await ListAsync(sectionIds, db.Sections.AsNoTracking().Where(section => sectionIds.Contains(section.Id)))).ToDictionary(section => section.Id, section => section.ProjectId),
+            People = (await ListAsync(personIds, db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)))).ToDictionary(person => person.Id),
+            TeamsOf = (await ListAsync(assignedIds, db.TeamMemberships.AsNoTracking().Where(seat => assignedIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest)))
+                .ToLookup(seat => seat.PersonId, seat => seat.TeamId),
+            Owners = (await ListAsync(assignedIds, db.Projects.AsNoTracking().Where(project => ownIds.Contains(project.Id)))).ToDictionary(project => project.Id, project => project.TeamId),
+            TeamIds = (await ListAsync(teamIds, db.Teams.Where(team => teamIds.Contains(team.Id)).Select(team => team.Id))).ToHashSet(),
+            Fields = (await ListAsync(fieldIds, db.CustomFields.AsNoTracking().Where(field => fieldIds.Contains(field.Id)))).ToDictionary(field => field.Id),
+            OptionIds = (await ListAsync(optionIds, db.CustomFieldOptions.Where(option => optionIds.Contains(option.Id)).Select(option => option.Id))).ToHashSet(),
+            Tags = (await ListAsync(tagIds, db.ProjectTags.AsNoTracking().Where(listing => tagIds.Contains(listing.TagId) && ownIds.Contains(listing.ProjectId))))
+                .Select(listing => (listing.ProjectId, listing.TagId)).ToHashSet(),
+            Tasks = (await ListAsync(taskIds, db.Tasks.Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, task.ProjectId }))).ToDictionary(task => task.Id, task => task.ProjectId),
+        };
+
+        Task<List<T>> ListAsync<T>(long[] ids, IQueryable<T> things) => ids.Length == 0 ? Task.FromResult(new List<T>()) : things.ToListAsync(cancellationToken);
+    }
+
+    /// <summary>What the things <paramref name="gone" /> name are or were called, as far as <paramref name="reader" /> may know, by their kind and id.</summary>
+    private async Task<IReadOnlyDictionary<(RuleThing, long), string>> NameAsync(List<RuleUse> gone, ReadScope reader, CancellationToken cancellationToken)
+    {
+        Dictionary<(RuleThing, long), string> names = [];
+        IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(reader.Projects);
+        IQueryable<RuleGoneProject> purged = db.RuleGoneProjects.Where(reader.GoneProjects);
+        IQueryable<RuleGoneName> kept = db.RuleGoneNames.Where(name => projects.Any(project => project.Id == name.ProjectId) || purged.Any(project => project.ProjectId == name.ProjectId));
+        await AddKeptAsync(RuleThing.Section);
+        await AddAsync(RuleThing.Person, db.People.Select(person => new GoneThing { Id = person.Id, Name = person.Name }));
+        await AddAsync(RuleThing.Field, db.CustomFields.Select(field => new GoneThing { Id = field.Id, Name = field.Name }));
+        await AddAsync(RuleThing.Tag, db.Tags.Select(tag => new GoneThing { Id = tag.Id, Name = tag.Name }));
+        await AddAsync(RuleThing.Project, projects.Select(project => new GoneThing { Id = project.Id, Name = project.Name }));
+        await AddAsync(RuleThing.Task, db.Tasks.IgnoreQueryFilters().Where(reader.Tasks).Select(task => new GoneThing { Id = task.Id, Name = task.Name }));
+        await AddKeptAsync(RuleThing.Project);
+        await AddKeptAsync(RuleThing.Task);
+        return names;
+
+        Task AddKeptAsync(RuleThing thing) => AddAsync(thing, kept.Where(name => name.Thing == thing).Select(name => new GoneThing { Id = name.ThingId, Name = name.Name }));
+
+        async Task AddAsync(RuleThing thing, IQueryable<GoneThing> things)
+        {
+            long[] ids = IdsOf(gone, thing).Where(id => !names.ContainsKey((thing, id))).ToArray();
+            if (ids.Length == 0)
+                return;
+
+            foreach (GoneThing named in await things.Where(item => ids.Contains(item.Id)).ToListAsync(cancellationToken))
+                names[(thing, named.Id)] = named.Name;
+        }
+    }
+
+    private sealed class GoneThing
+    {
+        public long Id { get; init; }
+
+        public string Name { get; init; } = string.Empty;
+    }
+}

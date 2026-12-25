@@ -21,7 +21,7 @@ else if (_content is { } content)
     {
         <div class="rules-page">
             @Heading(rules)
-            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="rules.Choices" OnCounted="ShowRunCount"/>
+            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
         </div>
         return;
     }
@@ -38,8 +38,12 @@ else if (_content is { } content)
                     <div class="field-form">
                         <TextField Id="@NAME_ID" Label="@Localizer["RuleName"]" MaxLength="DisplayName.MAX_LENGTH" Value="@content.Name" ValueChanged="NameTyped" ValueExpression="() => content.Name"/>
                     </div>
+                    @if (Saved is { } broken)
+                    {
+                        <RuleFixing Rule="broken"/>
+                    }
                     <p id="rule-hint" class="section-hint">@Localizer["RulePressStep"]</p>
-                    <RuleSteps Content="content" Choices="rules.Choices" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>
+                    <RuleSteps Content="content" Choices="ChoicesOf(rules)" Selected="_selected" OnOpened="Open" OnChanged="ChangeStep"/>
                     <RuleReach Content="content"/>
                     <div class="form-save-bar">
                         @if (_theirs is { LastSave: { } save })
@@ -59,11 +63,11 @@ else if (_content is { } content)
                 <Pane>
                     @if (_selected is RuleTriggerForm trigger)
                     {
-                        <RuleTriggerPane Trigger="trigger" Offered="rules.Choices" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                        <RuleTriggerPane Trigger="trigger" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleActionForm action)
                     {
-                        <RuleActionPane @key="action" Action="action" ProjectId="ProjectId" Offered="rules.Choices" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                        <RuleActionPane @key="action" Action="action" ProjectId="ProjectId" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleForm)
                     {
@@ -80,11 +84,12 @@ else if (Saved is { } rule)
         @Heading(rules)
         @if (_isOnRuns)
         {
-            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="rules.Choices" OnCounted="ShowRunCount"/>
+            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
         }
         else
         {
-            <RuleStepsRead Rule="rule" Choices="rules.Choices" Names="rules.ConditionNames"/>
+            <RuleFixing Rule="rule"/>
+            <RuleStepsRead Rule="rule" Choices="ChoicesOf(rules)" Names="rules.ConditionNames"/>
         }
     </div>
 }
@@ -135,6 +140,9 @@ else if (Saved is { } rule)
 
     /// <summary>The Rule as it is saved; null for a new one.</summary>
     private RuleView? Saved => _rules?.Rules.FirstOrDefault(rule => rule.Id == RuleId);
+
+    /// <summary>What a step may name, with what the saved Rule names and cannot use.</summary>
+    private RuleChoices ChoicesOf(ProjectRules rules) => Saved is { } saved ? rules.Choices.For(saved) : rules.Choices;
 
     /// <summary>Where a new Rule starts as <paramref name="example" />.</summary>
     public static string ExamplePathOf(long projectId, RuleExample example) => $"{ProjectLink.NewRulePathOf(projectId)}?{EXAMPLE_QUERY}={example}";

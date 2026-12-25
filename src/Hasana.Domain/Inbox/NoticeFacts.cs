@@ -104,6 +104,8 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.WizardRoundFinished, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing, Subject: InboxSubject.WizardRound) },
         { NoticeKind.FormFullToday, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.ProjectForms) },
         { NoticeKind.TurnstileRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.OrganisationSettings) },
+        { NoticeKind.RuleSkipsAction, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
+        { NoticeKind.RuleStopped, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

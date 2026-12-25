@@ -3324,6 +3324,10 @@
         inline-size: 1.25rem;
     }
 
+    .rule-table .item-name {
+        flex-wrap: wrap;
+    }
+
     .rule-table .item-name > a {
         white-space: normal;
         overflow-wrap: anywhere;
@@ -3425,6 +3429,56 @@
     }
 
     /* A Rule step by step, each joined to the one before it by a line. */
+    .rule-fault {
+        color: var(--color-error);
+        font-weight: 500;
+    }
+
+    .rule-fixing {
+        align-items: flex-start;
+        max-inline-size: 36rem;
+        color: var(--color-base-content);
+    }
+
+    .rule-fixing > svg {
+        flex: none;
+        color: var(--color-error);
+    }
+
+    .rule-fixing-words,
+    .rule-faults {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .rule-use-note,
+    .rule-uses {
+        margin-block-start: 0.75rem;
+    }
+
+    .rule-uses,
+    .rule-uses-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .rule-uses-list {
+        max-block-size: 16rem;
+        overflow-y: auto;
+    }
+
+    .rule-use {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.5rem;
+        overflow-wrap: anywhere;
+    }
+
     .rule-steps {
         display: flex;
         flex-direction: column;

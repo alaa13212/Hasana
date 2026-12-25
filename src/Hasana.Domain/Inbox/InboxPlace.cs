@@ -15,6 +15,9 @@ public enum InboxPlace
     /// <summary>The Forms of the item's project.</summary>
     ProjectForms,
 
+    /// <summary>The page of the item's Rule.</summary>
+    Rule,
+
     /// <summary>The item's portfolio.</summary>
     Portfolio,
 

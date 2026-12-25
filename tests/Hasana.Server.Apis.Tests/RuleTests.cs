@@ -210,7 +210,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_removed_section_leaves_the_rule_with_that_choice_to_make()
+    public async Task A_removed_section_stays_chosen_and_keeps_nobody_from_changing_the_rest_of_the_rule()
     {
         long doing = await _rules.AddSectionAsync("Doing");
         long rule = await _rules.MakeAsync(("Start it", RuleCast.MovedTo(doing)), RuleCast.MoveTo(doing), RuleCast.Set(WorkStatus.InProgress));
@@ -218,9 +218,11 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await _cast.Mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _cast.ProjectId, SectionId = doing }, Ct);
 
         RuleView read = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
-        Assert.Equal((RuleTriggerChoice.Chosen, null, false), (read.Trigger.Choice, read.Trigger.SectionId, read.Trigger.IsComplete));
-        Assert.Null(read.Actions[0].SectionId);
-        await TestWorkspace.AssertRefusedAsync(Refusal.IncompleteRule, () => _rules.Of(_cast.Mona).SaveRuleAsync(RuleForm.From(read, _cast.ProjectId), Ct));
+        Assert.Equal((RuleTriggerChoice.Chosen, doing, doing), (read.Trigger.Choice, read.Trigger.SectionId, read.Actions[0].SectionId));
+        RuleForm form = RuleForm.From(read, _cast.ProjectId);
+        form.Name = "Renamed";
+        await _rules.Of(_cast.Mona).SaveRuleAsync(form, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _rules.MakeAsync(("New", RuleCast.Added), RuleCast.MoveTo(doing)));
         await _rules.Of(_cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule }, Ct);
     }
 

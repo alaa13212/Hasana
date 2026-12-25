@@ -1,13 +1,4 @@
-@inject IStringLocalizer<Strings> Localizer
-
-@foreach ((int index, string text) in Texts.Index())
-{
-    @if (index > 0)
-    {
-        @Localizer["ListSeparator"]
-    }
-    <UserText Text="@text"/>
-}
+<SeparatedList Items="Texts" Context="text"><ItemTemplate><UserText Text="@text"/></ItemTemplate></SeparatedList>
 
 @code {
     /// <summary>The texts people typed, such as names, in the order shown on one line.</summary>

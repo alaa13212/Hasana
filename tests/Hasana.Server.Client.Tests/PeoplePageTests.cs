@@ -2,7 +2,11 @@ using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Rules;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -25,6 +29,24 @@ public sealed class PeoplePageTests : LocalisedContextBase
         page.Find("#person-actions-7-button").Click();
         Assert.Equal(deactivate, page.Find("#deactivate-7").TextContent.Trim());
         Assert.Equal(deactivated, page.Find("#person-8 .badge").TextContent);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Deactivating_someone_a_rule_uses_names_the_rule_first(string code)
+    {
+        UseLanguage(code);
+        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
+        Server.AnswerOneRuleUse();
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.Find("#person-actions-7-button").Click();
+        page.Find("#deactivate-7").Click();
+
+        Assert.Null(page.AssertNamesRuleUse(Server, ("person-rules-rules", RuleThing.Person, [7])).TeamId);
+        Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
+        page.Find("#person-rules-confirm").Click();
+        Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
     }
 
     [Fact]

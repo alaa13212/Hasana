@@ -247,14 +247,12 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     {
         yield return (Of(RuleTriggerKind.AssignedToPerson), "A task is assigned to anyone", "تُسند مهمة إلى أي شخص");
         yield return (Chosen(RuleTriggerKind.AssignedToPerson) with { PersonId = MONA }, "A task is assigned to Mona Al-Saud", "تُسند مهمة إلى Mona Al-Saud");
-        yield return (Chosen(RuleTriggerKind.AssignedToPerson) with { PersonId = UNSEEN }, "A task is assigned to something private", "تُسند مهمة إلى شيء خاص");
-        yield return (Chosen(RuleTriggerKind.AssignedToPerson), "A task is assigned to something that was removed", "تُسند مهمة إلى شيء أُزيل");
+        yield return (Chosen(RuleTriggerKind.AssignedToPerson) with { PersonId = UNSEEN }, "A task is assigned to something that was removed", "تُسند مهمة إلى شيء أُزيل");
         yield return (Chosen(RuleTriggerKind.AssignedToTeam) with { TeamId = ART }, "A task is assigned to the team “Art”", "تُسند مهمة إلى الفريق «Art»");
         yield return (Chosen(RuleTriggerKind.AssignedToTeam) with { TeamId = UNSEEN }, "A task is assigned to something private", "تُسند مهمة إلى شيء خاص");
         yield return (Chosen(RuleTriggerKind.LandedInIntake) with { TeamId = ART }, "A task lands in the Intake of the team “Art”", "تصل مهمة إلى طلبات الفريق «Art»");
         yield return (Chosen(RuleTriggerKind.TagAdded) with { TagId = URGENT }, "A task gets the tag “عاجل”", "يُضاف إلى مهمة الوسم «عاجل»");
         yield return (Chosen(RuleTriggerKind.TagRemoved) with { TagId = UNSEEN }, "A task loses a tag that is off the project's list", "يُزال من مهمة وسم ليس في قائمة المشروع");
-        yield return (Chosen(RuleTriggerKind.TagAdded), "A task gets something that was removed", "يُضاف إلى مهمة شيء أُزيل");
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = SIZE }, "A task has the field “Size” set, changed or cleared", "في مهمة، يُحدَّد الحقل «Size» أو يتغير أو يُمسح");
         yield return (Chosen(RuleTriggerKind.FieldChanged) with { FieldId = SIZE, OptionId = LARGE }, "A task has the field “Size” set to “Large”", "في مهمة، يُحدَّد الحقل «Size» بالقيمة «Large»");
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = UNSEEN }, "A task has something private set, changed or cleared", "في مهمة، يُحدَّد شيء خاص أو يتغير أو يُمسح");

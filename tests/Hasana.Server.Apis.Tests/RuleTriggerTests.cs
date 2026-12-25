@@ -297,15 +297,17 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
     }
 
     [Fact]
-    public async Task A_tag_only_a_private_project_lists_is_kept_from_whoever_cannot_read_it_and_stays_in_the_rule_they_rename()
+    public async Task A_tag_the_project_does_not_list_cannot_be_chosen_and_one_taken_off_the_list_stays_in_the_rule_they_rename()
     {
         long secret = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
-        long inSecret = await Cast.Lina.QuickAddAsync(secret, "Plan");
-        await Cast.Lina.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = inSecret, OpenedFromProjectId = secret, Name = "Codename" }, Ct);
+        await Cast.Lina.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = secret, Name = "Codename" }, Ct);
         long codename = Assert.Single(await Cast.Lina.Tags.GetProjectTagsAsync(secret, Ct)).Id;
         RuleForm form = FormOf("Watch it", new RuleTriggerForm { Kind = RuleTriggerKind.TagAdded, Choice = RuleTriggerChoice.Chosen, TagId = codename });
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => Rules.MakeAsync(Cast.Mona, form));
-        form.RuleId = await Rules.MakeAsync(Cast.Lina, form);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => Rules.MakeAsync(Cast.Lina, form));
+        await Cast.Lina.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = Cast.ProjectId, Name = "Codename" }, Ct);
+        form.RuleId = await Rules.MakeAsync(Cast.Mona, form);
+        await Cast.Mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = Cast.ProjectId, TagId = codename }, Ct);
 
         Assert.Equal("Codename", Assert.Single((await Rules.Of(Cast.Lina).GetRulesAsync(Cast.ProjectId, Ct)).Choices.Tags).Name);
         ProjectRules read = await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct);

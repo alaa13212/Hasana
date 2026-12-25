@@ -1,5 +1,6 @@
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
@@ -7,11 +8,12 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach, IActivityLog activity, IProjectActivityLog projectActivity, IChangeActor actor, TimeProvider clock) : ITaskOwnership
+internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, ILiveReach reach, IActivityLog activity, IProjectActivityLog projectActivity, IRuleChecks rules, IChangeActor actor, TimeProvider clock) : ITaskOwnership
 {
     public async Task<IReadOnlyList<long>> PassOnAsync(PassOn passOn, CancellationToken cancellationToken)
     {
@@ -41,6 +43,7 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
             setters => setters.SetProperty(task => task.ProjectId, toProjectId)
                 .SetProperty(task => task.DeletedWithProjectId, task => task.DeletedWithProjectId == fromProjectId ? toProjectId : task.DeletedWithProjectId),
             await reach.ReachOfHandOverAsync(db, handOver with { TaskIds = affectedIds }, cancellationToken)), cancellationToken);
+        await rules.QueueUsersAsync(new NamedThings(RuleThing.Task, affectedIds), cancellationToken);
         if (!await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == toProjectId && project.Kind != ProjectKind.Delivery, cancellationToken))
             return;
 

@@ -78,7 +78,7 @@
     private static bool IsFlat(FilterGroup filter) => filter.Groups.Count == 0 && (!filter.IsAny || filter.Conditions.Count < 2);
 
     /// <summary>What <paramref name="chip" /> says as plain text.</summary>
-    private string PlainOf(ConditionWords chip) => $"{(chip.IsFieldTyped ? chip.Field.Isolated() : chip.Field)}{chip.Words}{Localizer.ListOf(chip.Values)}";
+    private string PlainOf(ConditionWords chip) => $"{(chip.IsFieldTyped ? chip.Field.Isolated() : chip.Field)}{chip.Words}{Localizer.ListOf(chip.Values.Select(value => value.Text))}";
 
     private string NameOf(FilterValueType type, long id)
     {

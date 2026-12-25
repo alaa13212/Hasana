@@ -8943,9 +8943,6 @@
   <data name="RuleActionAssignTo" xml:space="preserve">
     <value>أسنِد المهمة إلى {0}</value>
   </data>
-  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
-    <value>أسنِد المهمة إلى شخص أو فريق أُزيل</value>
-  </data>
   <data name="RuleActionComment" xml:space="preserve">
     <value>أضف تعليقًا</value>
   </data>
@@ -9443,6 +9440,102 @@
   </data>
   <data name="RulePrivateChoice" xml:space="preserve">
     <value>شيء خاص</value>
+  </data>
+  <data name="RuleFaultRemoved" xml:space="preserve">
+    <value>{0} (لم يعد موجودًا)</value>
+  </data>
+  <data name="RuleFaultDeactivated" xml:space="preserve">
+    <value>{0} (حساب معطَّل)</value>
+  </data>
+  <data name="RuleFaultLeftTeam" xml:space="preserve">
+    <value>{0} (غادر الفريق)</value>
+  </data>
+  <data name="RuleNeedsFixing" xml:space="preserve">
+    <value>تحتاج إلى إصلاح</value>
+  </data>
+  <data name="RuleNeedsFixingStopped" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: متوقفة</value>
+  </data>
+  <data name="RuleFixingStopped" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: توقفت هذه القاعدة</value>
+  </data>
+  <data name="RuleFixingSkips" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: تتخطى هذه القاعدة إجراءً</value>
+  </data>
+  <data name="RuleFixingStoppedHint" xml:space="preserve">
+    <value>تبقى القاعدة مفعَّلة، وتعمل من جديد حين تختار بديلًا وتحفظ، أو حين يعود ما فُقد.</value>
+  </data>
+  <data name="RuleFixingSkipsHint" xml:space="preserve">
+    <value>تستمر بقية القاعدة في العمل، ويعود الإجراء حين تختار بديلًا وتحفظ، أو حين يعود ما فُقد.</value>
+  </data>
+  <data name="RuleMissingSection" xml:space="preserve">
+    <value>القسم {0}</value>
+  </data>
+  <data name="RuleMissingPerson" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleMissingTeam" xml:space="preserve">
+    <value>الفريق {0}</value>
+  </data>
+  <data name="RuleMissingField" xml:space="preserve">
+    <value>الحقل {0}</value>
+  </data>
+  <data name="RuleMissingOption" xml:space="preserve">
+    <value>الخيار {0}</value>
+  </data>
+  <data name="RuleMissingTag" xml:space="preserve">
+    <value>الوسم {0}</value>
+  </data>
+  <data name="RuleMissingProject" xml:space="preserve">
+    <value>المشروع {0}</value>
+  </data>
+  <data name="RuleMissingTask" xml:space="preserve">
+    <value>المهمة {0}</value>
+  </data>
+  <data name="RuleUseTitle" xml:space="preserve">
+    <value>تستخدم القواعد {0}</value>
+  </data>
+  <data name="RuleUseIntro" xml:space="preserve">
+    <value>بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:</value>
+  </data>
+  <data name="RuleUseChecking" xml:space="preserve">
+    <value>يجري البحث عن القواعد التي تستخدم هذا…</value>
+  </data>
+  <data name="RuleUseStops" xml:space="preserve">
+    <value>تتوقف إلى أن تُصلَح</value>
+  </data>
+  <data name="RuleUseSkips" xml:space="preserve">
+    <value>تستمر وتتخطى إجراءً</value>
+  </data>
+  <data name="RuleUseMoreOne" xml:space="preserve">
+    <value>وقاعدة واحدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenOne" xml:space="preserve">
+    <value>قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.</value>
+  </data>
+  <data name="RuleUseMoreTwo" xml:space="preserve">
+    <value>وقاعدتان أخريان.</value>
+  </data>
+  <data name="RuleUseHiddenTwo" xml:space="preserve">
+    <value>قاعدتان في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreFew" xml:space="preserve">
+    <value>و{0} قواعد أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenFew" xml:space="preserve">
+    <value>{0} قواعد في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreMany" xml:space="preserve">
+    <value>و{0} قاعدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenMany" xml:space="preserve">
+    <value>{0} قاعدة في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreOther" xml:space="preserve">
+    <value>و{0} قاعدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenOther" xml:space="preserve">
+    <value>{0} قاعدة في مشاريع لا يمكنك الاطلاع عليها.</value>
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>شيء خاص</value>

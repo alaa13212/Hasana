@@ -1,8 +1,10 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Application.Rules
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @inject ICustomFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
@@ -29,7 +31,7 @@
                    Edit="EditAsync" OnEdited="ReloadAsync" OnMove="MoveAsync">
             <RowAction Context="field">
                 <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
-                              AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => SetListedAsync(field.Id, false)"/>
+                              AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => TakeOffAsync(field)"/>
             </RowAction>
         </FieldList>
         @if (CanEdit && Unlisted.Any())
@@ -49,12 +51,17 @@
         }
     </ChildContent>
 </PageSection>
+@if (CanEdit)
+{
+    <RuleUseGuard @ref="_uses" Id="field-rules" ConfirmText="@Localizer["TakeOffList"]"/>
+}
 
 @code {
     private readonly CloneFieldForm _copy = new();
     private IReadOnlyList<CustomFieldSummary> _fields = [];
     private IReadOnlyList<CloneableField> _cloneable = [];
     private long _loadedProjectId;
+    private RuleUseGuard _uses = null!;
 
     /// <summary>The id of the project whose fields are managed.</summary>
     [Parameter, EditorRequired]
@@ -113,6 +120,9 @@
     }
 
     private Task EditAsync(EditCustomFieldForm form) => FieldService.EditCustomFieldAsync(form, CancellationToken.None);
+
+    private Task TakeOffAsync(CustomFieldSummary field) =>
+        _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Field, field.Id).In(ProjectId), field.Name, () => SetListedAsync(field.Id, false)));
 
     private Task SetListedAsync(long fieldId, bool isListed) =>
         ActAsync(() => FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None));

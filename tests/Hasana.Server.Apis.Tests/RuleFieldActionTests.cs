@@ -43,7 +43,7 @@ public sealed class RuleFieldActionTests(PostgresContainer postgres) : RuleActio
 
         await AddAsync("Sketch");
 
-        Assert.Equal([Refusal.UnknownOption, Refusal.FieldNotOnTask], await Rules.SkippedAsync(rule));
+        Assert.Equal([Refusal.UnknownOption, Refusal.UnknownField], await Rules.SkippedAsync(rule));
     }
 
     [Fact]

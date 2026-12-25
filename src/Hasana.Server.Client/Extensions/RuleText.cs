@@ -15,9 +15,7 @@ public static class RuleText
 {
     /// <summary>The sentence for <paramref name="trigger" /> of a saved Rule, what it names told as removed or private when <paramref name="choices" /> lack it.</summary>
     public static RenderFragment Sentence(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
-        (trigger is { Kind: RuleTriggerKind.MovedToSection, Choice: RuleTriggerChoice.Chosen } && choices.Sections.NameOf(trigger.SectionId) is null
-            ? new RulePhrase("RuleTriggerSectionRemoved")
-            : localizer.Named(trigger, choices) ?? localizer.Drafted(RuleTriggerForm.From(trigger), choices)).Shown(localizer);
+        localizer.Drafted(RuleTriggerForm.From(trigger), choices).Shown(localizer);
 
     /// <summary>The sentence for a trigger being chosen, which asks for what is still to choose.</summary>
     public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleTriggerForm trigger, RuleChoices choices) => localizer.Drafted(trigger, choices).Shown(localizer);
@@ -60,8 +58,12 @@ public static class RuleText
     /// <summary>The key of the words for <paramref name="choice" /> of a change of a field or date.</summary>
     public static string ChangeKeyOf(RuleTriggerChoice choice) => "RuleChange" + choice;
 
-    /// <summary>The words for something the reader knows no name of: removed when it has no <paramref name="id" /> left, else private.</summary>
-    internal static RulePhrase WhyUnnamed(long? id) => new(id is null ? "RuleSomethingRemoved" : "RuleSomethingPrivate");
+    /// <summary>What <paramref name="fault" /> is about, by its old name and why the Rule cannot use it.</summary>
+    public static RulePhrase Told(this RuleFault fault) =>
+        fault.Name is { } name ? new RulePhrase("RuleFault" + fault.Reason, name) { IsFault = true } : new RulePhrase("RuleSomethingRemoved") { IsFault = true };
+
+    /// <summary>What a picker calls something the Rule names that cannot be picked any more; null for no fault.</summary>
+    public static string? FaultText(this IStringLocalizer<Strings> localizer, RuleFault? fault) => fault?.Told().Plain(localizer);
 
     /// <summary>The name of <paramref name="status" /> within a sentence.</summary>
     internal static RulePhrase Words(WorkStatus status) => new(EnumStringExtensions.KeyOf(status));
@@ -69,7 +71,7 @@ public static class RuleText
     private static RulePhrase Drafted(this IStringLocalizer<Strings> localizer, RuleTriggerForm trigger, RuleChoices choices) => trigger switch
     {
         { Kind: null } => new RulePhrase("RuleTriggerToChoose"),
-        { Choice: RuleTriggerChoice.Chosen, Kind: RuleTriggerKind.MovedToSection } when choices.Sections.NameOf(trigger.SectionId) is { } section => new RulePhrase("RuleTriggerMovedTo", section),
+        { Choice: RuleTriggerChoice.Chosen, Kind: RuleTriggerKind.MovedToSection, SectionId: { } sectionId } => SectionName(sectionId, choices) is { } section ? new RulePhrase("RuleTriggerMovedTo", section) : new RulePhrase("RuleTriggerSectionRemoved") { IsFault = true },
         { Choice: RuleTriggerChoice.Chosen, Status: { } status } => new RulePhrase("RuleTriggerStatusIs", Words(status)),
         { IsComplete: true } when localizer.Named(trigger.ToTrigger()!.Value, choices) is { } named => named,
         _ => new RulePhrase(KeyOf(trigger.Kind.Value, trigger.Kind.Value.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice)),
@@ -80,7 +82,7 @@ public static class RuleText
         (trigger.Kind, trigger.Choice) switch
         {
             (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) =>
-                new RulePhrase("RuleTriggerAssignedTo", (object?)choices.People.NameOf(trigger.PersonId) ?? WhyUnnamed(trigger.PersonId)),
+                new RulePhrase("RuleTriggerAssignedTo", PersonName(trigger.PersonId, choices)),
             (RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerAssignedTo", TeamName(trigger.TeamId, choices)),
             (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerLandedInIntake", TeamName(trigger.TeamId, choices)),
             (RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagAdded", TagName(trigger.TagId, choices)),
@@ -114,17 +116,51 @@ public static class RuleText
     /// <summary>The name of <paramref name="date" /> within a sentence.</summary>
     internal static RulePhrase InPhrase(RuleDate date) => new(EnumStringExtensions.KeyOf(date) + "InPhrase");
 
+    /// <summary>The words for a person tasks are assigned to, or why the Rule cannot assign them any.</summary>
+    internal static object AssigneeName(long? personId, RuleChoices choices) =>
+        choices.FaultWith(RuleThing.Person, personId)?.Told() ?? choices.People.NameOf(personId) ?? (object)new RulePhrase("RuleSomethingRemoved");
+
+    /// <summary>The words for a person, or that they were deactivated.</summary>
+    internal static object PersonName(long? personId, RuleChoices choices) =>
+        choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam } ? AssigneeName(personId, choices with { Faults = [] }) : AssigneeName(personId, choices);
+
+    /// <summary>The words for a section of the Rules' own project; null for one nobody knows the name of any more.</summary>
+    internal static object? SectionName(long? sectionId, RuleChoices choices) =>
+        choices.FaultWith(RuleThing.Section, sectionId) is { Name: not null } fault ? fault.Told() : choices.Sections.NameOf(sectionId);
+
     /// <summary>The words for the team with <paramref name="teamId" />, or that it was removed or is private.</summary>
-    internal static RulePhrase TeamName(long? teamId, RuleChoices choices) => choices.Teams.NameOf(teamId) is { } name ? new RulePhrase("RuleTheTeam", name) : WhyUnnamed(teamId);
+    internal static RulePhrase TeamName(long? teamId, RuleChoices choices) => NameOf(new NamedPart("RuleTheTeam", RuleThing.Team, teamId, choices.Teams.NameOf(teamId)), choices);
 
     /// <summary>The words for the Tag with <paramref name="tagId" />: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it.</summary>
     internal static RulePhrase TagName(long? tagId, RuleChoices choices) =>
-        choices.Tags.NameOf(tagId) is { } name ? new RulePhrase("RuleTheTag", name) : new RulePhrase(tagId is null ? "RuleSomethingRemoved" : "RuleTagOffList");
+        choices.FaultWith(RuleThing.Tag, tagId) is null && choices.Tags.NameOf(tagId) is null
+            ? new RulePhrase("RuleTagOffList")
+            : NameOf(new NamedPart("RuleTheTag", RuleThing.Tag, tagId, choices.Tags.NameOf(tagId)), choices);
 
     /// <summary>The words for the Custom field with <paramref name="fieldId" />, or that it was removed or is private.</summary>
-    internal static RulePhrase FieldName(long? fieldId, RuleChoices choices) => choices.Fields.NameOf(fieldId) is { } name ? new RulePhrase("RuleTheField", name) : WhyUnnamed(fieldId);
+    internal static RulePhrase FieldName(long? fieldId, RuleChoices choices) => NameOf(new NamedPart("RuleTheField", RuleThing.Field, fieldId, choices.Fields.NameOf(fieldId)), choices);
 
     /// <summary>The words for an option of a Custom field, or that it was removed or is private.</summary>
-    internal static RulePhrase OptionName((long? FieldId, long? OptionId) option, RuleChoices choices) =>
-        choices.Fields.FirstOrDefault(field => field.Id == option.FieldId)?.Options.NameOf(option.OptionId) is { } name ? new RulePhrase("RuleQuoted", name) : WhyUnnamed(option.OptionId);
+    internal static RulePhrase OptionName((long? FieldId, long? OptionId) option, RuleChoices choices)
+    {
+        string? name = choices.Fields.FirstOrDefault(field => field.Id == option.FieldId)?.Options.NameOf(option.OptionId);
+        return name is null && choices.Fields.NameOf(option.FieldId) is not null && choices.FaultWith(RuleThing.Option, option.OptionId) is null
+            ? new RulePhrase("RuleSomethingRemoved")
+            : NameOf(new NamedPart("RuleQuoted", RuleThing.Option, option.OptionId, name), choices);
+    }
+
+    /// <summary>The words for the project with <paramref name="projectId" />, or that it was removed or is private.</summary>
+    internal static RulePhrase ProjectName(long? projectId, RuleChoices choices) => NameOf(new NamedPart("RuleTheProject", RuleThing.Project, projectId, choices.Projects.NameOf(projectId)), choices);
+
+    /// <summary>The words for <paramref name="part" />, its old one when the Rule cannot use it.</summary>
+    private static RulePhrase NameOf(NamedPart part, RuleChoices choices) => (choices.FaultWith(part.Thing, part.Id), part.Name) switch
+    {
+        ({ Name: not null } fault, _) => new RulePhrase(part.Key, fault.Told()),
+        ({ } fault, _) => fault.Told(),
+        (null, { } name) => new RulePhrase(part.Key, name),
+        _ => new RulePhrase("RuleSomethingPrivate"),
+    };
+
+    /// <summary>Something a Rule names, the key of the words around its name, and what it is called as far as the reader may know.</summary>
+    private readonly record struct NamedPart(string Key, RuleThing Thing, long? Id, string? Name);
 }

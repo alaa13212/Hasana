@@ -1,12 +1,13 @@
 @if (Words.IsFieldTyped)
 {
-    <UserText Text="@Words.Field"/>
+    <UserText Text="@Words.Field" Class="@(Words.IsFieldGone ? "rule-fault" : null)"/>
 }
 else
 {
     @Words.Field
 }
-@Words.Words<UserTextList Texts="Words.Values"/>
+@Words.Words
+<SeparatedList Items="Words.Values" Context="value"><ItemTemplate><UserText Text="@value.Text" Class="@(value.IsGone ? "rule-fault" : null)"/></ItemTemplate></SeparatedList>
 
 @code {
     /// <summary>What the condition says.</summary>

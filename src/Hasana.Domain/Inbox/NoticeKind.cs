@@ -278,4 +278,10 @@ public enum NoticeKind
 
     /// <summary>Cloudflare Turnstile came to refuse the organisation's secret key, which the recipient, a workspace admin, can change.</summary>
     TurnstileRefused,
+
+    /// <summary>A Rule of a project whose team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, skips an action that needs something that is gone.</summary>
+    RuleSkipsAction,
+
+    /// <summary>As <see cref="RuleSkipsAction" />, for a Rule that does not run any more.</summary>
+    RuleStopped,
 }

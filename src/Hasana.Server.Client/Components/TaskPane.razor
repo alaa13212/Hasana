@@ -4,6 +4,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
+@using Hasana.Application.Rules
 @using Hasana.Application.SignIn
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
@@ -12,6 +13,7 @@
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
+@using Hasana.Domain.Rules
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
@@ -124,6 +126,7 @@
                 {
                     <ConfirmButton Id="@DELETE_ID" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeleteTaskIntro", menued.Name, DeletionRetention.DAYS)</Message>
+                        <Details><RuleUseNote Id="delete-task-uses" Query="RuleUseQuery.Of(RuleThing.Task, menued.Id)"/></Details>
                     </ConfirmButton>
                 }
             </MoreActionsMenu>

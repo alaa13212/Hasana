@@ -3,10 +3,12 @@ using Hasana.Application.Deletion;
 using Hasana.Application.People;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -179,6 +181,22 @@ public sealed class DeletionScreenTests : LocalisedContextBase
         pane.Find("#delete-task-confirm").Click();
 
         Assert.Equal([DefaultServerAnswers.SETUP_TASK], Server.Sent<IDeletionService, long>(service => service.DeleteTaskAsync(0, default)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Deleting_a_task_a_rule_uses_names_the_rule(string code)
+    {
+        UseLanguage(code);
+        Server.AnswerOneRuleUse();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { CanDelete = true });
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        pane.Find("#task-actions-button").Click();
+        pane.Find("#delete-task").Click();
+
+        pane.AssertNamesRuleUse(Server, ("delete-task-uses-rules", RuleThing.Task, [DefaultServerAnswers.SETUP_TASK]));
+        Assert.False(pane.Find("#delete-task-confirm").HasAttribute("disabled"));
     }
 
     [Fact]

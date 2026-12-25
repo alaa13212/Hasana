@@ -1,8 +1,10 @@
 using Hasana.Application.Projects;
+using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
@@ -21,6 +23,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>What the element ids of a project's sections start with.</summary>
     protected const string SECTION_PREFIX = "section-";
+
+    /// <summary>The element id of the dialog that names the Rules a section is used by.</summary>
+    protected const string SECTION_USES_ID = "section-rules";
 
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
@@ -57,6 +62,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>The page as a Selection on it moves between its sections.</summary>
     protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
+
+    /// <summary>Names the Rules that use a section before it is removed.</summary>
+    protected RuleUseGuard SectionUses { get; set; } = null!;
 
     /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
     protected abstract bool CanMovePastSection { get; }
@@ -99,6 +107,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await ShowSectionAsync(first);
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
+
+    /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" />, once the person confirms it when Rules use it.</summary>
+    protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
+        SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name, () => RemoveSectionAsync(sectionId)));
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;

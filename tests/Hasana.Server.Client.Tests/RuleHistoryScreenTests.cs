@@ -301,8 +301,8 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "something that was removed: Blocked", "Stage is not something that was removed, Ready", "something that was removed is not empty")]
-    [InlineData("ar", "شيء أُزيل: Blocked", "Stage ليس شيء أُزيل، Ready", "شيء أُزيل غير فارغ")]
+    [InlineData("en", "\u2068Stage\u2069 (removed) : Blocked", "Stage is not \u2068Blocked\u2069 (removed), Ready", "something that was removed is not empty")]
+    [InlineData("ar", "\u2068Stage\u2069 (لم يعد موجودًا) : Blocked", "Stage ليس \u2068Blocked\u2069 (لم يعد موجودًا)، Ready", "شيء أُزيل غير فارغ")]
     public void A_condition_on_a_field_or_option_that_was_removed_says_so(string code, string field, string option, string unreadable)
     {
         UseLanguage(code);

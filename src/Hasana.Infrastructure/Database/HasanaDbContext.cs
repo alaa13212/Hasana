@@ -229,6 +229,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();
 
+    public DbSet<RuleSeat> RuleSeats => Set<RuleSeat>();
+
+    public DbSet<RuleNaming> RuleNamings => Set<RuleNaming>();
+
+    public DbSet<RuleGoneName> RuleGoneNames => Set<RuleGoneName>();
+
+    public DbSet<RuleGoneProject> RuleGoneProjects => Set<RuleGoneProject>();
+
     public DbSet<RuleDateCause> RuleDateCauses => Set<RuleDateCause>();
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();

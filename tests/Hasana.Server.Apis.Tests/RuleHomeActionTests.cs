@@ -85,7 +85,6 @@ public sealed class RuleHomeActionTests(PostgresContainer postgres) : RuleAction
         Assert.Equal((1, 0), (left.Homes.Count, left.RelatedTasks?.Items.Count ?? 0));
 
         RuleForm form = RuleForm.From(Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules), Cast.ProjectId);
-        await TestWorkspace.AssertRefusedAsync(Refusal.IncompleteRule, () => Rules.MakeAsync(Cast.Mona, form));
         form.Actions = [RuleCast.AddTo(archive)];
         await Rules.MakeAsync(Cast.Mona, form);
         await AddAsync("Ink");

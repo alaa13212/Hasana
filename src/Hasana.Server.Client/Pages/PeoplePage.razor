@@ -2,6 +2,8 @@
 @inherits AdminPageBase
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
 @inject IPersonService PersonService
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
@@ -37,6 +39,7 @@
                 </span>
             </ItemTemplate>
         </ItemTable>
+        <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
     </AdminOnly>
 </SettingsLayout>
 
@@ -46,6 +49,7 @@
 
     private IReadOnlyList<ListedPerson>? _people;
     private long? _menuPersonId;
+    private RuleUseGuard _uses = null!;
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["WeeklyCapacity"]), new(string.Empty, "is-tool")];
@@ -59,6 +63,6 @@
     private Task DeactivateAsync(ListedPerson person)
     {
         _menuPersonId = null;
-        return ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None));
+        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name, () => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None))));
     }
 }

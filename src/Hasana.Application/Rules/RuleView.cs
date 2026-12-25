@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Rules;
 
@@ -24,6 +25,13 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>What the Rule did lately; null when it has no run, stopped ones included, in the days its runs are kept.</summary>
     public RecentRuns? Recent { get; init; }
 
+    /// <summary>What the Rule names and cannot use, in the order of its steps; empty where that is not asked for.</summary>
+    public IReadOnlyList<RuleFault> Faults { get; init; } = [];
+
+    /// <summary>How far the Rule works, as <see cref="Faults" /> say.</summary>
+    [JsonIgnore]
+    public RuleHealth Health => RuleFault.HealthOf(Faults);
+
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
     public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
 
@@ -37,6 +45,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             Version = rule.Version,
             LastSave = rule.SavedBy is { } person ? new RuleSave(person.Name, rule.SavedAt) : null,
             Recent = readout.Recent,
+            Faults = readout.Faults ?? [],
         };
 
     private static RuleEffect Shown(RuleEffect effect, RuleReadout readout) =>

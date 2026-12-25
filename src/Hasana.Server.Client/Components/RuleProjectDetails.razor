@@ -9,18 +9,15 @@
 else
 {
     <RuleNamePicker Id="rule-action-project" Label="@Localizer["RuleGroupProject"]" SearchLabel="@Localizer["FindToConnectProject"]" ChooseText="@Localizer["ChooseProject"]" Names="Projects"
-                    Value="Action.ProjectId" ValueChanged="PickProjectAsync"/>
+                    UnnamedText="@GoneText" Value="Action.ProjectId" ValueChanged="PickProjectAsync"/>
     @if (Sections.Count > 0 || IsSectionGone)
     {
-        <OptionPicker TValue="long?" Id="rule-action-project-section" Label="@Localizer["RuleSection"]" Items="[.. IsSectionGone ? [GONE] : Array.Empty<long?>(), null, .. Sections.Select(section => (long?)section.Id)]"
-                      ItemText="@(id => Sections.NameOf(id) ?? Localizer[id == GONE ? "RuleChooseSection" : "NoSection"])" Value="IsSectionGone ? GONE : Sections.NameOf(Action.SectionId) is null ? null : Action.SectionId" ValueChanged="PickSectionAsync"/>
+        <OptionPicker TValue="long?" Id="rule-action-project-section" Label="@Localizer["RuleSection"]" Items="[.. IsSectionGone ? [Action.SectionId] : Array.Empty<long?>(), null, .. Sections.Select(section => (long?)section.Id)]"
+                      ItemText="@(id => Sections.NameOf(id) ?? Localizer[id is null ? "NoSection" : "RuleChooseSection"])" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>
     }
 }
 
 @code {
-    /// <summary>Stands for a section that was removed.</summary>
-    private const long GONE = 0;
-
     /// <summary>The action that puts a task in a project, which the choices change.</summary>
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
@@ -29,25 +26,30 @@ else
     [Parameter, EditorRequired]
     public IReadOnlyList<RuleProject> Projects { get; set; } = [];
 
+    /// <summary>What a project is called that the action names and the Rule cannot use; null for none.</summary>
+    [Parameter]
+    public string? GoneText { get; set; }
+
     /// <summary>Runs once the action is changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
     private IReadOnlyList<RuleSection> Sections => Projects.FirstOrDefault(project => project.Id == Action.ProjectId)?.Sections ?? [];
 
-    private bool IsSectionGone => Action is { IsSectionGone: true, SectionId: null };
+    /// <summary>Whether the action names a section the project does not have any more.</summary>
+    private bool IsSectionGone => Action.SectionId is not null && Sections.NameOf(Action.SectionId) is null;
 
     private Task PickProjectAsync(long? projectId)
     {
         if (projectId != Action.ProjectId)
-            (Action.ProjectId, Action.SectionId, Action.IsSectionGone) = (projectId, null, false);
+            (Action.ProjectId, Action.SectionId) = (projectId, null);
 
         return OnChanged.InvokeAsync();
     }
 
     private Task PickSectionAsync(long? sectionId)
     {
-        (Action.SectionId, Action.IsSectionGone) = (sectionId, false);
+        Action.SectionId = sectionId;
         return OnChanged.InvokeAsync();
     }
 }

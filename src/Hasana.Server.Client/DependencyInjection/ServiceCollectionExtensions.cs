@@ -4,6 +4,7 @@ using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
         services.AddScoped<IOfferedForms, OfferedForms>();
+        services.AddScoped<IRuleUseLookup, RuleUseLookup>();
         services.AddScoped<IRecentItems, RecentItems>();
         services.AddScoped<IPageInView, PageInView>();
         services.AddScoped<IPaletteActions, PaletteActions>();
