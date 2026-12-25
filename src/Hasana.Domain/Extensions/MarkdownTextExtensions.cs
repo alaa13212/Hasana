@@ -19,12 +19,19 @@ public static partial class MarkdownTextExtensions
     /// <summary><paramref name="text" /> with the characters that format words in Markdown escaped.</summary>
     public static string EscapeMarkdown(this string text) => string.Concat(text.Select(character => SPECIALS.Contains(character) ? $"\\{character}" : character.ToString()));
 
+    /// <summary>The Markdown <paramref name="text" /> with every opening bracket not escaped yet escaped, so none starts a link.</summary>
+    public static string EscapeOpeningBrackets(this string text) => EscapeOrOpeningBracket().Replace(text, found => found.Value == "[" ? "\\[" : found.Value);
+
     /// <summary><paramref name="text" /> as one paragraph of Markdown that shows it as it was typed, on one line.</summary>
     public static string ToMarkdownLine(this string text)
     {
         string line = text.ReplaceLineEndings(" ").Trim().EscapeMarkdown().Replace("&", "\\&");
         return BlockMark().Replace(line, "${number}\\${mark}");
     }
+
+    /// <summary>An escaped character, or an opening bracket.</summary>
+    [GeneratedRegex(@"\\.|\[", RegexOptions.Singleline)]
+    private static partial Regex EscapeOrOpeningBracket();
 
     /// <summary>What at the start of a line makes it a list item, a rule or the underline of a heading.</summary>
     [GeneratedRegex(@"^(?<number>\d*)(?<mark>[-+=.)])")]

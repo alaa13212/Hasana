@@ -140,7 +140,7 @@ internal sealed class FormService(
         return OpenFormView.From(form, await richText.RenderAsync(form.Introduction, cancellationToken));
     }
 
-    public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsync(submission, contact: null, cancellationToken);
+    public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsCallerAsync(submission, cancellationToken);
 
     /// <summary>The questions a new Form starts with, in the language of the page: what is needed, and when.</summary>
     private List<FormQuestion> StartingQuestions()
@@ -177,7 +177,7 @@ internal sealed class FormService(
         if (form.Target == before)
             return false;
 
-        if (form.Audience == FormAudience.Anyone && form.IntakeTeamId is not null)
+        if (form.Audience == FormAudience.Anyone && !form.Target.CanTakeFromAnyone)
             throw new RefusedException(Refusal.PublicFormTargetNotAllowed);
 
         string? intake = form.IsAssigningNobody ? null : owning.Name;
@@ -194,7 +194,7 @@ internal sealed class FormService(
         if (!await db.CanOpenFormsToAnyoneAsync(cancellationToken))
             throw new RefusedException(Refusal.PublicFormsOff);
 
-        if (form.IntakeTeamId is not null)
+        if (!form.Target.CanTakeFromAnyone)
             throw new RefusedException(Refusal.PublicFormTargetNotAllowed);
     }
 

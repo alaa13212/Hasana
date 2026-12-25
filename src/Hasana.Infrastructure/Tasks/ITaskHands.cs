@@ -53,7 +53,7 @@ internal interface ITaskHands
 
     /// <summary>
     ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;
-    ///     landing in Intake, as a Milestone given to a team does not, makes the caller its Requester. Nobody is told of a subtask whose parent is given to them too.
+    ///     landing in Intake, as a Milestone given to a team does not, makes the caller its Requester when they are a person. Nobody is told of a subtask whose parent is given to them too.
     /// </summary>
     Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 

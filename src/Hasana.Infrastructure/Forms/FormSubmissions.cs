@@ -22,46 +22,58 @@ internal sealed class FormSubmissions(
     IChangeActor actor,
     TimeProvider clock) : IFormSubmissions
 {
-    public async Task<SentForm> SendAsync(FormSubmission submission, SentContact? contact, CancellationToken cancellationToken)
+    public async Task<SentForm> SendAsCallerAsync(FormSubmission submission, CancellationToken cancellationToken)
     {
-        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
-        long projectId = await db.Forms.Where(form => form.LinkKey == submission.Key).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken)
-                         ?? throw new RefusedException(contact is null ? Refusal.UnknownForm : Refusal.FormClosed);
-        if (contact is not null)
-        {
-            actor.ActAs(SystemActor.OUTSIDE);
-            submission.RemoveHasanaLinks(cancellationToken);
-        }
-
-        DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
+        Sender caller = new(Refusal.UnknownForm, () => db.Forms.FindOpenAsync(submission.Key, cancellationToken), _ => null);
         SentForm? sent = null;
         await changes.ChangeTogetherAsync(async () =>
         {
-            await changes.ChangeOnProjectAsync(projectId, async () =>
-            {
-                Form form = contact is null ? await db.Forms.FindOpenAsync(submission.Key, cancellationToken) : await db.FindPublicFormAsync(submission.Key, cancellationToken);
-                if (form.Version != submission.Version)
-                    throw new RefusedException(Refusal.FormChanged);
+            sent = await SendAsync(submission, caller, cancellationToken);
+            await mentions.SettleAsync([sent.TaskId], cancellationToken);
+        }, cancellationToken);
+        return sent!;
+    }
 
-                SenderContact? sender = contact is null ? null : Receive(contact, form);
-                FormFilling filling = new(OpenFormView.From(form, string.Empty), today);
-                if (filling.Receive(submission.Answers) is { Count: > 0 } refused)
-                    throw new AnswersRefusedException(refused);
+    public Task<SentForm> SendFromOutsideAsync(FormSubmission submission, SentContact? contact, CancellationToken cancellationToken)
+    {
+        actor.ActAs(SystemActor.OUTSIDE);
+        Sender outsider = new(Refusal.FormClosed, () => db.FindPublicFormAsync(submission.Key, cancellationToken), form => Receive(contact, form));
+        return SendAsync(submission, outsider, cancellationToken);
+    }
 
-                sent = new SentForm(await formTasks.MakeAsync(form, new FormContent(filling, sender), cancellationToken), form.AfterSending);
-            }, cancellationToken);
-            if (contact is null)
-                await mentions.SettleAsync([sent!.TaskId], cancellationToken);
+    /// <summary>Makes the task <paramref name="submission" /> asks for, as <paramref name="sender" />.</summary>
+    private async Task<SentForm> SendAsync(FormSubmission submission, Sender sender, CancellationToken cancellationToken)
+    {
+        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
+        long projectId = await db.Forms.Where(form => form.LinkKey == submission.Key).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(sender.UnknownLink);
+        DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
+        SentForm? sent = null;
+        await changes.ChangeOnProjectAsync(projectId, async () =>
+        {
+            Form form = await sender.OpenAsync();
+            if (form.Version != submission.Version)
+                throw new RefusedException(Refusal.FormChanged);
+
+            SenderContact? contact = sender.ContactFor(form);
+            FormFilling filling = new(OpenFormView.From(form, string.Empty), today);
+            if (filling.Receive(submission.Answers) is { Count: > 0 } refused)
+                throw new AnswersRefusedException(refused);
+
+            sent = new SentForm(await formTasks.MakeAsync(form, new FormContent(filling, contact), cancellationToken), form.AfterSending);
         }, cancellationToken);
         return sent!;
     }
 
     /// <summary>The name and email of <paramref name="contact" /> that <paramref name="form" /> asks for; refuses one that is missing or wrong.</summary>
-    private static SenderContact Receive(SentContact contact, Form form)
+    private static SenderContact Receive(SentContact? contact, Form form)
     {
         SenderContact sender = new(form.NameAsk, form.EmailAsk);
         sender.Take(contact);
         RefusalRules.Enforce(sender);
         return sender;
     }
+
+    /// <summary>Who sends answers: what they are refused with when no Form has the link, how the Form is read for them, refusing one they may not send, and the contact they give it.</summary>
+    private sealed record Sender(Refusal UnknownLink, Func<Task<Form>> OpenAsync, Func<Form, SenderContact?> ContactFor);
 }

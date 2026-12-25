@@ -42,13 +42,6 @@ internal static class FormWritingExtensions
     public static Task<bool> CanOpenFormsToAnyoneAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
         db.Organisations.Select(organisation => organisation.CanOpenFormsToAnyone).SingleAsync(cancellationToken);
 
-    /// <summary>Takes every link to something in Hasana out of the texts of <paramref name="submission" />.</summary>
-    public static void RemoveHasanaLinks(this FormSubmission submission, CancellationToken cancellationToken)
-    {
-        foreach (SubmittedAnswer answer in submission.Answers)
-            answer.Text = answer.Text?.WithoutHasanaLinks(cancellationToken);
-    }
-
     /// <summary>
     ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions of <paramref name="content" /> in their order and no others; one
     ///     whose id the Form does not have is a new one. Then gives it the way <paramref name="content" /> names tasks.

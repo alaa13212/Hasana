@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
@@ -16,6 +17,10 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -203,7 +208,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Assert.Empty(task.Followers);
         Assert.Equal("**Name**\n\nNada Karim\n\n**Email**\n\nnada@client.example\n\nA **sale**\n\n**Which channel?**\n\nWeb", task.StoredDescription);
         ActivityView made = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Dina.Browser).GetActivityAsync(task.Id, Ct)).Single(entry => entry.Kind == ActivityKind.CreatedThroughForm);
-        Assert.Equal((ActorKind.Outside, null, "Banner request"), (made.Actor.Kind, made.Actor.Id, made.To));
+        Assert.Equal((ActorKind.Outside, null, false, "Banner request"), (made.Actor.Kind, made.Actor.Id, made.Actor.IsNamed, made.To));
         InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Dina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.TaskId == task.Id);
         Assert.Equal((NoticeKind.LandedInIntake, ActorKind.Outside), (told.Kind, told.Actor.Kind));
         Assert.StartsWith("Outside ", told.Text);
@@ -347,6 +352,42 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Assert.Equal(0, (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).RelatedTasks?.ReadableCount ?? 0);
     }
 
+    [Theory]
+    [InlineData("[[x](hasana:person/5)](hasana:person/5)")]
+    [InlineData("[a](hasana:task/2 [x](hasana:task/1))")]
+    [InlineData("![![x](hasana:attachment/1)](hasana:attachment/1)")]
+    [InlineData("![a](hasana:attachment/2 [x](hasana:attachment/1))")]
+    [InlineData("[[[[x](hasana:person/5)](hasana:person/5)](hasana:person/5)](hasana:person/5)")]
+    [InlineData("[y] [x](hasana:person/5)\n\n[[x](hasana:person/5)y]: hasana:person/5")]
+    [InlineData("- [[x](hasana:person/5) ](hasana:person/5)")]
+    [InlineData("- [ ] [y]: hasana:person/5\n\n[y]")]
+    [InlineData("[x](\fhasana:person/5)")]
+    [InlineData("\\\\[[x](hasana:person/5)](hasana:person/5)")]
+    public async Task No_link_to_anything_in_Hasana_is_left_whatever_was_written(string written) => await AssertNoLinksLeftAsync(written);
+
+    [Fact]
+    public async Task No_link_to_anything_in_Hasana_is_left_in_text_that_is_nested_or_tangled()
+    {
+        const int DEPTH = 1_000;
+        await AssertNoLinksLeftAsync(string.Concat(Enumerable.Repeat("[", DEPTH)) + "x" + string.Concat(Enumerable.Repeat("](hasana:person/5)", DEPTH)));
+        await AssertNoLinksLeftAsync($"`[x](hasana:person/5)` [[x](hasana:person/5)](hasana:person/5) {string.Concat(Enumerable.Repeat("[a](", 10_000))}");
+    }
+
+    [Fact]
+    public async Task Someone_signed_in_who_must_still_add_an_authenticator_code_sends_nothing()
+    {
+        PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(await OpenToAnyoneAsync()));
+        OrganisationSettingsForm form = (await Settings.GetAsync(Ct)).ToForm();
+        form.IsAuthenticatorCodeRequired = true;
+        await Settings.ChangeAsync(form, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AuthenticatorCodeNotSet, () => Cast.Workspace.Server.Api<IPublicFormService>(Cast.Omar.Browser).SendPublicFormAsync(filled, Ct));
+        await Outside.SendPublicFormAsync(filled, Ct);
+
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.True((await db.Tasks.SingleAsync(Ct)).IsOutside);
+    }
+
     [Fact]
     public async Task A_question_for_files_takes_links_from_outside_and_no_file()
     {
@@ -372,6 +413,18 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Assert.Equal(["noindex, nofollow"], form.Headers.GetValues("X-Robots-Tag"));
         Assert.Contains("frame-ancestors 'none'", form.Headers.GetValues("Content-Security-Policy").Single());
         Assert.False(other.Headers.Contains("X-Robots-Tag"));
+    }
+
+    /// <summary>Sends <paramref name="written" /> as a long answer and checks that the task it makes holds no link to anything in Hasana.</summary>
+    private async Task AssertNoLinksLeftAsync(string written)
+    {
+        long id = await OpenToAnyoneAsync(content => content.Questions.Add(FormCast.Question(FormQuestionKind.LongText, "Tell us more")));
+
+        await SendAsync(id, filling => filling.Answers[2].Text = written);
+
+        string stored = (await Cast.Dina.Tasks.GetTaskAsync(await NewestTaskIdAsync(), Ct)).StoredDescription;
+        Assert.Contains("Tell us more", stored);
+        Assert.DoesNotContain(stored.ParseMarkdown(Ct).Descendants<LinkInline>(), link => MentionLink.TryParseKind(link.Url, out _));
     }
 
     private async Task AllowAsync(bool isAllowed)

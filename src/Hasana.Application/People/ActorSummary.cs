@@ -9,20 +9,20 @@ namespace Hasana.Application.People;
 
 /// <summary>Who made something, as a list of what was done shows them.</summary>
 /// <param name="Id">The id of the person, or of the person the agent acted for; null for an Actor that is no person and for a Former Asana user.</param>
-/// <param name="Name">What the Actor is called; empty unless <see cref="IsNamed" />, and for someone outside.</param>
+/// <param name="Name">What the Actor is called; empty unless <see cref="IsNamed" />.</param>
 public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
 {
     /// <summary>Somebody who wrote in Asana and whom Asana did not name.</summary>
     public static readonly ActorSummary FORMER_ASANA_USER = new(null, string.Empty, ActorKind.Person) { IsNamed = false };
 
-    /// <summary>Whether the Actor is told by name; false for a Rule the reader may not know and for a Former Asana user.</summary>
+    /// <summary>Whether the Actor is told by name; false for a Rule the reader may not know, for someone outside and for a Former Asana user.</summary>
     public bool IsNamed { get; init; } = true;
 
     /// <summary>The path of the page of a Rule that still stands, when the reader may know it by name; null otherwise.</summary>
     public string? Path { get; init; }
 
     /// <summary>The Actor of <paramref name="kind" />, with <paramref name="person" /> the person behind it, null for an Actor that is no person.</summary>
-    public static ActorSummary Of(Person? person, ActorKind kind) => new(person?.Id, kind.NameOf(person), kind) { IsNamed = kind != ActorKind.Rule };
+    public static ActorSummary Of(Person? person, ActorKind kind) => new(person?.Id, kind.NameOf(person), kind) { IsNamed = kind is not (ActorKind.Rule or ActorKind.Outside) };
 
     /// <summary>Who wrote <paramref name="comment" />, whose author is loaded; a Former Asana user for a person's comment without an author.</summary>
     public static ActorSummary OfAuthor(IWrittenComment comment) =>

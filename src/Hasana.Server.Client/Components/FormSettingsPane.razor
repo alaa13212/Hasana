@@ -78,7 +78,7 @@
     public EventCallback OnChanged { get; set; }
 
     /// <summary>Whether the organisation allows Public forms, and the tasks, as saved and as being changed, go where those of one may.</summary>
-    private bool CanPickAnyone => Form.CanOpenToAnyone && new[] { Form.Target, Content.Target }.All(target => target.IsNobody || target == FormTarget.OWN_INTAKE);
+    private bool CanPickAnyone => Form.CanOpenToAnyone && Form.Target.CanTakeFromAnyone && Content.Target.CanTakeFromAnyone;
 
     private IReadOnlyList<FormAudience> Audiences =>
         CanPickAnyone || Form.Audience == FormAudience.Anyone ? Enum.GetValues<FormAudience>() : [FormAudience.Nobody, FormAudience.Organisation];

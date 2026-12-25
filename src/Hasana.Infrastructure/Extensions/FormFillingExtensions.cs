@@ -22,12 +22,13 @@ internal static class FormFillingExtensions
 
     /// <summary>
     ///     The Markdown of the name and email of someone without an account, then of the answer that opens the description, then of the others, each but that one under its question
-    ///     in bold; empty when there is none.
+    ///     in bold; empty when there is none. What someone without an account sent has no link to anything in Hasana.
     /// </summary>
     public static string ToDescription(this FormOutcome outcome, CancellationToken cancellationToken)
     {
         IEnumerable<string> written = outcome.Written.Select(answer => UnderQuestion(answer.Question.Label, MarkdownOf(answer, cancellationToken)));
-        return string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written));
+        string description = string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written));
+        return outcome.Contact is null ? description : description.WithoutHasanaLinks(cancellationToken);
     }
 
     /// <summary>The plain words of <paramref name="answer" />, given to a question of a kind that a name can hold, on one line.</summary>

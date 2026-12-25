@@ -1,5 +1,7 @@
+using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Calendar;
 using Hasana.Application.Forms;
+using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Forms;
@@ -14,7 +16,8 @@ internal sealed class PublicFormService(
     IFormSubmissions submissions,
     IRichText richText,
     IWorkingCalendarService calendar,
-    ICurrentSession session) : IPublicFormService
+    ICurrentSession session,
+    IAuthenticatorCodeGate authenticatorCodes) : IPublicFormService
 {
     public async Task<PublicFormView> GetPublicFormAsync(Guid key, CancellationToken cancellationToken)
     {
@@ -25,7 +28,12 @@ internal sealed class PublicFormService(
 
     public async Task<PublicFormReceipt> SendPublicFormAsync(PublicFormSubmission submission, CancellationToken cancellationToken)
     {
-        SentForm sent = await submissions.SendAsync(submission.Answers, session.PersonId is null ? submission.Contact ?? new SentContact(null, null) : null, cancellationToken);
-        return new PublicFormReceipt(sent.AfterSending);
+        if (session.PersonId is null)
+            return PublicFormReceipt.From(await submissions.SendFromOutsideAsync(submission.Answers, submission.Contact, cancellationToken));
+
+        if (await authenticatorCodes.MustAddAsync(cancellationToken))
+            throw new RefusedException(Refusal.AuthenticatorCodeNotSet);
+
+        return PublicFormReceipt.From(await submissions.SendAsCallerAsync(submission.Answers, cancellationToken));
     }
 }
