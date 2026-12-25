@@ -6,6 +6,9 @@ public interface IDescribed
     /// <summary>The description as stored.</summary>
     string Description { get; }
 
+    /// <summary>Which writing of the description this is.</summary>
+    int DescriptionVersion { get; }
+
     /// <summary>The last save an editor numbered.</summary>
     SaveTurn DescriptionTurn { get; set; }
 

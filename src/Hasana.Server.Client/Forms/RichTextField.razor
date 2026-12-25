@@ -236,8 +236,8 @@
         base.OnInitialized();
         EditorTool link = ToolOf("Link", IconName.Link, OpenLinkAsync) with { Format = "link" };
         _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
-        _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync);
-        _fileTool = ToolOf("PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea));
+        _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync) with { IsOnlineOnly = true };
+        _fileTool = ToolOf("PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea)) with { IsOnlineOnly = true };
         _undoTool = ToolOf("Undo", IconName.ArrowBackUp, () => ChangeWithAsync(TextArea.UndoAsync(_textArea)));
     }
 

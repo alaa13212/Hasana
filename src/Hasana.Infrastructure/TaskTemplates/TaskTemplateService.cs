@@ -113,6 +113,7 @@ internal sealed class TaskTemplateService(
         {
             TaskTemplateTask task = await db.TaskTemplateTasks.SingleOrDefaultAsync(item => item.Id == form.TemplateTaskId && item.TaskTemplateId == template.Id, cancellationToken)
                                     ?? throw new RefusedException(Refusal.InvalidTemplateTasks);
+            form.RequireStanding(task, description);
             if (task.Describe(description, form.Turn))
                 template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
 

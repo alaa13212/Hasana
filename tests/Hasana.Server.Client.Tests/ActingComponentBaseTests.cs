@@ -3,6 +3,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +13,13 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ActingComponentBaseTests : BunitContext
 {
     private readonly StubChangeFeed _feed = new();
+    private readonly Connection _connection = new(TimeProvider.System);
 
-    public ActingComponentBaseTests() => Services.AddSingleton<IChangeFeed>(_feed);
+    public ActingComponentBaseTests()
+    {
+        Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IConnection>(_connection);
+    }
 
     [Fact]
     public void Loading_runs_read_and_starts_watching()
@@ -32,6 +38,20 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.False(cut.Instance.IsMissingNow);
         Assert.Null(cut.Instance.CurrentRefusal);
         Assert.Equal([new LiveItem(LiveItemKind.Project, 1)], _feed.Watching);
+    }
+
+    [Fact]
+    public async Task A_read_without_a_connection_is_not_missing_and_is_made_again_once_there_is_one()
+    {
+        _connection.Lose();
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => _connection.IsOffline ? throw new RefusedException(Refusal.NoConnection) : Task.FromResult("loaded")));
+        Assert.False(cut.Instance.IsMissingNow);
+        Assert.Null(cut.Instance.CurrentRefusal);
+
+        await cut.InvokeAsync(_connection.Answer);
+
+        cut.WaitForAssertion(() => Assert.Equal("loaded", cut.Instance.Value));
     }
 
     [Fact]

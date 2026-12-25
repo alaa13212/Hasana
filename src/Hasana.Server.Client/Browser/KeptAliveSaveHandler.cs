@@ -49,5 +49,5 @@ public sealed class KeptAliveSaveHandler : DelegatingHandler
         return await base.SendAsync(request, cancellationToken);
     }
 
-    private static string RouteOf(string service, string method) => $"/{RemoteRoutes.PREFIX}/{service[1..]}/{method[..^"Async".Length]}";
+    private static string RouteOf(string service, string method) => $"/{RemoteRoutes.PREFIX}/{RemoteRoutes.RouteOf(service, method)}";
 }

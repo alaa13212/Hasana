@@ -75,6 +75,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             await changes.ChangeProjectAsync(form.ProjectId, async () =>
             {
                 Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+                form.RequireStanding(project, description);
                 string previous = project.Description;
                 if (project.Describe(description, form.Turn))
                 {

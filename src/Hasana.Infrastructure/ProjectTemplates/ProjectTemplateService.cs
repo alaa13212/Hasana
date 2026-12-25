@@ -153,6 +153,7 @@ internal sealed class ProjectTemplateService(
         int version = 0;
         await templates.ChangeAsync(form.TemplateId, template =>
         {
+            form.RequireStanding(template, description);
             if (template.Describe(description, form.Turn))
                 template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
 

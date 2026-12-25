@@ -11,8 +11,9 @@
                 <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
                 <div class="drawer-content flex min-h-screen flex-col">
                     <TopBar/>
+                    <OfflineKeeper Me="state.Person!"/>
                     <main class="flex-1 px-4 py-5 wrap-anywhere lg:px-8">
-                        @Body
+                        <OfflineGate>@Body</OfflineGate>
                     </main>
                 </div>
                 <SideNav/>
@@ -20,6 +21,8 @@
         </CascadingValue>
 
         <LanguageDialog/>
+        <UnsentList/>
+        <SignOutQuestion/>
         <UndoMessage/>
         <AttachmentViewer/>
         <PushKeeper/>

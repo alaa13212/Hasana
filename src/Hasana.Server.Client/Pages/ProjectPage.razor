@@ -109,6 +109,7 @@ else
                 <RefusalAlert Refusal="Refusal"/>
             }
 
+            <CopyNote At="CopiedAt"/>
             @if (detail.IsArchived)
             {
                 <div id="project-archived" role="status" class="alert alert-soft">
@@ -156,7 +157,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Name="@detail.Name" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
                 }
                 else
                 {

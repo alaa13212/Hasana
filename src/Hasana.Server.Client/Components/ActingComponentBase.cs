@@ -1,6 +1,7 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
@@ -19,6 +20,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isLoadRefusal;
     private bool _isDisposed;
     private bool _isReloadOwed;
+    private bool _isAwaitingConnection;
     private ReadSource? _readFor;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
@@ -31,6 +33,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>Whether the last load was refused, meaning the item is missing or out of sight.</summary>
     protected bool IsMissing { get; private set; }
 
+    /// <summary>When the stored copy that the last load showed was made; null when Hasana answered.</summary>
+    protected DateTimeOffset? CopiedAt { get; private set; }
+
     /// <summary>The live items this component watches while it stays on screen.</summary>
     protected virtual IEnumerable<LiveItem> Watching => [];
 
@@ -40,12 +45,16 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     [Inject]
     private IChangeFeed Feed { get; set; } = null!;
 
+    [Inject]
+    private IConnection Connection { get; set; } = null!;
+
     public virtual async ValueTask DisposeAsync()
     {
         if (_isDisposed)
             return;
 
         _isDisposed = true;
+        Connection.Changed -= ReloadOnReturn;
         CancelInFlightLoad();
         foreach (IAsyncDisposable owned in _ownedUntilDisposed)
             await owned.DisposeAsync();
@@ -186,6 +195,19 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             await reading;
     }
 
+    /// <summary>Reads again once the connection is back.</summary>
+    protected void AwaitConnection()
+    {
+        if (_isAwaitingConnection)
+            return;
+
+        _isAwaitingConnection = true;
+        Connection.Changed += ReloadOnReturn;
+    }
+
+    /// <summary>Reads again what was read without a connection, now that there is one.</summary>
+    protected virtual Task ReloadOnReturnAsync() => ReloadAsync();
+
     /// <summary>Forgets what the last change was refused for.</summary>
     protected void ForgetRefusal()
     {
@@ -276,11 +298,16 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     private async Task ExecuteReadAsync(long version, CancellationToken cancellationToken)
     {
+        CopyReading reading = CopyReading.Start();
         try
         {
             await ReadAsync(cancellationToken);
             if (version != _loadVersion || _isDisposed)
                 return;
+
+            CopiedAt = reading.CopiedAt;
+            if (CopiedAt is not null)
+                AwaitConnection();
 
             IsMissing = false;
             if (_isLoadRefusal)
@@ -293,6 +320,11 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         {
             return;
         }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.NoConnection)
+        {
+            if (version == _loadVersion && !_isDisposed)
+                AwaitConnection();
+        }
         catch (RefusedException refused)
         {
             if (version != _loadVersion || _isDisposed)
@@ -304,6 +336,16 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
 
         await SyncWatchesAsync();
+    }
+
+    private void ReloadOnReturn(object? sender, EventArgs args)
+    {
+        if (Connection.IsOffline)
+            return;
+
+        _isAwaitingConnection = false;
+        Connection.Changed -= ReloadOnReturn;
+        _ = InvokeAsync(ReloadOnReturnAsync);
     }
 
     private void CancelInFlightLoad()

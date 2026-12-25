@@ -9,6 +9,7 @@ using Hasana.Domain.Drafts;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -294,6 +295,24 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Contains(note, pane.Markup);
         Assert.Empty(Saves);
         AssertFitsAPhone(pane);
+    }
+
+    [Fact]
+    public async Task Without_a_connection_a_comment_takes_no_typing_until_the_draft_can_be_read()
+    {
+        UseLanguage("en");
+        IConnection connection = Services.GetRequiredService<IConnection>();
+        connection.Lose();
+        Server.Refuse<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), Refusal.NoConnection);
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        Assert.True(composer.Find("fieldset.composer-box").HasAttribute("disabled"));
+        Assert.DoesNotContain("could not be loaded", composer.Markup);
+        Keep(Comment("Old"));
+
+        await composer.InvokeAsync(connection.Answer);
+
+        composer.WaitForAssertion(() => Assert.Equal("Old", composer.Find(COMMENT).GetAttribute("value")));
+        Assert.False(composer.Find("fieldset.composer-box").HasAttribute("disabled"));
     }
 
     [Theory]

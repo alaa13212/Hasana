@@ -61,7 +61,7 @@
         {
             <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
-        <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
+        <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Name="@Name" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
         <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="order-7"/>
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>
@@ -107,6 +107,10 @@
     /// <summary>The id of the project the tab shows.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
+
+    /// <summary>The name of the project.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
 
     /// <summary>The project's kind; a Delivery project shows its progress and Status updates, and a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]

@@ -128,6 +128,7 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         {
             await access.ChangeAsync(form.GoalId, async goal =>
             {
+                form.RequireStanding(goal, description);
                 string previous = goal.Description;
                 if (goal.Describe(description, form.Turn))
                 {

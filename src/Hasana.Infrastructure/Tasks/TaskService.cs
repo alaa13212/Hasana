@@ -205,6 +205,7 @@ internal sealed class TaskService(
             await changes.ChangeTasksAsync(held, async () =>
             {
                 TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+                form.RequireStanding(task, description);
                 string previous = task.Description;
                 if (task.Describe(description, form.Turn))
                     await RecordDescriptionAsync(task, previous, cancellationToken);

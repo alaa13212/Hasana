@@ -1,0 +1,93 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.RichText
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Offline
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@Id" Title="@Localizer["CompareTextsTitle"]" BoxClass="compare-box">
+    @if (_newer is not null)
+    {
+        <p>@Localizer["CompareTextsIntro"]</p>
+        <RefusalAlert Refusal="_refusal"/>
+        <CascadingValue Value="_answers" IsFixed="true">
+            <div class="compare-texts">
+                <div class="compare-text">
+                    <RichTextField @key="@($"mine-{_opening}")" Id="@($"{Id}-mine")" Label="@Localizer["YourText"]" @bind-Value="_mine"/>
+                    <ActionButton Id="@($"{Id}-keep-mine")" Class="btn-primary btn-sm" Text="@Localizer["UseYourText"]" OnClick="() => SettleAsync(_mine)"/>
+                </div>
+                <div class="compare-text">
+                    <RichTextField @key="@($"newer-{_opening}")" Id="@($"{Id}-newer")" Label="@Localizer["NewerText"]" @bind-Value="_theirs"/>
+                    <ActionButton Id="@($"{Id}-keep-newer")" Class="btn-sm" Text="@Localizer["UseNewerText"]" OnClick="() => SettleAsync(_theirs)"/>
+                </div>
+            </div>
+        </CascadingValue>
+    }
+    else
+    {
+        <RefusalAlert Refusal="_refusal"/>
+    }
+</Modal>
+
+@code {
+    private EditContext _answers = null!;
+    private UnsentPlace? _place;
+    private SavedDescription? _newer;
+    private Refusal? _refusal;
+    private string _mine = string.Empty;
+    private string _theirs = string.Empty;
+    private int _opening;
+
+    /// <summary>The dialog's element id, which the ids of what is in it start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Shows <paramref name="mine" /> beside what now stands at <paramref name="place" />.</summary>
+    public async Task OpenAsync(UnsentPlace place, string mine)
+    {
+        _place = place;
+        _mine = mine;
+        _refusal = null;
+        _newer = null;
+        await ReadNewerAsync();
+        StateHasChanged();
+        await Elements.ShowDialogAsync(Id);
+    }
+
+    protected override void OnInitialized() => _answers = new EditContext(this);
+
+    private async Task ReadNewerAsync()
+    {
+        try
+        {
+            _newer = await Texts.ReadAsync(_place!);
+            _theirs = _newer.Description;
+            _opening++;
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private async Task SettleAsync(string picked)
+    {
+        _refusal = null;
+        try
+        {
+            await Unsent.SettleAsync(new PickedText(_place!, picked, _newer!));
+        }
+        catch (RefusedException refused)
+        {
+            if (refused.Reason == Refusal.DescriptionChangedMeanwhile)
+                await ReadNewerAsync();
+
+            _refusal = refused.Reason;
+            return;
+        }
+
+        await Elements.CloseDialogAsync(Id);
+    }
+}

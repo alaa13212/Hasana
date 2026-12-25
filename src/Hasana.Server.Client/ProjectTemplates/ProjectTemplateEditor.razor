@@ -25,7 +25,7 @@
     <ChildContent>
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
         <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="Form.Visibility"/>
-        <ProjectTemplateDescription TemplateId="Template.Id" Saved="Description" OnDescribed="KeepAsync"/>
+        <ProjectTemplateDescription TemplateId="Template.Id" Name="@Template.Name" Saved="Description" OnDescribed="KeepAsync"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
                        NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="Form.Sections"/>

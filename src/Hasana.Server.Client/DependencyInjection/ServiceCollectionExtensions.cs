@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
@@ -8,6 +9,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
@@ -55,6 +57,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPageInView, PageInView>();
         services.AddScoped<IPaletteActions, PaletteActions>();
         services.AddScoped<ISignOut, SignOut>();
+        services.AddSingleton<IConnection, Connection>();
+        services.AddSingleton<IBrowserCopies, BrowserCopies>();
+        services.AddSingleton<IBrowserOffline, BrowserOffline>();
+        services.AddSingleton<IDeviceCopies, DeviceCopies>();
+        services.AddScoped<IWrittenTexts, WrittenTexts>();
+        services.AddScoped<IUnsentTexts, UnsentTexts>();
+        services.AddScoped<IMyTaskCopies, MyTaskCopies>();
+        services.AddScoped<IDeviceStore, DeviceStore>();
+        services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(ActivatorUtilities.CreateInstance<RemoteServiceInvoker>(provider), provider.GetRequiredService<IConnection>(),
+            provider.GetRequiredService<IDeviceCopies>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();

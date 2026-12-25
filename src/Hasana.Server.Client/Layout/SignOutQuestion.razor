@@ -1,0 +1,32 @@
+@implements IDisposable
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Offline
+@inject ISignOut Leaving
+@inject IUnsentTexts Unsent
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@ID" Title="@Localizer["SignOutUnsentTitle"]">
+    <p>@Localizer["SignOutUnsentIntro".PluralKey(Unsent.Items.Count), Unsent.Items.Count]</p>
+    <div class="dialog-actions">
+        <button id="sign-out-stay" type="button" class="btn btn-ghost" commandfor="@ID" command="close">@Localizer["StaySignedIn"]</button>
+        <ActionButton Id="sign-out-anyway" Class="btn-error" Text="@Localizer["SignOutLosing"]" OnClick="Leaving.LeaveAsync"/>
+    </div>
+</Modal>
+
+@code {
+    private const string ID = "sign-out-question";
+
+    protected override void OnInitialized() => Leaving.Asked += Ask;
+
+    public void Dispose() => Leaving.Asked -= Ask;
+
+    private void Ask(object? sender, EventArgs args) => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await Elements.ShowDialogAsync(ID);
+    });
+}

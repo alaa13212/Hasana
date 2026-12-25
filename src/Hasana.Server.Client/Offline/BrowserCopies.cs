@@ -1,0 +1,27 @@
+using Hasana.Server.Client.Browser;
+using Microsoft.JSInterop;
+
+namespace Hasana.Server.Client.Offline;
+
+/// <summary><see cref="IBrowserCopies" /> over <c>js/copies.js</c>.</summary>
+internal sealed class BrowserCopies(IJSRuntime js) : IBrowserCopies
+{
+    private const string MODULE = "./js/copies.js";
+    private const string FIND = "find";
+    private const string KEEP = "keep";
+    private const string LIST = "list";
+    private const string REMOVE = "remove";
+    private const string CLEAR = "clear";
+
+    private readonly ScriptModule _module = new(js, MODULE);
+
+    public Task<string?> GetAsync(string key) => _module.TryCallAsync<string>(FIND, key);
+
+    public Task SetAsync(string key, string text) => _module.TryCallAsync<object>(KEEP, key, text);
+
+    public async Task<IReadOnlyList<string>> ListAsync() => await _module.TryCallAsync<string[]>(LIST) ?? [];
+
+    public Task RemoveAsync(IReadOnlyList<string> keys) => _module.TryCallAsync<object>(REMOVE, keys);
+
+    public Task ClearAsync() => _module.TryCallAsync<object>(CLEAR);
+}

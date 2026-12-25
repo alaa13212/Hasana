@@ -3,12 +3,13 @@ using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Saving;
 
 namespace Hasana.Server.Client.Descriptions;
 
 /// <summary>One text that saves itself, such as a description or the title of a Private note, being read or written: saves it, one call at a time, a moment after the person stops typing and again as they leave it.</summary>
-public sealed class DescriptionSaver : IAsyncDisposable
+public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
 {
     // What a save holds besides the text itself, in bytes, at most.
     private const int SAVE_FRAME_BYTES = 1024;
@@ -22,7 +23,9 @@ public sealed class DescriptionSaver : IAsyncDisposable
     private readonly DescriptionStore _store;
     private readonly DescriptionScreen _screen;
     private readonly SavePause _pause;
-    private readonly Guid _editorId = Guid.NewGuid();
+    private readonly IDisposable _hold;
+    private Guid _editorId = Guid.NewGuid();
+    private WrittenOver? _over;
     private string? _standing = string.Empty;
     private SavedDescription? _newer;
     private Task _saving = Task.CompletedTask;
@@ -50,8 +53,17 @@ public sealed class DescriptionSaver : IAsyncDisposable
     /// <summary>Whether the editor holds words the server has not confirmed.</summary>
     public bool IsUnsaved => _isSending || Text != _standing;
 
+    /// <summary>Whether what the server has not confirmed is stored on this device, which sends it once there is a connection.</summary>
+    public bool IsKept { get; private set; }
+
+    /// <summary>Whether somebody else changed the text while it waited here, so that the person has to pick one.</summary>
+    public bool IsContested => IsKept && Refused == Refusal.DescriptionChangedMeanwhile;
+
+    /// <summary>Whether leaving the page now loses words.</summary>
+    public bool IsLostOnLeaving => IsUnsaved && !IsKept;
+
     /// <summary>Whether closing the page now could lose words: the last save failed, or the text is too long to be sent from a page that closes.</summary>
-    public bool IsLostOnClosing => IsUnsaved && (IsFailing || IsTooLongToSendLate);
+    public bool IsLostOnClosing => IsLostOnLeaving && (IsFailing || IsTooLongToSendLate);
 
     private bool IsTooLongToSendLate =>
         Text.Length > (KeptAliveSaveHandler.MAX_BYTES - SAVE_FRAME_BYTES) / MAX_CHARACTER_BYTES
@@ -65,6 +77,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
         _store = store;
         _screen = screen;
         _pause = new SavePause(clock, IDLE, SaveAsync);
+        _hold = store.Unsent.Hold(store.Place, this);
     }
 
     /// <summary>Saves what is left and tells that the writer left, once.</summary>
@@ -74,6 +87,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
             await LeaveAsync();
 
         _pause.Dispose();
+        _hold.Dispose();
     }
 
     /// <summary>Takes <paramref name="server" /> as it was just read, which replaces the text in the editor only when all of that is saved.</summary>
@@ -101,18 +115,59 @@ public sealed class DescriptionSaver : IAsyncDisposable
         _standing = Text;
     }
 
+    /// <summary>Opens the editor on the text that this device stored for it; false when it stored none.</summary>
+    public bool Resume()
+    {
+        if (IsUnsaved || _store.Unsent.Find(_store.Place) is not { } kept)
+            return false;
+
+        IsOpen = true;
+        IsKept = true;
+        Text = kept.Text;
+        _standing = null;
+        _editorId = kept.Turn.EditorId;
+        _sentCount = kept.Turn.Number;
+        _answeredTurn = kept.Over.Number;
+        _over = kept.Over;
+        Fail(kept.Reason);
+        return true;
+    }
+
+    public async Task SettleOnAsync(SavedDescription? settled)
+    {
+        _pause.Cancel();
+        if (settled is not null)
+            Shown = settled;
+
+        _newer = null;
+        IsKept = false;
+        _over = null;
+        IsFailing = false;
+        Refused = null;
+        Text = Shown.Description;
+        _standing = Text;
+        if (_store.Place.Kind != UnsentKind.PrivateNoteTitle)
+            Close();
+
+        await _screen.Draw();
+    }
+
     /// <summary>Takes <paramref name="text" /> as typed, and saves it after a pause.</summary>
-    public Task ChangeAsync(string text)
+    public async Task ChangeAsync(string text)
     {
         if (text == Text)
-            return Task.CompletedTask;
+            return;
 
         Text = text;
         if (!IsUnsaved)
-            return SettleAsync();
+        {
+            await SettleAsync();
+            return;
+        }
 
         _pause.Await();
-        return Task.CompletedTask;
+        if (_over is not null)
+            await KeepAsync();
     }
 
     /// <summary>Saves what changed now, after any save already on its way.</summary>
@@ -150,10 +205,15 @@ public sealed class DescriptionSaver : IAsyncDisposable
             return;
 
         _pause.Cancel();
-        if (IsUnsaved)
-            await SendAsync(Text, true);
-        else
+        if (!IsUnsaved)
+        {
             await EndAsync();
+            return;
+        }
+
+        _over ??= CurrentOver();
+        await KeepAsync();
+        await SendAsync(Text, true);
     }
 
     /// <summary>Puts <paramref name="markdown" /> at the end of the text as it is saved by then, for a file that was sent after the text left the page.</summary>
@@ -195,7 +255,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
         _pause.Reset();
         try
         {
-            SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }));
+            SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }) { Over = _over });
             if (saved.Version >= Shown.Version)
                 Shown = saved;
 
@@ -206,15 +266,24 @@ public sealed class DescriptionSaver : IAsyncDisposable
             _standing = text;
             _isLeaveOwed = !isLeaving;
         }
-        catch (RefusedException refused)
+        catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
         {
             Fail(refused.Reason);
+            if (_over is not null)
+                await KeepAsync();
+
             return false;
         }
-        catch (Exception)
+        catch (Exception failure)
         {
             _standing = null;
             Fail(null);
+            if (failure is RefusedException)
+                _over ??= CurrentOver();
+
+            if (_over is not null)
+                await KeepAsync();
+
             _pause.Retry();
             return false;
         }
@@ -226,8 +295,37 @@ public sealed class DescriptionSaver : IAsyncDisposable
 
         IsFailing = false;
         Refused = null;
+        await StopWaitingAsync();
         await TakeNewerAsync();
         return true;
+    }
+
+    /// <summary>What stands on the server as far as this editor knows.</summary>
+    private WrittenOver CurrentOver() => new() { Version = Shown.Version, Number = _answeredTurn };
+
+    /// <summary>Stores the text on this device until the server has it.</summary>
+    private async Task KeepAsync() => IsKept = await _store.Unsent.KeepAsync(new UnsentText
+    {
+        Place = _store.Place,
+        Name = _store.Name(),
+        Text = Text,
+        Over = _over!,
+        Turn = new SaveTurn { EditorId = _editorId, Number = _sentCount },
+        Reason = Refused,
+    });
+
+    /// <summary>Stores what was typed since the last save, or nothing once the server has all of it.</summary>
+    private Task StopWaitingAsync()
+    {
+        if (_over is null)
+            return Task.CompletedTask;
+
+        _over = Text == _standing ? null : CurrentOver();
+        if (_over is not null)
+            return KeepAsync();
+
+        IsKept = false;
+        return _store.Unsent.ForgetAsync(_store.Place);
     }
 
     private void Fail(Refusal? reason)
@@ -237,13 +335,14 @@ public sealed class DescriptionSaver : IAsyncDisposable
     }
 
     /// <summary>Forgets what waited to be saved.</summary>
-    private Task SettleAsync()
+    private async Task SettleAsync()
     {
         _pause.Cancel();
         _pause.Reset();
         IsFailing = false;
         Refused = null;
-        return TakeNewerAsync();
+        await StopWaitingAsync();
+        await TakeNewerAsync();
     }
 
     /// <summary>Shows what someone else saved after what is shown, once nothing typed waits to be saved.</summary>

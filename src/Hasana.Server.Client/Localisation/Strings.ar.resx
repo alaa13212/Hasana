@@ -13080,4 +13080,166 @@
   <data name="RefusalReportNotForAgents" xml:space="preserve">
     <value>لا يرى الوكلاء التقارير، فلا يمكنهم عرض المهام وراء رقم فيها.</value>
   </data>
+  <data name="RefusalNoConnection" xml:space="preserve">
+    <value>لا يوجد اتصال، فلا يمكن فعل هذا الآن.</value>
+  </data>
+  <data name="RefusalDescriptionChangedMeanwhile" xml:space="preserve">
+    <value>غيّر شخص آخر هذا النص في هذه الأثناء. قارن بين النصين واختر أحدهما.</value>
+  </data>
+  <data name="RefusalTooManyCopiedItems" xml:space="preserve">
+    <value>طُلب عدد كبير من المشاريع والمهام دفعة واحدة.</value>
+  </data>
+  <data name="CopyShown" xml:space="preserve">
+    <value>لا يوجد اتصال. ترى ما حفظه هذا الجهاز</value>
+  </data>
+  <data name="NotStoredHere" xml:space="preserve">
+    <value>لا يوجد اتصال، وهذا غير محفوظ على هذا الجهاز.</value>
+  </data>
+  <data name="TextStoredHere" xml:space="preserve">
+    <value>لا يوجد اتصال. نصك محفوظ على هذا الجهاز ويُرسل عند عودة الاتصال.</value>
+  </data>
+  <data name="UnsentContested" xml:space="preserve">
+    <value>غيّر شخص آخر هذا النص في هذه الأثناء. لم يُستبدل شيء.</value>
+  </data>
+  <data name="CompareTexts" xml:space="preserve">
+    <value>قارن النصين</value>
+  </data>
+  <data name="CompareTextsTitle" xml:space="preserve">
+    <value>نصان، اختر أحدهما</value>
+  </data>
+  <data name="CompareTextsIntro" xml:space="preserve">
+    <value>غيّر شخص آخر هذا النص بينما كان نصك في الانتظار. استخدم أحدهما، أو انسخ ما تحتاجه من نصك إلى النص الأحدث أولًا.</value>
+  </data>
+  <data name="YourText" xml:space="preserve">
+    <value>نصك</value>
+  </data>
+  <data name="NewerText" xml:space="preserve">
+    <value>النص الأحدث</value>
+  </data>
+  <data name="UseYourText" xml:space="preserve">
+    <value>استخدم نصك</value>
+  </data>
+  <data name="UseNewerText" xml:space="preserve">
+    <value>استخدم النص الأحدث</value>
+  </data>
+  <data name="UnsentTitle" xml:space="preserve">
+    <value>تغييرات لم تُرسل</value>
+  </data>
+  <data name="UnsentIntro" xml:space="preserve">
+    <value>هذه النصوص محفوظة على هذا الجهاز فقط.</value>
+  </data>
+  <data name="UnsentWaiting" xml:space="preserve">
+    <value>في انتظار الاتصال</value>
+  </data>
+  <data name="UnsentNone" xml:space="preserve">
+    <value>أُرسل كل شيء.</value>
+  </data>
+  <data name="SignOutUnsentTitle" xml:space="preserve">
+    <value>تسجيل الخروج وفقدان التغييرات؟</value>
+  </data>
+  <data name="StaySignedIn" xml:space="preserve">
+    <value>البقاء مسجّلًا</value>
+  </data>
+  <data name="SignOutLosing" xml:space="preserve">
+    <value>تسجيل الخروج وفقدانها</value>
+  </data>
+  <data name="OfflineBar" xml:space="preserve">
+    <value>لا يوجد اتصال. يمكنك قراءة ما حفظه هذا الجهاز، وكتابة الأوصاف والملاحظات الخاصة.</value>
+  </data>
+  <data name="VersionReady" xml:space="preserve">
+    <value>نسخة جديدة من Hasana جاهزة.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>إعادة التحميل</value>
+  </data>
+  <data name="OfflineHeldTitle" xml:space="preserve">
+    <value>هذه الصفحة تحتاج إلى اتصال</value>
+  </data>
+  <data name="OfflineHeldIntro" xml:space="preserve">
+    <value>تُفتح عند عودة الاتصال. وحتى ذلك الحين يمكنك قراءة ما يلي:</value>
+  </data>
+  <data name="StoredHere" xml:space="preserve">
+    <value>محفوظ على هذا الجهاز</value>
+  </data>
+  <data name="UnsentKindTaskDescription" xml:space="preserve">
+    <value>وصف مهمة</value>
+  </data>
+  <data name="UnsentKindProjectDescription" xml:space="preserve">
+    <value>وصف مشروع</value>
+  </data>
+  <data name="UnsentKindGoalDescription" xml:space="preserve">
+    <value>وصف هدف</value>
+  </data>
+  <data name="UnsentKindProjectTemplateDescription" xml:space="preserve">
+    <value>وصف قالب مشروع</value>
+  </data>
+  <data name="UnsentKindTemplateTaskDescription" xml:space="preserve">
+    <value>وصف مهمة في قالب</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTitle" xml:space="preserve">
+    <value>عنوان ملاحظة خاصة</value>
+  </data>
+  <data name="UnsentKindPrivateNoteText" xml:space="preserve">
+    <value>نص ملاحظة خاصة</value>
+  </data>
+  <data name="UnsentKindTaskDescriptionOf" xml:space="preserve">
+    <value>وصف المهمة {0}</value>
+  </data>
+  <data name="UnsentKindProjectDescriptionOf" xml:space="preserve">
+    <value>وصف المشروع {0}</value>
+  </data>
+  <data name="UnsentKindGoalDescriptionOf" xml:space="preserve">
+    <value>وصف الهدف {0}</value>
+  </data>
+  <data name="UnsentKindProjectTemplateDescriptionOf" xml:space="preserve">
+    <value>وصف قالب المشروع {0}</value>
+  </data>
+  <data name="UnsentKindTemplateTaskDescriptionOf" xml:space="preserve">
+    <value>وصف {0} في قالب</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTitleOf" xml:space="preserve">
+    <value>عنوان الملاحظة الخاصة {0}</value>
+  </data>
+  <data name="UnsentKindPrivateNoteTextOf" xml:space="preserve">
+    <value>نص الملاحظة الخاصة {0}</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>تجاهل</value>
+  </data>
+  <data name="UnsentCountZero" xml:space="preserve">
+    <value>لا تغييرات لم تُرسل</value>
+  </data>
+  <data name="UnsentCountOne" xml:space="preserve">
+    <value>تغيير واحد لم يُرسل</value>
+  </data>
+  <data name="UnsentCountTwo" xml:space="preserve">
+    <value>تغييران لم يُرسلا</value>
+  </data>
+  <data name="UnsentCountFew" xml:space="preserve">
+    <value>{0} تغييرات لم تُرسل</value>
+  </data>
+  <data name="UnsentCountMany" xml:space="preserve">
+    <value>{0} تغييرًا لم يُرسل</value>
+  </data>
+  <data name="UnsentCountOther" xml:space="preserve">
+    <value>{0} تغيير لم يُرسل</value>
+  </data>
+  <data name="SignOutUnsentIntroZero" xml:space="preserve">
+    <value>لا تغييرات في الانتظار.</value>
+  </data>
+  <data name="SignOutUnsentIntroOne" xml:space="preserve">
+    <value>لم يُرسل تغيير واحد بعد. تسجيل الخروج يفقده.</value>
+  </data>
+  <data name="SignOutUnsentIntroTwo" xml:space="preserve">
+    <value>لم يُرسل تغييران بعد. تسجيل الخروج يفقدهما.</value>
+  </data>
+  <data name="SignOutUnsentIntroFew" xml:space="preserve">
+    <value>لم تُرسل {0} تغييرات بعد. تسجيل الخروج يفقدها.</value>
+  </data>
+  <data name="SignOutUnsentIntroMany" xml:space="preserve">
+    <value>لم يُرسل {0} تغييرًا بعد. تسجيل الخروج يفقدها.</value>
+  </data>
+  <data name="SignOutUnsentIntroOther" xml:space="preserve">
+    <value>لم يُرسل {0} تغيير بعد. تسجيل الخروج يفقدها.</value>
+  </data>
 </root>

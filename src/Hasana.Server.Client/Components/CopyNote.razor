@@ -1,0 +1,15 @@
+@inject IStringLocalizer<Strings> Localizer
+
+@if (At is { } at)
+{
+    <p class="copy-note" role="status">
+        <Icon Name="IconName.CloudOff" Class="size-4"/>
+        <span>@Localizer["CopyShown"] <RelativeTime At="at"/></span>
+    </p>
+}
+
+@code {
+    /// <summary>When the stored copy that is shown was made; null when what is shown is not one.</summary>
+    [Parameter, EditorRequired]
+    public DateTimeOffset? At { get; set; }
+}
