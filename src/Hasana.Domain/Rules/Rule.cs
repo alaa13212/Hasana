@@ -207,11 +207,15 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         }
     }
 
-    /// <summary>Keeps that the conditions of the Rule, read with its <see cref="FieldNamings" />, ask by name, lower-cased, for <paramref name="fields" /> and no other.</summary>
-    public void KeepFieldsNamed(IReadOnlyCollection<(string Name, CustomFieldKind Kind)> fields)
+    /// <summary>
+    ///     Keeps that the conditions of the Rule, read with its <see cref="FieldNamings" />, ask by name, lower-cased, for <paramref name="fields" /> and no other, each with the ids of the fields called
+    ///     so now. One they asked for before keeps the ids it has.
+    /// </summary>
+    public void KeepFieldsNamed(IReadOnlyDictionary<(string Name, CustomFieldKind Kind), long[]> fields)
     {
-        FieldNamings.RemoveAll(naming => !fields.Contains((naming.Name, naming.Kind)));
-        FieldNamings.AddRange(fields.Except(FieldNamings.Select(naming => (naming.Name, naming.Kind))).Select(field => new RuleFieldNaming { Name = field.Name, Kind = field.Kind }));
+        FieldNamings.RemoveAll(naming => !fields.ContainsKey((naming.Name, naming.Kind)));
+        FieldNamings.AddRange(fields.ExceptBy(FieldNamings.Select(naming => (naming.Name, naming.Kind)), field => field.Key)
+            .Select(field => new RuleFieldNaming { Name = field.Key.Name, Kind = field.Key.Kind, FieldIds = field.Value }));
     }
 
     /// <summary>Keeps which of the <see cref="Namings" /> the Rule was found to miss; true when others are missing than before, or for another reason.</summary>
@@ -237,7 +241,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
         copy.Seats = Seats.Select(seat => new RuleSeat { PersonId = seat.PersonId, TeamId = seat.TeamId }).ToList();
         copy.Namings = Namings.Select(naming => new RuleNaming { Thing = naming.Thing, ThingId = naming.ThingId, IsNeededToRun = naming.IsNeededToRun, Fault = naming.Fault }).ToList();
-        copy.FieldNamings = FieldNamings.Select(naming => new RuleFieldNaming { Name = naming.Name, Kind = naming.Kind }).ToList();
+        copy.FieldNamings = FieldNamings.Select(naming => new RuleFieldNaming { Name = naming.Name, Kind = naming.Kind, FieldIds = naming.FieldIds }).ToList();
         PositionedList.Number(copy.Actions);
         return copy;
     }

@@ -3,6 +3,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -34,10 +35,16 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             found = found.In(template);
 
         List<RuleUse> gone = all.Where(use => found.ReasonAgainst(use) is not null).ToList();
-        GoneNames names = reader is null || gone.Count == 0 ? GoneNames.NONE : await NameAsync(gone, reader, cancellationToken);
-        return uses.ToDictionary(used => used.Key, IReadOnlyList<RuleFault> (used) => used.Value.Where(use => found.ReasonAgainst(use) is not null).Select(FaultOf).Distinct().ToList());
+        GoneNames names = reader is null || gone.Count == 0 ? GoneNames.NONE : await NameAsync(gone, reader, cancellationToken) with { FieldNames = await ReadFieldNamesAsync() };
+        return uses.ToDictionary(used => used.Key, IReadOnlyList<RuleFault> (used) => used.Value.Where(use => found.ReasonAgainst(use) is not null).Select(use => FaultOf(used.Key, use)).Distinct().ToList());
 
-        RuleFault FaultOf(RuleUse use) => RuleFault.Of(use.Part, (found.ReasonAgainst(use)!.Value, names.NameOf(use) ?? (use.Holder.IsIntake ? null : use.WrittenName)));
+        RuleFault FaultOf(Rule rule, RuleUse use) => RuleFault.Of(use.Part, (found.ReasonAgainst(use)!.Value, names.NameOf(rule, use) ?? (use.Holder.IsIntake ? null : use.WrittenName)));
+
+        async Task<IReadOnlySet<(long, string, CustomFieldKind)>> ReadFieldNamesAsync()
+        {
+            long[] askingIds = uses.Where(used => used.Value.Any(use => use.WrittenKind is not null)).Select(used => used.Key.Id).ToArray();
+            return askingIds.Length == 0 ? GoneNames.NONE.FieldNames : await db.ReadKnownFieldNamesAsync(reader, askingIds, cancellationToken);
+        }
     }
 
     private static RuleFindings FindingsOf(IReadOnlyList<RuleFault> faults) =>
@@ -108,7 +115,7 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             ? []
             : await kept.Where(name => name.Thing == RuleThing.Role && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))
                 .ToDictionaryAsync(name => (name.ProjectId, name.ThingId), name => name.Name, cancellationToken);
-        return new GoneNames(names, roles);
+        return GoneNames.NONE with { Things = names, Roles = roles };
 
         Task AddKeptAsync(RuleThing thing) => AddAsync(thing, kept.Where(name => name.Thing == thing).Select(name => new GoneThing { Id = name.ThingId, Name = name.Name }));
 

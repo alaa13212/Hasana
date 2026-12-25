@@ -17,5 +17,8 @@ public sealed class RuleFieldNaming
 
     public CustomFieldKind Kind { get; set; }
 
+    /// <summary>The ids of the Custom fields on the list of a project that had the name and kind when the Rule was saved, and of each that lost the name since, purged ones too.</summary>
+    public long[] FieldIds { get; set; } = [];
+
     public Rule Rule { get; set; } = null!;
 }

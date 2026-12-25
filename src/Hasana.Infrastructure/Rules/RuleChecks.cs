@@ -23,6 +23,9 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
     {
         List<Section> sections = Entries<Section>(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity).ToList();
         await goneNames.KeepSectionsAsync(sections, cancellationToken);
+        if (Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.Name))).Select(entry => entry.Entity.Id).ToArray() is { Length: > 0 } renamedIds)
+            await goneNames.TraceFieldsAsync(db.CustomFields.Where(field => renamedIds.Contains(field.Id)), cancellationToken);
+
         Note(RuleThing.Section, sections.Select(section => section.Id));
         Note(RuleThing.Field, Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList))).Select(entry => entry.Entity.Id));
         _fields.AddRange(Entries<CustomField>(entry => entry.State == EntityState.Added || IsChanged(entry, nameof(CustomField.IsOffList)) || IsChanged(entry, nameof(CustomField.Name)))

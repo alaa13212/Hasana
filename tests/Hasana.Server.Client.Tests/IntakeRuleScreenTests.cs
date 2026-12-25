@@ -211,6 +211,27 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
         Assert.All([title, none, "Ask first", on, edited], words => Assert.Contains(words, list.Markup, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("en", true, "Codename (removed)", "The field Codename (removed)")]
+    [InlineData("en", false, "something that was removed", "The field something that was removed")]
+    [InlineData("ar", true, "Codename (لم يعد موجودًا)", "الحقل Codename (لم يعد موجودًا)")]
+    [InlineData("ar", false, "شيء أُزيل", "الحقل شيء أُزيل")]
+    public void A_field_that_is_renamed_or_gone_is_told_by_its_old_name_only_to_who_may_know_it(string code, bool isKnown, string told, string fault)
+    {
+        UseLanguage(code);
+        FilterCondition condition = isKnown ? new FilterCondition { Field = FilterField.CustomField, CustomName = "Codename", CustomKind = CustomFieldKind.Text, Operator = FilterOperator.Contains, Values = ["Nadir"] } : HiddenField();
+        condition.IsUnavailable = true;
+        RuleFault gone = RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Field, 0), (RuleFaultReason.Removed, isKnown ? "Codename" : null));
+        Answer(RULES with { Rules = [ASKS with { Conditions = new FilterGroup { Conditions = [condition] }, Faults = [gone] }] });
+
+        Assert.Equal(told, Plain(ShowRules().Find(".rule-only-if .rule-fault").TextContent));
+        IRenderedComponent<RulePage> page = ShowRule(ASKS.Id);
+        Assert.Equal(told, Plain(page.Find("#rule-conditions .rule-fault").TextContent));
+        Assert.EndsWith(fault, Plain(page.Find("#rule-faults li").TextContent), StringComparison.Ordinal);
+        Assert.Equal(isKnown, page.Markup.Contains("Codename", StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+    }
+
     private static FilterCondition HiddenField()
     {
         FilterCondition condition = new() { Field = FilterField.CustomField, CustomName = "Codename", CustomKind = CustomFieldKind.Text, Values = ["Nadir"] };
