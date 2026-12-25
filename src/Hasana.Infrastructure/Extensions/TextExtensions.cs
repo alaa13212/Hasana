@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Hasana.Domain.Agents;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -36,6 +37,10 @@ internal static class TextExtensions
     public static bool IsSameResource(this string resource, string other) =>
         Uri.TryCreate(resource.TrimEnd('/'), UriKind.Absolute, out Uri? expected) && Uri.TryCreate(other.TrimEnd('/'), UriKind.Absolute, out Uri? actual)
         && Uri.Compare(expected, actual, UriComponents.AbsoluteUri, UriFormat.UriEscaped, StringComparison.Ordinal) == 0;
+
+    /// <summary><paramref name="text" /> with <paramref name="replacement" /> wherever <paramref name="words" /> stand in any case, letters and digits not running on from either end.</summary>
+    public static string ReplaceWords(this string text, string words, string replacement) =>
+        Regex.Replace(text, @"(?<![\p{L}\p{N}])" + Regex.Escape(words) + @"(?![\p{L}\p{N}])", _ => replacement, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The lines of <paramref name="text" />, whatever ends each; the end of the last starts no further line.</summary>
     public static IReadOnlyList<string> ToLines(this string text)

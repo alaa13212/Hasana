@@ -7,7 +7,6 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
-using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -54,7 +53,8 @@ internal sealed class FormService(
             if (await db.Forms.CountAsync(item => item.ProjectId == project.Id, cancellationToken) >= Form.MAX_PER_PROJECT)
                 throw new RefusedException(Refusal.TooManyForms);
 
-            added = new Form { ProjectId = project.Id, Name = form.Name.Trim(), Questions = StartingQuestions() };
+            added = new Form { ProjectId = project.Id };
+            added.Write(FormContentForm.ForNew(form.Name.Trim(), FormStrings.StartingWords(pageLanguage)));
             db.Forms.Add(added);
             Record(added, ProjectActivityKind.FormMade);
         }, cancellationToken);
@@ -162,19 +162,6 @@ internal sealed class FormService(
     }
 
     public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsCallerAsync(submission, cancellationToken);
-
-    /// <summary>The questions a new Form starts with, in the language of the page: what is needed, and when.</summary>
-    private List<FormQuestion> StartingQuestions()
-    {
-        FormStartingWords words = FormStrings.StartingWords(pageLanguage);
-        List<FormQuestion> questions =
-        [
-            new() { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = words.NameQuestion, IsRequired = true },
-            new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = words.RequestedDateQuestion },
-        ];
-        PositionedList.Number(questions);
-        return questions;
-    }
 
     /// <summary>
     ///     Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses a team there is not, and any other team than

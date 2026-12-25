@@ -12,6 +12,9 @@ public enum RuleFaultReason
     /// <summary>The person left the team they are assigned in.</summary>
     LeftTeam,
 
-    /// <summary>Nobody filled the Template role when the project was made.</summary>
+    /// <summary>Neither a person nor a team filled the Template role when the project was made.</summary>
     NotFilled,
+
+    /// <summary>A team filled the Template role, and only a person can follow a task.</summary>
+    TeamCannotFollow,
 }

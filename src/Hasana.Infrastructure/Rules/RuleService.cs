@@ -49,7 +49,7 @@ internal sealed class RuleService(
         RuleChoices choices = await ReadChoicesAsync(ChoicesWanted.By(projectId, views), cancellationToken);
         FilterGroup named = new() { Groups = views.Select(rule => rule.Conditions).OfType<FilterGroup>().ToList() };
         SearchNames names = await namer.NameAsync(new SearchNameForm { Where = named }, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
-        return new ProjectRules(project.Id, project.Name, canChange, project.IsCompleted, choices, views) { ConditionNames = names };
+        return ProjectRules.From(project, new ProjectRulesReadout(canChange, choices, views, names));
     }
 
     public async Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken)

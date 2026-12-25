@@ -6271,6 +6271,10 @@ partial class TemplateRolesAndRules
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<bool>("IsFilledByTeam")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_filled_by_team");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)

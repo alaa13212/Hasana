@@ -16,6 +16,6 @@ public enum RuleThing
     Project,
     Task,
 
-    /// <summary>A Template role that nobody filled.</summary>
+    /// <summary>A Template role: one of a project template, or one a Rule made from it still names.</summary>
     Role,
 }

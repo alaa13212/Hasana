@@ -22,6 +22,10 @@ internal static class RuleExtensions
         PositionedList.Number(rule.Actions);
     }
 
+    /// <summary>The ids of the projects the conditions and actions of <paramref name="rule" /> name.</summary>
+    public static IEnumerable<long> ProjectIds(this RuleForm rule) =>
+        (rule.Conditions?.NamedIds(FilterValueType.Project) ?? []).Concat(rule.Actions.Select(action => action.ProjectId).OfType<long>());
+
     /// <summary>The refusal that says what <paramref name="fault" /> is about.</summary>
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
     {

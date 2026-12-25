@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225120104_ProjectTemplateParts";
+    public override string LastMigrationId => "20261225120104_TemplateRolesAndRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6272,6 +6272,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<bool>("IsFilledByTeam")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_filled_by_team");
 
                 b.Property<string>("Name")
                     .IsRequired()

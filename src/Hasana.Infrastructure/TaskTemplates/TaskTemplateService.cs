@@ -125,7 +125,7 @@ internal sealed class TaskTemplateService(
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>
         ChangeTemplateAsync(templateId, async template =>
         {
-            await saving.ReleaseFilesAsync(templateId, cancellationToken);
+            await saving.ReleaseFilesAsync([templateId], cancellationToken);
             db.TaskTemplates.Remove(template);
         }, cancellationToken);
 

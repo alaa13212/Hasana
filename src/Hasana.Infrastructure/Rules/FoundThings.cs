@@ -34,7 +34,10 @@ internal sealed record FoundThings
     /// <summary>The id of the project that owns each task, by the task's id.</summary>
     public required Dictionary<long, long> Tasks { get; init; }
 
-    /// <summary>The ids of the Template roles there are to name, for the Rules of a project template; null for those of a project, which keep the roles nobody filled.</summary>
+    /// <summary>The Template roles that a team filled and that the Rules of the project made then still name.</summary>
+    public required HashSet<(long ProjectId, long RoleId)> TeamRoles { get; init; }
+
+    /// <summary>The ids of the Template roles there are to name, for the Rules of a project template; null for those of a project, whose Rules name only roles that could not be filled there.</summary>
     public HashSet<long>? RoleIds { get; init; }
 
     /// <summary>Why a Rule cannot do what <paramref name="use" /> says; null when it can, and for a section or option whose project or Custom field is what is gone.</summary>
@@ -50,7 +53,8 @@ internal sealed record FoundThings
             RuleThing.Field => RemovedUnless(IsOnList(id, use.ProjectId)),
             RuleThing.Tag => RemovedUnless(Tags.Contains((use.ProjectId, id))),
             RuleThing.Project => RemovedUnless(ProjectIds.Contains(id)),
-            RuleThing.Role => RoleIds is { } roleIds ? RemovedUnless(roleIds.Contains(id)) : RuleFaultReason.NotFilled,
+            RuleThing.Role when RoleIds is { } roleIds => RemovedUnless(roleIds.Contains(id)),
+            RuleThing.Role => TeamRoles.Contains((use.ProjectId, id)) ? RuleFaultReason.TeamCannotFollow : RuleFaultReason.NotFilled,
             RuleThing.Task => RemovedUnless(Tasks.GetValueOrDefault(id) == use.ProjectId),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };

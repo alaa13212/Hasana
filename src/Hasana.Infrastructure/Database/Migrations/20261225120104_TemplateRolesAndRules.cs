@@ -59,6 +59,13 @@ internal partial class TemplateRolesAndRules : Migration
             type: "bigint",
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_filled_by_team",
+            table: "rule_gone_names",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AddColumn<long[]>(
             name: "follower_role_ids",
             table: "rule_actions",
@@ -367,6 +374,10 @@ internal partial class TemplateRolesAndRules : Migration
         migrationBuilder.DropColumn(
             name: "role_id",
             table: "rule_run_actions");
+
+        migrationBuilder.DropColumn(
+            name: "is_filled_by_team",
+            table: "rule_gone_names");
 
         migrationBuilder.DropColumn(
             name: "follower_role_ids",

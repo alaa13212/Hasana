@@ -23,9 +23,9 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     {
         List<ProjectTemplatePart> saved = await RulesOf(template).AsNoTracking().Include(part => part.SavedBy).OrderBy(part => part.Position).ThenBy(part => part.Id).ToListAsync(cancellationToken);
         List<Rule> rules = saved.Select(part => RuleOf(ContentOf(part))).ToList();
-        FilterGroup named = new() { Groups = rules.Select(rule => RuleFilter.Read(rule.ConditionsText)).OfType<FilterGroup>().ToList() };
+        List<FilterGroup> named = rules.Select(rule => RuleFilter.Read(rule.ConditionsText)).OfType<FilterGroup>().ToList();
         await conditions.FollowInTemplateAsync(named, template, cancellationToken);
-        Queue<FilterGroup> followed = new(named.Groups);
+        Queue<FilterGroup> followed = new(named);
         List<RuleEffect> effects = rules.SelectMany(rule => rule.Actions).Select(action => action.Effect).ToList();
         IReadOnlyDictionary<string, string> comments = await parts.NameCommentsAsync(effects, cancellationToken);
         IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>> found = await faults.ReadInTemplateAsync(template, rules, cancellationToken);
@@ -33,11 +33,8 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
             RuleView.From(rule, new RuleReadout(rule.ConditionsText is null ? null : followed.Dequeue(), null) { Part = part, NamedComments = comments, Faults = found[rule] })).ToList();
         RuleChoices choices = await ReadNamesAsync(template, rules, cancellationToken);
         long[] assignedIds = effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
-        return new ProjectRules(ProjectTemplate.NEW_PROJECT_ID, template.Name, canChange, IsPaused: false,
-            choices with { Assignees = await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken) }, views)
-        {
-            ConditionNames = await conditions.NameInTemplateAsync(named, template, cancellationToken),
-        };
+        return ProjectRules.From(template, new ProjectRulesReadout(canChange, choices with { Assignees = await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken) }, views,
+            await conditions.NameInTemplateAsync(new FilterGroup { Groups = named }, template, cancellationToken)));
     }
 
     public async Task<RuleChoices> ReadChoicesAsync(ProjectTemplate template, long? partId, CancellationToken cancellationToken)

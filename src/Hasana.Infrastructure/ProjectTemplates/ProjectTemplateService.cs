@@ -166,17 +166,14 @@ internal sealed class ProjectTemplateService(
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>
         templates.ChangeAsync(templateId, async template =>
         {
-            foreach (long taskTemplateId in await db.TaskTemplates.Where(held => held.ProjectTemplateId == templateId).Select(held => held.Id).ToListAsync(cancellationToken))
-                await taskTemplates.ReleaseFilesAsync(taskTemplateId, cancellationToken);
-
+            await taskTemplates.ReleaseFilesAsync(await db.TaskTemplates.Where(held => held.ProjectTemplateId == templateId).Select(held => held.Id).ToListAsync(cancellationToken), cancellationToken);
             db.ProjectTemplates.Remove(template);
         }, cancellationToken);
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long templateId, CancellationToken cancellationToken)
     {
         ProjectTemplate template = await templates.RequireReadAsync(db.ProjectTemplates.AsNoTracking().Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), templateId, cancellationToken);
-        return new ProjectReviewRules(template.ShouldCompleteOnApproval, template.ShouldCountStaleApprovals, PersonSummary.ByName(template.RequiredReviewers.Select(rule => rule.Person)),
-            await access.CanLeadAsync(template.TeamId, cancellationToken), template.ShouldRequireMerge);
+        return ProjectReviewRules.From(template.ReviewRules, new ReviewRulesReadout(template.RequiredReviewers.Select(rule => rule.Person), await access.CanLeadAsync(template.TeamId, cancellationToken)));
     }
 
     public async Task SetReviewRulesAsync(TemplateReviewRulesForm form, CancellationToken cancellationToken)
@@ -193,7 +190,7 @@ internal sealed class ProjectTemplateService(
             if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Length)
                 throw new RefusedException(Refusal.UnknownPerson);
 
-            (template.ShouldCompleteOnApproval, template.ShouldCountStaleApprovals, template.ShouldRequireMerge) = (rules.ShouldCompleteOnApproval, rules.ShouldCountStaleApprovals, rules.ShouldRequireMerge);
+            template.ReviewBy(rules.ToRules());
             template.RequiredReviewers.RemoveAll(rule => !rules.RequiredReviewerIds.Contains(rule.PersonId));
             template.RequiredReviewers.AddRange(added.Select(personId => new ProjectTemplateRequiredReviewer { PersonId = personId }));
             template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
@@ -253,7 +250,7 @@ internal sealed class ProjectTemplateService(
         template.Portfolios = portfolioIds.Select(portfolioId => new ProjectTemplatePortfolio { PortfolioId = portfolioId }).ToList();
         if (await reviewRules.CanCarryAsync(project.TeamId, template.TeamId, cancellationToken))
         {
-            (template.ShouldCompleteOnApproval, template.ShouldCountStaleApprovals, template.ShouldRequireMerge) = (project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, project.ShouldRequireMerge);
+            template.ReviewBy(project.ReviewRules);
             List<long> reviewerIds = await db.ProjectRequiredReviewers.Where(rule => rule.ProjectId == projectId).Select(rule => rule.PersonId).ToListAsync(cancellationToken);
             template.RequiredReviewers = reviewerIds.Select(personId => new ProjectTemplateRequiredReviewer { PersonId = personId }).ToList();
         }
@@ -334,7 +331,7 @@ internal sealed class ProjectTemplateService(
         db.ProjectTemplateRoles.RemoveRange(removed);
     }
 
-    /// <summary>Makes the template's Custom fields those of <paramref name="form" />; one that keeps its id and kind stays the same to whatever names it, and so does an option that keeps its name or its place.</summary>
+    /// <summary>Makes the template's Custom fields those of <paramref name="form" />; one that keeps its id and kind stays the same to whatever names it, and so does an option that keeps its name or its place. The Forms offer the options as they are now.</summary>
     private async Task ReplaceFieldsAsync(ProjectTemplateForm form, CancellationToken cancellationToken)
     {
         List<ProjectTemplateField> current = await db.ProjectTemplateFields.Include(field => field.Options).Where(field => field.ProjectTemplateId == form.TemplateId).ToListAsync(cancellationToken);
@@ -351,6 +348,8 @@ internal sealed class ProjectTemplateService(
         }
 
         db.ProjectTemplateFields.RemoveRange(current.Except(kept));
+        await changes.SaveSoFarAsync(cancellationToken);
+        await parts.FollowFieldsAsync(form.TemplateId, kept.Select(field => CustomFieldSummary.From(field.ToCustomField())).ToList(), cancellationToken);
     }
 
     /// <summary>Makes the template's Tags those of <paramref name="form" />, one it adds being the workspace's Tag of that name, made when there is none.</summary>

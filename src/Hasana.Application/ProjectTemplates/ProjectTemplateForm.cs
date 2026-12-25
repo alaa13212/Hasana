@@ -37,6 +37,7 @@ public sealed class ProjectTemplateForm : ICompositeForm
 
     /// <summary>The Template roles, in order; one the template has that is missing here goes, and whatever names it names nobody.</summary>
     [ValidDisplayNames(Refusal.MissingTemplateRole)]
+    [MaxNameLength(Refusal.ProjectRoleTooLong, ProjectRole.MAX_LABEL_LENGTH)]
     [DistinctNames(Refusal.DuplicateTemplateRole)]
     public IReadOnlyList<TemplateRoleAnswer> Roles { get; set; } = [];
 

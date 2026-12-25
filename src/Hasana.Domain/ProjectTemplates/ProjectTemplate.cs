@@ -45,7 +45,7 @@ public sealed class ProjectTemplate : TemplateBase, IDescribed
     public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
 
     /// <summary>Whether an approved review completes its task.</summary>
-    public bool ShouldCompleteOnApproval { get; set; } = true;
+    public bool ShouldCompleteOnApproval { get; set; } = ReviewRules.USUAL.ShouldCompleteOnApproval;
 
     /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
     public bool ShouldCountStaleApprovals { get; set; }
@@ -78,6 +78,12 @@ public sealed class ProjectTemplate : TemplateBase, IDescribed
 
     /// <summary>The Named views of the projects made from the template, their default among them.</summary>
     public List<SavedView> Views { get; set; } = new();
+
+    /// <summary>How the Work reviews of the projects made from the template count.</summary>
+    public ReviewRules ReviewRules => new(ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge);
+
+    /// <summary>Has the Work reviews of the projects made from the template count as <paramref name="rules" /> say.</summary>
+    public void ReviewBy(ReviewRules rules) => (ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge) = rules;
 
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description)

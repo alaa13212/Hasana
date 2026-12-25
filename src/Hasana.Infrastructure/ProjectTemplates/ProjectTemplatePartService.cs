@@ -29,6 +29,7 @@ internal sealed class ProjectTemplatePartService(
     HasanaDbContext db,
     IProjectTemplateAccess access,
     ITemplateRules rules,
+    ITemplateRuleNames ruleNames,
     IRuleActionParts ruleParts,
     IVisibility visibility,
     IRichText richText,
@@ -43,7 +44,7 @@ internal sealed class ProjectTemplatePartService(
         List<TemplateFormSummary> forms = await InOrder(templateId, ProjectTemplatePartKind.Form).Select(TemplateFormSummary.FROM_PART).ToListAsync(cancellationToken);
         List<TaskTemplateSummary> taskTemplates = await db.TaskTemplates.Where(template => template.ProjectTemplateId == templateId)
             .OrderBy(template => template.Name.ToLower()).ThenBy(template => template.Id).Select(TaskTemplateSummary.FROM_TEMPLATE).ToListAsync(cancellationToken);
-        return new ProjectTemplateParts(forms, read, taskTemplates);
+        return ProjectTemplateParts.From(new ProjectTemplatePartsReadout(read, forms, taskTemplates));
     }
 
     public async Task<ProjectRules> GetRulesAsync(long templateId, CancellationToken cancellationToken)
@@ -63,8 +64,7 @@ internal sealed class ProjectTemplatePartService(
                 throw new RefusedException(Refusal.TooManyForms);
 
             string name = form.Name.Trim();
-            FormStartingWords words = FormStrings.StartingWords(pageLanguage);
-            FormContentForm content = new() { Name = name, Questions = [FormQuestionForm.ForName(words.NameQuestion), FormQuestionForm.ForRequestedDate(words.RequestedDateQuestion)] };
+            FormContentForm content = FormContentForm.ForNew(name, FormStrings.StartingWords(pageLanguage));
             added = new ProjectTemplatePart { ProjectTemplateId = template.Id, Kind = ProjectTemplatePartKind.Form, Name = name, Position = count + 1 };
             added.Save(SaveOf(content));
             db.ProjectTemplateParts.Add(added);
@@ -152,6 +152,7 @@ internal sealed class ProjectTemplatePartService(
                 throw new RefusedException(Refusal.TooManyRules);
 
             await rules.RequireKnownAsync(new TemplateRuleCheck(template, rule, saved is null ? null : rules.ContentOf(saved)), cancellationToken);
+            await ruleNames.HideProjectsAsync([rule], cancellationToken);
             if (saved is null)
                 db.ProjectTemplateParts.Add(saved = new ProjectTemplatePart { ProjectTemplateId = template.Id, Kind = ProjectTemplatePartKind.Rule, IsOn = true, Position = held.Count + 1 });
 

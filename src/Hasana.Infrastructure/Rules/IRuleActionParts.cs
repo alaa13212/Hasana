@@ -33,4 +33,7 @@ internal interface IRuleActionParts
     ///     where they are now, one who left the team they were assigned in where they are now if anywhere, and others as before. True when that changed where someone is assigned.
     /// </summary>
     Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="SeatAsync" />, for the new <paramref name="rules" /> of the project with <paramref name="projectId" /> at once.</summary>
+    Task SeatNewAsync(long projectId, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken);
 }

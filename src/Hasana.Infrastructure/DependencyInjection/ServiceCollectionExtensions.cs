@@ -259,6 +259,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectTemplateAccess, ProjectTemplateAccess>();
         services.AddScoped<IProjectTemplatePartService, ProjectTemplatePartService>();
         services.AddScoped<ITemplateRules, TemplateRules>();
+        services.AddScoped<ITemplateRuleNames, TemplateRuleNames>();
         services.AddScoped<ITemplateParts, TemplateParts>();
         services.AddScoped<IReviewRuleReach, ReviewRuleReach>();
         services.AddScoped<ITemplateOffers, TemplateOffers>();

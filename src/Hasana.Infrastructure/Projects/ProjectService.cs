@@ -307,11 +307,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         List<Person> required = await db.ProjectRequiredReviewers.AsNoTracking()
             .Where(rule => rule.ProjectId == projectId)
-            .OrderBy(rule => rule.Person.Name).ThenBy(rule => rule.PersonId)
             .Select(rule => rule.Person)
             .ToListAsync(cancellationToken);
-        return new ProjectReviewRules(project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, required.Select(PersonSummary.From).ToList(),
-            await access.CanLeadAsync(project.TeamId, cancellationToken), project.ShouldRequireMerge);
+        return ProjectReviewRules.From(project.ReviewRules, new ReviewRulesReadout(required, await access.CanLeadAsync(project.TeamId, cancellationToken)));
     }
 
     public async Task SetReviewRulesAsync(ReviewRulesForm form, CancellationToken cancellationToken)
@@ -328,14 +326,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             if (await db.People.CountAsync(person => added.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != added.Count)
                 throw new RefusedException(Refusal.UnknownPerson);
 
-            bool isChanged = project.ShouldCompleteOnApproval != form.ShouldCompleteOnApproval || project.ShouldCountStaleApprovals != form.ShouldCountStaleApprovals
-                             || project.ShouldRequireMerge != form.ShouldRequireMerge || project.RequiredReviewers.Any(rule => !wanted.Contains(rule.PersonId)) || added.Count > 0;
+            bool isChanged = project.ReviewRules != form.ToRules() || project.RequiredReviewers.Any(rule => !wanted.Contains(rule.PersonId)) || added.Count > 0;
             if (isChanged)
                 activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.ReviewRulesChanged));
 
-            project.ShouldCompleteOnApproval = form.ShouldCompleteOnApproval;
-            project.ShouldCountStaleApprovals = form.ShouldCountStaleApprovals;
-            project.ShouldRequireMerge = form.ShouldRequireMerge;
+            project.ReviewBy(form.ToRules());
             project.RequiredReviewers.RemoveAll(rule => !wanted.Contains(rule.PersonId));
             project.RequiredReviewers.AddRange(added.Select(id => new ProjectRequiredReviewer { PersonId = id }));
         }, cancellationToken);

@@ -9570,6 +9570,9 @@
   <data name="RuleFaultNotFilled" xml:space="preserve">
     <value>{0} (لا أحد يشغله)</value>
   </data>
+  <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
+    <value>{0} (يشغله فريق، والفريق لا يمكنه المتابعة)</value>
+  </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>تحتاج إلى إصلاح</value>
   </data>
@@ -10613,6 +10616,9 @@
   </data>
   <data name="RuleSkippedUnknownTeam" xml:space="preserve">
     <value>أُزيل الفريق.</value>
+  </data>
+  <data name="RuleSkippedUnknownTemplateRole" xml:space="preserve">
+    <value>لا أحد يشغل الدور، أو يشغله فريق، والفريق لا يمكنه المتابعة.</value>
   </data>
   <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
     <value>لا ينتمي الشخص إلى فريق يمكن أن تذهب إليه المهمة.</value>

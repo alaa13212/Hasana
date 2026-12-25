@@ -5,13 +5,13 @@ namespace Hasana.Application.ProjectTemplates;
 /// <param name="PrivatePortfolioCount">How many portfolios the caller may not read were left out.</param>
 public sealed record ProjectFromTemplate(long ProjectId, IReadOnlyList<string> LeftOutMembers, IReadOnlyList<string> LeftOutPortfolios, int PrivatePortfolioCount)
 {
-    /// <summary>The names of the people who fill a Template role and may not read the project, so are not on its Overview.</summary>
+    /// <summary>The names of the people who fill a Template role and may not read the project; its Overview does not show them.</summary>
     public IReadOnlyList<string> LeftOutRolePeople { get; init; } = [];
 
-    /// <summary>Whether the project starts with the usual review rules, those of the template not being the caller's to set there.</summary>
+    /// <summary>Whether the project starts with the usual review rules in place of those of the template, which the caller may not set there.</summary>
     public bool HasUsualReviewRules { get; init; }
 
-    /// <summary>The names of the Forms whose place named a Template role that no team fills, so they send to nobody yet.</summary>
+    /// <summary>The names of the Forms whose place named a Template role that no team fills; they send to nobody yet.</summary>
     public IReadOnlyList<string> FormsWithoutTeam { get; init; } = [];
 
     /// <summary>The names of the Rules that name something they cannot use, such as a Template role nobody filled.</summary>
@@ -23,4 +23,14 @@ public sealed record ProjectFromTemplate(long ProjectId, IReadOnlyList<string> L
     /// <summary>Whether the project holds everything the template names.</summary>
     public bool IsWhole => PrivatePortfolioCount == 0 && !HasUsualReviewRules
                                                       && new[] { LeftOutMembers, LeftOutPortfolios, LeftOutRolePeople, FormsWithoutTeam, RulesToFix, PartialTaskTemplates }.All(names => names.Count == 0);
+
+    /// <summary>The project with <paramref name="projectId" />, made without what <paramref name="leftOut" /> names.</summary>
+    public static ProjectFromTemplate From(long projectId, ProjectFromTemplateReadout leftOut) => new(projectId, leftOut.Members, leftOut.Portfolios, leftOut.PrivatePortfolioCount)
+    {
+        LeftOutRolePeople = leftOut.RolePeople,
+        HasUsualReviewRules = leftOut.HasUsualReviewRules,
+        FormsWithoutTeam = leftOut.FormsWithoutTeam,
+        RulesToFix = leftOut.RulesToFix,
+        PartialTaskTemplates = leftOut.PartialTaskTemplates,
+    };
 }

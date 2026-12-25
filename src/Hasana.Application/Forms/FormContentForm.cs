@@ -66,6 +66,10 @@ public sealed class FormContentForm : ICompositeForm
 
     IEnumerable<object> ICompositeForm.Parts => Questions;
 
+    /// <summary>The content of a new Form called <paramref name="name" />, which asks in <paramref name="words" /> what is needed, and when.</summary>
+    public static FormContentForm ForNew(string name, FormStartingWords words) =>
+        new() { Name = name, Questions = [FormQuestionForm.ForName(words.NameQuestion), FormQuestionForm.ForRequestedDate(words.RequestedDateQuestion)] };
+
     /// <summary>The content of <paramref name="form" />, to be changed.</summary>
     public static FormContentForm From(FormBuilderView form)
     {

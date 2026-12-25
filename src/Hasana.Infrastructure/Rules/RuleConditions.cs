@@ -49,15 +49,19 @@ internal sealed class RuleConditions(
         return false;
     }
 
-    public async Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken)
+    public Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken) => FollowAsync(conditions is null ? [] : [conditions], projectId, cancellationToken);
+
+    public async Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, long projectId, CancellationToken cancellationToken)
     {
-        await KeepIdsAsync(conditions, projectId, cancellationToken);
-        await stale.MarkAsync(conditions, new ThingBounds(null, projectId), cancellationToken);
+        FilterGroup all = Together(conditions);
+        await KeepIdsAsync(all, projectId, cancellationToken);
+        await stale.MarkAsync(all, new ThingBounds(null, projectId), cancellationToken);
     }
 
     public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
+        FilterRules.EnforceTasks(conditions);
         await KeepIdsAsync(conditions, projectId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await stale.MarkAsync(conditions, new ThingBounds(scope, projectId), cancellationToken);
@@ -80,17 +84,17 @@ internal sealed class RuleConditions(
         RequireKnown(conditions, await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken));
     }
 
-    public async Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken)
-    {
-        FilterRules.EnforceTasks(conditions);
-        if (conditions is null)
-            return;
+    public Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken) =>
+        FollowInTemplateAsync(conditions is null ? [] : [conditions], template, cancellationToken);
 
+    public async Task FollowInTemplateAsync(IReadOnlyCollection<FilterGroup> conditions, ProjectTemplate template, CancellationToken cancellationToken)
+    {
+        FilterGroup all = Together(conditions);
         List<CustomField> fields = template.OwnFields();
-        foreach (FilterCondition condition in conditions.AllConditions().Where(condition => condition.Field == FilterField.CustomField))
+        foreach (FilterCondition condition in all.AllConditions().Where(condition => condition.Field == FilterField.CustomField))
             KeepIds(condition, fields);
 
-        await stale.MarkInTemplateAsync([conditions], new TemplateBounds(await visibility.GetScopeAsync(cancellationToken), template.Id), cancellationToken);
+        await stale.MarkInTemplateAsync(conditions, new TemplateBounds(await visibility.GetScopeAsync(cancellationToken), template.Id), cancellationToken);
     }
 
     public async Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken) =>
@@ -107,6 +111,15 @@ internal sealed class RuleConditions(
         }).ToList());
     }
 
+    /// <summary>The <paramref name="conditions" /> of several Rules as one group, to read at once; refuses with <see cref="Refusal.InvalidFilter" /> when those of one Rule cannot be run.</summary>
+    private static FilterGroup Together(IReadOnlyCollection<FilterGroup> conditions)
+    {
+        foreach (FilterGroup group in conditions)
+            FilterRules.EnforceTasks(group);
+
+        return new FilterGroup { Groups = conditions.ToList() };
+    }
+
     /// <summary>Refuses <paramref name="conditions" /> as <see cref="IRuleConditions.RequireKnownAsync" /> says, <paramref name="names" /> being what they name.</summary>
     private static void RequireKnown(FilterGroup conditions, SearchNames names)
     {
@@ -117,10 +130,9 @@ internal sealed class RuleConditions(
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.</summary>
+    /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name.</summary>
     private async Task KeepIdsAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken)
     {
-        FilterRules.EnforceTasks(conditions);
         List<FilterCondition> named = conditions?.AllConditions().Where(condition => condition.Field == FilterField.CustomField).ToList() ?? [];
         if (named.Count == 0)
             return;

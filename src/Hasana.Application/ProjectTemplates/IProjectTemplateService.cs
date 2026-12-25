@@ -65,8 +65,8 @@ public interface IProjectTemplateService
     Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a project from a project template, tells its owner and members, and answers what was left out. Refuses with <see cref="Refusal.UnknownTemplateRole" />,
-    ///     <see cref="Refusal.InvalidTemplateRoleFill" />, <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownTeam" /> for who fills a role, with
+    ///     Makes a project from a project template, tells its owner and members, and answers what was left out. Refuses with <see cref="Refusal.UnknownTemplateRole" />
+    ///     for a role that is not of the template, with <see cref="Refusal.InvalidTemplateRoleFill" /> for whoever cannot fill one, with
     ///     <see cref="Refusal.UnknownProjectTemplate" /> and as making a project, naming its Project owner and setting its dates do.
     /// </summary>
     Task<ProjectFromTemplate> CreateProjectAsync(ProjectFromTemplateForm form, CancellationToken cancellationToken);

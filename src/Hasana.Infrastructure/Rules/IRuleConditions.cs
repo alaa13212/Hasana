@@ -21,6 +21,9 @@ internal interface IRuleConditions
     /// </summary>
     Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for several Rules of the project at once.</summary>
+    Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, long projectId, CancellationToken cancellationToken);
+
     /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
     Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
@@ -30,8 +33,11 @@ internal interface IRuleConditions
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="FollowAsync" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
     Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="FollowInTemplateAsync(FilterGroup?, ProjectTemplate, CancellationToken)" /> for several Rules of the template at once.</summary>
+    Task FollowInTemplateAsync(IReadOnlyCollection<FilterGroup> conditions, ProjectTemplate template, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="RequireKnownAsync" /> for the followed conditions of a Rule of <paramref name="template" />, read with its setup.</summary>
     Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);

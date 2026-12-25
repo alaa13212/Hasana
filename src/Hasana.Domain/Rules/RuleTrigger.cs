@@ -89,13 +89,16 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
     private TriggerParts NamedParts() =>
         PartIf(SectionId is not null, TriggerParts.Section)
         | PartIf(Status is not null, TriggerParts.Status)
-        | PartIf(PersonId is not null != (RoleId is not null && IsForPerson), TriggerParts.Person)
-        | PartIf(TeamId is not null != (RoleId is not null && !IsForPerson), TriggerParts.Team)
+        | PartIf(IsNamedOnce(PersonId, IsForPerson ? RoleId : null), TriggerParts.Person)
+        | PartIf(IsNamedOnce(TeamId, IsForPerson ? null : RoleId), TriggerParts.Team)
         | PartIf(FieldId is not null, TriggerParts.Field)
         | PartIf(OptionId is not null, TriggerParts.Option)
         | PartIf(TagId is not null, TriggerParts.Tag)
         | PartIf(Date is not null, TriggerParts.Date)
         | PartIf(Day is not null, TriggerParts.Day);
+
+    /// <summary>Whether either somebody or the Template role in their place is named, and not both.</summary>
+    private static bool IsNamedOnce(long? id, long? roleId) => id is null != roleId is null;
 
     private static TriggerParts PartIf(bool isNamed, TriggerParts part) => isNamed ? part : TriggerParts.None;
 

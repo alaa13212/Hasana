@@ -15,23 +15,43 @@ namespace Hasana.Infrastructure.TaskTemplates;
 
 internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, ITemplateOffers offers, IMarkdownText markdownText, ICurrentSession session, TimeProvider clock) : ITemplateCopies
 {
-    public async Task<SavedTaskTemplate> CopyAsync(TaskTemplate template, Project project, CancellationToken cancellationToken)
+    public async Task<SavedTaskTemplate> CopyAsync(TaskTemplate template, Project project, CancellationToken cancellationToken) => (await CopyAsync([template], project, cancellationToken))[0];
+
+    public async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, Project project, CancellationToken cancellationToken)
     {
+        if (templates.Count == 0)
+            return [];
+
         List<CustomField> listed = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
             .Where(field => field.ProjectId == project.Id && !field.IsOffList).ToListAsync(cancellationToken);
-        return await CopyAsync(template, new Destination(new TaskTemplate { ProjectId = project.Id }, project.Kind, listed) { Setup = template.ProjectTemplate }, cancellationToken);
+        return await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectId = project.Id }, project.Kind, listed) { Setup = templates[0].ProjectTemplate }, cancellationToken);
     }
 
-    public Task<SavedTaskTemplate> CopyAsync(TaskTemplate template, ProjectTemplate target, CancellationToken cancellationToken) =>
-        CopyAsync(template, new Destination(new TaskTemplate { ProjectTemplateId = target.Id }, target.Kind, target.OwnFields()) { Setup = target }, cancellationToken);
+    public async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, ProjectTemplate target, CancellationToken cancellationToken) =>
+        templates.Count == 0 ? [] : await CopyAsync(templates, new Destination(() => new TaskTemplate { ProjectTemplateId = target.Id }, target.Kind, target.OwnFields()) { Setup = target }, cancellationToken);
 
-    private async Task<SavedTaskTemplate> CopyAsync(TaskTemplate template, Destination destination, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, Destination destination, CancellationToken cancellationToken)
     {
-        (TaskTemplate made, ProjectKind kind, IReadOnlyList<CustomField> listed) = destination;
+        CopyRoom room = new(destination, await offers.ReadAsync(TemplatePartIds.Of(templates.SelectMany(template => template.Tasks).ToList()), destination.Setup, cancellationToken));
+        List<MadeCopy> copies = templates.Select(template => Copy(template, room)).ToList();
+        await changes.SaveSoFarAsync(cancellationToken);
+        foreach (MadeCopy copy in copies)
+        {
+            foreach ((TaskTemplateTask original, TaskTemplateTask made) in copy.Tasks)
+                made.Describe(copy.Files.Describe(original, markdownText, cancellationToken));
+        }
+
+        return copies.Select(copy => new SavedTaskTemplate(copy.Made.Id, copy.LeftOut.ToLeftOut())).ToList();
+    }
+
+    /// <summary>Adds a copy of <paramref name="template" />, its descriptions still to write.</summary>
+    private MadeCopy Copy(TaskTemplate template, CopyRoom room)
+    {
+        (Destination destination, TemplateOffer offer) = room;
+        TaskTemplate made = destination.NewTemplate();
         List<TaskTemplateTask> originals = template.Tasks.OrderBy(task => task.Position).ToList();
-        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(originals), destination.Setup, cancellationToken);
         LeftOutParts leftOut = new(offer);
-        FieldMatch fields = new(template.HomeId, offer, listed);
+        FieldMatch fields = new(template.HomeId, offer, destination.Listed);
         FileCopies files = new(leftOut, session.RequirePersonId(), clock.GetUtcNow());
         (made.Name, made.CreatedAt, made.CreatedById) = (template.Name, clock.GetUtcNow(), session.RequirePersonId());
         db.TaskTemplates.Add(made);
@@ -40,7 +60,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         {
             TaskTemplateTask copy = copies[original.Id] = CopyOf(original);
             made.Tasks.Add(copy);
-            copy.IsMilestone = original.IsMilestone && kind == ProjectKind.Delivery;
+            copy.IsMilestone = original.IsMilestone && destination.Kind == ProjectKind.Delivery;
             if (original.IsMilestone && !copy.IsMilestone)
                 leftOut.AddMilestone(original);
 
@@ -78,11 +98,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         foreach (TaskTemplateTask original in originals)
             copies[original.Id].BlockedBy.AddRange(original.BlockedBy.Select(link => new TemplateDependency { BlockingTask = copies[link.BlockingTaskId], Type = link.Type }));
 
-        await changes.SaveSoFarAsync(cancellationToken);
-        foreach (TaskTemplateTask original in originals)
-            copies[original.Id].Describe(files.Describe(original, markdownText, cancellationToken));
-
-        return new SavedTaskTemplate(made.Id, leftOut.ToLeftOut());
+        return new MadeCopy(made, originals.Select(original => (original, copies[original.Id])).ToList(), files, leftOut);
     }
 
     /// <summary>A copy of what <paramref name="original" /> holds itself, whatever project it is in.</summary>
@@ -100,10 +116,13 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         Followers = original.Followers.Select(follower => new TemplateTaskFollower { PersonId = follower.PersonId }).ToList(),
     };
 
-    /// <summary>Where a copy goes: the new template, which knows what it belongs to, the kind of the project it makes tasks in, and the fields that project lists.</summary>
-    private readonly record struct Destination(TaskTemplate Made, ProjectKind Kind, IReadOnlyList<CustomField> Listed)
+    /// <summary>Where copies go, and what the caller may use of what they name.</summary>
+    private readonly record struct CopyRoom(Destination Destination, TemplateOffer Offer);
+
+    /// <summary>Where copies go: a new template that knows what it belongs to, the kind of the project it makes tasks in, and the fields that project lists.</summary>
+    private readonly record struct Destination(Func<TaskTemplate> NewTemplate, ProjectKind Kind, IReadOnlyList<CustomField> Listed)
     {
-        /// <summary>The project template the copy or the original belongs to, with its setup; null for neither.</summary>
+        /// <summary>The project template the copies or the originals belong to, with its setup; null for neither.</summary>
         public required ProjectTemplate? Setup { get; init; }
     }
 
@@ -135,4 +154,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
 
         private static bool IsSameName(string name, string other) => string.Equals(name, other, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>A copy that was added, each of its tasks beside the one it copies, with its files and what it lost.</summary>
+    private readonly record struct MadeCopy(TaskTemplate Made, IReadOnlyList<(TaskTemplateTask Original, TaskTemplateTask Copy)> Tasks, FileCopies Files, LeftOutParts LeftOut);
 }

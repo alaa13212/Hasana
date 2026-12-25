@@ -53,17 +53,16 @@ internal sealed class TemplateProjects(
             SetupCarry carry = new(project, template, await FillAsync(project, template, cancellationToken) with { Fills = fills });
             List<TemplateMemberSummary> members = await AddMembersAsync(project.Id, template.Id, cancellationToken);
             (List<string> leftOutPortfolios, int privateCount) = await JoinPortfoliosAsync(project.Id, template.Id, cancellationToken);
-            made = new ProjectFromTemplate(project.Id, members.Where(member => member.IsDeactivated).Select(member => member.Name).ToList(), leftOutPortfolios, privateCount);
             await changes.SaveSoFarAsync(cancellationToken);
             MadeParts madeParts = await parts.MakeAsync(carry, cancellationToken);
-            made = made with
+            made = ProjectFromTemplate.From(project.Id, new ProjectFromTemplateReadout(members.Where(member => member.IsDeactivated).Select(member => member.Name).ToList(), leftOutPortfolios, privateCount)
             {
-                LeftOutRolePeople = await AddRolesAsync(carry, cancellationToken),
+                RolePeople = await AddRolesAsync(carry, cancellationToken),
                 HasUsualReviewRules = hasUsualReviewRules,
                 FormsWithoutTeam = madeParts.FormsWithoutTeam,
                 RulesToFix = madeParts.RulesToFix,
                 PartialTaskTemplates = madeParts.PartialTaskTemplates,
-            };
+            });
             await changes.SaveSoFarAsync(cancellationToken);
             List<long> memberIds = members.Where(member => !member.IsDeactivated).Select(member => member.PersonId).ToList();
             await notices.ProduceMadeFromTemplateAsync(new MadeFromTemplate(project, memberIds, await pastTargetFinishes.TakeNewsAsync(project, cancellationToken)), cancellationToken);
@@ -126,13 +125,13 @@ internal sealed class TemplateProjects(
     /// <summary>Gives <paramref name="project" /> the review rules of <paramref name="template" />, without reviewers whose accounts are off; false when they differ from the usual ones and the caller may not carry them there.</summary>
     private async Task<bool> SetReviewRulesAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
     {
-        if (template is { ShouldCompleteOnApproval: true, ShouldCountStaleApprovals: false, ShouldRequireMerge: false, RequiredReviewers.Count: 0 })
+        if (template.ReviewRules == ReviewRules.USUAL && template.RequiredReviewers.Count == 0)
             return true;
 
         if (!await reviewRules.CanCarryAsync(template.TeamId, project.TeamId, cancellationToken))
             return false;
 
-        (project.ShouldCompleteOnApproval, project.ShouldCountStaleApprovals, project.ShouldRequireMerge) = (template.ShouldCompleteOnApproval, template.ShouldCountStaleApprovals, template.ShouldRequireMerge);
+        project.ReviewBy(template.ReviewRules);
         db.ProjectRequiredReviewers.AddRange(template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is null).Select(rule => new ProjectRequiredReviewer { ProjectId = project.Id, PersonId = rule.PersonId }));
         return true;
     }
@@ -175,16 +174,12 @@ internal sealed class TemplateProjects(
             db.SavedViews.Add(copy);
         }
 
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        var readable = await db.Projects.Where(scope.Projects).Select(item => new { item.Id, item.TeamId }).ToListAsync(cancellationToken);
         return new SetupIds(ProjectTemplate.NEW_PROJECT_ID, projectId)
         {
             Sections = sectionIds,
             Fields = fields.ToDictionary(pair => pair.Key.Id, pair => pair.Value.Id),
             Options = fields.SelectMany(pair => pair.Key.Options.Zip(pair.Value.Options)).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id),
             TagIds = tagIds.ToHashSet(),
-            ReadableProjectIds = readable.Select(item => item.Id).ToHashSet(),
-            RuleProjectIds = readable.Where(item => item.TeamId == project.TeamId).Select(item => item.Id).ToHashSet(),
         };
     }
 

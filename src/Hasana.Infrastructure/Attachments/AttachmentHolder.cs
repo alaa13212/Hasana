@@ -15,6 +15,9 @@ internal sealed record AttachmentHolder(long? TaskId, long? ProjectId, long? Hel
         new AttachmentHolder(attachment.TaskId, attachment.ProjectId, attachment.Form != null ? attachment.Form.ProjectId
             : attachment.TaskTemplate == null ? null : attachment.TaskTemplate.ProjectId, attachment.TaskTemplate == null ? null : attachment.TaskTemplate.ProjectTemplateId);
 
+    /// <summary>Whether the attachment is of a Form or a Task template, and of no task or project.</summary>
+    public bool IsOfFormOrTemplate => HeldProjectId is not null || ProjectTemplateId is not null;
+
     /// <summary>What a change to the attachment changes for who watches.</summary>
     public LiveItem Item => ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, TaskId!.Value);
 }
