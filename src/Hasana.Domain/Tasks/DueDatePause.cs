@@ -19,7 +19,7 @@ public sealed class DueDatePause : ITaskScoped
     /// <summary>When the Due date started running again; null while it is paused.</summary>
     public DateTimeOffset? ResumedAt { get; set; }
 
-    /// <summary>When the Due date was last changed by hand during the pause; null when it was not.</summary>
+    /// <summary>When the Due date was last changed by hand or by a Rule during the pause; null when it was not.</summary>
     public DateTimeOffset? DueDateChangedAt { get; set; }
 
     /// <summary>The working days past the Due date when the pause began, 0 when in time; null when the task had no Due date.</summary>

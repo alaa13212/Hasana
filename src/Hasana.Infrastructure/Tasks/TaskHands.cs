@@ -143,6 +143,32 @@ internal sealed class TaskHands(
 
     public Task<AssignmentPlacement> PlaceNewAsAskedAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken) => PlaceInTeamAsync(teamId, form, cancellationToken);
 
+    public async Task<IReadOnlyList<PlacedTask>> PlaceDatedAsync<TAssignee>(IEnumerable<DatedTask<TAssignee>> made, AssigneePlaces<TAssignee> places) where TAssignee : notnull
+    {
+        Dictionary<TAssignee, AssignmentPlacement?> placements = new();
+        List<PlacedTask> placed = new();
+        foreach ((TaskItem task, TAssignee assignee, DateOnly? start, DateOnly? due) in made)
+        {
+            if (!placements.TryGetValue(assignee, out AssignmentPlacement? placement))
+                placements[assignee] = placement = await places.FindAsync(assignee);
+
+            if (placement is { } place)
+                placed.Add(new PlacedTask(task, place));
+
+            if (placement is { } asked && asked.TeamId != places.TeamId && !task.IsMilestone)
+            {
+                task.RequestedDate = due;
+                continue;
+            }
+
+            task.AcceptDueDate(due);
+            if (placement is not { AssigneeId: null })
+                task.SetStartDate(start);
+        }
+
+        return placed;
+    }
+
     public async Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();

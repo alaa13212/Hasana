@@ -22,6 +22,7 @@ internal sealed class RuleTaskMaker(
     INewTasks newTasks,
     ITaskHands hands,
     ITaskFollowing following,
+    IRuleDates dates,
     IRelatedTaskLinks related,
     IActivityLog activity,
     IWorkingCalendarService calendars,
@@ -55,7 +56,7 @@ internal sealed class RuleTaskMaker(
             task.RequesterId = await FindRequesterAsync(source, cancellationToken);
             await GiveAsync([new MadeTask(task, plan)], new Origin(source, teamId), cancellationToken);
             if (task.RequesterId is { } requesterId && requesterId != task.AssigneeId)
-                await following.AddAsync(task.Id, [requesterId], cancellationToken);
+                await following.AddAsync([task.Id], [requesterId], cancellationToken);
         }, cancellationToken);
 
     private static string NameOf(RuleNewTask plan, TaskItem source) => plan.NameFor(source.Name).CutTo(TaskItem.MAX_NAME_LENGTH);
@@ -66,35 +67,29 @@ internal sealed class RuleTaskMaker(
 
     /// <summary>
     ///     Gives each of <paramref name="made" />, new and saved, to whom its plan names and the date the plan counts from today: a Due date, or a Requested date when another team is
-    ///     asked for the task. One that lands in an Intake without a Requester gets who asked for the task it comes from.
+    ///     asked for the task, for which no Rule that led to it starts. One that lands in an Intake without a Requester gets who asked for the task it comes from.
     /// </summary>
     private async Task GiveAsync(IReadOnlyList<MadeTask> made, Origin origin, CancellationToken cancellationToken)
     {
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        List<PlacedTask> given = [];
-        foreach ((TaskItem task, RuleNewTask plan) in made)
-        {
-            if (plan is not { PersonId: null, TeamId: null })
-                given.Add(new PlacedTask(task, await hands.PlaceNewAsAskedAsync(origin.TeamId, new AssignTaskForm { PersonId = plan.PersonId, TeamId = plan.TeamId }, cancellationToken)));
-
-            DateOnly? due = plan.Due?.From(calendar.Today, calendar);
-            if (given.Exists(placed => placed.Task == task && placed.Placement.TeamId != origin.TeamId))
-                task.RequestedDate = due;
-            else
-                task.AcceptDueDate(due);
-        }
-
+        IEnumerable<DatedTask<(long? PersonId, long? TeamId)>> dated = made.Select(item =>
+            new DatedTask<(long? PersonId, long? TeamId)>(item.Task, (item.Plan.PersonId, item.Plan.TeamId), null, item.Plan.Due?.From(calendar.Today, calendar)));
+        IReadOnlyList<PlacedTask> given = await hands.PlaceDatedAsync(dated, new AssigneePlaces<(long? PersonId, long? TeamId)>(origin.TeamId, assignee => PlaceAsync(assignee, origin.TeamId, cancellationToken)));
         await hands.GiveNewAsync(given, cancellationToken);
+        await dates.KeepFromStartingAsync(made.Select(item => item.Task).ToList(), Enum.GetValues<RuleDate>(), cancellationToken);
         List<TaskItem> waiting = made.Select(item => item.Task).Where(task => task is { IsInIntake: true, RequesterId: null }).ToList();
         if (waiting.Count == 0 || await FindRequesterAsync(origin.Source, cancellationToken) is not { } requesterId)
             return;
 
         foreach (TaskItem task in waiting)
-        {
             task.RequesterId = requesterId;
-            await following.AddAsync(task.Id, [requesterId], cancellationToken);
-        }
+
+        await following.AddAsync(waiting.Select(task => task.Id).ToList(), [requesterId], cancellationToken);
     }
+
+    /// <summary>Where a new task of the team with <paramref name="teamId" /> goes that a Rule gives to <paramref name="assignee" />; null for nobody.</summary>
+    private async Task<AssignmentPlacement?> PlaceAsync((long? PersonId, long? TeamId) assignee, long teamId, CancellationToken cancellationToken) =>
+        assignee is (null, null) ? null : await hands.PlaceNewAsAskedAsync(teamId, new AssignTaskForm { PersonId = assignee.PersonId, TeamId = assignee.TeamId }, cancellationToken);
 
     /// <summary>A task just made, and what the Rule says of it.</summary>
     private readonly record struct MadeTask(TaskItem Task, RuleNewTask Plan);

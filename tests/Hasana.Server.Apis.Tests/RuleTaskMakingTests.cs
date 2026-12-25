@@ -39,6 +39,24 @@ public sealed class RuleTaskMakingTests(PostgresContainer postgres) : RuleAction
     }
 
     [Fact]
+    public async Task In_a_team_where_only_leads_assign_a_made_task_waits_in_the_Intake_with_the_person_suggested()
+    {
+        await Cast.Workspace.MakeLeadOnlyAsync(Cast.ArtId);
+        RuleNewTaskForm test = new() { Name = "Test", PersonId = Cast.Dina.Id, Due = new RuleDay(1, RuleDayUnit.Days) };
+        await Rules.MakeAsync(("Test it", RuleCast.Added), RuleCast.AddSubtasks(test, test), RuleCast.CreateIn(Cast.ProjectId, test));
+
+        long source = await AddAsync("Sketch");
+
+        IReadOnlyList<TaskRow> subtasks = (await Cast.Mona.Tasks.GetTaskAsync(source, Ct)).Subtasks;
+        Assert.Equal(2, subtasks.Count);
+        foreach (TaskDetail made in new[] { await Cast.Mona.Tasks.GetTaskAsync(subtasks[0].Id, Ct), await Cast.Mona.Tasks.GetTaskAsync(subtasks[1].Id, Ct), await MadeAsync(source) })
+        {
+            Assert.Equal((null, "Art", "Dina Saleh", "Mona Al-Saud"), (made.Assignee, made.AssigneeTeam!.Name, made.SuggestedAssignee!.Name, made.Requester!.Name));
+            Assert.Equal((Day(9), true), (made.DueDate, made.Followers.Any(person => person.Id == Cast.Mona.Id)));
+        }
+    }
+
+    [Fact]
     public async Task No_subtask_is_added_when_one_of_them_names_somebody_who_is_gone()
     {
         long rule = await Rules.MakeAsync(("Split", RuleCast.Added), RuleCast.AddSubtasks(new RuleNewTaskForm { Name = "Draw" }, new RuleNewTaskForm { Name = "Test", PersonId = Cast.Dina.Id }));

@@ -1,3 +1,6 @@
+using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+
 namespace Hasana.Infrastructure.Rules;
 
 /// <summary>Starts the Rules that wait for a day counted from a date of a task, once for each task and date.</summary>
@@ -17,4 +20,10 @@ internal interface IRuleDates
     ///     Rule ran and the task was open, listed by its project and had the date.
     /// </summary>
     Task StartAsync(long taskId, DaysToStart days, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Notes, within the open change, that the Rules that led to it have started for those of <paramref name="dates" /> that <paramref name="tasks" />, saved already, have now.
+    ///     Nothing for a change no Rule makes.
+    /// </summary>
+    Task KeepFromStartingAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken);
 }

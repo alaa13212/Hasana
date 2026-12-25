@@ -10392,6 +10392,9 @@
   <data name="RuleActionAddTo" xml:space="preserve">
     <value>Add the task to {0}</value>
   </data>
+  <data name="RuleActionAddToInGoneSection" xml:space="preserve">
+    <value>Add the task to {0}, in a section that was removed</value>
+  </data>
   <data name="RuleActionAddToInSection" xml:space="preserve">
     <value>Add the task to “{0}” in {1}</value>
   </data>
@@ -10400,6 +10403,9 @@
   </data>
   <data name="RuleActionCreate" xml:space="preserve">
     <value>Create the task {0} in {1}</value>
+  </data>
+  <data name="RuleActionCreateInGoneSection" xml:space="preserve">
+    <value>Create the task {0} in {1}, in a section that was removed</value>
   </data>
   <data name="RuleActionCreateInSection" xml:space="preserve">
     <value>Create the task {0} in “{1}” in {2}</value>

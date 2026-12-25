@@ -10,14 +10,17 @@ else
 {
     <RuleNamePicker Id="rule-action-project" Label="@Localizer["RuleGroupProject"]" SearchLabel="@Localizer["FindToConnectProject"]" ChooseText="@Localizer["ChooseProject"]" Names="Projects"
                     Value="Action.ProjectId" ValueChanged="PickProjectAsync"/>
-    @if (Sections.Count > 0)
+    @if (Sections.Count > 0 || IsSectionGone)
     {
-        <OptionPicker TValue="long?" Id="rule-action-project-section" Label="@Localizer["RuleSection"]" Items="[null, .. Sections.Select(section => (long?)section.Id)]"
-                      ItemText="@(id => Sections.NameOf(id) ?? Localizer["NoSection"])" Value="Sections.NameOf(Action.SectionId) is null ? null : Action.SectionId" ValueChanged="PickSectionAsync"/>
+        <OptionPicker TValue="long?" Id="rule-action-project-section" Label="@Localizer["RuleSection"]" Items="[.. IsSectionGone ? [GONE] : Array.Empty<long?>(), null, .. Sections.Select(section => (long?)section.Id)]"
+                      ItemText="@(id => Sections.NameOf(id) ?? Localizer[id == GONE ? "RuleChooseSection" : "NoSection"])" Value="IsSectionGone ? GONE : Sections.NameOf(Action.SectionId) is null ? null : Action.SectionId" ValueChanged="PickSectionAsync"/>
     }
 }
 
 @code {
+    /// <summary>Stands for a section that was removed.</summary>
+    private const long GONE = 0;
+
     /// <summary>The action that puts a task in a project, which the choices change.</summary>
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
@@ -32,17 +35,19 @@ else
 
     private IReadOnlyList<RuleSection> Sections => Projects.FirstOrDefault(project => project.Id == Action.ProjectId)?.Sections ?? [];
 
+    private bool IsSectionGone => Action is { IsSectionGone: true, SectionId: null };
+
     private Task PickProjectAsync(long? projectId)
     {
         if (projectId != Action.ProjectId)
-            (Action.ProjectId, Action.SectionId) = (projectId, null);
+            (Action.ProjectId, Action.SectionId, Action.IsSectionGone) = (projectId, null, false);
 
         return OnChanged.InvokeAsync();
     }
 
     private Task PickSectionAsync(long? sectionId)
     {
-        Action.SectionId = sectionId;
+        (Action.SectionId, Action.IsSectionGone) = (sectionId, false);
         return OnChanged.InvokeAsync();
     }
 }

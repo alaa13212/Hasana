@@ -1,13 +1,15 @@
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQueue queue) : IRuleDates
+internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQueue queue, IChangeActor actor) : IRuleDates
 {
     private IQueryable<Rule> Waiting => db.Rules.Running().Where(rule => rule.TriggerKind == RuleTriggerKind.DateComing);
 
@@ -51,4 +53,16 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
         db.RuleDateRuns.AddRange(coming.Select(day => day.Run));
         await queue.AddAsync(coming.Select(day => new RuleStart(taskId, day.Rule) { DateRun = day.Run }).ToList(), RuleCause.DAY, cancellationToken);
     }, cancellationToken);
+
+    public async Task KeepFromStartingAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken)
+    {
+        if (actor.Rule is not { } mark)
+            return;
+
+        long[] chain = mark.Cause.Through(mark.RuleId).Chain;
+        long[] taskIds = tasks.Select(task => task.Id).ToArray();
+        List<Rule> waiting = await db.Rules.Standing().AsNoTracking().Where(rule => chain.Contains(rule.Id) && rule.TriggerKind == RuleTriggerKind.DateComing).ToListAsync(cancellationToken);
+        List<RuleDateRun> done = await db.RuleDateRuns.AsNoTracking().Where(run => taskIds.Contains(run.TaskId) && chain.Contains(run.RuleId)).ToListAsync(cancellationToken);
+        db.RuleDateRuns.AddRange(tasks.SelectMany(task => waiting.Select(rule => RuleDateRun.For(rule, task))).OfType<RuleDateRun>().Where(run => dates.Contains(run.Date) && !done.Exists(run.IsSameAs)));
+    }
 }

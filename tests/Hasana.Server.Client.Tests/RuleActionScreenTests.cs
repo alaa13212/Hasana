@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
@@ -233,9 +234,27 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add subtasks: “Test: {task name}” (for the team “Art”, due in 3 days), “Ship”")]
-    [InlineData("ar", "أضف مهام فرعية: «Test: {اسم المهمة}» (مُسنَدة إلى الفريق «Art»، تُستحق بعد 3 أيام)، «Ship»")]
-    public void Subtasks_are_named_assigned_and_dated(string code, string sentence)
+    [InlineData("en", "Choose a section")]
+    [InlineData("ar", "اختر قسمًا")]
+    public void A_removed_section_is_asked_for_again_and_may_be_left_out(string code, string ask)
+    {
+        UseLanguage(code);
+        Answer(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true });
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
+        page.Find("#rule-action-0").Click();
+        IElement section = page.Find("#rule-action-project-section");
+        Assert.Equal((3, ask), (section.Children.Length, section.Children[0].TextContent));
+
+        section.Change("1");
+
+        Assert.Equal(2, page.Find("#rule-action-project-section").Children.Length);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, Save(page));
+    }
+
+    [Theory]
+    [InlineData("en", "Add subtasks: “Test: {task name}” (for the team “Art”, due in 3 days), “Ship”", "Assignee")]
+    [InlineData("ar", "أضف مهام فرعية: «Test: {اسم المهمة}» (مُسنَدة إلى الفريق «Art»، تُستحق بعد 3 أيام)، «Ship»", "المُسنَد إليه")]
+    public void Subtasks_are_named_assigned_and_dated(string code, string sentence, string label)
     {
         UseLanguage(code);
         IRenderedComponent<RulePage> page = OpenAction("AddSubtasks");
@@ -253,6 +272,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         page.Find("#rule-subtask-2-name").Change("Ship");
         page.Find("#rule-subtask-1-remove").Click();
 
+        Assert.Equal(label, page.Find("#rule-subtask-0-to").ParentElement!.QuerySelector(".label")!.TextContent);
         AssertDoes(page, sentence);
         RuleNewTasks made = RuleNewTasks.Of([new RuleNewTask("Test: {task}", null, ART, new RuleDay(3, RuleDayUnit.Days)), new RuleNewTask("Ship", null, null, null)])!;
         Assert.Equal(RuleEffect.Of(RuleActionKind.AddSubtasks) with { NewTasks = made }, Save(page));
@@ -389,6 +409,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         yield return (date with { CountedFrom = RuleDate.Due, Day = new RuleDay(-2, RuleDayUnit.Days) }, "Move the due date 2 days earlier", "قدِّم تاريخ الاستحقاق بمقدار يومين");
         yield return (RuleEffect.Of(RuleActionKind.ClearDate) with { Date = RuleDate.Start }, "Clear the start date", "امسح تاريخ البدء");
         yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, "Add the task to the project “Print”", "أضف المهمة إلى المشروع «Print»");
+        yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true }, "Add the task to the project “Print”, in a section that was removed", "أضف المهمة إلى المشروع «Print»، في قسم أُزيل");
         yield return (RuleEffect.Of(RuleActionKind.AddToProject), "Add the task to something that was removed", "أضف المهمة إلى شيء أُزيل");
         yield return (RuleEffect.Of(RuleActionKind.RemoveFromProject), "Remove the task from this project", "أزل المهمة من هذا المشروع");
         RuleNewTasks made = RuleNewTasks.Of([new RuleNewTask("Test: {task}", MONA, null, RuleDay.ON_THE_DATE)])!;

@@ -9,7 +9,7 @@
     int place = index;
     RuleNewTaskForm task = Action.NewTasks[place];
 
-    <fieldset @key="task" class="field-form">
+    <fieldset @key="task" class="@(place == 0 ? "field-form" : "field-form mt-10")">
         <legend class="fieldset-legend w-full justify-between">
             @Localizer["RuleNewSubtask", place + 1]
             @if (Action.NewTasks.Count > 1)

@@ -62,7 +62,7 @@ internal sealed class RuleEffects(
                 await dates.SetAsync(deed, cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddToProject }:
-                await RequireSameTeamAsync(deed, cancellationToken);
+                await RequirePlaceAsync(deed, cancellationToken);
                 await homes.AddHomeAsync(new AddHomeForm { TaskId = taskId, ProjectId = effect.ProjectId, SectionId = effect.SectionId }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.RemoveFromProject }:
@@ -72,7 +72,7 @@ internal sealed class RuleEffects(
                 await maker.AddSubtasksAsync(deed, cancellationToken);
                 break;
             case { Kind: RuleActionKind.CreateTask }:
-                await RequireSameTeamAsync(deed, cancellationToken);
+                await RequirePlaceAsync(deed, cancellationToken);
                 await maker.CreateAsync(deed, cancellationToken);
                 break;
             default:
@@ -96,8 +96,8 @@ internal sealed class RuleEffects(
         }, cancellationToken);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, and with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team of the Rule's project owns it.</summary>
-    private async Task RequireSameTeamAsync(RuleDeed deed, CancellationToken cancellationToken)
+    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team of the Rule's project owns it, and with <see cref="Refusal.UnknownSection" /> when the section named there is gone.</summary>
+    private async Task RequirePlaceAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
         (long ownId, long? namedId) = (deed.Rule.ProjectId, deed.Effect.ProjectId);
         Dictionary<long, long> teamIds = await db.Projects.Where(project => project.Id == ownId || project.Id == namedId).ToDictionaryAsync(project => project.Id, project => project.TeamId, cancellationToken);
@@ -106,6 +106,9 @@ internal sealed class RuleEffects(
 
         if (teamId != teamIds[ownId])
             throw new RefusedException(Refusal.RuleProjectOfOtherTeam);
+
+        if (deed.Effect.IsSectionGone)
+            throw new RefusedException(Refusal.UnknownSection);
     }
 
     /// <summary>Adds the comment, below a line that mentions those of its roles who are there; refuses when it has roles, none of them is there and its text mentions no person or team.</summary>
@@ -134,7 +137,7 @@ internal sealed class RuleEffects(
         changes.ChangeTaskAsReaderAsync(taskId, async task =>
         {
             long[] personIds = [.. effect.People?.Ids ?? [], .. await ReadActiveAsync(effect.Roles, task, cancellationToken)];
-            if (!await following.AddAsync(taskId, personIds, cancellationToken))
+            if (!await following.AddAsync([taskId], personIds, cancellationToken))
                 throw new RefusedException(Refusal.RuleNobodyToFollow);
         }, cancellationToken);
 

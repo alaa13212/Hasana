@@ -12,6 +12,9 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>What the Rule does; null until it is chosen.</summary>
     public RuleActionKind? Kind { get; set; }
 
+    /// <summary>Whether the section the action named was removed and nothing was chosen in its place.</summary>
+    public bool IsSectionGone { get; set; }
+
     /// <summary>The comment to add, as Markdown.</summary>
     [MaxTextLength(Refusal.RuleCommentTooLong, RuleEffect.MAX_COMMENT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR)]
     public string Comment { get; set; } = string.Empty;
@@ -45,6 +48,7 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>What the action does, as chosen; null until its kind is.</summary>
     public RuleEffect? ToEffect() => Kind is not { } kind ? null : new RuleEffect(kind, SectionId, Status)
     {
+        IsSectionGone = IsSectionGone && SectionId is null,
         PersonId = PersonId,
         TeamId = TeamId,
         Comment = Comment.Length == 0 ? null : Comment,
@@ -87,6 +91,7 @@ public sealed class RuleActionForm : RuleStepFormBase
     private void Take(RuleEffect effect)
     {
         (Kind, SectionId, Status) = (effect.Kind, effect.SectionId, effect.Status);
+        IsSectionGone = effect.IsSectionGone;
         (PersonId, TeamId, Comment) = (effect.PersonId, effect.TeamId, effect.Comment ?? string.Empty);
         (FollowerIds, Roles) = (effect.People?.Ids.ToList() ?? [], effect.Roles);
         (FieldId, FieldText, FieldNumber, OptionId) = (effect.FieldId, effect.Value?.Text ?? string.Empty, effect.Value?.Number, effect.Value?.OptionId);

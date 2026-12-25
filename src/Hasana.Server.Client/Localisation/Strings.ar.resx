@@ -10392,6 +10392,9 @@
   <data name="RuleActionAddTo" xml:space="preserve">
     <value>أضف المهمة إلى {0}</value>
   </data>
+  <data name="RuleActionAddToInGoneSection" xml:space="preserve">
+    <value>أضف المهمة إلى {0}، في قسم أُزيل</value>
+  </data>
   <data name="RuleActionAddToInSection" xml:space="preserve">
     <value>أضف المهمة إلى القسم «{0}» في {1}</value>
   </data>
@@ -10400,6 +10403,9 @@
   </data>
   <data name="RuleActionCreate" xml:space="preserve">
     <value>أنشئ المهمة {0} في {1}</value>
+  </data>
+  <data name="RuleActionCreateInGoneSection" xml:space="preserve">
+    <value>أنشئ المهمة {0} في {1}، في قسم أُزيل</value>
   </data>
   <data name="RuleActionCreateInSection" xml:space="preserve">
     <value>أنشئ المهمة {0} في القسم «{1}» في {2}</value>

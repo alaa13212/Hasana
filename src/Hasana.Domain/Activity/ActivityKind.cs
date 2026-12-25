@@ -198,7 +198,7 @@ public enum ActivityKind
     /// <summary>A Recorded decision was made to link the task, with what it decided as the to value and its project's id as the target id.</summary>
     RecordedDecisionLinked,
 
-    /// <summary>A shift moved the Due date, from and to ISO dates, with the task moved by hand at the head of the chain of dependencies that shifted it: its name as the reason (null for one the reader may not read) and its id as the target id.</summary>
+    /// <summary>A shift moved the Due date, from and to ISO dates, with the task moved by hand or by a Rule at the head of the chain of dependencies that shifted it: its name as the reason (null for one the reader may not read) and its id as the target id.</summary>
     DueDateShifted,
 
     /// <summary>A shift moved the Due date because the task now waits on a blocking task, from and to ISO dates, with that task as in <see cref="DueDateShifted" />.</summary>

@@ -107,7 +107,7 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
     }
 
     /// <summary>
-    ///     The Date change that moves the task <paramref name="pull" /> pulls, as a push, with the activity entries it writes. Its entry names the task moved by hand
+    ///     The Date change that moves the task <paramref name="pull" /> pulls, as a push, with the activity entries it writes. Its entry names the task moved by hand or by a Rule
     ///     at the head of the chain, or, for a shift a new link started, the task it names for that link.
     /// </summary>
     private MadeDateChange Shift(ShiftRun.Pull pull, ShiftRun run)
@@ -242,10 +242,10 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
         /// <summary>The ids of the open tasks with a Due date whose dates the caller may change.</summary>
         public required HashSet<long> Changeable { get; init; }
 
-        /// <summary>The spans before the move of the tasks moved so far, by hand or by the shift.</summary>
+        /// <summary>The spans before the move of the tasks moved so far, by hand, by a Rule or by the shift.</summary>
         public Dictionary<long, TaskSpan?> Moved { get; } = cause.Moved.ToDictionary(pair => pair.Key, pair => pair.Value.Before);
 
-        /// <summary>The task moved by hand that each task moved so far moved because of, by the moved task's id.</summary>
+        /// <summary>The task moved by hand or by a Rule that each task moved so far moved because of, by the moved task's id.</summary>
         public Dictionary<long, TaskItem> MovedByHand { get; } = cause.Moved.Keys.Where(tasks.ContainsKey).ToDictionary(id => id, id => tasks[id]);
 
         public List<KeptTask> Kept { get; } = [];

@@ -348,7 +348,7 @@ A task's record of its changes, who made each and when, shown in one line of tim
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Requester**:
-The person who asked for a task's work: whoever assigned it to a team, or the sender of the Form that made it; for a separate task a Rule makes, the Requester, or else the creator, of the task that set the Rule off. They read and follow the task whatever its projects' visibility; an Outside request has none until someone sends it to another team.
+The person who asked for a task's work: whoever assigned it to a team, or the sender of the Form that made it; for a separate task a Rule makes, or a subtask it sends to an Intake, the Requester, or else the creator, of the task that set the Rule off. They read and follow the task whatever its projects' visibility; an Outside request has none until someone sends it to another team.
 _Avoid_: Review requester (that is the review's Author)
 
 **Requested date**:
@@ -366,7 +366,7 @@ _Avoid_: Freeze, hold
 A day of the organisation's one work week, in the organisation's time zone; holidays and personal leave still count as working days.
 
 **Original due date**:
-The first Due date the team committed to, kept when the Due date is pushed by hand or by a shift; it moves only with the time a task waits on reviewers or a decider.
+The first Due date the team committed to, kept when the Due date is pushed by hand, by a Rule or by a shift; it moves only with the time a task waits on reviewers or a decider.
 
 **Push count**:
 How many times a person or a Rule moved a task's Due date later, less the moves undone; moves made by a shift are Shift pushes.

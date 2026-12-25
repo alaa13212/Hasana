@@ -56,6 +56,13 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
             maxLength: 2000,
             nullable: true);
 
+        migrationBuilder.AddColumn<bool>(
+            name: "has_section",
+            table: "rule_run_actions",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AddColumn<string>(
             name: "new_tasks",
             table: "rule_run_actions",
@@ -125,6 +132,13 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
             type: "character varying(2000)",
             maxLength: 2000,
             nullable: true);
+
+        migrationBuilder.AddColumn<bool>(
+            name: "has_section",
+            table: "rule_actions",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
 
         migrationBuilder.AddColumn<string>(
             name: "new_tasks",
@@ -351,6 +365,10 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
             table: "rule_run_actions");
 
         migrationBuilder.DropColumn(
+            name: "has_section",
+            table: "rule_run_actions");
+
+        migrationBuilder.DropColumn(
             name: "new_tasks",
             table: "rule_run_actions");
 
@@ -392,6 +410,10 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
 
         migrationBuilder.DropColumn(
             name: "field_text",
+            table: "rule_actions");
+
+        migrationBuilder.DropColumn(
+            name: "has_section",
             table: "rule_actions");
 
         migrationBuilder.DropColumn(

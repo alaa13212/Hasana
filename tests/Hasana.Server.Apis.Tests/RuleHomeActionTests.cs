@@ -1,6 +1,8 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Application.Sections;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +66,30 @@ public sealed class RuleHomeActionTests(PostgresContainer postgres) : RuleAction
 
         Assert.Equal([Refusal.RuleProjectOfOtherTeam, Refusal.RuleProjectOfOtherTeam], await Rules.SkippedAsync(rule));
         Assert.Single((await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Homes);
+    }
+
+    [Fact]
+    public async Task A_section_removed_since_is_skipped_until_the_action_is_chosen_again()
+    {
+        long archive = await Cast.Mona.CreateProjectAsync("Archive", Cast.ArtId);
+        long done = await Rules.AddSectionAsync("Done", archive);
+        RuleActionForm create = RuleCast.CreateIn(archive, new RuleNewTaskForm { Name = "Test" });
+        create.SectionId = done;
+        long rule = await Rules.MakeAsync(("Hand over", RuleCast.Added), RuleCast.AddTo(archive, done), create);
+        await Cast.Workspace.Server.Api<IProjectService>(Cast.Mona.Browser).RemoveSectionAsync(new RemoveSectionForm { OwnerId = archive, SectionId = done }, Ct);
+
+        long task = await AddAsync("Sketch");
+
+        Assert.Equal([Refusal.UnknownSection, Refusal.UnknownSection], await Rules.SkippedAsync(rule));
+        TaskDetail left = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
+        Assert.Equal((1, 0), (left.Homes.Count, left.RelatedTasks?.Items.Count ?? 0));
+
+        RuleForm form = RuleForm.From(Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules), Cast.ProjectId);
+        await TestWorkspace.AssertRefusedAsync(Refusal.IncompleteRule, () => Rules.MakeAsync(Cast.Mona, form));
+        form.Actions = [RuleCast.AddTo(archive)];
+        await Rules.MakeAsync(Cast.Mona, form);
+        await AddAsync("Ink");
+        Assert.Equal([null], await Rules.SkippedAsync(rule));
     }
 
     [Fact]

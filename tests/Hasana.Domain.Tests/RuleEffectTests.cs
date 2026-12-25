@@ -54,5 +54,14 @@ public sealed class RuleEffectTests
         Assert.False((make with { TagId = 1 }).IsComplete);
     }
 
+    [Fact]
+    public void An_action_whose_section_was_removed_waits_for_another_choice()
+    {
+        RuleEffect add = RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = 1 };
+
+        Assert.True(add.IsComplete);
+        Assert.False((add with { IsSectionGone = true }).IsComplete);
+    }
+
     private static RuleEffect Adding(params RuleNewTask[] tasks) => RuleEffect.Of(RuleActionKind.AddSubtasks) with { NewTasks = RuleNewTasks.Of(tasks) };
 }

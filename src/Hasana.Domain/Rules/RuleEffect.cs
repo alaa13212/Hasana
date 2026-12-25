@@ -16,6 +16,9 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     /// <summary>The people who may be made to follow by what they are to the task.</summary>
     public const RuleRoles FOLLOWING_ROLES = RuleRoles.Assignee | RuleRoles.Requester;
 
+    /// <summary>Whether a section was named that has been removed since.</summary>
+    public bool IsSectionGone { get; init; }
+
     /// <summary>The id of the person to assign to; null for another kind, for a team, and once that person was removed.</summary>
     public long? PersonId { get; init; }
 

@@ -163,6 +163,76 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         Assert.Equal((Day(14), 2), ((await DatesAsync(task)).Due, await CountCommentsAsync(task)));
     }
 
+    [Theory]
+    [InlineData(RuleDate.Due, 0, false)]
+    [InlineData(RuleDate.Due, 1, false)]
+    [InlineData(RuleDate.Due, 0, true)]
+    [InlineData(RuleDate.Due, 1, true)]
+    [InlineData(RuleDate.Requested, 0, false)]
+    [InlineData(RuleDate.Requested, 1, true)]
+    public async Task A_rule_starts_for_no_date_of_a_task_it_made_until_somebody_moves_it(RuleDate date, int dueAfter, bool isSubtask)
+    {
+        RuleNewTaskForm copy = new() { Name = "Copy", TeamId = date == RuleDate.Requested ? Cast.StudioId : null, Due = new RuleDay(dueAfter, RuleDayUnit.Days) };
+        await Rules.MakeAsync(Cast.Mona, new RuleForm
+        {
+            ProjectId = Cast.ProjectId,
+            Name = "Copy",
+            Trigger = RuleCast.Comes(date, RuleDay.ON_THE_DATE),
+            CanRunOnSubtasks = isSubtask,
+            Actions = [isSubtask ? RuleCast.AddSubtasks(copy) : RuleCast.CreateIn(Cast.ProjectId, copy)],
+        });
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        if (isSubtask)
+            task = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Part" }, Ct);
+
+        await SetAsync(date, (task, 9));
+        await ComeAsync(9);
+        long made = Assert.Single(await ReadCopiesAsync());
+        await CheckAsync();
+        await ComeAsync(10);
+        Assert.Equal([made], await ReadCopiesAsync());
+
+        await SetAsync(date, (made, 13));
+        await ComeAsync(13);
+        Assert.Equal(2, (await ReadCopiesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_rule_that_moved_the_date_it_waits_for_does_no_more_once_a_shift_moved_it_on()
+    {
+        await Cast.Mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = Cast.ProjectId, ShiftMode = ShiftMode.MaintainBuffer }, Ct);
+        long section = await Rules.AddSectionAsync("Later");
+        long blocking = await DatedAsync((9, 9), "Draw");
+        long task = await DatedAsync((10, 10), "Ink");
+        await Cast.Workspace.Server.Api<IDependencyService>(Cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = blocking }, Ct);
+        Cast.MoveTo(Day(10));
+        long rule = await Rules.MakeAsync(("Extend", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
+            RuleCast.SetDate(RuleDate.Due, (new RuleDay(3, RuleDayUnit.Days), RuleDate.Due)), RuleCast.MoveTo(section), RuleCast.Say("Extended"));
+
+        await using (await FailingMoves.StartAsync(Cast))
+        {
+            await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
+            await Rules.RunUntilFailedAsync(1);
+            await Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(blocking, Day(16)), Ct);
+        }
+
+        Assert.Equal("Sami Nasser", (await Rules.HistoryAsync(Cast.Mona, task)).First(entry => entry.Kind == ActivityKind.DueDateShifted).Actor.Name);
+        Assert.Equal([null, Refusal.RuleDateMoved, Refusal.RuleDateMoved], await Rules.SkippedAsync(rule));
+    }
+
+    [Fact]
+    public async Task A_rule_started_for_a_date_does_the_rest_after_it_removed_the_task_from_its_project()
+    {
+        long archive = await Cast.Mona.CreateProjectAsync("Archive", Cast.ArtId);
+        long rule = await Rules.MakeAsync(("Hand over", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)), RuleCast.AddTo(archive), RuleCast.RemoveFromProject(), RuleCast.Say("Moved"));
+        long task = await DatedAsync((9, null));
+
+        await ComeAsync(9);
+
+        Assert.Equal([null, null, null], await Rules.SkippedAsync(rule));
+        Assert.Equal(1, await CountCommentsAsync(task));
+    }
+
     [Fact]
     public async Task An_action_that_counts_a_date_from_itself_by_nothing_or_too_far_is_incomplete()
     {
@@ -202,8 +272,25 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
     private async Task ComeAsync(int day)
     {
         Cast.MoveTo(Day(day));
+        await CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
         await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
         await Rules.RunAsync();
+    }
+
+    /// <summary>Sets a date of a task to a day of December.</summary>
+    private Task SetAsync(RuleDate date, (long TaskId, int Day) change) => date == RuleDate.Requested
+        ? Cast.Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = change.TaskId, Date = Day(change.Day) }, Ct)
+        : Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(change.TaskId, Day(change.Day)), Ct);
+
+    /// <summary>The ids of the tasks called Copy.</summary>
+    private async Task<IReadOnlyList<long>> ReadCopiesAsync()
+    {
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        return await db.Tasks.Where(task => task.Name == "Copy").Select(task => task.Id).ToListAsync(Ct);
     }
 
     private async Task<int> CountCommentsAsync(long taskId)

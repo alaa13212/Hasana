@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225060116_RulesSetFieldsDatesAndMakeTasks")]
+[Migration("20261225064921_RulesSetFieldsDatesAndMakeTasks")]
 partial class RulesSetFieldsDatesAndMakeTasks
 {
     /// <inheritdoc />
@@ -5584,6 +5584,10 @@ partial class RulesSetFieldsDatesAndMakeTasks
                     .HasColumnType("bigint[]")
                     .HasColumnName("follower_ids");
 
+                b.Property<bool>("HasSection")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_section");
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -5855,6 +5859,10 @@ partial class RulesSetFieldsDatesAndMakeTasks
                     .IsRequired()
                     .HasColumnType("bigint[]")
                     .HasColumnName("follower_ids");
+
+                b.Property<bool>("HasSection")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_section");
 
                 b.Property<string>("Kind")
                     .IsRequired()

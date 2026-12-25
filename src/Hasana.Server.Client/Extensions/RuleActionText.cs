@@ -104,6 +104,9 @@ public static class RuleActionText
         IEnumerable<object> made = action.NewTasks?.Tasks.Select(task => localizer.NewTaskPhrase(task, choices)) ?? [];
         RuleProject? project = choices.Projects.FirstOrDefault(item => item.Id == action.ProjectId);
         RulePhrase name = project is null ? RuleText.WhyUnnamed(action.ProjectId) : new RulePhrase("RuleTheProject", project.Name);
+        if (action.IsSectionGone)
+            return new RulePhrase(key + "InGoneSection", [.. made, name]);
+
         return project?.Sections.NameOf(action.SectionId) is { } section ? new RulePhrase(key + "InSection", [.. made, section, name]) : new RulePhrase(key, [.. made, name]);
     }
 

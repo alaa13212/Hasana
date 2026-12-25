@@ -23,14 +23,16 @@ internal sealed class TaskFollowing(HasanaDbContext db, IVisibility visibility, 
         db.StoppedFollowers.RemoveRange(await StoppedAmong(taskIds, [personId]).ToListAsync(cancellationToken));
     }
 
-    public async Task<bool> AddAsync(long taskId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    public async Task<bool> AddAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
-        long[] followingIds = await db.TaskFollowers.Where(follower => follower.TaskId == taskId && personIds.Contains(follower.PersonId)).Select(follower => follower.PersonId).ToArrayAsync(cancellationToken);
-        long[] stoppedIds = await StoppedAmong([taskId], personIds).Select(stopped => stopped.PersonId).ToArrayAsync(cancellationToken);
-        long[] addedIds = await db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt == null && !followingIds.Contains(person.Id) && !stoppedIds.Contains(person.Id))
-            .Select(person => person.Id).ToArrayAsync(cancellationToken);
-        db.TaskFollowers.AddRange(addedIds.Select(personId => new TaskFollower { TaskId = taskId, PersonId = personId }));
-        return addedIds.Length + followingIds.Length > 0;
+        var following = await db.TaskFollowers.Where(follower => taskIds.Contains(follower.TaskId) && personIds.Contains(follower.PersonId))
+            .Select(follower => new { follower.TaskId, follower.PersonId }).ToListAsync(cancellationToken);
+        var stopped = await StoppedAmong(taskIds, personIds).Select(entry => new { entry.TaskId, entry.PersonId }).ToListAsync(cancellationToken);
+        long[] activeIds = await db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
+        List<TaskFollower> added = taskIds.SelectMany(taskId => activeIds, (taskId, personId) => new { TaskId = taskId, PersonId = personId }).Except(following).Except(stopped)
+            .Select(pair => new TaskFollower { TaskId = pair.TaskId, PersonId = pair.PersonId }).ToList();
+        db.TaskFollowers.AddRange(added);
+        return added.Count + following.Count > 0;
     }
 
     public async Task StopAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)

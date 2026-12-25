@@ -18,6 +18,9 @@ public abstract class RuleEffectBase
     /// <summary>The id of the section to move to, or to put the task in that is added or made; null for none, for another kind, and once that section was removed.</summary>
     public long? SectionId { get; private set; }
 
+    /// <summary>Whether the action names a section, there still or removed since.</summary>
+    public bool HasSection { get; private set; }
+
     /// <summary>The status to set; null for another kind.</summary>
     public WorkStatus? Status { get; private set; }
 
@@ -98,6 +101,7 @@ public abstract class RuleEffectBase
     {
         get => new(Kind, SectionId, Status)
         {
+            IsSectionGone = HasSection && SectionId is null,
             PersonId = PersonId,
             TeamId = TeamId,
             Comment = Comment,
@@ -115,6 +119,7 @@ public abstract class RuleEffectBase
         protected init
         {
             (Kind, SectionId, Status) = (value.Kind, value.SectionId, value.Status);
+            HasSection = value.SectionId is not null || value.IsSectionGone;
             (PersonId, TeamId, Comment) = (value.PersonId, value.TeamId, value.Comment);
             (FollowerIds, Roles) = (value.People?.Ids.ToArray() ?? [], value.Roles);
             (FieldId, FieldText, FieldNumber, OptionId) = (value.FieldId, value.Value?.Text, value.Value?.Number, value.Value?.OptionId);
