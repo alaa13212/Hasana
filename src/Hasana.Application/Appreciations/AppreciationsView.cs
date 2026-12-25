@@ -8,6 +8,9 @@ public sealed record AppreciationsView(IReadOnlyList<AppreciationView> Given, bo
     /// <summary>No Appreciations, and none to give.</summary>
     public static readonly AppreciationsView NONE = new([], CanGive: false);
 
+    /// <summary>Whether some that thank the reader are yet to play for them, or the Inbox item that tells the reader of them is New.</summary>
+    public bool HasUnseen { get; init; }
+
     /// <summary>The reader's own; null when they gave none.</summary>
     [JsonIgnore]
     public AppreciationView? Own => Given.FirstOrDefault(appreciation => appreciation.IsOwn);
@@ -15,7 +18,11 @@ public sealed record AppreciationsView(IReadOnlyList<AppreciationView> Given, bo
     /// <summary>The Appreciations <paramref name="given" /> to a task, as <paramref name="reading" /> has them read.</summary>
     public static AppreciationsView Of(IEnumerable<GivenAppreciation> given, AppreciationReading reading)
     {
-        List<AppreciationView> views = given.Select(appreciation => AppreciationView.From(appreciation, reading.ReaderId)).ToList();
-        return new AppreciationsView(views, reading.Task.MayBeAppreciatedBy(reading.ReaderId, views.Any(view => view.IsOwn)));
+        List<GivenAppreciation> read = given.ToList();
+        List<AppreciationView> views = read.Select(appreciation => AppreciationView.From(appreciation, reading.ReaderId)).ToList();
+        return new AppreciationsView(views, reading.Task.MayBeAppreciatedBy(reading.ReaderId, views.Any(view => view.IsOwn)))
+        {
+            HasUnseen = reading.IsItemNew || read.Any(appreciation => appreciation.IsUnseenBy(reading.ReaderId)),
+        };
     }
 }

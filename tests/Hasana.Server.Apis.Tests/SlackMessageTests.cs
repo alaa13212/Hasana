@@ -240,7 +240,7 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
     {
         ResourceSet written = new ResourceManager(typeof(NoticeStrings)).GetResourceSet(CultureInfo.GetCultureInfo(culture), createIfNotExists: true, tryParents: false)!;
         Dictionary<string, string> sentences = written.Cast<DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
-        string[] about = Enum.GetNames<NoticeKind>().Except(["AccessRequested", "AccessGranted", "AccessDeclined"]).ToArray();
+        string[] about = Enum.GetNames<NoticeKind>().Except(["AccessRequested", "AccessGranted", "AccessDeclined", "Appreciated"]).ToArray();
         const string without = "Hidden";
 
         IEnumerable<string> naming = sentences.Where(sentence => about.Any(kind => sentence.Key.StartsWith(kind, StringComparison.Ordinal)) && !sentence.Key.EndsWith(without, StringComparison.Ordinal) && ItemName.IsMatch(sentence.Value)).Select(sentence => sentence.Key);

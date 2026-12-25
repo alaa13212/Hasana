@@ -3,6 +3,7 @@ using System.Resources;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.Inbox;
@@ -20,7 +21,9 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string NAMED_RULE_KEY = "NamedRule";
     private const string PROJECT_RULES_KEY = "RulesOfProject";
     private const string GROUP_PREFIX = "Group";
+    private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
+    private const string GIVERS_KEY = "Givers";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
 
@@ -64,14 +67,24 @@ internal sealed class NoticeWriter : INoticeWriter
 
     public string WriteOpen(Language language) => TemplateOf(OPEN_KEY, language.CreateCulture());
 
-    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside.</summary>
+    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside, or the isolated names of those who gave Appreciations.</summary>
     private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording switch
     {
+        { Givers: { } givers } => GiversOf(givers, culture),
         { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
         { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(NAMED_RULE_KEY, culture), wording.Actor.Isolated()),
         { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
         _ => wording.Actor.Isolated(),
     };
+
+    /// <summary>The isolated names of <paramref name="givers" />, with a count of those it leaves unnamed.</summary>
+    private static string GiversOf(NamesAndOthers givers, CultureInfo culture)
+    {
+        string[] names = givers.Names.Select(name => name.Isolated()).ToArray();
+        return givers.Others > 0 ? string.Format(culture, TemplateOf(GIVERS_KEY + OTHERS_SUFFIX + givers.Others.PluralForm(), culture), names[0], names[1], givers.Others)
+            : names.Length == 1 ? names[0]
+            : string.Format(culture, TemplateOf(GIVERS_KEY + names.Length.PluralForm(), culture), names.Cast<object>().ToArray());
+    }
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team or of the Organisation; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)

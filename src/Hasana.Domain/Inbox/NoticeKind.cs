@@ -299,4 +299,7 @@ public enum NoticeKind
 
     /// <summary>Slack came to refuse messages to the recipient's Slack account, which they can link again.</summary>
     SlackLinkRefused,
+
+    /// <summary>People gave the task an Appreciation that thanks the recipient, who was its assignee then.</summary>
+    Appreciated,
 }

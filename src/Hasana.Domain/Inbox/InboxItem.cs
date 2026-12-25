@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
@@ -29,6 +31,9 @@ public sealed class InboxItem
     private static readonly TimeSpan ONE_DAY = TimeSpan.FromDays(1);
     private static readonly TimeSpan ONE_WEEK = TimeSpan.FromDays(7);
 
+    private static readonly Expression<Func<InboxItem, DateTimeOffset, bool>> SNOOZED = (item, now) => item.ArchivedAt == null && item.SnoozedUntil != null && item.SnoozedUntil > now;
+    private static readonly Func<InboxItem, DateTimeOffset, bool> IS_SNOOZED = SNOOZED.Compile();
+
     public long Id { get; set; }
 
     public long RecipientId { get; set; }
@@ -46,7 +51,7 @@ public sealed class InboxItem
     /// <summary>The id of the Rule whose change produced the notice, or that skips an action or stopped; null for none.</summary>
     public long? RuleId { get; set; }
 
-    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item and one kept behind.</summary>
+    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item, one that tells of Appreciations and one kept behind.</summary>
     public Guid? CauseId { get; set; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
@@ -321,6 +326,25 @@ public sealed class InboxItem
         SeenAt = null;
         Restore();
     }
+
+    /// <summary>Makes the item new again as of <paramref name="now" />, back in its queue unless it is still snoozed then.</summary>
+    public void RenewUnlessSnoozed(DateTimeOffset now)
+    {
+        if (!IsSnoozedAt(now))
+        {
+            Renew(now);
+            return;
+        }
+
+        CreatedAt = now;
+        SeenAt = null;
+    }
+
+    /// <summary>Whether the item stands put away by a snooze that lasts past <paramref name="now" />.</summary>
+    public bool IsSnoozedAt(DateTimeOffset now) => IS_SNOOZED(this, now);
+
+    /// <summary>The items put away by a snooze that lasts past <paramref name="now" />.</summary>
+    public static Expression<Func<InboxItem, bool>> SnoozedAt(DateTimeOffset now) => SNOOZED.With(now);
 
     /// <summary>Puts a snoozed or archived item back in its queue.</summary>
     public void Restore()

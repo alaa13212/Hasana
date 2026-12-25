@@ -11,13 +11,22 @@ internal sealed class StubBrowserCelebrations : IBrowserCelebrations
 
     public List<Celebration> Played { get; } = new();
 
-    public Task PlayAsync(ElementReference canvas, Celebration celebration)
+    /// <summary>How many times something played, whether one celebration or several together.</summary>
+    public int Playings { get; private set; }
+
+    /// <summary>Completes when the page shows; it does unless the test says otherwise.</summary>
+    public Task Shown { get; set; } = Task.CompletedTask;
+
+    public Task PlayAsync(ElementReference canvas, IReadOnlyList<Celebration> celebrations)
     {
         End();
-        Played.Add(celebration);
+        Played.AddRange(celebrations);
+        Playings++;
         _playing = new TaskCompletionSource();
         return _playing.Task;
     }
+
+    public Task WhenShownAsync() => Shown;
 
     public void End() => _playing.TrySetResult();
 }

@@ -6,15 +6,17 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings) : IInboxItemReader
+internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings, IAppreciationNotices appreciations) : IInboxItemReader
 {
     public IQueryable<InboxItem> ReadableBy(ReadScope scope) => ReadableWithBehindBy(scope).Where(item => item.InFrontId == null);
 
@@ -41,11 +43,13 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
         HashSet<long> rules = (await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken)).Except(hidden.RuleIds).ToHashSet();
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(rules, language));
+        IReadOnlyDictionary<long, NamesAndOthers> givers = await appreciations.ReadGiversAsync(read, cancellationToken);
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
         {
             IsRuleKnown = item.RuleId is { } ruleId && rules.Contains(ruleId),
             IsPrivate = hidden.ItemIds.Contains(item.Id),
             Group = groups.GetValueOrDefault(item.Id),
+            Givers = givers.GetValueOrDefault(item.Id),
         }, language)).ToList();
     }
 
@@ -75,7 +79,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.MentionPlace,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
-                GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate)
+                GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate, Givers: placed.Givers)
             : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project)
@@ -107,5 +111,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
         /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
         public InboxGroupView? Group { get; init; }
+
+        /// <summary>Who gave the Appreciations the item tells of; null for one of any other kind.</summary>
+        public NamesAndOthers? Givers { get; init; }
     }
 }

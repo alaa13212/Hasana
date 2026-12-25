@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -31,9 +32,8 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
 
     public async Task<IReadOnlyList<InboxItemView>> GetSnoozedAsync(CancellationToken cancellationToken)
     {
-        DateTimeOffset now = clock.GetUtcNow();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await items.ReadAsync(InboxReading.OfInbox(scope), items.ReadableBy(scope).Where(item => item.ArchivedAt == null && item.SnoozedUntil > now).OrderBy(item => item.SnoozedUntil).ThenBy(item => item.Id), cancellationToken);
+        return await items.ReadAsync(InboxReading.OfInbox(scope), items.ReadableBy(scope).Where(InboxItem.SnoozedAt(clock.GetUtcNow())).OrderBy(item => item.SnoozedUntil).ThenBy(item => item.Id), cancellationToken);
     }
 
     public async Task<IReadOnlyList<InboxItemView>> GetArchivedAsync(CancellationToken cancellationToken)
@@ -157,11 +157,7 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     /// <summary>The items the caller may read, archived and snoozed ones too.</summary>
     private async Task<IQueryable<InboxItem>> OwnAsync(CancellationToken cancellationToken) => items.ReadableBy(await visibility.GetScopeAsync(cancellationToken));
 
-    private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own)
-    {
-        DateTimeOffset now = clock.GetUtcNow();
-        return own.Where(item => item.ArchivedAt == null && (item.SnoozedUntil == null || item.SnoozedUntil <= now));
-    }
+    private IQueryable<InboxItem> ListedIn(IQueryable<InboxItem> own) => own.Where(item => item.ArchivedAt == null).Where(InboxItem.SnoozedAt(clock.GetUtcNow()).Not());
 
     /// <summary>One of the caller's items as it stands now, not to be changed.</summary>
     private async Task<InboxItem> FindAsync(long itemId, CancellationToken cancellationToken) =>

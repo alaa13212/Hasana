@@ -15,7 +15,7 @@ public sealed class PrivateWordingTests
     private static readonly NoticeKind[] NEVER_HIDDEN =
     [
         NoticeKind.AgentConnected, NoticeKind.LeftTeam, NoticeKind.CrawlFinished, NoticeKind.CrawlFailed, NoticeKind.ImportFinished, NoticeKind.ImportFailed, NoticeKind.ImportLinksFailed,
-        NoticeKind.MappingAwaitsSignOff, NoticeKind.TurnstileRefused, NoticeKind.SlackRefused, NoticeKind.SlackLinkRefused, NoticeKind.AccessRequested, NoticeKind.AccessGranted, NoticeKind.AccessDeclined,
+        NoticeKind.MappingAwaitsSignOff, NoticeKind.TurnstileRefused, NoticeKind.SlackRefused, NoticeKind.SlackLinkRefused, NoticeKind.AccessRequested, NoticeKind.AccessGranted, NoticeKind.AccessDeclined, NoticeKind.Appreciated,
     ];
 
     public static readonly TheoryData<NoticeKind> KINDS = new(Enum.GetValues<NoticeKind>().Except(NEVER_HIDDEN));

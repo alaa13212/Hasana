@@ -437,7 +437,7 @@ _Avoid_: Trashed, Archived (an archived project stays visible)
 ## Inbox
 
 **Notice**:
-What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it.
+What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it, except that of an Appreciation, which stays in the Inbox.
 _Avoid_: Notification, alert
 
 **Notice channel**:
@@ -495,7 +495,7 @@ Two or more items of one Inbox queue shown as one row with a count, because they
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not yet seen, or one that came back from its snooze. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not yet seen, or not since it came back from its snooze or another person appreciated the task it tells of. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:
