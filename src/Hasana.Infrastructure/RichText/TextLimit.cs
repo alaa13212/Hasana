@@ -46,8 +46,11 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
         if (IsTrimmed)
             stored = stored.Trim();
 
-        return stored.Value.Length <= MaxLength ? stored : throw new RefusedException(TooLong);
+        return RequireFitting(stored);
     }
+
+    /// <summary><paramref name="stored" />; refuses with <see cref="TooLong" /> when it is too long.</summary>
+    public StoredText RequireFitting(StoredText stored) => stored.Value.Length <= MaxLength ? stored : throw new RefusedException(TooLong);
 
     /// <summary>
     ///     What is stored of <paramref name="typed" /> with the white space around it, however long; refuses with <see cref="TooLong" />, without reading it, when

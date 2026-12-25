@@ -1,6 +1,7 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Validation;
 using Hasana.Domain.Forms;
 using Hasana.Infrastructure.Changes;
@@ -22,6 +23,8 @@ internal sealed class FormSubmissions(
     IChangeActor actor,
     TimeProvider clock) : IFormSubmissions
 {
+    private static readonly IReadOnlySet<long> NO_TAG_IDS = new HashSet<long>();
+
     public async Task<SentForm> SendAsCallerAsync(FormSubmission submission, CancellationToken cancellationToken)
     {
         Sender caller = new(Refusal.UnknownForm, () => db.Forms.FindOpenAsync(submission.Key, cancellationToken), _ => null);
@@ -37,7 +40,7 @@ internal sealed class FormSubmissions(
     public Task<SentForm> SendFromOutsideAsync(FormSubmission submission, SentContact? contact, CancellationToken cancellationToken)
     {
         actor.ActAs(SystemActor.OUTSIDE);
-        Sender outsider = new(Refusal.FormClosed, () => db.FindPublicFormAsync(submission.Key, cancellationToken), form => Receive(contact, form));
+        Sender outsider = new(Refusal.FormClosed, () => db.FindPublicFormAsync(submission.Key, cancellationToken), form => Receive(contact, form)) { IsOutside = true };
         return SendAsync(submission, outsider, cancellationToken);
     }
 
@@ -48,21 +51,39 @@ internal sealed class FormSubmissions(
         long projectId = await db.Forms.Where(form => form.LinkKey == submission.Key).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(sender.UnknownLink);
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
+        FormContent? read = sender.IsOutside ? ReadFromOutside(await OpenAsync(submission, sender), today, cancellationToken) : null;
         SentForm? sent = null;
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            Form form = await sender.OpenAsync();
-            if (form.Version != submission.Version)
-                throw new RefusedException(Refusal.FormChanged);
-
-            SenderContact? contact = sender.ContactFor(form);
-            FormFilling filling = new(OpenFormView.From(form, string.Empty), today);
-            if (filling.Receive(submission.Answers) is { Count: > 0 } refused)
-                throw new AnswersRefusedException(refused);
-
-            sent = new SentForm(await formTasks.MakeAsync(form, new FormContent(filling, contact), cancellationToken), form.AfterSending);
+            OpenedForm opened = await OpenAsync(submission, sender);
+            FormContent content = read ?? new FormContent(Receive(opened, today));
+            sent = new SentForm(await formTasks.MakeAsync(opened.Form, content, cancellationToken), opened.Form.AfterSending);
         }, cancellationToken);
         return sent!;
+    }
+
+    /// <summary>The Form as it is now, for <paramref name="sender" /> to send <paramref name="submission" /> through; refuses one they may not send, one changed since, and their contact when it is wrong.</summary>
+    private static async Task<OpenedForm> OpenAsync(FormSubmission submission, Sender sender)
+    {
+        Form form = await sender.OpenAsync();
+        return form.Version == submission.Version ? new OpenedForm(form, submission.Answers, sender.ContactFor(form)) : throw new RefusedException(Refusal.FormChanged);
+    }
+
+    /// <summary>What someone without an account sends through <paramref name="opened" />, with its description read; refuses answers that are missing, wrong or too long.</summary>
+    private static FormContent ReadFromOutside(OpenedForm opened, DateOnly today, CancellationToken cancellationToken)
+    {
+        ParseWork work = ParseWork.FromOutside(cancellationToken);
+        FormFilling filling = Receive(opened with { Answers = opened.Answers.Untangled(opened.Form, work) }, today);
+        FormSending sending = new(opened.Form, filling, opened.Contact!.Name, NO_TAG_IDS) { Contact = opened.Contact };
+        FormDescription description = new(new FormOutcome(sending), work.IsOver ? ParseWork.FromOutside(cancellationToken) : work);
+        return new FormContent(filling, opened.Contact) { Description = description };
+    }
+
+    /// <summary>The Form of <paramref name="opened" /> filled in with its answers; refuses those that are missing or wrong.</summary>
+    private static FormFilling Receive(OpenedForm opened, DateOnly today)
+    {
+        FormFilling filling = new(OpenFormView.From(opened.Form, string.Empty), today);
+        return filling.Receive(opened.Answers) is { Count: > 0 } refused ? throw new AnswersRefusedException(refused) : filling;
     }
 
     /// <summary>The name and email of <paramref name="contact" /> that <paramref name="form" /> asks for; refuses one that is missing or wrong.</summary>
@@ -74,6 +95,12 @@ internal sealed class FormSubmissions(
         return sender;
     }
 
+    /// <summary>A Form that takes answers, those sent through it, and the contact given to it; null for someone signed in.</summary>
+    private readonly record struct OpenedForm(Form Form, IReadOnlyCollection<SubmittedAnswer> Answers, SenderContact? Contact);
+
     /// <summary>Who sends answers: what they are refused with when no Form has the link, how the Form is read for them, refusing one they may not send, and the contact they give it.</summary>
-    private sealed record Sender(Refusal UnknownLink, Func<Task<Form>> OpenAsync, Func<Form, SenderContact?> ContactFor);
+    private sealed record Sender(Refusal UnknownLink, Func<Task<Form>> OpenAsync, Func<Form, SenderContact?> ContactFor)
+    {
+        public bool IsOutside { get; init; }
+    }
 }

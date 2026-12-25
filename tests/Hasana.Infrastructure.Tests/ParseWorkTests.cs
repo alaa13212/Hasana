@@ -5,6 +5,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
+using Markdig.Syntax;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Infrastructure.Tests;
@@ -114,6 +115,38 @@ public sealed class ParseWorkTests
         Fill(part, LENGTH).ParseMarkdown(work);
 
         Assert.True(work.IsOver);
+    }
+
+    [Theory]
+    [InlineData("[a](")]
+    [InlineData("*a ")]
+    [InlineData("[](hasana:a \"")]
+    [InlineData("[a]: b\n")]
+    public void A_text_from_outside_that_takes_too_much_work_is_a_block_of_code_with_its_words_read(string part)
+    {
+        string markdown = Fill(part, LENGTH);
+
+        StoredText stored = markdown.WithoutHasanaLinks(ParseWork.FromOutside(Ct));
+
+        Assert.Equal(($"```\n{markdown}\n```", markdown), (stored.Value, stored.Words));
+        Assert.IsType<FencedCodeBlock>(Assert.Single(stored.Value.ParseMarkdown(ParseWork.InRound(0, Ct))));
+    }
+
+    [Theory]
+    [InlineData("See **the plan** and [the *site*](https://example.com/a_b) `now`, ok? ")]
+    [InlineData("- a\n  - b\n    - c\n\n")]
+    [InlineData("2026-12-24 10:00:12 [INFO] [worker-3] job_id=71 path=/var/log/app_71.log *done* took 12ms\n")]
+    [InlineData("هذا **نص** عربي مع [رابط](https://example.com/a) و_كلمة_ أخرى، وقائمة. ")]
+    [InlineData("- buy the milk and the bread\n")]
+    public void A_full_text_of_ordinary_formatting_from_outside_is_stored_as_typed(string part)
+    {
+        string markdown = Fill(part, LENGTH);
+        ParseWork work = ParseWork.FromOutside(Ct);
+        markdown.ParseMarkdown(work);
+
+        StoredText stored = markdown.WithoutHasanaLinks(work);
+
+        Assert.Equal((markdown, markdown.ParseMarkdown(Ct).PlainText()), (stored.Value, stored.Words));
     }
 
     [Fact]

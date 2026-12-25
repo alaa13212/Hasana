@@ -17,4 +17,12 @@ public sealed class SubmittedAnswer
 
     /// <summary>The files and links that answer a question for files.</summary>
     public List<AnswerFile>? Files { get; set; }
+
+    /// <summary>The answer with <paramref name="text" /> as its text.</summary>
+    public SubmittedAnswer WithText(string text)
+    {
+        SubmittedAnswer changed = (SubmittedAnswer)MemberwiseClone();
+        changed.Text = text;
+        return changed;
+    }
 }

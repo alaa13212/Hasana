@@ -1,9 +1,11 @@
 using System.Globalization;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
+using Hasana.Application.RichText;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.RichText;
 using Markdig.Syntax;
@@ -20,15 +22,32 @@ internal static class FormFillingExtensions
     private const string YES_KEY = "Yes";
     private const string NO_KEY = "No";
 
+    /// <summary>What a block of code that must be closed starts with, whatever its length.</summary>
+    private static readonly string[] CODE_FENCES = ["```", "~~~"];
+
     /// <summary>
     ///     The Markdown of the name and email of someone without an account, then of the answer that opens the description, then of the others, each but that one under its question
-    ///     in bold; empty when there is none. What someone without an account sent has no link to anything in Hasana.
+    ///     in bold; empty when there is none. <paramref name="read" /> reads the syntax tree of an answer.
     /// </summary>
-    public static string ToDescription(this FormOutcome outcome, CancellationToken cancellationToken)
+    public static string ToDescription(this FormOutcome outcome, Func<string, MarkdownDocument> read)
     {
-        IEnumerable<string> written = outcome.Written.Select(answer => UnderQuestion(answer.Question.Label, MarkdownOf(answer, cancellationToken)));
-        string description = string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, cancellationToken)) : written));
-        return outcome.Contact is null ? description : description.WithoutHasanaLinks(cancellationToken);
+        IEnumerable<string> written = outcome.Written.Select(answer => UnderQuestion(answer.Question.Label, MarkdownOf(answer, read)));
+        return string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, read)) : written));
+    }
+
+    /// <summary>
+    ///     <paramref name="answers" /> to <paramref name="form" />, those to long text questions as blocks of code when reading them takes more than <paramref name="work" />. One too
+    ///     long for any question is not read.
+    /// </summary>
+    public static IReadOnlyCollection<SubmittedAnswer> Untangled(this IReadOnlyCollection<SubmittedAnswer> answers, Form form, ParseWork work)
+    {
+        HashSet<long> longTextIds = form.Questions.Where(question => question.Kind == FormQuestionKind.LongText).Select(question => question.Id).ToHashSet();
+        foreach (SubmittedAnswer answer in answers.Where(IsRead))
+            answer.Text!.ParseMarkdown(work);
+
+        return work.IsOver ? answers.Select(answer => IsRead(answer) ? answer.WithText(answer.Text!.ToCodeBlock()) : answer).ToList() : answers;
+
+        bool IsRead(SubmittedAnswer answer) => longTextIds.Contains(answer.QuestionId) && answer.Text is { Length: > 0 and <= TaskItem.MAX_DESCRIPTION_LENGTH };
     }
 
     /// <summary>The plain words of <paramref name="answer" />, given to a question of a kind that a name can hold, on one line.</summary>
@@ -58,17 +77,17 @@ internal static class FormFillingExtensions
             .Select(given => UnderQuestion(FormStrings.Get(given.Key, outcome.Language), given.Answer.ToMarkdownLine()));
     }
 
-    private static string MarkdownOf(QuestionAnswer answer, CancellationToken cancellationToken) => answer.Question.Kind switch
+    private static string MarkdownOf(QuestionAnswer answer, Func<string, MarkdownDocument> read) => answer.Question.Kind switch
     {
-        FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(cancellationToken),
+        FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(read),
         FormQuestionKind.MultipleChoice => string.Join('\n', answer.PickedOptions.Select(option => $"- {option.Name.ToMarkdownLine()}")),
         FormQuestionKind.Date => answer.ToLine(),
         _ => answer.ToLine().ToMarkdownLine(),
     };
 
     /// <summary><paramref name="markdown" /> with the block of code it ends in closed.</summary>
-    private static string WithClosedCode(this string markdown, CancellationToken cancellationToken) =>
-        markdown.ParseMarkdown(cancellationToken).LastChild is FencedCodeBlock { ClosingFencedCharCount: 0 } code
+    private static string WithClosedCode(this string markdown, Func<string, MarkdownDocument> read) =>
+        CODE_FENCES.Any(markdown.Contains) && read(markdown).LastChild is FencedCodeBlock { ClosingFencedCharCount: 0 } code
             ? $"{markdown}\n{new string(code.FencedChar, code.OpeningFencedCharCount)}"
             : markdown;
 }
