@@ -302,14 +302,13 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         if (load is null)
             return null;
 
-        ImportAdded added = new(await db.Projects.CountAsync(project => project.ImportLoadId == load.Id, cancellationToken),
+        ImportAdded added = ImportAdded.From(new ImportAddedReadout(
+            await db.Projects.CountAsync(project => project.ImportLoadId == load.Id, cancellationToken),
             await db.Tasks.CountAsync(task => task.ImportLoadId == load.Id, cancellationToken),
             await db.Comments.CountAsync(comment => comment.Task.ImportLoadId == load.Id, cancellationToken),
-            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken))
-        {
-            Portfolios = await db.Portfolios.CountAsync(portfolio => portfolio.ImportLoadId == load.Id, cancellationToken),
-            Goals = await db.Goals.CountAsync(goal => goal.ImportLoadId == load.Id, cancellationToken),
-        };
+            await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken),
+            await db.Portfolios.CountAsync(portfolio => portfolio.ImportLoadId == load.Id, cancellationToken),
+            await db.Goals.CountAsync(goal => goal.ImportLoadId == load.Id, cancellationToken)));
         UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
             ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
             : UnmadeImportLinks.NONE;

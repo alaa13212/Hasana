@@ -138,7 +138,7 @@ public static class RuleText
 
     /// <summary>The words for a person, or that they were deactivated.</summary>
     internal static object PersonName(long? personId, RuleChoices choices) =>
-        choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam or RuleFaultReason.Retired } ? AssigneeName(personId, choices with { Faults = [] }) : AssigneeName(personId, choices);
+        choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam or RuleFaultReason.Retired } ? AssigneeName(personId, choices.WithFaults([])) : AssigneeName(personId, choices);
 
     /// <summary>The words for a section of the Rules' own project; null for one nobody knows the name of any more.</summary>
     internal static object? SectionName(long? sectionId, RuleChoices choices) =>

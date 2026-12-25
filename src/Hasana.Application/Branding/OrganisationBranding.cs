@@ -6,6 +6,9 @@ namespace Hasana.Application.Branding;
 /// <summary>The organisation's name, logos and brand colours, and the language it speaks to whoever has no other.</summary>
 public sealed record OrganisationBranding
 {
+    /// <summary>The branding before setup, or before it is read.</summary>
+    public static readonly OrganisationBranding NONE = new();
+
     public string Name { get; init; } = string.Empty;
 
     public long? LogoId { get; init; }

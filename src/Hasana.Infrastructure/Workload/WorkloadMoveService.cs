@@ -37,7 +37,7 @@ internal sealed class WorkloadMoveService(
             {
                 WorkloadSeat seat = new(team.Id, person.Id);
                 Placing placing = (await PlacingAsync(task, seat, cancellationToken)).AskingFormOf(team);
-                seats.Add(new WorkloadReassignChoice(seat, person, placing.IsSuggested, placing.Refusal));
+                seats.Add(WorkloadReassignChoice.From(person, new WorkloadReassignReadout(seat, placing.IsSuggested, placing.Refusal)));
             }
         }
 
@@ -51,12 +51,11 @@ internal sealed class WorkloadMoveService(
             throw new RefusedException(Refusal.WorkloadMoveTooFar);
 
         WorkloadOpeningBase opening = await access.RequireOpenAsync(form.Scope, cancellationToken);
-        WorkloadMoveResult result = new(new DateChangeResult(), false);
+        WorkloadMoveResult result = WorkloadMoveResult.NONE;
         await changes.ChangeTogetherAsync(async () =>
         {
             TaskItem task = await RequireInViewAsync(opening, form.TaskId, cancellationToken);
-            DateChangeResult moved = form.Days == 0 || task.DueDate is null ? new DateChangeResult() : await dates.ChangeDatesAsync(MovedDates(task, form.Days), cancellationToken);
-            bool isSuggested = false;
+            DateChangeResult moved = form.Days == 0 || task.DueDate is null ? DateChangeResult.NONE : await dates.ChangeDatesAsync(MovedDates(task, form.Days), cancellationToken);
             AssignmentChangeResult? assigned = null;
             if (form.Seat is { } seat && (seat.PersonId != task.AssigneeId || seat.TeamId != task.AssigneeTeamId))
             {
@@ -67,10 +66,9 @@ internal sealed class WorkloadMoveService(
                 assignment.DueDate = moved.Due.To;
                 assignment.IsNoticeHeld = true;
                 assigned = await hands.AssignAsync(assignment, shared, cancellationToken);
-                isSuggested = assigned.IsInIntake;
             }
 
-            result = new WorkloadMoveResult(moved, isSuggested, assigned);
+            result = WorkloadMoveResult.From(moved, assigned);
         }, cancellationToken);
         return result;
     }

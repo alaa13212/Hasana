@@ -12,4 +12,10 @@ public sealed record TaskRowRights(long TaskId, bool CanAssign, TaskDateRights? 
     /// <summary>Whether the caller may give the task a Start date beside its Due date or change the one it has.</summary>
     [JsonIgnore]
     public bool CanChangeStart => Dates?.CanChangeStart == true;
+
+    /// <summary>What the caller may change of the task with <paramref name="taskId" />.</summary>
+    public static TaskRowRights From(long taskId, TaskRowRightsReadout readout) => new(taskId, readout.CanAssign, readout.Dates);
 }
+
+/// <summary>Whether the caller may assign a task, and what they may do to its dates; null once it is closed.</summary>
+public readonly record struct TaskRowRightsReadout(bool CanAssign, TaskDateRights? Dates);

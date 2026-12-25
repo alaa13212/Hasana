@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -21,6 +22,13 @@ public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IR
 
     /// <summary>The fields on the project's list, in their order.</summary>
     public IReadOnlyList<CustomFieldSummary> ListedFields => Fields.Where(item => item.IsListed).ToList();
+
+    /// <summary>What <paramref name="project" /> has for answers to fill.</summary>
+    public static FormTaskPlaces In(Project project, FormTaskPlacesReadout readout) =>
+        new(readout.Fields, readout.Tags, readout.CanAddFields, project.Visibility == ItemVisibility.Private) { Sections = readout.Sections };
+
+    /// <summary>The <paramref name="fields" /> and <paramref name="tags" /> questions are checked against, without their project's sections and rights.</summary>
+    public static FormTaskPlaces ToCheck(IReadOnlyList<CustomFieldSummary> fields, IReadOnlyList<FormTag> tags) => new(fields, tags);
 
     /// <summary>What <paramref name="template" />, read with its sections and Tags, has for answers to fill, <paramref name="fields" /> being its Custom fields.</summary>
     public static FormTaskPlaces In(ProjectTemplate template, IReadOnlyList<CustomField> fields) =>
@@ -45,3 +53,6 @@ public sealed record FormTaskPlaces(IReadOnlyList<CustomFieldSummary> Fields, IR
     /// <summary>Whether an option of <paramref name="question" /> adds a Tag on the project's list.</summary>
     public bool AddsTag(FormQuestionForm question) => question.Options.Any(option => Tags.Any(tag => tag.IsListed && tag.Id == option.TagId));
 }
+
+/// <summary>What is read beside a project for the places of its Forms: its Custom fields, its Tags, its sections, and whether the reader may add a field.</summary>
+public readonly record struct FormTaskPlacesReadout(IReadOnlyList<CustomFieldSummary> Fields, IReadOnlyList<FormTag> Tags, IReadOnlyList<FilterChoice> Sections, bool CanAddFields);

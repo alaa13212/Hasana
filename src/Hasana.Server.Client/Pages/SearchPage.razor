@@ -29,7 +29,7 @@
             <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
             @if (!Query.IsProjectsOnly)
             {
-                <ReadyFilterLinks Text="@Query.Text" Scope="Query.Scope" Report="Query.Report" Shown="@FilterAddress.Write(Query.Where)"/>
+                <ReadyFilterLinks Search="Query" Shown="@FilterAddress.Write(Query.Where)"/>
             }
         </div>
 
@@ -68,7 +68,7 @@
             {
                 @if (ShownKind is not null && !IsTasksOnly)
                 {
-                    <a id="search-all-results" class="link text-sm" href="@AddressOf(Query with { Kind = null })">@Localizer["AllResults"]</a>
+                    <a id="search-all-results" class="link text-sm" href="@AddressOf(Query.OfKind(null))">@Localizer["AllResults"]</a>
                 }
 
                 @if (_results.IsEmpty && !_isLoading)
@@ -310,7 +310,7 @@
     private string ShareAddress => _saved is { } saved && saved.Holds(Query) ? SearchAddress.WriteSaved(saved.Id) : SearchAddress.Write(Query);
 
     /// <summary>The search the address holds, the operators typed in its words made conditions.</summary>
-    private SearchQuery Query { get; set; } = new(string.Empty);
+    private SearchQuery Query { get; set; } = SearchQuery.EMPTY;
 
     private bool IsTasksOnly => Query.IsTasksOnly;
 
@@ -351,7 +351,7 @@
     {
         await base.OnParametersSetAsync();
         _openTaskId = OpenTask;
-        Query = SearchAddress.Read(new SearchAddressParts(Text, Where, ScopeText, Kind, ReportText));
+        Query = SearchQuery.From(new SearchAddressParts(Text, Where, ScopeText, Kind, ReportText));
         await ReadSavedAsync();
         if (_saved is { } saved && !Query.IsSearchable && Query.Kind is null)
         {
@@ -405,8 +405,7 @@
     private async Task<SearchResults> WithNextTasksAsync(SearchResults results, SearchForm form, CancellationToken cancellationToken)
     {
         form.Offset = results.Tasks.Items.Count;
-        SearchResults next = await Search.SearchAsync(form, cancellationToken);
-        return next with { Tasks = next.Tasks with { Items = results.Tasks.Items.Concat(next.Tasks.Items).DistinctBy(task => task.Id).ToList() } };
+        return (await Search.SearchAsync(form, cancellationToken)).After(results);
     }
 
     /// <summary>Shows the tasks after those shown, and reads them all again when the list changed meanwhile, so that none is skipped.</summary>
@@ -479,7 +478,7 @@
         await Elements.ShowDialogAsync(DECISION_DETAILS_ID);
     }
 
-    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query with { Kind = kind }) : null;
+    private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query.OfKind(kind)) : null;
 
     private string TaskRowClass(TaskResult task) =>
         $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
@@ -493,5 +492,5 @@
 
     /// <summary>Searches by <paramref name="where" />, without the scope and the number of a Report when it is a filter of projects.</summary>
     private void WriteWhere(FilterGroup? where) =>
-        Navigation.NavigateTo(AddressOf(Query with { Where = where, Scope = where?.Of == FilterOf.Projects ? null : Query.Scope, Report = where?.Of == FilterOf.Projects ? null : Query.Report, Kind = null }), replace: true);
+        Navigation.NavigateTo(AddressOf(Query.WithFilter(where).OfKind(null).Fitted()), replace: true);
 }

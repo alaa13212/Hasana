@@ -44,7 +44,7 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         List<FilterChoice> forms = await db.Forms.Where(Form.IsNamedTo(scope)).OrderBy(form => form.Name).ThenBy(form => form.Id)
             .Select(FilterChoice.FromItem<Form>())
             .ToListAsync(cancellationToken);
-        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields)) { Forms = forms };
+        return FilterChoices.From(new FilterChoicesReadout(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields), forms));
     }
 
     public async Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)

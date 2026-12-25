@@ -10,7 +10,7 @@ internal sealed class BrandingState(IOrganisationBrandingService branding, IBrow
 
     private Task? _load;
 
-    public OrganisationBranding Current { get; private set; } = new();
+    public OrganisationBranding Current { get; private set; } = OrganisationBranding.NONE;
 
     public Task LoadAsync()
     {

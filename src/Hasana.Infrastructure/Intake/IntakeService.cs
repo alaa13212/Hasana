@@ -79,13 +79,11 @@ internal sealed class IntakeService(
             .ToListAsync(cancellationToken);
         ILookup<long, ReassignmentRow> toReassign = leftBehind.ToLookup(task => task.AssigneeTeamId!.Value, ReassignmentRow.From);
         TeamLoads loads = await ReadTeamLoadsAsync(shown, calendar, cancellationToken);
-        return shown.Select(team => new IntakeGroup(
-            team.Id,
-            team.Name,
+        return shown.Select(team => IntakeGroup.From(team, new IntakeGroupReadout(
             byTeam[team.Id].Select(task => IntakeRow.From(task, task.IsPastTriageTarget(calendar, team.TriageTargetWorkingDays))).ToList(),
             toReassign[team.Id].ToList(),
             loads.ByTeam.GetValueOrDefault(team.Id, []),
-            loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0)).ToList();
+            loads.ByTeam.ContainsKey(team.Id) ? loads.MemberCapacity : 0))).ToList();
     }
 
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)

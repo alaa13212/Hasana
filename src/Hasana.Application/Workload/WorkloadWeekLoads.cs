@@ -14,15 +14,9 @@ public sealed class WorkloadWeekLoads(WorkingCalendar calendar, WeeklyCapacityMe
     {
         DateOnly end = WorkingCalendar.EndOfWeek(start);
         List<WorkloadTask> spanning = tasks.Where(task => task.StartDate <= end && task.DueDate >= start).ToList();
-        if (measure.IsTaskCount)
-        {
-            ILookup<WorkloadTaskKind, WorkloadTask> counted = spanning.ToLookup(task => task.Kind);
-            return new WorkloadWeek(start, counted[WorkloadTaskKind.InView].Count(), counted[WorkloadTaskKind.Other].Count(), counted[WorkloadTaskKind.Private].Count());
-        }
-
-        ILookup<WorkloadTaskKind, decimal> loads = spanning.ToLookup(task => task.Kind, ShareOf);
-        return new WorkloadWeek(start, loads[WorkloadTaskKind.InView].Sum(), loads[WorkloadTaskKind.Other].Sum(), loads[WorkloadTaskKind.Private].Sum(),
-            spanning.Count(task => task.Value is null));
+        return measure.IsTaskCount
+            ? WorkloadWeek.From(start, new WorkloadWeekReadout(spanning.ToLookup(task => task.Kind, _ => 1m), 0))
+            : WorkloadWeek.From(start, new WorkloadWeekReadout(spanning.ToLookup(task => task.Kind, ShareOf), spanning.Count(task => task.Value is null)));
 
         // The share of the task's value that falls in this week.
         decimal ShareOf(WorkloadTask task)

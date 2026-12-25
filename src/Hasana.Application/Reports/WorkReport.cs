@@ -26,4 +26,28 @@ public sealed record WorkReport(ReportDates Dates, CycleFigures Tasks, CycleFigu
 
     /// <summary>Whether either period holds a review or decision asked.</summary>
     public bool HasReviews => Reviews.Asked + ReviewsBefore.Asked > 0;
+
+    /// <summary>The Report of the figures <paramref name="readout" /> holds.</summary>
+    public static WorkReport From(WorkReportReadout readout) => new(readout.Dates, readout.Tasks, readout.TasksBefore, readout.Reviews, readout.ReviewsBefore)
+    {
+        LeftOut = readout.LeftOut,
+        Points = readout.Points,
+        Breakdown = readout.Breakdown,
+        Awaited = readout.Awaited,
+        Given = readout.Given,
+    };
+}
+
+/// <summary>The figures of a Report, those of the period before, and its tables, null for one it does not have.</summary>
+public sealed record WorkReportReadout(ReportDates Dates, CycleFigures Tasks, CycleFigures TasksBefore, ReviewFigures Reviews, ReviewFigures ReviewsBefore)
+{
+    public required int LeftOut { get; init; }
+
+    public required IReadOnlyList<ReportPoint> Points { get; init; }
+
+    public required ReportBreakdown? Breakdown { get; init; }
+
+    public required ReviewerTable? Awaited { get; init; }
+
+    public required ReviewerTable? Given { get; init; }
 }

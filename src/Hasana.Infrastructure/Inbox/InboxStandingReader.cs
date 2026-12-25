@@ -15,8 +15,6 @@ namespace Hasana.Infrastructure.Inbox;
 
 internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owings, TimeProvider clock) : IInboxStandingReader
 {
-    private static readonly InboxItemStanding SETTLED = new(IsSettled: true);
-
     public async Task<IReadOnlyDictionary<long, AskedStanding>> ReadAsync(long personId, IReadOnlyList<InboxItem> items, CancellationToken cancellationToken)
     {
         List<ItemFacts> facts = items.Select(item => new ItemFacts(item, NoticeFacts.Of(item.Kind))).ToList();
@@ -44,8 +42,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.Review or InboxSubject.Decision or InboxSubject.WizardRound => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
         InboxSubject.Intake => new AskedStanding(null, StandingInIntake(entry.Item.Task, context)),
-        InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry.Item.ProjectId, context) ? default : SETTLED),
-        InboxSubject.GoalReminder => new AskedStanding(null, IsGoalWaiting(entry.Item, context) ? default : SETTLED),
+        InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry.Item.ProjectId, context) ? default : InboxItemStanding.SETTLED),
+        InboxSubject.GoalReminder => new AskedStanding(null, IsGoalWaiting(entry.Item, context) ? default : InboxItemStanding.SETTLED),
         _ => default,
     };
 
@@ -58,17 +56,17 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         int moreCount = Math.Max(waiting.Count - 1, 0);
         string? asked = (waiting.FirstOrDefault() ?? rounds.FirstOrDefault())?.Label.NullIfBlank();
         if (answerer is not (InboxAnswerer.Reader or InboxAnswerer.Team))
-            return new AskedStanding(asked, new InboxItemStanding(MoreCount: moreCount));
+            return new AskedStanding(asked, InboxItemStanding.DueOn(null, moreCount));
 
-        return new AskedStanding(asked, waiting.Count == 0 ? SETTLED : new InboxItemStanding(waiting[0].DueDate, MoreCount: moreCount));
+        return new AskedStanding(asked, waiting.Count == 0 ? InboxItemStanding.SETTLED : InboxItemStanding.DueOn(waiting[0].DueDate, moreCount));
     }
 
     private static InboxItemStanding StandingOfAssignment(TaskItem? task, StandingContext context)
     {
         if (task is null || task.IsClosed || task.AssigneeId != context.PersonId)
-            return SETTLED;
+            return InboxItemStanding.SETTLED;
 
-        return new InboxItemStanding(context.PausedTasks.Contains(task.Id) ? null : task.DueDate);
+        return InboxItemStanding.DueOn(context.PausedTasks.Contains(task.Id) ? null : task.DueDate, moreCount: 0);
     }
 
     /// <summary>Whether the project still owes a Status update that is not another owner's to post.</summary>
@@ -81,8 +79,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
 
     private static InboxItemStanding StandingInIntake(TaskItem? task, StandingContext context) =>
         task is { IsInIntake: true, AssigneeTeamId: { } teamId } && context.DispatchedTeams.Contains(teamId)
-            ? new InboxItemStanding(task.RequestedDate, IsRequestedDate: true)
-            : SETTLED;
+            ? InboxItemStanding.RequestedFor(task.RequestedDate)
+            : InboxItemStanding.SETTLED;
 
     private async Task<List<LinkedRound>> ReadReviewRoundsAsync(long personId, long[] itemIds, CancellationToken cancellationToken)
     {

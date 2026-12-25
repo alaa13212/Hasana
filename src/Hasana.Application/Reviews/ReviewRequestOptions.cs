@@ -17,4 +17,15 @@ public sealed record ReviewRequestOptions(IReadOnlyList<PersonSummary> Candidate
 
     /// <summary>The deliverable kinds the task offers; empty for none.</summary>
     public IReadOnlyList<DeliverableKindView> Kinds { get; init; } = Kinds ?? [];
+
+    /// <summary>What <paramref name="readout" /> offers.</summary>
+    public static ReviewRequestOptions From(ReviewRequestReadout readout) => new(readout.Candidates, readout.Required, readout.Teams, readout.Types, readout.Kinds);
 }
+
+/// <summary>The people, teams, Review types and deliverable kinds a request for a review of a task may name.</summary>
+public readonly record struct ReviewRequestReadout(
+    IReadOnlyList<PersonSummary> Candidates,
+    IReadOnlyList<PersonSummary> Required,
+    IReadOnlyList<TeamSummary> Teams,
+    IReadOnlyList<OfferedReviewType> Types,
+    IReadOnlyList<DeliverableKindView> Kinds);

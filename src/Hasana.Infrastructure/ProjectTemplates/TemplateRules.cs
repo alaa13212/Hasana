@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -32,7 +31,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
             RuleView.From(rule, new RuleReadout(rule.ConditionsText is null ? null : followed.Dequeue(), null) { Part = part, NamedComments = comments, Faults = found[rule] })).ToList();
         RuleChoices choices = await ReadNamesAsync(template, rules, cancellationToken);
         long[] assignedIds = effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
-        return ProjectRules.From(template, new ProjectRulesReadout(canChange, choices with { Assignees = await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken) }, views,
+        return ProjectRules.From(template, new ProjectRulesReadout(canChange, choices.WithAssignees(await parts.ReadAssigneesAsync(template.TeamId, assignedIds, cancellationToken)), views,
             await conditions.NameInTemplateAsync(new FilterGroup { Groups = named }, template, cancellationToken)));
     }
 
@@ -41,14 +40,9 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         List<ProjectTemplatePart> named = await RulesOf(template).AsNoTracking().Where(part => part.Id == partId).ToListAsync(cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => person.DeactivatedAt == null).ToListAsync(cancellationToken);
         List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
-        RuleChoices offered = RuleChoices.NONE with
-        {
-            People = PersonSummary.ByName(people),
-            Teams = teams,
-            Projects = await parts.ReadProjectsAsync(template.TeamId, cancellationToken),
-        };
+        RuleChoices offered = RuleChoices.Of(people, teams).WithProjects(await parts.ReadProjectsAsync(template.TeamId, cancellationToken));
         RuleChoices choices = await ReadNamesAsync(template, named.Select(part => RuleOf(ContentOf(part))).ToList(), cancellationToken);
-        return choices.With(offered) with { Assignees = await parts.ReadAssigneesAsync(template.TeamId, personIds: null, cancellationToken) };
+        return choices.With(offered).WithAssignees(await parts.ReadAssigneesAsync(template.TeamId, personIds: null, cancellationToken));
     }
 
     public RuleForm ContentOf(ProjectTemplatePart part) => part.Read<RuleForm>();
@@ -100,7 +94,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         long[] teamIds = rules.Select(rule => rule.TriggerTeamId).OfType<long>().ToArray();
         List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
         List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
-        return RuleChoices.In(template, template.OwnFields()).With(RuleChoices.NONE with { People = PersonSummary.ByName(people), Teams = teams })
+        return RuleChoices.In(template, template.OwnFields()).With(RuleChoices.Of(people, teams))
             .With(await parts.ReadNamesAsync(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect).ToList(), cancellationToken));
     }
 

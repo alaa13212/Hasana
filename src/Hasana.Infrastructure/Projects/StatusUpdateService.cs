@@ -50,10 +50,11 @@ internal sealed class StatusUpdateService(
             : await newestFirst.Where(update => update.Id != latest.Id && update.PostedAt <= latest.PostedAt).Select(StatusUpdateSummary.FROM_STATUS_UPDATE).ToListAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         StatusMark? latestMark = latest is null ? null : new StatusMark(latest.PostedAt, latest.Value, latest.IsImported);
-        return new StatusUpdateList(canEdit && project.Kind == ProjectKind.Delivery, latest is null ? null : await ViewAsync(latest, canEdit, cancellationToken), earlier)
-        {
-            IsStatusLate = StatusSchedule.Of(project, calendar).OwingAfter(latestMark) is { IsLate: true },
-        };
+        return StatusUpdateList.From(project, new StatusUpdateListReadout(
+            canEdit,
+            latest is null ? null : await ViewAsync(latest, canEdit, cancellationToken),
+            earlier,
+            StatusSchedule.Of(project, calendar).OwingAfter(latestMark) is { IsLate: true }));
     }
 
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)

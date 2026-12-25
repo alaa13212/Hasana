@@ -36,6 +36,6 @@ internal static class ReportNumberLinks
             return navigation.GetUriWithQueryParameters(condition.Subject?.ReportPath ?? MyReportPage.ROUTE, query);
         }
 
-        private string ListPath(ReportNumber number) => SearchAddress.Write(new SearchQuery(string.Empty, Report: condition with { Number = number }));
+        private string ListPath(ReportNumber number) => SearchAddress.Write(SearchQuery.ByReport(condition with { Number = number }));
     }
 }

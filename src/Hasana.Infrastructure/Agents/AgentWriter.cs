@@ -202,7 +202,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         IReadOnlyList<AgentDependencyLink> added = OncePerLink(change.Add);
         long[] taskIds = removed.Concat(added).Select(link => link.OtherTaskId).Append(change.TaskId).Distinct().ToArray();
         await access.RequireReadAllAsync(taskIds, cancellationToken);
-        DateChangeResult result = new();
+        DateChangeResult result = DateChangeResult.NONE;
         await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(added.Count > 0)), async downstream =>
         {
             foreach (DependencyForm form in removed.Select(link => link.FormFor(change.TaskId)))

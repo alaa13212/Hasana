@@ -52,17 +52,82 @@ public sealed class ResultRecordFactoryTests
 
             public sealed record Unserved(long Id);
 
+            public sealed record Policies(long TeamId, bool IsLeadOnly)
+            {
+                public bool IsFormRequired { get; init; }
+
+                public static Policies From(long id) => new(id, false) { IsFormRequired = true };
+            }
+
+            public sealed record State(bool IsSetUp, bool IsProviderConnected = false);
+
+            public abstract record NotedBase(string Name)
+            {
+                public string? Note { get; init; }
+            }
+
+            public sealed record NotedCount(int Count) : NotedBase("Count");
+
+            public readonly record struct Range(int From, int To = 0);
+
+            public sealed record Shortened(int Count, bool IsCut)
+            {
+                public Shortened(int count) : this(count, false)
+                {
+                }
+            }
+
+            public sealed record Whole(int Count)
+            {
+                public required string Name { get; init; }
+
+                public bool IsEmpty => Count == 0;
+            }
+
+            public readonly record struct Point(int X, int Y);
+
+            public sealed record NamedCount(int Count) : CountBase(Count);
+
+            public abstract record CountBase(int Total);
+
+            public sealed record Filter
+            {
+                public string? Text { get; init; }
+            }
+
+            public sealed record UnservedState(bool IsSetUp = false);
+
             [Hasana.RemoteService.RemoteService]
             public interface IFinder
             {
                 System.Threading.Tasks.Task<Found> FindAsync(FindForm form);
 
                 System.Threading.Tasks.Task<RunList> GetRunsAsync(long id);
+
+                System.Threading.Tasks.Task<Policies> GetPoliciesAsync(Filter filter);
+
+                System.Threading.Tasks.Task<State> GetStateAsync();
+
+                System.Threading.Tasks.Task<NotedCount[]> GetNotesAsync();
+
+                System.Threading.Tasks.Task<Range> GetRangeAsync();
+
+                System.Threading.Tasks.Task<Shortened> GetShortenedAsync();
+
+                System.Threading.Tasks.Task<Whole> GetWholeAsync();
+
+                System.Threading.Tasks.Task<Point> GetPointAsync();
+
+                System.Threading.Tasks.Task<NamedCount> GetCountAsync();
+
+                System.Threading.Tasks.Task<Filter> GetFilterAsync();
             }
 
             public interface IInnerFinder
             {
                 Unserved Find();
+
+                UnservedState Read();
             }
         }
         """;
@@ -200,12 +265,42 @@ public sealed class ResultRecordFactoryTests
     }
 
     [Theory]
+    [InlineData("static Policies Read() => new(1, true);")]
+    [InlineData("static Policies Read() => new(1, true) { IsFormRequired = true };")]
+    [InlineData("static Policies Read() => Policies.From(1) with { IsFormRequired = false };")]
+    [InlineData("static State Read() => new(true);")]
+    [InlineData("static State Read() => new(true, true);")]
+    [InlineData("static NotedCount Read() => new(1);")]
+    [InlineData("static Range Read() => new(1);")]
+    [InlineData("static Shortened Read() => new(1);")]
+    public async Task A_result_without_an_id_whose_construction_may_leave_out_a_value_raises_HSN0023(string member)
+    {
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
+
+        Assert.Contains(ID, ids);
+    }
+
+    [Theory]
+    [InlineData("static Whole Read() => new(1) { Name = \"Open\" };")]
+    [InlineData("static Point Read() => new(1, 2);")]
+    [InlineData("static NamedCount Read() => new(1);")]
+    [InlineData("static Filter Ask() => new();")]
+    [InlineData("static UnservedState Read() => new();")]
+    [InlineData("static Policies Read() => Policies.From(1);")]
+    public async Task A_result_without_an_id_that_must_be_given_whole_input_and_a_record_no_service_returns_raise_nothing(string member)
+    {
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
+
+        Assert.DoesNotContain(ID, ids);
+    }
+
+    [Theory]
     [InlineData("static Base.Subject Read() => new(1);")]
     [InlineData("static FindForm Ask() => new(1, null!);")]
     [InlineData("static Place Near() => new(1);")]
     [InlineData("static Unserved Read() => new(1);")]
     [InlineData("static RunList Read() => new([], null);")]
-    public async Task Input_a_value_of_a_lower_layer_a_record_no_service_returns_and_one_without_an_id_raise_nothing(string member)
+    public async Task Input_a_value_of_a_lower_layer_a_record_no_service_returns_and_a_whole_one_without_an_id_raise_nothing(string member)
     {
         string[] ids = await AnalyzerRun.IdsAboveAsync(("Hasana.RemoteService", ATTRIBUTE), ("Base", VALUE), ("Lower", SERVICE), ("Upper", Reader(member)));
 

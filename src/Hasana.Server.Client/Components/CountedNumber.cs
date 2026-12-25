@@ -34,5 +34,5 @@ public sealed record CountedNumber(NumberKind Kind, string Label, int Count, str
         new(NumberKind.Projects, localizer["NumberActiveProjects"], team.ActiveProjectCount, SearchOf(NumberFilters.ActiveProjectsOf(team.TeamId))),
     ];
 
-    private static string SearchOf(FilterGroup filter) => SearchAddress.Write(new SearchQuery(string.Empty, filter));
+    private static string SearchOf(FilterGroup filter) => SearchAddress.Write(SearchQuery.ByFilter(filter));
 }

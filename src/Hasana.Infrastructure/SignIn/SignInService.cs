@@ -31,14 +31,12 @@ internal sealed class SignInService(
         bool isSetUp = await db.IsSetUpAsync(cancellationToken);
         SignInProvider? provider = await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         Person? person = session.PersonId is { } id ? await db.People.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken) : null;
-        return new SignInState(
+        return SignInState.From(person, new SignInStateReadout(
             isSetUp,
-            person is null ? null : SignedInPerson.From(person),
+            provider,
             sender.CanSend,
-            SignInProvider.IsPasswordSignInOn(provider),
-            provider is not null,
             person is not null && await codeChecks.ShouldAddAsync(person, cancellationToken),
-            isSetUp && await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups);
+            isSetUp && await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups));
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)

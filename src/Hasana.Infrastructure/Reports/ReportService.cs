@@ -37,7 +37,7 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
         CountedWork then = reading.In(before);
         ReviewFigures reviews = ReviewFigures.From(now.Reviews, window.Moment);
         HashSet<long> counted = now.Reviews.Select(ask => ask.Times.Id).ToHashSet();
-        return new WorkReport(window.Dates, CycleFigures.From(now.Tasks), CycleFigures.From(then.Tasks), reviews, ReviewFigures.From(then.Reviews, window.MomentBefore))
+        return WorkReport.From(new WorkReportReadout(window.Dates, CycleFigures.From(now.Tasks), CycleFigures.From(then.Tasks), reviews, ReviewFigures.From(then.Reviews, window.MomentBefore))
         {
             LeftOut = reading.Tasks.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(now.Tasks.Where(task => part.Holds(task.CompletedAt)).ToList()),
@@ -45,7 +45,7 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
             Breakdown = await BreakDownAsync(new GroupedWork(work, window, now), shown, cancellationToken),
             Awaited = reading.IsOfOnePerson ? null : new ReviewerTable(ReviewerRow.ListOf(reading.Asks.Where(ask => counted.Contains(ask.FirstAskId)), window.Moment), reviews),
             Given = work.TeamIds is { } teamIds ? ReviewerTable.From(await asks.ReadGivenAsync(teamIds, window, cancellationToken), window.Moment) : null,
-        };
+        });
     }
 
     /// <summary>The figures of <paramref name="work" /> by the grouping picked, or the one it starts with when that does not fit.</summary>

@@ -289,7 +289,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         if (!await tasks.CanChangeAsync(task, cancellationToken))
-            return new ReviewRequestOptions([], [], []);
+            return ReviewRequestOptions.None;
 
         long personId = session.RequirePersonId();
         IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
@@ -302,7 +302,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
         IReadOnlyList<DeliverableKindView> offeredKinds = (await kinds.ReadOfferedAsync(task, cancellationToken)).Select(DeliverableKindView.From).ToList();
-        return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, offeredKinds);
+        return ReviewRequestOptions.From(new ReviewRequestReadout(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, offeredKinds));
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)

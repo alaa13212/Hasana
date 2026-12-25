@@ -74,7 +74,7 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
             for (int index = 0; index < before; index++)
                 yield return rows[position + index];
 
-            yield return new DiffLine(DiffKind.Same, [], rows.GetRange(position + before, folded));
+            yield return DiffLine.Folding(rows.GetRange(position + before, folded));
             for (int index = end - after; index < end; index++)
                 yield return rows[index];
 
@@ -160,7 +160,7 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
     private DiffLine Whole(DiffKind kind, string line)
     {
         _isInName = false;
-        return new DiffLine(kind, Parts(kind, line));
+        return DiffLine.Of(kind, Parts(kind, line));
     }
 
     private IEnumerable<DiffLine> Hunk(Rewrite rewrite)
@@ -210,10 +210,10 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
             if (isMark || isNameEdge)
             {
                 if (index > start)
-                    parts.Add(new DiffPart(kind, text[start..index], IsName: _isInName));
+                    parts.Add(Shown(kind, text[start..index]));
 
                 if (isMark)
-                    parts.Add(new DiffPart(kind, string.Empty, markKind));
+                    parts.Add(DiffPart.OfPrivate(kind, markKind));
                 else
                     _isInName = marks.IsNameStart(rune);
 
@@ -224,10 +224,13 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
         }
 
         if (start < text.Length)
-            parts.Add(new DiffPart(kind, text[start..], IsName: _isInName));
+            parts.Add(Shown(kind, text[start..]));
 
         return parts;
     }
+
+    /// <summary>The piece of <paramref name="text" />, a name while the text read is inside one.</summary>
+    private DiffPart Shown(DiffKind kind, string text) => _isInName ? DiffPart.OfName(kind, text) : DiffPart.OfText(kind, text);
 
     /// <summary>The first text element of a stretch of text, with what kind of word it belongs to and how long it is.</summary>
     private readonly record struct Element(TokenClass Class, int Length);
@@ -255,7 +258,7 @@ internal sealed class DescriptionDiffer(MentionMarks marks, CancellationToken ca
         public void EndRow()
         {
             EndPart();
-            _rows.Add(new DiffLine(DiffKind.Same, _parts.ToList()));
+            _rows.Add(DiffLine.Of(DiffKind.Same, _parts.ToList()));
             _parts.Clear();
             differ._isInName = false;
         }

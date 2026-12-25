@@ -17,7 +17,7 @@ internal sealed class AgentSearchQueries(HasanaDbContext db, IVisibility visibil
 
     public Task<SearchQuery> ReadAsync(string text, CancellationToken cancellationToken)
     {
-        SearchQuery query = LINK_QUERY.IsMatch(text.TrimStart()) ? SearchAddress.Read(text.Trim()) : SearchAddress.Read(new SearchAddressParts(text, null, null, null));
+        SearchQuery query = LINK_QUERY.IsMatch(text.TrimStart()) ? SearchAddress.Read(text.Trim()) : SearchQuery.From(new SearchAddressParts(text, null, null, null));
         return query.Report is null ? WithFormsAsync(query, cancellationToken) : throw new RefusedException(Refusal.ReportNotForAgents);
     }
 
@@ -43,7 +43,7 @@ internal sealed class AgentSearchQueries(HasanaDbContext db, IVisibility visibil
 
         await RequireNamedAsync(formIds.Distinct().ToArray(), cancellationToken);
         List<FilterCondition> conditions = formIds.Select(formId => TypedConditions.Tasks.ConditionOf(SearchOperator.Form, formId)).ToList();
-        return query with { Text = words, Where = new SearchTyped(words, conditions).Within(query.Where) };
+        return query.WithWords(words).WithFilter(new SearchTyped(words, conditions).Within(query.Where));
     }
 
     private async Task RequireNamedAsync(long[] formIds, CancellationToken cancellationToken)

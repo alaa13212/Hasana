@@ -7,4 +7,10 @@ public sealed record TeamList(bool CanCreateTopTeam, IReadOnlyList<TeamSummary> 
 {
     /// <summary>The teams that take work.</summary>
     public IReadOnlyList<TeamSummary> ListInUse() => Teams.Where(team => !team.IsRetired).ToList();
+
+    /// <summary>The list of <paramref name="teams" />, in their order.</summary>
+    public static TeamList From(IReadOnlyList<TeamSummary> teams, TeamListReadout readout) => new(readout.CanCreateTopTeam, teams, readout.Source);
 }
+
+/// <summary>Whether the person asking may create a team at the top of the tree, and where memberships come from.</summary>
+public readonly record struct TeamListReadout(bool CanCreateTopTeam, TeamSource Source);

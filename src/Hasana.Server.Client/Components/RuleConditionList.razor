@@ -60,7 +60,7 @@
 
     private ConditionValue RoleOf(long roleId)
     {
-        RuleChoices choices = Choices with { Faults = Faults };
+        RuleChoices choices = Choices.WithFaults(Faults);
         return new ConditionValue(RuleText.RoleName(roleId, choices).Plain(Localizer), IsGone: choices.FaultWith(RuleThing.Role, roleId) is not null);
     }
 

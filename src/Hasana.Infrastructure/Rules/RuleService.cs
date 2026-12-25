@@ -314,16 +314,16 @@ internal sealed class RuleService(
         long owningTeamId = holder.TeamId ?? await db.Projects.Where(project => project.Id == holder.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         List<FilterChoice> forms = await db.Forms.Where(form => form.ProjectId == holder.ProjectId && (shouldOffer || formIds.Contains(form.Id))).OrderBy(form => form.Name).ThenBy(form => form.Id)
             .Select(FilterChoice.FromItem<Form>()).ToListAsync(cancellationToken);
-        RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags) { Forms = forms };
+        RuleChoices choices = RuleChoices.From(new RuleChoicesReadout(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags, forms));
         if (shouldOffer)
-            choices = choices with { Projects = await parts.ReadProjectsAsync(owningTeamId, cancellationToken) };
+            choices = choices.WithProjects(await parts.ReadProjectsAsync(owningTeamId, cancellationToken));
 
         long[] assignedIds = wanted.Effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
         choices = choices.With(await parts.ReadNamesAsync(wanted.Effects, cancellationToken));
         long[]? personsToPlace = shouldOffer ? null : assignedIds;
         return holder.IsIntake
-            ? choices with { IsOfIntake = true, Assignees = await parts.ReadMembersAsync(owningTeamId, personsToPlace, cancellationToken), FieldProjects = await NameProjectsAsync(choices.Fields, cancellationToken) }
-            : choices with { Assignees = await parts.ReadAssigneesAsync(owningTeamId, personsToPlace, cancellationToken) };
+            ? choices.WithAssignees(await parts.ReadMembersAsync(owningTeamId, personsToPlace, cancellationToken)).ForIntake(await NameProjectsAsync(choices.Fields, cancellationToken))
+            : choices.WithAssignees(await parts.ReadAssigneesAsync(owningTeamId, personsToPlace, cancellationToken));
     }
 
     /// <summary>The names of the projects of <paramref name="fields" />, by the id of the field.</summary>

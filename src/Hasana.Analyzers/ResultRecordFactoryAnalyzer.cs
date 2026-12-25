@@ -7,7 +7,7 @@ namespace Hasana.Analyzers;
 
 /// <summary>
 ///     Reports result records built or copied with <c>with</c> outside their own file, in production code and Razor components: the
-///     records with an id that remote services return and never take, and those named as a view, row or summary.
+///     records of <see cref="ServiceResults" />, and those named as a view, row or summary.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase

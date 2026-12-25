@@ -16,4 +16,7 @@ public sealed record StatusChangeResult
 
     /// <summary>The status the change gave the task; null when it offers no Undo.</summary>
     public WorkStatus? Status { get; init; }
+
+    /// <summary>What undoes <paramref name="change" />, once it is noted how it left the task.</summary>
+    public static StatusChangeResult From(StatusChange change) => new() { UndoToken = change.Token, UndoExpiresAt = change.ExpiresAt, Status = change.StatusAfter };
 }

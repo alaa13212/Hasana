@@ -50,7 +50,7 @@ internal sealed class TaskStatuses(
         record.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId == task.Id).Select(entry => entry.Id).ToArray();
         record.MilestoneActivityId = db.ProjectActivities.Local.FirstOrDefault(entry => entry.Kind == ProjectActivityKind.MilestoneReached && entry.MilestoneId == task.Id)?.Id;
         await jobs.EnqueueAtAsync(new TaskUndoExpiry(record.Token), record.ExpiresAt, cancellationToken);
-        return new StatusChangeResult { UndoToken = record.Token, UndoExpiresAt = record.ExpiresAt, Status = task.Status };
+        return StatusChangeResult.From(record);
     }
 
     /// <summary>The record of <paramref name="change" /> as the task stands before it, added to be saved with it; null when it offers no Undo.</summary>
