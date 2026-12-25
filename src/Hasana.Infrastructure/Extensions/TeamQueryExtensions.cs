@@ -57,13 +57,16 @@ internal static class TeamQueryExtensions
     ///     As <see cref="RequireTeamsInUseAsync" />, for the teams the open tasks among <paramref name="taskIds" /> are given to or, when to none, whose projects own them, and those the tasks
     ///     wait on for a review or decision.
     /// </summary>
-    public static async Task RequireOpenTasksOfTeamsInUseAsync(this HasanaDbContext db, long[] taskIds, CancellationToken cancellationToken)
+    public static async Task RequireOpenTasksOfTeamsInUseAsync(this HasanaDbContext db, long[] taskIds, CancellationToken cancellationToken) =>
+        await db.RequireTeamsInUseAsync((await db.ReadTeamsOfOpenTasksAsync(taskIds, cancellationToken)).Select(work => work.TeamId), cancellationToken);
+
+    /// <summary>The teams that <see cref="RequireOpenTasksOfTeamsInUseAsync" /> asks about, each with the task that names it.</summary>
+    public static async Task<HashSet<AskedTeam>> ReadTeamsOfOpenTasksAsync(this HasanaDbContext db, long[] taskIds, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> open = db.Tasks.Where(task => taskIds.Contains(task.Id) && task.ClosedAt == null);
         IQueryable<AskedTeam> asked = db.TeamsAskedToReview().Concat(db.TeamsAskedToDecide());
-        List<long> teamIds = await open.Select(task => task.AssigneeTeamId ?? task.Project.TeamId)
-            .Union(asked.Where(ask => open.Any(task => task.Id == ask.TaskId)).Select(ask => ask.TeamId)).ToListAsync(cancellationToken);
-        await db.RequireTeamsInUseAsync(teamIds, cancellationToken);
+        return (await open.Select(task => new AskedTeam { TaskId = task.Id, TeamId = task.AssigneeTeamId ?? task.Project.TeamId })
+            .Union(asked.Where(ask => open.Any(task => task.Id == ask.TaskId))).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     /// <summary>The teams that reviews wait on, themselves or for one of their people. Take it into a local variable before using it inside another query, which cannot translate the call.</summary>
@@ -74,6 +77,10 @@ internal static class TeamQueryExtensions
     /// <summary>The teams that decisions wait on; used as <see cref="TeamsAskedToReview" /> is.</summary>
     public static IQueryable<AskedTeam> TeamsAskedToDecide(this HasanaDbContext db) =>
         db.DecisionRounds.Where(round => round.EndedAt == null && round.TeamId != null).Select(round => new AskedTeam { TaskId = round.Request.TaskId, TeamId = round.TeamId!.Value });
+
+    /// <summary>Keeps the team with <paramref name="teamId" /> from being deleted or retired until the open transaction ends; false when it is gone.</summary>
+    public static async Task<bool> TryHoldTeamAsync(this HasanaDbContext db, long teamId, CancellationToken cancellationToken) =>
+        (await db.HoldTeamsAsync([teamId], cancellationToken)).Count > 0;
 
     /// <summary>Whether a person's teams, as <paramref name="tree" /> places them, let them work on the projects of the team with <paramref name="teamId" />.</summary>
     public static Expression<Func<Person, bool>> WorksOnProjectsOf(this HasanaDbContext db, long teamId, TeamTree tree)

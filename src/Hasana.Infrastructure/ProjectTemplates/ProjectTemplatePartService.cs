@@ -117,6 +117,8 @@ internal sealed class ProjectTemplatePartService(
             content.Target = content.Target.After(before);
             if (content.Target != before)
                 await RequireTargetAsync(content.Target, template, cancellationToken);
+            else if (content.Target.TeamId is { } teamId && !await db.TryHoldTeamAsync(teamId, cancellationToken))
+                throw new RefusedException(Refusal.TemplatePartSavedMeanwhile);
 
             part.Name = content.Name.Trim();
             part.IsOn &= content.Target.CanBeOffered;

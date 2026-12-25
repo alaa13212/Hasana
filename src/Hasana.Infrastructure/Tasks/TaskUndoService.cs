@@ -65,6 +65,7 @@ internal sealed class TaskUndoService(
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
             await RequireOwnTaskIdsAsync(undoToken, rule, cancellationToken);
+            HashSet<AskedTeam> before = await db.ReadTeamsOfOpenTasksAsync(taskIds, cancellationToken);
             foreach (ITaskUndoPart part in _orderedParts)
             {
                 if (rule.IsDatesOnly && part.UndoOrder != TaskUndoOrder.Dates)
@@ -74,7 +75,8 @@ internal sealed class TaskUndoService(
                 await changes.SaveSoFarAsync(cancellationToken);
             }
 
-            await db.RequireOpenTasksOfTeamsInUseAsync(taskIds, cancellationToken);
+            HashSet<AskedTeam> after = await db.ReadTeamsOfOpenTasksAsync(taskIds, cancellationToken);
+            await db.RequireTeamsInUseAsync(after.Except(before).Select(work => work.TeamId), cancellationToken);
         }, cancellationToken);
     }
 

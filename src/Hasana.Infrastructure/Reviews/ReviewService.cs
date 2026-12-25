@@ -153,6 +153,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             Deliverable deliverable = RequireResubmittable(new ReviewedTask(task, state), form);
+            await db.RequireTeamsInUseAsync(deliverable.Reviewers.Select(reviewer => reviewer.TeamId).OfType<long>(), cancellationToken);
             long authorId = session.RequirePersonId();
             if (deliverable.IsMirrored)
             {

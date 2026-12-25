@@ -18,6 +18,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -365,6 +366,34 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
     }
 
     [Fact]
+    public async Task A_review_one_of_the_teams_people_answered_is_not_asked_of_them_again_while_it_is_retired()
+    {
+        FilmTeam film = await AddFilmAsync();
+        (long task, long deliverable) = await RoutedToRanaAsync(film);
+        await film.Rana.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = task, DeliverableId = deliverable, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Bigger logo" }, Ct);
+        await Removals.RetireAsync(film.Id, Ct);
+
+        ResubmitForm again = new() { TaskId = task, DeliverableId = deliverable };
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => Cast.Mona.Reviews.ResubmitAsync(again, Ct));
+        await Removals.BringBackAsync(film.Id, Ct);
+        await Cast.Mona.Reviews.ResubmitAsync(again, Ct);
+    }
+
+    [Fact]
+    public async Task A_change_of_a_task_that_waits_on_the_retired_team_already_is_undone()
+    {
+        FilmTeam film = await AddFilmAsync();
+        (long task, _) = await RoutedToRanaAsync(film);
+        Guid assigning = (await Cast.Mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = Cast.Mona.Id, IsNoticeHeld = true }, Ct)).UndoToken!.Value;
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        await db.Teams.Where(team => team.Id == film.Id).ExecuteUpdateAsync(set => set.SetProperty(team => team.RetiredAt, HasanaServer.START), Ct);
+
+        await Cast.Mona.Undo.UndoAsync(assigning, Ct);
+
+        Assert.Null((await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Assignee);
+    }
+
+    [Fact]
     public async Task A_deleted_task_whose_ask_of_the_team_is_over_is_restored_while_it_is_retired()
     {
         FilmTeam film = await AddFilmAsync();
@@ -422,6 +451,16 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
     private Task AskAsync(long teamId, (long TaskId, bool IsDecision) ask) => ask.IsDecision
         ? Cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = ask.TaskId, Question = "Which red?", TeamId = teamId }, Ct)
         : Cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = ask.TaskId, Deliverables = [new DeliverableForm { TeamId = teamId }] }, Ct);
+
+    /// <summary>A task whose review Mona asked of the team, and its lead gave to Rana, with the deliverable to review.</summary>
+    private async Task<(long TaskId, long DeliverableId)> RoutedToRanaAsync(FilmTeam film)
+    {
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        await AskAsync(film.Id, (task, false));
+        long deliverable = (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Review!.Deliverables.Single().Id;
+        await film.Huda.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = task, DeliverableId = deliverable, TargetId = film.Rana.Id }, Ct);
+        return (task, deliverable);
+    }
 
     /// <summary>That <paramref name="deleted" /> is restored only once the retired team is back.</summary>
     private async Task AssertRestoredOnceBackAsync(long teamId, DeletedItemForm deleted)

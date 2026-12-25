@@ -20,7 +20,7 @@ public interface IReviewService
     Task CancelRequestAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Starts the next round of a decided or withdrawn deliverable, asking its reviewers who may still review; the caller becomes its Author.</summary>
-    /// <exception cref="RefusedException">The current round still waits, the task or the caller do not allow another, or the caller had GitHub read too many pull requests.</exception>
+    /// <exception cref="RefusedException">The current round still waits, the task or the caller do not allow another, a reviewer was asked through a team that is retired, or the caller had GitHub read too many pull requests.</exception>
     Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken);
 
     /// <summary>Gives the caller's verdict on a round of a deliverable, telling the assignee, or the round's Author while there is none, and the Requester of a rejection.</summary>
