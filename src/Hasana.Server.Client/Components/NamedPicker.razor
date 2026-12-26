@@ -1,7 +1,7 @@
 @typeparam TValue
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
-@inherits PickerBase<TValue>
+@inherits FocusablePickerBase<TValue>
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"assignee-field {Class}".TrimEnd())">
@@ -49,14 +49,6 @@
     /// <summary>Whether an item that is no id is listed too, as a choice of its own.</summary>
     [Parameter]
     public bool IsNoneOffered { get; set; }
-
-    /// <summary>Whether nothing can be picked now.</summary>
-    [Parameter]
-    public bool IsDisabled { get; set; }
-
-    /// <summary>Whether a dialog that holds the picker opens with it in focus.</summary>
-    [Parameter]
-    public bool IsFocused { get; set; }
 
     private IReadOnlyList<TValue> Choices => IsNoneOffered ? Items : Items.Where(item => item is not null).ToList();
 

@@ -1,5 +1,5 @@
 @typeparam TValue
-@inherits PickerBase<TValue>
+@inherits FocusablePickerBase<TValue>
 @implements IAsyncDisposable
 @using System.Globalization
 @using Hasana.Server.Client.Browser
@@ -266,14 +266,6 @@
     /// <summary>Whether picking what is picked already is told too.</summary>
     [Parameter]
     public bool IsSamePickTold { get; set; }
-
-    /// <summary>Whether nothing can be picked now.</summary>
-    [Parameter]
-    public bool IsDisabled { get; set; }
-
-    /// <summary>Whether a dialog that holds the picker opens with it in focus.</summary>
-    [Parameter]
-    public bool IsFocused { get; set; }
 
     private string MenuId => $"{Id}-menu";
 
