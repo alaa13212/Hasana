@@ -38,8 +38,8 @@ public sealed class BrandingScreenTests : LocalisedContextBase
 
         Assert.Equal("Hasana", brand.Find(".brand").TextContent.Trim());
         Assert.Equal("Al-Noor", brand.Find(".brand-organisation").TextContent.Trim());
-        Assert.Equal(BrandingRoutes.LogoPathOf(3), brand.Find("img").GetAttribute("src"));
-        Assert.Equal(BrandingRoutes.LogoPathOf(4), brand.Find("source").GetAttribute("srcset"));
+        Assert.Equal(BrandingRoutes.LogoPathOf(3), brand.Find("img.is-light-only").GetAttribute("src"));
+        Assert.Equal(BrandingRoutes.LogoPathOf(4), brand.Find("img.is-dark-only").GetAttribute("src"));
     }
 
     [Fact]

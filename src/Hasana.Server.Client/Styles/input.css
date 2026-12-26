@@ -46,7 +46,7 @@
 @plugin "./daisyui-theme.mjs" {
     name: "hasana-dark";
     default: false;
-    prefersdark: true;
+    prefersdark: false;
     color-scheme: dark;
     --color-base-100: oklch(21.5% 0.006 250);
     --color-base-200: oklch(18.5% 0.006 250);
@@ -95,11 +95,9 @@
         --color-hasana-content: oklch(98.5% 0.01 172);
     }
 
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --color-hasana: oklch(70% 0.1 172);
-            --color-hasana-content: oklch(18% 0.03 172);
-        }
+    :root[data-theme="hasana-dark"] {
+        --color-hasana: oklch(70% 0.1 172);
+        --color-hasana-content: oklch(18% 0.03 172);
     }
 
     /* The greens of an Activity grid, from its quietest days to its busiest, whatever the organisation's brand colour. */
@@ -110,13 +108,11 @@
         --activity-4: oklch(40% 0.1 154);
     }
 
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --activity-1: oklch(36% 0.07 156);
-            --activity-2: oklch(50% 0.11 154);
-            --activity-3: oklch(66% 0.15 152);
-            --activity-4: oklch(84% 0.17 150);
-        }
+    :root[data-theme="hasana-dark"] {
+        --activity-1: oklch(36% 0.07 156);
+        --activity-2: oklch(50% 0.11 154);
+        --activity-3: oklch(66% 0.15 152);
+        --activity-4: oklch(84% 0.17 150);
     }
 
     /* The colours of the parts of code. */
@@ -132,17 +128,15 @@
         --code-attribute: oklch(47% 0.1 75);
     }
 
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --code-comment: oklch(70% 0.02 160);
-            --code-text: oklch(80% 0.11 145);
-            --code-keyword: oklch(77% 0.12 300);
-            --code-number: oklch(81% 0.11 60);
-            --code-type: oklch(80% 0.09 195);
-            --code-function: oklch(79% 0.1 245);
-            --code-tag: oklch(76% 0.13 20);
-            --code-attribute: oklch(83% 0.1 90);
-        }
+    :root[data-theme="hasana-dark"] {
+        --code-comment: oklch(70% 0.02 160);
+        --code-text: oklch(80% 0.11 145);
+        --code-keyword: oklch(77% 0.12 300);
+        --code-number: oklch(81% 0.11 60);
+        --code-type: oklch(80% 0.09 195);
+        --code-function: oklch(79% 0.1 245);
+        --code-tag: oklch(76% 0.13 20);
+        --code-attribute: oklch(83% 0.1 90);
     }
 
     body {
@@ -1762,6 +1756,39 @@
         padding-inline: 1rem;
         border-block-end: 1px solid var(--color-base-300);
         background: var(--color-base-100);
+    }
+
+    .appearance-picker {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.4rem 0.75rem 0.5rem;
+        font-size: 0.875rem;
+    }
+
+    .appearance-label {
+        font-weight: 600;
+    }
+
+    .dropdown-content.action-menu .appearance-picker .btn.segment {
+        flex: 1;
+        justify-content: center;
+        inline-size: auto;
+        min-block-size: 1.9rem;
+        font-weight: 500;
+    }
+
+    .dropdown-content.action-menu .appearance-picker .btn.segment.btn-active {
+        font-weight: 600;
+    }
+
+    .organisation-logo.is-dark-only,
+    [data-theme="hasana-dark"] .organisation-logo.is-light-only {
+        display: none;
+    }
+
+    [data-theme="hasana-dark"] .organisation-logo.is-dark-only {
+        display: revert;
     }
 
     /* Beside the sidebar the search starts where the page under it does. */
@@ -14644,11 +14671,9 @@
         color: oklch(35% 0.08 var(--tag-hue));
     }
 
-    @media (prefers-color-scheme: dark) {
-        .badge.tag-chip {
-            background: oklch(34% 0.05 var(--tag-hue));
-            color: oklch(92% 0.04 var(--tag-hue));
-        }
+    [data-theme="hasana-dark"] .badge.tag-chip {
+        background: oklch(34% 0.05 var(--tag-hue));
+        color: oklch(92% 0.04 var(--tag-hue));
     }
 
     .tag-chip[data-tone="1"] { --tag-hue: 250; }

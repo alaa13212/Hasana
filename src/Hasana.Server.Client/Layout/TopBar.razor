@@ -45,6 +45,7 @@
                 <Icon Name="IconName.Language" Class="size-4"/>
                 @Localizer["Language"]
             </button>
+            <AppearancePicker/>
             <button id="account-shortcuts" type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@ShortcutList.ID" command="show-modal" title="@Localizer.HintOf(Shortcuts, Shortcut.ShowList)"
                     aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.ShowList)">
                 <Icon Name="IconName.Keyboard" Class="size-4"/>

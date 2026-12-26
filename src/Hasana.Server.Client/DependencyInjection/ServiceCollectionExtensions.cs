@@ -72,6 +72,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(),
             provider.GetRequiredService<IDeviceCopies>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
+        services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();

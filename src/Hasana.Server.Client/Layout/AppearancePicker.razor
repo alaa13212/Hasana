@@ -1,0 +1,27 @@
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserAppearance Browser
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="appearance-picker">
+    <span id="appearance-label" class="appearance-label">@Localizer["Appearance"]</span>
+    <SegmentedTabs Id="appearance" role="group" aria-labelledby="appearance-label" data-works-offline>
+        @foreach (Appearance appearance in Enum.GetValues<Appearance>())
+        {
+            <SegmentedTab @key="appearance" Id="@($"appearance-{appearance.ToString().ToLowerInvariant()}")" IsActive="appearance == _picked" OnClick="() => PickAsync(appearance)">@Localizer.Name(appearance)</SegmentedTab>
+        }
+    </SegmentedTabs>
+</div>
+
+@code {
+    /// <summary>The appearance picked; null while it is read.</summary>
+    private Appearance? _picked;
+
+    protected override async Task OnInitializedAsync() => _picked = await Browser.ReadAsync();
+
+    private Task PickAsync(Appearance appearance)
+    {
+        _picked = appearance;
+        return Browser.ChooseAsync(appearance);
+    }
+}

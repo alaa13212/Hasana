@@ -13776,4 +13776,16 @@
   <data name="PickerMoreOther" xml:space="preserve">
     <value>عرض {0} خيار آخر</value>
   </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>المظهر</value>
+  </data>
+  <data name="AppearanceDevice" xml:space="preserve">
+    <value>الجهاز</value>
+  </data>
+  <data name="AppearanceLight" xml:space="preserve">
+    <value>فاتح</value>
+  </data>
+  <data name="AppearanceDark" xml:space="preserve">
+    <value>داكن</value>
+  </data>
 </root>

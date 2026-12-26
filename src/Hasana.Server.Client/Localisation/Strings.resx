@@ -13776,4 +13776,16 @@
   <data name="PickerMoreOther" xml:space="preserve">
     <value>Show {0} more</value>
   </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="AppearanceDevice" xml:space="preserve">
+    <value>Device</value>
+  </data>
+  <data name="AppearanceLight" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="AppearanceDark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
 </root>
