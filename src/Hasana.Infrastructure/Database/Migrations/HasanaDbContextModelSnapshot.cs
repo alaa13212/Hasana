@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226050659_Initial";
+    public override string LastMigrationId => "20261226062914_IndexHotReads";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -235,6 +235,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("SetOffById")
                     .HasDatabaseName("ix_task_activities_set_off_by_id");
+
+                b.HasIndex("TargetId")
+                    .HasDatabaseName("ix_task_activities_target_id")
+                    .HasFilter("kind = 'MergedInto'");
 
                 b.HasIndex("TaskId", "At")
                     .HasDatabaseName("ix_task_activities_task_id_at");
@@ -794,6 +798,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AuthorId")
                     .HasDatabaseName("ix_comments_author_id");
+
+                b.HasIndex("DeletedAt")
+                    .HasDatabaseName("ix_comments_deleted_at")
+                    .HasFilter("deleted_at IS NOT NULL");
 
                 b.HasIndex("DeletedById")
                     .HasDatabaseName("ix_comments_deleted_by_id");
@@ -9109,6 +9117,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AssigneeId")
                     .HasDatabaseName("ix_tasks_assignee_id");
+
+                b.HasIndex("DeletedAt")
+                    .HasDatabaseName("ix_tasks_deleted_at")
+                    .HasFilter("deleted_at IS NOT NULL");
 
                 b.HasIndex("DeletedById")
                     .HasDatabaseName("ix_tasks_deleted_by_id");

@@ -18,6 +18,7 @@ public interface IGitHubService
     Task<GitHubSettings> SaveKeysAsync(GitHubKeysForm form, CancellationToken cancellationToken);
 
     /// <summary>What the browser posts to GitHub to create the app.</summary>
+    [SecretAnswer]
     Task<GitHubManifest> StartManifestAsync(GitHubManifestForm form, CancellationToken cancellationToken);
 
     /// <summary>

@@ -3,6 +3,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -14,20 +15,10 @@ namespace Hasana.Infrastructure.Reviews;
 /// <summary>Reminds whoever is waited on the working day before a review or decision date and once after it, and the Author once after it.</summary>
 internal sealed class ReviewReminderWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ReviewReminderWorker> logger) : CalendarWorkerBase(scopes, clock, logger)
 {
-    /// <summary>How many days ahead a date can be and still have the last working day before it reached.</summary>
-    private const int HORIZON_DAYS = 7;
-
     protected override async Task CheckAsync(IServiceProvider services, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         HasanaDbContext db = services.GetRequiredService<HasanaDbContext>();
-        DateOnly today = calendar.Today;
-        DateOnly horizon = today.AddDays(HORIZON_DAYS);
-        List<long> taskIds = await db.Tasks.AsNoTracking()
-            .Where(task => task.ClosedAt == null
-                           && (task.Review!.Deliverables.Any(deliverable => deliverable.Rounds.Any(round => round.EndedAt == null && round.DueDate <= horizon))
-                               || task.DecisionRequests.Any(decision => decision.Rounds.Any(round => round.EndedAt == null && round.Outcome == null && round.AnswerBy <= horizon))))
-            .Select(task => task.Id)
-            .ToListAsync(cancellationToken);
+        List<long> taskIds = await db.TasksToRemindOf(calendar).ToListAsync(cancellationToken);
         ITaskReviews reviews = services.GetRequiredService<ITaskReviews>();
         IWorkChanges changes = services.GetRequiredService<IWorkChanges>();
         INoticeProducer notices = services.GetRequiredService<INoticeProducer>();

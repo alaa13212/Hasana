@@ -3,8 +3,9 @@
 @source "../**/*.razor";
 @source "../wwwroot/index.html";
 
-@plugin "./daisyui.mjs" {
+@plugin "./lean-daisyui.mjs" {
     themes: false;
+    exclude: filter;
 }
 
 @plugin "./daisyui-theme.mjs" {
@@ -7073,7 +7074,7 @@
         margin-block-start: 0.25rem;
     }
 
-    :is(.filter-popover, .modal-box) .filter-condition:has(.checklist-menu) > div {
+    :is(.filter-popover, .modal-box) .filter-condition > div:has(.checklist-menu) {
         align-items: flex-start;
     }
 
@@ -8398,7 +8399,7 @@
     }
 
     /* A narrow name gives way to the likes, which stay clear of the next cell. */
-    .task-name-line:has(> .like) > .task-name {
+    .task-name-line > .task-name:has(~ .like) {
         min-inline-size: 3.25rem;
     }
 
@@ -9322,11 +9323,11 @@
             align-items: flex-start;
         }
 
-        .task-cell-name:has(:is(.owed-marks, .waits-on)) > .check-circle {
+        .task-cell-name > .check-circle:has(~ .task-name-line > :is(.owed-marks, .waits-on)) {
             margin-block-start: 0.2rem;
         }
 
-        .task-name-line:has(> :is(.owed-marks, .waits-on)) > .task-name {
+        .task-name-line > .task-name:has(~ :is(.owed-marks, .waits-on)) {
             max-inline-size: calc(100% - 2.1rem);
         }
 
@@ -12655,7 +12656,7 @@
         max-inline-size: max-content;
     }
 
-    .timeline-grid :is(.timeline-task-name:has(> .timeline-project), .timeline-project) > bdi {
+    .timeline-grid :is(.timeline-task-name, .timeline-project) > bdi {
         min-inline-size: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -14051,7 +14052,7 @@
     }
 
     /* There is nothing to send yet. */
-    .composer-box:not(:has(#comment-files)):has(textarea:placeholder-shown) .composer > button[type=submit] {
+    .composer-box:not(:has(#comment-files)):has(textarea:placeholder-shown) .composer > button.form-submit {
         visibility: hidden;
     }
 
@@ -14093,7 +14094,7 @@
             overflow: hidden;
         }
 
-        > .composer > button[type=submit],
+        > .composer > button.form-submit,
         #comment-attach {
             display: none;
         }

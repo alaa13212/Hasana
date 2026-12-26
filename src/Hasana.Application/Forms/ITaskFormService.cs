@@ -11,12 +11,14 @@ public interface ITaskFormService
     ///     The Offered forms that take answers of the team whose Intake the assignment lands in, by name, each marked required when the
     ///     team takes the task from the caller only through one; none when it lands in no Intake. Refuses as assigning does, except for want of a Form.
     /// </summary>
+    [SecretAnswer]
     Task<IReadOnlyList<OfferedForm>> GetAssignmentFormsAsync(AssignmentFormsQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The Form as it is filled in on a task the caller may read, without the question for the name. Refuses with <see cref="Refusal.UnknownTask" />,
     ///     <see cref="Refusal.UnknownForm" />, <see cref="Refusal.FormClosed" />, and with <see cref="Refusal.FormNotOffered" /> one its team does not offer.
     /// </summary>
+    [SecretAnswer]
     Task<OpenFormView> GetFormAsync(TaskFormQuery query, CancellationToken cancellationToken);
 
     /// <summary>
