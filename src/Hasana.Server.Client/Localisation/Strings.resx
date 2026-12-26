@@ -6228,6 +6228,9 @@
   <data name="FilterFieldForm" xml:space="preserve">
     <value>Form</value>
   </data>
+  <data name="FilterFieldOutside" xml:space="preserve">
+    <value>Outside</value>
+  </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>Only Delivery projects have milestones.</value>
   </data>
@@ -12002,6 +12005,12 @@
   </data>
   <data name="SomeoneOutside" xml:space="preserve">
     <value>Someone outside</value>
+  </data>
+  <data name="OutsideRequestNote" xml:space="preserve">
+    <value>Someone outside sent this request, so it has no Requester. Hasana tells them nothing: any answer is yours to send.</value>
+  </data>
+  <data name="NobodyToAsk" xml:space="preserve">
+    <value>This request has no Requester to ask.</value>
   </data>
   <data name="OutsideRequest" xml:space="preserve">
     <value>Outside</value>

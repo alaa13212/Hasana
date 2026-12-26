@@ -275,14 +275,14 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Outside")]
     [InlineData("ar", "خارجي")]
-    public void An_Outside_request_says_so_beside_its_status(string code, string outside)
+    public void An_Outside_request_says_so_beside_its_name(string code, string outside)
     {
         UseLanguage(code);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.BARE_TASK_DETAIL with { IsOutside = true });
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal(outside, pane.Find("#task-status-line #task-outside").TextContent);
+        Assert.Equal(outside, pane.Find(".task-pane-title #task-outside").TextContent);
     }
 
     private static void Pick(IRenderedComponent<FormPage> page, string day)

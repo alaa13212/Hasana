@@ -543,6 +543,18 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
   </data>
+  <data name="GroupOutsideRequestsTwo" xml:space="preserve">
+    <value>{0:N0} requests from outside through {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsFew" xml:space="preserve">
+    <value>{0:N0} requests from outside through {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsMany" xml:space="preserve">
+    <value>{0:N0} requests from outside through {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsOther" xml:space="preserve">
+    <value>{0:N0} requests from outside through {1}</value>
+  </data>
   <data name="OpenInHasana" xml:space="preserve">
     <value>Open in Hasana</value>
   </data>

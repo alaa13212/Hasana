@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.LiveUpdates;
@@ -373,6 +374,46 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal(new DateOnly(2026, 12, day), sent.DueDate);
+    }
+
+    [Theory]
+    [InlineData("en", "Outside", "This request has no Requester to ask.", "Someone outside sent this request, so it has no Requester. Hasana tells them nothing: any answer is yours to send.")]
+    [InlineData("ar", "خارجي", "ليس لهذا الطلب طالب مهمة تسأله.", "أرسل هذا الطلب شخص من الخارج، لذا ليس له طالب مهمة. لا يُبلغه Hasana بأي شيء، فالرد عليه يعود إليكم.")]
+    public void An_Outside_request_is_marked_and_nobody_can_be_asked_until_it_has_a_Requester(string code, string outside, string nobody, string note)
+    {
+        UseLanguage(code);
+        IntakeRow row = DefaultServerAnswers.INTAKE_GROUPS[0].Tasks[0] with { IsOutside = true };
+        ShowRow(row with { Requester = null });
+        TaskDetail detail = DefaultServerAnswers.SETUP_TASK_DETAIL with { AssigneeTeam = new AssigneeTeam(5, "Engineering"), IsOutside = true, Requester = null, Triage = new TriageRights(CanTriage: true, CanClaim: true) };
+        ShowDetail(detail);
+
+        IRenderedComponent<IntakePage> page = Show();
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        Assert.Equal(outside, page.Find("#intake-task-21 #intake-outside-21").TextContent);
+        page.Find("#intake-actions-21-button").Click();
+        Assert.Equal(note, pane.Find("#outside-note").TextContent);
+        foreach (IElement button in new[] { page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open") })
+            Assert.Equal(("true", null, nobody), (button.GetAttribute("aria-disabled"), button.GetAttribute("commandfor"), button.GetAttribute("title")));
+
+        AssertFitsAPhone(page);
+        AssertFitsAPhone(pane);
+
+        ShowRow(row);
+        ShowDetail(detail with { Requester = row.Requester });
+        page = Show();
+        pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
+
+        Assert.Single(page.FindAll("#intake-outside-21"));
+        page.Find("#intake-actions-21-button").Click();
+        Assert.Equal(outside, pane.Find("#task-outside").TextContent);
+        Assert.Empty(pane.FindAll("#outside-note"));
+        Assert.All([page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open")], button => Assert.False(button.HasAttribute("aria-disabled")));
+
+        void ShowRow(IntakeRow shown) => Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
+            [DefaultServerAnswers.INTAKE_GROUPS[0] with { Tasks = [shown], Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)], MemberCapacity = 6 }]);
+
+        void ShowDetail(TaskDetail shown) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), shown);
     }
 
     [Fact]

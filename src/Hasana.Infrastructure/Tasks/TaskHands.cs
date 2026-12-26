@@ -460,6 +460,9 @@ internal sealed class TaskHands(
         AssignmentPlacement placement = assignment.Placement;
         AssignmentTrace? trace = assignment.Trace;
         long assigneeId = placement.AssigneeId!.Value;
+        if (task is { IsOutside: true, IsClosed: false, IsMilestone: false } && assigneeId != actor.PersonId)
+            await NameRequesterAsync(task, new IntakeArrival(placement, trace), cancellationToken);
+
         bool isHandOff = await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         if (assigneeId != task.AssigneeId)
         {
@@ -539,13 +542,7 @@ internal sealed class TaskHands(
             return;
         }
 
-        if (task.RequesterId is null && (actor.PersonId ?? await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken)) is { } requesterId)
-        {
-            task.RequesterId = requesterId;
-            if (await FollowAsync(task, requesterId, cancellationToken))
-                trace?.AddedFollowerIds.Add(requesterId);
-        }
-
+        await NameRequesterAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         if (!await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken))
         {
             string? from = isForward ? await TeamNameAsync(task.AssigneeTeamId!.Value, cancellationToken) : null;
@@ -566,6 +563,20 @@ internal sealed class TaskHands(
 
         if (activity.RecordStartMoved(task, dropped) is { } startEntry)
             trace?.Entries.Add(startEntry);
+    }
+
+    /// <summary>Makes whoever sends <paramref name="task" />, which has no Requester yet, to the team <paramref name="arrival" /> names its Requester and Follower: the Actor, else its creator; for an Outside request only a person who sends it to another team.</summary>
+    private async Task NameRequesterAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)
+    {
+        if (task.RequesterId is not null || (task.IsOutside && (actor.PersonId is null || arrival.Placement.TeamId == task.AssigningTeamId)))
+            return;
+
+        if ((actor.PersonId ?? await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken)) is not { } requesterId)
+            return;
+
+        task.RequesterId = requesterId;
+        if (await FollowAsync(task, requesterId, cancellationToken))
+            arrival.Trace?.AddedFollowerIds.Add(requesterId);
     }
 
     /// <summary>Gives the Milestone or closed task to the team <paramref name="arrival" /> names with no person, belonging to that team without landing in its Intake.</summary>

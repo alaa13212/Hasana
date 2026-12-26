@@ -50,6 +50,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.Blocked => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKED),
             FilterField.Blocking => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKING),
             FilterField.Milestone => ConditionExpressions.Flag<TaskItem>(condition, task => task.IsMilestone),
+            FilterField.Outside => ConditionExpressions.Flag<TaskItem>(condition, task => task.IsOutside),
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };
