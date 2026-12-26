@@ -1,41 +1,13 @@
-@inherits ActingComponentBase
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @inject IProjectService Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="project-field">
-    @if (Owner is { } owner)
-    {
-        <a class="project-field-person" href="@PersonLink.PathOf(owner.Id)" aria-label="@Localizer["OpenPerson", owner.Name.Isolated()]" title="@Localizer["OpenPerson", owner.Name.Isolated()]"><PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/></a>
-    }
-    @if (CanEdit)
-    {
-        <span class="cell-edit" @onclick:stopPropagation>
-            <PropertyPicker TValue="long?" Id="@Id" Label="@Localizer["ProjectOwner"]" ButtonLabel="@Localizer["ProjectOwnerOf", ProjectName.Isolated(), OwnerText.Isolated()]" Items="Choices" ItemText="NameOf"
-                            IsReading="_candidates is null && Refusal is null" OnOpening="ReadCandidatesAsync" SearchLabel="@Localizer["FindPerson"]" Value="Owner?.Id" ValueChanged="NameAsync">
-                <Leading Context="personId">
-                    <PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/>
-                </Leading>
-                <Face><span class="@($"truncate {(Owner is null ? "text-muted" : null)}")"><UserText Text="@OwnerText"/></span></Face>
-            </PropertyPicker>
-        </span>
-    }
-    else if (Owner is not null)
-    {
-        <a id="@Id" class="truncate hover:underline" href="@PersonLink.PathOf(Owner.Id)"><UserText Text="@Owner.Name"/></a>
-    }
-    else
-    {
-        <span id="@Id" class="text-muted">@OwnerText</span>
-    }
-</span>
-<RefusalAlert Refusal="Refusal"/>
+<OwnerField Id="@Id" Label="@Localizer["ProjectOwner"]" ButtonLabel="@Localizer["ProjectOwnerOf", ProjectName.Isolated(), (Owner?.Name ?? NoneText).Isolated()]" NoneText="@NoneText" Owner="Owner" CanEdit="CanEdit"
+            ReadCandidates="token => Projects.GetOwnerCandidatesAsync(ProjectId, token)" OnNamed="owner => OnEdit.InvokeAsync(new ProjectEditBase.ToOwner(ProjectId, owner))"/>
 
 @code {
-    private IReadOnlyList<PersonSummary>? _candidates;
-
     /// <summary>The element id of the owner's button or name.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -58,22 +30,5 @@
     [Parameter]
     public EventCallback<ProjectEditBase> OnEdit { get; set; }
 
-    private string OwnerText => Owner?.Name ?? Localizer["NoProjectOwner"];
-
-    /// <summary>No owner, then each person who may be named.</summary>
-    private IReadOnlyList<long?> Choices => [null, .. (_candidates ?? []).Select(person => (long?)person.Id)];
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _candidates = await Projects.GetOwnerCandidatesAsync(ProjectId, cancellationToken);
-
-    private Task ReadCandidatesAsync()
-    {
-        _candidates = null;
-        return LoadAsync();
-    }
-
-    private string NameOf(long? personId) => PersonOf(personId)?.Name ?? Localizer["NoProjectOwner"];
-
-    private PersonSummary? PersonOf(long? personId) => (_candidates ?? []).Append(Owner).FirstOrDefault(person => person?.Id == personId);
-
-    private Task NameAsync(long? personId) => OnEdit.InvokeAsync(new ProjectEditBase.ToOwner(ProjectId, personId is null ? null : PersonOf(personId)));
+    private string NoneText => Localizer["NoProjectOwner"];
 }

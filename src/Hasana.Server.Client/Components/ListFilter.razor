@@ -1,0 +1,72 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="@Id" ButtonIcon="IconName.Filter" ButtonText="@Localizer["FilterBuilder"]" ButtonClass="@($"btn btn-sm {(Fields.Any(field => field.Picked.Count > 0) ? "btn-active filter-on" : "btn-ghost")}")"
+                 MenuClass="filter-menu is-from-start" IsOpen="_isOpen" IsOpenChanged="Turn">
+    @if (Fields.FirstOrDefault(field => field.Key == _fieldKey) is { } picking)
+    {
+        <ListFilterStep Id="@($"{Id}-{picking.Key}")" Field="picking" OnPick="OnPick" OnBack="GoBack"/>
+    }
+    else
+    {
+        <SearchedList TItem="ListFilterOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" Placeholder="@Localizer["FilterFindField"]" Items="Options" ItemKey="option => option.Key" ItemText="TextOf"
+                      Find="Find" LeadsOn="option => option.Value is null" IsPicked="option => option.Value is { } value && option.Field.Picked.Contains(value.Key)" OnPick="PickAsync">
+            <Leading Context="option"><Icon Name="option.Field.Icon" Class="size-4 shrink-0 opacity-60"/></Leading>
+        </SearchedList>
+    }
+</MoreActionsMenu>
+
+@code {
+    /// <summary>The most values the search lists under the fields.</summary>
+    private const int MAX_VALUES = 20;
+
+    private bool _isOpen;
+
+    /// <summary>The key of the field whose values are being picked; null while the menu lists the fields.</summary>
+    private string? _fieldKey;
+
+    /// <summary>What the element ids of the filter's button and menu start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the list can be narrowed by.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ListFilterField> Fields { get; set; } = [];
+
+    /// <summary>Runs with a field whose values were picked or taken off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ListFilterField> OnPick { get; set; }
+
+    private IReadOnlyList<ListFilterOption> Options => Fields.Select(offered => new ListFilterOption(offered, null)).ToList();
+
+    private void Turn(bool isOpen)
+    {
+        _isOpen = isOpen;
+        _fieldKey = null;
+    }
+
+    private void GoBack() => _fieldKey = null;
+
+    private string TextOf(ListFilterOption option) => option.Value is { } value ? Localizer["FilterFieldValue", option.Field.Name.Isolated(), value.Text.Isolated()] : option.Field.Name;
+
+    /// <summary>The fields and the values that <paramref name="words" /> find.</summary>
+    private IReadOnlyList<ListFilterOption> Find(string words) =>
+    [
+        .. Options.Where(option => option.Field.Name.HoldsWords(words)),
+        .. Fields.SelectMany(field => field.Values.Where(value => value.Text.HoldsWords(words)).Select(value => new ListFilterOption(field, value))).Take(MAX_VALUES),
+    ];
+
+    /// <summary>Goes on with a field, or picks a whole value and closes the menu.</summary>
+    private Task PickAsync(ListFilterOption option)
+    {
+        if (option.Value is not { } value)
+        {
+            _fieldKey = option.Field.Key;
+            return Task.CompletedTask;
+        }
+
+        _isOpen = false;
+        return OnPick.InvokeAsync(option.Field.Toggle(value.Key));
+    }
+}

@@ -5,20 +5,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (CanEdit)
-{
-    <span class="cell-edit" @onclick:stopPropagation>
-        <PropertyPicker TValue="StatusUpdateValue?" Id="@Id" Label="@Localizer["SetProjectStatus"]" ButtonLabel="@Localizer["ProjectStatusOf", ProjectName.Isolated(), StatusText.Isolated()]" Items="VALUES"
-                        ItemText="TextOf" Value="Status" ValueChanged="SayAsync">
-            <Leading Context="value"><span class="badge status-badge" data-update="@value"></span></Leading>
-            <Face>@Shown</Face>
-        </PropertyPicker>
-    </span>
-}
-else
-{
-    <span id="@Id">@Shown</span>
-}
+<StatusPicker TValue="StatusUpdateValue?" Id="@Id" Label="@Localizer["SetProjectStatus"]" ButtonLabel="@Localizer["ProjectStatusOf", ProjectName.Isolated(), StatusText.Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status" ValueChanged="SayAsync" CanEdit="CanEdit">@Shown</StatusPicker>
 
 @code {
     private static readonly IReadOnlyList<StatusUpdateValue?> VALUES = Enum.GetValues<StatusUpdateValue>().Select(value => (StatusUpdateValue?)value).ToList();

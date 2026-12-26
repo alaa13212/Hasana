@@ -1,0 +1,32 @@
+@using Hasana.Domain.Names
+
+<input id="@Id" type="search" class="@($"input input-sm find-box {Class}".TrimEnd())" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Label" aria-label="@Label"
+       value="@Text" @oninput="args => TextChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="EnterAsync"/>
+
+@code {
+    /// <summary>The box's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the box finds, such as "Find a team".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What is typed.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Runs with each letter typed.</summary>
+    [Parameter]
+    public EventCallback<string> TextChanged { get; set; }
+
+    /// <summary>Runs when the person presses Enter, such as to open the first match.</summary>
+    [Parameter]
+    public EventCallback OnEnter { get; set; }
+
+    /// <summary>Classes added to the box.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private Task EnterAsync(KeyboardEventArgs args) => args is { Key: KeyNames.ENTER, IsComposing: false } ? OnEnter.InvokeAsync() : Task.CompletedTask;
+}
