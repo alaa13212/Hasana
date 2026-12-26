@@ -13,10 +13,10 @@ using Hasana.RemoteService;
 namespace Hasana.Server.Client.Offline;
 
 /// <summary>The projects and tasks named by stored answers that are about neither one project nor one task.</summary>
-internal static class NamedItems
+public static class NamedItems
 {
     /// <summary>What an answer names, by the route of its read; a route that is missing may name something its answer tells no id of.</summary>
-    private static readonly IReadOnlyDictionary<string, Func<object, CopiedItems?>> NAMED = new Dictionary<string, Func<object, CopiedItems?>>
+    public static readonly IReadOnlyDictionary<string, Func<object, CopiedItems?>> NAMED = new Dictionary<string, Func<object, CopiedItems?>>
     {
         [RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync))] = In<MyTasks>(OfMyTasks),
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetItemsAsync))] = In<IReadOnlyList<InboxItemView>>(OfInbox),
