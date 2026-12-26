@@ -189,21 +189,50 @@ public sealed class PropertyPickerTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_open_list_marks_the_option_picked_when_it_stands_past_the_first_ones_and_still_opens_at_its_search_box()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index => $"Person {index}");
+        Assert.Equal(picker.Find("#person-search").GetAttribute("blazor:elementReference"), LastFocused());
+
+        picker.Render(parameters => parameters.Add(shown => shown.Value, 130));
+
+        Assert.Equal("person-option-130", picker.Find("[role=option][aria-selected=true] button").Id);
+        Assert.Equal(150, picker.FindAll(".picker-option").Count);
+
+        picker.Find("#person-search").Input("person");
+        Assert.Equal(50, picker.FindAll(".picker-option").Count);
+        picker.Find("#person-search").Input(string.Empty);
+        Assert.Single(picker.FindAll("[role=option][aria-selected=true]"));
+    }
+
+    [Fact]
+    public void An_option_past_the_first_ones_is_picked_from_the_long_list()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(120, index => $"Person {index}");
+        picker.Find("#person-more").Click();
+
+        picker.Find("#person-option-77").Click();
+
+        Assert.Equal("77", _picked);
+        Assert.Empty(picker.FindAll("#person-options"));
+    }
+
+    [Fact]
     public void A_key_typed_reads_each_option_at_most_once_and_then_only_those_drawn()
     {
-        int reads = 0;
+        List<int> reads = [];
         IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index =>
         {
-            reads++;
+            reads.Add(index);
             return $"Person {index}";
         });
-        Assert.InRange(reads, 1, 200);
+        Assert.InRange(reads.Count, 1, 200);
 
         picker.Find("#person-search").Input("p");
-        reads = 0;
+        reads.Clear();
         picker.Find("#person-search").Input("pe");
 
-        Assert.InRange(reads, 1, 100);
+        Assert.InRange(reads.Count, 1, 100);
     }
 
     /// <summary>Whether <paramref name="text" /> holds <paramref name="search" /> in any case and with or without marks over letters.</summary>

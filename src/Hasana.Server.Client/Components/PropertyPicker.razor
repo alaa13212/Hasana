@@ -220,7 +220,7 @@
         </text>;
 
     /// <summary>The options the search leaves, in the order they are listed.</summary>
-    private IReadOnlyList<PickerPlace> Matches => _matches ??= FindMatches();
+    private IReadOnlyList<PickerPlace> Matches => _matches ??= ListMatches();
 
     /// <summary>The texts a search looks for words in, in the order of the items.</summary>
     private IReadOnlyList<OptionTexts> Texts => _texts ??= Items.Select(item => new OptionTexts(PlainWords(item), GroupText?.Invoke(item))).ToList();
@@ -262,6 +262,21 @@
     }
 
     private static bool IsEmpty(TValue? item) => item is null;
+
+    /// <summary>Finds the matches, and has those through the option picked drawn while nothing is searched for.</summary>
+    private IReadOnlyList<PickerPlace> ListMatches()
+    {
+        IReadOnlyList<PickerPlace> matches = FindMatches();
+        if (_search.Trim().Length > 0)
+            return matches;
+
+        int picked = matches.Index().Where(match => EqualityComparer<TValue>.Default.Equals(Items[match.Item.Index], Value)).Select(match => match.Index).FirstOrDefault(NO_OPTION);
+        _drawn = Math.Max(_drawn, DrawnThrough(picked));
+        return matches;
+    }
+
+    /// <summary>How many options are drawn when the one at <paramref name="place" /> is among them.</summary>
+    private static int DrawnThrough(int place) => (place / DRAWN_STEP + 1) * DRAWN_STEP;
 
     private IReadOnlyList<PickerPlace> FindMatches()
     {
@@ -363,7 +378,7 @@
         _reached = Math.Clamp(place, 0, matches.Count - 1);
         if (_reached >= _drawn)
         {
-            _drawn = (_reached / DRAWN_STEP + 1) * DRAWN_STEP;
+            _drawn = DrawnThrough(_reached);
             _isReaching = true;
             StateHasChanged();
             return;
