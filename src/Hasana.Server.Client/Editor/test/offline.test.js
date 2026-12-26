@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { isAllowed, turn, watch } from "../../wwwroot/js/offline.js";
+import { isAllowed, isHidden, turn, watch } from "../../wwwroot/js/offline.js";
 
 class FakeControl {
     dataset = {};
@@ -59,8 +59,9 @@ beforeEach(() => {
     globalThis.document = {
         documentElement: { toggleAttribute: (name, isOn) => marked.push([name, isOn]) },
         querySelectorAll: () => [],
-        addEventListener() {},
-        removeEventListener() {},
+        visibilityState: "visible",
+        addEventListener: (name, handler) => handlers.set(name, [handler]),
+        removeEventListener: name => handlers.delete(name),
     };
     globalThis.window = {
         addEventListener: (name, handler) => handlers.set(name, [...handlers.get(name) ?? [], handler]),
@@ -129,6 +130,22 @@ test("the browser's network coming or going is told", () => {
     send("online");
 
     assert.deepEqual(told, ["NetworkChangedAsync", "NetworkChangedAsync"]);
+});
+
+test("a hidden page being seen again is told", () => {
+    const watching = start();
+    document.visibilityState = "hidden";
+    send("visibilitychange");
+    assert.equal(isHidden(), true);
+    assert.deepEqual(told, []);
+
+    document.visibilityState = "visible";
+    send("visibilitychange");
+    watching.remove();
+    send("visibilitychange");
+
+    assert.equal(isHidden(), false);
+    assert.deepEqual(told, ["SeenAsync"]);
 });
 
 test("a version left waiting by the browser is asked to take over", async context => {

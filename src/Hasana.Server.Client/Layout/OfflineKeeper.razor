@@ -71,7 +71,13 @@
     {
         Connection.Changed += Follow;
         await Unsent.OpenAsync(Me.Id);
-        _watch = await Browser.WatchAsync(new OfflineListener(() => InvokeAsync(AskAsync), () => InvokeAsync(SayWhy), () => InvokeAsync(OfferVersion)));
+        _watch = await Browser.WatchAsync(new OfflineListener
+        {
+            NetworkChanged = () => InvokeAsync(AskAsync),
+            Blocked = () => InvokeAsync(SayWhy),
+            Seen = () => InvokeAsync(FinishAsync),
+            VersionReady = () => InvokeAsync(OfferVersion),
+        });
         if (_isDisposed)
         {
             await _watch.DisposeAsync();
@@ -127,6 +133,9 @@
     }
 
     private Task StoreAsync() => _isDisposed || Connection.IsOffline ? Task.CompletedTask : Device.RefreshAsync();
+
+    /// <summary>Stores what was left out while the page was hidden.</summary>
+    private Task FinishAsync() => _isDisposed || Connection.IsOffline ? Task.CompletedTask : Device.FinishAsync();
 
     /// <summary>Asks Hasana who is signed in, which finds out whether it can be reached, and has another person or nobody start anew.</summary>
     private async Task AskAsync()

@@ -55,6 +55,8 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
     private IReadOnlyList<long> NotesRead => Server.Sent<IPrivateNoteService, long>(service => service.GetNoteAsync(default, default));
 
+    private IReadOnlyList<long> TasksRead => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(default, default));
+
     public DeviceStoreTests()
     {
         Services.AddSingleton<TimeProvider>(_clock);
@@ -268,6 +270,25 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
         await Device.ClearAsync();
         Assert.False(await new DeviceCopies(_browser, _clock).IsFreshAsync(StoredRead.Find(LISTS[0], [])!));
+    }
+
+    [Fact]
+    public async Task A_hidden_page_reads_its_old_lists_again_but_its_tasks_only_once_it_is_seen()
+    {
+        await StoreAsync();
+        Offline.IsHidden = true;
+        _clock.Advance(DeviceCopies.FRESH_FOR);
+
+        await Device.RefreshAsync();
+        Assert.Equal(LIST_COUNT, ListsRead.Count);
+        Assert.Empty(TasksRead);
+
+        Offline.IsHidden = false;
+        await Device.FinishAsync();
+        Assert.Equal([TASK], TasksRead);
+
+        await Device.FinishAsync();
+        Assert.Single(TasksRead);
     }
 
     [Fact]

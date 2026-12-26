@@ -8,4 +8,7 @@ public interface IBrowserOffline
 
     /// <summary>Turns off everything on the page that needs a connection, for <paramref name="reason" />; null turns it on again.</summary>
     Task TurnAsync(string? reason);
+
+    /// <summary>Whether nobody can see the page, as in a tab behind another one.</summary>
+    Task<bool> IsHiddenAsync();
 }

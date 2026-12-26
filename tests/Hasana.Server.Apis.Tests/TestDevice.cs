@@ -29,6 +29,7 @@ internal sealed class TestDevice : IAsyncDisposable
         services.AddApplicationClient();
         services.AddServerClient();
         services.AddSingleton<IBrowserCopies>(_copies);
+        services.AddSingleton<IBrowserOffline, StubBrowserOffline>();
         services.AddSingleton<IBrowserStorage, StubBrowserStorage>();
         services.AddSingleton<IBrowserBranding, StubBrowserBranding>();
         _services = services.BuildServiceProvider();
