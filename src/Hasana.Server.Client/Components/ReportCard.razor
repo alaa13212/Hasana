@@ -1,0 +1,29 @@
+<li id="@Id" class="report-card row-linked">
+    @Tile
+    <span class="report-card-words">
+        <a class="row-link font-medium" href="@Href">@ChildContent</a>
+        <span class="text-muted text-sm">@Detail</span>
+    </span>
+</li>
+
+@code {
+    /// <summary>The card's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The address of the Report.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>One line on what the Report is on.</summary>
+    [Parameter, EditorRequired]
+    public string Detail { get; set; } = string.Empty;
+
+    /// <summary>The picture before the name.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Tile { get; set; } = null!;
+
+    /// <summary>The name of the Report.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

@@ -23,7 +23,7 @@ else
         <PageHeading Text="@Localizer["ViewReport"]"
                      Crumbs="@([new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), new Crumb(PortfolioLink.PathOf(portfolio.Id), portfolio.Name, IsTyped: true)])"/>
         <PageTitle>@Localizer["ReportOf", portfolio.Name.Isolated()]</PageTitle>
-        <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" IsReading="IsReading" Refusal="Refusal">
             <ReportBody Report="Report!" Counted="Counted"/>
         </ReportSheet>
     </PaneLayout>
