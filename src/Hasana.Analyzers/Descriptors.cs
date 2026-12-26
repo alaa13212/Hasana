@@ -31,6 +31,13 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor WORK_BULK_CHANGE = Create("HSN0022", "Change tasks and projects in bulk through IWorkChanges");
     public static readonly DiagnosticDescriptor RESULT_BUILT_INLINE = Create("HSN0023", "Build or copy '{0}' only in its own file, through one of its factories");
     public static readonly DiagnosticDescriptor NAME_NOT_ISOLATED = Create("HSN0024", "Isolate the text '{0}': show it with WithUserText, or call Isolated() on it in plain text");
+    public static readonly DiagnosticDescriptor HIDDEN_NAME = Create("HSN0025", "Rename '{0}': it hides {1} of the same name");
+    public static readonly DiagnosticDescriptor DEFAULT_ARGUMENT = Create("HSN0026", "Leave out the argument for '{0}': it is the parameter's default");
+    public static readonly DiagnosticDescriptor REDUNDANT_BRACES = Create("HSN0027", "Remove these braces: the body is one statement on one line");
+    public static readonly DiagnosticDescriptor DATE_CULTURE = Create("HSN0028", "Pass a culture to '{0}.{1}'");
+    public static readonly DiagnosticDescriptor STATIC_IN_GENERIC = Create("HSN0029", "Move the static field '{0}' out of the generic type: each type argument gets its own copy");
+    public static readonly DiagnosticDescriptor UNUSED_RAZOR_USING = CreateCompilationEnd("HSN0030", "Remove '@{0}': the component does not use it");
+    public static readonly DiagnosticDescriptor REGION = Create("HSN0031", "Remove this #region: split the class into smaller types instead");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);
