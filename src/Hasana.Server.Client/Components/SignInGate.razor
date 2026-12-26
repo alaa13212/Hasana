@@ -47,6 +47,7 @@ else
         if (route != Route)
             Navigation.NavigateTo(route, replace: true);
 
+        _shownState = null;
         ShowIfItBelongsHere();
     }
 

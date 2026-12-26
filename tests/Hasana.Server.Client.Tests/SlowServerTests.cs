@@ -39,14 +39,21 @@ public sealed class SlowServerTests : BunitContext
         Services.AddSingleton<IRemoteServiceInvoker>(new CopiedReads(_server, _connection, _copies, _clock));
     }
 
-    [Fact]
-    public async Task A_server_that_always_takes_long_is_asked_once_and_its_late_answer_replaces_the_copy()
+    [Theory]
+    [InlineData(true, 10)]
+    [InlineData(false, 2)]
+    public async Task A_server_that_always_takes_long_is_asked_once_and_its_late_answer_replaces_the_copy(bool isAnsweredBefore, int patience)
     {
+        if (isAnsweredBefore)
+            _connection.Answer();
+
         IRenderedComponent<Page> page = await OpenAsync(STORED);
-        await PassAsync(page, CopiedReads.PATIENCE);
+        await PassAsync(page, TimeSpan.FromSeconds(patience) - SECOND);
+        Assert.Empty(page.Instance.Shown);
+        await PassAsync(page, SECOND);
         page.WaitForAssertion(() => Assert.Equal(("copy", DefaultServerAnswers.POSTED), (page.Instance.Shown, page.Instance.CopiedNow)));
 
-        await PassAsync(page, SLOW - CopiedReads.PATIENCE);
+        await PassAsync(page, SLOW - TimeSpan.FromSeconds(patience));
 
         page.WaitForAssertion(() => Assert.Equal(("answer 1", null), (page.Instance.Shown, page.Instance.CopiedNow)));
         await PassAsync(page, TimeSpan.FromMinutes(2));
@@ -74,6 +81,7 @@ public sealed class SlowServerTests : BunitContext
 
         page.WaitForAssertion(() => Assert.Equal((Refusal.UnknownTask, null), (page.Instance.RefusedNow, page.Instance.CopiedNow)));
         Assert.Single(_server.Calls);
+        Assert.Null(await _copies.FindAsync(StoredRead.Find(STORED, Page.ARGUMENTS)!));
     }
 
     [Fact]

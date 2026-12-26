@@ -2,6 +2,7 @@ using Hasana.Application.Branding;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Offline;
 
 namespace Hasana.Server.Client.Branding;
 
@@ -9,6 +10,7 @@ internal sealed class BrandingState(IOrganisationBrandingService branding, IBrow
 {
     public event EventHandler? Changed;
 
+    private readonly LateReading _reading = new();
     private Task? _load;
 
     public OrganisationBranding Current { get; private set; } = OrganisationBranding.NONE;
@@ -31,11 +33,20 @@ internal sealed class BrandingState(IOrganisationBrandingService branding, IBrow
     {
         try
         {
-            Current = await branding.GetAsync(CancellationToken.None);
-            Changed?.Invoke(this, EventArgs.Empty);
+            await _reading.ReadAsync(() => branding.GetAsync(CancellationToken.None), ShowAsync);
         }
         catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
         {
         }
+    }
+
+    /// <summary>Shows <paramref name="read" />; when it replaces a copy, gives the page its colours and icons too.</summary>
+    private async Task ShowAsync(OrganisationBranding read, bool isLate)
+    {
+        bool isReplaced = isLate && read != Current;
+        Current = read;
+        Changed?.Invoke(this, EventArgs.Empty);
+        if (isReplaced)
+            await browser.ApplyAsync(read);
     }
 }

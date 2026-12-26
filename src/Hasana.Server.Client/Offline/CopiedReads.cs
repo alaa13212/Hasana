@@ -12,8 +12,13 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     /// <summary>How long Hasana has to answer before a stored copy is shown instead.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long Hasana has for its first answer to this page, from the first call on, before stored copies are shown.</summary>
+    public static readonly TimeSpan FIRST_PATIENCE = TimeSpan.FromSeconds(2);
+
     /// <summary>How long Hasana has to answer anything before the connection counts as lost, for a read that this device may store.</summary>
     public static readonly TimeSpan LOST_AFTER = TimeSpan.FromSeconds(30);
+
+    private DateTimeOffset? _firstAskedAt;
 
     public async Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         await AskAsync(route, async () =>
@@ -34,7 +39,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         reading?.Keep(read, answer);
         try
         {
-            return await answer.WaitAsync(asked is null ? PATIENCE : TimeSpan.Zero, clock, cancellationToken);
+            return await answer.WaitAsync(asked is null ? PatienceFor(read, askedAt) : TimeSpan.Zero, clock, cancellationToken);
         }
         catch (RefusedException refused) when (refused.Reason == Refusal.NoConnection)
         {
@@ -54,6 +59,22 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
     }
 
+    /// <summary>
+    ///     How long to wait for the answer to <paramref name="read" />, asked for at <paramref name="askedAt" />: what is left of
+    ///     <see cref="FIRST_PATIENCE" /> until Hasana has answered this page, except for who is signed in when nobody takes a late answer to that.
+    /// </summary>
+    private TimeSpan PatienceFor(StoredRead read, DateTimeOffset askedAt)
+    {
+        DateTimeOffset firstAskedAt = _firstAskedAt ??= askedAt;
+        if (connection.AnsweredAt is not null || connection.IsOffline || (read.Route == StoredReads.STATE && CopyReading.Current is null))
+            return PATIENCE;
+
+        return Left(firstAskedAt + FIRST_PATIENCE);
+    }
+
+    /// <summary>The time until <paramref name="end" />; none once that has passed.</summary>
+    private TimeSpan Left(DateTimeOffset end) => end > clock.GetUtcNow() ? end - clock.GetUtcNow() : TimeSpan.Zero;
+
     /// <summary>Lets <paramref name="answer" />, which nobody waits for any more, fail unnoticed.</summary>
     private static void Ignore(Task answer) => answer.ContinueWith(late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
@@ -71,7 +92,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     private async Task WatchAsync(Task answer, DateTimeOffset askedAt)
     {
         Ignore(answer);
-        await Task.WhenAny(answer, Task.Delay(LOST_AFTER - PATIENCE, clock));
+        await Task.WhenAny(answer, Task.Delay(Left(askedAt + LOST_AFTER), clock));
         if (!answer.IsCompleted)
             LoseUnlessAnsweredSince(askedAt);
     }
@@ -139,6 +160,9 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         {
             TResult result = await ask();
             NoteAnswer();
+            if (StoredReads.SIGN_INS.Contains(route))
+                await copies.ClearAsync();
+
             return result;
         }
         catch (Exception failure) when (IsUnreachable(failure, cancellationToken))

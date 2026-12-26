@@ -14,7 +14,7 @@ public interface IDeviceCopies
     /// <summary>Whether the answer stored for <paramref name="read" /> is recent enough not to be read again.</summary>
     Task<bool> IsFreshAsync(StoredRead read);
 
-    /// <summary>Stores <paramref name="json" /> as what Hasana now answers to <paramref name="read" />, unless nobody is signed in here or everything is removed meanwhile.</summary>
+    /// <summary>Stores <paramref name="json" /> as what Hasana now answers to <paramref name="read" />, unless everything is removed meanwhile; while nobody is signed in here only a public one, once somebody is.</summary>
     Task KeepAsync(StoredRead read, string json);
 
     /// <summary>Removes the answer stored for <paramref name="read" />.</summary>
