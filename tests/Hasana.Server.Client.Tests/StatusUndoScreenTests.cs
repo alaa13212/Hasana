@@ -12,6 +12,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -122,6 +123,7 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
             .Add(component => component.Detail, waiting)
+            .Add(component => component.Changes, waiting.Shown())
             .Add(component => component.Teams, []));
 
         triage.Find("#decline-reason").Change("Out of scope");

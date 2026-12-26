@@ -41,6 +41,12 @@ public sealed record RecordedDecisionSummary(
     /// <summary>The summary with <paramref name="date" /> as when it was decided.</summary>
     public RecordedDecisionSummary DecidedAt(DateOnly date) => this with { DecidedOn = date };
 
+    /// <summary>The summary once <paramref name="person" /> withdrew it at <paramref name="moment" />.</summary>
+    public RecordedDecisionSummary Withdrawn(PersonSummary? person, DateTimeOffset moment) => this with { WithdrawnBy = person, WithdrawnAt = moment };
+
+    /// <summary>The summary once it is reinstated.</summary>
+    public RecordedDecisionSummary Reinstated() => this with { WithdrawnBy = null, WithdrawnAt = null };
+
     /// <summary>Whether <paramref name="unsent" /> was saved as this one.</summary>
     public bool IsSavedFrom(RecordedDecisionSummary unsent) => IsSaved && What == unsent.What && DecidedOn == unsent.DecidedOn;
 

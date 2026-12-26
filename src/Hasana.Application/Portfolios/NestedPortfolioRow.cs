@@ -24,6 +24,9 @@ public sealed record NestedPortfolioRow(
     /// <summary>Whether <paramref name="column" /> applies to a nested portfolio.</summary>
     public static bool IsColumnApplicable(PortfolioColumn column) => column is PortfolioColumn.OwningTeam or PortfolioColumn.Goals;
 
+    /// <summary>The row once <paramref name="form" /> sets one of its values.</summary>
+    public NestedPortfolioRow With(PortfolioFieldValueForm form) => this with { Values = PortfolioFieldAnswer.With(Values, form) };
+
     /// <summary>The row of <paramref name="listing" /> with what <paramref name="readout" /> holds of the portfolio it lists.</summary>
     public static NestedPortfolioRow From(PortfolioListing listing, NestedPortfolioReadout readout) =>
         new(listing.Item.Id, readout.Portfolio.Id, readout.Portfolio.Name, readout.Portfolio.Visibility, readout.Portfolio.Team.Name, readout.Rollup,

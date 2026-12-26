@@ -80,6 +80,10 @@ public sealed record TaskDetail(
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
+    /// <summary>Whether the reader is deleting the task now.</summary>
+    [JsonIgnore]
+    public bool IsBeingDeleted { get; private init; }
+
     /// <summary>The Appreciations of the task.</summary>
     public AppreciationsView Appreciations { get; init; } = AppreciationsView.NONE;
 
@@ -196,6 +200,28 @@ public sealed record TaskDetail(
 
     /// <summary>The task waiting for the answer to <paramref name="asked" />.</summary>
     public TaskDetail AskedToDecide(DecisionRequestView asked) => (DecisionRequests ?? []).Any(own => own.IsOpen && own.Rounds[^1].Question == asked.Rounds[^1].Question) ? this : (this with { DecisionRequests = [.. DecisionRequests ?? [], asked] }).MovedTo(WorkStatus.AwaitingDecision);
+
+    /// <summary>The task with what <paramref name="change" /> makes of its Decision request with <paramref name="decisionId" />, waiting for a decision only while one is waited for.</summary>
+    public TaskDetail Deciding(long decisionId, Func<DecisionRequestView, DecisionRequestView> change)
+    {
+        TaskDetail changed = this with { DecisionRequests = (DecisionRequests ?? []).Select(decision => decision.Id == decisionId ? change(decision) : decision).ToList() };
+        if (changed.DecisionRequests.Any(decision => decision.IsWaiting))
+            return Status.IsClosed() || Status is WorkStatus.AwaitingDecision or WorkStatus.ChangesRequested or WorkStatus.ReviewRejected ? changed : changed.MovedTo(WorkStatus.AwaitingDecision);
+
+        return Status == WorkStatus.AwaitingDecision ? changed.MovedTo(Review is { IsWithdrawn: false, Outcome: ReviewOutcome.Pending } ? WorkStatus.InReview : WorkStatus.InProgress) : changed;
+    }
+
+    /// <summary>The task with <paramref name="appreciations" />.</summary>
+    public TaskDetail Appreciated(AppreciationsView appreciations) => this with { Appreciations = appreciations };
+
+    /// <summary>The task out of its Intake.</summary>
+    public TaskDetail Triaged() => this with { Triage = default };
+
+    /// <summary>The task with <paramref name="attachments" /> in place of its own.</summary>
+    public TaskDetail Attaching(IReadOnlyList<AttachmentView> attachments) => this with { Attachments = attachments };
+
+    /// <summary>The task while it is being deleted.</summary>
+    public TaskDetail Deleted() => this with { IsBeingDeleted = true };
 
     /// <summary>Whether both reviews wait for the same people.</summary>
     private static bool IsWaitedOnAlike(WorkReviewView? before, WorkReviewView after) =>

@@ -84,6 +84,9 @@ public sealed record ProjectOverview(
     /// <summary>The Overview with <paramref name="role" /> given, in place of the one its person held.</summary>
     public ProjectOverview WithRole(ProjectRoleView role) => this with { Roles = [.. WithoutRole(role.Person.Id).Roles, role] };
 
+    /// <summary>The Overview with <paramref name="resources" /> as the Key resources.</summary>
+    public ProjectOverview WithKeyResources(IReadOnlyList<AttachmentView> resources) => this with { KeyResources = resources };
+
     /// <summary>The Overview without the role of the person with <paramref name="personId" />.</summary>
     public ProjectOverview WithoutRole(long personId) => this with { Roles = Roles.Where(role => role.Person.Id != personId).ToList() };
 }

@@ -79,6 +79,10 @@
     [Parameter, EditorRequired]
     public LikesView Likes { get; set; } = LikesView.NONE;
 
+    /// <summary>Shows the likes it is given as the item's at once, runs what saves them and takes them back when that fails; null where the button alone shows them.</summary>
+    [Parameter]
+    public Func<LikesView, Func<Task>, Task>? MakeAtOnce { get; set; }
+
     /// <summary>The button's accessible name, which names the item.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
@@ -104,6 +108,13 @@
     }
 
     protected override void OnInitialized() => _hold = new Countdown(Clock, HOLD, () => InvokeAsync(ShowNamesAsync));
+
+    private Task SendAsync(LikeForm form)
+    {
+        return MakeAtOnce is null ? SetAsync() : MakeAtOnce(Shown, SetAsync);
+
+        Task SetAsync() => LikeService.SetLikeAsync(form, CancellationToken.None);
+    }
 
     private void Press(PointerEventArgs press)
     {
@@ -143,7 +154,7 @@
             {
                 sent = _wanted;
                 LikeForm form = new() { Kind = Kind, ItemId = ItemId, IsLiked = _wanted.Value };
-                await ActAsync(() => LikeService.SetLikeAsync(form, CancellationToken.None), shouldReload: false);
+                await ActAsync(() => SendAsync(form), shouldReload: false);
                 if (Refusal is not null)
                     break;
             }

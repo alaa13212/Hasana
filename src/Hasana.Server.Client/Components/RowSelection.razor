@@ -13,7 +13,7 @@
 }
 else
 {
-    <SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" OnOne="OnOne" OnClear="ClearAsync" OnChanged="OnChanged"/>
+    <SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" MakeAtOnce="MakeAtOnce" OnOne="OnOne" OnClear="ClearAsync" OnChanged="OnChanged"/>
 }
 
 @code {
@@ -37,6 +37,10 @@ else
     /// <summary>The page as a Selection on it moves between its sections; null where it has none.</summary>
     [Parameter]
     public SelectionPlace? Place { get; set; }
+
+    /// <summary>Shows what a change of the Selection makes of the page at once and sends the change; null for a page that changes once it is read again.</summary>
+    [Parameter]
+    public Func<SelectionChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
     /// <summary>What puts selected items of the Inbox away; null on a page of tasks.</summary>
     [Parameter]

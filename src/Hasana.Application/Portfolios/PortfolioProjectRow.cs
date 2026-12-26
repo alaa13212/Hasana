@@ -35,6 +35,9 @@ public sealed record PortfolioProjectRow(
         Headline.Kind == ProjectKind.Delivery
         || column is not (PortfolioColumn.MilestoneProgress or PortfolioColumn.LastStatusUpdate or PortfolioColumn.StartDate or PortfolioColumn.NextMilestone);
 
+    /// <summary>The row once <paramref name="form" /> sets one of its values.</summary>
+    public PortfolioProjectRow With(PortfolioFieldValueForm form) => this with { Values = PortfolioFieldAnswer.With(Values, form) };
+
     /// <summary>The row of <paramref name="listing" /> with what <paramref name="readout" /> holds of its project.</summary>
     public static PortfolioProjectRow From(PortfolioListing listing, PortfolioProjectReadout readout) =>
         new(listing.Item.Id, readout.Project.Id, readout.Project.Name, readout.Project.Visibility, readout.Project.Team.Name, readout.Headline, readout.Facts,

@@ -43,7 +43,7 @@
                         @if (CanEdit)
                         {
                             <ActionButton Id="@($"relist-field-{field.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["PutBack"]"
-                                          AriaLabel="@Localizer["PutFieldBack", field.Name.Isolated()]" OnClick="() => SetListedAsync(field.Id, true)"/>
+                                          AriaLabel="@Localizer["PutFieldBack", field.Name.Isolated()]" OnClick="() => ListAsync(field.Id)"/>
                         }
                     </ItemTemplate>
                 </ItemList>
@@ -58,7 +58,7 @@
 
 @code {
     private readonly CloneFieldForm _copy = new();
-    private IReadOnlyList<CustomFieldSummary> _fields = [];
+    private readonly ShownWithChanges<IReadOnlyList<CustomFieldSummary>> _fields;
     private IReadOnlyList<CloneableField> _cloneable = [];
     private long _loadedProjectId;
     private RuleUseGuard _uses = null!;
@@ -73,14 +73,18 @@
 
     private bool CanEdit => Settings.CanEdit;
 
-    private IReadOnlyList<CustomFieldSummary> Listed => _fields.Where(item => item.IsListed).ToList();
+    private IReadOnlyList<CustomFieldSummary> Fields => _fields.Shown ?? [];
 
-    private IEnumerable<CustomFieldSummary> Unlisted => _fields.Where(item => !item.IsListed);
+    private IReadOnlyList<CustomFieldSummary> Listed => Fields.Where(item => item.IsListed).ToList();
+
+    private IEnumerable<CustomFieldSummary> Unlisted => Fields.Where(item => !item.IsListed);
 
     /// <summary>No field yet, then each one offered.</summary>
     private IReadOnlyList<long?> CloneableIds => [null, .. _cloneable.Select(item => (long?)item.Id)];
 
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectFields, ProjectId)];
+
+    public ProjectFields() => _fields = new ShownWithChanges<IReadOnlyList<CustomFieldSummary>>(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -94,7 +98,7 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _fields = await FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken);
+        await _fields.ReadAsync(() => FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken));
         _cloneable = CanEdit ? await FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken) : [];
     }
 
@@ -122,11 +126,18 @@
     private Task EditAsync(EditCustomFieldForm form) => FieldService.EditCustomFieldAsync(form, CancellationToken.None);
 
     private Task TakeOffAsync(CustomFieldSummary field) =>
-        _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Field, field.Id).In(ProjectId), field.Name, () => SetListedAsync(field.Id, false)));
+        _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Field, field.Id).In(ProjectId), field.Name,
+            ifUnused => ActAsync(() => _fields.TryMakeAsync(ListedAs(field.Id, false), () => ifUnused(() => SendListedAsync(field.Id, false))))));
 
-    private Task SetListedAsync(long fieldId, bool isListed) =>
-        ActAsync(() => FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None));
+    private Task ListAsync(long fieldId) => ActAsync(() => _fields.MakeAsync(ListedAs(fieldId, true), () => SendListedAsync(fieldId, true)));
+
+    private static Func<IReadOnlyList<CustomFieldSummary>, IReadOnlyList<CustomFieldSummary>> ListedAs(long fieldId, bool isListed) =>
+        fields => fields.Changing(field => field.Id == fieldId, field => field.Listed(isListed));
+
+    private Task SendListedAsync(long fieldId, bool isListed) =>
+        FieldService.SetFieldListingAsync(new FieldListingForm { FieldId = fieldId, IsListed = isListed }, CancellationToken.None);
 
     private Task MoveAsync(FieldMove move) =>
-        ActAsync(() => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None));
+        ActAsync(() => _fields.MakeAsync(fields => [.. fields.Without(field => !field.IsListed).Moving(field => field.Id == move.FieldId, move.Places), .. fields.Without(field => field.IsListed)],
+            () => FieldService.MoveCustomFieldAsync(new MoveCustomFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None)));
 }

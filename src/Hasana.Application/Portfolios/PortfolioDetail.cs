@@ -64,6 +64,13 @@ public sealed record PortfolioDetail(
         Projects = Moved(Projects, move),
     };
 
+    /// <summary>The page once <paramref name="form" /> sets a Portfolio field on one of its items.</summary>
+    public PortfolioDetail With(PortfolioFieldValueForm form) => this with
+    {
+        Portfolios = Portfolios.Select(row => row.ItemId == form.ItemId ? row.With(form) : row).ToList(),
+        Projects = Projects.Select(row => row.ItemId == form.ItemId ? row.With(form) : row).ToList(),
+    };
+
     /// <summary>The page with a column of its table shown or hidden as <paramref name="form" /> asks.</summary>
     public PortfolioDetail With(PortfolioColumnForm form)
     {

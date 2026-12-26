@@ -204,7 +204,7 @@ else
         </ChildContent>
         <Pane>
             <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id)"
-                          OnChanged="ReloadAsync">
+                          OnMade="made => _changes.FollowAsync(detail => detail.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync">
                 <Otherwise>
                     <LinkedFile/>
                 </Otherwise>
@@ -334,11 +334,18 @@ else
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
-        await _changes.ReadAsync(() => ReadDetailAsync(cancellationToken));
-        if (IsOverview)
-            await _overview.ReadAsync(() => OverviewService.GetOverviewAsync(ProjectId, cancellationToken));
-        else
+        Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
+        Task overview = IsOverview ? _overview.ReadAsync(() => OverviewService.GetOverviewAsync(ProjectId, cancellationToken)) : Task.CompletedTask;
+        await _changes.ReadAsync(async () =>
+        {
+            ProjectDetail detail = await ReadDetailAsync(cancellationToken);
+            _calendar = await calendar;
+            await WhenSettledAsync(cancellationToken);
+            return detail;
+        });
+        StateHasChanged();
+        await overview;
+        if (!IsOverview)
             _overview.Clear();
 
         if (IsHeaderOnly)
@@ -419,6 +426,8 @@ else
         _foldedHere.Clear();
     }
 
+    protected override bool IsReadAhead => NamedView is null;
+
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
 
     protected override SavedViewSettings Current => new()
@@ -488,18 +497,18 @@ else
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => _changes.MakeAsync(detail => detail.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request)));
+        ActAsync(() => _pane!.FollowAsync(request, _changes.MakeAsync(detail => detail.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     private Task SetArchivedAsync(bool isArchived)
     {
         _isMenuOpen = false;
-        return ActAsync(() => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None));
+        return ActAsync(() => _changes.MakeAsync(detail => detail.Archived(isArchived), () => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None)));
     }
 
     private Task ReopenAsync()
     {
         _isMenuOpen = false;
-        return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+        return ActAsync(() => _changes.MakeAsync(detail => detail.Reopened(), () => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None)));
     }
 
     /// <summary>Expands or folds a task's subtasks on this screen alone, until the reader leaves the Timeline.</summary>

@@ -27,6 +27,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>The last load that new parameters started.</summary>
     private Task _loading = Task.CompletedTask;
 
+    /// <summary>Completes once it is settled whether the page shows its default or what its address names.</summary>
+    private TaskCompletionSource _settled = new();
+
     /// <summary>Canceled once the address names another page than the one shown.</summary>
     private CancellationTokenSource _pageLeft = new();
 
@@ -50,6 +53,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     /// <summary>What the address names, whose saved views a read keeps only while it still names it.</summary>
     protected virtual object Named => Target;
+
+    /// <summary>Whether the page is read beside its default, for one that shows nothing read before <see cref="WhenSettledAsync" />.</summary>
+    protected virtual bool IsReadAhead => false;
 
     /// <summary>Whether the page shows a default or a view that its address does not hold yet.</summary>
     protected bool IsAddressBehind => _addressAfterRender is not null;
@@ -94,7 +100,12 @@ public abstract class DefaultedPageBase : ActingComponentBase
         if (!await TryShowSavedAsync(shouldShow))
             return;
 
-        if (!Equals(_loaded, Asked))
+        bool isAskedAnew = !Equals(_loaded, Asked);
+        if (isAskedAnew)
+            _settled = new TaskCompletionSource();
+
+        _settled.TrySetResult();
+        if (isAskedAnew)
             _loading = LoadAsync();
 
         Task loading = _loading;
@@ -125,6 +136,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     /// <summary>Reads what the page shows from the server.</summary>
     protected abstract Task ReadPageAsync(CancellationToken cancellationToken);
+
+    /// <summary>Waits until it is settled whether the page shows its default or what its address names; throws once another read takes the place of this one.</summary>
+    protected Task WhenSettledAsync(CancellationToken cancellationToken) => _settled.Task.WaitAsync(cancellationToken);
 
     /// <summary>Forgets what the page kept of the page it showed before the address named another.</summary>
     protected virtual void ShowAfresh()
@@ -228,6 +242,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         _shownPage = Target;
         _loaded = null;
+        _settled = new TaskCompletionSource();
         _addressAfterRender = null;
         _pageLeft.Cancel();
         _pageLeft.Dispose();
@@ -247,6 +262,10 @@ public abstract class DefaultedPageBase : ActingComponentBase
             return await TryShowViewAsync(shouldShow);
 
         _defaultReadFor = null;
-        return await TryReadDefaultAsync() && await TryShowViewAsync(true);
+        Task<bool> reading = TryReadDefaultAsync();
+        if (IsReadAhead && _loaded is null && !reading.IsCompleted)
+            _loading = LoadAsync();
+
+        return await reading && await TryShowViewAsync(true);
     }
 }

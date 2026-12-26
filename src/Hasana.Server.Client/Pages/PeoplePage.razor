@@ -66,6 +66,7 @@
     private Task DeactivateAsync(ListedPerson person)
     {
         _menuPersonId = null;
-        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name, () => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None))));
+        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name,
+            ifUnused => ifUnused(() => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None)))));
     }
 }

@@ -108,6 +108,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         };
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
             .Add(component => component.Detail, waiting)
+            .Add(component => component.Changes, waiting.Shown())
             .Add(component => component.Teams, []));
         triage.WaitForElement("#accept-task-form");
         return triage;

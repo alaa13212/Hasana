@@ -2,6 +2,7 @@
 @implements ISelectedRows
 @using Hasana.Application.SignIn
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
 @using Hasana.Application.Rules
 @using Hasana.Application.Selections
 @using Hasana.Application.Tasks
@@ -59,7 +60,7 @@
         else
         {
             <DatePicker Id="@DUE_DATE_ID" Shortcut="Shortcut.SetTaskDates" Label="@Localizer["DueDate"]" IsLabelHidden="true" ButtonLabel="@Localizer["DueDate"]" HasShortcuts="true" Value="null"
-                        ValueChanged="date => ChangeNowAsync(() => ChangeDatesAsync(new SelectionDatesForm { Due = new DateUpdate(date) }))">
+                        ValueChanged="date => DateNowAsync(new SelectionDatesForm { Due = new DateUpdate(date) })">
                 <Face>
                     <Icon Name="IconName.Calendar" Class="size-4"/>
                     <span class="btn-words">@Localizer["DueDate"]</span>
@@ -111,7 +112,7 @@
             }
         </Details>
     </ConfirmDialog>
-    <SelectionForms @ref="_forms" TaskIds="TaskIds" SendDates="ChangeDatesAsync" OnChanged="() => ChangeNowAsync(() => Task.CompletedTask)" OnBlocked="tasks => ShowBlockingAsync(tasks)"/>
+    <SelectionForms @ref="_forms" TaskIds="TaskIds" SendDates="form => SendAsync(DatesChangeOf(form), () => ChangeDatesAsync(form))" OnChanged="() => ChangeNowAsync(() => Task.CompletedTask)" OnBlocked="tasks => ShowBlockingAsync(tasks)"/>
 }
 <SelectionBlockers Tasks="_blocking"/>
 
@@ -159,6 +160,10 @@
     /// <summary>The page the tasks are on; null for one without sections to move them between.</summary>
     [Parameter]
     public SelectionPlace? Place { get; set; }
+
+    /// <summary>Shows what a change makes of the page at once and sends the change; null for a page that changes once it is read again.</summary>
+    [Parameter]
+    public Func<SelectionChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
     /// <summary>Runs when the person ends the Selection.</summary>
     [Parameter, EditorRequired]
@@ -356,7 +361,7 @@
 
     private Task PressAsync(string elementId) => Elements.PressAsync(elementId);
 
-    private Task AssignToMeAsync() => RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.Assign), () => AssignAsync(new SelectionHands(Me!.Id, null)));
+    private Task AssignToMeAsync() => RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.Assign), () => AssignAsync(new SelectionHands(Me!.Id, null) { PersonName = Me.Name }));
 
     /// <summary>Copies the names of the tasks, each a link to its task, once any rename made here is saved, and says so.</summary>
     private async Task CopyAsync()
@@ -387,6 +392,11 @@
             await ShowBlockingAsync(refused.Tasks);
         }
     });
+
+    /// <summary>Shows <paramref name="made" /> on the page at once and runs <paramref name="send" /> as <see cref="ChangeNowAsync(Func{Task})" /> does.</summary>
+    private Task ChangeNowAsync(SelectionChange made, Func<Task> send) => ChangeNowAsync(() => SendAsync(made, send));
+
+    private Task SendAsync(SelectionChange made, Func<Task> send) => MakeAtOnce is null ? send() : MakeAtOnce(made, send);
 
     /// <summary>Follows every task, or stops, by <paramref name="change" />, and says so with the words of <paramref name="doneKey" />.</summary>
     private async Task FollowAsync(Func<IReadOnlyList<long>, CancellationToken, Task> change, string doneKey)
@@ -431,8 +441,11 @@
         return SetStatusAsync(status);
     }
 
-    private Task SetStatusAsync(WorkStatus status) =>
-        ChangeNowAsync(() => Selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. TaskIds], Status = status }, CancellationToken.None));
+    private Task SetStatusAsync(WorkStatus status)
+    {
+        SelectionStatusForm form = new() { TaskIds = [.. TaskIds], Status = status };
+        return ChangeNowAsync(SelectionChange.Of(form.TaskIds, row => row.MovedTo(status)), () => Selections.SetStatusAsync(form, CancellationToken.None));
+    }
 
     private Task AddTagAsync(long tagId) => ChangeUnlessBlockedAsync(() => TagOf(tagId)?.BlockingAdd ?? [], () => Selections.AddTagAsync(Tagging(tagId), CancellationToken.None));
 
@@ -445,29 +458,57 @@
     /// <summary>Opens the dialog that asks what <paramref name="action" /> needs, or names the tasks in its way.</summary>
     private Task OpenFormAsync(SelectionAction action, SelectionFormKind kind) => RunUnlessBlockedAsync(() => BlockingOf(action), () => _forms!.OpenAsync(kind));
 
-    private Task AssignAsync(SelectionHands hands) =>
-        ChangeNowAsync(() => Selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. TaskIds], PersonId = hands.PersonId, TeamId = hands.TeamId }, CancellationToken.None));
+    private Task AssignAsync(SelectionHands hands)
+    {
+        SelectionAssignmentForm form = new() { TaskIds = [.. TaskIds], PersonId = hands.PersonId, TeamId = hands.TeamId };
+        PersonSummary? person = hands is { PersonId: { } personId, PersonName: { } name } ? PersonSummary.Named(personId, name) : null;
+        return ChangeNowAsync(SelectionChange.Of(form.TaskIds, row => row.AssignedTo(person, hands.TeamName)), () => Selections.AssignAsync(form, CancellationToken.None));
+    }
 
     private Task ClearDueDateAsync() =>
-        ChangeUnlessBlockedAsync(() => BlockingOf(SelectionAction.ChangeDates), () => ChangeDatesAsync(new SelectionDatesForm { Due = new DateUpdate(null) }));
+        RunUnlessBlockedAsync(() => BlockingOf(SelectionAction.ChangeDates), () => DateNowAsync(new SelectionDatesForm { Due = new DateUpdate(null) }));
+
+    private Task DateNowAsync(SelectionDatesForm form)
+    {
+        form.TaskIds = [.. TaskIds];
+        return ChangeNowAsync(DatesChangeOf(form), () => ChangeDatesAsync(form));
+    }
+
+    /// <summary>What <paramref name="form" /> makes of the rows, each keeping the date it leaves out.</summary>
+    private static SelectionChange DatesChangeOf(SelectionDatesForm form)
+    {
+        (DateUpdate? start, DateUpdate? due) = (form.Start, form.Due);
+        return SelectionChange.Of(form.TaskIds, row => row.Dated(start is null ? row.StartDate : start.Date, due is null ? row.DueDate : due.Date));
+    }
 
     /// <summary>Changes the dates of every task and offers to undo all that moved.</summary>
     private async Task ChangeDatesAsync(SelectionDatesForm form)
     {
-        form.TaskIds = [.. TaskIds];
         form.IsNoticeHeld = true;
         SelectionDatesResult changed = await Selections.ChangeDatesAsync(form, CancellationToken.None);
         if (changed.UndoToken is not null)
             UndoOffers.Offer(UndoOffer.OfDates(Localizer["SelectionDatesChanged".PluralKey(changed.MovedCount), changed.MovedCount], changed));
     }
 
-    private Task MoveToAsync(long? sectionId) => Place?.ProjectId is { } projectId
-        ? ChangeUnlessBlockedAsync(() => StandingIn(projectId)?.BlockingMove ?? [],
-            () => Selections.MoveAsync(new SelectionMoveForm { TaskIds = [.. TaskIds], ProjectId = projectId, SectionId = sectionId }, CancellationToken.None))
-        : ChangeUnlessBlockedAsync(() => [], () => Selections.MoveMyTasksAsync(new SelectionMyTasksMoveForm { TaskIds = [.. TaskIds], SectionId = sectionId }, CancellationToken.None));
+    private Task MoveToAsync(long? sectionId)
+    {
+        SelectionChange made = SelectionChange.MoveOf(TaskIds, sectionId);
+        if (Place?.ProjectId is not { } projectId)
+        {
+            SelectionMyTasksMoveForm own = new() { TaskIds = [.. TaskIds], SectionId = sectionId };
+            return RunUnlessBlockedAsync(() => [], () => ChangeNowAsync(made, () => Selections.MoveMyTasksAsync(own, CancellationToken.None)));
+        }
 
-    private Task RemoveFromProjectAsync(long projectId) => ChangeUnlessBlockedAsync(() => StandingIn(projectId)?.BlockingRemove ?? [],
-        () => Selections.RemoveFromProjectAsync(new SelectionProjectForm { TaskIds = [.. TaskIds], ProjectId = projectId }, CancellationToken.None));
+        SelectionMoveForm form = new() { TaskIds = [.. TaskIds], ProjectId = projectId, SectionId = sectionId };
+        return RunUnlessBlockedAsync(() => StandingIn(projectId)?.BlockingMove ?? [], () => ChangeNowAsync(made, () => Selections.MoveAsync(form, CancellationToken.None)));
+    }
+
+    private Task RemoveFromProjectAsync(long projectId)
+    {
+        SelectionProjectForm form = new() { TaskIds = [.. TaskIds], ProjectId = projectId };
+        SelectionChange made = Place?.ProjectId == projectId ? SelectionChange.RemovalOf(form.TaskIds) : new SelectionChange([]);
+        return RunUnlessBlockedAsync(() => StandingIn(projectId)?.BlockingRemove ?? [], () => ChangeNowAsync(made, () => Selections.RemoveFromProjectAsync(form, CancellationToken.None)));
+    }
 
     private SelectionProject? StandingIn(long projectId) => _standing?.Projects.FirstOrDefault(project => project.ProjectId == projectId);
 
@@ -477,7 +518,11 @@
         return Elements.ShowDialogAsync(DELETE_DIALOG_ID);
     }
 
-    private Task DeleteAsync() => ChangeNowAsync(() => Selections.DeleteAsync(TaskIds, CancellationToken.None));
+    private Task DeleteAsync()
+    {
+        IReadOnlyList<long> taskIds = TaskIds;
+        return ChangeNowAsync(SelectionChange.RemovalOf(taskIds), () => Selections.DeleteAsync(taskIds, CancellationToken.None));
+    }
 
     private Task ChangeUnlessBlockedAsync(Func<IReadOnlyList<BlockingTask>> blocking, Func<Task> change) => RunUnlessBlockedAsync(blocking, () => ChangeNowAsync(change));
 

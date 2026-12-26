@@ -52,14 +52,14 @@
                 @switch (kind)
                 {
                     case WidgetKind.TodayStrip:
-                        <AttentionWidget @ref="_today" Id="today" Lines="_attention?.TodayLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_today" Id="today" Lines="OpenOf(_attention?.TodayLines(Localizer))" Mine="_attention?.Mine" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.UpNext:
-                        <AttentionWidget @ref="_next" Id="up-next" Lines="_attention?.NextLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_next" Id="up-next" Lines="OpenOf(_attention?.NextLines(Localizer))" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.WaitingOnOthers:
                         <WaitingReader @ref="_waitingReader" OnRead="read => _waitingTasks = read"/>
-                        <AttentionWidget @ref="_waiting" Id="waiting" Lines="WaitingLines" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_waiting" Id="waiting" Lines="OpenOf(WaitingLines)" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.PrivateNotes:
                         <PrivateNotesWidget @ref="_privateNotes" OnTurn="start => _pane.BeginTaskAsync(start)"/>
@@ -77,7 +77,7 @@
                         <ProjectsWidget @ref="_projects" OnOpenTask="KeepLink"/>
                         break;
                     case WidgetKind.UpcomingDeadlines:
-                        <DeadlinesWidget @ref="_deadlines" OpenTaskId="OpenTask" OnOpenTask="KeepLink" OnStatus="_guard.RequestAsync"/>
+                        <DeadlinesWidget @ref="_deadlines" ClosedTaskIds="_closedTaskIds" OpenTaskId="OpenTask" OnOpenTask="KeepLink" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.ActivityGrid:
                         <ActivityGrid @ref="_finishedWork" Subject="ActivityGridSubject.Organisation" DayOnPage="_openDay" OnPick="PickDayAsync"/>
@@ -90,7 +90,7 @@
         </div>
     </ChildContent>
     <Pane>
-        <OpenTaskPane @ref="_pane" TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync">
+        <OpenTaskPane @ref="_pane" TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnMade="FollowAsync" OnChanged="RefreshAsync">
             <Otherwise>
                 @if (_isAdding && Arrangement is { } arrangement)
                 {
@@ -140,6 +140,10 @@
     private bool _isMenuOpen;
     private OpenedLine? _opened;
     private long? _shownTask;
+
+    /// <summary>The tasks closed here whose lines the Widgets leave out until they are read again.</summary>
+    private IReadOnlyList<long> _closedTaskIds = [];
+
     private long? _closedTask;
 
     /// <summary>The person the page greets; null when no one is signed in.</summary>
@@ -210,11 +214,36 @@
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => HomePages.GetArrangementAsync(cancellationToken));
 
+    /// <summary>Moves a task to the status its tick asks for, leaving out the lines of one that closes at once and bringing them back when that is refused.</summary>
     private async Task SetStatusAsync(StatusRequest request)
     {
+        if (request.Status.IsClosed())
+            _closedTaskIds = [.. _closedTaskIds, request.TaskId];
+
         await ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request), false);
-        await RefreshWidgetsAsync();
+        if (Refusal is null)
+            await RefreshWidgetsAsync();
+
+        _closedTaskIds = _closedTaskIds.Without(taskId => taskId == request.TaskId);
     }
+
+    /// <summary>Leaves out the lines of the open task at once when a change closes or deletes it, until that is refused.</summary>
+    private async Task FollowAsync(MadeChange<TaskDetail> made)
+    {
+        long taskId = made.After.Id;
+        if (made.After is { IsBeingDeleted: false, Status: var status } && !status.IsClosed())
+            return;
+
+        _closedTaskIds = [.. _closedTaskIds, taskId];
+        await Task.WhenAny(made.Sending);
+        if (made.Sending.IsCompletedSuccessfully)
+            await RefreshWidgetsAsync();
+
+        _closedTaskIds = _closedTaskIds.Without(closed => closed == taskId);
+    }
+
+    /// <summary>The <paramref name="lines" /> without those of tasks closed here.</summary>
+    private IReadOnlyList<AttentionLine>? OpenOf(IReadOnlyList<AttentionLine>? lines) => lines?.Without(line => line.TaskId is { } taskId && _closedTaskIds.Contains(taskId));
 
     private Task MoveAsync(WidgetDrop drop)
     {

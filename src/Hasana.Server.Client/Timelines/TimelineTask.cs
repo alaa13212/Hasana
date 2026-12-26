@@ -129,6 +129,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
         IsOwedLate = owed.IsLate,
     };
 
+    /// <summary>The task as <paramref name="row" /> has it, what is owed on it staying on its own date.</summary>
+    public TimelineTask With(TaskRow row) => this with { Row = row, StartDate = Owed is null ? row.StartDate : null };
+
     /// <summary>The edges of the bar on <paramref name="scale" />, or the middle of the Due date for a milestone.</summary>
     public TimelineEdges EdgesOn(TimelineScale scale) =>
         Row.IsMilestone ? new TimelineEdges(scale.MiddleOf(Due), scale.MiddleOf(Due)) : new TimelineEdges(scale.StartOf(Start), scale.EndOf(Due));

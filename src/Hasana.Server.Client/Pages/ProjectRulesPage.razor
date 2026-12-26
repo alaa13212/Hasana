@@ -20,7 +20,7 @@
 {
     <PageHeading Text="@Localizer[Holder.IsIntake ? "TeamNotFound" : "ProjectNotFound"]"/>
 }
-else if (_rules is not { } rules)
+else if (_changes.Shown is not { } rules)
 {
     <Loading HasHeading="true"/>
 }
@@ -137,7 +137,7 @@ else
     /// <summary>Where the Rules of a team's Intake are listed.</summary>
     public const string INTAKE_ROUTE = IntakeLink.ROUTE + "/" + ProjectLink.RULES_SEGMENT;
 
-    private ProjectRules? _rules;
+    private readonly ShownWithChanges<ProjectRules> _changes;
     private ListDragging? _dragging;
     private ElementReference _root;
     private RuleHolder _shown;
@@ -164,8 +164,10 @@ else
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? Holder.IsProject ? [LiveItem.ProjectList] : []
-        : _rules is not null ? [LiveItem.RulesOf(Holder), LiveItem.RuleRunsOf(Holder)]
+        : _changes.Shown is not null ? [LiveItem.RulesOf(Holder), LiveItem.RuleRunsOf(Holder)]
         : [];
+
+    public ProjectRulesPage() => _changes = new ShownWithChanges<ProjectRules>(StateHasChanged);
 
     protected override void OnInitialized() => _dragging = DisposeWithComponent(new ListDragging(Dragging, DropAsync));
 
@@ -174,7 +176,7 @@ else
         if (_shown != Holder)
         {
             _shown = Holder;
-            _rules = null;
+            _changes.Clear();
             _isCopied = false;
         }
 
@@ -183,9 +185,9 @@ else
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        _dragging!.FollowAsync(_root, !IsMissing && _rules is { CanChange: true, Rules.Count: > 0 } ? $"rules-{Holder}" : string.Empty);
+        _dragging!.FollowAsync(_root, !IsMissing && _changes.Shown is { CanChange: true, Rules.Count: > 0 } ? $"rules-{Holder}" : string.Empty);
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _rules = await (Holder switch
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => Holder switch
     {
         { ProjectId: { } projectId } => RuleService.GetRulesAsync(projectId, cancellationToken),
         { TeamId: { } teamId } => RuleService.GetIntakeRulesAsync(teamId, cancellationToken),
@@ -206,13 +208,13 @@ else
         return columns;
     }
 
-    private int IndexOf(long ruleId) => _rules!.Rules.ToList().FindIndex(rule => rule.Id == ruleId);
+    private int IndexOf(long ruleId) => _changes.Shown!.Rules.ToList().FindIndex(rule => rule.Id == ruleId);
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a Rule one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
     private Task NudgeAsync(long ruleId, int places) =>
-        Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _rules!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
+        Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _changes.Shown!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
 
     /// <summary>Puts a copy of <paramref name="rule" /> below it and says that the copy starts switched off.</summary>
     private Task DuplicateAsync(RuleView rule) => ChangeAsync(async () =>
@@ -228,9 +230,15 @@ else
         return ActAsync(change);
     }
 
-    private Task MoveAsync(long ruleId, int places) => ChangeAsync(() => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
+    /// <summary>Shows what <paramref name="make" /> makes of the Rules at once and runs <paramref name="send" />.</summary>
+    private Task ChangeAsync(Func<IReadOnlyList<RuleView>, IReadOnlyList<RuleView>> make, Func<Task> send) =>
+        ChangeAsync(() => _changes.MakeAsync(shown => shown.Holding(make(shown.Rules)), send));
 
-    private Task SwitchAsync(long ruleId, bool isOn) => ChangeAsync(() => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = ruleId, IsOn = isOn }, CancellationToken.None));
+    private Task MoveAsync(long ruleId, int places) =>
+        ChangeAsync(rules => rules.Moving(rule => rule.Id == ruleId, places), () => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
 
-    private Task DeleteAsync(long ruleId) => ChangeAsync(() => RuleService.DeleteRuleAsync(ruleId, CancellationToken.None));
+    private Task SwitchAsync(long ruleId, bool isOn) =>
+        ChangeAsync(rules => rules.Changing(rule => rule.Id == ruleId, rule => rule.Switched(isOn)), () => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = ruleId, IsOn = isOn }, CancellationToken.None));
+
+    private Task DeleteAsync(long ruleId) => ChangeAsync(rules => rules.Without(rule => rule.Id == ruleId), () => RuleService.DeleteRuleAsync(ruleId, CancellationToken.None));
 }

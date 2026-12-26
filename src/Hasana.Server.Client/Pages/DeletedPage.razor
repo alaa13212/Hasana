@@ -11,7 +11,7 @@
 
 <SettingsLayout Heading="@Localizer["DeletedItems"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeletedIntro", DeletionRetention.DAYS].Value : null)" IsWide="true">
     <AdminOnly Refused="Refusal">
-        <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items" EmptyText="@Localizer["NoDeletedItems"]" IsPlain="true" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
+        <ItemList TItem="DeletedItem" Id="deleted-items" Items="_items.Shown" EmptyText="@Localizer["NoDeletedItems"]" IsPlain="true" ItemId="@(item => $"deleted-{item.Kind}-{item.Id}")">
             <ItemTemplate Context="item">
                 <div class="list-col-grow min-w-0">
                     <p class="flex flex-wrap items-center gap-2">
@@ -38,10 +38,12 @@
     /// <summary>Where workspace admins restore or purge what was deleted.</summary>
     public const string ROUTE = "/deleted";
 
-    private IReadOnlyList<DeletedItem>? _items;
+    private readonly ShownWithChanges<IReadOnlyList<DeletedItem>> _items;
+
+    public DeletedPage() => _items = new ShownWithChanges<IReadOnlyList<DeletedItem>>(StateHasChanged);
 
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken) =>
-        _items = await Deletion.GetDeletedAsync(cancellationToken);
+        await _items.ReadAsync(() => Deletion.GetDeletedAsync(cancellationToken));
 
     /// <summary>Which deleted item has to come back first, named in the words that fit what <paramref name="item" /> is and what it is in.</summary>
     private RenderFragment WithinNote(DeletedItem item, DeletedContainer container)
@@ -61,8 +63,12 @@
     private string NameOf(DeletedItem item) => item.Name.Length > 0 ? item.Name : Localizer["NoCommentWords"];
 
     private Task RestoreAsync(DeletedItem item) =>
-        ActAsync(() => Deletion.RestoreAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
+        TakeOffAsync(item, () => Deletion.RestoreAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
 
     private Task PurgeAsync(DeletedItem item) =>
-        ActAsync(() => Deletion.PurgeAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
+        TakeOffAsync(item, () => Deletion.PurgeAsync(new DeletedItemForm { Kind = item.Kind, Id = item.Id }, CancellationToken.None));
+
+    /// <summary>Takes <paramref name="item" /> off the list at once and runs <paramref name="send" />.</summary>
+    private Task TakeOffAsync(DeletedItem item, Func<Task> send) =>
+        ActAsync(() => _items.MakeAsync(items => items.Without(other => (other.Kind, other.Id) == (item.Kind, item.Id)), send));
 }

@@ -7,6 +7,7 @@
 @using Hasana.Application.Selections
 @using Hasana.Application.SignIn
 @using Hasana.Application.TaskCalendars
+@using Hasana.Application.Tasks
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
@@ -175,11 +176,11 @@
                     </TaskRowEditing>
                 </div>
             }
-            <RowHighlight @key="IsBoard" @ref="_highlight" Place="Place" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync" OnChanged="ReloadAsync"/>
+            <RowHighlight @key="IsBoard" @ref="_highlight" Place="Place" MakeAtOnce="(change, send) => _changes.MakeAsync(mine => mine.WithSelection(change), send)" Rows="VisibleRows(groups)" IsPaneOpen="OpenTask is not null" OnMove="MoveRowAsync" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" AreNewTasksOwn="true" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" AreNewTasksOwn="true" OnClose="Close" OnOpen="Open" OnMade="FollowAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -197,9 +198,13 @@
 
     private static readonly RenderFragment<CalendarAdding> ADD_FORM = adding => @<MyCalendarAdd Adding="adding"/>;
 
+    private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
     private RowHighlight _highlight = null!;
     private readonly ShownWithChanges<MyTasks> _changes;
+
+    /// <summary>The id told to the last section added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
     private MyTasks? _mine;
     private HashSet<long> _waitingIds = [];
     private TaskRowEditing? _editing;
@@ -285,8 +290,14 @@
             return;
         }
 
-        _workingCalendar = await OrganisationCalendar.ReadAsync(cancellationToken);
-        await _changes.ReadAsync(() => MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken));
+        Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
+        await _changes.ReadAsync(async () =>
+        {
+            MyTasks mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
+            _workingCalendar = await calendar;
+            await WhenSettledAsync(cancellationToken);
+            return mine;
+        });
         TakeUp();
         _turned.Clear();
         if (_closedUnder == Where)
@@ -350,7 +361,7 @@
         List<List<long>> arranged = mine.Groups.SelectMany(ArrangedLists).ToList();
         _belowAnother = arranged.SelectMany(ids => ids.Skip(1)).ToHashSet();
         _aboveAnother = arranged.SelectMany(ids => ids.SkipLast(1)).ToHashSet();
-        List<PlaceSection> sections = mine.Groups.Select(group => new PlaceSection(group.SectionId, NameOf(group))).ToList();
+        List<PlaceSection> sections = mine.Groups.Where(group => !group.IsBeingAdded).Select(group => new PlaceSection(group.SectionId, NameOf(group))).ToList();
         if (!sections.SequenceEqual(_sections))
             _sections = sections;
     }
@@ -571,7 +582,7 @@
     /// <summary>What drags a section of the person's own; nothing for Recently assigned, which stays first.</summary>
     private RenderFragment SectionHandle(MyTaskGroup group) => __builder =>
     {
-        if (group is { SectionId: { } sectionId, Name: { } name } && CanDrag)
+        if (group is { SectionId: { } sectionId, Name: { } name, IsBeingAdded: false } && CanDrag)
         {
             <DragHandle Id="@SectionHandleId(sectionId)" Name="@name" OnNudged="step => NudgeSectionAsync(sectionId, step, SectionHandleId(sectionId))"/>
         }
@@ -580,6 +591,9 @@
     /// <summary>What changes a section of the person's own or selects its tasks; Recently assigned has only the latter.</summary>
     private RenderFragment ToolsOf(MyTaskGroup group) => __builder =>
     {
+        if (group.IsBeingAdded)
+            return;
+
         if (group is { SectionId: { } sectionId, Name: { } name })
         {
             <MyTaskSectionTools SectionId="sectionId" Name="@name" CanMoveUp="PlacesPast(sectionId, -1) != 0" CanMoveDown="PlacesPast(sectionId, 1) != 0"
@@ -690,7 +704,11 @@
 
     private RenderFragment SectionAdding => @<AddSection FormId="@($"{ADD_SECTION_ID}-form")" BoxId="@SECTION_BOX_ID" Add="AddSectionAsync" OnAdded="ReloadAsync"/>;
 
-    private Task AddSectionAsync(string name) => MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None);
+    private Task AddSectionAsync(string name)
+    {
+        MyTaskGroup added = MyTaskGroup.BeingAdded(--_lastAddingId, name.Trim());
+        return _changes.MakeAsync(mine => mine.WithSectionAdded(added), () => MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None));
+    }
 
     private Task RenameSectionAsync(long sectionId, string name)
     {
@@ -702,7 +720,11 @@
 
     protected override Task SetStatusAsync(StatusRequest request) => IsCalendar
         ? base.SetStatusAsync(request)
-        : ActAsync(() => _changes.MakeAsync(mine => mine.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request)));
+        : ActAsync(() => _pane!.FollowAsync(request, _changes.MakeAsync(mine => mine.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
+
+    /// <summary>Shows a change of the open task on its row at once.</summary>
+    private Task FollowAsync(MadeChange<TaskDetail> made) =>
+        IsCalendar ? FollowOnCalendarAsync(made) : _changes.FollowAsync(mine => mine.WithRow(RowChange.From(made)), made.Sending);
 
     private long? ProjectOf(long? taskId) => IsCalendar ? CalendarProjectOf(taskId) : AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
@@ -778,12 +800,13 @@
     /// <summary>Removes a section and offers to put it back, telling which Rules need fixing until then.</summary>
     private async Task RemoveSectionAsync(long sectionId, string name)
     {
-        await ActAsync(async () =>
+        Task removing = ActAsync(() => _changes.MakeAsync(mine => mine.WithSectionRemoved(sectionId), async () =>
         {
             IReadOnlyList<string> toFix = await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
             UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], PutBackAsync) with { RulesToFix = toFix });
-        });
+        }));
         await Elements.FocusIfLostAsync(SECTION_BOX_ID);
+        await removing;
 
         async Task PutBackAsync()
         {
@@ -831,12 +854,13 @@
             }
         }
 
-        return moves.Count == 0 ? Task.CompletedTask : _highlight.ChangeSelectionAsync(async () =>
-        {
-            foreach (SelectionMyTasksMoveForm move in moves)
-                await Selections.MoveMyTasksAsync(move, CancellationToken.None);
-        });
+        return moves.Count == 0 ? Task.CompletedTask : _highlight.ChangeSelectionAsync(() => Task.WhenAll(moves.Select(MakeMoveAsync)));
     }
+
+    /// <summary>Shows the tasks of <paramref name="form" /> together where it drops them at once and moves them.</summary>
+    private Task MakeMoveAsync(SelectionMyTasksMoveForm form) => _changes.MakeAsync(
+        mine => mine.WithTasksMoved(form.TaskIds, new MoveMyTaskForm { SectionId = form.SectionId, BeforeTaskId = form.BeforeTaskId }),
+        () => Selections.MoveMyTasksAsync(form, CancellationToken.None));
 
     /// <summary>Moves the tasks with <paramref name="taskIds" />, one or the whole Selection, before another.</summary>
     private Task MoveTogetherAsync(IReadOnlyList<long> taskIds, long? sectionId, long? beforeTaskId)
@@ -845,8 +869,7 @@
             return MoveAsync(new MoveMyTaskForm { TaskId = taskIds[0], SectionId = sectionId, BeforeTaskId = beforeTaskId });
 
         SelectionMyTasksMoveForm form = new() { TaskIds = [.. taskIds], SectionId = sectionId, IsDropped = true, BeforeTaskId = beforeTaskId };
-        return _highlight.ChangeSelectionAsync(() =>
-            _changes.MakeAsync(mine => mine.WithTasksMoved(taskIds, new MoveMyTaskForm { SectionId = sectionId, BeforeTaskId = beforeTaskId }), () => Selections.MoveMyTasksAsync(form, CancellationToken.None)));
+        return _highlight.ChangeSelectionAsync(() => MakeMoveAsync(form));
     }
 
     private Task MoveAsync(MoveMyTaskForm form) =>

@@ -461,13 +461,6 @@
             await UnfoldAsync();
     }
 
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-        _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
-        ListRows();
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
@@ -479,6 +472,8 @@
         await Elements.FocusAsync(target);
     }
 
+    protected override bool IsReadAhead => true;
+
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
         TurnToView();
@@ -489,9 +484,12 @@
         {
             Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
             Task<IReadOnlyList<InboxItemView>> items = ReadItemsAsync(cancellationToken);
+            Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
             await Task.WhenAll(queues, items);
+            _calendar = await calendar;
+            await WhenSettledAsync(cancellationToken);
             InboxContents? known = _contents.Shown;
-            return new InboxContents(await queues, known is null ? await intake : known.Intake, known?.Lists ?? new Dictionary<InboxView, IReadOnlyList<InboxItemView>>()).With(view, await items);
+            return new InboxContents(await queues, known is null && view == InboxView.Intake ? await intake : known?.Intake, known?.Lists ?? new Dictionary<InboxView, IReadOnlyList<InboxItemView>>()).With(view, await items);
         });
         Task requests = _contents.ReadAsync(async () =>
         {

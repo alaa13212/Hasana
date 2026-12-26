@@ -8,10 +8,10 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Items.Count > 0)
+@if (_shown.Shown is { Count: > 0 } shown)
 {
     <ul id="@Id" class="attachments">
-        @foreach (AttachmentView attachment in Items)
+        @foreach (AttachmentView attachment in shown)
         {
             <li @key="attachment.Id" id="@Id-@attachment.Id" class="@($"attachment {(attachment.Scan == ScanState.Ready ? "is-openable" : null)}".TrimEnd())">
                 @if (attachment.Id == _askedId)
@@ -60,6 +60,7 @@
 <RefusalAlert Refusal="Refusal"/>
 
 @code {
+    private readonly ShownWithChanges<IReadOnlyList<AttachmentView>> _shown;
     private long? _askedId;
 
     /// <summary>The list's element id, which its items' and buttons' ids hold.</summary>
@@ -81,6 +82,10 @@
     /// <summary>The element id the focus goes to once one deleted for good is gone; null for none.</summary>
     [Parameter]
     public string? AfterRemovalId { get; set; }
+
+    public AttachmentList() => _shown = new ShownWithChanges<IReadOnlyList<AttachmentView>>(StateHasChanged);
+
+    protected override void OnParametersSet() => _shown.Take(Items);
 
     /// <summary>The icon of the kind of <paramref name="attachment" />.</summary>
     private static IconName IconOf(AttachmentView attachment)
@@ -111,9 +116,11 @@
 
     private async Task RemoveAsync(long attachmentId)
     {
-        await ActAsync(() => Attachments.RemoveAsync(attachmentId, CancellationToken.None));
         _askedId = null;
+        Task removing = ActAsync(() => _shown.MakeAsync(items => items.Where(item => item.Id != attachmentId).ToList(), () => Attachments.RemoveAsync(attachmentId, CancellationToken.None)));
         if (AfterRemovalId is not null)
             await Elements.FocusIfLostAsync(AfterRemovalId);
+
+        await removing;
     }
 }

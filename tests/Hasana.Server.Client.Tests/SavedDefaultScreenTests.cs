@@ -342,20 +342,22 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_Inbox_saves_the_queue_it_shows_and_resets_to_the_default_queue()
+    public void The_Inbox_resets_to_the_default_queue_and_saves_the_one_it_shows()
     {
         UseLanguage("en");
         Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
         Navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity));
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
+        page.Find("#reset-default").Click();
+        Assert.Contains("view=reviewsforme", Navigation.Uri);
+
+        Navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity));
         page.Find("#save-default").Click();
         SaveDefaultForm form = Assert.Single(Server.Sent<ISavedViewService, SaveDefaultForm>(service => service.SaveDefaultAsync(default!, default)));
         Assert.Equal(SavedViewPage.Inbox, form.Target.Page);
         Assert.Equal(InboxQueue.Activity, form.Settings.Queue);
-
-        page.Find("#reset-default").Click();
-        Assert.Contains("view=reviewsforme", Navigation.Uri);
+        Assert.Empty(page.FindAll("#save-default, #reset-default"));
     }
 
     [Theory]

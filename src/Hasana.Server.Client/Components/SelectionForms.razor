@@ -17,21 +17,21 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@IdOf(SelectionFormKind.StartDate)" Title="@Localizer["StartDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_start"
+<FormDialog Id="@IdOf(SelectionFormKind.StartDate)" Title="@Localizer["StartDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_start"
             Send="form => SendValueAsync(form, form.Start?.Date is not null, (dates, _) => SendDates(dates))" OnAccepted="SentAsync">
     <BesideSubmit>@ClearButton("selection-startdate-empty", () => _start.Start = new DateUpdate(null))</BesideSubmit>
     <ChildContent>
         <SelectionDateField Id="selection-startdate" Label="@Localizer["StartDate"]" Value="_start.Start?.Date" ValueChanged="date => _start.Start = new DateUpdate(date)"/>
     </ChildContent>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.RequestedDate)" Title="@Localizer["RequestedDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_requested"
+<FormDialog Id="@IdOf(SelectionFormKind.RequestedDate)" Title="@Localizer["RequestedDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_requested"
             Send="form => SendValueAsync(form, form.Date is not null, Selections.SetRequestedDateAsync)" OnAccepted="SentAsync">
     <BesideSubmit>@ClearButton("selection-requesteddate-empty", () => _requested.Date = null)</BesideSubmit>
     <ChildContent>
         <SelectionDateField Id="selection-requesteddate" Label="@Localizer["RequestedDate"]" @bind-Value="_requested.Date"/>
     </ChildContent>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.Project)" Title="@Localizer["AddTaskToProject"]" IsOpenedElsewhere="true" Model="_home" Send="form => SendAsync(form, Selections.AddToProjectAsync)" OnAccepted="SentAsync">
+<FormDialog Id="@IdOf(SelectionFormKind.Project)" Title="@Localizer["AddTaskToProject"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_home" Send="form => SendAsync(form, Selections.AddToProjectAsync)" OnAccepted="SentAsync">
     <NamedField TValue="long?" Id="selection-project" Kind="NamedKind.Project" Label="@Localizer["TaskProject"]" Items="[null, .. _projects.Select(project => (long?)project.Id)]"
                  ItemText="@(id => _projects.FirstOrDefault(project => project.Id == id)?.Name ?? Localizer["ChooseProject"])"
                  Value="_home.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _home.ProjectId"/>
@@ -41,22 +41,22 @@
                      ItemText="@(id => _sections.FirstOrDefault(section => section.Id == id)?.Name ?? Localizer["NoSection"])" @bind-Value="_home.SectionId"/>
     }
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.Forward)" Title="@Localizer["Forward"]" IsOpenedElsewhere="true" Model="_forward" Send="form => SendAsync(form, Selections.ForwardAsync)" OnAccepted="SentAsync">
+<FormDialog Id="@IdOf(SelectionFormKind.Forward)" Title="@Localizer["Forward"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_forward" Send="form => SendAsync(form, Selections.ForwardAsync)" OnAccepted="SentAsync">
     <NamedField TValue="long?" Id="selection-forward-team" Kind="NamedKind.Team" Label="@Localizer["ForwardTo"]" Items="TeamIds" ItemText="TeamText" @bind-Value="_forward.TeamId"/>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.HandOff)" Title="@Localizer["HandOff"]" IsOpenedElsewhere="true" Model="_handOff" Send="form => SendAsync(form, Selections.HandOffAsync)" OnAccepted="SentAsync">
+<FormDialog Id="@IdOf(SelectionFormKind.HandOff)" Title="@Localizer["HandOff"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_handOff" Send="form => SendAsync(form, Selections.HandOffAsync)" OnAccepted="SentAsync">
     <NamedField TValue="long?" Id="selection-hand-off-team" Kind="NamedKind.Team" Label="@Localizer["HandOffTo"]" Items="TeamIds" ItemText="TeamText" @bind-Value="_handOff.TeamId"/>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.Decline)" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" Model="_decline" Send="form => SendAsync(form, Selections.DeclineAsync)" OnAccepted="SentAsync">
+<FormDialog Id="@IdOf(SelectionFormKind.Decline)" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_decline" Send="form => SendAsync(form, Selections.DeclineAsync)" OnAccepted="SentAsync">
     <TextField Id="selection-decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
 </FormDialog>
-<FormDialog Id="@IdOf(SelectionFormKind.ReturnToIntake)" Title="@Localizer["ReturnToIntake"]" IsOpenedElsewhere="true" Model="_return" Send="form => SendAsync(form, Selections.ReturnToIntakeAsync)"
+<FormDialog Id="@IdOf(SelectionFormKind.ReturnToIntake)" Title="@Localizer["ReturnToIntake"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_return" Send="form => SendAsync(form, Selections.ReturnToIntakeAsync)"
             OnAccepted="SentAsync">
     <TextField Id="selection-return-note" Label="@Localizer["ReturnNote"]" MaxLength="ReturnTaskForm.MAX_NOTE_LENGTH" IsWrapping="true" @bind-Value="_return.Note"/>
 </FormDialog>
 @if (_field is { } field)
 {
-    <FormDialog Id="@FIELD_ID" Title="@field.Name" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_answer" Send="form => SendValueAsync(form, HasValue(form), Selections.SetFieldValueAsync)" OnAccepted="SentAsync">
+    <FormDialog Id="@FIELD_ID" Title="@field.Name" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" IsClosedOnSend="true" Model="_answer" Send="form => SendValueAsync(form, HasValue(form), Selections.SetFieldValueAsync)" OnAccepted="SentAsync">
         <BesideSubmit>@ClearButton("selection-field-empty", () => (_answer.OptionId, _answer.Number, _answer.Text) = (null, null, string.Empty))</BesideSubmit>
         <ChildContent>
             @switch (field.Kind)

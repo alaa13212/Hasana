@@ -88,4 +88,50 @@ public sealed class ShownWithChangesTests
 
         Assert.Equal("new", _changes.Shown);
     }
+
+    [Fact]
+    public async Task What_something_else_read_is_shown_with_the_changes_still_on_their_way()
+    {
+        _changes.Take("a");
+        TaskCompletionSource sent = new();
+        Task making = _changes.MakeAsync(shown => shown + "b", () => sent.Task);
+
+        _changes.Take("x");
+        Assert.Equal("xb", _changes.Shown);
+
+        sent.SetResult();
+        await making;
+        _changes.Take("xb");
+        Assert.Equal("xb", _changes.Shown);
+    }
+
+    [Fact]
+    public async Task A_change_something_else_sends_is_taken_back_quietly_when_that_fails()
+    {
+        _changes.Take("a");
+        TaskCompletionSource sending = new();
+
+        Task following = _changes.FollowAsync(shown => shown + "b", sending.Task);
+        Assert.Equal("ab", _changes.Shown);
+        sending.SetException(new InvalidOperationException());
+        await following;
+
+        Assert.Equal("a", _changes.Shown);
+    }
+
+    [Fact]
+    public async Task Each_change_made_is_told_with_what_it_changed_and_its_sending()
+    {
+        List<MadeChange<string>> made = [];
+        ShownWithChanges<string> changes = new(() => { }, made.Add);
+        await changes.MakeAsync(shown => shown + "b", () => Task.CompletedTask);
+        Assert.Empty(made);
+        changes.Take("a");
+
+        await changes.MakeAsync(shown => shown + "c", () => Task.CompletedTask);
+
+        MadeChange<string> told = Assert.Single(made);
+        Assert.Equal(("a", "ac"), (told.Before, told.After));
+        await told.Sending;
+    }
 }

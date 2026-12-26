@@ -282,7 +282,7 @@ else
         ActAsync(() => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = member.PersonId, Role = role }, CancellationToken.None));
 
     private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
-        () => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))));
+        ifUnused => ifUnused(() => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None)))));
 
     private Task RetireAsync()
     {

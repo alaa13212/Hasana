@@ -11,6 +11,9 @@ public sealed record StatusUpdateList(bool CanPost, StatusUpdateView? Latest, IR
     /// <summary>The Status updates of <paramref name="project" />, which only a Delivery project takes.</summary>
     public static StatusUpdateList From(Project project, StatusUpdateListReadout readout) =>
         new(readout.CanEdit && project.Kind == ProjectKind.Delivery, readout.Latest, readout.Earlier) { IsStatusLate = readout.IsStatusLate };
+
+    /// <summary>The list without the update with <paramref name="id" />, no update in full when that was the latest.</summary>
+    public StatusUpdateList Without(long id) => this with { Latest = Latest?.Summary.Id == id ? null : Latest, Earlier = Earlier.Where(update => update.Id != id).ToList() };
 }
 
 /// <summary>A project's Status updates, whether the caller may change the project, and whether it is Status late.</summary>

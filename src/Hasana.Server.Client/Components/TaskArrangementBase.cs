@@ -29,7 +29,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The element id of the dialog that names the Rules a section is used by.</summary>
     protected const string SECTION_USES_ID = "section-rules";
 
-    /// <summary>The id told to the last task added here, until the server gave it one of its own.</summary>
+    /// <summary>The id told to the last task or section added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
 
     /// <summary>The project whose tasks are laid out.</summary>
@@ -120,8 +120,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     protected override SectionCalls Calls => new(
         (form, cancellationToken) => Changes.MakeAsync(detail => detail.WithSectionRenamed(form), () => ProjectService.RenameSectionAsync(form, cancellationToken)),
-        (form, cancellationToken) => Changes.MakeAsync(detail => detail.WithSectionMoved(form), () => ProjectService.MoveSectionAsync(form, cancellationToken)),
-        ProjectService.RemoveSectionAsync);
+        (form, cancellationToken) => Changes.MakeAsync(detail => detail.WithSectionMoved(form), () => ProjectService.MoveSectionAsync(form, cancellationToken)));
 
     /// <summary>Puts the cursor in the add-task row of the first section shown.</summary>
     public async Task BeginAddAsync()
@@ -141,12 +140,18 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         return Refusal is null;
     }
 
-    /// <summary>Adds a section named <paramref name="name" /> after the last one.</summary>
-    protected Task AddSectionAsync(string name) => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None);
+    /// <summary>Shows a section named <paramref name="name" /> after the last one at once and adds it.</summary>
+    protected Task AddSectionAsync(string name)
+    {
+        SectionView added = SectionView.BeingAdded(--_lastAddingId, name.Trim());
+        return Changes.MakeAsync(detail => detail.WithSectionAdded(added), () => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None));
+    }
 
     /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" />, once the person confirms it when Rules use it.</summary>
     protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
-        SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name, () => RemoveSectionAsync(sectionId)));
+        SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name,
+            ifUnused => ActAsync(() => Changes.TryMakeAsync(detail => detail.WithSectionRemoved(sectionId),
+                () => ifUnused(() => ProjectService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None))))));
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
@@ -216,12 +221,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
                 moves.Add(MoveOf(new TasksDrop(together, place), staying.NeighbourOf(place, together)));
         }
 
-        return moves.Count == 0 ? Task.CompletedTask : Highlight.ChangeSelectionAsync(async () =>
-        {
-            foreach (SelectionMoveForm move in moves)
-                await Selections.MoveAsync(move, CancellationToken.None);
-        });
+        return moves.Count == 0 ? Task.CompletedTask : Highlight.ChangeSelectionAsync(() => Task.WhenAll(moves.Select(MakeMoveAsync)));
     }
+
+    private Task MakeMoveAsync(SelectionMoveForm form) => Changes.MakeAsync(detail => detail.WithTasksMoved(form.TaskIds, form), () => Selections.MoveAsync(form, CancellationToken.None));
 
     /// <summary>Moves a task, and with it the whole Selection when the task is one of it, beside <paramref name="neighbour" />.</summary>
     private Task MoveTogetherAsync(ItemDrop drop, Neighbour neighbour)
@@ -231,7 +234,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
             return MoveItemAsync(drop, neighbour);
 
         SelectionMoveForm form = MoveOf(new TasksDrop(taskIds, drop), neighbour);
-        return Highlight.ChangeSelectionAsync(() => Changes.MakeAsync(detail => detail.WithTasksMoved(form.TaskIds, form), () => Selections.MoveAsync(form, CancellationToken.None)));
+        return Highlight.ChangeSelectionAsync(() => MakeMoveAsync(form));
     }
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
@@ -242,6 +245,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>Shows <paramref name="change" /> at once and runs <paramref name="send" />.</summary>
     protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithRow(change), send);
+
+    /// <summary>Shows <paramref name="change" /> of the Selection at once and runs <paramref name="send" />.</summary>
+    protected Task ChangeSelectionAsync(SelectionChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithSelection(change), send);
 
     /// <summary>The move of the tasks of <paramref name="tasks" /> together beside <paramref name="neighbour" />.</summary>
     private SelectionMoveForm MoveOf(TasksDrop tasks, Neighbour neighbour) =>

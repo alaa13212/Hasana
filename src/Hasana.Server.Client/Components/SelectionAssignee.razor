@@ -54,9 +54,9 @@
             if (_teams.Count == 0)
                 return [];
 
-            IEnumerable<SelectionHands> mine = _teams.SelectMany(team => team.People).Any(person => person.Id == Me?.Id) ? [new SelectionHands(Me!.Id, null)] : [];
-            IEnumerable<SelectionHands> people = _teams.SelectMany(team => team.People.Where(person => person.Id != Me?.Id).Select(person => new SelectionHands(person.Id, team.Id)));
-            return [new SelectionHands(null, null), .. mine, .. people, .. _teams.Select(team => new SelectionHands(null, team.Id))];
+            IEnumerable<SelectionHands> mine = _teams.SelectMany(team => team.People).Any(person => person.Id == Me?.Id) ? [new SelectionHands(Me!.Id, null) { PersonName = Me.Name }] : [];
+            IEnumerable<SelectionHands> people = _teams.SelectMany(team => team.People.Where(person => person.Id != Me?.Id).Select(person => new SelectionHands(person.Id, team.Id) { PersonName = person.Name, TeamName = team.Name }));
+            return [new SelectionHands(null, null), .. mine, .. people, .. _teams.Select(team => new SelectionHands(null, team.Id) { TeamName = team.Name })];
         }
     }
 

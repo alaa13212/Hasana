@@ -60,7 +60,7 @@
                 <p class="search-operator-hint text-muted text-sm">@Localizer.WithUserText("SearchOperatorNotPicked", unpicked)</p>
             }
 
-            @if (_results is null)
+            @if (Results is null)
             {
                 @if (Refusal is null)
                 {
@@ -74,7 +74,7 @@
                     <a id="search-all-results" class="link text-sm" href="@AddressOf(Query.OfKind(null))">@Localizer["AllResults"]</a>
                 }
 
-                @if (_results.IsEmpty && !_isLoading)
+                @if (Results.IsEmpty && !_isLoading)
                 {
                     <p id="search-empty" class="empty-line text-muted">
                         @if (Query.IsProjectsOnly)
@@ -96,7 +96,7 @@
                     </p>
                 }
 
-                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="@(Query.Report is null ? "found-task-table" : "found-task-table is-reported")" Columns="TaskColumns"
+                <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="Results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="@(Query.Report is null ? "found-task-table" : "found-task-table is-reported")" Columns="TaskColumns"
                                ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass" OnShowMore="ShowMore">
                     <Tools><SelectTasksMenu Id="select-found-tasks" Name="@Localizer.Name(SearchKind.Task)" Group="@TASKS_GROUP"/></Tools>
                     <ItemTemplate Context="task">
@@ -129,7 +129,7 @@
                                 <TaskDue Task="dated"/>
                             }
                         </span>
-                        <span class="item-cell"><StatusBadge Status="ShownStatusOf(task)" TypeName="@(_asked.ContainsKey(task.Id) ? null : task.StatusName)"/></span>
+                        <span class="item-cell"><StatusBadge Status="task.Status" TypeName="@task.StatusName"/></span>
                         @if (task.Reported is { Reviews: { Count: > 0 } reviews })
                         {
                             <ReportedReviewLines Reviews="reviews"/>
@@ -137,16 +137,16 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                @if (_results.Remainder is { PrivateTasks: > 0 } withPrivate)
+                @if (Results.Remainder is { PrivateTasks: > 0 } withPrivate)
                 {
                     <p id="search-report-private" class="report-note">@Localizer["ReportListPrivate", withPrivate.PrivateTasks]</p>
                 }
-                @if (_results.Remainder is { OtherReviews: > 0 } withOthers)
+                @if (Results.Remainder is { OtherReviews: > 0 } withOthers)
                 {
                     <p id="search-report-others" class="report-note">@Localizer["ReportListOthers", withOthers.OtherReviews]</p>
                 }
 
-                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="_results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" TableClass="found-project-table"
+                <SearchSection TItem="ProjectSummary" Kind="SearchKind.Project" Group="Results.Projects" SeeAllHref="@(Query.IsProjectsOnly ? null : SeeAllOf(SearchKind.Project))" TableClass="found-project-table"
                                ItemId="project => ProjectRowId(project.Id)">
                     <ItemTemplate Context="project">
                         <span class="item-name">
@@ -159,7 +159,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="_results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" TableClass="found-name-table" ItemId="team => TeamRowId(team.Id)">
+                <SearchSection TItem="TeamSummary" Kind="SearchKind.Team" Group="Results.Teams" SeeAllHref="@SeeAllOf(SearchKind.Team)" TableClass="found-name-table" ItemId="team => TeamRowId(team.Id)">
                     <ItemTemplate Context="team">
                         <span class="item-name">
                             <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
@@ -168,7 +168,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="_results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" TableClass="found-person-table" ItemId="@(person => $"search-person-{person.Id}")"
+                <SearchSection TItem="PersonSummary" Kind="SearchKind.Person" Group="Results.People" SeeAllHref="@SeeAllOf(SearchKind.Person)" TableClass="found-person-table" ItemId="@(person => $"search-person-{person.Id}")"
                                ItemClass="@(_ => null)">
                     <ItemTemplate Context="person">
                         <span class="item-name">
@@ -179,7 +179,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="_results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)" TableClass="found-decision-table"
+                <SearchSection TItem="RecordedDecisionResult" Kind="SearchKind.RecordedDecision" Group="Results.RecordedDecisions" SeeAllHref="@SeeAllOf(SearchKind.RecordedDecision)" TableClass="found-decision-table"
                                ItemId="result => DecisionRowId(result.Decision.Id)" ItemClass="@(_ => null)">
                     <ItemTemplate Context="result">
                         <span class="home-mark"><Icon Name="IconName.Decision" Class="size-4"/></span>
@@ -188,7 +188,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="GoalSummary" Kind="SearchKind.Goal" Group="_results.Goals" SeeAllHref="@SeeAllOf(SearchKind.Goal)" TableClass="found-goal-table" ItemId="goal => GoalRowId(goal.Id)" ItemClass="GoalRowClass">
+                <SearchSection TItem="GoalSummary" Kind="SearchKind.Goal" Group="Results.Goals" SeeAllHref="@SeeAllOf(SearchKind.Goal)" TableClass="found-goal-table" ItemId="goal => GoalRowId(goal.Id)" ItemClass="GoalRowClass">
                     <ItemTemplate Context="goal">
                         <GoalNameCell Goal="goal"/>
                         <GoalTeamCell Goal="goal"/>
@@ -196,7 +196,7 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <SearchSection TItem="FormResult" Kind="SearchKind.Form" Group="_results.Forms" SeeAllHref="@SeeAllOf(SearchKind.Form)" TableClass="found-form-table" ItemId="form => FormRowId(form.Id)">
+                <SearchSection TItem="FormResult" Kind="SearchKind.Form" Group="Results.Forms" SeeAllHref="@SeeAllOf(SearchKind.Form)" TableClass="found-form-table" ItemId="form => FormRowId(form.Id)">
                     <ItemTemplate Context="form">
                         <span class="item-name">
                             <a class="row-link font-medium" href="@FormLink.PathOf(form.LinkKey)" title="@form.Name"><UserText Text="@form.Name"/></a>
@@ -205,14 +205,14 @@
                     </ItemTemplate>
                 </SearchSection>
 
-                <RowHighlight @key="_resultsAddress" Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
+                <RowHighlight @key="_resultsAddress" MakeAtOnce="(change, send) => _found.MakeAsync(results => change.MadeTo(results, TaskListChanges.WithRow), send)" Rows="RowsOf(Results)" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
 
         <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
+        <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnMade="made => _found.FollowAsync(results => results.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -227,11 +227,10 @@
 
     private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
 
-    /// <summary>The statuses asked for that the server has not answered yet, by task.</summary>
-    private readonly Dictionary<long, WorkStatus> _asked = [];
+    private readonly ShownWithChanges<SearchResults> _found;
 
+    private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
-    private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
     private string? _loadedAddress;
@@ -278,6 +277,11 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    /// <summary>What was last found, with the changes made here since; null while no results show.</summary>
+    private SearchResults? Results => _found.Shown;
+
+    public SearchPage() => _found = new ShownWithChanges<SearchResults>(StateHasChanged);
+
     private RenderFragment ShareTools =>
         @<text>
             <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
@@ -297,7 +301,7 @@
     }];
 
     /// <summary>The words for a number of a Report with no task to list, by what it leaves out.</summary>
-    private string NothingListedKey => _results?.Remainder switch
+    private string NothingListedKey => Results?.Remainder switch
     {
         { PrivateTasks: > 0, OtherReviews: > 0 } => "ReportListOnlyHidden",
         { PrivateTasks: > 0 } => "ReportListOnlyPrivate",
@@ -327,7 +331,7 @@
     /// <summary>What the builder shows: the filter the search runs by, or the address's own text when that cannot be read.</summary>
     private string? BuilderText => string.IsNullOrWhiteSpace(Where) || FilterAddress.Read(Where) is not null ? FilterAddress.Write(Query.Where) : Where;
 
-    private long? OpenProjectId => _results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
+    private long? OpenProjectId => Results?.Tasks.Items.FirstOrDefault(task => task.Id == _openTaskId)?.ProjectId;
 
     /// <summary>The operators typed in the words whose value was not picked, each as it was typed.</summary>
     private IEnumerable<string> UnpickedOperators =>
@@ -368,7 +372,7 @@
         long search = ++_searchCount;
         if (!IsSearchable)
         {
-            _results = null;
+            _found.Clear();
             _isLoading = false;
             return;
         }
@@ -380,15 +384,27 @@
 
         _isLoading = false;
         if (Refusal is not null)
-            _results = null;
+            _found.Clear();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         string address = SearchAddress.Write(Query);
         SearchForm form = Query.ToForm();
-        int shown = form.Report is not null && _resultsAddress == address ? _results?.Tasks.Items.Count ?? 0 : 0;
+        int shown = form.Report is not null && _resultsAddress == address ? Results?.Tasks.Items.Count ?? 0 : 0;
         Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
+        await _found.ReadAsync(async () =>
+        {
+            SearchResults results = await ReadResultsAsync(form, shown, cancellationToken);
+            _today = (await calendar)?.Today ?? default;
+            _resultsAddress = address;
+            return results;
+        });
+    }
+
+    /// <summary>What <paramref name="form" /> finds, at least as many tasks as the <paramref name="shown" /> ones when there are.</summary>
+    private async Task<SearchResults> ReadResultsAsync(SearchForm form, int shown, CancellationToken cancellationToken)
+    {
         SearchResults results = await Search.SearchAsync(form, cancellationToken);
         while (results.Tasks.Items.Count < Math.Min(shown, results.Tasks.Total))
         {
@@ -399,9 +415,7 @@
             results = longer;
         }
 
-        _today = (await calendar)?.Today ?? default;
-        _results = results;
-        _resultsAddress = address;
+        return results;
     }
 
     /// <summary><paramref name="results" /> of <paramref name="form" /> with the tasks after those they hold.</summary>
@@ -418,12 +432,12 @@
         await ActAsync(async () =>
         {
             string? address = _resultsAddress;
-            SearchGroup<TaskResult> shown = _results!.Tasks;
-            SearchResults longer = await WithNextTasksAsync(_results, Query.ToForm(), CancellationToken.None);
+            SearchGroup<TaskResult> shown = Results!.Tasks;
+            SearchResults longer = await WithNextTasksAsync(_found.Read!, Query.ToForm(), CancellationToken.None);
             if (_resultsAddress != address)
                 return;
 
-            _results = longer;
+            _found.Take(longer);
             hasChanged = longer.Tasks.Total != shown.Total || longer.Tasks.Items.Count < Math.Min(shown.Items.Count + SearchForm.MAX_COUNT, shown.Total);
         }, shouldReload: false);
         if (hasChanged)
@@ -484,22 +498,10 @@
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query.OfKind(kind)) : null;
 
     private string TaskRowClass(TaskResult task) =>
-        $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(ShownStatusOf(task).IsClosed() ? "task-done" : null)}";
+        $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
-    private WorkStatus ShownStatusOf(TaskResult task) => _asked.TryGetValue(task.Id, out WorkStatus asked) ? asked : task.Status;
-
-    private async Task SetStatusAsync(StatusRequest request)
-    {
-        _asked[request.TaskId] = request.Status;
-        try
-        {
-            await ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
-        }
-        finally
-        {
-            _asked.Remove(request.TaskId);
-        }
-    }
+    private Task SetStatusAsync(StatusRequest request) =>
+        ActAsync(() => _pane!.FollowAsync(request, _found.MakeAsync(results => results.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
 

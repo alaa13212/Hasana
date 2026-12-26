@@ -391,6 +391,23 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         Assert.Equal((7, WorkStatus.Done), (sent.TaskId, sent.Status));
     }
 
+    [Fact]
+    public async Task A_waiting_task_ticked_leaves_before_the_server_answers_and_comes_back_when_it_is_refused()
+    {
+        WaitingTask waiting = Waiting(7, TimeSpan.FromHours(2));
+        AnswerWaiting(1, waiting with { Row = waiting.Row with { Task = waiting.Row.Task with { Status = WorkStatus.InProgress } } });
+        TaskCompletionSource<StatusChangeResult> completing = Server.Hold<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Task ticking = home.Find("#waiting-list-check-7").ClickAsync(new MouseEventArgs());
+
+        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#waiting-task-7")));
+        completing.SetException(new RefusedException(Refusal.UnknownTask));
+        await ticking;
+        home.WaitForAssertion(() => Assert.Single(home.FindAll("#waiting-task-7")));
+        Assert.NotEmpty(home.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [InlineData("en", "Nothing is late or due today. Late work", "Nothing waits on others.", "No drafts.")]
     [InlineData("ar", "لا شيء متأخر أو مستحق اليوم. تظهر هنا", "لا شيء بانتظار الآخرين.", "لا توجد مسودات.")]

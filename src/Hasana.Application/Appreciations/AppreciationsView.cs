@@ -25,4 +25,11 @@ public sealed record AppreciationsView(IReadOnlyList<AppreciationView> Given, bo
             HasUnseen = reading.IsItemNew || read.Any(appreciation => appreciation.IsUnseenBy(reading.ReaderId)),
         };
     }
+
+    /// <summary>The Appreciations with <paramref name="own" /> as the reader's own, in the place of the one they gave before or else last.</summary>
+    public AppreciationsView With(AppreciationView own) =>
+        this with { Given = Own is null ? [.. Given, own] : Given.Select(given => given.IsOwn ? given.Playing(own.Celebration) : given).ToList() };
+
+    /// <summary>The Appreciations without the reader's own.</summary>
+    public AppreciationsView WithoutOwn() => this with { Given = Given.Where(given => !given.IsOwn).ToList() };
 }

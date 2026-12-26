@@ -18,6 +18,9 @@ public sealed record IntakeGroup(
     /// <summary>This part without the waiting tasks with <paramref name="taskIds" />.</summary>
     public IntakeGroup Without(IReadOnlySet<long> taskIds) => this with { Tasks = Tasks.Where(task => !taskIds.Contains(task.Id)).ToList() };
 
+    /// <summary>This part with <paramref name="change" /> made to each waiting task.</summary>
+    public IntakeGroup Changing(Func<IntakeRow, IntakeRow> change) => this with { Tasks = Tasks.Select(change).ToList() };
+
     /// <summary>This part with <paramref name="task" /> waiting at <paramref name="place" />, counted from 0, or last when fewer wait.</summary>
     public IntakeGroup With(IntakeRow task, int place) => this with { Tasks = [.. Tasks.Take(place), task, .. Tasks.Skip(place)] };
 

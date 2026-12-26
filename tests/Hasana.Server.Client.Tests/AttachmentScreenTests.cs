@@ -107,18 +107,20 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Taking_a_file_off_asks_the_server_and_shows_what_it_refuses()
+    public void A_file_taken_off_leaves_at_once_and_comes_back_with_the_reason_when_that_is_refused()
     {
         UseLanguage("en");
         Attached(File(1, ("hero.png", true)));
+        TaskCompletionSource<object?> removing = Server.Hold<IAttachmentService>(service => service.RemoveAsync(0, default));
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#remove-task-files-1").Click();
+        Assert.Empty(pane.FindAll("#task-files-1"));
         Assert.Equal([1], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
 
-        Server.Refuse<IAttachmentService>(service => service.RemoveAsync(0, default), Refusal.AttachmentChangeNotAllowed);
-        pane.Find("#remove-task-files-1").Click();
-        Assert.Contains("Only the comment's author can remove this.", pane.Find("#task-attachments").TextContent);
+        removing.SetException(new RefusedException(Refusal.AttachmentChangeNotAllowed));
+        pane.WaitForAssertion(() => Assert.Contains("Only the comment's author can remove this.", pane.Find("#task-attachments").TextContent));
+        Assert.Single(pane.FindAll("#task-files-1"));
     }
 
     [Theory]

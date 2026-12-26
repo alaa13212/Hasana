@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
@@ -15,6 +16,10 @@ public sealed record MyTaskGroup(
     IReadOnlyList<MyTaskRow> CompletedThisWeek,
     IReadOnlyList<MyTaskFoldKind> OpenFolds)
 {
+    /// <summary>Whether the section is still being added.</summary>
+    [JsonIgnore]
+    public bool IsBeingAdded => SectionId < 0;
+
     /// <summary>Whether the person folded the whole group.</summary>
     public bool IsFolded { get; init; }
 
@@ -25,6 +30,9 @@ public sealed record MyTaskGroup(
         bool isFolded = !open.Remove(MyTaskFoldKind.WholeGroup);
         return new MyTaskGroup(section?.Id, section?.Name, readout.YourMove, readout.WaitingOnOthers, readout.CompletedThisWeek, open) { IsFolded = isFolded };
     }
+
+    /// <summary>A section that is still being added under <paramref name="name" />, told from the others by <paramref name="id" />, which is below zero.</summary>
+    public static MyTaskGroup BeingAdded(long id, string name) => new(id, name, [], [], [], []);
 
     /// <summary>Whether the person left the fold of <paramref name="kind" /> open.</summary>
     public bool IsLeftOpen(MyTaskFoldKind kind) => kind == MyTaskFoldKind.WholeGroup ? !IsFolded : OpenFolds.Contains(kind);
@@ -38,6 +46,22 @@ public sealed record MyTaskGroup(
     /// <summary>The group with <paramref name="change" /> made to each of its rows.</summary>
     public MyTaskGroup Changing(Func<MyTaskRow, MyTaskRow> change) =>
         this with { YourMove = YourMove.Select(change).ToList(), WaitingOnOthers = WaitingOnOthers.Select(change).ToList(), CompletedThisWeek = CompletedThisWeek.Select(change).ToList() };
+
+    /// <summary>The group with the tasks of <paramref name="other" /> after its own.</summary>
+    public MyTaskGroup Taking(MyTaskGroup other) => this with
+    {
+        YourMove = [.. YourMove, .. other.YourMove],
+        WaitingOnOthers = [.. WaitingOnOthers, .. other.WaitingOnOthers],
+        CompletedThisWeek = [.. CompletedThisWeek, .. other.CompletedThisWeek],
+    };
+
+    /// <summary>The group without the task with <paramref name="taskId" />.</summary>
+    public MyTaskGroup Without(long taskId) => this with
+    {
+        YourMove = YourMove.Where(row => row.Task.Id != taskId).ToList(),
+        WaitingOnOthers = WaitingOnOthers.Where(row => row.Task.Id != taskId).ToList(),
+        CompletedThisWeek = CompletedThisWeek.Where(row => row.Task.Id != taskId).ToList(),
+    };
 
     /// <summary>The group with each of its parts in order of Due date, tasks without one last and those of one day as they stood.</summary>
     public MyTaskGroup ByDueDate() => this with { YourMove = Sorted(YourMove), WaitingOnOthers = Sorted(WaitingOnOthers), CompletedThisWeek = Sorted(CompletedThisWeek) };

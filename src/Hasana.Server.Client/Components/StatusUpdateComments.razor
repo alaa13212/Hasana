@@ -17,7 +17,7 @@
         <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
                   ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
             <ItemTemplate Context="comment">
-                <CommentEntry Comment="comment" IdPrefix="status-update-comment" MentionProjectId="ProjectId" OnEdit="EditAsync" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
+                <CommentEntry Comment="comment" IdPrefix="status-update-comment" MentionProjectId="ProjectId" OnEdit="EditAsync" OnDelete="DeleteAsync" OnRestore="RestoreAsync" OnLiked="OnChanged"/>
             </ItemTemplate>
         </ItemList>
     }

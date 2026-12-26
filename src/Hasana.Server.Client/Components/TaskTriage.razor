@@ -54,11 +54,11 @@
             @if (Detail.Triage.CanTriage)
             {
                 <FormDialog Id="@ASK_ID" Shortcut="Shortcut.AskRequester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" OffReason="@(Detail.Requester is null ? Localizer["NobodyToAsk"].Value : null)"
-                            Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+                            Model="_question" IsClosedOnSend="true" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
                     <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                 </FormDialog>
-                <ForwardPicker Id="@FORWARD_ID" IsNamed="true" IsPrimary="IsWithoutPeople && !Detail.Triage.CanClaim" Class="triage-picker" Teams="Teams" FromTeamId="Detail.AssigneeTeam?.Id" OnPick="teamId => SendAsync(() => Triage.ForwardAsync(Triaged, teamId))"/>
-                <MergePicker Id="@MERGE_ID" TaskId="Detail.Id" Label="@Localizer["MergeDuplicate"]" ButtonClass="btn btn-soft btn-sm" OnPick="original => SendAsync(() => Triage.MergeAsync(Triaged, original))">
+                <ForwardPicker Id="@FORWARD_ID" IsNamed="true" IsPrimary="IsWithoutPeople && !Detail.Triage.CanClaim" Class="triage-picker" Teams="Teams" FromTeamId="Detail.AssigneeTeam?.Id" OnPick="ForwardAsync"/>
+                <MergePicker Id="@MERGE_ID" TaskId="Detail.Id" Label="@Localizer["MergeDuplicate"]" ButtonClass="btn btn-soft btn-sm" OnPick="original => SendAsync(task => task.Triaged().MovedTo(WorkStatus.Rejected), () => Triage.MergeAsync(Triaged, original))">
                     <Face>
                         <Icon Name="IconName.Copy" Class="size-4"/>
                         <span>@Localizer["MergeDuplicate"]</span>
@@ -101,9 +101,13 @@
     /// <summary>The id of the task whose triage is being sent, which shows no more of it; null for none.</summary>
     private long? _sentTaskId;
 
-    /// <summary>The task as the pane shows it.</summary>
+    /// <summary>The task as it was last read.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>What shows the changes made here at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
 
     /// <summary>Every team of the workspace, to forward to.</summary>
     [Parameter, EditorRequired]
@@ -197,14 +201,14 @@
 
     private string NameOf(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
 
-    /// <summary>Runs <paramref name="triage" />, showing nothing more to triage until the page has read the task again or the change is refused.</summary>
-    private async Task SendAsync(Func<Task> triage)
+    /// <summary>Shows <paramref name="make" /> at once and runs <paramref name="triage" />, with nothing more to triage until the page has read the task again or the change is refused.</summary>
+    private async Task SendAsync(Func<TaskDetail, TaskDetail> make, Func<Task> triage)
     {
         long taskId = Detail.Id;
         _sentTaskId = taskId;
         try
         {
-            await ActAsync(triage);
+            await ActAsync(() => Changes.MakeAsync(make, triage));
         }
         finally
         {
@@ -213,9 +217,21 @@
         }
     }
 
-    private Task AcceptAsync() => SendAsync(() => Triage.AcceptAsync(Triaged, _accept));
+    private Task AcceptAsync()
+    {
+        PersonSummary? person = _assignable.FirstOrDefault(person => person.Id == _accept.PersonId);
+        (DateOnly? start, DateOnly? due) = (_accept.StartDate, _accept.DueDate);
+        return SendAsync(task => task.Triaged().AssignedTo(person, null).Dated(start, due), () => Triage.AcceptAsync(Triaged, _accept));
+    }
 
-    private Task ClaimAsync() => SendAsync(() => Triage.ClaimAsync(Triaged, Me?.Id));
+    private Task ClaimAsync() =>
+        SendAsync(task => task.Triaged().AssignedTo(Me is null ? null : PersonSummary.Named(Me.Id, Me.Name), null), () => Triage.ClaimAsync(Triaged, Me?.Id));
+
+    private Task ForwardAsync(long teamId)
+    {
+        AssigneeTeam? team = Teams.FirstOrDefault(choice => choice.Id == teamId) is { } chosen ? AssigneeTeam.Named(teamId, chosen.Name) : null;
+        return SendAsync(task => task.Triaged().AssignedTo(null, team), () => Triage.ForwardAsync(Triaged, teamId));
+    }
 
     private Task AskedAsync()
     {
@@ -224,5 +240,5 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task DeclineAsync() => SendAsync(() => Triage.DeclineAsync(Triaged, _decline.Reason));
+    private Task DeclineAsync() => SendAsync(task => task.Triaged().MovedTo(WorkStatus.Rejected), () => Triage.DeclineAsync(Triaged, _decline.Reason));
 }
