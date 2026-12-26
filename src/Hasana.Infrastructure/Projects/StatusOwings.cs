@@ -13,6 +13,12 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
     public async Task<IReadOnlyList<ProjectOwing>> ReadAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken) =>
         OwingOf(await RowsOf(WithCadence(projects)).ToListAsync(cancellationToken), calendar);
 
+    public async Task<IReadOnlyList<ProjectStatusDue>> ReadNextAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken)
+    {
+        List<StatusRow> rows = await RowsOf(WithCadence(projects)).ToListAsync(cancellationToken);
+        return rows.Select(row => (row.Id, Due: ScheduleOf(row, calendar).NextAfter(LatestOf(row)))).Where(row => row.Due is not null).Select(row => new ProjectStatusDue(row.Id, row.Due!.Value)).ToList();
+    }
+
     public async Task<StatusOwingPage> ReadPageAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         List<StatusRow> rows = await RowsOf(WithCadence(projects).OrderBy(project => project.Id).Take(PAGE_SIZE)).OrderBy(row => row.Id).ToListAsync(cancellationToken);
@@ -28,13 +34,17 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
         List<ProjectOwing> owing = [];
         foreach (StatusRow row in rows)
         {
-            StatusMark? latest = row is { LatestPostedAt: { } postedAt, LatestValue: { } value } ? new StatusMark(postedAt, value, row.IsLatestImported) : null;
-            if (new StatusSchedule(row.Cadence, row.CadenceSetAt, calendar) { LateCarriedFor = row.LateCarriedFor, IsReopened = row.IsReopened }.OwingAfter(latest) is { } owed)
+            if (ScheduleOf(row, calendar).OwingAfter(LatestOf(row)) is { } owed)
                 owing.Add(new ProjectOwing(row, owed));
         }
 
         return owing;
     }
+
+    private static StatusSchedule ScheduleOf(StatusRow row, WorkingCalendar calendar) =>
+        new(row.Cadence, row.CadenceSetAt, calendar) { LateCarriedFor = row.LateCarriedFor, IsReopened = row.IsReopened };
+
+    private static StatusMark? LatestOf(StatusRow row) => row is { LatestPostedAt: { } postedAt, LatestValue: { } value } ? new StatusMark(postedAt, value, row.IsLatestImported) : null;
 
     /// <summary>The rows of <paramref name="projects" />, each joined to its own newest Status update, found by id.</summary>
     private IQueryable<StatusRow> RowsOf(IQueryable<Project> projects)

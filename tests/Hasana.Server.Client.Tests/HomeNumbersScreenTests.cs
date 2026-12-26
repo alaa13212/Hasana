@@ -34,7 +34,7 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         Server.Answer<IHomePageService, WidgetForm>(service => service.FollowOwnTeamsAsync(default!, default), form => _stored = _stored.FollowingOwnTeams(form.Kind));
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
             DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.ENGINEERING ? MEMBER : TeamRights.NONE));
-        Server.Answer<IWidgetNumbersService, TeamNumbersQuery, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default),
+        Server.Answer<IWidgetNumbersService, WidgetTeamsQuery, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default),
             query => new[] { ART, ENGINEERING }.Where(team => (query.TeamIds ?? [DefaultServerAnswers.ENGINEERING]).Contains(team.TeamId)).ToList());
     }
 

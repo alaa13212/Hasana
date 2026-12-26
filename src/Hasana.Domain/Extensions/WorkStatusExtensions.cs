@@ -7,6 +7,9 @@ public static class WorkStatusExtensions
     /// <summary>The names of the statuses that close a task, as its activity keeps them.</summary>
     public static readonly string[] CLOSED_NAMES = Enum.GetValues<WorkStatus>().Where(status => status.IsClosed()).Select(status => status.ToString()).ToArray();
 
+    /// <summary>The names of the statuses that complete a task, as its activity keeps them.</summary>
+    public static readonly string[] REACHED_NAMES = Enum.GetValues<WorkStatus>().Where(status => status.IsReached()).Select(status => status.ToString()).ToArray();
+
     /// <summary>Whether the status closes a task: Done, Approved or Rejected.</summary>
     public static bool IsClosed(this WorkStatus status) => status is WorkStatus.Done or WorkStatus.Approved or WorkStatus.Rejected;
 

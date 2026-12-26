@@ -1,0 +1,81 @@
+@inherits ActingComponentBase
+@using Hasana.Application.ActivityGrids
+@using Hasana.Server.Client.Extensions
+@inject IActivityGridService Grids
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_day is not { } day)
+{
+    @if (Refusal is null)
+    {
+        <Loading Shape="LoadingShape.Rows" RowCount="1"/>
+    }
+}
+else
+{
+    @if (day.Items.Count > 0 || day.PrivateCount == 0)
+    {
+        <ItemList TItem="FinishedWorkView" Id="activity-grid-items" Label="@Day.ToWeekdayAndWholeDate()" Items="day.Items" IsPlain="true" EmptyText="@Localizer["FinishedWorkNone"]">
+            <ItemTemplate Context="item">
+                <span class="list-col-grow">
+                    <span class="activity-text"><ActorName Actor="item.Actor"/> @WordsOf(item)</span>
+                    <RelativeTime At="item.At"/>
+                </span>
+            </ItemTemplate>
+        </ItemList>
+    }
+    @if (day.HasMore)
+    {
+        <ActionButton Id="activity-grid-day-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllActivity"]" OnClick="ShowAllAsync"/>
+    }
+    @if (day.PrivateCount > 0)
+    {
+        <PrivateLine Id="activity-grid-private" Text="@Localizer.PrivateFinishedWork(day.PrivateCount)"/>
+    }
+}
+
+@code {
+    private ActivityGridDayView? _day;
+    private bool _isWhole;
+
+    /// <summary>The project, team or portfolio whose finished work is listed, or the organisation.</summary>
+    [Parameter, EditorRequired]
+    public ActivityGridSubject Subject { get; set; }
+
+    /// <summary>The day whose finished work is listed.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Day { get; set; }
+
+    /// <summary>Where a task opens, by its id; null for its project's page.</summary>
+    [Parameter]
+    public Func<long, string>? TaskPath { get; set; }
+
+    protected override ReadSource LoadsFor => new(this, Subject, Day);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _day = await Grids.GetDayAsync(new ActivityGridDayQuery { Subject = Subject, Day = Day, IsWhole = _isWhole }, cancellationToken);
+
+    private Task ShowAllAsync()
+    {
+        _isWhole = true;
+        return LoadAsync();
+    }
+
+    private string? PathOf(FinishedWorkView item) => TaskPath is { } pathOf && item.TaskId is { } taskId ? pathOf(taskId) : item.Path;
+
+    /// <summary>What was finished, without who finished it.</summary>
+    private RenderFragment WordsOf(FinishedWorkView item)
+    {
+        object name = PathOf(item) is { } path ? new LinkedText(item.Name, path) : item.Name;
+        return item.Kind switch
+        {
+            FinishedWorkKind.TaskClosed => Localizer.WithUserText("FinishedWorkClosedTask", name, Localizer.Name(item.Status!.Value)),
+            FinishedWorkKind.MilestoneReached => Localizer.WithUserText("ProjectActivityMilestoneReached", name),
+            FinishedWorkKind.StatusUpdatePosted => Localizer.WithUserText("FinishedWorkPostedStatusUpdate", item.UpdateTitle!, name),
+            FinishedWorkKind.ProjectCompleted => Localizer.WithUserText("FinishedWorkCompletedProject", name),
+            FinishedWorkKind.ProjectReopened => Localizer.WithUserText("FinishedWorkReopenedProject", name),
+            _ => throw new ArgumentOutOfRangeException(nameof(item)),
+        };
+    }
+}

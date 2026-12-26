@@ -7,7 +7,8 @@ public sealed record WidgetArrangement(IReadOnlyList<WidgetPlace> Places, bool I
     public static readonly WidgetArrangement START = new(
         [
             new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.TeamNumbers, true),
-            new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
+            new WidgetPlace(WidgetKind.ActivityGrid), new WidgetPlace(WidgetKind.UpcomingDeadlines), new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Projects, true),
+            new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
         ],
         false);
 

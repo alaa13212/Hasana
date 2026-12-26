@@ -10,4 +10,7 @@ public enum ActivityGridSubjectKind
 
     /// <summary>A portfolio, with the portfolios nested in it at any depth.</summary>
     Portfolio,
+
+    /// <summary>The whole organisation.</summary>
+    Organisation,
 }

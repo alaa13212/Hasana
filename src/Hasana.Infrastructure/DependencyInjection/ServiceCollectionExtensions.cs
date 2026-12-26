@@ -433,7 +433,11 @@ public static class ServiceCollectionExtensions
         services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IPrivateNoteService, PrivateNoteService>();
+        services.AddScoped<IWidgetTeams, WidgetTeams>();
         services.AddScoped<IWidgetNumbersService, WidgetNumbersService>();
+        services.AddScoped<IWidgetProjectsService, WidgetProjectsService>();
+        services.AddScoped<IWidgetDeadlinesService, WidgetDeadlinesService>();
+        services.AddScoped<IRecentActivityService, RecentActivityService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();

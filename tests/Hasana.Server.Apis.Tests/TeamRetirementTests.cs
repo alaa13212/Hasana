@@ -197,7 +197,7 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
         async Task<IReadOnlyList<string>> SeenAsync() =>
         [
             .. (await Api<IMentionService>(film.Huda).SuggestAsync(new MentionSuggestForm { Text = "Film" }, Ct)).Where(item => item.Link.Kind == MentionKind.Team).Select(item => item.Name),
-            .. (await Api<IWidgetNumbersService>(film.Huda).GetTeamsAsync(new TeamNumbersQuery(), Ct)).Select(numbers => numbers.TeamName),
+            .. (await Api<IWidgetNumbersService>(film.Huda).GetTeamsAsync(new WidgetTeamsQuery(), Ct)).Select(numbers => numbers.TeamName),
         ];
     }
 
@@ -248,14 +248,14 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
 
         Assert.Equal("Secret cut", (await film.Rana.Projects.GetProjectAsync(new ProjectQuery { ProjectId = project }, Ct)).Name);
         Assert.Equal([film.Huda.Id, film.Rana.Id], (await film.Rana.Teams.GetMembersAsync(film.Id, Ct)).Select(member => member.PersonId));
-        Assert.Empty(await Api<IWidgetNumbersService>(film.Rana).GetTeamsAsync(new TeamNumbersQuery(), Ct));
+        Assert.Empty(await Api<IWidgetNumbersService>(film.Rana).GetTeamsAsync(new WidgetTeamsQuery(), Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => CompleteAsync(film.Huda, (project, false)));
         await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => Api<IGoalStatusUpdateService>(film.Huda).ReopenAsync(goal, Ct));
 
         await Removals.BringBackAsync(film.Id, Ct);
         await CompleteAsync(film.Huda, (project, false));
         await Api<IGoalStatusUpdateService>(film.Huda).ReopenAsync(goal, Ct);
-        Assert.Single(await Api<IWidgetNumbersService>(film.Rana).GetTeamsAsync(new TeamNumbersQuery(), Ct));
+        Assert.Single(await Api<IWidgetNumbersService>(film.Rana).GetTeamsAsync(new WidgetTeamsQuery(), Ct));
     }
 
     [Fact]

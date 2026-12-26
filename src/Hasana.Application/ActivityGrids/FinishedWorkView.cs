@@ -13,6 +13,9 @@ public sealed record FinishedWorkView(FinishedWorkKind Kind, ActorSummary Actor,
     /// <summary>Where the task or project opens; null for a task of no project the reader may read.</summary>
     public string? Path { get; init; }
 
+    /// <summary>The id of the task; null for work of another kind.</summary>
+    public long? TaskId { get; init; }
+
     /// <summary>The status the task was closed with; null for other kinds.</summary>
     public WorkStatus? Status { get; init; }
 
@@ -26,6 +29,7 @@ public sealed record FinishedWorkView(FinishedWorkKind Kind, ActorSummary Actor,
         return new FinishedWorkView(KindOf(entry.Task, status), ActorSummary.OfEntry(entry, isRuleKnown: false), entry.At, entry.Task.Name)
         {
             Path = pageProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, entry.TaskId) : null,
+            TaskId = entry.TaskId,
             Status = status,
         };
     }

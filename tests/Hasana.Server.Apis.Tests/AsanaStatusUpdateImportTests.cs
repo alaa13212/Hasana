@@ -1,4 +1,5 @@
 using Hasana.Application.ActivityGrids;
+using Hasana.Application.HomePages;
 using Hasana.Application.Agents;
 using Hasana.Application.Import;
 using Hasana.Application.Jobs;
@@ -63,6 +64,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Assert.Equal((string.Empty, "All well."), ((await Updates.GetStatusUpdateAsync(earlier.Id, Ct)).NextSteps, (await Updates.GetStatusUpdateAsync(earlier.Id, Ct)).CurrentProgress));
         ActivityGridView grid = await _workspace.Server.Api<IActivityGridService>(_lead.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Project, project) }, Ct);
         Assert.Empty(grid.Days);
+        Assert.Empty((await _workspace.Server.Api<IRecentActivityService>(_lead.Browser).GetAsync(new RecentActivityQuery(), Ct)).Items);
     }
 
     [Fact]

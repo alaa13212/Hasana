@@ -194,9 +194,9 @@ public sealed class WidgetNumbersTests(PostgresContainer postgres) : IAsyncLifet
     private IWidgetNumbersService Numbers(TestWorkspace.Member member) => _workspace.Server.Api<IWidgetNumbersService>(member.Browser);
 
     private Task<IReadOnlyList<TeamNumbers>> TeamsAsync(TestWorkspace.Member member, params long[] teamIds) =>
-        Numbers(member).GetTeamsAsync(new TeamNumbersQuery { TeamIds = [.. teamIds] }, Ct);
+        Numbers(member).GetTeamsAsync(new WidgetTeamsQuery { TeamIds = [.. teamIds] }, Ct);
 
-    private async Task<IEnumerable<string>> OwnAsync(TestWorkspace.Member member) => (await Numbers(member).GetTeamsAsync(new TeamNumbersQuery(), Ct)).Select(team => team.TeamName);
+    private async Task<IEnumerable<string>> OwnAsync(TestWorkspace.Member member) => (await Numbers(member).GetTeamsAsync(new WidgetTeamsQuery(), Ct)).Select(team => team.TeamName);
 
     private Task<SearchResults> SearchAsync(TestWorkspace.Member member, FilterGroup filter) =>
         _workspace.Server.Api<ISearchService>(member.Browser).SearchAsync(new SearchForm { Where = filter }, Ct);
