@@ -92,8 +92,8 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task<Dictionary<string, long>> ScansAsync(string[] indexes)
     {
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        return await db.Database.SqlQuery<IndexScans>($"SELECT indexrelname::text AS name, idx_scan AS count FROM pg_stat_user_indexes WHERE indexrelname = ANY({indexes})")
-            .ToDictionaryAsync(index => index.Name, index => index.Count, Ct);
+        return await db.Database.SqlQuery<IndexScans>($"SELECT indexrelname::text AS name, idx_scan AS count FROM pg_stat_user_indexes")
+            .Where(index => indexes.Contains(index.Name)).ToDictionaryAsync(index => index.Name, index => index.Count, Ct);
     }
 
     private sealed record IndexScans(string Name, long Count);
