@@ -13,7 +13,7 @@ internal partial class Initial : Migration
     private static readonly string[] SEARCHED_TABLES =
     [
         "tasks", "comments", "attachments", "review_verdicts", "deliverables", "decision_rounds", "decision_options", "task_field_values", "projects", "teams", "people",
-        "recorded_decisions", "portfolios",
+        "recorded_decisions", "portfolios", "goals", "forms",
     ];
 
     /// <inheritdoc />
@@ -58,24 +58,6 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_asana_projects", x => x.id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "asana_users",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
-                email = table.Column<string>(type: "text", nullable: true),
-                is_active = table.Column<bool>(type: "boolean", nullable: false),
-                is_guest = table.Column<bool>(type: "boolean", nullable: false),
-                arrival = table.Column<int>(type: "integer", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_asana_users", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -128,6 +110,18 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "gone_teams",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_gone_teams", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "jobs",
             columns: table => new
             {
@@ -147,6 +141,20 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "outside_sendings",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                connection = table.Column<string>(type: "character varying(45)", maxLength: 45, nullable: false),
+                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_outside_sendings", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "people",
             columns: table => new
             {
@@ -159,10 +167,15 @@ internal partial class Initial : Migration
                 language = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                 has_letter_shortcuts = table.Column<bool>(type: "boolean", nullable: false),
                 provider_subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                provider_email = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: true),
+                did_provider_give_refresh_token = table.Column<bool>(type: "boolean", nullable: true),
                 encrypted_authenticator_secret = table.Column<string>(type: "text", nullable: true),
                 authenticator_last_step = table.Column<long>(type: "bigint", nullable: true),
                 authenticator_failed_attempts = table.Column<int>(type: "integer", nullable: false),
                 authenticator_locked_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                session_version = table.Column<int>(type: "integer", nullable: false),
+                pull_request_reads = table.Column<int>(type: "integer", nullable: false),
+                pull_request_reads_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 deactivated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 search_text = table.Column<string>(type: "text", nullable: false)
@@ -180,7 +193,8 @@ internal partial class Initial : Migration
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 traded_token_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 encrypted_given_token = table.Column<string>(type: "text", nullable: false),
-                traded_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                traded_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                groups_read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
@@ -198,6 +212,21 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_push_key_pairs", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_gone_names",
+            columns: table => new
+            {
+                thing = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                thing_id = table.Column<long>(type: "bigint", nullable: false),
+                project_id = table.Column<long>(type: "bigint", nullable: false),
+                role_filling = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_gone_names", x => new { x.thing, x.thing_id, x.project_id });
             });
 
         migrationBuilder.CreateTable(
@@ -236,13 +265,45 @@ internal partial class Initial : Migration
                 client_id = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                 encrypted_client_secret = table.Column<string>(type: "text", nullable: false),
                 allowed_domains = table.Column<string[]>(type: "text[]", nullable: false),
-                has_refresh_tokens = table.Column<bool>(type: "boolean", nullable: false),
+                has_listed_refresh_tokens = table.Column<bool>(type: "boolean", nullable: false),
                 is_password_sign_in_off = table.Column<bool>(type: "boolean", nullable: false),
                 connected_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_sign_in_providers", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "slack_connections",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                workspace_id = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                workspace_name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                encrypted_token = table.Column<string>(type: "text", nullable: false),
+                client_id = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                encrypted_client_secret = table.Column<string>(type: "text", nullable: false),
+                problem = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                paused_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_slack_connections", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "taken_saves",
+            columns: table => new
+            {
+                editor_id = table.Column<Guid>(type: "uuid", nullable: false),
+                number = table.Column<int>(type: "integer", nullable: false),
+                version = table.Column<int>(type: "integer", nullable: false),
+                taken_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_taken_saves", x => x.editor_id);
             });
 
         migrationBuilder.CreateTable(
@@ -256,7 +317,9 @@ internal partial class Initial : Migration
                 is_lead_only = table.Column<bool>(type: "boolean", nullable: false),
                 is_claiming_allowed = table.Column<bool>(type: "boolean", nullable: false),
                 triage_target_working_days = table.Column<int>(type: "integer", nullable: false),
+                is_form_required = table.Column<bool>(type: "boolean", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                retired_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 search_text = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
@@ -267,6 +330,32 @@ internal partial class Initial : Migration
                     column: x => x.parent_id,
                     principalTable: "teams",
                     principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "turnstile_keys",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false),
+                site_key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                encrypted_secret = table.Column<string>(type: "text", nullable: false),
+                state = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_turnstile_keys", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "used_sums",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_used_sums", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -282,6 +371,19 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_weekly_capacity_defaults", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "wrong_password_counts",
+            columns: table => new
+            {
+                email_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                count = table.Column<int>(type: "integer", nullable: false),
+                last_tried_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_wrong_password_counts", x => x.email_hash);
             });
 
         migrationBuilder.CreateTable(
@@ -330,7 +432,11 @@ internal partial class Initial : Migration
                 goal_year_start_month = table.Column<int>(type: "integer", nullable: false),
                 is_authenticator_code_required = table.Column<bool>(type: "boolean", nullable: false),
                 is_push_on = table.Column<bool>(type: "boolean", nullable: false),
+                is_slack_on = table.Column<bool>(type: "boolean", nullable: false),
+                can_slack_name_private_work = table.Column<bool>(type: "boolean", nullable: false),
                 reminder_hour = table.Column<int>(type: "integer", nullable: false),
+                has_named_figures = table.Column<bool>(type: "boolean", nullable: false),
+                can_open_forms_to_anyone = table.Column<bool>(type: "boolean", nullable: false),
                 team_source = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                 colour = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: true),
                 dark_colour = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: true),
@@ -393,7 +499,10 @@ internal partial class Initial : Migration
                 access_expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 refresh_family_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 refresh_secret_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                encrypted_provider_token = table.Column<string>(type: "text", nullable: true)
+                sign_in_method = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                session_version = table.Column<int>(type: "integer", nullable: false),
+                encrypted_provider_token = table.Column<string>(type: "text", nullable: true),
+                groups_read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
@@ -446,6 +555,31 @@ internal partial class Initial : Migration
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "asana_users",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                email = table.Column<string>(type: "text", nullable: true),
+                person_id = table.Column<long>(type: "bigint", nullable: true),
+                is_active = table.Column<bool>(type: "boolean", nullable: true),
+                is_guest = table.Column<bool>(type: "boolean", nullable: true),
+                arrival = table.Column<int>(type: "integer", nullable: false),
+                is_arrival_chosen = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_asana_users", x => x.id);
+                table.ForeignKey(
+                    name: "fk_asana_users_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
@@ -545,6 +679,26 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "notice_choices",
+            columns: table => new
+            {
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                topic = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                is_on = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_notice_choices", x => new { x.person_id, x.channel, x.topic });
+                table.ForeignKey(
+                    name: "fk_notice_choices_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "organisation_setting_changes",
             columns: table => new
             {
@@ -576,6 +730,7 @@ internal partial class Initial : Migration
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 person_id = table.Column<long>(type: "bigint", nullable: false),
                 token_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                emailed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -590,18 +745,47 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "push_choices",
+            name: "pending_mentions",
             columns: table => new
             {
-                person_id = table.Column<long>(type: "bigint", nullable: false),
-                topic = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                is_on = table.Column<bool>(type: "boolean", nullable: false)
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                item_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                item_id = table.Column<long>(type: "bigint", nullable: false),
+                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                target_id = table.Column<long>(type: "bigint", nullable: false),
+                writer_id = table.Column<long>(type: "bigint", nullable: false),
+                is_new = table.Column<bool>(type: "boolean", nullable: false),
+                written_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_push_choices", x => new { x.person_id, x.topic });
+                table.PrimaryKey("pk_pending_mentions", x => x.id);
                 table.ForeignKey(
-                    name: "fk_push_choices_people_person_id",
+                    name: "fk_pending_mentions_people_writer_id",
+                    column: x => x.writer_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "private_notes",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                title = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                title_version = table.Column<int>(type: "integer", nullable: false),
+                description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_private_notes", x => x.id);
+                table.ForeignKey(
+                    name: "fk_private_notes_people_person_id",
                     column: x => x.person_id,
                     principalTable: "people",
                     principalColumn: "id",
@@ -645,7 +829,8 @@ internal partial class Initial : Migration
                 position = table.Column<int>(type: "integer", nullable: false),
                 text = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 filter_text = table.Column<string>(type: "text", nullable: true),
-                scope_text = table.Column<string>(type: "text", nullable: true)
+                scope_text = table.Column<string>(type: "text", nullable: true),
+                report_text = table.Column<string>(type: "text", nullable: true)
             },
             constraints: table =>
             {
@@ -653,6 +838,28 @@ internal partial class Initial : Migration
                 table.ForeignKey(
                     name: "fk_saved_searches_people_owner_id",
                     column: x => x.owner_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "slack_links",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                slack_user_id = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                is_refused = table.Column<bool>(type: "boolean", nullable: false),
+                next_message_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_slack_links", x => x.id);
+                table.ForeignKey(
+                    name: "fk_slack_links_people_person_id",
+                    column: x => x.person_id,
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -678,6 +885,26 @@ internal partial class Initial : Migration
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "asana_goal_teams",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_asana_goal_teams", x => x.id);
+                table.ForeignKey(
+                    name: "fk_asana_goal_teams_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
@@ -725,46 +952,6 @@ internal partial class Initial : Migration
                     principalTable: "teams",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "goals",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                visibility = table.Column<int>(type: "integer", nullable: false),
-                team_id = table.Column<long>(type: "bigint", nullable: true),
-                owner_id = table.Column<long>(type: "bigint", nullable: true),
-                description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
-                line = table.Column<int>(type: "integer", nullable: false),
-                line_started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                measure_start = table.Column<decimal>(type: "numeric", nullable: false),
-                measure_target = table.Column<decimal>(type: "numeric", nullable: false),
-                measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                period_ends_on = table.Column<DateOnly>(type: "date", nullable: false),
-                period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
-                period_number = table.Column<int>(type: "integer", nullable: false),
-                period_starts_on = table.Column<DateOnly>(type: "date", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_goals", x => x.id);
-                table.ForeignKey(
-                    name: "fk_goals_people_owner_id",
-                    column: x => x.owner_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_goals_teams_team_id",
-                    column: x => x.team_id,
-                    principalTable: "teams",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -834,8 +1021,14 @@ internal partial class Initial : Migration
                 team_id = table.Column<long>(type: "bigint", nullable: false),
                 project_visibility = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 description = table.Column<string>(type: "text", nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false),
                 shift_mode = table.Column<int>(type: "integer", nullable: false),
                 status_cadence = table.Column<int>(type: "integer", nullable: false),
+                should_complete_on_approval = table.Column<bool>(type: "boolean", nullable: false),
+                should_count_stale_approvals = table.Column<bool>(type: "boolean", nullable: false),
+                should_require_merge = table.Column<bool>(type: "boolean", nullable: false),
+                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                deleted_by_id = table.Column<long>(type: "bigint", nullable: true),
                 name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 created_by_id = table.Column<long>(type: "bigint", nullable: false),
@@ -859,7 +1052,59 @@ internal partial class Initial : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
+                    name: "fk_project_templates_people_deleted_by_id",
+                    column: x => x.deleted_by_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
                     name: "fk_project_templates_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_gone_projects",
+            columns: table => new
+            {
+                project_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: false),
+                visibility = table.Column<int>(type: "integer", nullable: false),
+                member_ids = table.Column<long[]>(type: "bigint[]", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_gone_projects", x => x.project_id);
+                table.ForeignKey(
+                    name: "fk_rule_gone_projects_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "team_departures",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                team_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_team_departures", x => x.id);
+                table.ForeignKey(
+                    name: "fk_team_departures_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_team_departures_teams_team_id",
                     column: x => x.team_id,
                     principalTable: "teams",
                     principalColumn: "id",
@@ -933,7 +1178,10 @@ internal partial class Initial : Migration
                 code_challenge = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 access = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 resource = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                sign_in_method = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                session_version = table.Column<int>(type: "integer", nullable: false),
                 encrypted_provider_token = table.Column<string>(type: "text", nullable: true),
+                groups_read_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 connection_id = table.Column<long>(type: "bigint", nullable: true)
             },
@@ -966,7 +1214,8 @@ internal partial class Initial : Migration
                 person_id = table.Column<long>(type: "bigint", nullable: false),
                 kind = table.Column<int>(type: "integer", nullable: false),
                 position = table.Column<int>(type: "integer", nullable: false),
-                is_full_width = table.Column<bool>(type: "boolean", nullable: false)
+                is_full_width = table.Column<bool>(type: "boolean", nullable: false),
+                team_ids = table.Column<List<long>>(type: "bigint[]", nullable: true)
             },
             constraints: table =>
             {
@@ -1018,7 +1267,17 @@ internal partial class Initial : Migration
                 subject = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                 subject_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                 waits_on = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                date = table.Column<DateOnly>(type: "date", nullable: true)
+                date = table.Column<DateOnly>(type: "date", nullable: true),
+                asana_figure_current = table.Column<decimal>(type: "numeric", nullable: true),
+                asana_figure_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                asana_figure_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
+                asana_figure_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
+                asana_figure_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                figure_current = table.Column<decimal>(type: "numeric", nullable: true),
+                figure_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                figure_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
+                figure_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
+                figure_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true)
             },
             constraints: table =>
             {
@@ -1120,6 +1379,7 @@ internal partial class Initial : Migration
                 import_load_id = table.Column<long>(type: "bigint", nullable: true),
                 asana_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                 description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false),
                 search_text = table.Column<string>(type: "text", nullable: false),
                 deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 deleted_by_id = table.Column<long>(type: "bigint", nullable: true)
@@ -1201,6 +1461,26 @@ internal partial class Initial : Migration
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "asana_goals",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                name = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                goal_team_id = table.Column<long>(type: "bigint", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_asana_goals", x => x.id);
+                table.ForeignKey(
+                    name: "fk_asana_goals_asana_goal_teams_goal_team_id",
+                    column: x => x.goal_team_id,
+                    principalTable: "asana_goal_teams",
+                    principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
@@ -1294,84 +1574,6 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "goal_members",
-            columns: table => new
-            {
-                goal_id = table.Column<long>(type: "bigint", nullable: false),
-                person_id = table.Column<long>(type: "bigint", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_goal_members", x => new { x.goal_id, x.person_id });
-                table.ForeignKey(
-                    name: "fk_goal_members_goals_goal_id",
-                    column: x => x.goal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_members_people_person_id",
-                    column: x => x.person_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "goal_values",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                goal_id = table.Column<long>(type: "bigint", nullable: false),
-                line = table.Column<int>(type: "integer", nullable: false),
-                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                number = table.Column<decimal>(type: "numeric", nullable: false),
-                person_id = table.Column<long>(type: "bigint", nullable: false),
-                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_goal_values", x => x.id);
-                table.ForeignKey(
-                    name: "fk_goal_values_goals_goal_id",
-                    column: x => x.goal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_values_people_person_id",
-                    column: x => x.person_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "project_template_fields",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                project_template_id = table.Column<long>(type: "bigint", nullable: false),
-                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                kind = table.Column<int>(type: "integer", nullable: false),
-                position = table.Column<int>(type: "integer", nullable: false),
-                option_names = table.Column<string[]>(type: "text[]", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_project_template_fields", x => x.id);
-                table.ForeignKey(
-                    name: "fk_project_template_fields_project_templates_project_template_",
-                    column: x => x.project_template_id,
-                    principalTable: "project_templates",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
             name: "project_template_members",
             columns: table => new
             {
@@ -1389,6 +1591,84 @@ internal partial class Initial : Migration
                     onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
                     name: "fk_project_template_members_project_templates_project_template",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "project_template_parts",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                project_template_id = table.Column<long>(type: "bigint", nullable: false),
+                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false),
+                is_on = table.Column<bool>(type: "boolean", nullable: false),
+                content = table.Column<string>(type: "jsonb", nullable: false),
+                version = table.Column<int>(type: "integer", nullable: false),
+                saved_by_id = table.Column<long>(type: "bigint", nullable: false),
+                saved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_project_template_parts", x => x.id);
+                table.ForeignKey(
+                    name: "fk_project_template_parts_people_saved_by_id",
+                    column: x => x.saved_by_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_project_template_parts_project_templates_project_template_id",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "project_template_required_reviewers",
+            columns: table => new
+            {
+                project_template_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_project_template_required_reviewers", x => new { x.project_template_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_project_template_required_reviewers_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_project_template_required_reviewers_project_templates_proje",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "project_template_roles",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                project_template_id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_project_template_roles", x => x.id);
+                table.ForeignKey(
+                    name: "fk_project_template_roles_project_templates_project_template_id",
                     column: x => x.project_template_id,
                     principalTable: "project_templates",
                     principalColumn: "id",
@@ -1487,57 +1767,6 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "access_requests",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                requester_id = table.Column<long>(type: "bigint", nullable: false),
-                project_id = table.Column<long>(type: "bigint", nullable: true),
-                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
-                goal_id = table.Column<long>(type: "bigint", nullable: true),
-                state = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                answered_by_id = table.Column<long>(type: "bigint", nullable: true),
-                reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_access_requests", x => x.id);
-                table.CheckConstraint("ck_access_requests_one_item", "num_nonnulls(project_id, portfolio_id, goal_id) = 1");
-                table.ForeignKey(
-                    name: "fk_access_requests_goals_goal_id",
-                    column: x => x.goal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_access_requests_people_answered_by_id",
-                    column: x => x.answered_by_id,
-                    principalTable: "people",
-                    principalColumn: "id");
-                table.ForeignKey(
-                    name: "fk_access_requests_people_requester_id",
-                    column: x => x.requester_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_access_requests_portfolios_portfolio_id",
-                    column: x => x.portfolio_id,
-                    principalTable: "portfolios",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_access_requests_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
             name: "custom_fields",
             columns: table => new
             {
@@ -1561,130 +1790,22 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "goal_activities",
+            name: "project_template_fields",
             columns: table => new
             {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                goal_id = table.Column<long>(type: "bigint", nullable: false),
-                actor_id = table.Column<long>(type: "bigint", nullable: true),
-                actor_kind = table.Column<int>(type: "integer", nullable: false),
-                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                from_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                to_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                from_owner_id = table.Column<long>(type: "bigint", nullable: true),
-                to_owner_id = table.Column<long>(type: "bigint", nullable: true),
-                item_kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                subgoal_id = table.Column<long>(type: "bigint", nullable: true),
-                project_id = table.Column<long>(type: "bigint", nullable: true),
-                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
-                from_weight = table.Column<int>(type: "integer", nullable: true),
-                to_weight = table.Column<int>(type: "integer", nullable: true),
-                from_visibility = table.Column<int>(type: "integer", nullable: true),
-                to_visibility = table.Column<int>(type: "integer", nullable: true),
-                from_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                from_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
-                from_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
-                from_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                from_period_ends_on = table.Column<DateOnly>(type: "date", nullable: true),
-                from_period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
-                from_period_number = table.Column<int>(type: "integer", nullable: true),
-                from_period_starts_on = table.Column<DateOnly>(type: "date", nullable: true),
-                to_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                to_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
-                to_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
-                to_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
-                to_period_ends_on = table.Column<DateOnly>(type: "date", nullable: true),
-                to_period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
-                to_period_number = table.Column<int>(type: "integer", nullable: true),
-                to_period_starts_on = table.Column<DateOnly>(type: "date", nullable: true)
+                id = table.Column<long>(type: "bigint", nullable: false, defaultValueSql: "nextval('custom_fields_id_seq')"),
+                project_template_id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                kind = table.Column<int>(type: "integer", nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_goal_activities", x => x.id);
+                table.PrimaryKey("pk_project_template_fields", x => x.id);
                 table.ForeignKey(
-                    name: "fk_goal_activities_goals_goal_id",
-                    column: x => x.goal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_activities_goals_subgoal_id",
-                    column: x => x.subgoal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_goal_activities_people_actor_id",
-                    column: x => x.actor_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_goal_activities_people_from_owner_id",
-                    column: x => x.from_owner_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_goal_activities_people_to_owner_id",
-                    column: x => x.to_owner_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_goal_activities_portfolios_portfolio_id",
-                    column: x => x.portfolio_id,
-                    principalTable: "portfolios",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_goal_activities_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "goal_connections",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                goal_id = table.Column<long>(type: "bigint", nullable: false),
-                subgoal_id = table.Column<long>(type: "bigint", nullable: true),
-                project_id = table.Column<long>(type: "bigint", nullable: true),
-                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
-                weight = table.Column<int>(type: "integer", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_goal_connections", x => x.id);
-                table.CheckConstraint("ck_goal_connections_one_item", "num_nonnulls(subgoal_id, project_id, portfolio_id) = 1");
-                table.ForeignKey(
-                    name: "fk_goal_connections_goals_goal_id",
-                    column: x => x.goal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_connections_goals_subgoal_id",
-                    column: x => x.subgoal_id,
-                    principalTable: "goals",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_connections_portfolios_portfolio_id",
-                    column: x => x.portfolio_id,
-                    principalTable: "portfolios",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_goal_connections_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
+                    name: "fk_project_template_fields_project_templates_project_template_",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
@@ -1897,6 +2018,72 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "rules",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                team_id = table.Column<long>(type: "bigint", nullable: true),
+                person_id = table.Column<long>(type: "bigint", nullable: true),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false),
+                is_on = table.Column<bool>(type: "boolean", nullable: false),
+                waits_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                trigger_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                trigger_choice = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                trigger_section_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                trigger_person_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_team_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_role_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_field_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_option_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_tag_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_form_id = table.Column<long>(type: "bigint", nullable: true),
+                trigger_date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                trigger_day_offset = table.Column<int>(type: "integer", nullable: true),
+                trigger_day_unit = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                conditions_text = table.Column<string>(type: "text", nullable: true),
+                can_run_on_subtasks = table.Column<bool>(type: "boolean", nullable: false),
+                can_be_set_off_by_rules = table.Column<bool>(type: "boolean", nullable: false),
+                version = table.Column<int>(type: "integer", nullable: false),
+                saved_by_id = table.Column<long>(type: "bigint", nullable: false),
+                saved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                health = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rules", x => x.id);
+                table.CheckConstraint("ck_rules_one_holder", "num_nonnulls(project_id, team_id, person_id) = 1");
+                table.ForeignKey(
+                    name: "fk_rules_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rules_people_saved_by_id",
+                    column: x => x.saved_by_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_rules_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rules_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "saved_views",
             columns: table => new
             {
@@ -1978,20 +2165,20 @@ internal partial class Initial : Migration
                 id = table.Column<long>(type: "bigint", nullable: false)
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 project_id = table.Column<long>(type: "bigint", nullable: false),
+                is_by_agent = table.Column<bool>(type: "boolean", nullable: false),
+                progress_task_count = table.Column<int>(type: "integer", nullable: true),
+                progress_completed_task_count = table.Column<int>(type: "integer", nullable: true),
+                progress_milestone_count = table.Column<int>(type: "integer", nullable: true),
+                progress_reached_milestone_count = table.Column<int>(type: "integer", nullable: true),
+                progress_late_task_count = table.Column<int>(type: "integer", nullable: true),
                 value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 current_progress = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
                 next_steps = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
                 author_id = table.Column<long>(type: "bigint", nullable: true),
-                is_by_agent = table.Column<bool>(type: "boolean", nullable: false),
                 posted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 is_edited = table.Column<bool>(type: "boolean", nullable: false),
-                is_imported = table.Column<bool>(type: "boolean", nullable: false),
-                progress_task_count = table.Column<int>(type: "integer", nullable: true),
-                progress_completed_task_count = table.Column<int>(type: "integer", nullable: true),
-                progress_milestone_count = table.Column<int>(type: "integer", nullable: true),
-                progress_reached_milestone_count = table.Column<int>(type: "integer", nullable: true),
-                progress_late_task_count = table.Column<int>(type: "integer", nullable: true)
+                is_imported = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {
@@ -2016,7 +2203,10 @@ internal partial class Initial : Migration
             {
                 id = table.Column<long>(type: "bigint", nullable: false)
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                project_id = table.Column<long>(type: "bigint", nullable: false),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                project_template_id = table.Column<long>(type: "bigint", nullable: true),
+                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                deleted_by_id = table.Column<long>(type: "bigint", nullable: true),
                 name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 created_by_id = table.Column<long>(type: "bigint", nullable: false),
@@ -2027,6 +2217,7 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_task_templates", x => x.id);
+                table.CheckConstraint("ck_task_templates_one_owner", "num_nonnulls(project_id, project_template_id) = 1");
                 table.ForeignKey(
                     name: "fk_task_templates_people_changed_by_id",
                     column: x => x.changed_by_id,
@@ -2039,6 +2230,17 @@ internal partial class Initial : Migration
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_task_templates_people_deleted_by_id",
+                    column: x => x.deleted_by_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_task_templates_project_templates_project_template_id",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
                     name: "fk_task_templates_projects_project_id",
                     column: x => x.project_id,
@@ -2120,6 +2322,56 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "asana_goal_connections",
+            columns: table => new
+            {
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_asana_goal_connections", x => new { x.goal_id, x.gid });
+                table.ForeignKey(
+                    name: "fk_asana_goal_connections_asana_goals_goal_id",
+                    column: x => x.goal_id,
+                    principalTable: "asana_goals",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "import_load_goals",
+            columns: table => new
+            {
+                load_id = table.Column<long>(type: "bigint", nullable: false),
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: true),
+                position = table.Column<int>(type: "integer", nullable: false),
+                is_done = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_import_load_goals", x => new { x.load_id, x.goal_id });
+                table.ForeignKey(
+                    name: "fk_import_load_goals_asana_goals_goal_id",
+                    column: x => x.goal_id,
+                    principalTable: "asana_goals",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_import_load_goals_import_loads_load_id",
+                    column: x => x.load_id,
+                    principalTable: "import_loads",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_import_load_goals_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
             name: "portfolio_field_options",
             columns: table => new
             {
@@ -2162,22 +2414,21 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "goal_description_revisions",
+            name: "project_template_field_options",
             columns: table => new
             {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                activity_id = table.Column<long>(type: "bigint", nullable: false),
-                before = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
-                after = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false)
+                id = table.Column<long>(type: "bigint", nullable: false, defaultValueSql: "nextval('custom_field_options_id_seq')"),
+                project_template_field_id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_goal_description_revisions", x => x.id);
+                table.PrimaryKey("pk_project_template_field_options", x => x.id);
                 table.ForeignKey(
-                    name: "fk_goal_description_revisions_goal_activities_activity_id",
-                    column: x => x.activity_id,
-                    principalTable: "goal_activities",
+                    name: "fk_project_template_field_options_project_template_fields_proj",
+                    column: x => x.project_template_field_id,
+                    principalTable: "project_template_fields",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
@@ -2247,6 +2498,178 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "project_activities",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                project_id = table.Column<long>(type: "bigint", nullable: false),
+                actor_id = table.Column<long>(type: "bigint", nullable: true),
+                actor_kind = table.Column<int>(type: "integer", nullable: false),
+                rule_id = table.Column<long>(type: "bigint", nullable: true),
+                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                from_visibility = table.Column<int>(type: "integer", nullable: true),
+                to_visibility = table.Column<int>(type: "integer", nullable: true),
+                from_cadence = table.Column<int>(type: "integer", nullable: true),
+                to_cadence = table.Column<int>(type: "integer", nullable: true),
+                from_shift_mode = table.Column<int>(type: "integer", nullable: true),
+                to_shift_mode = table.Column<int>(type: "integer", nullable: true),
+                from_date = table.Column<DateOnly>(type: "date", nullable: true),
+                to_date = table.Column<DateOnly>(type: "date", nullable: true),
+                milestone_id = table.Column<long>(type: "bigint", nullable: true),
+                from_owner_id = table.Column<long>(type: "bigint", nullable: true),
+                to_owner_id = table.Column<long>(type: "bigint", nullable: true),
+                role_person_id = table.Column<long>(type: "bigint", nullable: true),
+                from_label_or_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                to_label_or_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_project_activities", x => x.id);
+                table.ForeignKey(
+                    name: "fk_project_activities_people_actor_id",
+                    column: x => x.actor_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_project_activities_people_from_owner_id",
+                    column: x => x.from_owner_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_project_activities_people_role_person_id",
+                    column: x => x.role_person_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_project_activities_people_to_owner_id",
+                    column: x => x.to_owner_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_project_activities_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_project_activities_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_actions",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false),
+                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                section_id = table.Column<long>(type: "bigint", nullable: true),
+                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                person_id = table.Column<long>(type: "bigint", nullable: true),
+                team_id = table.Column<long>(type: "bigint", nullable: true),
+                role_id = table.Column<long>(type: "bigint", nullable: true),
+                comment = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                follower_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                follower_role_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                roles = table.Column<int>(type: "integer", nullable: false),
+                field_id = table.Column<long>(type: "bigint", nullable: true),
+                field_text = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                field_number = table.Column<decimal>(type: "numeric", nullable: true),
+                option_id = table.Column<long>(type: "bigint", nullable: true),
+                tag_id = table.Column<long>(type: "bigint", nullable: true),
+                date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                counted_from = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                day_offset = table.Column<int>(type: "integer", nullable: true),
+                day_unit = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                new_tasks = table.Column<string>(type: "jsonb", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_actions", x => x.id);
+                table.ForeignKey(
+                    name: "fk_rule_actions_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_field_namings",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                kind = table.Column<int>(type: "integer", nullable: false),
+                field_ids = table.Column<long[]>(type: "bigint[]", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_field_namings", x => new { x.rule_id, x.name, x.kind });
+                table.ForeignKey(
+                    name: "fk_rule_field_namings_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_namings",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                thing = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                thing_id = table.Column<long>(type: "bigint", nullable: false),
+                is_needed_to_run = table.Column<bool>(type: "boolean", nullable: false),
+                fault = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_namings", x => new { x.rule_id, x.thing, x.thing_id });
+                table.ForeignKey(
+                    name: "fk_rule_namings_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_seats",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_seats", x => new { x.rule_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_rule_seats_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rule_seats_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "forms",
             columns: table => new
             {
@@ -2256,16 +2679,44 @@ internal partial class Initial : Migration
                 name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 introduction = table.Column<string>(type: "character varying(20000)", maxLength: 20000, nullable: false),
                 after_sending = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false),
-                is_open = table.Column<bool>(type: "boolean", nullable: false),
+                audience = table.Column<int>(type: "integer", nullable: false),
+                link_key = table.Column<Guid>(type: "uuid", nullable: false),
+                pace = table.Column<int>(type: "integer", nullable: false),
+                name_ask = table.Column<int>(type: "integer", nullable: false),
+                email_ask = table.Column<int>(type: "integer", nullable: false),
+                is_offered = table.Column<bool>(type: "boolean", nullable: false),
                 is_named_by_pattern = table.Column<bool>(type: "boolean", nullable: false),
                 is_assigning_nobody = table.Column<bool>(type: "boolean", nullable: false),
                 intake_team_id = table.Column<long>(type: "bigint", nullable: true),
+                deleted_team_id = table.Column<long>(type: "bigint", nullable: true),
                 section_id = table.Column<long>(type: "bigint", nullable: true),
-                version = table.Column<int>(type: "integer", nullable: false)
+                version = table.Column<int>(type: "integer", nullable: false),
+                saves = table.Column<int>(type: "integer", nullable: false),
+                saved_by_id = table.Column<long>(type: "bigint", nullable: false),
+                saved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                search_text = table.Column<string>(type: "text", nullable: false),
+                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                deleted_by_id = table.Column<long>(type: "bigint", nullable: true)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_forms", x => x.id);
+                table.ForeignKey(
+                    name: "fk_forms_gone_teams_deleted_team_id",
+                    column: x => x.deleted_team_id,
+                    principalTable: "gone_teams",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_forms_people_deleted_by_id",
+                    column: x => x.deleted_by_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_forms_people_saved_by_id",
+                    column: x => x.saved_by_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "fk_forms_projects_project_id",
                     column: x => x.project_id,
@@ -2284,6 +2735,30 @@ internal partial class Initial : Migration
                     principalTable: "teams",
                     principalColumn: "id",
                     onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "section_folds",
+            columns: table => new
+            {
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                section_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_section_folds", x => new { x.person_id, x.section_id });
+                table.ForeignKey(
+                    name: "fk_section_folds_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_section_folds_sections_section_id",
+                    column: x => x.section_id,
+                    principalTable: "sections",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -2358,11 +2833,14 @@ internal partial class Initial : Migration
                 depth = table.Column<int>(type: "integer", nullable: false),
                 name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                 description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false),
                 start_after = table.Column<int>(type: "integer", nullable: true),
                 due_after = table.Column<int>(type: "integer", nullable: true),
                 assignee_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 assignee_id = table.Column<long>(type: "bigint", nullable: true),
                 assignee_team_id = table.Column<long>(type: "bigint", nullable: true),
+                deleted_team_id = table.Column<long>(type: "bigint", nullable: true),
+                assignee_role_id = table.Column<long>(type: "bigint", nullable: true),
                 is_milestone = table.Column<bool>(type: "boolean", nullable: false),
                 repeat_interval = table.Column<int>(type: "integer", nullable: true),
                 repeat_kind = table.Column<int>(type: "integer", nullable: true),
@@ -2373,11 +2851,22 @@ internal partial class Initial : Migration
             {
                 table.PrimaryKey("pk_task_template_tasks", x => x.id);
                 table.ForeignKey(
+                    name: "fk_task_template_tasks_gone_teams_deleted_team_id",
+                    column: x => x.deleted_team_id,
+                    principalTable: "gone_teams",
+                    principalColumn: "id");
+                table.ForeignKey(
                     name: "fk_task_template_tasks_people_assignee_id",
                     column: x => x.assignee_id,
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_task_template_tasks_project_template_roles_assignee_role_id",
+                    column: x => x.assignee_role_id,
+                    principalTable: "project_template_roles",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
                 table.ForeignKey(
                     name: "fk_task_template_tasks_task_templates_task_template_id",
                     column: x => x.task_template_id,
@@ -2426,87 +2915,24 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "rules",
+            name: "project_description_revisions",
             columns: table => new
             {
                 id = table.Column<long>(type: "bigint", nullable: false)
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                project_id = table.Column<long>(type: "bigint", nullable: false),
-                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                position = table.Column<int>(type: "integer", nullable: false),
-                is_on = table.Column<bool>(type: "boolean", nullable: false),
-                waits_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                trigger_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                trigger_choice = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                trigger_section_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                trigger_person_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_team_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_field_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_option_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_tag_id = table.Column<long>(type: "bigint", nullable: true),
-                trigger_date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                trigger_day_offset = table.Column<int>(type: "integer", nullable: true),
-                trigger_day_unit = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                conditions_text = table.Column<string>(type: "text", nullable: true),
-                can_run_on_subtasks = table.Column<bool>(type: "boolean", nullable: false),
-                can_be_set_off_by_rules = table.Column<bool>(type: "boolean", nullable: false),
-                version = table.Column<int>(type: "integer", nullable: false),
-                saved_by_id = table.Column<long>(type: "bigint", nullable: false),
-                saved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                removed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                activity_id = table.Column<long>(type: "bigint", nullable: false),
+                before = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                after = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_rules", x => x.id);
+                table.PrimaryKey("pk_project_description_revisions", x => x.id);
                 table.ForeignKey(
-                    name: "fk_rules_custom_field_options_trigger_option_id",
-                    column: x => x.trigger_option_id,
-                    principalTable: "custom_field_options",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_rules_custom_fields_trigger_field_id",
-                    column: x => x.trigger_field_id,
-                    principalTable: "custom_fields",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_rules_people_saved_by_id",
-                    column: x => x.saved_by_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_rules_people_trigger_person_id",
-                    column: x => x.trigger_person_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_rules_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
+                    name: "fk_project_description_revisions_project_activities_activity_id",
+                    column: x => x.activity_id,
+                    principalTable: "project_activities",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_rules_sections_trigger_section_id",
-                    column: x => x.trigger_section_id,
-                    principalTable: "sections",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_rules_tags_trigger_tag_id",
-                    column: x => x.trigger_tag_id,
-                    principalTable: "tags",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-                table.ForeignKey(
-                    name: "fk_rules_teams_trigger_team_id",
-                    column: x => x.trigger_team_id,
-                    principalTable: "teams",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -2540,6 +2966,25 @@ internal partial class Initial : Migration
                     onDelete: ReferentialAction.SetNull);
                 table.ForeignKey(
                     name: "fk_form_questions_forms_form_id",
+                    column: x => x.form_id,
+                    principalTable: "forms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "outside_days",
+            columns: table => new
+            {
+                form_id = table.Column<long>(type: "bigint", nullable: false),
+                day = table.Column<DateOnly>(type: "date", nullable: false),
+                requests = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_outside_days", x => x.form_id);
+                table.ForeignKey(
+                    name: "fk_outside_days_forms_form_id",
                     column: x => x.form_id,
                     principalTable: "forms",
                     principalColumn: "id",
@@ -2628,6 +3073,39 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "template_task_own_fields",
+            columns: table => new
+            {
+                task_template_task_id = table.Column<long>(type: "bigint", nullable: false),
+                field_id = table.Column<long>(type: "bigint", nullable: false),
+                text = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                number = table.Column<decimal>(type: "numeric", nullable: true),
+                option_id = table.Column<long>(type: "bigint", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_template_task_own_fields", x => new { x.task_template_task_id, x.field_id });
+                table.ForeignKey(
+                    name: "fk_template_task_own_fields_project_template_field_options_opt",
+                    column: x => x.option_id,
+                    principalTable: "project_template_field_options",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_template_task_own_fields_project_template_fields_field_id",
+                    column: x => x.field_id,
+                    principalTable: "project_template_fields",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_template_task_own_fields_task_template_tasks_task_template_",
+                    column: x => x.task_template_task_id,
+                    principalTable: "task_template_tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "template_task_projects",
             columns: table => new
             {
@@ -2673,100 +3151,6 @@ internal partial class Initial : Migration
                     principalTable: "task_template_tasks",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "project_activities",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                project_id = table.Column<long>(type: "bigint", nullable: false),
-                actor_id = table.Column<long>(type: "bigint", nullable: true),
-                actor_kind = table.Column<int>(type: "integer", nullable: false),
-                rule_id = table.Column<long>(type: "bigint", nullable: true),
-                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                from_visibility = table.Column<int>(type: "integer", nullable: true),
-                to_visibility = table.Column<int>(type: "integer", nullable: true),
-                from_cadence = table.Column<int>(type: "integer", nullable: true),
-                to_cadence = table.Column<int>(type: "integer", nullable: true),
-                from_shift_mode = table.Column<int>(type: "integer", nullable: true),
-                to_shift_mode = table.Column<int>(type: "integer", nullable: true),
-                from_date = table.Column<DateOnly>(type: "date", nullable: true),
-                to_date = table.Column<DateOnly>(type: "date", nullable: true),
-                milestone_id = table.Column<long>(type: "bigint", nullable: true),
-                from_owner_id = table.Column<long>(type: "bigint", nullable: true),
-                to_owner_id = table.Column<long>(type: "bigint", nullable: true),
-                role_person_id = table.Column<long>(type: "bigint", nullable: true),
-                from_label_or_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
-                to_label_or_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_project_activities", x => x.id);
-                table.ForeignKey(
-                    name: "fk_project_activities_people_actor_id",
-                    column: x => x.actor_id,
-                    principalTable: "people",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "fk_project_activities_people_from_owner_id",
-                    column: x => x.from_owner_id,
-                    principalTable: "people",
-                    principalColumn: "id");
-                table.ForeignKey(
-                    name: "fk_project_activities_people_role_person_id",
-                    column: x => x.role_person_id,
-                    principalTable: "people",
-                    principalColumn: "id");
-                table.ForeignKey(
-                    name: "fk_project_activities_people_to_owner_id",
-                    column: x => x.to_owner_id,
-                    principalTable: "people",
-                    principalColumn: "id");
-                table.ForeignKey(
-                    name: "fk_project_activities_projects_project_id",
-                    column: x => x.project_id,
-                    principalTable: "projects",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_project_activities_rules_rule_id",
-                    column: x => x.rule_id,
-                    principalTable: "rules",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "rule_actions",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                rule_id = table.Column<long>(type: "bigint", nullable: false),
-                position = table.Column<int>(type: "integer", nullable: false),
-                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                section_id = table.Column<long>(type: "bigint", nullable: true),
-                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_rule_actions", x => x.id);
-                table.ForeignKey(
-                    name: "fk_rule_actions_rules_rule_id",
-                    column: x => x.rule_id,
-                    principalTable: "rules",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "fk_rule_actions_sections_section_id",
-                    column: x => x.section_id,
-                    principalTable: "sections",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -2841,27 +3225,6 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "project_description_revisions",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "bigint", nullable: false)
-                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                activity_id = table.Column<long>(type: "bigint", nullable: false),
-                before = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
-                after = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("pk_project_description_revisions", x => x.id);
-                table.ForeignKey(
-                    name: "fk_project_description_revisions_project_activities_activity_id",
-                    column: x => x.activity_id,
-                    principalTable: "project_activities",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
             name: "form_conditions",
             columns: table => new
             {
@@ -2886,6 +3249,104 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "access_requests",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                requester_id = table.Column<long>(type: "bigint", nullable: false),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
+                goal_id = table.Column<long>(type: "bigint", nullable: true),
+                state = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                answered_by_id = table.Column<long>(type: "bigint", nullable: true),
+                reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_access_requests", x => x.id);
+                table.CheckConstraint("ck_access_requests_one_item", "num_nonnulls(project_id, portfolio_id, goal_id) = 1");
+                table.ForeignKey(
+                    name: "fk_access_requests_people_answered_by_id",
+                    column: x => x.answered_by_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_access_requests_people_requester_id",
+                    column: x => x.requester_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_access_requests_portfolios_portfolio_id",
+                    column: x => x.portfolio_id,
+                    principalTable: "portfolios",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_access_requests_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "appreciation_news",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                giver_id = table.Column<long>(type: "bigint", nullable: false),
+                recipient_id = table.Column<long>(type: "bigint", nullable: false),
+                told_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_appreciation_news", x => new { x.task_id, x.giver_id, x.recipient_id });
+                table.ForeignKey(
+                    name: "fk_appreciation_news_people_giver_id",
+                    column: x => x.giver_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_appreciation_news_people_recipient_id",
+                    column: x => x.recipient_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "appreciations",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                celebration = table.Column<int>(type: "integer", nullable: false),
+                given_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                thanked_person_id = table.Column<long>(type: "bigint", nullable: true),
+                seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_appreciations", x => new { x.task_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_appreciations_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_appreciations_people_thanked_person_id",
+                    column: x => x.thanked_person_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
             name: "assignment_changes",
             columns: table => new
             {
@@ -2898,26 +3359,29 @@ internal partial class Initial : Migration
                 intake_entered_at_before = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 triage_target_reminded_at_before = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 requester_id_before = table.Column<long>(type: "bigint", nullable: true),
-                question_asked_by_id_before = table.Column<long>(type: "bigint", nullable: true),
                 start_date_before = table.Column<DateOnly>(type: "date", nullable: true),
                 did_drop_start_date = table.Column<bool>(type: "boolean", nullable: false),
                 assignee_id_after = table.Column<long>(type: "bigint", nullable: true),
                 assignee_team_id_after = table.Column<long>(type: "bigint", nullable: true),
                 suggested_assignee_id_after = table.Column<long>(type: "bigint", nullable: true),
                 requester_id_after = table.Column<long>(type: "bigint", nullable: true),
-                question_asked_by_id_after = table.Column<long>(type: "bigint", nullable: true),
                 is_closed = table.Column<bool>(type: "boolean", nullable: false),
                 is_milestone = table.Column<bool>(type: "boolean", nullable: false),
                 added_follower_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 added_hand_off_id = table.Column<long>(type: "bigint", nullable: true),
                 held_assigned_to_person_id = table.Column<long>(type: "bigint", nullable: true),
                 held_landed_in_team_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asker_after_person_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asker_after_team_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asker_before_person_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asker_before_team_id = table.Column<long>(type: "bigint", nullable: true),
                 token = table.Column<Guid>(type: "uuid", nullable: false),
                 task_id = table.Column<long>(type: "bigint", nullable: false),
                 actor_id = table.Column<long>(type: "bigint", nullable: false),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 activity_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
-                is_notice_held = table.Column<bool>(type: "boolean", nullable: false)
+                is_notice_held = table.Column<bool>(type: "boolean", nullable: false),
+                cause_id = table.Column<Guid>(type: "uuid", nullable: true)
             },
             constraints: table =>
             {
@@ -2936,6 +3400,11 @@ internal partial class Initial : Migration
                 form_id = table.Column<long>(type: "bigint", nullable: true),
                 task_template_id = table.Column<long>(type: "bigint", nullable: true),
                 task_template_task_id = table.Column<long>(type: "bigint", nullable: true),
+                private_note_id = table.Column<long>(type: "bigint", nullable: true),
+                goal_id = table.Column<long>(type: "bigint", nullable: true),
+                project_template_id = table.Column<long>(type: "bigint", nullable: true),
+                is_text_picture = table.Column<bool>(type: "boolean", nullable: false),
+                left_text_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 comment_id = table.Column<long>(type: "bigint", nullable: true),
                 review_round_id = table.Column<long>(type: "bigint", nullable: true),
                 decision_round_id = table.Column<long>(type: "bigint", nullable: true),
@@ -2946,7 +3415,8 @@ internal partial class Initial : Migration
                 storage_key = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 size = table.Column<long>(type: "bigint", nullable: false),
                 scan = table.Column<int>(type: "integer", nullable: false),
-                added_by_id = table.Column<long>(type: "bigint", nullable: false),
+                has_small_copy = table.Column<bool>(type: "boolean", nullable: false),
+                added_by_id = table.Column<long>(type: "bigint", nullable: true),
                 added_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 search_text = table.Column<string>(type: "text", nullable: false),
                 deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -2955,7 +3425,7 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_attachments", x => x.id);
-                table.CheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id) = 1");
+                table.CheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id, private_note_id, goal_id, project_template_id) = 1");
                 table.ForeignKey(
                     name: "fk_attachments_forms_form_id",
                     column: x => x.form_id,
@@ -2973,6 +3443,18 @@ internal partial class Initial : Migration
                     column: x => x.deleted_by_id,
                     principalTable: "people",
                     principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_attachments_private_notes_private_note_id",
+                    column: x => x.private_note_id,
+                    principalTable: "private_notes",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_attachments_project_templates_project_template_id",
+                    column: x => x.project_template_id,
+                    principalTable: "project_templates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
                     name: "fk_attachments_projects_project_id",
                     column: x => x.project_id,
@@ -3006,6 +3488,7 @@ internal partial class Initial : Migration
                 attachment_id = table.Column<long>(type: "bigint", nullable: false),
                 round_id = table.Column<long>(type: "bigint", nullable: true),
                 answered = table.Column<int>(type: "integer", nullable: false),
+                is_by_agent = table.Column<bool>(type: "boolean", nullable: false),
                 replies = table.Column<string>(type: "jsonb", nullable: false)
             },
             constraints: table =>
@@ -3052,6 +3535,7 @@ internal partial class Initial : Migration
                 task_id = table.Column<long>(type: "bigint", nullable: false),
                 author_id = table.Column<long>(type: "bigint", nullable: true),
                 author_kind = table.Column<int>(type: "integer", nullable: false),
+                rule_id = table.Column<long>(type: "bigint", nullable: true),
                 body = table.Column<string>(type: "character varying(20000)", maxLength: 20000, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 search_text = table.Column<string>(type: "text", nullable: false),
@@ -3073,6 +3557,12 @@ internal partial class Initial : Migration
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_comments_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -3128,6 +3618,7 @@ internal partial class Initial : Migration
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 activity_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 is_notice_held = table.Column<bool>(type: "boolean", nullable: false),
+                cause_id = table.Column<Guid>(type: "uuid", nullable: true),
                 held_milestone_late_for = table.Column<DateOnly>(type: "date", nullable: true)
             },
             constraints: table =>
@@ -3498,10 +3989,18 @@ internal partial class Initial : Migration
                 id = table.Column<long>(type: "bigint", nullable: false)
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 author_id = table.Column<long>(type: "bigint", nullable: false),
-                task_id = table.Column<long>(type: "bigint", nullable: false),
-                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                task_id = table.Column<long>(type: "bigint", nullable: true),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                goal_id = table.Column<long>(type: "bigint", nullable: true),
+                status_update_id = table.Column<long>(type: "bigint", nullable: true),
+                deliverable_id = table.Column<long>(type: "bigint", nullable: true),
+                form_id = table.Column<long>(type: "bigint", nullable: true),
                 text = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
-                based_on = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                next_steps = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                value = table.Column<int>(type: "integer", nullable: true),
+                goal_status = table.Column<int>(type: "integer", nullable: true),
+                answers = table.Column<string>(type: "json", nullable: true),
                 is_task_closed_at_start = table.Column<bool>(type: "boolean", nullable: false),
                 version = table.Column<long>(type: "bigint", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -3510,12 +4009,37 @@ internal partial class Initial : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_drafts", x => x.id);
+                table.CheckConstraint("ck_drafts_one_place", "num_nonnulls(task_id, project_id, goal_id, status_update_id, deliverable_id, form_id) = 1");
+                table.ForeignKey(
+                    name: "fk_drafts_deliverables_deliverable_id",
+                    column: x => x.deliverable_id,
+                    principalTable: "deliverables",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_drafts_forms_form_id",
+                    column: x => x.form_id,
+                    principalTable: "forms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
                     name: "fk_drafts_people_author_id",
                     column: x => x.author_id,
                     principalTable: "people",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_drafts_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_drafts_status_updates_status_update_id",
+                    column: x => x.status_update_id,
+                    principalTable: "status_updates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -3536,7 +4060,7 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "form_made_tasks",
+            name: "filled_forms",
             columns: table => new
             {
                 task_id = table.Column<long>(type: "bigint", nullable: false),
@@ -3544,13 +4068,312 @@ internal partial class Initial : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_form_made_tasks", x => new { x.task_id, x.form_id });
+                table.PrimaryKey("pk_filled_forms", x => new { x.task_id, x.form_id });
                 table.ForeignKey(
-                    name: "fk_form_made_tasks_forms_form_id",
+                    name: "fk_filled_forms_forms_form_id",
                     column: x => x.form_id,
                     principalTable: "forms",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_activities",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                actor_id = table.Column<long>(type: "bigint", nullable: true),
+                actor_kind = table.Column<int>(type: "integer", nullable: false),
+                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                from_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                to_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                from_owner_id = table.Column<long>(type: "bigint", nullable: true),
+                to_owner_id = table.Column<long>(type: "bigint", nullable: true),
+                from_cadence = table.Column<int>(type: "integer", nullable: true),
+                to_cadence = table.Column<int>(type: "integer", nullable: true),
+                item_kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                subgoal_id = table.Column<long>(type: "bigint", nullable: true),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
+                from_weight = table.Column<int>(type: "integer", nullable: true),
+                to_weight = table.Column<int>(type: "integer", nullable: true),
+                from_visibility = table.Column<int>(type: "integer", nullable: true),
+                to_visibility = table.Column<int>(type: "integer", nullable: true),
+                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                status_update_title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                from_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                from_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
+                from_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
+                from_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                from_period_ends_on = table.Column<DateOnly>(type: "date", nullable: true),
+                from_period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
+                from_period_number = table.Column<int>(type: "integer", nullable: true),
+                from_period_starts_on = table.Column<DateOnly>(type: "date", nullable: true),
+                to_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                to_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
+                to_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
+                to_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                to_period_ends_on = table.Column<DateOnly>(type: "date", nullable: true),
+                to_period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
+                to_period_number = table.Column<int>(type: "integer", nullable: true),
+                to_period_starts_on = table.Column<DateOnly>(type: "date", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_activities", x => x.id);
+                table.ForeignKey(
+                    name: "fk_goal_activities_people_actor_id",
+                    column: x => x.actor_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_goal_activities_people_from_owner_id",
+                    column: x => x.from_owner_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_goal_activities_people_to_owner_id",
+                    column: x => x.to_owner_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_goal_activities_portfolios_portfolio_id",
+                    column: x => x.portfolio_id,
+                    principalTable: "portfolios",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
+                    name: "fk_goal_activities_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_description_revisions",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                activity_id = table.Column<long>(type: "bigint", nullable: false),
+                before = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                after = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_description_revisions", x => x.id);
+                table.ForeignKey(
+                    name: "fk_goal_description_revisions_goal_activities_activity_id",
+                    column: x => x.activity_id,
+                    principalTable: "goal_activities",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_connections",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                subgoal_id = table.Column<long>(type: "bigint", nullable: true),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                portfolio_id = table.Column<long>(type: "bigint", nullable: true),
+                weight = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_connections", x => x.id);
+                table.CheckConstraint("ck_goal_connections_one_item", "num_nonnulls(subgoal_id, project_id, portfolio_id) = 1");
+                table.ForeignKey(
+                    name: "fk_goal_connections_portfolios_portfolio_id",
+                    column: x => x.portfolio_id,
+                    principalTable: "portfolios",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_goal_connections_projects_project_id",
+                    column: x => x.project_id,
+                    principalTable: "projects",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_members",
+            columns: table => new
+            {
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_members", x => new { x.goal_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_goal_members_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_status_update_likes",
+            columns: table => new
+            {
+                status_update_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_status_update_likes", x => new { x.status_update_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_goal_status_update_likes_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_status_updates",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                progress_current = table.Column<decimal>(type: "numeric", nullable: true),
+                progress_measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                progress_measure_start = table.Column<decimal>(type: "numeric", nullable: true),
+                progress_measure_target = table.Column<decimal>(type: "numeric", nullable: true),
+                progress_measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                current_progress = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                next_steps = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                author_id = table.Column<long>(type: "bigint", nullable: true),
+                posted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                is_edited = table.Column<bool>(type: "boolean", nullable: false),
+                is_imported = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_status_updates", x => x.id);
+                table.ForeignKey(
+                    name: "fk_goal_status_updates_people_author_id",
+                    column: x => x.author_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goals",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                visibility = table.Column<int>(type: "integer", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: true),
+                owner_id = table.Column<long>(type: "bigint", nullable: true),
+                status_cadence = table.Column<int>(type: "integer", nullable: false),
+                status_cadence_set_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                reminders_set_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                update_reminded_for = table.Column<DateOnly>(type: "date", nullable: true),
+                period_reminded_of = table.Column<DateOnly>(type: "date", nullable: true),
+                period_reminded_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false),
+                line = table.Column<int>(type: "integer", nullable: false),
+                line_started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                closing_update_id = table.Column<long>(type: "bigint", nullable: true),
+                search_text = table.Column<string>(type: "text", nullable: false),
+                name_search_text = table.Column<string>(type: "text", nullable: false),
+                import_load_id = table.Column<long>(type: "bigint", nullable: true),
+                asana_gid = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
+                measure_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                measure_start = table.Column<decimal>(type: "numeric", nullable: false),
+                measure_target = table.Column<decimal>(type: "numeric", nullable: false),
+                measure_unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                period_ends_on = table.Column<DateOnly>(type: "date", nullable: false),
+                period_kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                period_number = table.Column<int>(type: "integer", nullable: false),
+                period_starts_on = table.Column<DateOnly>(type: "date", nullable: false),
+                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                deleted_by_id = table.Column<long>(type: "bigint", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goals", x => x.id);
+                table.ForeignKey(
+                    name: "fk_goals_goal_status_updates_closing_update_id",
+                    column: x => x.closing_update_id,
+                    principalTable: "goal_status_updates",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
+                    name: "fk_goals_import_loads_import_load_id",
+                    column: x => x.import_load_id,
+                    principalTable: "import_loads",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_goals_people_deleted_by_id",
+                    column: x => x.deleted_by_id,
+                    principalTable: "people",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "fk_goals_people_owner_id",
+                    column: x => x.owner_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_goals_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "goal_values",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                goal_id = table.Column<long>(type: "bigint", nullable: false),
+                line = table.Column<int>(type: "integer", nullable: false),
+                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                unit = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                number = table.Column<decimal>(type: "numeric", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: true),
+                day = table.Column<DateOnly>(type: "date", nullable: true),
+                at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_goal_values", x => x.id);
+                table.ForeignKey(
+                    name: "fk_goal_values_goals_goal_id",
+                    column: x => x.goal_id,
+                    principalTable: "goals",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_goal_values_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -3561,7 +4384,7 @@ internal partial class Initial : Migration
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 task_id = table.Column<long>(type: "bigint", nullable: false),
                 person_id = table.Column<long>(type: "bigint", nullable: false),
-                team_id = table.Column<long>(type: "bigint", nullable: false)
+                team_id = table.Column<long>(type: "bigint", nullable: true)
             },
             constraints: table =>
             {
@@ -3577,7 +4400,7 @@ internal partial class Initial : Migration
                     column: x => x.team_id,
                     principalTable: "teams",
                     principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
+                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -3641,6 +4464,8 @@ internal partial class Initial : Migration
                 kind = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                 actor_id = table.Column<long>(type: "bigint", nullable: true),
                 actor_kind = table.Column<int>(type: "integer", nullable: false),
+                rule_id = table.Column<long>(type: "bigint", nullable: true),
+                cause_id = table.Column<Guid>(type: "uuid", nullable: true),
                 task_id = table.Column<long>(type: "bigint", nullable: true),
                 agent_connection_id = table.Column<long>(type: "bigint", nullable: true),
                 comment_id = table.Column<long>(type: "bigint", nullable: true),
@@ -3652,13 +4477,22 @@ internal partial class Initial : Migration
                 mapping_rows = table.Column<int>(type: "integer", nullable: true),
                 asana_project_id = table.Column<long>(type: "bigint", nullable: true),
                 project_id = table.Column<long>(type: "bigint", nullable: true),
+                form_id = table.Column<long>(type: "bigint", nullable: true),
                 portfolio_id = table.Column<long>(type: "bigint", nullable: true),
                 goal_id = table.Column<long>(type: "bigint", nullable: true),
+                goal_result = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                goal_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                 access_request_id = table.Column<long>(type: "bigint", nullable: true),
+                wizard_round_id = table.Column<long>(type: "bigint", nullable: true),
+                in_front_id = table.Column<long>(type: "bigint", nullable: true),
+                group_key = table.Column<string>(type: "character varying(160)", maxLength: 160, nullable: true),
+                group_number = table.Column<int>(type: "integer", nullable: false),
+                is_group_closed = table.Column<bool>(type: "boolean", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 snoozed_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                archived_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                archived_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                is_mentioned_in_answer = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {
@@ -3688,9 +4522,21 @@ internal partial class Initial : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
+                    name: "fk_inbox_items_forms_form_id",
+                    column: x => x.form_id,
+                    principalTable: "forms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
                     name: "fk_inbox_items_goals_goal_id",
                     column: x => x.goal_id,
                     principalTable: "goals",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_inbox_items_inbox_items_in_front_id",
+                    column: x => x.in_front_id,
+                    principalTable: "inbox_items",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
@@ -3724,6 +4570,12 @@ internal partial class Initial : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
                 table.ForeignKey(
+                    name: "fk_inbox_items_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
                     name: "fk_inbox_items_status_update_comments_status_update_comment_id",
                     column: x => x.status_update_comment_id,
                     principalTable: "status_update_comments",
@@ -3744,7 +4596,9 @@ internal partial class Initial : Migration
                 id = table.Column<long>(type: "bigint", nullable: false)
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 inbox_item_id = table.Column<long>(type: "bigint", nullable: false),
-                push_device_id = table.Column<long>(type: "bigint", nullable: false),
+                channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                receiver_id = table.Column<long>(type: "bigint", nullable: false),
+                queued_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 due_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 taken_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 should_wait_for_reminder_hour = table.Column<bool>(type: "boolean", nullable: false),
@@ -3878,6 +4732,26 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "rule_date_causes",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                on = table.Column<DateOnly>(type: "date", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_date_causes", x => new { x.task_id, x.date, x.on, x.rule_id });
+                table.ForeignKey(
+                    name: "fk_rule_date_causes_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "rule_date_runs",
             columns: table => new
             {
@@ -3900,6 +4774,31 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "rule_intake_causes",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: false),
+                rule_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_intake_causes", x => new { x.task_id, x.team_id, x.rule_id });
+                table.ForeignKey(
+                    name: "fk_rule_intake_causes_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rule_intake_causes_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "rule_run_actions",
             columns: table => new
             {
@@ -3908,17 +4807,29 @@ internal partial class Initial : Migration
                 skipped_for = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                 kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 section_id = table.Column<long>(type: "bigint", nullable: true),
-                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true)
+                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                person_id = table.Column<long>(type: "bigint", nullable: true),
+                team_id = table.Column<long>(type: "bigint", nullable: true),
+                role_id = table.Column<long>(type: "bigint", nullable: true),
+                comment = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                follower_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                follower_role_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                roles = table.Column<int>(type: "integer", nullable: false),
+                field_id = table.Column<long>(type: "bigint", nullable: true),
+                field_text = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                field_number = table.Column<decimal>(type: "numeric", nullable: true),
+                option_id = table.Column<long>(type: "bigint", nullable: true),
+                tag_id = table.Column<long>(type: "bigint", nullable: true),
+                date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                counted_from = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                day_offset = table.Column<int>(type: "integer", nullable: true),
+                day_unit = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                project_id = table.Column<long>(type: "bigint", nullable: true),
+                new_tasks = table.Column<string>(type: "jsonb", nullable: true)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_rule_run_actions", x => new { x.run_id, x.position });
-                table.ForeignKey(
-                    name: "fk_rule_run_actions_sections_section_id",
-                    column: x => x.section_id,
-                    principalTable: "sections",
-                    principalColumn: "id",
-                    onDelete: ReferentialAction.SetNull);
             });
 
         migrationBuilder.CreateTable(
@@ -3934,7 +4845,8 @@ internal partial class Initial : Migration
                 set_off_by_kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 set_off_by_id = table.Column<long>(type: "bigint", nullable: true),
                 set_off_by_rule_id = table.Column<long>(type: "bigint", nullable: true),
-                cause_id = table.Column<Guid>(type: "uuid", nullable: false)
+                cause_id = table.Column<Guid>(type: "uuid", nullable: false),
+                is_stopped = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {
@@ -3970,7 +4882,6 @@ internal partial class Initial : Migration
                 closed_at_before = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 closed_at_after = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 is_decline = table.Column<bool>(type: "boolean", nullable: false),
-                question_asked_by_id_before = table.Column<long>(type: "bigint", nullable: true),
                 intake_entered_at_before = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 intake_entered_at_after = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 triage_target_reminded_at_before = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -3985,18 +4896,39 @@ internal partial class Initial : Migration
                 ended_pause_id = table.Column<long>(type: "bigint", nullable: true),
                 milestone_activity_id = table.Column<long>(type: "bigint", nullable: true),
                 held_released_task_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
+                question_asker_before_person_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asker_before_team_id = table.Column<long>(type: "bigint", nullable: true),
                 token = table.Column<Guid>(type: "uuid", nullable: false),
                 task_id = table.Column<long>(type: "bigint", nullable: false),
                 actor_id = table.Column<long>(type: "bigint", nullable: false),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 activity_ids = table.Column<long[]>(type: "bigint[]", nullable: false),
                 is_notice_held = table.Column<bool>(type: "boolean", nullable: false),
+                cause_id = table.Column<Guid>(type: "uuid", nullable: true),
                 held_milestone_late_for = table.Column<DateOnly>(type: "date", nullable: true),
                 moved_places = table.Column<string>(type: "jsonb", nullable: true)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_status_changes", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "stopped_followers",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_stopped_followers", x => new { x.task_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_stopped_followers_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateTable(
@@ -4024,6 +4956,7 @@ internal partial class Initial : Migration
                 parent_id = table.Column<long>(type: "bigint", nullable: true),
                 name = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                 description = table.Column<string>(type: "character varying(100000)", maxLength: 100000, nullable: false),
+                description_version = table.Column<int>(type: "integer", nullable: false),
                 status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                 pending_type_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                 section_id = table.Column<long>(type: "bigint", nullable: true),
@@ -4039,6 +4972,7 @@ internal partial class Initial : Migration
                 push_count = table.Column<int>(type: "integer", nullable: false),
                 shift_push_count = table.Column<int>(type: "integer", nullable: false),
                 is_milestone = table.Column<bool>(type: "boolean", nullable: false),
+                is_outside = table.Column<bool>(type: "boolean", nullable: false),
                 milestone_late_told_for = table.Column<DateOnly>(type: "date", nullable: true),
                 assignee_id = table.Column<long>(type: "bigint", nullable: true),
                 assignee_team_id = table.Column<long>(type: "bigint", nullable: true),
@@ -4046,6 +4980,7 @@ internal partial class Initial : Migration
                 suggested_assignee_id = table.Column<long>(type: "bigint", nullable: true),
                 assigned_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 question_asked_by_id = table.Column<long>(type: "bigint", nullable: true),
+                question_asked_by_team_id = table.Column<long>(type: "bigint", nullable: true),
                 is_with_reviewers = table.Column<bool>(type: "boolean", nullable: false),
                 deleted_with_task_id = table.Column<long>(type: "bigint", nullable: true),
                 deleted_with_project_id = table.Column<long>(type: "bigint", nullable: true),
@@ -4127,6 +5062,7 @@ internal partial class Initial : Migration
                 kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                 from = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                 to = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                replaced = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                 target_id = table.Column<long>(type: "bigint", nullable: true),
                 reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                 rule_id = table.Column<long>(type: "bigint", nullable: true),
@@ -4327,6 +5263,32 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "task_wizard_rounds",
+            columns: table => new
+            {
+                attachment_id = table.Column<long>(type: "bigint", nullable: false),
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                title = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_task_wizard_rounds", x => x.attachment_id);
+                table.ForeignKey(
+                    name: "fk_task_wizard_rounds_attachments_attachment_id",
+                    column: x => x.attachment_id,
+                    principalTable: "attachments",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_task_wizard_rounds_tasks_task_id",
+                    column: x => x.task_id,
+                    principalTable: "tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "wizard_answer_sets",
             columns: table => new
             {
@@ -4386,6 +5348,47 @@ internal partial class Initial : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "wizard_asks",
+            columns: table => new
+            {
+                round_id = table.Column<long>(type: "bigint", nullable: false),
+                person_id = table.Column<long>(type: "bigint", nullable: false),
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                asked_by_id = table.Column<long>(type: "bigint", nullable: false),
+                is_by_agent = table.Column<bool>(type: "boolean", nullable: false),
+                is_told = table.Column<bool>(type: "boolean", nullable: false),
+                asked_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_wizard_asks", x => new { x.round_id, x.person_id });
+                table.ForeignKey(
+                    name: "fk_wizard_asks_people_asked_by_id",
+                    column: x => x.asked_by_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_wizard_asks_people_person_id",
+                    column: x => x.person_id,
+                    principalTable: "people",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_wizard_asks_task_wizard_rounds_round_id",
+                    column: x => x.round_id,
+                    principalTable: "task_wizard_rounds",
+                    principalColumn: "attachment_id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_wizard_asks_tasks_task_id",
+                    column: x => x.task_id,
+                    principalTable: "tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "wizard_answers",
             columns: table => new
             {
@@ -4395,7 +5398,10 @@ internal partial class Initial : Migration
                 choice = table.Column<string>(type: "text", nullable: true),
                 typed = table.Column<string>(type: "text", nullable: true),
                 number = table.Column<decimal>(type: "numeric", nullable: true),
-                note = table.Column<string>(type: "text", nullable: false)
+                order = table.Column<List<string>>(type: "text[]", nullable: true),
+                winners = table.Column<List<string>>(type: "text[]", nullable: false),
+                note = table.Column<string>(type: "text", nullable: false),
+                is_by_agent = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {
@@ -4509,6 +5515,53 @@ internal partial class Initial : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_appreciation_news_giver_id",
+            table: "appreciation_news",
+            column: "giver_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_appreciation_news_recipient_id",
+            table: "appreciation_news",
+            column: "recipient_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_appreciations_person_id",
+            table: "appreciations",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_appreciations_thanked_person_id",
+            table: "appreciations",
+            column: "thanked_person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_goal_connections_gid",
+            table: "asana_goal_connections",
+            column: "gid");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_goal_teams_gid",
+            table: "asana_goal_teams",
+            column: "gid",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_goal_teams_team_id",
+            table: "asana_goal_teams",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_goals_gid",
+            table: "asana_goals",
+            column: "gid",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_goals_goal_team_id",
+            table: "asana_goals",
+            column: "goal_team_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_asana_imports_token_saved_by_id",
             table: "asana_imports",
             column: "token_saved_by_id");
@@ -4540,6 +5593,11 @@ internal partial class Initial : Migration
             table: "asana_users",
             column: "gid",
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_asana_users_person_id",
+            table: "asana_users",
+            column: "person_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_assignment_changes_task_id",
@@ -4583,9 +5641,29 @@ internal partial class Initial : Migration
             column: "form_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_attachments_goal_id",
+            table: "attachments",
+            column: "goal_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_attachments_left_text_at",
+            table: "attachments",
+            column: "left_text_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_attachments_private_note_id",
+            table: "attachments",
+            column: "private_note_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_attachments_project_id",
             table: "attachments",
             column: "project_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_attachments_project_template_id",
+            table: "attachments",
+            column: "project_template_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_attachments_recorded_decision_id",
@@ -4631,6 +5709,11 @@ internal partial class Initial : Migration
             name: "ix_comments_deleted_by_id",
             table: "comments",
             column: "deleted_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_comments_rule_id",
+            table: "comments",
+            column: "rule_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_comments_task_id_created_at",
@@ -4721,10 +5804,36 @@ internal partial class Initial : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "ix_drafts_author_id_task_id_kind",
+            name: "ix_drafts_author_id_task_id_project_id_goal_id_status_update_i",
             table: "drafts",
-            columns: new[] { "author_id", "task_id", "kind" },
-            unique: true);
+            columns: new[] { "author_id", "task_id", "project_id", "goal_id", "status_update_id", "deliverable_id", "form_id" },
+            unique: true)
+            .Annotation("Npgsql:NullsDistinct", false);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_drafts_deliverable_id",
+            table: "drafts",
+            column: "deliverable_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_drafts_form_id",
+            table: "drafts",
+            column: "form_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_drafts_goal_id",
+            table: "drafts",
+            column: "goal_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_drafts_project_id",
+            table: "drafts",
+            column: "project_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_drafts_status_update_id",
+            table: "drafts",
+            column: "status_update_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_drafts_task_id",
@@ -4737,14 +5846,14 @@ internal partial class Initial : Migration
             column: "task_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_filled_forms_form_id",
+            table: "filled_forms",
+            column: "form_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_form_conditions_option_id",
             table: "form_conditions",
             column: "option_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_form_made_tasks_form_id",
-            table: "form_made_tasks",
-            column: "form_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_form_name_parts_form_id",
@@ -4792,14 +5901,35 @@ internal partial class Initial : Migration
             column: "tag_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_forms_deleted_by_id",
+            table: "forms",
+            column: "deleted_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_forms_deleted_team_id",
+            table: "forms",
+            column: "deleted_team_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_forms_intake_team_id",
             table: "forms",
             column: "intake_team_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_forms_link_key",
+            table: "forms",
+            column: "link_key",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "ix_forms_project_id",
             table: "forms",
             column: "project_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_forms_saved_by_id",
+            table: "forms",
+            column: "saved_by_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_forms_section_id",
@@ -4891,14 +6021,51 @@ internal partial class Initial : Migration
             column: "person_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_goal_status_update_likes_person_id",
+            table: "goal_status_update_likes",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_goal_status_updates_author_id",
+            table: "goal_status_updates",
+            column: "author_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_goal_status_updates_goal_id_posted_at",
+            table: "goal_status_updates",
+            columns: new[] { "goal_id", "posted_at" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_goal_values_goal_id_at",
             table: "goal_values",
             columns: new[] { "goal_id", "at" });
 
         migrationBuilder.CreateIndex(
+            name: "ix_goal_values_goal_id_line_day",
+            table: "goal_values",
+            columns: new[] { "goal_id", "line", "day" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "ix_goal_values_person_id",
             table: "goal_values",
             column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_goals_closing_update_id",
+            table: "goals",
+            column: "closing_update_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_goals_deleted_by_id",
+            table: "goals",
+            column: "deleted_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_goals_import_load_id_asana_gid",
+            table: "goals",
+            columns: new[] { "import_load_id", "asana_gid" });
 
         migrationBuilder.CreateIndex(
             name: "ix_goals_owner_id",
@@ -4947,6 +6114,16 @@ internal partial class Initial : Migration
             table: "held_conflicts",
             columns: new[] { "token", "task_id" },
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_import_load_goals_goal_id",
+            table: "import_load_goals",
+            column: "goal_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_import_load_goals_team_id",
+            table: "import_load_goals",
+            column: "team_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_import_load_portfolios_portfolio_id",
@@ -5010,14 +6187,29 @@ internal partial class Initial : Migration
             column: "asana_project_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_cause_id_task_id",
+            table: "inbox_items",
+            columns: new[] { "cause_id", "task_id" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_inbox_items_comment_id",
             table: "inbox_items",
             column: "comment_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_form_id",
+            table: "inbox_items",
+            column: "form_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_inbox_items_goal_id",
             table: "inbox_items",
             column: "goal_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_in_front_id",
+            table: "inbox_items",
+            column: "in_front_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_inbox_items_portfolio_id",
@@ -5030,9 +6222,19 @@ internal partial class Initial : Migration
             column: "project_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_recipient_id_group_key",
+            table: "inbox_items",
+            columns: new[] { "recipient_id", "group_key" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_inbox_items_recipient_id_queue_created_at",
             table: "inbox_items",
             columns: new[] { "recipient_id", "queue", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_rule_id",
+            table: "inbox_items",
+            column: "rule_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_inbox_items_status_update_comment_id",
@@ -5053,6 +6255,11 @@ internal partial class Initial : Migration
             name: "ix_inbox_items_verdict_id",
             table: "inbox_items",
             column: "verdict_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_inbox_items_wizard_round_id",
+            table: "inbox_items",
+            column: "wizard_round_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_invites_invited_by_id",
@@ -5114,6 +6321,11 @@ internal partial class Initial : Migration
             columns: new[] { "person_id", "position" });
 
         migrationBuilder.CreateIndex(
+            name: "ix_notice_deliveries_channel_receiver_id",
+            table: "notice_deliveries",
+            columns: new[] { "channel", "receiver_id" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_notice_deliveries_due_at",
             table: "notice_deliveries",
             column: "due_at");
@@ -5122,11 +6334,6 @@ internal partial class Initial : Migration
             name: "ix_notice_deliveries_inbox_item_id",
             table: "notice_deliveries",
             column: "inbox_item_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_notice_deliveries_push_device_id",
-            table: "notice_deliveries",
-            column: "push_device_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_opened_reports_person_id_portfolio_id",
@@ -5182,6 +6389,16 @@ internal partial class Initial : Migration
             column: "logo_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_outside_sendings_at",
+            table: "outside_sendings",
+            column: "at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_outside_sendings_connection_at",
+            table: "outside_sendings",
+            columns: new[] { "connection", "at" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_password_resets_person_id",
             table: "password_resets",
             column: "person_id",
@@ -5192,6 +6409,17 @@ internal partial class Initial : Migration
             table: "password_resets",
             column: "token_hash",
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_pending_mentions_item_kind_item_id_kind_target_id",
+            table: "pending_mentions",
+            columns: new[] { "item_kind", "item_id", "kind", "target_id" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_pending_mentions_writer_id",
+            table: "pending_mentions",
+            column: "writer_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_people_email",
@@ -5261,6 +6489,11 @@ internal partial class Initial : Migration
             name: "ix_portfolios_team_id",
             table: "portfolios",
             column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_private_notes_person_id",
+            table: "private_notes",
+            column: "person_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_project_activities_actor_id",
@@ -5334,6 +6567,11 @@ internal partial class Initial : Migration
             column: "tag_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_project_template_field_options_project_template_field_id_po",
+            table: "project_template_field_options",
+            columns: new[] { "project_template_field_id", "position" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_project_template_fields_project_template_id_position",
             table: "project_template_fields",
             columns: new[] { "project_template_id", "position" });
@@ -5344,9 +6582,29 @@ internal partial class Initial : Migration
             column: "person_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_project_template_parts_project_template_id_kind_position",
+            table: "project_template_parts",
+            columns: new[] { "project_template_id", "kind", "position" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_project_template_parts_saved_by_id",
+            table: "project_template_parts",
+            column: "saved_by_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_project_template_portfolios_portfolio_id",
             table: "project_template_portfolios",
             column: "portfolio_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_project_template_required_reviewers_person_id",
+            table: "project_template_required_reviewers",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_project_template_roles_project_template_id_position",
+            table: "project_template_roles",
+            columns: new[] { "project_template_id", "position" });
 
         migrationBuilder.CreateIndex(
             name: "ix_project_template_sections_project_template_id_position",
@@ -5367,6 +6625,11 @@ internal partial class Initial : Migration
             name: "ix_project_templates_created_by_id",
             table: "project_templates",
             column: "created_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_project_templates_deleted_by_id",
+            table: "project_templates",
+            column: "deleted_by_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_project_templates_team_id",
@@ -5582,9 +6845,9 @@ internal partial class Initial : Migration
             columns: new[] { "rule_id", "position" });
 
         migrationBuilder.CreateIndex(
-            name: "ix_rule_actions_section_id",
-            table: "rule_actions",
-            column: "section_id");
+            name: "ix_rule_date_causes_rule_id",
+            table: "rule_date_causes",
+            column: "rule_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_rule_date_runs_task_id",
@@ -5592,9 +6855,34 @@ internal partial class Initial : Migration
             column: "task_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_rule_run_actions_section_id",
-            table: "rule_run_actions",
-            column: "section_id");
+            name: "ix_rule_field_namings_name",
+            table: "rule_field_namings",
+            column: "name");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_gone_names_project_id",
+            table: "rule_gone_names",
+            column: "project_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_gone_projects_team_id",
+            table: "rule_gone_projects",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_intake_causes_rule_id",
+            table: "rule_intake_causes",
+            column: "rule_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_intake_causes_team_id",
+            table: "rule_intake_causes",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_namings_thing_thing_id",
+            table: "rule_namings",
+            columns: new[] { "thing", "thing_id" });
 
         migrationBuilder.CreateIndex(
             name: "ix_rule_runs_at",
@@ -5627,6 +6915,16 @@ internal partial class Initial : Migration
             column: "task_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_rule_seats_person_id",
+            table: "rule_seats",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rules_person_id_position",
+            table: "rules",
+            columns: new[] { "person_id", "position" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_rules_project_id_position",
             table: "rules",
             columns: new[] { "project_id", "position" });
@@ -5637,34 +6935,9 @@ internal partial class Initial : Migration
             column: "saved_by_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_field_id",
+            name: "ix_rules_team_id_position",
             table: "rules",
-            column: "trigger_field_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_option_id",
-            table: "rules",
-            column: "trigger_option_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_person_id",
-            table: "rules",
-            column: "trigger_person_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_section_id",
-            table: "rules",
-            column: "trigger_section_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_tag_id",
-            table: "rules",
-            column: "trigger_tag_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_rules_trigger_team_id",
-            table: "rules",
-            column: "trigger_team_id");
+            columns: new[] { "team_id", "position" });
 
         migrationBuilder.CreateIndex(
             name: "ix_saved_searches_owner_id_position",
@@ -5700,9 +6973,26 @@ internal partial class Initial : Migration
             column: "team_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_section_folds_section_id",
+            table: "section_folds",
+            column: "section_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_sections_project_id_position",
             table: "sections",
             columns: new[] { "project_id", "position" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_slack_links_person_id",
+            table: "slack_links",
+            column: "person_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_slack_links_slack_user_id",
+            table: "slack_links",
+            column: "slack_user_id",
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_status_changes_task_id",
@@ -5746,6 +7036,11 @@ internal partial class Initial : Migration
             columns: new[] { "project_id", "posted_at" });
 
         migrationBuilder.CreateIndex(
+            name: "ix_stopped_followers_person_id",
+            table: "stopped_followers",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_subtask_sections_task_id_position",
             table: "subtask_sections",
             columns: new[] { "task_id", "position" });
@@ -5769,6 +7064,11 @@ internal partial class Initial : Migration
             name: "ix_tags_import_load_id_asana_gid",
             table: "tags",
             columns: new[] { "import_load_id", "asana_gid" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_taken_saves_taken_at",
+            table: "taken_saves",
+            column: "taken_at");
 
         migrationBuilder.CreateIndex(
             name: "ix_task_activities_actor_id",
@@ -5836,9 +7136,19 @@ internal partial class Initial : Migration
             column: "assignee_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_task_template_tasks_assignee_role_id",
+            table: "task_template_tasks",
+            column: "assignee_role_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_task_template_tasks_assignee_team_id",
             table: "task_template_tasks",
             column: "assignee_team_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_task_template_tasks_deleted_team_id",
+            table: "task_template_tasks",
+            column: "deleted_team_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_task_template_tasks_task_template_id_position",
@@ -5856,9 +7166,24 @@ internal partial class Initial : Migration
             column: "created_by_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_task_templates_deleted_by_id",
+            table: "task_templates",
+            column: "deleted_by_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_task_templates_project_id",
             table: "task_templates",
             column: "project_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_task_templates_project_template_id",
+            table: "task_templates",
+            column: "project_template_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_task_wizard_rounds_task_id",
+            table: "task_wizard_rounds",
+            column: "task_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_tasks_assignee_id",
@@ -5906,6 +7231,16 @@ internal partial class Initial : Migration
             column: "suggested_assignee_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_team_departures_person_id_team_id",
+            table: "team_departures",
+            columns: new[] { "person_id", "team_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_team_departures_team_id",
+            table: "team_departures",
+            column: "team_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_team_memberships_person_id",
             table: "team_memberships",
             column: "person_id");
@@ -5946,6 +7281,16 @@ internal partial class Initial : Migration
             column: "person_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_template_task_own_fields_field_id",
+            table: "template_task_own_fields",
+            column: "field_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_template_task_own_fields_option_id",
+            table: "template_task_own_fields",
+            column: "option_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_template_task_projects_project_id",
             table: "template_task_projects",
             column: "project_id");
@@ -5954,6 +7299,11 @@ internal partial class Initial : Migration
             name: "ix_template_task_tags_tag_id",
             table: "template_task_tags",
             column: "tag_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_used_sums_expires_at",
+            table: "used_sums",
+            column: "expires_at");
 
         migrationBuilder.CreateIndex(
             name: "ix_weekly_capacity_defaults_kind_field_name",
@@ -5989,10 +7339,54 @@ internal partial class Initial : Migration
             column: "round_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_wizard_asks_asked_by_id",
+            table: "wizard_asks",
+            column: "asked_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_wizard_asks_person_id",
+            table: "wizard_asks",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_wizard_asks_task_id",
+            table: "wizard_asks",
+            column: "task_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_work_reviews_task_id",
             table: "work_reviews",
             column: "task_id",
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_wrong_password_counts_last_tried_at",
+            table: "wrong_password_counts",
+            column: "last_tried_at");
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_access_requests_goals_goal_id",
+            table: "access_requests",
+            column: "goal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_appreciation_news_tasks_task_id",
+            table: "appreciation_news",
+            column: "task_id",
+            principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_appreciations_tasks_task_id",
+            table: "appreciations",
+            column: "task_id",
+            principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
             name: "fk_assignment_changes_tasks_task_id",
@@ -6023,6 +7417,14 @@ internal partial class Initial : Migration
             table: "attachments",
             column: "draft_id",
             principalTable: "drafts",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_attachments_goals_goal_id",
+            table: "attachments",
+            column: "goal_id",
+            principalTable: "goals",
             principalColumn: "id",
             onDelete: ReferentialAction.Cascade);
 
@@ -6115,6 +7517,14 @@ internal partial class Initial : Migration
             onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
+            name: "fk_drafts_goals_goal_id",
+            table: "drafts",
+            column: "goal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
             name: "fk_drafts_tasks_task_id",
             table: "drafts",
             column: "task_id",
@@ -6131,10 +7541,66 @@ internal partial class Initial : Migration
             onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
-            name: "fk_form_made_tasks_tasks_task_id",
-            table: "form_made_tasks",
+            name: "fk_filled_forms_tasks_task_id",
+            table: "filled_forms",
             column: "task_id",
             principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_activities_goals_goal_id",
+            table: "goal_activities",
+            column: "goal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_activities_goals_subgoal_id",
+            table: "goal_activities",
+            column: "subgoal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.SetNull);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_connections_goals_goal_id",
+            table: "goal_connections",
+            column: "goal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_connections_goals_subgoal_id",
+            table: "goal_connections",
+            column: "subgoal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_members_goals_goal_id",
+            table: "goal_members",
+            column: "goal_id",
+            principalTable: "goals",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_status_update_likes_goal_status_updates_status_update_",
+            table: "goal_status_update_likes",
+            column: "status_update_id",
+            principalTable: "goal_status_updates",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_goal_status_updates_goals_goal_id",
+            table: "goal_status_updates",
+            column: "goal_id",
+            principalTable: "goals",
             principalColumn: "id",
             onDelete: ReferentialAction.Cascade);
 
@@ -6168,6 +7634,14 @@ internal partial class Initial : Migration
             column: "inbox_item_id",
             principalTable: "inbox_items",
             principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_inbox_items_task_wizard_rounds_wizard_round_id",
+            table: "inbox_items",
+            column: "wizard_round_id",
+            principalTable: "task_wizard_rounds",
+            principalColumn: "attachment_id",
             onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
@@ -6219,8 +7693,24 @@ internal partial class Initial : Migration
             onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
+            name: "fk_rule_date_causes_tasks_task_id",
+            table: "rule_date_causes",
+            column: "task_id",
+            principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
             name: "fk_rule_date_runs_tasks_task_id",
             table: "rule_date_runs",
+            column: "task_id",
+            principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_rule_intake_causes_tasks_task_id",
+            table: "rule_intake_causes",
             column: "task_id",
             principalTable: "tasks",
             principalColumn: "id",
@@ -6251,6 +7741,14 @@ internal partial class Initial : Migration
             onDelete: ReferentialAction.Cascade);
 
         migrationBuilder.AddForeignKey(
+            name: "fk_stopped_followers_tasks_task_id",
+            table: "stopped_followers",
+            column: "task_id",
+            principalTable: "tasks",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Cascade);
+
+        migrationBuilder.AddForeignKey(
             name: "fk_subtask_sections_tasks_task_id",
             table: "subtask_sections",
             column: "task_id",
@@ -6269,6 +7767,10 @@ internal partial class Initial : Migration
         migrationBuilder.Sql("DROP FUNCTION hasana_unaccent(text) CASCADE");
         migrationBuilder.Sql("DROP TEXT SEARCH CONFIGURATION hasana_english");
         migrationBuilder.Sql("DROP TEXT SEARCH DICTIONARY hasana_english_stem");
+
+        migrationBuilder.DropForeignKey(
+            name: "fk_goal_status_updates_goals_goal_id",
+            table: "goal_status_updates");
 
         migrationBuilder.DropForeignKey(
             name: "fk_import_loads_people_started_by_id",
@@ -6307,10 +7809,6 @@ internal partial class Initial : Migration
             table: "tasks");
 
         migrationBuilder.DropForeignKey(
-            name: "fk_tasks_teams_assignee_team_id",
-            table: "tasks");
-
-        migrationBuilder.DropForeignKey(
             name: "fk_subtask_sections_tasks_task_id",
             table: "subtask_sections");
 
@@ -6319,6 +7817,15 @@ internal partial class Initial : Migration
 
         migrationBuilder.DropTable(
             name: "agent_authorization_codes");
+
+        migrationBuilder.DropTable(
+            name: "appreciation_news");
+
+        migrationBuilder.DropTable(
+            name: "appreciations");
+
+        migrationBuilder.DropTable(
+            name: "asana_goal_connections");
 
         migrationBuilder.DropTable(
             name: "asana_imports");
@@ -6354,10 +7861,10 @@ internal partial class Initial : Migration
             name: "due_date_pauses");
 
         migrationBuilder.DropTable(
-            name: "form_conditions");
+            name: "filled_forms");
 
         migrationBuilder.DropTable(
-            name: "form_made_tasks");
+            name: "form_conditions");
 
         migrationBuilder.DropTable(
             name: "form_name_parts");
@@ -6381,6 +7888,9 @@ internal partial class Initial : Migration
             name: "goal_members");
 
         migrationBuilder.DropTable(
+            name: "goal_status_update_likes");
+
+        migrationBuilder.DropTable(
             name: "goal_values");
 
         migrationBuilder.DropTable(
@@ -6391,6 +7901,9 @@ internal partial class Initial : Migration
 
         migrationBuilder.DropTable(
             name: "held_conflicts");
+
+        migrationBuilder.DropTable(
+            name: "import_load_goals");
 
         migrationBuilder.DropTable(
             name: "import_load_portfolios");
@@ -6426,6 +7939,9 @@ internal partial class Initial : Migration
             name: "my_task_places");
 
         migrationBuilder.DropTable(
+            name: "notice_choices");
+
+        migrationBuilder.DropTable(
             name: "notice_deliveries");
 
         migrationBuilder.DropTable(
@@ -6438,7 +7954,16 @@ internal partial class Initial : Migration
             name: "organisations");
 
         migrationBuilder.DropTable(
+            name: "outside_days");
+
+        migrationBuilder.DropTable(
+            name: "outside_sendings");
+
+        migrationBuilder.DropTable(
             name: "password_resets");
+
+        migrationBuilder.DropTable(
+            name: "pending_mentions");
 
         migrationBuilder.DropTable(
             name: "placed_widgets");
@@ -6471,13 +7996,16 @@ internal partial class Initial : Migration
             name: "project_tags");
 
         migrationBuilder.DropTable(
-            name: "project_template_fields");
-
-        migrationBuilder.DropTable(
             name: "project_template_members");
 
         migrationBuilder.DropTable(
+            name: "project_template_parts");
+
+        migrationBuilder.DropTable(
             name: "project_template_portfolios");
+
+        migrationBuilder.DropTable(
+            name: "project_template_required_reviewers");
 
         migrationBuilder.DropTable(
             name: "project_template_sections");
@@ -6490,9 +8018,6 @@ internal partial class Initial : Migration
 
         migrationBuilder.DropTable(
             name: "pull_requests");
-
-        migrationBuilder.DropTable(
-            name: "push_choices");
 
         migrationBuilder.DropTable(
             name: "push_devices");
@@ -6528,7 +8053,25 @@ internal partial class Initial : Migration
             name: "rule_actions");
 
         migrationBuilder.DropTable(
+            name: "rule_date_causes");
+
+        migrationBuilder.DropTable(
             name: "rule_date_runs");
+
+        migrationBuilder.DropTable(
+            name: "rule_field_namings");
+
+        migrationBuilder.DropTable(
+            name: "rule_gone_names");
+
+        migrationBuilder.DropTable(
+            name: "rule_gone_projects");
+
+        migrationBuilder.DropTable(
+            name: "rule_intake_causes");
+
+        migrationBuilder.DropTable(
+            name: "rule_namings");
 
         migrationBuilder.DropTable(
             name: "rule_progress");
@@ -6537,10 +8080,16 @@ internal partial class Initial : Migration
             name: "rule_run_actions");
 
         migrationBuilder.DropTable(
+            name: "rule_seats");
+
+        migrationBuilder.DropTable(
             name: "saved_searches");
 
         migrationBuilder.DropTable(
             name: "saved_views");
+
+        migrationBuilder.DropTable(
+            name: "section_folds");
 
         migrationBuilder.DropTable(
             name: "seen_groups");
@@ -6549,13 +8098,25 @@ internal partial class Initial : Migration
             name: "sign_in_providers");
 
         migrationBuilder.DropTable(
+            name: "slack_connections");
+
+        migrationBuilder.DropTable(
+            name: "slack_links");
+
+        migrationBuilder.DropTable(
             name: "status_changes");
 
         migrationBuilder.DropTable(
             name: "status_update_likes");
 
         migrationBuilder.DropTable(
+            name: "stopped_followers");
+
+        migrationBuilder.DropTable(
             name: "superseded_decisions");
+
+        migrationBuilder.DropTable(
+            name: "taken_saves");
 
         migrationBuilder.DropTable(
             name: "task_ancestors");
@@ -6576,6 +8137,9 @@ internal partial class Initial : Migration
             name: "task_tags");
 
         migrationBuilder.DropTable(
+            name: "team_departures");
+
+        migrationBuilder.DropTable(
             name: "team_memberships");
 
         migrationBuilder.DropTable(
@@ -6591,10 +8155,19 @@ internal partial class Initial : Migration
             name: "template_task_followers");
 
         migrationBuilder.DropTable(
+            name: "template_task_own_fields");
+
+        migrationBuilder.DropTable(
             name: "template_task_projects");
 
         migrationBuilder.DropTable(
             name: "template_task_tags");
+
+        migrationBuilder.DropTable(
+            name: "turnstile_keys");
+
+        migrationBuilder.DropTable(
+            name: "used_sums");
 
         migrationBuilder.DropTable(
             name: "weekly_capacity_defaults");
@@ -6609,6 +8182,12 @@ internal partial class Initial : Migration
             name: "wizard_answers_files");
 
         migrationBuilder.DropTable(
+            name: "wizard_asks");
+
+        migrationBuilder.DropTable(
+            name: "wrong_password_counts");
+
+        migrationBuilder.DropTable(
             name: "task_activities");
 
         migrationBuilder.DropTable(
@@ -6616,6 +8195,9 @@ internal partial class Initial : Migration
 
         migrationBuilder.DropTable(
             name: "goal_activities");
+
+        migrationBuilder.DropTable(
+            name: "asana_goals");
 
         migrationBuilder.DropTable(
             name: "asana_portfolios");
@@ -6645,13 +8227,22 @@ internal partial class Initial : Migration
             name: "rule_runs");
 
         migrationBuilder.DropTable(
-            name: "project_templates");
+            name: "project_template_field_options");
 
         migrationBuilder.DropTable(
             name: "wizard_answer_sets");
 
         migrationBuilder.DropTable(
+            name: "custom_field_options");
+
+        migrationBuilder.DropTable(
             name: "form_questions");
+
+        migrationBuilder.DropTable(
+            name: "tags");
+
+        migrationBuilder.DropTable(
+            name: "asana_goal_teams");
 
         migrationBuilder.DropTable(
             name: "access_requests");
@@ -6669,31 +8260,25 @@ internal partial class Initial : Migration
             name: "status_update_comments");
 
         migrationBuilder.DropTable(
+            name: "task_wizard_rounds");
+
+        migrationBuilder.DropTable(
             name: "portfolio_fields");
 
         migrationBuilder.DropTable(
-            name: "rules");
+            name: "project_template_fields");
 
         migrationBuilder.DropTable(
-            name: "attachments");
-
-        migrationBuilder.DropTable(
-            name: "goals");
+            name: "custom_fields");
 
         migrationBuilder.DropTable(
             name: "agent_clients");
 
         migrationBuilder.DropTable(
-            name: "status_updates");
+            name: "attachments");
 
         migrationBuilder.DropTable(
             name: "portfolios");
-
-        migrationBuilder.DropTable(
-            name: "custom_field_options");
-
-        migrationBuilder.DropTable(
-            name: "tags");
 
         migrationBuilder.DropTable(
             name: "comments");
@@ -6705,7 +8290,7 @@ internal partial class Initial : Migration
             name: "drafts");
 
         migrationBuilder.DropTable(
-            name: "forms");
+            name: "private_notes");
 
         migrationBuilder.DropTable(
             name: "recorded_decisions");
@@ -6717,19 +8302,31 @@ internal partial class Initial : Migration
             name: "task_template_tasks");
 
         migrationBuilder.DropTable(
-            name: "custom_fields");
+            name: "rules");
 
         migrationBuilder.DropTable(
             name: "decision_requests");
 
         migrationBuilder.DropTable(
-            name: "sections");
+            name: "forms");
+
+        migrationBuilder.DropTable(
+            name: "status_updates");
 
         migrationBuilder.DropTable(
             name: "deliverables");
 
         migrationBuilder.DropTable(
+            name: "project_template_roles");
+
+        migrationBuilder.DropTable(
             name: "task_templates");
+
+        migrationBuilder.DropTable(
+            name: "gone_teams");
+
+        migrationBuilder.DropTable(
+            name: "sections");
 
         migrationBuilder.DropTable(
             name: "deliverable_kinds");
@@ -6738,13 +8335,19 @@ internal partial class Initial : Migration
             name: "work_reviews");
 
         migrationBuilder.DropTable(
+            name: "project_templates");
+
+        migrationBuilder.DropTable(
+            name: "goals");
+
+        migrationBuilder.DropTable(
+            name: "goal_status_updates");
+
+        migrationBuilder.DropTable(
             name: "people");
 
         migrationBuilder.DropTable(
             name: "projects");
-
-        migrationBuilder.DropTable(
-            name: "teams");
 
         migrationBuilder.DropTable(
             name: "tasks");
@@ -6754,6 +8357,9 @@ internal partial class Initial : Migration
 
         migrationBuilder.DropTable(
             name: "subtask_sections");
+
+        migrationBuilder.DropTable(
+            name: "teams");
 
         migrationBuilder.AlterDatabase()
             .OldAnnotation("Npgsql:PostgresExtension:pg_trgm", ",,")

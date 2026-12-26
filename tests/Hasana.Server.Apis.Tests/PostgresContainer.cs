@@ -36,6 +36,9 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
     private const int LONGEST_WATCHED_STATEMENT = 32768;
 
+    /// <summary>The signal that ends PostgreSQL without writing what it holds in memory to disk.</summary>
+    private const string STOP_AT_ONCE = "SIGQUIT";
+
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
 
@@ -53,6 +56,7 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
         .WithCreateParameterModifier(TestContainers.RunInit)
+        .WithCreateParameterModifier(container => container.StopSignal = STOP_AT_ONCE)
         .WithCommand(
             "-c", $"max_connections={MAX_CONNECTIONS}",
             "-c", "fsync=off",
@@ -77,6 +81,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     private readonly Lazy<HasanaServer> _agentToolsServer;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
+    private PlannerStatistics? _statistics;
     private Uri _sharedBaseAddress = null!;
     private Cookie[] _adminCookies = [];
     private long _uniqueCounter;
@@ -121,14 +126,18 @@ public sealed class PostgresContainer : IAsyncLifetime
         await _sharedServer.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), CancellationToken.None);
         SignInState state = await _sharedServer.Api<ISignInService>(adminBrowser).GetStateAsync(CancellationToken.None);
         AdminId = state.Person!.Id;
+        _statistics = new PlannerStatistics(_sharedDatabase);
+        _statistics.Start();
         _sharedBaseAddress = _sharedServer.Server.BaseAddress;
         _adminCookies = adminBrowser.GetAllCookies().ToArray();
     }
 
     public async ValueTask DisposeAsync()
     {
-        foreach (HasanaServer server in _ownedServers)
-            await server.DisposeAsync();
+        await Task.WhenAll(_ownedServers.Select(server => Task.Run(() => server.DisposeAsync().AsTask())));
+
+        if (_statistics is not null)
+            await _statistics.DisposeAsync();
 
         SlowStatements?.Dispose();
         _scanner.Dispose();

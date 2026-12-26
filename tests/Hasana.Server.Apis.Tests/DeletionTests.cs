@@ -280,7 +280,7 @@ public sealed class DeletionTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
         ICommentService comments = _workspace.Server.Api<ICommentService>(_mona.Browser);
-        long comment = await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "Looks good" }, Ct);
+        await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "Looks good" }, Ct);
         long file = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = task }, "hero.png");
         await _monaDeletion.DeleteTaskAsync(task, Ct);
 
@@ -288,7 +288,6 @@ public sealed class DeletionTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, await new AttachmentCalls(_workspace, _mona).DownloadStatusAsync(file));
         DeletedItem[] rows = (await _adminDeletion.GetDeletedAsync(Ct)).ToArray();
         Assert.Equal([DeletedKind.Task], rows.Select(item => item.Kind));
-        Assert.NotEqual(0, comment);
     }
 
     [Fact]

@@ -85,6 +85,17 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task A_request_of_an_open_connection_that_arrives_once_its_session_is_due_a_re_check_never_brings_the_session_back()
+    {
+        _workspace.Server.Clock.Advance(RECHECK);
+        using HttpClient page = _workspace.Server.CreateOutsideClient(new CookieContainerHandler(_omar.Browser));
+
+        using HttpResponseMessage answer = await page.GetAsync(new Uri($"{LiveUpdateMessages.PATH}?id=open", UriKind.Relative), Ct);
+
+        Assert.Equal((HttpStatusCode.Unauthorized, false), (answer.StatusCode, answer.Headers.Contains("Set-Cookie")));
+    }
+
+    [Fact]
     public async Task A_connection_stays_open_until_shortly_before_the_re_check()
     {
         ChangeSignal signal = new();

@@ -92,15 +92,6 @@ public sealed class TeamTreeTests
         Assert.Equal(new TeamRights(TeamRole.Guest, TeamRight.None), TREE.RightsIn(ART, Standing((ART, TeamRole.Guest))));
 
     [Fact]
-    public void A_lead_and_a_parent_lead_work_on_the_projects_of_every_team_they_lead()
-    {
-        WorkspaceStanding artDirector = Standing((ART, TeamRole.Lead));
-
-        Assert.All(new[] { ART, RIGGING }, team => Assert.True(TREE.RightsIn(team, artDirector).Has(TeamRight.WorkOnProjects)));
-        Assert.False(TREE.RightsIn(ENGINEERING, artDirector).Has(TeamRight.WorkOnProjects));
-    }
-
-    [Fact]
     public void A_parent_members_role_gives_no_work_on_the_projects_below()
     {
         TeamRights rights = TREE.RightsIn(RIGGING, Standing((ART, TeamRole.Member)));

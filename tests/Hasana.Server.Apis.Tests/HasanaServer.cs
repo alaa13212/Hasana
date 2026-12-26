@@ -11,6 +11,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Push;
@@ -30,6 +31,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -52,6 +54,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     /// <summary>The time every server's clock starts at.</summary>
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The compiled queries of every server, without the limit EF Core sets by default.</summary>
+    private static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
 
     private static int _visitors;
 
@@ -349,6 +354,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
+            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES));
             services.AddHttpContextAccessor();
             services.AddSingleton<IStartupFilter>(new VisitorAddressFilter(() => VisitorAddress));
             services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => _clock));

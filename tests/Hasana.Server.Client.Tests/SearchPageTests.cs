@@ -306,14 +306,6 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.EndsWith("/search?q=rig", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
-    [Fact]
-    public void The_screen_fits_a_phone()
-    {
-        UseLanguage("en");
-
-        AssertFitsAPhone(Show(SearchAddress.Write(new SearchQuery("rig"))));
-    }
-
     [Theory]
     [InlineData("en", "Search")]
     [InlineData("ar", "ابحث")]

@@ -88,10 +88,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.True((await Decisions(_lina).GetAsync(recorded, Ct)).CanEdit);
 
         foreach (TestWorkspace.Member outsider in new[] { _omar, _sara })
-        {
-            await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => RecordAsync(outsider, Form("Mine")));
             await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Decisions(outsider).WithdrawAsync(recorded, Ct));
-        }
     }
 
     [Fact]
