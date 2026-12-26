@@ -24,6 +24,12 @@ public sealed record ActivityView(
     /// <summary>The value of a Custom field that the change replaced; null for none and for any other kind.</summary>
     public string? Replaced { get; init; }
 
+    /// <summary>The id of the project it names; null for none.</summary>
+    public long? ProjectId { get; init; }
+
+    /// <summary>The id of the other task it names, when the reader may read that; null otherwise.</summary>
+    public long? RelatedTaskId { get; init; }
+
     /// <summary>Whose change started the Rule that made this one, Hasana for a day that came, when the reader may know the Rule by name; null otherwise.</summary>
     public ActorSummary? SetOffBy { get; init; }
 
@@ -41,6 +47,8 @@ public sealed record ActivityView(
         {
             Id = entry.Id,
             Replaced = entry.Replaced,
+            ProjectId = entry.Kind.Target() == ActivityTarget.Project ? entry.TargetId : null,
+            RelatedTaskId = entry.Kind.Target() == ActivityTarget.RelatedTask && entry.To is not null ? entry.TargetId : null,
             SetOffBy = readout.IsRuleKnown && entry.SetOffByKind is { } kind ? ActorSummary.Of(entry.SetOffBy, kind) : null,
         };
 }
