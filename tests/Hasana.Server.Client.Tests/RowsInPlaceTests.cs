@@ -51,10 +51,10 @@ public sealed partial class RowsInPlaceTests
     /// <summary>The two texts from shortly before the first place they differ in.</summary>
     private static string Difference(string expected, string actual)
     {
-        const int BEFORE = 200;
-        const int SHOWN = 500;
-        int start = Math.Max(0, expected.Zip(actual).TakeWhile(pair => pair.First == pair.Second).Count() - BEFORE);
-        return $"Opened after: {expected[start..Math.Min(expected.Length, start + SHOWN)]}\nKept: {actual[start..Math.Min(actual.Length, start + SHOWN)]}";
+        const int before = 200;
+        const int shown = 500;
+        int start = Math.Max(0, expected.Zip(actual).TakeWhile(pair => pair.First == pair.Second).Count() - before);
+        return $"Opened after: {expected[start..Math.Min(expected.Length, start + shown)]}\nKept: {actual[start..Math.Min(actual.Length, start + shown)]}";
     }
 
     [GeneratedRegex(" blazor:[^=]+=\"[^\"]*\"")]
