@@ -265,14 +265,14 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
         await Cast.Mona.DescribeAsync(task, $"See [the banner](hasana:attachment/{picture})");
         AgentClientCalls.Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Dina.Browser);
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
-        Assert.Contains("hero.png", await ReadTaskAsync(), StringComparison.Ordinal);
+        Assert.Contains("hero.png", await ReadTaskAsync(agent, task), StringComparison.Ordinal);
 
         await Forms.SetAudienceAsync(form, FormAudience.Nobody);
 
-        Assert.DoesNotContain("hero.png", await ReadTaskAsync(), StringComparison.Ordinal);
+        Assert.DoesNotContain("hero.png", await ReadTaskAsync(agent, task), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, await Files(Cast.Dina).DownloadStatusAsync(picture));
 
-        async Task<string> ReadTaskAsync() => JsonSerializer.Serialize(await agent.CallToolAsync("get_task", McpClientCalls.Args(new { taskId = task }), cancellationToken: Ct));
+        static async Task<string> ReadTaskAsync(McpClient client, long taskId) => JsonSerializer.Serialize(await client.CallToolAsync("get_task", McpClientCalls.Args(new { taskId }), cancellationToken: Ct));
     }
 
     [Fact]
@@ -517,8 +517,8 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
     /// <summary>The id of the one picture <paramref name="text" /> shows.</summary>
     private static long ShownIn(string text)
     {
-        const string ADDRESS = "hasana:attachment/";
-        int start = text.IndexOf(ADDRESS, StringComparison.Ordinal) + ADDRESS.Length;
+        const string address = "hasana:attachment/";
+        int start = text.IndexOf(address, StringComparison.Ordinal) + address.Length;
         return long.Parse(text[start..text.IndexOf(')', start)], System.Globalization.CultureInfo.InvariantCulture);
     }
 

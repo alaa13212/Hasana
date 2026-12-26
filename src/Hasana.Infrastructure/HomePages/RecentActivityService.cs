@@ -117,39 +117,39 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
                 entry.RuleId,
                 Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)),
             })
-            .Select(moves => new { moves.Key.Day, LastId = moves.Max(entry => entry.Id), FirstId = moves.Min(entry => entry.FromDate != null ? (long?)entry.Id : null) });
+            .Select(moves => new { moves.Key.Day, LastId = moves.Max(entry => entry.Id), FirstId = moves.Min(entry => entry.FromDate != null ? entry.Id : null) });
         return from end in ends
                join last in db.ProjectActivities on end.LastId equals last.Id
                join first in db.ProjectActivities on end.FirstId equals first.Id
                where last.ToDate != null && first.FromDate != last.ToDate
-               select new DateMove { Entry = last, Day = end.Day, From = first.FromDate!.Value };
+               select new DateMove { Last = last, Day = end.Day, From = first.FromDate!.Value };
     }
 
     private IQueryable<Entry> MilestoneMoves(Span span) =>
-        DateMoves(span).Join(TasksIn(span).Where(task => task.IsMilestone), move => move.Entry.MilestoneId, task => task.Id, (move, task) => new Entry
+        DateMoves(span).Join(TasksIn(span).Where(task => task.IsMilestone), move => move.Last.MilestoneId, task => task.Id, (move, task) => new Entry
         {
             Kind = RecentActivityKind.MilestoneMoved,
-            EntryId = move.Entry.Id,
-            At = move.Entry.At,
+            EntryId = move.Last.Id,
+            At = move.Last.At,
             Day = move.Day,
-            ActorKind = move.Entry.ActorKind,
-            ActorId = move.Entry.ActorId,
-            RuleId = move.Entry.RuleId,
+            ActorKind = move.Last.ActorKind,
+            ActorId = move.Last.ActorId,
+            RuleId = move.Last.RuleId,
             ProjectId = task.ProjectId,
         });
 
     private IQueryable<Entry> TargetFinishMoves(Span span)
     {
         IQueryable<long> projectIds = ProjectIdsIn(span);
-        return DateMoves(span).Where(move => move.Entry.Kind == ProjectActivityKind.TargetFinishMoved && projectIds.Contains(move.Entry.ProjectId)).Select(move => new Entry
+        return DateMoves(span).Where(move => move.Last.Kind == ProjectActivityKind.TargetFinishMoved && projectIds.Contains(move.Last.ProjectId)).Select(move => new Entry
         {
             Kind = RecentActivityKind.TargetFinishMoved,
-            EntryId = move.Entry.Id,
-            At = move.Entry.At,
+            EntryId = move.Last.Id,
+            At = move.Last.At,
             Day = move.Day,
-            ActorKind = move.Entry.ActorKind,
-            ActorId = move.Entry.ActorId,
-            RuleId = move.Entry.RuleId,
+            ActorKind = move.Last.ActorKind,
+            ActorId = move.Last.ActorId,
+            RuleId = move.Last.RuleId,
             ProjectId = null,
         });
     }
@@ -251,7 +251,7 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
         Dictionary<long, ProjectActivity> changes = await db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Rule).Include(entry => entry.Project)
             .Where(entry => projectEntryIds.Contains(entry.Id)).ToDictionaryAsync(entry => entry.Id, cancellationToken);
         long[] moveIds = IdsOf(RecentActivityKind.MilestoneMoved, RecentActivityKind.TargetFinishMoved);
-        Dictionary<long, DateOnly> movedFrom = await DateMoves(span).Where(move => moveIds.Contains(move.Entry.Id)).ToDictionaryAsync(move => move.Entry.Id, move => move.From, cancellationToken);
+        Dictionary<long, DateOnly> movedFrom = await DateMoves(span).Where(move => moveIds.Contains(move.Last.Id)).ToDictionaryAsync(move => move.Last.Id, move => move.From, cancellationToken);
         Dictionary<long, StatusUpdate> updates = await db.StatusUpdates.AsNoTracking().Include(update => update.Author).Include(update => update.Project)
             .Where(update => updateIds.Contains(update.Id)).ToDictionaryAsync(update => update.Id, cancellationToken);
         Dictionary<long, GoalActivity> goals = await db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Goal)
@@ -299,7 +299,7 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
     /// <summary>One Actor's moves of a date on one day: the last of them, and the date before the first.</summary>
     private sealed class DateMove
     {
-        public ProjectActivity Entry { get; init; } = null!;
+        public ProjectActivity Last { get; init; } = null!;
 
         public DateOnly Day { get; init; }
 

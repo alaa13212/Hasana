@@ -40,7 +40,7 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
 
         WaitingAnswers waiting = new(answers, routers);
         await NotePlacesAsync(change, new Readings(rerouting, waiting), cancellationToken);
-        IEnumerable<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId));
+        List<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId)).ToList();
         IEnumerable<(long PersonId, long TaskId)> asked = change.Asked.SelectMany(asked => asked.PeopleIn(routers), (asked, personId) => (personId, change.TaskOf(asked) ?? 0));
         foreach (IGrouping<long, long> arrived in rerouted.Concat(asked).Distinct().Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).GroupBy(arrival => arrival.PersonId, arrival => arrival.TaskId))
             await places.PutAskedOnTopAsync(arrived.Key, waiting.LastAskedFirst(arrived), cancellationToken);

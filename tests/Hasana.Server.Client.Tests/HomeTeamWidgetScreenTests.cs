@@ -231,14 +231,14 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerDeadlines();
         RecentActivityItem[] each = Enumerable.Range(1, 3).Select(id => Completed(id) with { Name = $"Task {id}" }).ToArray();
-        int left = 3;
-        Server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), () => new RecentActivity(true, [each[0] with { Count = Math.Max(left, 2) }], false));
-        Server.Answer<IRecentActivityService, IReadOnlyList<RecentActivityItem>>(service => service.GetRepeatsAsync(default!, default), () => each[..left]);
+        List<RecentActivityItem> left = [.. each];
+        Server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), () => new RecentActivity(true, [each[0] with { Count = Math.Max(left.Count, 2) }], false));
+        Server.Answer<IRecentActivityService, IReadOnlyList<RecentActivityItem>>(service => service.GetRepeatsAsync(default!, default), () => left.ToArray());
         IRenderedComponent<Home> home = ShowOnly(WidgetKind.UpcomingDeadlines, WidgetKind.RecentActivity);
         home.Find("#recent-taskcompleted-1").Click();
         Assert.Equal(3, home.FindAll(".recent-repeats > li").Count);
 
-        left = 0;
+        left.Clear();
         home.Find($"#deadline-check-{TASK}").Click();
 
         Assert.Equal(noneLeft, home.Find(".recent-repeats").TextContent.Trim());

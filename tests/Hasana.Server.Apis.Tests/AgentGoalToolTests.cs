@@ -157,7 +157,7 @@ public sealed class AgentGoalToolTests(PostgresContainer postgres) : GoalStatusU
 
         IEnumerable<McpClientTool> tools = (await lina.ListToolsAsync(cancellationToken: Ct)).Where(tool => tool.Name.Contains("goal", StringComparison.Ordinal));
 
-        Assert.Equal([("get_goal", true), ("list_goals", true)], tools.OrderBy(tool => tool.Name).Select(tool => (tool.Name, tool.ProtocolTool.Annotations!.ReadOnlyHint)));
+        Assert.Equal([("get_goal", true), ("list_goals", true)], tools.OrderBy(tool => tool.Name, StringComparer.Ordinal).Select(tool => (tool.Name, tool.ProtocolTool.Annotations!.ReadOnlyHint)));
     }
 
     private static IEnumerable<long> IdsOf(GoalList list) => list.Goals.Select(row => row.Goal.Id);

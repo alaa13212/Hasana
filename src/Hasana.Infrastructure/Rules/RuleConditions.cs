@@ -172,8 +172,8 @@ internal sealed class RuleConditions(
         if (personId is { } keeperId)
             return (await listing.QueryAsync(keeperId, cancellationToken)).Where(task => task.ClosedAt == null && (canRunOnSubtasks || task.ParentId == null));
 
-        IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
-        return db.Tasks.Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
+        IQueryable<RuleListing> listings = db.RuleListings().Where(listed => listed.ProjectId == projectId && listed.CanRunOnSubtasks == canRunOnSubtasks);
+        return db.Tasks.Where(task => task.ClosedAt == null && listings.Any(listed => listed.TaskId == task.Id));
     }
 
     /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name, and none for an Intake or a person.</summary>

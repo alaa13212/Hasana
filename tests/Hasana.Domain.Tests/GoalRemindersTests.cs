@@ -43,7 +43,7 @@ public sealed class GoalRemindersTests
 
         DateOnly? due = (Reminders(StatusCadence.Monthly) with { LatestPostedAt = postedAt }).NextUpdateDue(calendar, JANUARY);
 
-        Assert.Equal(expected, due?.ToString("O", null));
+        Assert.Equal(expected, due?.ToString("O", CultureInfo.InvariantCulture));
         Assert.Null(Reminders(StatusCadence.Off).NextUpdateDue(calendar, JANUARY));
     }
 

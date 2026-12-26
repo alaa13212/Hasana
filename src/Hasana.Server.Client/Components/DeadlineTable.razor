@@ -2,9 +2,7 @@
 @using Hasana.Application.HomePages
 @using Hasana.Application.Projects
 @using Hasana.Domain.Calendar
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Pages
 @inject IStringLocalizer<Strings> Localizer
 
 <ItemTable TItem="WidgetDeadline" Id="@Id" Class="deadline-table" Columns="[]" Items="Items" EmptyText="@EmptyText" ItemKey="item => (item.Kind, item.ItemId)" ItemId="@(item => $"{LinkIdOf(item)}-row")" ItemClass="RowClass">

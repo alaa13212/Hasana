@@ -32,7 +32,7 @@ internal sealed class FormDeletions(HasanaDbContext db, IWorkChanges changes, IT
 
     protected override async Task HoldAsync(long id, Func<Task> decide, CancellationToken cancellationToken)
     {
-        if (await Deleted.Where(form => form.Id == id).Select(form => new TeamHold(form.Project.TeamId, new[] { form.ProjectId })).ToListAsync(cancellationToken) is [TeamHold hold])
+        if (await Deleted.Where(form => form.Id == id).Select(form => new TeamHold(form.Project.TeamId, new[] { form.ProjectId })).ToListAsync(cancellationToken) is [var hold])
             await Changes.ChangeOnTeamAsync(hold, decide, cancellationToken);
     }
 

@@ -114,7 +114,7 @@ internal sealed class TextPictures(
         if (pictureIds.Length == 0)
             return new HashSet<long>();
 
-        string[] ids = pictureIds.Select(id => id.ToInvariantString()).ToArray();
+        List<string> ids = pictureIds.Select(id => id.ToInvariantString()).ToList();
         List<string> shown = await db.Database.SqlQuery<string>($"""
             SELECT DISTINCT found[1] AS "Value"
             FROM (
@@ -175,8 +175,8 @@ internal sealed class TextPictures(
             return await texts.ToListAsync(cancellationToken);
         }
 
-        List<ProjectTemplatePart> forms = await db.ProjectTemplateParts.AsNoTracking().Where(part => part.ProjectTemplateId == templateId && part.Kind == ProjectTemplatePartKind.Form).ToListAsync(cancellationToken);
+        List<ProjectTemplatePart> formParts = await db.ProjectTemplateParts.AsNoTracking().Where(part => part.ProjectTemplateId == templateId && part.Kind == ProjectTemplatePartKind.Form).ToListAsync(cancellationToken);
         string description = await db.ProjectTemplates.Where(template => template.Id == templateId).Select(template => template.Description).SingleAsync(cancellationToken);
-        return [description, .. forms.Select(part => part.Read<FormContentForm>().Introduction)];
+        return [description, .. formParts.Select(part => part.Read<FormContentForm>().Introduction)];
     }
 }

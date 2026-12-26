@@ -54,7 +54,7 @@ public sealed class WidgetDeadlinesTests(PostgresContainer postgres) : IAsyncLif
             (DeadlineKind.GoalStatusUpdate, "Grow signups", MONDAY.AddDays(3), "Sami Nasser"),
             (DeadlineKind.TargetFinish, "Spring release", MONDAY.AddDays(6), "Mona Al-Saud"),
             (DeadlineKind.GoalPeriodEnd, "Grow signups", MONDAY.AddDays(10), "Sami Nasser"),
-            (DeadlineKind.Task, "Nobody's", MONDAY.AddDays(14), (string?)null),
+            (DeadlineKind.Task, "Nobody's", MONDAY.AddDays(14), null),
         ], shown.Items.Select(item => (item.Kind, item.Name, item.Day, item.Person?.Name)));
         Assert.Equal((true, 7, 0, 0), (shown.HasTeams, shown.TotalCount, shown.PrivateCount, shown.LateCount));
         WidgetDeadline task = shown.Items[0];

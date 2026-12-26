@@ -1,12 +1,10 @@
 @using Hasana.Application.HomePages
-@using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Portfolios
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Pages
 @inject IStringLocalizer<Strings> Localizer
 
 <ItemTable TItem="WidgetProjectRow" Id="project-rows" Class="widget-project-table" Columns="Columns" Items="Rows" EmptyText="@EmptyText" ItemKey="row => row.ProjectId" ItemId="@(row => $"project-row-{row.ProjectId}")">

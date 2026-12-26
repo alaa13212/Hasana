@@ -34,7 +34,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
     private async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, Destination destination, CancellationToken cancellationToken)
     {
         CopyRoom room = new(destination, await offers.ReadAsync(TemplatePartIds.Of(templates.SelectMany(template => template.Tasks).ToList()), destination.Setup, cancellationToken));
-        List<MadeCopy> copies = templates.Select(template => Copy(template, room, cancellationToken)).ToList();
+        List<MadeCopy> copies = templates.Select(template => Copy(template, room)).ToList();
         await changes.SaveSoFarAsync(cancellationToken);
         foreach ((TaskTemplate original, MadeCopy copy) in templates.Zip(copies))
         {
@@ -56,7 +56,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
     }
 
     /// <summary>Adds a copy of <paramref name="template" />, its descriptions and their pictures still to come.</summary>
-    private MadeCopy Copy(TaskTemplate template, CopyRoom room, CancellationToken cancellationToken)
+    private MadeCopy Copy(TaskTemplate template, CopyRoom room)
     {
         (Destination destination, TemplateOffer offer) = room;
         TaskTemplate made = destination.NewTemplate();
