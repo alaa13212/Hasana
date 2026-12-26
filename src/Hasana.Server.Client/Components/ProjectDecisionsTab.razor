@@ -1,8 +1,11 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Decisions
+@using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Search
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Browser
 @inject IProjectDecisionsService Decisions
@@ -19,14 +22,16 @@
             }
             @if (CanFilter)
             {
-                <FilterFold Id="decisions" Count="FilterCount">
-                    <input id="decisions-text" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
-                           placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
-                    <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
-                                  ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
-                    <input id="decisions-source" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
-                           placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
-                </FilterFold>
+                <ListFilter Id="@FILTER_ID" Fields="Fields" OnPick="PickAsync"/>
+                <div class="filter-bar">
+                    @if (Me is { } me && (_query.DeciderIds.Contains(me.Id) || _shown?.Deciders.Any(person => person.Id == me.Id) == true))
+                    {
+                        <QuickFilterButton Key="decided-by-me" Text="@Localizer["DecidedByMe"]" IsOn="_query.DeciderIds.Contains(me.Id)" OnClick="() => PickAsync(Deciders.Toggle(me.Id.ToInvariantString()))"/>
+                    }
+                    <ListFilterChips Id="@FILTER_ID" Fields="Fields" OnPick="PickAsync" OnClear="ClearAsync"/>
+                </div>
+                <input id="decisions-text" type="search" class="input input-sm find-box" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
+                       placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
             }
         </div>
     }
@@ -38,7 +43,7 @@
     }
     else if (IsEmpty(shown))
     {
-        <EmptyLine Id="decisions-empty" Text="@Localizer[FilterCount > 0 ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]"/>
+        <EmptyLine Id="decisions-empty" Text="@Localizer[IsNarrowed ? "NoDecisionsMatchFilter" : "NoProjectDecisions"]" Action="@(IsNarrowed ? ClearLink : null)"/>
     }
     else
     {
@@ -50,7 +55,7 @@
                     @if (entry.Asked is { } decision)
                     {
                         <div class="item-name decision-what"><ProjectDecisionWhat Decision="decision"/></div>
-                        <span class="item-cell"><span class="truncate"><UserText Text="@decision.Decider.Name"/></span></span>
+                        <span class="item-cell"><PersonAvatar PersonId="decision.Decider.Id" Name="@decision.Decider.Name" IsSmall="true"/><span class="min-w-0"><PersonName PersonId="decision.Decider.Id" Name="@decision.Decider.Name"/></span></span>
                         <span class="item-cell whitespace-nowrap"><RelativeTime At="decision.DecidedAt"/></span>
                         <span class="item-cell">
                             <button type="button" class="decision-source link truncate text-start" title="@decision.TaskName" @onclick="() => OnOpen.InvokeAsync(decision.TaskId)">
@@ -64,7 +69,12 @@
                         <div class="item-name decision-what">
                             <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
                         </div>
-                        <span class="item-cell"><span class="truncate"><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></span></span>
+                        <span class="item-cell decision-deciders">
+                            @foreach (PersonSummary decider in recorded.Deciders)
+                            {
+                                <PersonName @key="decider.Id" PersonId="decider.Id" Name="@decider.Name"/>
+                            }
+                        </span>
                         <span class="item-cell whitespace-nowrap">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                         <span id="@($"recorded-decision-source-{recorded.Id}")" class="item-cell">
                             @if (recorded.FirstTask is { } first)
@@ -133,7 +143,12 @@
 </div>
 
 @code {
+    private const string FILTER_ID = "decisions-filter";
+    private const string DECIDER_FIELD = "decider";
+    private const string ORIGIN_FIELD = "origin";
     private const string DETAILS_ID = "recorded-decision-details";
+
+    private static readonly IReadOnlyList<DecisionOrigin> ORIGINS = Enum.GetValues<DecisionOrigin>();
 
     private readonly ProjectDecisionsQuery _query = new();
     private readonly TypingPause _typing = new();
@@ -158,17 +173,26 @@
 
     protected override ReadSource LoadsFor => new(Detail, ProjectId);
 
-    private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
+    /// <summary>The person signed in; null while they are read.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private bool IsNarrowed => !string.IsNullOrWhiteSpace(_query.Text) || _query.DeciderIds.Count > 0 || _query.Origin is not null;
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
-    private bool CanFilter => FilterCount > 0 || (_shown is { } shown && !IsEmpty(shown));
+    private bool CanFilter => IsNarrowed || (_shown is { } shown && !IsEmpty(shown));
+
+    private IReadOnlyList<ListFilterField> Fields => [Deciders, new(ORIGIN_FIELD, Localizer["DecisionOriginLabel"], IconName.Decision, ORIGINS.Select(origin => new ChecklistItem(origin.ToString(), Localizer.Name(origin))).ToList(), _query.Origin is { } picked ? [picked.ToString()] : [])];
+
+    private ListFilterField Deciders => new(DECIDER_FIELD, Localizer["Decider"], IconName.Person, (_shown?.Deciders ?? []).Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name)).ToList(),
+        _query.DeciderIds.Select(personId => personId.ToInvariantString()).ToList());
+
+    private RenderFragment ClearLink => @<ActionButton Id="decisions-show-all" Class="btn-link btn-sm px-0" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>;
 
     private IReadOnlyList<ItemColumn> Columns =>
         [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];
 
     private IReadOnlyList<ProjectChoice> RecordIn => [ProjectChoice.From(Detail)];
-
-    private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 
     public override ValueTask DisposeAsync()
     {
@@ -186,23 +210,26 @@
 
     private static string RowIdOf(ProjectDecisionEntry entry) => entry.Asked is { } asked ? $"project-decision-{asked.RequestId}" : $"recorded-decision-{entry.Recorded!.Id}";
 
-    private string DeciderText(long? personId) => _shown?.Deciders.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["DecisionsAnyDecider"];
-
     private Task TextAsync(object? typed)
     {
         _query.Text = typed?.ToString() ?? string.Empty;
         return FilterAfterTypingAsync();
     }
 
-    private Task SourceAsync(object? typed)
+    /// <summary>Narrows the list to what is picked of a field; where Decisions come from keeps the value picked last.</summary>
+    private Task PickAsync(ListFilterField field)
     {
-        _query.Source = typed?.ToString() ?? string.Empty;
-        return FilterAfterTypingAsync();
+        if (field.Key == ORIGIN_FIELD)
+            _query.Origin = field.Picked.Count == 0 ? null : Enum.Parse<DecisionOrigin>(field.Picked[^1]);
+        else
+            _query.DeciderIds = field.Picked.Select(key => key.ParseInvariant<long>()).ToList();
+
+        return FilterAsync();
     }
 
-    private Task DeciderAsync(long? personId)
+    private Task ClearAsync()
     {
-        _query.DeciderId = personId;
+        (_query.Text, _query.DeciderIds, _query.Origin) = (string.Empty, [], null);
         return FilterAsync();
     }
 
