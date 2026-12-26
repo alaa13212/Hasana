@@ -16,6 +16,8 @@
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserBranding.cs" LinkBase="Device" />
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserCopies.cs" LinkBase="Device" />
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserStorage.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StopWatching.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StubChangeFeed.cs" LinkBase="Device" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Demo\Hasana.Demo.csproj" />

@@ -3,6 +3,7 @@ using System.Text;
 using Hasana.Application.DependencyInjection;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.DependencyInjection;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Tests;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -31,6 +32,7 @@ internal sealed class TestDevice : IAsyncDisposable
         services.AddSingleton<IBrowserCopies>(_copies);
         services.AddSingleton<IBrowserStorage, StubBrowserStorage>();
         services.AddSingleton<IBrowserBranding, StubBrowserBranding>();
+        services.AddSingleton<IChangeFeed, StubChangeFeed>();
         _services = services.BuildServiceProvider();
         _scope = _services.CreateAsyncScope();
     }
