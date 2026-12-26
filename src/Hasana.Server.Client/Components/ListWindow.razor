@@ -1,0 +1,86 @@
+@typeparam TItem
+@using System.Globalization
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsNewestLast)
+{
+    @MoreButton
+}
+@ChildContent(Drawn)
+@if (!IsNewestLast)
+{
+    @MoreButton
+}
+
+@code {
+    /// <summary>How many items a long list shows before more are asked for.</summary>
+    public const int SIZE = 100;
+
+    private const int GROWTH = 2;
+
+    private int _shownCount;
+    private int _hiddenCount;
+    private object? _startedFor;
+    private int? _placeToFocus;
+
+    /// <summary>The element id of the list that <see cref="ChildContent" /> draws.</summary>
+    [Parameter, EditorRequired]
+    public string ListId { get; set; } = string.Empty;
+
+    /// <summary>All the items, in the order they are listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>Whether the last items show first and earlier ones are asked for, instead of the first ones and later ones.</summary>
+    [Parameter]
+    public bool IsNewestLast { get; set; }
+
+    /// <summary>What the items are of; for another one the list starts again at <see cref="SIZE" /> items.</summary>
+    [Parameter]
+    public object? ItemsOf { get; set; }
+
+    /// <summary>Draws the list with the items that show.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyList<TItem>?> ChildContent { get; set; } = null!;
+
+    private IReadOnlyList<TItem>? Drawn => _hiddenCount == 0 ? Items : (IsNewestLast ? Items!.Skip(_hiddenCount) : Items!.Take(_shownCount)).ToList();
+
+    private RenderFragment? MoreButton => _hiddenCount == 0
+        ? null
+        : @<ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer[IsNewestLast ? "ShowEarlierLeft" : "ShowMoreLeft", _hiddenCount.ToString("N0", CultureInfo.CurrentCulture)]"
+                         data-works-offline OnClick="ShowMore"/>;
+
+    protected override void OnParametersSet()
+    {
+        int count = Items?.Count ?? 0;
+        if (_shownCount == 0 || !Equals(ItemsOf, _startedFor))
+            _hiddenCount = count - SIZE;
+        else if (IsNewestLast)
+            _hiddenCount = Math.Min(_hiddenCount, count - SIZE);
+        else
+            _hiddenCount = count - Math.Max(_shownCount, SIZE);
+
+        _startedFor = ItemsOf;
+        _hiddenCount = Math.Max(_hiddenCount, 0);
+        _shownCount = count - _hiddenCount;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_placeToFocus is not { } place)
+            return;
+
+        _placeToFocus = null;
+        await Elements.FocusRowAsync(ListId, place);
+    }
+
+    private void ShowMore()
+    {
+        int count = Items!.Count;
+        _placeToFocus = IsNewestLast ? 0 : _shownCount;
+        _shownCount = Math.Min(_shownCount * GROWTH, count);
+        _hiddenCount = count - _shownCount;
+    }
+}

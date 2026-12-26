@@ -92,6 +92,67 @@ public sealed class PeoplePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Show more (150 left)")]
+    [InlineData("ar", "عرض المزيد (المتبقي 150)")]
+    public void A_long_list_draws_its_first_people_and_says_how_many_are_left(string code, string more)
+    {
+        UseLanguage(code);
+        AnswerPeople(250);
+
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal(IdsOf(1, 100), RowIdsOf(page));
+        Assert.Equal(more, page.Find("#people-more").TextContent.Trim());
+        Assert.True(page.Find("#people-more").HasAttribute("data-works-offline"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Showing_more_people_moves_focus_to_the_first_new_one_until_everyone_shows()
+    {
+        UseLanguage("en");
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        AnswerPeople(250);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.Find("#people-more").Click();
+
+        Assert.Equal(IdsOf(1, 200), RowIdsOf(page));
+        Assert.Equal("Show more (50 left)", page.Find("#people-more").TextContent.Trim());
+        page.Find("#people-more").Click();
+        Assert.Equal(IdsOf(1, 250), RowIdsOf(page));
+        Assert.Empty(page.FindAll("#people-more"));
+        Assert.Equal([("people", 100), ("people", 200)], elements.FocusedRows);
+    }
+
+    [Fact]
+    public void People_already_shown_stay_after_a_change()
+    {
+        UseLanguage("en");
+        AnswerPeople(250);
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        page.Find("#people-more").Click();
+
+        page.Find("#person-actions-150-button").Click();
+        page.Find("#deactivate-150").Click();
+
+        Assert.Equal(IdsOf(1, 200), RowIdsOf(page));
+    }
+
+    [Fact]
+    public void A_list_of_a_hundred_people_shows_them_all_and_no_control()
+    {
+        UseLanguage("en");
+        AnswerPeople(100);
+
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal(IdsOf(1, 100), RowIdsOf(page));
+        Assert.Empty(page.FindAll("#people-more"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void People_fit_a_phone(string code)
     {
@@ -99,6 +160,14 @@ public sealed class PeoplePageTests : LocalisedContextBase
 
         AssertFitsAPhone(RenderAs(DefaultServerAnswers.ADMIN));
     }
+
+    private static IEnumerable<string> IdsOf(int first, int last) => Enumerable.Range(first, last - first + 1).Select(id => $"person-{id}");
+
+    private static IEnumerable<string?> RowIdsOf(IRenderedComponent<PeoplePage> page) => page.FindAll("#people > li").Select(row => row.Id);
+
+    private void AnswerPeople(int count) =>
+        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
+            Enumerable.Range(1, count).Select(id => new ListedPerson(id, $"Person {id}", $"person{id}@alnoor.example", false, false)).ToList());
 
     private void AnswerPeople(bool isSaraDeactivated) =>
         Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),

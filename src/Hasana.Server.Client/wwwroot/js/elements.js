@@ -164,6 +164,16 @@ export function focus(elementId) {
     document.getElementById(elementId)?.focus();
 }
 
+/** Moves focus to the row at this place, counted from 0, of the list with this id. */
+export function focusRow(listId, place) {
+    const row = document.getElementById(listId)?.children[place];
+    if (!row)
+        return;
+
+    row.tabIndex = -1;
+    row.focus();
+}
+
 /**
  * Shows the whole menu with this id: above what opened it when only that side has the room, and below it otherwise, and lined up with the end
  * of what opened it when it would run off the window from its start. One that is a popover
