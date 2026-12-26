@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Hasana.Application.Attachments;
 using Hasana.Application.Filtering;
+using Hasana.Application.HomePages;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
@@ -38,6 +39,7 @@ public sealed partial class RowTestQueryTests(PostgresContainer postgres) : Quer
         await AssertTestsRowsAsync(() => projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct));
         await AssertTestsRowsAsync(() => projects.GetProjectAsync(late, Ct));
         await AssertTestsRowsAsync(() => Workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct));
+        await AssertTestsRowsAsync(() => Workspace.Server.Api<IWidgetNumbersService>(_mona.Browser).GetTeamsAsync(new WidgetTeamsQuery(), Ct));
     }
 
     /// <summary>A query that lists the readable tasks to look the task of a file up in.</summary>
