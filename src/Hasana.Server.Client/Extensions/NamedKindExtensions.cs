@@ -11,6 +11,7 @@ internal static class NamedKindExtensions
         NamedKind.Person => "FindPerson",
         NamedKind.Team => "FindTeam",
         NamedKind.Project => "FindProjectToPick",
+        NamedKind.Portfolio => "FindPortfolio",
         _ => "FindTask",
     };
 
@@ -20,6 +21,7 @@ internal static class NamedKindExtensions
         NamedKind.Person => IconName.Person,
         NamedKind.Team => IconName.Teams,
         NamedKind.Project => IconName.Projects,
+        NamedKind.Portfolio => IconName.Portfolio,
         _ => IconName.Check,
     };
 }

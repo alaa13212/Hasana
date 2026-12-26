@@ -26,10 +26,10 @@
             <div class="view-toolbar">
                 @if (CanCreate)
                 {
-                    <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
+                    <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="PrepareAsync"
                                 OnAccepted="OpenCreated">
                         <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
-                        <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
+                        <NamedField TValue="long?" Id="portfolio-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
                         <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
                         <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
                     </FormDialog>
@@ -102,7 +102,7 @@
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Team"]), new(Localizer["Status"]), new(Localizer["PortfolioStandingLate"]), new(Localizer["Projects"])];
 
-    private RenderFragment CreateLink => @<DialogLink DialogId="@CREATE_ID" Text="@Localizer["CreatePortfolio"]" OnOpening="ReadPeopleAsync"/>;
+    private RenderFragment CreateLink => @<DialogLink DialogId="@CREATE_ID" Text="@Localizer["CreatePortfolio"]" OnOpening="PrepareAsync"/>;
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
 
@@ -115,7 +115,12 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _portfolios = await PortfolioService.GetPortfoliosAsync(cancellationToken);
 
-    private async Task ReadPeopleAsync() => _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+    /// <summary>Picks the only team there is to pick, and reads who a private portfolio can be shared with.</summary>
+    private async Task PrepareAsync()
+    {
+        _newPortfolio.TeamId ??= Teams.Count == 2 ? Teams[1] : null;
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+    }
 
     private async Task CreateAsync(NewPortfolioForm form)
     {

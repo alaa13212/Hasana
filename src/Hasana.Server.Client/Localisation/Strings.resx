@@ -6723,6 +6723,9 @@
   <data name="FindAssignee" xml:space="preserve">
     <value>Find a person or team</value>
   </data>
+  <data name="FindPortfolio" xml:space="preserve">
+    <value>Find a portfolio</value>
+  </data>
   <data name="FindTeam" xml:space="preserve">
     <value>Find a team</value>
   </data>

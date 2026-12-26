@@ -285,7 +285,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains("Design", card, StringComparison.Ordinal);
         Assert.Contains(routeText, pane.Find($"#route-decision-{DECISION}-open").TextContent, StringComparison.Ordinal);
 
-        pane.Find($"#route-decision-target-{DECISION}").Change("1");
+        pane.Pick($"route-decision-target-{DECISION}", 0);
         pane.Find($"#route-decision-{DECISION}-form").Submit();
         Assert.Single(Server.Sent<IDecisionRequestService, RouteDecisionForm>(service => service.RouteAsync(default!, default)));
     }

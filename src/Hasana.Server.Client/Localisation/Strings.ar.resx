@@ -6723,6 +6723,9 @@
   <data name="FindAssignee" xml:space="preserve">
     <value>ابحث عن شخص أو فريق</value>
   </data>
+  <data name="FindPortfolio" xml:space="preserve">
+    <value>ابحث عن محفظة</value>
+  </data>
   <data name="FindTeam" xml:space="preserve">
     <value>ابحث عن فريق</value>
   </data>

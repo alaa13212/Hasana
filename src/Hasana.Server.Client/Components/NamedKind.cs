@@ -9,5 +9,7 @@ public enum NamedKind
 
     Project,
 
+    Portfolio,
+
     Task,
 }

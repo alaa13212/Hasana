@@ -51,7 +51,7 @@
         {
             <FormDialog Id="@($"route-decision-{Decision.Id}")" Title="@Localizer["RouteDecision"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
                         Model="_routeForm" Send="RouteAsync" OnAccepted="OnChanged">
-                <OptionField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
+                <NamedField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Kind="NamedKind.Person" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
             </FormDialog>
         }
         @if (Decision.CanAskAgain)

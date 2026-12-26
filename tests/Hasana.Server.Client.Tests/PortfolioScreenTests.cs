@@ -12,6 +12,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -57,7 +58,19 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
 
-        Assert.Equal(["Choose a team", "Art"], page.FindAll("#portfolio-team option").Select(option => option.TextContent));
+        Assert.Equal(["Art"], page.OptionsOf("portfolio-team"));
+    }
+
+    [Fact]
+    public void The_only_team_someone_leads_is_picked_as_the_form_opens()
+    {
+        UseLanguage("en");
+        LeadArt();
+        IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
+
+        page.Find("#create-portfolio-open").Click();
+
+        Assert.Equal("Art", page.PickedIn("portfolio-team"));
     }
 
     [Fact]
@@ -69,7 +82,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
 
-        Assert.Equal(["Choose a team", "الشخصيات", "Engineering", "Rigging"], page.FindAll("#portfolio-team option").Select(option => option.TextContent));
+        Assert.Equal(["الشخصيات", "Engineering", "Rigging"], page.OptionsOf("portfolio-team"));
     }
 
     [Theory]
@@ -84,7 +97,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal(create, page.Find("#create-portfolio-form button[type=submit]").TextContent);
         Assert.Equal(name, page.Find("label[for=portfolio-name]").TextContent);
         page.Find("#portfolio-name").Change("Roadmap");
-        page.Find("#portfolio-team").Change("1");
+        page.Pick("portfolio-team", 0);
         page.Find("#portfolio-visibility").Change(((int)ItemVisibility.Private).ToString(System.Globalization.CultureInfo.InvariantCulture));
         page.Find("#create-portfolio-form").Submit();
 
@@ -164,8 +177,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         page.Find("#add-portfolio-project-open").Click();
-        Assert.Equal(["Choose a project", "Summer"], page.FindAll("#portfolio-project option").Select(option => option.TextContent));
-        page.Find("#portfolio-project").Change("1");
+        Assert.Equal(["Summer"], page.OptionsOf("portfolio-project"));
+        page.Pick("portfolio-project", 0);
         page.Find("#add-portfolio-project-form").Submit();
         page.Find($"#remove-portfolio-project-{DefaultServerAnswers.IDEAS}").Click();
 
@@ -209,8 +222,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         page.Find("#portfolio-actions-button").Click();
         page.Find("#add-portfolio-portfolio-open").Click();
-        Assert.Equal(["Choose a portfolio", "Hiring"], page.FindAll("#portfolio-portfolio option").Select(option => option.TextContent));
-        page.Find("#portfolio-portfolio").Change("1");
+        Assert.Equal(["Hiring"], page.OptionsOf("portfolio-portfolio"));
+        page.Pick("portfolio-portfolio", 0);
         page.Find("#add-portfolio-portfolio-form").Submit();
         page.Find($"#remove-portfolio-portfolio-{LAUNCHES}").Click();
 
@@ -230,7 +243,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         page.Find("#portfolio-actions-button").Click();
         page.Find("#add-portfolio-portfolio-open").Click();
-        page.Find("#portfolio-portfolio").Change("1");
+        page.Pick("portfolio-portfolio", 0);
         page.Find("#add-portfolio-portfolio-form").Submit();
 
         Assert.StartsWith(reason, page.Find("#add-portfolio-portfolio-form [role=alert]").TextContent.Trim(), StringComparison.Ordinal);
