@@ -47,7 +47,7 @@ public sealed class OfflineShellTests : LocalisedContextBase
 
     private IUnsentTexts Unsent => Services.GetRequiredService<IUnsentTexts>();
 
-    private IReadOnlyList<long> TasksRead => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(default, default));
+    private IReadOnlyList<long> TasksRead => Server.Sent<IDeviceCopyService, CopiedTasksQuery>(service => service.GetTasksAsync(default!, default)).SelectMany(query => query.TaskIds).ToList();
 
     private int StoreCount => Server.CallsTo<IHomePageService>(service => service.GetArrangementAsync(default)).Count;
 
@@ -229,7 +229,6 @@ public sealed class OfflineShellTests : LocalisedContextBase
         await copies.BelongToAsync(DefaultServerAnswers.ADMIN.Id);
         MyTaskGroup group = new(null, null, [RowOf(11), RowOf(13)], [RowOf(21)], [RowOf(31)], []);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([group]));
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LetFirstStoringEndAsync(shell);
 
@@ -388,7 +387,6 @@ public sealed class OfflineShellTests : LocalisedContextBase
         Services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(Server, provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), _clock));
         await Services.GetRequiredService<IDeviceCopies>().BelongToAsync(DefaultServerAnswers.ADMIN.Id);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), listed);
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LetFirstStoringEndAsync(shell);
         await act(shell);
