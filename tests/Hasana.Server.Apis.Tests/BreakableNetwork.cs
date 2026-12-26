@@ -12,6 +12,9 @@ public sealed class BreakableNetwork : DelegatingHandler
     /// <summary>Whether requests fail before they reach the server.</summary>
     public bool IsBroken { get; set; }
 
+    /// <summary>While set, no request reaches the server until this completes.</summary>
+    public TaskCompletionSource? Held { get; set; }
+
     /// <summary>What the live updates on this network logged.</summary>
     internal ListLogger<ChangeFeed> Log { get; } = new();
 
@@ -28,10 +31,16 @@ public sealed class BreakableNetwork : DelegatingHandler
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>How many requests sent to the server held <paramref name="text" />.</summary>
+    public int CountSent(string text) => _sent.Count(sent => sent.Contains(text, StringComparison.Ordinal));
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Content is { } content)
             _sent.Enqueue(await content.ReadAsStringAsync(cancellationToken));
+
+        if (Held is { } held)
+            await held.Task.WaitAsync(cancellationToken);
 
         if (!IsBroken)
             return await base.SendAsync(request, cancellationToken);
