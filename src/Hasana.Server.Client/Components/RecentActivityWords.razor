@@ -14,13 +14,13 @@ else
 }
 
 @code {
-    /// <summary>What was done, told without who did it.</summary>
-    [Parameter, EditorRequired]
-    public RecentActivityItem Item { get; set; } = null!;
-
     /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
     [Parameter]
     public EventCallback<string> OnOpenTask { get; set; }
+
+    /// <summary>What was done, told without who did it.</summary>
+    [Parameter, EditorRequired]
+    public RecentActivityItem Item { get; set; } = null!;
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
