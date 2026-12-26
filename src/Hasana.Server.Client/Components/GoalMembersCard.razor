@@ -1,0 +1,49 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Application.People
+@using Hasana.Domain.Extensions
+@inject IGoalService Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="goal-members-section" Heading="@Localizer["GoalMembers"]" Hint="@Localizer["GoalMembersIntro"]" Class="@Class">
+    <Actions>
+        @if (Goal.CanEdit)
+        {
+            <PersonAdder Id="add-goal-member" Text="@Localizer["AddPerson"]" AddedIds="Goal.Members.Select(member => member.Id)" OnAdd="AddAsync"/>
+        }
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        <ItemList TItem="PersonSummary" Id="goal-members" Items="Goal.Members" EmptyText="@Localizer["NoGoalMembers"]" IsPlain="true" ItemKey="member => member.Id">
+            <ItemTemplate Context="member">
+                <PersonAvatar PersonId="member.Id" Name="@member.Name" IsSmall="true"/>
+                <a class="list-col-grow link link-hover" href="@PersonLink.PathOf(member.Id)"><UserText Text="@member.Name"/></a>
+                @if (Goal.CanEdit)
+                {
+                    <ActionButton Id="@($"remove-goal-member-{member.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]"
+                                  OnClick="() => RemoveAsync(member.Id)"/>
+                }
+            </ItemTemplate>
+        </ItemList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    /// <summary>The Private goal whose Goal members are listed.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    /// <summary>What the goal's page shows, which adding and removing change at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<GoalView> Changes { get; set; } = null!;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private Task AddAsync(PersonSummary person) =>
+        ActAsync(() => Changes.MakeAsync(view => view.With(view.Goal.WithMember(person)), () => Goals.AddMemberAsync(new GoalMemberForm { GoalId = Goal.Id, PersonId = person.Id }, CancellationToken.None)), shouldReload: false);
+
+    private Task RemoveAsync(long personId) =>
+        ActAsync(() => Changes.MakeAsync(view => view.With(view.Goal.WithoutMember(personId)), () => Goals.RemoveMemberAsync(new GoalMemberForm { GoalId = Goal.Id, PersonId = personId }, CancellationToken.None)), shouldReload: false);
+}

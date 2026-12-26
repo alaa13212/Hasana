@@ -6,14 +6,18 @@
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
-@using Hasana.Domain.Names
 @using Hasana.Domain.Projects
+@using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.GoalEdits
 @inject IGoalService GoalService
+@inject IGoalEditor Editor
 @inject IGoalProgressService ProgressService
 @inject IGoalStatusUpdateService StatusUpdates
 @inject IGoalConnectionService ConnectionService
@@ -26,42 +30,42 @@
 {
     <PageHeading Text="@Localizer["GoalNotFound"]"/>
 }
-else if (_goal is not { } goal || _connections is not { } connections || _progress is not { } progress || _updates is not { } updates)
+else if (_view.Shown is not { } view)
 {
     <Loading Shape="LoadingShape.Rows" HasHeading="true"/>
 }
 else
 {
+    (GoalDetail goal, GoalConnections connections, GoalProgress progress, GoalStatusUpdateList updates) = view;
     bool hasProjects = progress.Measure.Kind == GoalMeasureKind.Milestones;
     ILookup<bool, ConnectedWorkRow> work = connections.Work.ToLookup(row => row.Counting == GoalItemCounting.Related);
     IReadOnlyList<ConnectedWorkRow> projects = work[false].ToList();
     IReadOnlyList<ConnectedWorkRow> related = work[true].ToList();
     <PaneLayout>
         <PageHeading Text="@goal.Name" IsTyped="true" Crumbs="CrumbsOf(goal)" BackFallback="@ListOf(goal)">
-            <Beside>
-                @if (goal.CanEdit)
-                {
-                    <FormDialog Id="rename-goal" Title="@Localizer["RenameGoal"]" ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="_rename" Send="RenameAsync" OnOpening="FillName" OnAccepted="ReloadAsync">
-                        <TextField Id="goal-new-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
-                    </FormDialog>
-                }
-            </Beside>
+            <Title>
+                <SectionName Id="goal-name" Name="@goal.Name" Rename="@(goal.CanEdit ? name => EditAsync(new GoalEditBase.ToName(GoalId, name)) : null)" BoxLabel="@Localizer["GoalName"]" RenameLabel="@Localizer["RenameGoal"]" @bind-IsRenaming="_isRenaming"/>
+            </Title>
             <Facts>
-                @if (goal.Status is { } status)
-                {
-                    <StatusUpdateValueBadge Value="status"/>
-                }
-                <span id="goal-of">@(goal.TeamName is { } team ? Localizer.WithUserText("GoalOfTeam", team) : Localizer.WithUserText("OrganisationGoal"))</span>
+                <span id="goal-of">
+                    @if (goal is { TeamId: { } teamId, TeamName: { } team })
+                    {
+                        <a class="link link-hover" href="@TeamLink.PathOf(teamId)"><UserText Text="@team"/></a>
+                    }
+                    else
+                    {
+                        @Localizer["OrganisationGoal"]
+                    }
+                </span>
                 @if (goal.IsOverdue)
                 {
                     <LateBadge Id="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
                 }
-                <VisibilityBadge Visibility="goal.Visibility" Class="badge-sm"/>
             </Facts>
             <Actions>
                 @if (goal.CanEdit)
                 {
-                    <GoalClosing Goal="goal" OnChanged="ReloadAsync"/>
+                    <GoalClosing Goal="goal" Changes="_view" OnChanged="ReloadAsync"/>
                 }
             </Actions>
             <Menu>
@@ -78,23 +82,45 @@ else
 
         <RefusalAlert Refusal="Refusal"/>
 
-        <div @key="goal.Id" id="goal" class="overview">
-            <div class="overview-main">
-                <GoalProgressSection Goal="goal" Progress="progress" OnChanged="ReloadAsync" Class="order-2"/>
-                @if (updates.CanPost || updates.Latest is not null)
+        <div @key="goal.Id" id="goal" class="overview goal-overview">
+            <div class="overview-strip widget">
+                <div class="overview-fact">
+                    <span class="fact-name">@Localizer["Status"]</span>
+                    <span class="fact-value"><GoalStatusField Id="goal-status" GoalId="GoalId" GoalName="@goal.Name" Status="goal.Status" CanEdit="updates.CanPost && !goal.IsClosed" OnEdit="EditAsync"/></span>
+                </div>
+                @if (progress.Current is { } current)
                 {
-                    <PageSection Id="goal-status-update" Heading="@Localizer["LatestStatusUpdate"]" Class="order-2" Actions="@(updates.CanPost ? NewUpdateLink : null)">
-                        @if (updates.Latest is { } latest)
-                        {
-                            <GoalStatusUpdateArticle @key="latest.Summary.Id" View="latest" OnChanged="ReloadAsync"/>
-                        }
-                        else
-                        {
-                            <EmptyLine Text="@Localizer["NoStatusUpdates"]"/>
-                        }
-                    </PageSection>
+                    <div class="overview-fact">
+                        <span class="fact-name">@Localizer["Progress"]</span>
+                        <span class="fact-value"><GoalStandingFacts Standing="new GoalStanding(progress.Measure, current)"/></span>
+                    </div>
                 }
-                <GoalLineSection Goal="goal" Progress="progress" OnChanged="ReloadAsync" Class="order-2"/>
+                <div class="overview-fact">
+                    <span class="fact-name">@Localizer["GoalOwner"]</span>
+                    <span class="fact-value"><GoalOwnerField Id="goal-owner" GoalId="GoalId" GoalName="@goal.Name" Owner="goal.Owner" CanEdit="goal.CanEdit" OnEdit="EditAsync"/></span>
+                </div>
+                <div class="overview-fact" title="@goal.Period.Months()">
+                    <span class="fact-name">@Localizer["GoalPeriod"]</span>
+                    <span class="fact-value"><GoalPeriodField Id="goal-period" GoalId="GoalId" GoalName="@goal.Name" Calendar="goal.Calendar" Period="goal.Period" HasOwnDates="true" CanEdit="goal.CanEdit" OnEdit="EditAsync"/></span>
+                </div>
+                <div class="overview-fact" title="@Localizer["GoalCadenceHint"]">
+                    <span class="fact-name">@Localizer["StatusCadence"]</span>
+                    <span class="fact-value">
+                        <PlainField TValue="StatusCadence" Id="goal-cadence" Label="@Localizer["StatusCadence"]" Items="StatusCadenceExtensions.OF_GOALS" ItemText="Localizer.Name" Value="goal.StatusCadence" CanEdit="goal.CanEdit"
+                                    ValueChanged="cadence => EditAsync(new GoalEditBase.ToCadence(GoalId, cadence))"/>
+                    </span>
+                </div>
+                <div class="overview-fact" title="@Localizer["GoalVisibilityIntro"]">
+                    <span class="fact-name">@Localizer["GoalVisibility"]</span>
+                    <span class="fact-value">
+                        <PlainField TValue="ItemVisibility" Id="goal-visibility" Label="@Localizer["GoalVisibility"]" Items="VISIBILITIES" ItemText="Localizer.Name" Value="goal.Visibility" CanEdit="goal.CanEdit"
+                                    ValueChanged="visibility => EditAsync(new GoalEditBase.ToVisibility(GoalId, visibility))"/>
+                    </span>
+                </div>
+            </div>
+            <div class="overview-main">
+                <GoalProgressSection Goal="goal" Progress="progress" Changes="_view" OnChanged="ReloadAsync" Class="@($"widget order-2 {(progress.Measure.IsMeasured ? null : "is-empty")}")"/>
+                <GoalLineSection Goal="goal" Progress="progress" Changes="_view" OnChanged="ReloadAsync" Class="widget order-2"/>
                 @if (connections.HasHiddenItems)
                 {
                     <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="connections" Class="order-2"/>
@@ -102,7 +128,7 @@ else
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
                     bool isAverage = progress.Measure.Kind is GoalMeasureKind.SubgoalAverage;
-                    <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
+                    <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Changes="_view" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
                                      Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="isAverage || (goal.CanEdit && progress.Measure.Kind is GoalMeasureKind.SubgoalSum && connections.Subgoals.Any(row => row.IsKeptOutByWeight))"
                                      IsWeighed="row => isAverage || row.IsKeptOutByWeight" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
@@ -122,11 +148,17 @@ else
                             <GoalOwnerCell Owner="row.Goal.Owner" Class="is-card-only"/>
                             <SubgoalCountCell Count="row.SubgoalCount"/>
                         </CardCells>
+                        <AddInPlace>
+                            @if (goal.CanAddSubgoals)
+                            {
+                                <InlineAdd Id="add-subgoal" Text="@Localizer["AddSubgoalPlaceholder"]" Add="AddSubgoalAsync"/>
+                            }
+                        </AddInPlace>
                     </GoalItemSection>
                 }
                 @if (hasProjects && (goal.CanEdit || projects.Count > 0))
                 {
-                    <GoalItemSection TRow="ConnectedWorkRow" Id="goal-projects" Heading="@Localizer["Projects"]" GoalId="goal.Id" Rows="projects" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
+                    <GoalItemSection TRow="ConnectedWorkRow" Id="goal-projects" Heading="@Localizer["Projects"]" GoalId="goal.Id" Changes="_view" Rows="projects" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
                                      Kinds="[GoalChoiceKind.DeliveryProject]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoGoalProjects"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync"
                                      HasWeights="true" Class="order-2">
                         <Progress Context="row">
@@ -138,59 +170,32 @@ else
                         </Progress>
                     </GoalItemSection>
                 }
-                <GoalDescription @key="goal.Id" Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
                 @if (goal.CanEdit || related.Count > 0)
                 {
-                    <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
+                    <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Changes="_view" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
                                      Kinds="@(hasProjects ? [GoalChoiceKind.Backlog, GoalChoiceKind.Portfolio] : [GoalChoiceKind.Project, GoalChoiceKind.Portfolio])"
                                      EmptyText="@(connections.HasHiddenWork ? null : Localizer[hasProjects ? "NoRelatedWork" : "NoConnectedWork"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }"
                                      HasWeights="goal.CanEdit && hasProjects && related.Any(row => row.IsKeptOutByWeight)" IsWeighed="row => row.IsKeptOutByWeight" OnChanged="ReloadAsync" Class="order-4"/>
                 }
-                @if (updates.Earlier.Count > 0)
-                {
-                    <PageSection Id="goal-status-updates" Heading="@Localizer["EarlierStatusUpdates"]" Class="order-6">
-                        <StatusUpdateHistory TValue="GoalStatus" TOpen="GoalStatusUpdateView" Earlier="updates.Earlier" Read="StatusUpdates.GetStatusUpdateAsync">
-                            <Article Context="open">
-                                <GoalStatusUpdateArticle @key="open.Summary.Id" View="open" IsInHistory="true" OnChanged="ReloadAsync"/>
-                            </Article>
-                        </StatusUpdateHistory>
-                    </PageSection>
-                }
-                <GoalActivityList GoalId="goal.Id" Latest="goal.LatestActivity" HasMore="goal.HasMoreActivity" Today="goal.Calendar.Today" Class="order-6"/>
             </div>
             <div class="overview-side">
-                <OwnerSection Id="goal-owner" Label="@Localizer["GoalOwner"]" NoneText="@Localizer["NoGoalOwner"]" Owner="goal.Owner" CanEdit="goal.CanEdit"
-                              ReadCandidates="ReadCandidatesAsync" Send="SetOwnerAsync" OnChanged="ReloadAsync" Class="order-1"/>
-                <PageSection Id="goal-period-card" Heading="@Localizer["GoalPeriod"]" Class="order-1">
-                    <div class="flex flex-wrap items-center gap-x-2">
-                        @if (goal.CanEdit)
+                @if (updates.CanPost || updates.Latest is not null)
+                {
+                    <PageSection Id="goal-status-update" Heading="@Localizer["LatestStatusUpdate"]" Class="@($"widget order-1 {(updates.Latest is null ? "is-empty" : null)}")" Actions="@(updates.CanPost ? NewUpdateLink : null)">
+                        @if (updates.Latest is { } latest)
                         {
-                            <FormDialog Id="change-goal-period" Title="@Localizer["ChangeGoalPeriod"]" ButtonClass="btn-ghost btn-sm property-button" Model="_period" Send="SetPeriodAsync" OnOpening="FillPeriod"
-                                        OnAccepted="ReloadAsync">
-                                <ButtonContent>
-                                    <span id="goal-period">@Localizer.PeriodName(goal.Period, goal.Calendar.Today)</span>
-                                    <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
-                                </ButtonContent>
-                                <ChildContent>
-                                    <GoalPeriodFields Id="goal-new-period" Calendar="goal.Calendar" Value="_period.Period!" ValueChanged="period => _period.Period = period" ValueExpression="() => _period.Period!"/>
-                                </ChildContent>
-                            </FormDialog>
+                            <GoalStatusUpdateArticle @key="latest.Summary.Id" View="latest" OnChanged="ReloadAsync"/>
                         }
                         else
                         {
-                            <span id="goal-period">@Localizer.PeriodName(goal.Period, goal.Calendar.Today)</span>
+                            <EmptyLine Text="@Localizer["NoStatusUpdates"]"/>
                         }
-                        @if (goal.Period.Months() is { } months)
-                        {
-                            <span id="goal-months" class="text-muted text-sm">@months</span>
-                        }
-                    </div>
-                </PageSection>
-                <SettingPicker TValue="StatusCadence" Id="goal-cadence" Heading="@Localizer["StatusCadence"]" Intro="@Localizer["GoalCadenceHint"]" Items="StatusCadenceExtensions.OF_GOALS" ItemText="Localizer.Name"
-                               Value="goal.StatusCadence" ValueChanged="SetCadenceAsync" CanEdit="goal.CanEdit" PickerClass="w-full" Class="order-5"/>
+                    </PageSection>
+                }
+                <GoalDescription @key="goal.Id" Goal="goal" OnChanged="ReloadAsync" Class="widget order-5"/>
                 @if (connections.Parents.Count > 0)
                 {
-                    <PageSection Id="parent-goals" Heading="@Localizer["ParentGoals"]" Class="is-tabled order-5">
+                    <PageSection Id="parent-goals" Heading="@Localizer["ParentGoals"]" Class="is-tabled widget order-4">
                         <ItemTable TItem="GoalSummary" Id="parent-goals-list" Class="side-table" Columns="[]" Items="connections.Parents" ItemKey="parent => parent.Id" EmptyText="@string.Empty">
                             <ItemTemplate Context="parent">
                                 <span class="item-name">
@@ -205,7 +210,23 @@ else
                         </ItemTable>
                     </PageSection>
                 }
-                <GoalReadersSection Goal="goal" OnChanged="ReloadAsync" Class="order-5"/>
+                @if (goal.Visibility == ItemVisibility.Private)
+                {
+                    <GoalMembersCard Goal="goal" Changes="_view" OnChanged="ReloadAsync" Class="@($"widget order-4 {(goal.Members.Count == 0 ? "is-empty" : null)}")"/>
+                }
+            </div>
+            <div class="overview-more">
+                @if (updates.Earlier.Count > 0)
+                {
+                    <PageSection Id="goal-status-updates" Heading="@Localizer["EarlierStatusUpdates"]" Class="widget order-6">
+                        <StatusUpdateHistory TValue="GoalStatus" TOpen="GoalStatusUpdateView" Earlier="updates.Earlier" Read="StatusUpdates.GetStatusUpdateAsync">
+                            <Article Context="open">
+                                <GoalStatusUpdateArticle @key="open.Summary.Id" View="open" IsInHistory="true" OnChanged="ReloadAsync"/>
+                            </Article>
+                        </StatusUpdateHistory>
+                    </PageSection>
+                }
+                <GoalActivityList GoalId="goal.Id" Latest="goal.LatestActivity" HasMore="goal.HasMoreActivity" Today="goal.Calendar.Today" Class="widget order-6"/>
             </div>
         </div>
     </PaneLayout>
@@ -215,17 +236,22 @@ else
     /// <summary>Where a goal's page lives.</summary>
     public const string ROUTE = GoalLink.ROOT + "/{GoalId:long}";
 
-    private readonly GoalNameForm _rename = new();
-    private readonly GoalPeriodForm _period = new();
-    private GoalDetail? _goal;
-    private GoalConnections? _connections;
-    private GoalProgress? _progress;
-    private GoalStatusUpdateList? _updates;
+    private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
+
+    private readonly ShownWithChanges<GoalView> _view;
     private bool _isMenuOpen;
+    private bool _isRenaming;
+
+    /// <summary>The id of the sub-goal shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The id of the goal the page shows.</summary>
     [Parameter]
     public long GoalId { get; set; }
+
+    /// <summary>The person signed in, who owns what they make; null while they are read.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     private RenderFragment NewUpdateLink => @<a id="new-status-update" class="btn btn-sm" href="@GoalLink.NewStatusUpdatePathOf(GoalId)">@Localizer["NewStatusUpdate"]</a>;
 
@@ -240,27 +266,31 @@ else
         <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
     </text>;
 
-    protected override IEnumerable<LiveItem> Watching => _goal is null || IsMissing ? [] : [new LiveItem(LiveItemKind.Goal, GoalId)];
+    protected override IEnumerable<LiveItem> Watching => _view.Shown is null || IsMissing ? [] : [new LiveItem(LiveItemKind.Goal, GoalId)];
+
+    public GoalPage() => _view = new ShownWithChanges<GoalView>(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_goal?.Id != GoalId)
-            _goal = null;
+        if (_view.Shown?.Goal.Id != GoalId)
+        {
+            _view.Clear();
+            _isRenaming = false;
+        }
 
         await base.OnParametersSetAsync();
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _view.ReadAsync(async () =>
     {
         Task<GoalDetail> goal = GoalService.GetGoalAsync(GoalId, cancellationToken);
         Task<GoalConnections> connections = ConnectionService.GetConnectionsAsync(GoalId, cancellationToken);
         Task<GoalProgress> progress = ProgressService.GetProgressAsync(GoalId, cancellationToken);
         Task<GoalStatusUpdateList> updates = StatusUpdates.GetStatusUpdatesAsync(GoalId, cancellationToken);
         await Task.WhenAll(goal, connections, progress, updates, OrganisationCalendar.ReadAsync(cancellationToken));
-        (_goal, _connections, _progress, _updates) = (await goal, await connections, await progress, await updates);
-        _period.Period ??= _goal.Period;
-    }
+        return GoalView.From(await goal, new GoalViewReadout(await connections, await progress, await updates));
+    });
 
     private static GoalItemLine LineOf(ConnectedGoalRow row) => new(new GoalItem(GoalItemKind.Goal, row.Goal.Id), row.Goal.Name, GoalLink.PathOf(row.Goal.Id), row.Weight);
 
@@ -279,36 +309,25 @@ else
     /// <summary>The path of the list the goal is in.</summary>
     private static string ListOf(GoalDetail goal) => goal.TeamId is { } teamId ? GoalLink.TeamPathOf(teamId) : GoalLink.ORGANISATION;
 
-    private void FillName()
+    private Task EditAsync(GoalEditBase edit) => ActAsync(() => _view.MakeAsync(view => view.With(edit), () => Editor.SendAsync(edit)));
+
+    /// <summary>Makes a goal of the same team and period under this one, showing it at once; whether it was accepted.</summary>
+    private async Task<bool> AddSubgoalAsync(string name)
     {
-        _rename.GoalId = GoalId;
-        _rename.Name = _goal!.Name;
+        GoalDetail goal = _view.Shown!.Goal;
+        NewGoalForm form = new() { Name = name, TeamId = goal.TeamId, Period = goal.Period, ParentId = goal.Id };
+        GoalSummary subgoal = GoalSummary.From(form, new UnsavedGoal(--_unsavedId, goal.TeamName, Me is { } me ? PersonSummary.From(me) : null, goal.Calendar.Today));
+        await ActAsync(() => _view.MakeAsync(view => view.WithSubgoal(subgoal), () => GoalService.CreateGoalAsync(form, CancellationToken.None)));
+        return Refusal is null;
     }
-
-    private Task RenameAsync(GoalNameForm form) => GoalService.RenameAsync(form, CancellationToken.None);
-
-    /// <summary>Starts the change on the goal's own period, which the server may have changed since the dialog last opened.</summary>
-    private void FillPeriod()
-    {
-        _period.GoalId = GoalId;
-        _period.Period = _goal!.Period;
-    }
-
-    private Task SetPeriodAsync(GoalPeriodForm form) => GoalService.SetPeriodAsync(form, CancellationToken.None);
-
-    private Task SetCadenceAsync(StatusCadence cadence) => ActAsync(() => GoalService.SetCadenceAsync(new GoalCadenceForm { GoalId = GoalId, Cadence = cadence }, CancellationToken.None));
 
     /// <summary>Deletes the goal and leaves its page for the list it was in.</summary>
     private async Task DeleteAsync()
     {
         _isMenuOpen = false;
-        string list = ListOf(_goal!);
+        string list = ListOf(_view.Shown!.Goal);
         await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(list);
     }
-
-    private Task<IReadOnlyList<PersonSummary>> ReadCandidatesAsync(CancellationToken cancellationToken) => GoalService.GetOwnerCandidatesAsync(GoalId, cancellationToken);
-
-    private Task SetOwnerAsync(long? personId) => GoalService.SetOwnerAsync(new GoalOwnerForm { GoalId = GoalId, PersonId = personId }, CancellationToken.None);
 }
