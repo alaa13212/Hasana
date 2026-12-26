@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.RemoteService;
+using Hasana.RemoteService.Server;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +39,21 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         "SignInService/StartProviderSignIn",
     ];
 
+    /// <summary>The calls whose answers carry a secret, and so are never compressed.</summary>
+    private static readonly string[] SECRET_ANSWERS =
+    [
+        "AgentConsentService/Approve",
+        "AgentConsentService/Deny",
+        "AgentConsentService/Describe",
+        "AuthenticatorCodeService/StartSetup",
+        "GitHubService/StartManifest",
+        "InviteService/Invite",
+        "InviteService/Resend",
+        "SignInService/FinishProviderSignIn",
+        "SignInService/StartProviderSignIn",
+        "SlackLinkService/Start",
+    ];
+
     [Fact]
     public async Task Every_API_call_needs_a_session_unless_it_is_open_to_anyone_on_purpose()
     {
@@ -48,6 +66,36 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         Assert.NotEmpty(calls);
         Assert.Equal(OPEN_TO_ANYONE, calls.Where(IsOpenToAnyone).Select(Route).Order());
         Assert.All(calls.Where(call => !IsOpenToAnyone(call)), call => Assert.NotEmpty(call.Metadata.GetOrderedMetadata<IAuthorizeData>()));
+    }
+
+    [Fact]
+    public async Task Only_answers_of_remote_calls_without_a_secret_may_be_compressed()
+    {
+        await using HasanaSession server = postgres.SharedSession();
+
+        ILookup<bool, string> calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .ToLookup(endpoint => endpoint.Metadata.GetMetadata<CompressibleAnswer>() is not null, endpoint => endpoint.RoutePattern.RawText!);
+
+        Assert.NotEmpty(calls[true]);
+        Assert.All(calls[true], route => Assert.Matches($"^/{RemoteRoutes.PREFIX}/[A-Za-z]+Service/[A-Za-z]+$", route));
+        Assert.Equal(SECRET_ANSWERS.Select(route => $"/{RemoteRoutes.PREFIX}/{route}"), calls[false].Where(route => route.Contains("Service/", StringComparison.Ordinal)).Order());
+    }
+
+    [Fact]
+    public async Task A_large_answer_over_HTTPS_is_compressed()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        IPrivateNoteService notes = workspace.Server.Api<IPrivateNoteService>(workspace.Admin.Browser);
+        long note = await notes.AddNoteAsync(TestContext.Current.CancellationToken);
+        await notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = new string('a', 2000) }, TestContext.Current.CancellationToken);
+        using HttpClient admin = workspace.Server.CreateDefaultClient(new CookieContainerHandler(workspace.Admin.Browser));
+        admin.BaseAddress = TlsProxyHandler.ADDRESS;
+        admin.DefaultRequestHeaders.AcceptEncoding.ParseAdd("br");
+        using StringContent content = new($"[{note}]", Encoding.UTF8, "application/json");
+
+        using HttpResponseMessage answer = await admin.PostAsync($"/{RemoteRoutes.PREFIX}/PrivateNoteService/GetNote", content, TestContext.Current.CancellationToken);
+
+        Assert.Equal("br", Assert.Single(answer.Content.Headers.ContentEncoding));
     }
 
     [Fact]
