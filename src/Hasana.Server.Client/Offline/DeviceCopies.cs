@@ -24,6 +24,9 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
     private DateTimeOffset? _confirmedAt;
     private bool _isOwnerRead;
 
+    /// <summary>The public answer given while the copies belonged to nobody; null for none.</summary>
+    private (string Key, string Label, byte[] Answer)? _unowned;
+
     public int ClearCount { get; private set; }
 
     public Task<StoredCopy?> FindAsync(StoredRead read) => InTimeAsync(ReadCopyAsync(read), null);
@@ -33,11 +36,15 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
     public async Task KeepAsync(StoredRead read, StoredAnswer answer)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        CopyLabel label = new(now, StoredCopy.CURRENT, answer.Names);
         int clearCount = ClearCount;
         await _settling;
-        if (await ReadOwnerAsync() is { } owner && clearCount == ClearCount)
-            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(label), answer.Json, TextOf(owner)));
+        string label = JsonSerializer.Serialize(new CopyLabel(now, StoredCopy.CURRENT, answer.Names));
+        long? owner = await ReadOwnerAsync();
+        if (owner is null && read.IsPublic)
+            _unowned = (read.Key, label, answer.Json);
+
+        if (owner is { } id && clearCount == ClearCount)
+            await browser.SetAsync(new OwnedCopy(read.Key, label, answer.Json, TextOf(id)));
     }
 
     public Task ForgetAsync(StoredRead read) => InTimeAsync(browser.RemoveAsync([read.Key]));
@@ -143,6 +150,11 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
         _owner = id;
         await browser.MarkAsync(IBrowserCopies.OWNER, TextOf(id));
         await MarkAnsweredAsync();
+        if (_unowned is not var (key, label, answer))
+            return;
+
+        _unowned = null;
+        await browser.SetAsync(new OwnedCopy(key, label, answer, TextOf(id)));
     }
 
     private async Task MarkAnsweredAsync()

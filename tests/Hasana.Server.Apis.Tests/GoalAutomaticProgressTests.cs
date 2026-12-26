@@ -31,15 +31,7 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     private long _art;
     private long _growth;
 
-    public async ValueTask InitializeAsync()
-    {
-        _workspace = await _queries.StartWorkspaceAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonAsync("Omar Haddad");
-        _growth = await MakeGoalAsync("Growth");
-    }
+    public async ValueTask InitializeAsync() => await SeatAsync(await TestWorkspace.StartAsync(postgres));
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -210,6 +202,7 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     [Fact]
     public async Task The_daily_job_keeps_one_value_a_day_on_the_line_even_when_two_servers_run_it_at_once()
     {
+        await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres));
         long sub = await MakeSubgoalAsync("Sub", (Percentage(), 30));
         long empty = await MakeGoalAsync("Empty");
         await MeasureAsync(empty, Automatic(GoalMeasureKind.SubgoalAverage));
@@ -304,6 +297,7 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     [Fact]
     public async Task A_deep_and_a_wide_tree_are_worked_out_right_with_as_many_queries_as_a_small_one()
     {
+        await UseAsync(await _queries.StartWorkspaceAsync(postgres));
         long sub = await MakeSubgoalAsync("Sub", (Percentage(), 10));
         await MeasureAsync(_growth, Automatic(GoalMeasureKind.SubgoalAverage));
         int small = await _queries.OfAsync(() => ReadAsync(_growth));
@@ -314,6 +308,23 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
 
         Assert.Equal(10, (await ReadAsync(_growth)).Current);
         Assert.Equal(small, await _queries.OfAsync(() => ReadAsync(_growth)));
+    }
+
+    private async Task SeatAsync(TestWorkspace workspace)
+    {
+        _workspace = workspace;
+        _art = await _workspace.CreateTeamAsync("Art");
+        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _omar = await _workspace.AddPersonAsync("Omar Haddad");
+        _growth = await MakeGoalAsync("Growth");
+    }
+
+    /// <summary>Puts another workspace in the place of the one the test started with.</summary>
+    private async Task UseAsync(TestWorkspace workspace)
+    {
+        await _workspace.DisposeAsync();
+        await SeatAsync(workspace);
     }
 
     private static GoalItem SubGoal(long id) => new(GoalItemKind.Goal, id);

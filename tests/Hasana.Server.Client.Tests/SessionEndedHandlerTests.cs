@@ -3,6 +3,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,7 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class SessionEndedHandlerTests : BunitContext
 {
+    private readonly StubBrowserCopies _browser = new();
     private int _clearCount;
     private bool _isLeftBeforeCleared;
 
@@ -25,6 +27,18 @@ public sealed class SessionEndedHandlerTests : BunitContext
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         Assert.EndsWith(SignInPage.ROUTE, navigation.Uri);
         Assert.True(navigation.History.First().Options.ForceLoad);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, 1)]
+    [InlineData(HttpStatusCode.Unauthorized, 0)]
+    public async Task The_copies_go_once_the_session_has_ended(HttpStatusCode status, int count)
+    {
+        await _browser.MarkAsync(IBrowserCopies.OWNER, "1");
+
+        await HttpAnsweringWith(status).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(count, _browser.Texts.Count);
     }
 
     [Theory]
@@ -44,7 +58,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     [InlineData(HttpStatusCode.OK, true, 1)]
     [InlineData(HttpStatusCode.Unauthorized, true, 1)]
     [InlineData(HttpStatusCode.Unauthorized, false, 0)]
-    public async Task What_the_device_stores_goes_before_the_page_does_only_when_the_account_is_deactivated(HttpStatusCode status, bool isDeactivated, int count)
+    public async Task Every_text_of_the_person_goes_before_the_page_does_only_when_the_account_is_deactivated(HttpStatusCode status, bool isDeactivated, int count)
     {
         await HttpAnsweringWith(status, isDeactivated).GetAsync("/api/v1/anything", Xunit.TestContext.Current.CancellationToken);
 
@@ -53,7 +67,7 @@ public sealed class SessionEndedHandlerTests : BunitContext
     }
 
     private HttpClient HttpAnsweringWith(HttpStatusCode status, bool isDeactivated = false) =>
-        new(new SessionEndedHandler(Services.GetRequiredService<NavigationManager>(), ClearAsync) { InnerHandler = new Answer(status, isDeactivated) })
+        new(new SessionEndedHandler(Services.GetRequiredService<NavigationManager>(), new DeviceCopies(_browser, TimeProvider.System), ClearAsync) { InnerHandler = new Answer(status, isDeactivated) })
         {
             BaseAddress = new Uri("http://localhost/"),
         };

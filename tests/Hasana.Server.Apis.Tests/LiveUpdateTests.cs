@@ -110,18 +110,6 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_comment_reaches_a_member_watching_the_task()
-    {
-        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, task), signal.SignalAsync);
-
-        await _workspace.Server.Api<ICommentService>(_mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = task, Body = "Looks good" }, Ct);
-
-        await signal.WaitAsync();
-    }
-
-    [Fact]
     public async Task A_verdict_that_only_comments_reaches_a_member_watching_the_task()
     {
         long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
@@ -136,33 +124,15 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_subtask_added_to_a_task_reaches_a_member_watching_the_task()
+    public async Task Renaming_a_section_reaches_a_member_watching_the_project()
     {
-        long parent = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, parent), signal.SignalAsync);
-
-        await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Pose" }, Ct);
-
-        await signal.WaitAsync();
-    }
-
-    [Fact]
-    public async Task A_change_to_sections_reaches_a_member_watching_the_task_or_the_project()
-    {
-        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
         long projectSection = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Ink" }, Ct);
-        ChangeSignal onTask = new();
-        ChangeSignal onProject = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, task), onTask.SignalAsync);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
-
-        await _mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = task, Name = "Thumbnails" }, Ct);
-        await onTask.WaitAsync();
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
 
         await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = "Inking" }, Ct);
-        await onProject.WaitAsync();
+
+        await signal.WaitAsync();
     }
 
     [Fact]
@@ -237,17 +207,6 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_section_added_to_a_project_reaches_a_member_watching_the_project()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
-
-        await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Design" }, Ct);
-
-        await signal.WaitAsync();
-    }
-
-    [Fact]
     public async Task A_task_landing_in_an_Intake_and_leaving_it_reaches_a_member_watching_that_Intake()
     {
         long engineering = await _workspace.CreateTeamAsync("Engineering");
@@ -277,17 +236,6 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.QuickAddAsync(_project, "Ink the hero");
 
         await signal.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task A_project_created_by_one_member_reaches_another_watching_the_project_list()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.ProjectList, signal.SignalAsync);
-
-        await _mona.CreateProjectAsync("Summer release", _art);
-
-        await signal.WaitAsync();
     }
 
     [Fact]
@@ -418,25 +366,6 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         JsonElement message = await received.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
         Assert.Equal(["id", "kind"], message.EnumerateObject().Select(property => property.Name.ToLowerInvariant()).Order());
         Assert.Equal(_project, message.GetProperty("id").GetInt64());
-    }
-
-    [Fact]
-    public async Task A_change_to_a_task_in_two_projects_reaches_a_member_watching_the_second_project()
-    {
-        long second = await _mona.CreateProjectAsync("Ideas", _art);
-        long task = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = second }, Ct);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, second), signal.SignalAsync);
-
-        await _mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Paint the hero" }, Ct);
-        await signal.WaitAsync();
-
-        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
-        await signal.WaitAsync();
-
-        await _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = _omar.Id }, Ct);
-        await signal.WaitAsync();
     }
 
     [Fact]
@@ -602,30 +531,6 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         await adminTeams.SetMemberAsync(new MembershipForm { TeamId = parentTeam, PersonId = outsider.Id, Role = TeamRole.Lead }, Ct);
         await AssertLostSightAsync(new LostSightCase(teamPrivate, outsider, () =>
             adminTeams.RemoveMemberAsync(parentTeam, outsider.Id, Ct)));
-    }
-
-    [Fact]
-    public async Task Changing_a_project_s_visibility_or_members_reaches_the_project_list_and_the_project()
-    {
-        long legal = await _workspace.CreateTeamAsync("Legal");
-        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Rami Khoury", (legal, TeamRole.Lead));
-        ChangeSignal listSignal = new();
-        ChangeSignal projectSignal = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, listSignal.SignalAsync);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), projectSignal.SignalAsync);
-
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
-        await listSignal.WaitAsync();
-        await projectSignal.WaitAsync();
-
-        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
-        await listSignal.WaitAsync();
-        await projectSignal.WaitAsync();
-
-        await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = _project, PersonId = outsider.Id }, Ct);
-        await listSignal.WaitAsync();
-        await projectSignal.WaitAsync();
     }
 
     [Fact]

@@ -13,6 +13,9 @@ public sealed record StoredRead(string Route, string Arguments, LiveItem? About)
     /// <summary>What the answer is stored under.</summary>
     public string Key => $"{Route}{SEPARATOR}{Arguments}";
 
+    /// <summary>Whether everybody gets the same answer, signed in or not.</summary>
+    public bool IsPublic => Route == StoredReads.BRANDING;
+
     /// <summary>The read of <paramref name="route" /> with <paramref name="arguments" />; null when its answers are not stored.</summary>
     public static StoredRead? Find(string route, JsonElement[] arguments) =>
         StoredReads.ABOUT.TryGetValue(route, out Func<JsonElement[], LiveItem?>? about) ? new StoredRead(route, JsonSerializer.Serialize(arguments), about(arguments)) : null;

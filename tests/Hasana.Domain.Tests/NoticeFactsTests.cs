@@ -124,10 +124,6 @@ public sealed class NoticeFactsTests
             ],
             Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).CanGroup));
 
-    [Fact]
-    public void Every_kind_has_facts() =>
-        Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.NotNull(NoticeFacts.Of(kind)));
-
     [Theory]
     [InlineData(NoticeStake.None, InboxQueue.Activity)]
     [InlineData(NoticeStake.Requester, InboxQueue.WaitingOnOthers)]

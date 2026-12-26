@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Mime;
 using System.Text;
+using Hasana.Application.Branding;
+using Hasana.Application.Invites;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Goals;
 using Hasana.Application.MyWork;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -333,6 +336,90 @@ public sealed class CopiedReadsTests
         Assert.Empty(await copies.ListItemsAsync());
     }
 
+    [Fact]
+    public async Task Until_the_first_answer_all_reads_wait_only_once_before_their_copies_are_given()
+    {
+        await SignInAsync();
+        await ReadAssignableAsync();
+        HoldAll();
+        CopiedReads page = OpenAnew();
+        CopyReading.Start();
+        Task<SignInState> state = page.InvokeAsync<SignInState>(STATE, [], TestContext.Current.CancellationToken);
+        _clock.Advance(CopiedReads.FIRST_PATIENCE - TimeSpan.FromMilliseconds(1));
+        Assert.False(state.IsCompleted);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(1, (await state).Person!.Id);
+        Assert.Single(await ReadAssignableAsync(page));
+        Assert.Single(await ReadAssignableAsync(page));
+    }
+
+    [Fact]
+    public async Task Once_Hasana_has_answered_a_slow_read_waits_long_before_its_copy_is_given()
+    {
+        await SignInAsync();
+        await ReadAssignableAsync();
+        CopiedReads page = OpenAnew();
+        await page.InvokeAsync<SignInState>(STATE, [], TestContext.Current.CancellationToken);
+        HoldAll();
+
+        Task<IReadOnlyList<PersonSummary>> reading = ReadAssignableAsync(page);
+        _clock.Advance(CopiedReads.PATIENCE - TimeSpan.FromMilliseconds(1));
+        Assert.False(reading.IsCompleted);
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Single(await reading);
+    }
+
+    [Fact]
+    public async Task Who_is_signed_in_is_not_told_from_a_copy_early_to_whoever_takes_no_late_answer()
+    {
+        await SignInAsync();
+        HoldAll();
+
+        Task<SignInState> state = OpenAnew().InvokeAsync<SignInState>(STATE, [], TestContext.Current.CancellationToken);
+        _clock.Advance(CopiedReads.FIRST_PATIENCE);
+        Assert.False(state.IsCompleted);
+        _clock.Advance(CopiedReads.PATIENCE - CopiedReads.FIRST_PATIENCE);
+
+        Assert.Equal(1, (await state).Person!.Id);
+    }
+
+    [Theory]
+    [InlineData("SignInService/SignIn")]
+    [InlineData("SignInService/SignInWithAdminSignInLink")]
+    [InlineData("SignInService/FinishProviderSignIn")]
+    [InlineData("InviteService/Accept")]
+    [InlineData("PasswordResetService/Reset")]
+    public async Task Nobody_who_signs_in_is_shown_the_copies_of_the_person_before(string route)
+    {
+        await SignInAsync();
+        await ReadAssignableAsync();
+        AnswerSignIns();
+        CopiedReads page = OpenAnew();
+
+        await page.InvokeAsync(route, [], TestContext.Current.CancellationToken);
+
+        Assert.Empty(_browser.Texts);
+        Disconnect();
+        await AssertNoConnectionAsync(() => ReadAssignableAsync(OpenAnew()));
+    }
+
+    [Fact]
+    public async Task Branding_read_before_anybody_is_signed_in_is_stored_once_somebody_is()
+    {
+        _server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding { Name = "Al-Noor" });
+        await ReadBrandingAsync();
+        Assert.Empty(_browser.Texts);
+
+        await SignInAsync();
+        _server.Fault<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), UNREACHABLE);
+        _reads = Open();
+
+        Assert.Equal("Al-Noor", (await ReadBrandingAsync()).Name);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> isSo)
     {
         while (!isSo())
@@ -342,6 +429,26 @@ public sealed class CopiedReadsTests
     private static async Task AssertNoConnectionAsync(Func<Task> call) => Assert.Equal(Refusal.NoConnection, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
     private CopiedReads Open() => new(_server, _connection, new DeviceCopies(_browser, _clock), _clock);
+
+    /// <summary>The reads of a page opened anew, which Hasana has not answered yet.</summary>
+    private CopiedReads OpenAnew() => new(_server, new Connection(_clock), new DeviceCopies(_browser, _clock), _clock);
+
+    private void HoldAll()
+    {
+        _server.Hold<ISignInService, SignInState>(service => service.GetStateAsync(default));
+        _server.Hold<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
+    }
+
+    private void AnswerSignIns()
+    {
+        _server.Answer<ISignInService>(service => service.SignInAsync(default!, default));
+        _server.Answer<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default));
+        _server.Answer<ISignInService>(service => service.FinishProviderSignInAsync(default!, default));
+        _server.Answer<IInviteService>(service => service.AcceptAsync(default!, default));
+        _server.Answer<IPasswordResetService>(service => service.ResetAsync(default!, default));
+    }
+
+    private Task<OrganisationBranding> ReadBrandingAsync() => _reads.InvokeAsync<OrganisationBranding>("OrganisationBrandingService/Get", [], TestContext.Current.CancellationToken);
 
     private void AnswerAs(long? personId) =>
         _server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, personId is { } id ? new SignedInPerson(id, "Mona Al-Saud", false, true) : null, false));
@@ -357,8 +464,10 @@ public sealed class CopiedReadsTests
 
     private Task<SignInState> ReadStateAsync() => _reads.InvokeAsync<SignInState>(STATE, [], TestContext.Current.CancellationToken);
 
-    private Task<IReadOnlyList<PersonSummary>> ReadAssignableAsync() =>
-        _reads.InvokeAsync<IReadOnlyList<PersonSummary>>(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)], TestContext.Current.CancellationToken);
+    private Task<IReadOnlyList<PersonSummary>> ReadAssignableAsync() => ReadAssignableAsync(_reads);
+
+    private static Task<IReadOnlyList<PersonSummary>> ReadAssignableAsync(CopiedReads reads) =>
+        reads.InvokeAsync<IReadOnlyList<PersonSummary>>(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)], TestContext.Current.CancellationToken);
 
     /// <summary>Answers every request with <paramref name="json" />.</summary>
     private sealed class FixedAnswer(string json) : HttpMessageHandler

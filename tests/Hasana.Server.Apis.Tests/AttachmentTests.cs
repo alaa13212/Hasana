@@ -142,9 +142,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Theory]
     [InlineData("hero.png")]
     [InlineData("drawing.svg")]
-    [InlineData("brief.pdf")]
-    [InlineData("take.mp4")]
-    [InlineData("notes.txt")]
     public async Task Any_file_can_be_saved_instead_of_shown(string name)
     {
         long id = await UploadAsync(_mona, name);

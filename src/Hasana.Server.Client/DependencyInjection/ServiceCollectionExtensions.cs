@@ -85,8 +85,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IChangeFeed>(provider =>
         {
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();
+            IDeviceCopies copies = provider.GetRequiredService<IDeviceCopies>();
             Uri hubUrl = navigation.ToAbsoluteUri(LiveUpdateMessages.PATH);
-            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), navigation.GoToSignIn, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
         });
         return services;
     }

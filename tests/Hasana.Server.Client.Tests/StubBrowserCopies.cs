@@ -6,6 +6,7 @@ namespace Hasana.Server.Client.Tests;
 internal sealed class StubBrowserCopies : IBrowserCopies
 {
     private readonly List<string> _order = [];
+    private readonly Lock _transaction = new();
 
     /// <summary>The marked texts, by their key.</summary>
     public Dictionary<string, string> Texts { get; } = new();
@@ -22,62 +23,76 @@ internal sealed class StubBrowserCopies : IBrowserCopies
     public async Task<string?> GetAsync(string key)
     {
         await Answering;
-        return Texts.GetValueOrDefault(key);
+        lock (_transaction)
+            return Texts.GetValueOrDefault(key);
     }
 
     public async Task<KeptCopy?> GetCopyAsync(string key)
     {
         await Answering;
-        return Answers.TryGetValue(key, out byte[]? answer) ? new KeptCopy(Labels.GetValueOrDefault(key), answer) : null;
+        lock (_transaction)
+            return Answers.TryGetValue(key, out byte[]? answer) ? new KeptCopy(Labels.GetValueOrDefault(key), answer) : null;
     }
 
     public async Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys)
     {
         await Answering;
-        return keys.Select(key => Labels.GetValueOrDefault(key)).ToList();
+        lock (_transaction)
+            return keys.Select(key => Labels.GetValueOrDefault(key)).ToList();
     }
 
     public async Task SetAsync(OwnedCopy copy)
     {
         await Answering;
-        if (Texts.GetValueOrDefault(IBrowserCopies.OWNER) != copy.Owner)
-            return;
+        lock (_transaction)
+        {
+            if (Texts.GetValueOrDefault(IBrowserCopies.OWNER) != copy.Owner)
+                return;
 
-        Answers[copy.Key] = copy.Answer;
-        Labels[copy.Key] = copy.Label;
-        _order.Remove(copy.Key);
-        _order.Insert(0, copy.Key);
+            Answers[copy.Key] = copy.Answer;
+            Labels[copy.Key] = copy.Label;
+            _order.Remove(copy.Key);
+            _order.Insert(0, copy.Key);
+        }
     }
 
     public async Task MarkAsync(string key, string text)
     {
         await Answering;
-        Texts[key] = text;
+        lock (_transaction)
+            Texts[key] = text;
     }
 
     public async Task<IReadOnlyList<string>> ListAsync()
     {
         await Answering;
-        return _order.ToList();
+        lock (_transaction)
+            return _order.ToList();
     }
 
     public async Task RemoveAsync(IReadOnlyList<string> keys)
     {
         await Answering;
-        foreach (string key in keys)
+        lock (_transaction)
         {
-            Answers.Remove(key);
-            Labels.Remove(key);
-            _order.Remove(key);
+            foreach (string key in keys)
+            {
+                Answers.Remove(key);
+                Labels.Remove(key);
+                _order.Remove(key);
+            }
         }
     }
 
     public async Task ClearAsync()
     {
         await Answering;
-        Texts.Clear();
-        Answers.Clear();
-        Labels.Clear();
-        _order.Clear();
+        lock (_transaction)
+        {
+            Texts.Clear();
+            Answers.Clear();
+            Labels.Clear();
+            _order.Clear();
+        }
     }
 }
