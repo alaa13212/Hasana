@@ -1,5 +1,6 @@
 using Hasana.Application.Inbox;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
 
 namespace Hasana.Server.Client.Components;
 
@@ -19,6 +20,9 @@ public sealed record InboxRow
 
     /// <summary>Whether something in the row is new.</summary>
     public bool IsNew => Items.Any(item => item.IsNew);
+
+    /// <summary>Whether everything in the row is seen and waits for no answer of the reader or their team.</summary>
+    public bool IsDealtWith => Items.All(item => !item.IsNew && item.AccessRequest is null && (item.Standing.IsSettled || NoticeFacts.Of(item.Kind).Answerer is InboxAnswerer.Nobody or InboxAnswerer.Others));
 
     /// <summary>The words of the row.</summary>
     public string Text => IsGroup ? Item.Group!.Text : Item.Text;

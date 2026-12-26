@@ -19,6 +19,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -350,6 +351,34 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Equal([new InboxRowPick(1, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", "Archive seen", "Archived one item.")]
+    [InlineData("ar", "أرشفة المقروء", "أُرشف عنصر واحد.")]
+    public async Task Archiving_the_seen_leaves_what_is_new_or_waits_for_an_answer_and_can_be_undone(string code, string archiveSeen, string archived)
+    {
+        UseLanguage(code);
+        List<UndoOffer> offers = [];
+        Services.GetRequiredService<IUndoOffers>().Offered += Collect;
+        Server.Answer<IInboxService>(service => service.RestoreRowsAsync(default!, default));
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0], DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2] with { IsNew = false });
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        Assert.Equal(archiveSeen, page.Find("#archive-seen").TextContent.Trim());
+
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0], DefaultServerAnswers.INBOX_ITEMS[1]);
+        page.Find("#archive-seen").Click();
+
+        Assert.Equal([new InboxRowPick(3, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
+        Assert.True(page.Find("#archive-seen").HasAttribute("disabled"));
+        UndoOffer offer = Assert.Single(offers);
+        Assert.Equal(archived, offer.Words);
+        await offer.PutBack!();
+        Assert.Equal([new InboxRowPick(3, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
+        AssertFitsAPhone(page);
+        return;
+
+        void Collect(object? sender, UndoOffer made) => offers.Add(made);
     }
 
     [Theory]

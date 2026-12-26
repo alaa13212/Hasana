@@ -13833,4 +13833,28 @@
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>All results for “{0}”</value>
   </data>
+  <data name="ArchiveSeen" xml:space="preserve">
+    <value>Archive seen</value>
+  </data>
+  <data name="ArchiveSeenHint" xml:space="preserve">
+    <value>Archive everything you have seen that waits for no answer</value>
+  </data>
+  <data name="InboxArchivedZero" xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
+  <data name="InboxArchivedOne" xml:space="preserve">
+    <value>Archived one item.</value>
+  </data>
+  <data name="InboxArchivedTwo" xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
+  <data name="InboxArchivedFew" xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
+  <data name="InboxArchivedMany" xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
+  <data name="InboxArchivedOther" xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
 </root>

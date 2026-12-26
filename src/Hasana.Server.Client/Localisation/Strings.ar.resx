@@ -13833,4 +13833,28 @@
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>كل النتائج عن «{0}»</value>
   </data>
+  <data name="ArchiveSeen" xml:space="preserve">
+    <value>أرشفة المقروء</value>
+  </data>
+  <data name="ArchiveSeenHint" xml:space="preserve">
+    <value>أرشفة كل ما قرأته ولا ينتظر ردًّا</value>
+  </data>
+  <data name="InboxArchivedZero" xml:space="preserve">
+    <value>أُرشف {0} عنصر.</value>
+  </data>
+  <data name="InboxArchivedOne" xml:space="preserve">
+    <value>أُرشف عنصر واحد.</value>
+  </data>
+  <data name="InboxArchivedTwo" xml:space="preserve">
+    <value>أُرشف عنصران.</value>
+  </data>
+  <data name="InboxArchivedFew" xml:space="preserve">
+    <value>أُرشفت {0} عناصر.</value>
+  </data>
+  <data name="InboxArchivedMany" xml:space="preserve">
+    <value>أُرشف {0} عنصرًا.</value>
+  </data>
+  <data name="InboxArchivedOther" xml:space="preserve">
+    <value>أُرشف {0} عنصر.</value>
+  </data>
 </root>

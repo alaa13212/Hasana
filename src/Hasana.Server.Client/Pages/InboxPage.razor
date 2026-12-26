@@ -14,8 +14,10 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
+@using Hasana.Server.Client.Undo
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
+@using Hasana.Application.Selections
 @using Hasana.Application.SignIn
 @using Hasana.Application.Slack
 @using Hasana.Application.Views
@@ -28,6 +30,7 @@
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IBrowserElements Elements
 @inject ISelection Selection
+@inject IUndoOffers UndoOffers
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -50,6 +53,10 @@
                         <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
                             <Icon Name="IconName.Checks" Class="size-4"/>
                             <span>@Localizer["MarkQueueSeen"]</span>
+                        </ActionButton>
+                        <ActionButton Id="archive-seen" Class="btn-ghost btn-sm" IsDisabled="!_folded.Any(row => row.IsDealtWith)" Text="@Localizer["ArchiveSeen"]" title="@Localizer["ArchiveSeenHint"]" OnClick="ArchiveSeenAsync">
+                            <Icon Name="IconName.Archive" Class="size-4"/>
+                            <span>@Localizer["ArchiveSeen"]</span>
                         </ActionButton>
                         <DropdownMenu @bind-IsOpen="_isQueueMenuOpen" ButtonId="inbox-queue" ContentId="inbox-queues" ButtonIcon="IconName.Filter" IsTextShown="true"
                                       ButtonText="@QueueButtonText" ButtonClass="@(Shown == InboxView.All ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@QueueButtonText"
@@ -685,7 +692,24 @@
     private Task SnoozeAsync(IReadOnlyList<InboxRow> rows, SnoozePeriod period) =>
         PutAwayAsync(rows, picks => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = picks, Period = period }, CancellationToken.None));
 
-    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, picks => Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None));
+    /// <summary>Archives <paramref name="rows" />, as many at a time as one form takes, and offers to put them back.</summary>
+    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, async picks =>
+    {
+        List<List<InboxRowPick>> parts = picks.Chunk(SelectionLimits.MAX_COUNT).Select(part => part.ToList()).ToList();
+        foreach (List<InboxRowPick> part in parts)
+            await Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = part }, CancellationToken.None);
+
+        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["InboxArchived".PluralKey(picks.Count), picks.Count], async () =>
+        {
+            foreach (List<InboxRowPick> part in parts)
+                await Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = part }, CancellationToken.None);
+
+            await InvokeAsync(ReloadAsync);
+        }));
+    });
+
+    /// <summary>Archives every row of the feed that is seen and waits for nothing more.</summary>
+    private Task ArchiveSeenAsync() => ArchiveAsync(_folded.Where(row => row.IsDealtWith).ToList());
 
     private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None));
 
