@@ -6,6 +6,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -98,8 +99,8 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
 
         foreach (SearchTerm term in SearchFolding.Terms(query.Text))
         {
-            IQueryable<long> pickedRoundIds = db.DecisionOptions.Where(option => option.IsChosen).Matching(option => option.SearchText, term).Select(option => option.RoundId);
-            rounds = rounds.Where(SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => pickedRoundIds.Contains(round.Id)));
+            IQueryable<DecisionOption> picked = db.DecisionOptions.Where(option => option.IsChosen).Matching(option => option.SearchText, term);
+            rounds = rounds.Where(SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => picked.Any(option => option.RoundId == round.Id)));
         }
 
         if (string.IsNullOrWhiteSpace(query.Source))
@@ -126,9 +127,9 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         if (string.IsNullOrWhiteSpace(query.Source))
             return recorded;
 
-        IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
-        IQueryable<long> mergedIds = db.TaskActivities.Where(entry => entry.Kind == ActivityKind.MergedInto && entry.TargetId != null && sourceIds.Contains(entry.TargetId.Value)).Select(entry => entry.TaskId);
-        return recorded.Where(decision => decision.Tasks.Any(link => sourceIds.Contains(link.TaskId) || mergedIds.Contains(link.TaskId)));
+        IQueryable<TaskItem> sources = db.Tasks.ReadableNamed(scope, query.Source);
+        IQueryable<TaskActivity> merges = db.TaskActivities.Where(entry => entry.Kind == ActivityKind.MergedInto && sources.Any(source => source.Id == entry.TargetId));
+        return recorded.Where(decision => decision.Tasks.Any(link => sources.Any(source => source.Id == link.TaskId) || merges.Any(entry => entry.TaskId == link.TaskId)));
     }
 
     /// <summary>How many of the newest Decisions to read, and whether the superseded ones or the standing ones.</summary>

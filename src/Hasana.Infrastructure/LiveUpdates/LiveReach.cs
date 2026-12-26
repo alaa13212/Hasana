@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -134,8 +135,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         IQueryable<long> taskIds = imported.Tasks.Select(task => task.Id);
         IReadOnlyList<LiveItem> ruleRuns = await RuleRunsAsync(db.RuleRuns.Where(run => taskIds.Contains(run.TaskId)), cancellationToken);
         List<long> teamIds = await imported.Tasks.Where(task => task.AssigneeTeamId != null).Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
-        List<long> recipientIds = await db.InboxItems.AsNoTracking().IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId!.Value) || goalIds.Contains(item.GoalId!.Value))
-            .Select(item => item.RecipientId).Distinct().ToListAsync(cancellationToken);
+        IQueryable<InboxItem> items = db.InboxItems.AsNoTracking().IgnoreQueryFilters();
+        List<long> recipientIds = await items.Where(item => taskIds.Contains(item.TaskId!.Value)).Select(item => item.RecipientId)
+            .Union(items.Where(item => goalIds.Contains(item.GoalId!.Value)).Select(item => item.RecipientId))
+            .ToListAsync(cancellationToken);
         SaveReach reach = new();
         reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList, LiveItem.GoalList, .. ruleRuns]);
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
