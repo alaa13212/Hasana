@@ -4,7 +4,7 @@ namespace Hasana.Application.MyWork;
 
 /// <summary>
 ///     A task as My Tasks lists it, with the project whose page shows it, null when no readable one does, whether the caller is its
-///     assignee, and whether it came back to them.
+///     assignee, and whether it came back to them. Two are equal when they hold the same task with equal lists.
 /// </summary>
 public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, bool IsBack = false)
 {
@@ -20,4 +20,9 @@ public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, b
     /// <summary>The row of <paramref name="task" /> with what <paramref name="readout" /> read of it for its reader's My Tasks.</summary>
     public static MyTaskRow From(TaskRow task, MyTaskReadout readout) =>
         new(task, readout.ProjectId, task.Assignee?.Id == readout.PersonId, readout.IsBack) { Owed = readout.Owed, ProjectName = readout.ProjectName, WaitsOn = readout.WaitsOn };
+
+    public bool Equals(MyTaskRow? other) => other is not null && Task == other.Task && (ProjectId, ProjectName, IsAssigned, IsBack) == (other.ProjectId, other.ProjectName, other.IsAssigned, other.IsBack)
+                                            && Owed.SequenceEqual(other.Owed) && WaitsOn.SequenceEqual(other.WaitsOn);
+
+    public override int GetHashCode() => HashCode.Combine(Task.Id, ProjectId, IsAssigned, IsBack, Owed.Count, WaitsOn.Count);
 }
