@@ -63,7 +63,7 @@ internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IA
 
     public async Task<bool> PurgeAsync(PurgeTarget target, CancellationToken cancellationToken)
     {
-        long[] ids = await db.Tasks.IgnoreQueryFilters().Where(task => task.Id == target.Id || task.Ancestors.Any(above => above.AncestorId == target.Id)).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        long[] ids = [target.Id, .. await db.TaskAncestors.Where(above => above.AncestorId == target.Id).Select(above => above.TaskId).ToArrayAsync(cancellationToken)];
         bool isPurged = false;
         await changes.ChangeTasksAsync(ids, async () =>
         {
