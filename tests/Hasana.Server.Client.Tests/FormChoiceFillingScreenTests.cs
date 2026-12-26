@@ -196,7 +196,7 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
         IRenderedComponent<FormPage> page = Show();
         page.Find("#question-1").Change("A banner");
         page.Find("#question-6-attach-file").Change(name);
-        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>();
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>(parameters => parameters.Add(shown => shown.Me, OMAR));
 
         await viewer.InvokeAsync(() => browser.Actions.Open(81));
 

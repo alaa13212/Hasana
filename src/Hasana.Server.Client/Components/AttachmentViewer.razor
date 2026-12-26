@@ -102,8 +102,9 @@
     private bool _isUnreached;
     private bool _isLargeShown;
 
-    [CascadingParameter]
-    private SignedInPerson? Me { get; set; }
+    /// <summary>The person signed in, whose unsent files are watched for changes.</summary>
+    [Parameter, EditorRequired]
+    public SignedInPerson? Me { get; set; }
 
     /// <summary>The open file as the run lists it; null while it is read or when the reader may read none.</summary>
     private AttachmentView? Shown => _run?.Files.FirstOrDefault(file => file.Id == _openId);

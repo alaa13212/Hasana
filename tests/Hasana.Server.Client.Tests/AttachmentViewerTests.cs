@@ -133,7 +133,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
     public async Task The_picture_of_a_form_or_template_is_watched_only_by_whoever_added_it(long reader, bool isWatched)
     {
         Answer(new AttachmentRun([File(1, "hero.png")], null, null, null, false));
-        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>(parameters => parameters.AddCascadingValue(new SignedInPerson(reader, "Reader", false, true)));
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>(parameters => parameters.Add(shown => shown.Me, new SignedInPerson(reader, "Reader", false, true)));
 
         await viewer.InvokeAsync(() => _browser.Actions.Open(1));
 
