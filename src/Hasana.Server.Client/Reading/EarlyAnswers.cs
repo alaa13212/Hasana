@@ -29,12 +29,17 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
 
     public Task WhenChangedAsync() => _changeCount == 0 ? Task.CompletedTask : _changed.Task;
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+        (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
+
+    public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         if (!IsRead(route))
-            return await ForgettingAsync(() => server.InvokeAsync<TResult>(route, arguments, cancellationToken));
+            return await ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
 
-        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) is TResult early ? early : await server.InvokeAsync<TResult>(route, arguments, cancellationToken);
+        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) is TResult early
+            ? new RemoteAnswer<TResult>(early, null)
+            : await server.AskAsync<TResult>(route, arguments, cancellationToken);
     }
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>

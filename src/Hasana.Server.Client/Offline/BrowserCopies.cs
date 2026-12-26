@@ -8,6 +8,7 @@ internal sealed class BrowserCopies(IJSRuntime js) : IBrowserCopies
 {
     private const string MODULE = "./js/copies.js";
     private const string FIND = "find";
+    private const string FIND_COPY = "findCopy";
     private const string LABELS = "labels";
     private const string KEEP = "keep";
     private const string MARK = "mark";
@@ -18,6 +19,8 @@ internal sealed class BrowserCopies(IJSRuntime js) : IBrowserCopies
     private readonly ScriptModule _module = new(js, MODULE);
 
     public Task<string?> GetAsync(string key) => _module.TryCallAsync<string>(FIND, key);
+
+    public Task<KeptCopy?> GetCopyAsync(string key) => _module.TryCallAsync<KeptCopy>(FIND_COPY, key);
 
     public async Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys) => await _module.TryCallAsync<string?[]>(LABELS, keys) ?? [];
 

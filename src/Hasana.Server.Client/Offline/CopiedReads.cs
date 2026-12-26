@@ -35,7 +35,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         CopyReading? reading = CopyReading.Current;
         DateTimeOffset askedAt = clock.GetUtcNow();
         Task<TResult>? asked = reading?.Find<TResult>(read);
-        Task<TResult> answer = asked ?? AskAndKeepAsync(read, () => server.InvokeAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
+        Task<TResult> answer = asked ?? AskAndKeepAsync(read, () => server.AskAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
         reading?.Keep(read, answer);
         try
         {
@@ -107,13 +107,13 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read) =>
         await copies.FindAsync(read) is { } copy && copy.ReadAnswer<TResult>() is { } answer ? new CopiedAnswer<TResult>(copy.At, answer) : null;
 
-    private async Task<TResult> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<TResult>> ask, CancellationToken cancellationToken)
+    private async Task<TResult> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<RemoteAnswer<TResult>>> ask, CancellationToken cancellationToken)
     {
         int clearCount = copies.ClearCount;
-        TResult result;
+        RemoteAnswer<TResult> answer;
         try
         {
-            result = await AskAsync(read.Route, ask, cancellationToken);
+            answer = await AskAsync(read.Route, ask, cancellationToken);
         }
         catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
         {
@@ -122,19 +122,19 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
 
         if (clearCount == copies.ClearCount)
-            _ = StoreAsync(read, result);
+            _ = StoreAsync(read, answer);
 
-        return result;
+        return answer.Value;
     }
 
     /// <summary>Stores <paramref name="answer" /> as what Hasana now answers to <paramref name="read" />, for the person it says is signed in.</summary>
-    private async Task StoreAsync<TResult>(StoredRead read, TResult answer)
+    private async Task StoreAsync<TResult>(StoredRead read, RemoteAnswer<TResult> answer)
     {
-        string json = JsonSerializer.Serialize(answer, RemoteJson.OPTIONS);
-        if (answer is SignInState state)
+        byte[] json = answer.Json?.ToArray() ?? JsonSerializer.SerializeToUtf8Bytes(answer.Value, RemoteJson.OPTIONS);
+        if (answer.Value is SignInState state)
             await copies.BelongToAsync(state.Person?.Id);
 
-        await copies.KeepAsync(read, new StoredAnswer(json, NamedItems.NamedBy(read, answer)));
+        await copies.KeepAsync(read, new StoredAnswer(json, NamedItems.NamedBy(read, answer.Value)));
     }
 
     /// <summary>What Hasana answers; refused for want of a connection when it cannot be reached, at once when that is known and the call does not find it out.</summary>

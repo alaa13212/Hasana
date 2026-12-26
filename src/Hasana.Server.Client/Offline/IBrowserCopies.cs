@@ -1,13 +1,16 @@
 namespace Hasana.Server.Client.Offline;
 
-/// <summary>The browser's database of copies: texts by key that outlive a reload, of which the oldest go once there are too many.</summary>
+/// <summary>The browser's database of copies: answers by key that outlive a reload, of which the oldest go once there are too many.</summary>
 public interface IBrowserCopies
 {
     /// <summary>The key of the mark that names whom the copies belong to.</summary>
     const string OWNER = "owner";
 
-    /// <summary>The text stored under <paramref name="key" />; null when there is none or the browser blocks storage.</summary>
+    /// <summary>The text marked under <paramref name="key" />; null when there is none or the browser blocks storage.</summary>
     Task<string?> GetAsync(string key);
+
+    /// <summary>The copy stored under <paramref name="key" />; null when there is none or the browser blocks storage.</summary>
+    Task<KeptCopy?> GetCopyAsync(string key);
 
     /// <summary>The label of the copy under each of <paramref name="keys" />, in their order; null for one that is not stored, and none at all when the browser blocks storage.</summary>
     Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys);

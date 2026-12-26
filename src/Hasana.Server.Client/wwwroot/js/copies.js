@@ -9,10 +9,19 @@ export const MAX_COUNT = 400;
 
 let opening = null;
 
-/** The text kept under the key; null for none. */
+/** The text marked under the key; null for none. */
 export async function find(key) {
     const kept = await run("readonly", store => store.get(key));
     return kept?.text ?? null;
+}
+
+/** The label and the answer of the copy under the key; null for none. */
+export async function findCopy(key) {
+    const kept = await run("readonly", store => store.get(key));
+    if (!kept)
+        return null;
+
+    return kept.answer ? { label: kept.label, answer: kept.answer } : splitText(kept.text);
 }
 
 /** The label of the copy under each key; null for none. */
@@ -22,12 +31,12 @@ export async function labels(keys) {
 }
 
 /** Keeps a copy of the owner's under its key while the copies belong to that owner, and drops the oldest past the most that stay. */
-export async function keep({ key, text, label, owner }) {
+export async function keep({ key, label, answer, owner }) {
     await run("readwrite", store => {
         const held = store.get(OWNER);
         held.onsuccess = () => {
             if (held.result?.text === owner)
-                store.put({ key, text, label, at: Date.now() });
+                store.put({ key, label, answer, at: Date.now() });
         };
         return null;
     });
@@ -56,6 +65,16 @@ export function remove(keys) {
 
 export function clear() {
     return run("readwrite", store => store.clear());
+}
+
+/** The label and the answer of a copy kept as one text, as earlier versions of this script did. */
+function splitText(text) {
+    try {
+        const { At, Version, Json } = JSON.parse(text);
+        return { label: JSON.stringify({ At, Version }), answer: new TextEncoder().encode(Json) };
+    } catch {
+        return null;
+    }
 }
 
 /** Does the work on the copies and answers what its request found, once the browser has stored it. */
