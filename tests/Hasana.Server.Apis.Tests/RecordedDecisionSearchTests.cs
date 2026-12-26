@@ -95,7 +95,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
 
         Assert.Equal([(standing, RecordedDecisionState.Standing), (superseded, RecordedDecisionState.Superseded), (withdrawn, RecordedDecisionState.Withdrawn)],
             found.RecordedDecisions.Items.Select(result => (result.Decision.Id, result.Decision.State)));
-        Assert.Equal(new SupersedingDecisionView(standing, "Launch in June"), found.RecordedDecisions.Items[1].Decision.SupersededBy);
+        Assert.Equal(new SupersedingDecisionView(standing, "Launch in June") { ProjectId = _public }, found.RecordedDecisions.Items[1].Decision.SupersededBy);
     }
 
     [Fact]
