@@ -425,8 +425,8 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "is deleted for good. The tasks made from it stay as they are.")]
-    [InlineData("ar", "نهائيًا. وتبقى المهام المُنشأة منه كما هي.")]
+    [InlineData("en", "is deleted. The tasks made from it stay as they are. A workspace admin can restore it for 30 days. Nobody is told.")]
+    [InlineData("ar", "وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا. ولا يُبلَّغ أحد.")]
     public void Deleting_asks_first_then_goes_back_to_the_list(string code, string words)
     {
         UseLanguage(code);

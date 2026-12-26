@@ -2,7 +2,7 @@ using Hasana.Domain.People;
 
 namespace Hasana.Domain.Deletion;
 
-/// <summary>What a task, project, goal, attachment or comment holds while it can be deleted and restored.</summary>
+/// <summary>What a task, project, goal, Form, template, attachment or comment holds while it can be deleted and restored.</summary>
 public abstract class DeletableBase
 {
     /// <summary>When it was deleted; null while it stands.</summary>

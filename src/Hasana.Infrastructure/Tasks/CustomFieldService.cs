@@ -115,10 +115,10 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
 
     private IQueryable<CustomField> FieldsOf(long projectId) => db.CustomFields.Where(field => field.ProjectId == projectId);
 
-    /// <summary>Has the single choices of Forms linked to a Dropdown, read with its options, offer what it offers now, as a new version of each Form.</summary>
+    /// <summary>Has the single choices of Forms linked to a Dropdown, read with its options, deleted Forms included, offer what it offers now, as a new version of each Form.</summary>
     private async Task CarryToFormsAsync(CustomField field, CancellationToken cancellationToken)
     {
-        List<FormQuestion> linked = await db.FormQuestions.Include(question => question.Options).Include(question => question.Form)
+        List<FormQuestion> linked = await db.FormQuestions.IgnoreQueryFilters().Include(question => question.Options).Include(question => question.Form)
             .Where(question => question.CustomFieldId == field.Id && question.Kind == FormQuestionKind.SingleChoice)
             .ToListAsync(cancellationToken);
         foreach (Form form in linked.Where(question => question.FollowOptions(field)).Select(question => question.Form).ToHashSet())

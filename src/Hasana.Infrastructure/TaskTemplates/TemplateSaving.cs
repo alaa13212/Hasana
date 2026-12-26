@@ -57,9 +57,6 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         db.TaskTemplateTasks.RemoveRange(removed);
     }
 
-    public async Task ReleaseFilesAsync(IReadOnlyCollection<long> templateIds, CancellationToken cancellationToken) =>
-        await ReleaseAsync(await db.Attachments.AsNoTracking().Where(file => templateIds.Contains(file.TaskTemplateId ?? 0)).ToListAsync(cancellationToken), cancellationToken);
-
     private static TemplatePartIds IdsOf(IReadOnlyCollection<TemplateTaskForm> tasks) => new(
         tasks.SelectMany(task => task.ProjectIds).ToHashSet(),
         tasks.SelectMany(task => task.Fields).Select(field => field.FieldId).ToHashSet(),

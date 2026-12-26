@@ -32,6 +32,7 @@ internal sealed class TeamHindrances(HasanaDbContext db, IVisibility visibility)
     {
         IQueryable<Project> projects = db.Projects.IgnoreQueryFilters().Where(project => project.TeamId == teamId);
         IQueryable<Goal> goals = db.Goals.IgnoreQueryFilters().Where(goal => goal.TeamId == teamId);
+        IQueryable<ProjectTemplate> templates = db.ProjectTemplates.IgnoreQueryFilters().Where(template => template.TeamId == teamId);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters();
         IQueryable<TaskItem> reviewed = tasks.Where(task => db.Deliverables.IgnoreQueryFilters().Any(deliverable => deliverable.Review.TaskId == task.Id
                                                                                                                   && (deliverable.TeamId == teamId || deliverable.Reviewers.Any(reviewer => reviewer.TeamId == teamId)))
@@ -45,12 +46,13 @@ internal sealed class TeamHindrances(HasanaDbContext db, IVisibility visibility)
             await CountAsync(TeamHindranceKind.Projects, new Sought<Project>(projects.Where(project => project.DeletedAt == null), scope.Projects, ProjectLink.PathOf), cancellationToken),
             await CountAsync(TeamHindranceKind.Portfolios, new Sought<Portfolio>(db.Portfolios.Where(portfolio => portfolio.TeamId == teamId), scope.Portfolios, PortfolioLink.PathOf), cancellationToken),
             await CountAsync(TeamHindranceKind.Goals, new Sought<Goal>(goals.Where(goal => goal.DeletedAt == null), scope.Goals, GoalLink.PathOf), cancellationToken),
-            await CountAsync(TeamHindranceKind.ProjectTemplates, new Sought<ProjectTemplate>(db.ProjectTemplates.Where(template => template.TeamId == teamId), scope.ProjectTemplates, ProjectTemplateLink.PathOf), cancellationToken),
+            await CountAsync(TeamHindranceKind.ProjectTemplates, new Sought<ProjectTemplate>(templates.Where(template => template.DeletedAt == null), scope.ProjectTemplates, ProjectTemplateLink.PathOf), cancellationToken),
             await CountTasksAsync(TeamHindranceKind.Tasks, new SoughtTasks(db.Tasks.Where(task => task.AssigneeTeamId == teamId), scope), cancellationToken),
             await CountTasksAsync(TeamHindranceKind.Reviews, new SoughtTasks(reviewed.Where(task => task.DeletedAt == null), scope), cancellationToken),
             await CountTasksAsync(TeamHindranceKind.Decisions, new SoughtTasks(decided.Where(task => task.DeletedAt == null), scope), cancellationToken),
             await CountAsync(TeamHindranceKind.DeletedProjects, new Sought<Project>(projects.Where(project => project.DeletedAt != null), scope.Projects), cancellationToken),
             await CountAsync(TeamHindranceKind.DeletedGoals, new Sought<Goal>(goals.Where(goal => goal.DeletedAt != null), scope.Goals), cancellationToken),
+            await CountAsync(TeamHindranceKind.DeletedProjectTemplates, new Sought<ProjectTemplate>(templates.Where(template => template.DeletedAt != null), scope.ProjectTemplates), cancellationToken),
             TeamHindrance.Of(TeamHindranceKind.DeletedTasks, (await deleted.CountAsync(cancellationToken),
                 await deleted.Where(scope.Tasks).OrderBy(task => task.Name).ThenBy(task => task.Id).Take(TeamHindrance.MAX_NAMED).Select(TeamHindranceItem.FROM_DELETED_TASK).ToListAsync(cancellationToken))),
         ];

@@ -81,11 +81,11 @@ internal sealed class FormCast(ArtTeamCast cast)
         await Of(cast.Dina).SaveFormAsync(content, Ct);
     }
 
-    /// <summary>The key of the Form's link, whoever may read the Form now.</summary>
+    /// <summary>The key of the Form's link, whoever may read the Form now, a deleted one's too.</summary>
     public async Task<Guid> KeyAsync(long formId)
     {
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        return await db.Forms.Where(form => form.Id == formId).Select(form => form.LinkKey).SingleAsync(Ct);
+        return await db.Forms.IgnoreQueryFilters().Where(form => form.Id == formId).Select(form => form.LinkKey).SingleAsync(Ct);
     }
 
     /// <summary>The open Form as <paramref name="sender" /> finds it behind its link.</summary>

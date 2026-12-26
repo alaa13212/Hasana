@@ -8,14 +8,17 @@ using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Forms;
@@ -26,6 +29,8 @@ internal sealed class FormService(
     IProjectAccess projects,
     IProjectActivityLog activity,
     IFormSubmissions submissions,
+    IDraftClearing drafts,
+    IRuleChecks rules,
     ICustomFieldService fields,
     IRichText richText,
     IMarkdownText markdownText,
@@ -179,6 +184,15 @@ internal sealed class FormService(
             changed.Offer(form.IsOffered);
             Record(changed, form.IsOffered ? ProjectActivityKind.FormOffered : ProjectActivityKind.FormTakenOffIntake);
             return Task.CompletedTask;
+        }, cancellationToken);
+
+    public Task DeleteFormAsync(long formId, CancellationToken cancellationToken) =>
+        ChangeFormAsync(formId, async deleted =>
+        {
+            await drafts.RemoveOfFormAsync(formId, cancellationToken);
+            deleted.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            Record(deleted, ProjectActivityKind.FormDeleted);
+            await rules.QueueUsersAsync(new NamedThings(RuleThing.Form, [formId]), cancellationToken);
         }, cancellationToken);
 
     public Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken) => db.Forms.ListOfferedAsync(query.TeamId, cancellationToken);

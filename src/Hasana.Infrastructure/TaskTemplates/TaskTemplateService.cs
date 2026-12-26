@@ -120,10 +120,10 @@ internal sealed class TaskTemplateService(
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>
-        ChangeTemplateAsync(templateId, async template =>
+        ChangeTemplateAsync(templateId, template =>
         {
-            await saving.ReleaseFilesAsync([templateId], cancellationToken);
-            db.TaskTemplates.Remove(template);
+            template.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public async Task<TaskFromTemplate> CreateTaskAsync(TaskFromTemplateForm form, CancellationToken cancellationToken)

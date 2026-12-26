@@ -9,6 +9,12 @@ public enum DeletedKind
 
     Goal,
 
+    Form,
+
+    ProjectTemplate,
+
+    TaskTemplate,
+
     Attachment,
 
     Comment,

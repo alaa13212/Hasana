@@ -24,7 +24,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
-using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
 using TemplateFieldForm = Hasana.Application.ProjectTemplates.TemplateFieldForm;
@@ -38,7 +37,6 @@ internal sealed class ProjectTemplateService(
     ITemplateProjects templateProjects,
     ITemplateParts parts,
     IReviewRuleReach reviewRules,
-    ITemplateSaving taskTemplates,
     IVisibility visibility,
     IProjectAccess access,
     IProjectOwners owners,
@@ -160,10 +158,13 @@ internal sealed class ProjectTemplateService(
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>
-        templates.ChangeAsync(templateId, async template =>
+        templates.ChangeAsync(templateId, template =>
         {
-            await taskTemplates.ReleaseFilesAsync(await db.TaskTemplates.Where(held => held.ProjectTemplateId == templateId).Select(held => held.Id).ToListAsync(cancellationToken), cancellationToken);
-            db.ProjectTemplates.Remove(template);
+            if (session.IsAgent)
+                throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
+
+            template.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long templateId, CancellationToken cancellationToken)

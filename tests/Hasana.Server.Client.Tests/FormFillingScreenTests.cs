@@ -232,18 +232,18 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "made the form “Banner”", "changed the form “Banner”", "opened the form “Banner” to everyone in the organisation", "closed the form “Banner”", "opened the form “Banner” to anyone with the link", "replaced the link of the form “Banner”")]
-    [InlineData("ar", "أنشأ النموذج «Banner»", "غيّر النموذج «Banner»", "فتح النموذج «Banner» لكل من في المنظمة", "أغلق النموذج «Banner»", "فتح النموذج «Banner» لكل من لديه الرابط", "استبدل رابط النموذج «Banner»")]
-    public void Project_activity_tells_what_happened_to_a_form(string code, string made, string changed, string opened, string closed, string openedToAnyone, string replaced)
+    [InlineData("en", "made the form “Banner”", "changed the form “Banner”", "opened the form “Banner” to everyone in the organisation", "closed the form “Banner”", "opened the form “Banner” to anyone with the link", "replaced the link of the form “Banner”", "deleted the form “Banner”", "restored the form “Banner”")]
+    [InlineData("ar", "أنشأ النموذج «Banner»", "غيّر النموذج «Banner»", "فتح النموذج «Banner» لكل من في المنظمة", "أغلق النموذج «Banner»", "فتح النموذج «Banner» لكل من لديه الرابط", "استبدل رابط النموذج «Banner»", "حذف النموذج «Banner»", "استعاد النموذج «Banner»")]
+    public void Project_activity_tells_what_happened_to_a_form(string code, params string[] told)
     {
         UseLanguage(code);
-        ProjectActivityKind[] kinds = [ProjectActivityKind.FormMade, ProjectActivityKind.FormChanged, ProjectActivityKind.FormOpened, ProjectActivityKind.FormClosed, ProjectActivityKind.FormOpenedToAnyone, ProjectActivityKind.FormLinkReplaced];
+        ProjectActivityKind[] kinds = [ProjectActivityKind.FormMade, ProjectActivityKind.FormChanged, ProjectActivityKind.FormOpened, ProjectActivityKind.FormClosed, ProjectActivityKind.FormOpenedToAnyone, ProjectActivityKind.FormLinkReplaced, ProjectActivityKind.FormDeleted, ProjectActivityKind.FormRestored];
         ProjectActivityView[] latest = kinds
             .Select((kind, index) => new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null) { ToLabelOrName = "Banner" }).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters.Add(shown => shown.ProjectId, 1).Add(shown => shown.Latest, latest));
 
-        Assert.Equal(new[] { made, changed, opened, closed, openedToAnyone, replaced }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
+        Assert.Equal(told.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
     }
 
     [Theory]

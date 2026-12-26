@@ -38,7 +38,7 @@ public interface ITaskTemplateService
     Task<SavedDescription> DescribeTaskAsync(TemplateTaskDescriptionForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Deletes a Task template for good, leaving the tasks made from it as they are; refuses with <see cref="Refusal.UnknownTaskTemplate" />,
+    ///     Deletes a Task template, leaving the tasks made from it as they are; refuses with <see cref="Refusal.UnknownTaskTemplate" />,
     ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.TaskTemplateChangeNotForAgents" />.
     /// </summary>
     Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);

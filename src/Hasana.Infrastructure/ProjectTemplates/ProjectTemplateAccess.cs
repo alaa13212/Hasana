@@ -25,16 +25,22 @@ internal sealed class ProjectTemplateAccess(HasanaDbContext db, IWorkChanges cha
 
     public async Task<bool> CanChangePartsAsync(long teamId, CancellationToken cancellationToken) => !session.IsAgent && await projects.CanWorkAsync(teamId, cancellationToken);
 
-    public Task ChangeAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
+    public Task HoldAsync(long templateId, Func<Task> decide, CancellationToken cancellationToken) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM project_templates WHERE id = {templateId} FOR UPDATE", async () =>
+        {
+            await decide();
+            await changes.SaveSoFarAsync(cancellationToken);
+        });
+
+    public Task ChangeAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
+        HoldAsync(templateId, async () =>
         {
             ProjectTemplate template = await RequireReadAsync(db.ProjectTemplates, templateId, cancellationToken);
             if (!await projects.CanWorkAsync(template.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
 
             await change(template);
-            await changes.SaveSoFarAsync(cancellationToken);
-        });
+        }, cancellationToken);
 
     public Task ChangePartsAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
         ChangeAsync(templateId, async template =>

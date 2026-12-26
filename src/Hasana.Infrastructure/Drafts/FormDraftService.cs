@@ -43,7 +43,8 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         if (session.IsAgent)
             throw new RefusedException(Refusal.UnknownForm);
 
-        long projectId = await db.Forms.Where(item => item.LinkKey == form.Key).Select(item => (long?)item.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
+        long projectId = await db.Forms.Where(item => item.LinkKey == form.Key).Select(item => (long?)item.ProjectId).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(await db.Forms.WhyNoneAsync(form.Key, cancellationToken));
         long version = 0;
         await changes.ChangeOnProjectAsync(projectId, async () => version = await KeepAsync(form, cancellationToken), cancellationToken);
         return version;
@@ -61,7 +62,8 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
     private async Task<long> KeepAsync(SaveFormDraftForm save, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
-        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.LinkKey == save.Key, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
+        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.LinkKey == save.Key, cancellationToken)
+                    ?? throw new RefusedException(await db.Forms.WhyNoneAsync(save.Key, cancellationToken));
         Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, DraftPlace.OfForm(form.Id)).SingleOrDefaultAsync(cancellationToken);
         if (draft is null && !form.IsTakingAnswers)
             throw new RefusedException(Refusal.FormClosed);

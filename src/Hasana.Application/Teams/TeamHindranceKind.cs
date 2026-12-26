@@ -19,6 +19,7 @@ public enum TeamHindranceKind
     Decisions,
     DeletedProjects,
     DeletedGoals,
+    DeletedProjectTemplates,
 
     /// <summary>Deleted tasks that are assigned to the team, or whose reviews or decisions it was asked for.</summary>
     DeletedTasks,

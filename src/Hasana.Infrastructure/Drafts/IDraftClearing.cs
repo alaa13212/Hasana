@@ -12,6 +12,9 @@ internal interface IDraftClearing
     /// <summary>Removes <paramref name="draft" />, with the files uploaded for it that nothing took.</summary>
     Task RemoveAsync(Draft draft, CancellationToken cancellationToken);
 
+    /// <summary>Removes everyone's drafts of the Form with <paramref name="formId" />, with the files uploaded for them.</summary>
+    Task RemoveOfFormAsync(long formId, CancellationToken cancellationToken);
+
     /// <summary>Removes <paramref name="attachment" /> and drops its file once nothing else refers to it.</summary>
     Task ReleaseAsync(Attachment attachment, CancellationToken cancellationToken);
 }

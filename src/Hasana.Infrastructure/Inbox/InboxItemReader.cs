@@ -28,6 +28,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                                     && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId))
                                     && (item.PortfolioId == null || db.Portfolios.Where(scope.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))
                                     && (item.GoalId == null || db.Goals.Where(scope.Goals).Any(goal => goal.Id == item.GoalId))
+                                    && (item.FormId == null || item.Form != null)
                                     && (item.AccessRequestId == null || db.AccessRequests.Any(request => request.Id == item.AccessRequestId)));
 
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(InboxReading reading, IQueryable<InboxItem> items, CancellationToken cancellationToken)

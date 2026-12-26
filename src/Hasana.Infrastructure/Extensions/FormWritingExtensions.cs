@@ -38,7 +38,11 @@ internal static class FormWritingExtensions
 
     /// <summary>The Form of <paramref name="forms" /> whose link has <paramref name="key" />, as <see cref="FindOpenAsync(IQueryable{Form}, long, CancellationToken)" /> reads it.</summary>
     public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
-        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken));
+        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken) ?? throw new RefusedException(await forms.WhyNoneAsync(key, cancellationToken)));
+
+    /// <summary>What a link with <paramref name="key" /> that none of <paramref name="forms" /> has is refused with: <see cref="Refusal.FormClosed" /> for that of a deleted Form.</summary>
+    public static async Task<Refusal> WhyNoneAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
+        await forms.IgnoreQueryFilters().AnyAsync(form => form.LinkKey == key, cancellationToken) ? Refusal.FormClosed : Refusal.UnknownForm;
 
     /// <summary>The Public form whose link has <paramref name="key" />, read as an open one; refuses as <see cref="IPublicFormService" /> says.</summary>
     public static async Task<Form> FindPublicFormAsync(this HasanaDbContext db, Guid key, CancellationToken cancellationToken)

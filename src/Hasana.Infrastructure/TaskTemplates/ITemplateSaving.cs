@@ -14,7 +14,4 @@ internal interface ITemplateSaving
     ///     <see cref="ITaskTemplateService.ChangeTemplateAsync" /> says.
     /// </summary>
     Task SaveAsync(TaskTemplate template, WrittenTemplate written, CancellationToken cancellationToken);
-
-    /// <summary>Forgets the stored files of the templates with <paramref name="templateIds" />, which the open change deletes, unless something else holds them.</summary>
-    Task ReleaseFilesAsync(IReadOnlyCollection<long> templateIds, CancellationToken cancellationToken);
 }
