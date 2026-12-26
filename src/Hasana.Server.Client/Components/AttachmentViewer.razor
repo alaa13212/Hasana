@@ -2,6 +2,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
@@ -21,9 +22,9 @@
 <dialog id="@DIALOG_ID" class="attachment-viewer" aria-labelledby="@NAME_ID" tabindex="-1">
     @if (_openId is not null)
     {
-        @if (_run is { } watched)
+        @if (_run is { } read && HolderOf(read) is { } watched)
         {
-            <LiveWatch Item="HolderOf(watched)" OnChanged="RefreshAsync"/>
+            <LiveWatch Item="watched" OnChanged="RefreshAsync"/>
         }
         <header class="viewer-bar">
             <div class="viewer-facts">
@@ -101,6 +102,9 @@
     private bool _isUnreached;
     private bool _isLargeShown;
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>The open file as the run lists it; null while it is read or when the reader may read none.</summary>
     private AttachmentView? Shown => _run?.Files.FirstOrDefault(file => file.Id == _openId);
 
@@ -174,14 +178,14 @@
 
     private static AttachmentMedia MediaOf(AttachmentView file) => AttachmentMedia.Of(file.Name);
 
-    /// <summary>What to watch to learn of changes to the files of <paramref name="run" />.</summary>
-    private static LiveItem HolderOf(AttachmentRun run) => run switch
+    /// <summary>What to watch to learn of changes to the files of <paramref name="run" />; null when only whoever added them may.</summary>
+    private LiveItem? HolderOf(AttachmentRun run) => run switch
     {
         { TaskId: { } taskId } => new LiveItem(LiveItemKind.Task, taskId),
         { ProjectId: { } projectId } => new LiveItem(LiveItemKind.Project, projectId),
         { GoalId: { } goalId } => new LiveItem(LiveItemKind.Goal, goalId),
         { PrivateNoteId: not null } => new LiveItem(LiveItemKind.PrivateNotes, run.Files[0].AddedBy!.Id),
-        _ => new LiveItem(LiveItemKind.Drafts, run.Files[0].AddedBy!.Id),
+        _ => Me is { } me && run.Files.Any(file => file.AddedBy?.Id == me.Id) ? new LiveItem(LiveItemKind.Drafts, me.Id) : null,
     };
 
     /// <summary>The file itself in the browser's own picture, video or audio element, its text, or a card for a kind without one.</summary>

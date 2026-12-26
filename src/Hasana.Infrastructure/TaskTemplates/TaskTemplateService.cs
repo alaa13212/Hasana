@@ -98,7 +98,8 @@ internal sealed class TaskTemplateService(
             if (template.Version != form.Version)
                 throw new RefusedException(Refusal.TaskTemplateSavedMeanwhile);
 
-            await saving.SaveAsync(template, written, cancellationToken);
+            IReadOnlyList<StoredText> owned = await pictures.OwnAsync(TextOwner.TaskTemplate(template.Id), written.Descriptions, cancellationToken);
+            await saving.SaveAsync(template, written with { Descriptions = owned.Select(TextLimit.OF_DESCRIPTION.RequireFitting).ToList() }, cancellationToken);
             template.Name = form.Name.Trim();
             template.MarkChanged(session.RequirePersonId(), clock.GetUtcNow());
             await pictures.FollowAsync(TextOwner.TaskTemplate(template.Id), cancellationToken);
@@ -115,7 +116,8 @@ internal sealed class TaskTemplateService(
         {
             TaskTemplateTask task = await db.TaskTemplateTasks.SingleOrDefaultAsync(item => item.Id == form.TemplateTaskId && item.TaskTemplateId == template.Id, cancellationToken)
                                     ?? throw new RefusedException(Refusal.InvalidTemplateTasks);
-            standing = await texts.DescribeAsync(task, WrittenText.From(form, description), cancellationToken);
+            StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.TaskTemplate(template.Id), description, cancellationToken));
+            standing = await texts.DescribeAsync(task, WrittenText.From(form, owned), cancellationToken);
             if (!standing.DidChange)
                 return;
 

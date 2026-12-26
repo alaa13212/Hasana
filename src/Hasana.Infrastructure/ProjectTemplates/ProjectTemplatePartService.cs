@@ -9,6 +9,7 @@ using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Positions;
 using Hasana.Domain.ProjectTemplates;
@@ -99,7 +100,7 @@ internal sealed class ProjectTemplatePartService(
     {
         RefusalRules.Enforce(form);
         FormContentForm content = form.Content;
-        content.Introduction = TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText, cancellationToken).Value;
+        StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText, cancellationToken);
         int version = 0;
         await ChangeAsync(content.FormId, async held =>
         {
@@ -122,6 +123,7 @@ internal sealed class ProjectTemplatePartService(
             else if (content.Target.TeamId is { } teamId && !await db.TryHoldTeamAsync(teamId, cancellationToken))
                 throw new RefusedException(Refusal.TemplatePartSavedMeanwhile);
 
+            content.Introduction = TextLimit.OF_FORM_INTRODUCTION.RequireFitting(await pictures.OwnAsync(TextOwner.ProjectTemplate(template.Id), introduction, cancellationToken)).Value;
             part.Name = content.Name.Trim();
             part.IsOn &= content.Target.CanBeOffered;
             part.Save(SaveOf(content));

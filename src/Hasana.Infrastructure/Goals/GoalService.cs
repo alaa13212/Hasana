@@ -128,11 +128,12 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
             await access.ChangeAsync(form.GoalId, async goal =>
             {
                 string previous = goal.Description;
-                standing = await texts.DescribeAsync(goal, WrittenText.From(form, description), cancellationToken);
+                StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.Goal(goal.Id), description, cancellationToken));
+                standing = await texts.DescribeAsync(goal, WrittenText.From(form, owned), cancellationToken);
                 if (standing.DidChange)
                 {
-                    await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, description.Value), cancellationToken);
-                    await mentions.HoldAsync(new DescriptionWriting(Described(goal.Id), previous, description.Value), cancellationToken);
+                    await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, owned.Value), cancellationToken);
+                    await mentions.HoldAsync(new DescriptionWriting(Described(goal.Id), previous, owned.Value), cancellationToken);
                     await pictures.FollowAsync(TextOwner.Goal(goal.Id), cancellationToken);
                 }
             }, cancellationToken);

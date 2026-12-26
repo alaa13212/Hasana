@@ -21,7 +21,7 @@ public enum LiveItemKind
     /// <summary>The tags of a project, named by the project's id.</summary>
     ProjectTags,
 
-    /// <summary>The drafts of one person, named by the person's id, which only that person watches.</summary>
+    /// <summary>The drafts of one person, their uploads that are not posted, sent or saved yet and the Text pictures they added, named by the person's id, which only that person watches.</summary>
     Drafts,
 
     /// <summary>The import from Asana, which only workspace admins watch.</summary>

@@ -73,11 +73,12 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             {
                 Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
                 string previous = project.Description;
-                standing = await texts.DescribeAsync(project, WrittenText.From(form, description), cancellationToken);
+                StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.Project(project.Id), description, cancellationToken));
+                standing = await texts.DescribeAsync(project, WrittenText.From(form, owned), cancellationToken);
                 if (standing.DidChange)
                 {
-                    await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
-                    await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, description.Value), cancellationToken);
+                    await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, owned.Value), cancellationToken);
+                    await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, owned.Value), cancellationToken);
                     await pictures.FollowAsync(TextOwner.Project(project.Id), cancellationToken);
                 }
             }, cancellationToken);

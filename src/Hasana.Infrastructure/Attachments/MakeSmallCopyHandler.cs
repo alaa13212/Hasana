@@ -46,28 +46,15 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
             await InTimeAsync(token => storage.SaveAsync(job.Key.ToSmallCopyKey(), content, token), cancellationToken);
         }
 
-        List<AttachmentHolder> holders = await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
         bool isMarked = false;
-        foreach (IGrouping<(bool IsOnProject, long? HeldProjectId, bool IsInTemplate, bool IsOnNote, bool IsOnGoal), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId, holder.ProjectTemplateId is not null, holder.NoteKeeperId is not null, holder.GoalId is not null)))
+        await changes.ChangeEachHolderAsync(rows, async heldRows =>
         {
-            IQueryable<Attachment> heldRows = held.Key switch
-            {
-                { HeldProjectId: { } projectId } => rows.Where(attachment => attachment.Form!.ProjectId == projectId || attachment.TaskTemplate!.ProjectId == projectId),
-                { IsInTemplate: true } => rows.Where(attachment => attachment.ProjectTemplateId != null || attachment.TaskTemplate!.ProjectTemplateId != null),
-                { IsOnNote: true } => rows,
-                { IsOnGoal: true } => rows.Where(attachment => attachment.GoalId != null),
-                { IsOnProject: true } => rows.Where(attachment => attachment.ProjectId != null),
-                _ => rows.Where(attachment => attachment.TaskId != null),
-            };
-            await changes.ChangeHoldersAsync(held.ToList(), async () =>
-            {
-                if (!await MarkAsync(heldRows, cancellationToken) || isMarked)
-                    return;
+            if (!await MarkAsync(heldRows, cancellationToken) || isMarked)
+                return;
 
-                await jobs.EnqueueAtAsync(job, clock.GetUtcNow() + FOLLOW_UP_DELAY, cancellationToken);
-                isMarked = true;
-            }, cancellationToken);
-        }
+            await jobs.EnqueueAtAsync(job, clock.GetUtcNow() + FOLLOW_UP_DELAY, cancellationToken);
+            isMarked = true;
+        }, cancellationToken);
 
         if (!isMarked)
             await DeleteAsync(job.Key, cancellationToken);

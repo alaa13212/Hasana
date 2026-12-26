@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Server.Client.Browser;
@@ -124,6 +125,20 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         await ChangeAsync(viewer);
 
         Assert.Equal("/api/v1/attachments/1", viewer.Find("img").GetAttribute("src"));
+    }
+
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public async Task The_picture_of_a_form_or_template_is_watched_only_by_whoever_added_it(long reader, bool isWatched)
+    {
+        Answer(new AttachmentRun([File(1, "hero.png")], null, null, null, false));
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>(parameters => parameters.AddCascadingValue(new SignedInPerson(reader, "Reader", false, true)));
+
+        await viewer.InvokeAsync(() => _browser.Actions.Open(1));
+
+        Assert.Single(viewer.FindAll("img.viewer-picture"));
+        Assert.Equal(isWatched ? [new LiveItem(LiveItemKind.Drafts, reader)] : [], _changes.Watching);
     }
 
     [Theory]

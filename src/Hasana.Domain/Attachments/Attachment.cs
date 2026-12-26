@@ -74,7 +74,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>Whether it is a Text picture, which whoever may read the text may open.</summary>
     public bool IsTextPicture { get; set; }
 
-    /// <summary>Since when no text it belongs to shows it, the time it was uploaded until one does; null while one shows it, and for any other attachment.</summary>
+    /// <summary>Since when no text it belongs to shows it, the time it was uploaded until one does, or when another text was last found to show it; null while one it belongs to shows it, and for any other attachment.</summary>
     public DateTimeOffset? LeftTextAt { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>

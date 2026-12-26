@@ -154,7 +154,8 @@ internal sealed class ProjectTemplateService(
         StandingText? standing = null;
         await templates.ChangeAsync(form.TemplateId, async template =>
         {
-            standing = await texts.DescribeAsync(template, WrittenText.From(form, description), cancellationToken);
+            StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.ProjectTemplate(template.Id), description, cancellationToken));
+            standing = await texts.DescribeAsync(template, WrittenText.From(form, owned), cancellationToken);
             if (!standing.DidChange)
                 return;
 

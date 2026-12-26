@@ -1,10 +1,12 @@
 using Hasana.Application.Settings;
 using System.Net;
+using System.Text.Json;
 using Hasana.Application.Attachments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -17,7 +19,9 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -126,7 +130,160 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
         await Task.WhenAll(DescribeGoalAsync(goal, Showing(picture)), Cast.Workspace.Server.RunCheckAsync<LeftTextPictureWorker>());
 
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        Assert.All(await db.Attachments.ToListAsync(Ct), left => Assert.Null(left.LeftTextAt));
+        List<Attachment> rows = await db.Attachments.IgnoreQueryFilters().ToListAsync(Ct);
+        HttpStatusCode status = await Files(Cast.Omar).DownloadStatusAsync(picture);
+        if (rows.Count == 0)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, status);
+            return;
+        }
+
+        Attachment kept = Assert.Single(rows);
+        Assert.Equal((picture, null, HttpStatusCode.OK), (kept.Id, kept.LeftTextAt, status));
+    }
+
+    [Fact]
+    public async Task A_picture_cut_from_one_goal_and_pasted_into_another_stays_there_for_good()
+    {
+        long from = await MakeGoalAsync(ItemVisibility.Private);
+        long to = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = from });
+        await DescribeGoalAsync(from, Showing(picture));
+
+        await DescribeGoalAsync(from, "Cut");
+        await DescribeGoalAsync(to, Showing(picture));
+
+        long pasted = await ShownInGoalAsync(to);
+        Assert.NotEqual(picture, pasted);
+        await PassAsync(DeletionRetention.DAYS);
+        Assert.Equal([pasted], await StoredAsync());
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Omar).DownloadStatusAsync(pasted));
+        await PassAsync(DeletionRetention.DAYS);
+        Assert.Equal([pasted], await StoredAsync());
+    }
+
+    [Fact]
+    public async Task An_editor_that_still_holds_the_address_it_pasted_keeps_showing_the_same_copy()
+    {
+        long from = await MakeGoalAsync(ItemVisibility.Public);
+        long to = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = from });
+        await DescribeGoalAsync(from, Showing(picture));
+        await DescribeGoalAsync(to, Showing(picture));
+        long pasted = await ShownInGoalAsync(to);
+
+        await DescribeGoalAsync(to, "More. " + Showing(picture));
+        Assert.Equal(pasted, await ShownInGoalAsync(to));
+
+        await Of<IGoalService>(Cast.Sami).DeleteAsync(from, Ct);
+        await DescribeGoalAsync(to, "Even more. " + Showing(picture));
+        Assert.Equal(pasted, await ShownInGoalAsync(to));
+        Assert.Equal([picture, pasted], await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_the_writer_may_not_read_is_not_copied_into_their_text()
+    {
+        IPrivateNoteService notes = Of<IPrivateNoteService>(Cast.Omar);
+        long note = await notes.AddNoteAsync(Ct);
+        long secret = await UploadAsync(Cast.Omar, new AttachmentPlace { PrivateNoteId = note });
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+
+        await DescribeGoalAsync(goal, Showing(secret));
+
+        Assert.Equal([secret], await StoredAsync());
+        Assert.Equal(HttpStatusCode.NotFound, await Files(Cast.Mona).DownloadStatusAsync(secret));
+        Assert.DoesNotContain("<img", (await Of<IGoalService>(Cast.Mona).GetGoalAsync(goal, Ct)).DescriptionHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_picture_the_description_of_a_task_still_shows_is_removed_only_30_days_after_it_was_last_seen_there()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Cast.Mona.DescribeAsync(task, Showing(picture));
+
+        await PassAsync(DeletionRetention.DAYS);
+        Assert.Equal([picture], await StoredAsync());
+
+        await Cast.Mona.DescribeAsync(task, "Gone");
+        await PassAsync(DeletionRetention.DAYS - 1);
+        Assert.Equal([picture], await StoredAsync());
+        await PassAsync(1);
+        Assert.Empty(await StoredAsync());
+    }
+
+    [Fact]
+    public async Task A_form_that_shows_a_goals_picture_gives_its_copy_one_that_outlives_both()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        await DescribeGoalAsync(goal, Showing(picture));
+        long form = await Forms.OpenAsync(content => content.Introduction = Showing(picture));
+        long introduced = ShownIn((await Forms.Of(Cast.Dina).GetFormAsync(form, Ct)).Introduction);
+
+        long copy = await Forms.Of(Cast.Dina).CopyFormAsync(new CopyFormForm { FormId = form, ProjectId = Cast.ProjectId, Name = "Copy" }, Ct);
+
+        long copied = ShownIn((await Forms.Of(Cast.Dina).GetFormAsync(copy, Ct)).Introduction);
+        Assert.Equal([picture, introduced, copied], await StoredAsync());
+        await Of<IGoalService>(Cast.Sami).DeleteAsync(goal, Ct);
+        await Deletions.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Goal, Id = goal }, Ct);
+        await Forms.Of(Cast.Dina).DeleteFormAsync(form, Ct);
+        await Deletions.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = form }, Ct);
+        await PassAsync(DeletionRetention.DAYS);
+        Assert.Equal([copied], await StoredAsync());
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Dina).DownloadStatusAsync(copied));
+    }
+
+    [Fact]
+    public async Task Descriptions_of_templates_get_their_own_copy_of_a_goals_picture()
+    {
+        long goal = await MakeGoalAsync(ItemVisibility.Public);
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
+        await DescribeGoalAsync(goal, Showing(picture));
+        long projectTemplate = await CreateProjectTemplateAsync(ItemVisibility.Public);
+        await DescribeTemplateAsync(projectTemplate, Showing(picture));
+        long taskTemplate = await Templates.CreateOfAsync(new TemplateTaskForm { Name = "Launch", Description = Showing(picture) });
+
+        await Of<IGoalService>(Cast.Sami).DeleteAsync(goal, Ct);
+        await Deletions.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Goal, Id = goal }, Ct);
+        await PassAsync(DeletionRetention.DAYS);
+
+        long[] shown = [ShownIn((await ProjectTemplates.GetTemplateAsync(projectTemplate, Ct)).Description), ShownIn((await Templates.FormAsync(Cast.Mona, taskTemplate)).Tasks[0].Description)];
+        Assert.Equal(shown, await StoredAsync());
+        foreach (long id in shown)
+            Assert.Equal(HttpStatusCode.OK, await Files(Cast.Omar).DownloadStatusAsync(id));
+    }
+
+    [Fact]
+    public async Task An_agent_reads_the_picture_of_a_form_only_while_the_form_takes_answers()
+    {
+        long form = await Forms.OpenAsync();
+        long picture = await IntroduceAsync(form);
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Cast.Mona.DescribeAsync(task, $"See [the banner](hasana:attachment/{picture})");
+        AgentClientCalls.Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Dina.Browser);
+        await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
+        Assert.Contains("hero.png", await ReadTaskAsync(), StringComparison.Ordinal);
+
+        await Forms.SetAudienceAsync(form, FormAudience.Nobody);
+
+        Assert.DoesNotContain("hero.png", await ReadTaskAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Dina).DownloadStatusAsync(picture));
+
+        async Task<string> ReadTaskAsync() => JsonSerializer.Serialize(await agent.CallToolAsync("get_task", McpClientCalls.Args(new { taskId = task }), cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task A_blocked_picture_two_tasks_of_a_template_show_is_left_out_once()
+    {
+        long template = await Templates.CreateOfAsync(new TemplateTaskForm { Name = "Launch" }, new TemplateTaskForm { Key = -1, Depth = 1, Name = "Write" });
+        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { TaskTemplateId = template, IsInText = true });
+        await Templates.SaveAsync((Cast.Mona, template), tasks => tasks.ForEach(task => task.Description = Showing(picture)));
+        await SetScanAsync(picture, ScanState.Infected);
+
+        Assert.Equal(["hero.png"], (await Templates.MakeAsync(Cast.Mona, template)).LeftOut.Files);
     }
 
     [Fact]
@@ -367,6 +524,8 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
 
     private Task<long> MakeGoalAsync(ItemVisibility visibility) =>
         Of<IGoalService>(Cast.Sami).CreateGoalAsync(new NewGoalForm { Name = "Runway", TeamId = Cast.ArtId, Visibility = visibility, Period = PERIOD }, Ct);
+
+    private async Task<long> ShownInGoalAsync(long goal) => ShownIn((await Of<IGoalService>(Cast.Mona).GetGoalAsync(goal, Ct)).Description);
 
     private Task DescribeGoalAsync(long goal, string description) => Of<IGoalService>(Cast.Mona).DescribeAsync(new GoalDescriptionForm { GoalId = goal, Description = description }, Ct);
 

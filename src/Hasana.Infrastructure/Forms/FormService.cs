@@ -27,6 +27,7 @@ internal sealed class FormService(
     HasanaDbContext db,
     IWorkChanges changes,
     IProjectAccess projects,
+    IFormAccess access,
     IProjectActivityLog activity,
     IFormSubmissions submissions,
     IDraftClearing drafts,
@@ -43,7 +44,7 @@ internal sealed class FormService(
     public async Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
-        bool canChange = await CanChangeAsync(project, cancellationToken);
+        bool canChange = await access.CanChangeAsync(project, cancellationToken);
         IQueryable<Form> shown = db.Forms.Where(form => form.ProjectId == projectId);
         if (!canChange)
             shown = shown.Where(form => form.Audience != FormAudience.Nobody && project.IsTakingFormAnswers);
@@ -57,7 +58,7 @@ internal sealed class FormService(
         Form? added = null;
         await changes.ChangeProjectAsReaderAsync(form.ProjectId, async project =>
         {
-            await RequireChangeAsync(project, cancellationToken);
+            await access.RequireChangeAsync(project, cancellationToken);
             added = await AddAsync(project, FormContentForm.ForNew(form.Name, FormStrings.StartingWords(pageLanguage)), cancellationToken);
         }, cancellationToken);
         return added!.Id;
@@ -66,14 +67,14 @@ internal sealed class FormService(
     public async Task<long> CopyFormAsync(CopyFormForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await RequireChangeAsync(form.FormId, cancellationToken);
-        long ownId = await FindProjectIdAsync(form.FormId, cancellationToken);
+        await access.RequireChangeAsync(form.FormId, cancellationToken);
+        long ownId = await access.FindProjectIdAsync(form.FormId, cancellationToken);
         Form? copy = null;
         await changes.ChangeOnProjectsAsync(new[] { ownId, form.ProjectId }.Distinct().ToArray(), async () =>
         {
-            await RequireChangeAsync(await ReadProjectAsync(ownId, cancellationToken), cancellationToken);
+            await access.RequireChangeAsync(await access.ReadProjectAsync(ownId, cancellationToken), cancellationToken);
             Project other = await projects.RequireReadAsync(form.ProjectId, cancellationToken);
-            await RequireChangeAsync(other, cancellationToken);
+            await access.RequireChangeAsync(other, cancellationToken);
             Form original = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.SavedBy).SingleOrDefaultAsync(item => item.Id == form.FormId, cancellationToken)
                             ?? throw new RefusedException(Refusal.UnknownForm);
             FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(original, string.Empty, default, FormTaskPlaces.NONE, [], false, false)));
@@ -92,7 +93,7 @@ internal sealed class FormService(
 
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
-        await RequireChangeAsync(formId, cancellationToken);
+        await access.RequireChangeAsync(formId, cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.SavedBy).Include(item => item.DeletedTeam).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = FormStrings.StartingWords(pageLanguage);
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form.Project, cancellationToken),
@@ -103,7 +104,7 @@ internal sealed class FormService(
     public async Task<SavedForm> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        await RequireChangeAsync(form.FormId, cancellationToken);
+        await access.RequireChangeAsync(form.FormId, cancellationToken);
         StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(form.Introduction, markdownText, cancellationToken);
         IReadOnlyList<WrittenQuestion> written = [];
         int saves = 0;
@@ -113,7 +114,7 @@ internal sealed class FormService(
                 throw new RefusedException(Refusal.FormSavedMeanwhile);
 
             await RequireValidAsync(form, saved, cancellationToken);
-            saved.Introduce(introduction);
+            saved.Introduce(TextLimit.OF_FORM_INTRODUCTION.RequireFitting(await pictures.OwnAsync(TextOwner.Form(saved.Id), introduction, cancellationToken)));
             written = saved.Write(form);
             bool isContentChanged = db.ChangeTracker.HasChanges();
             bool isTargetChanged = await SendToAsync(form.Target, saved, cancellationToken);
@@ -302,37 +303,13 @@ internal sealed class FormService(
     /// <summary>Changes a Form the caller may change, holding its project.</summary>
     private async Task ChangeFormAsync(long formId, Func<Form, Task> change, CancellationToken cancellationToken)
     {
-        long projectId = await FindProjectIdAsync(formId, cancellationToken);
+        long projectId = await access.FindProjectIdAsync(formId, cancellationToken);
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            await RequireChangeAsync(await ReadProjectAsync(projectId, cancellationToken), cancellationToken);
+            await access.RequireChangeAsync(await access.ReadProjectAsync(projectId, cancellationToken), cancellationToken);
             await change(await db.Forms.WithQuestions().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
         }, cancellationToken);
     }
-
-    private async Task<long> FindProjectIdAsync(long formId, CancellationToken cancellationToken) =>
-        await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
-
-    /// <summary>The project of a Form; refuses with <see cref="Refusal.UnknownForm" /> unless the caller may read it.</summary>
-    private async Task<Project> ReadProjectAsync(long projectId, CancellationToken cancellationToken)
-    {
-        Task<Project> read = projects.RequireReadAsync(projectId, cancellationToken);
-        await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
-        return await read;
-    }
-
-    /// <summary>Refuses unless the caller may change the Form with <paramref name="formId" />.</summary>
-    private async Task RequireChangeAsync(long formId, CancellationToken cancellationToken) =>
-        await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
-
-    private async Task RequireChangeAsync(Project project, CancellationToken cancellationToken)
-    {
-        if (!await CanChangeAsync(project, cancellationToken))
-            throw new RefusedException(Refusal.FormChangeNotAllowed);
-    }
-
-    private async Task<bool> CanChangeAsync(Project project, CancellationToken cancellationToken) =>
-        !session.IsAgent && await projects.CanDispatchAsync(project.TeamId, cancellationToken);
 
     private void Record(Form form, ProjectActivityKind kind) => activity.Record(form.ProjectId, new ProjectActivityChange(kind) { ToLabelOrName = form.Name });
 }

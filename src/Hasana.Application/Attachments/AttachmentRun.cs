@@ -5,7 +5,7 @@ namespace Hasana.Application.Attachments;
 /// <summary>
 ///     The files the Attachment viewer moves through, the first added first and no links: those of a task with its comments and rounds, of a project's
 ///     Key resources, of a Recorded decision, or, on neither a task nor a project, of a task of a Task template, of a Private note, the Text pictures of a
-///     goal, a Form or a template, or one upload for a comment not posted or answers to a Form not sent yet.
+///     goal, a Form or a template, or one upload for a comment not posted, answers to a Form not sent or a Task template not saved yet. Those of a project's description name the project.
 /// </summary>
 public sealed record AttachmentRun(IReadOnlyList<AttachmentView> Files, long? TaskId, long? ProjectId, long? RecordedDecisionId, bool IsUnposted, long? PrivateNoteId = null, long? GoalId = null)
 {

@@ -46,9 +46,9 @@ internal sealed class TemplateParts(
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
         List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Include(form => form.SavedBy).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
         Dictionary<long, ProjectTemplatePart> kept = [];
-        foreach (Form form in forms)
+        IReadOnlyList<string> introductions = await pictures.CopyAsync(forms.Select(form => new TextCopy(TextOwner.Form(form.Id), TextOwner.ProjectTemplate(template.Id), form.Introduction)).ToList(), cancellationToken);
+        foreach ((Form form, string introduction) in forms.Zip(introductions))
         {
-            string introduction = await pictures.CopyAsync(new TextCopy(TextOwner.Form(form.Id), TextOwner.ProjectTemplate(template.Id), form.Introduction), cancellationToken);
             FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(form, introduction, default, FormTaskPlaces.NONE, [], false, false)));
             content.Follow(ids);
             template.Parts.Add(kept[form.Id] = PartOf(new KeptPart(ProjectTemplatePartKind.Form, form.Name, form.IsOffered), content));
@@ -101,12 +101,9 @@ internal sealed class TemplateParts(
         }
 
         await changes.SaveSoFarAsync(cancellationToken);
-        foreach ((ProjectTemplatePart part, FormContentForm content, _) in forms)
-        {
-            Form form = made[part.FormId];
-            string introduction = await pictures.CopyAsync(new TextCopy(TextOwner.ProjectTemplate(template.Id), TextOwner.Form(form.Id), content.Introduction), cancellationToken);
-            form.Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
-        }
+        List<TextCopy> texts = forms.Select(form => new TextCopy(TextOwner.ProjectTemplate(template.Id), TextOwner.Form(made[form.Part.FormId].Id), form.Content.Introduction)).ToList();
+        foreach ((KeptForm form, string introduction) in forms.Zip(await pictures.CopyAsync(texts, cancellationToken)))
+            made[form.Part.FormId].Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
 
         carry = carry with { Ids = ids with { Forms = made.ToDictionary(pair => pair.Key, pair => pair.Value.Id) } };
         IReadOnlyList<string> rulesToFix = await MakeRulesAsync(parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule).ToList(), carry, cancellationToken);

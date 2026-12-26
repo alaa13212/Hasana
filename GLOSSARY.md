@@ -427,7 +427,7 @@ A file or a link to an outside service on a task, comment, Review round, project
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Text picture**:
-A picture that belongs to a text itself: the description of a Goal, of a Project template or of a task in a Task template, or the introduction of a Form. Whoever may read the text sees it, and unlike an Attachment it is kept only while the text shows it.
+A picture that belongs to a text itself: the description of a Goal, of a Project template or of a task in a Task template, or the introduction of a Form, and one that a Project's description took over from a Project template or another text. Whoever may read the text sees it. Unlike an Attachment it is removed 30 days after it leaves the text.
 _Avoid_: Attachment, inline image, embedded picture
 
 **Wizard round**:

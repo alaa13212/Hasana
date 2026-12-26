@@ -55,7 +55,7 @@
 <TemplateTagsEditor Saved="Template.Tags" @bind-Tags="Form.Tags"/>
 <TemplateViewsEditor Kind="Template.Kind" Setup="Setup" @bind-Views="Form.Views"/>
 
-<TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="OnSaved">
+<TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="StartAgainAsync">
     <Warning>
         @if (Theirs?.Visibility == ItemVisibility.Private && Form.Visibility == ItemVisibility.Public)
         {

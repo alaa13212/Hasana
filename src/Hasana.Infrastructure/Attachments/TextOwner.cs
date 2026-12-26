@@ -23,6 +23,10 @@ internal sealed record TextOwner
     public Expression<Func<Attachment, bool>> HasPicture => picture => picture.IsTextPicture && picture.GoalId == GoalId && picture.FormId == FormId && picture.ProjectId == ProjectId
                                                                        && picture.ProjectTemplateId == ProjectTemplateId && picture.TaskTemplateId == TaskTemplateId;
 
+    /// <summary>Whether an attachment is on what this owner is, as a Text picture or otherwise, for whoever may read that.</summary>
+    public Expression<Func<Attachment, bool>> Holds => file => (file.IsTextPicture || !file.IsDraft) && file.GoalId == GoalId && file.FormId == FormId && file.ProjectId == ProjectId
+                                                               && file.ProjectTemplateId == ProjectTemplateId && file.TaskTemplateId == TaskTemplateId;
+
     public static TextOwner Goal(long id) => new() { GoalId = id };
 
     public static TextOwner Form(long id) => new() { FormId = id };

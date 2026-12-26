@@ -1,16 +1,20 @@
+using System.Globalization;
 using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
-using Hasana.Domain.Projects;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Search;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.Goals;
-using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.ProjectTemplates;
 using Hasana.Infrastructure.TaskTemplates;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +25,11 @@ internal sealed class TextPictures(
     HasanaDbContext db,
     IWorkChanges changes,
     IGoalAccess goals,
-    IProjectAccess projects,
+    IFormAccess forms,
     IProjectTemplateAccess projectTemplates,
     ITaskTemplateAccess taskTemplates,
+    IVisibility visibility,
+    IMarkdownText markdownText,
     ICurrentSession session,
     TimeProvider clock) : ITextPictures
 {
@@ -38,9 +44,9 @@ internal sealed class TextPictures(
         else if (place.TaskTemplateId is { } taskTemplateId)
             await taskTemplates.RequireChangeAsync(taskTemplateId, cancellationToken);
         else if (place.FormId is { } formId)
-            await RequireFormChangeAsync(formId, cancellationToken);
+            await forms.RequireChangeAsync(formId, cancellationToken);
         else
-            await RequireProjectTemplateChangeAsync(place.ProjectTemplateId!.Value, cancellationToken);
+            await projectTemplates.RequireChangeAsync(db.ProjectTemplates.AsNoTracking(), place.ProjectTemplateId!.Value, cancellationToken);
     }
 
     public async Task FollowAsync(TextOwner owner, CancellationToken cancellationToken)
@@ -50,47 +56,108 @@ internal sealed class TextPictures(
         if (ids.Length == 0)
             return;
 
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM attachments WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", cancellationToken);
+        await HoldAsync(ids, cancellationToken);
         HashSet<long> shown = (await ReadTextsAsync(owner, cancellationToken)).SelectMany(text => text.ParseMarkdown(cancellationToken).AttachmentIds()).ToHashSet();
         DateTimeOffset now = clock.GetUtcNow();
         foreach (Attachment picture in await db.Attachments.Where(picture => ids.Contains(picture.Id)).ToListAsync(cancellationToken))
             picture.LeftTextAt = shown.Contains(picture.Id) ? null : picture.LeftTextAt ?? now;
     }
 
-    public async Task<string> CopyAsync(TextCopy copy, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StoredText>> OwnAsync(TextOwner owner, IReadOnlyList<StoredText> texts, CancellationToken cancellationToken)
     {
-        long[] ids = copy.Text.ParseMarkdown(cancellationToken).AttachmentIds();
-        if (ids.Length == 0)
-            return copy.Text;
+        long[] shownIds = texts.SelectMany(text => text.Value.ParseMarkdown(cancellationToken).PictureIds()).Distinct().ToArray();
+        IQueryable<Attachment> own = db.Attachments.Where(owner.Holds);
+        long[] foreignIds = shownIds.Length == 0 ? [] : shownIds.Except(await own.Where(file => shownIds.Contains(file.Id)).Select(file => file.Id).ToListAsync(cancellationToken)).ToArray();
+        if (foreignIds.Length == 0)
+            return texts;
 
-        Dictionary<long, Attachment> copies = new();
-        foreach (Attachment picture in await db.Attachments.AsNoTracking().Where(copy.From.HasPicture).Where(picture => ids.Contains(picture.Id) && picture.Scan == ScanState.Ready).ToListAsync(cancellationToken))
+        await HoldAsync([.. foreignIds, .. await db.Attachments.Where(owner.HasPicture).Select(picture => picture.Id).ToListAsync(cancellationToken)], cancellationToken);
+        List<Attachment> foreign = (await db.Attachments.IgnoreQueryFilters().AsNoTracking().Where(file => foreignIds.Contains(file.Id) && file.StorageKey != null).ToListAsync(cancellationToken))
+            .Where(file => AttachmentMedia.Of(file.Name).IsPicture).ToList();
+        string[] keys = foreign.Select(picture => picture.StorageKey!).Distinct().ToArray();
+        Dictionary<string, Attachment> owned = (await own.AsNoTracking().Where(file => keys.Contains(file.StorageKey!)).OrderBy(file => file.Id).ToListAsync(cancellationToken))
+            .DistinctBy(file => file.StorageKey).ToDictionary(file => file.StorageKey!);
+        IQueryable<Attachment> readable = db.ReadableAttachments(await visibility.GetScopeAsync(cancellationToken));
+        HashSet<long> readableIds = (await readable.Where(file => foreignIds.Contains(file.Id)).Select(file => file.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (Attachment picture in foreign.Where(picture => readableIds.Contains(picture.Id) && !owned.ContainsKey(picture.StorageKey!)))
         {
-            Attachment made = copies[picture.Id] = picture.Copy();
-            (made.AddedById, made.AddedAt) = (session.RequirePersonId(), clock.GetUtcNow());
-            copy.To.Take(made);
+            Attachment made = owned[picture.StorageKey!] = CopyFor(owner, picture);
+            made.LeftTextAt = made.AddedAt;
         }
 
-        db.Attachments.AddRange(copies.Values);
         await changes.SaveSoFarAsync(cancellationToken);
-        return copy.Text.ReplaceAttachments(ids.ToDictionary(id => id, id => copies.GetValueOrDefault(id)?.Id), cancellationToken);
+        Dictionary<long, long?> replacements = foreign.Where(picture => owned.ContainsKey(picture.StorageKey!)).ToDictionary(picture => picture.Id, picture => (long?)owned[picture.StorageKey!].Id);
+        return texts.Select(text => text.WithAttachments(replacements, markdownText, cancellationToken)).ToList();
     }
 
-    private async Task RequireFormChangeAsync(long formId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> CopyAsync(IReadOnlyList<TextCopy> copies, CancellationToken cancellationToken)
     {
-        long projectId = await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
-        Task<Project> read = projects.RequireReadAsync(projectId, cancellationToken);
-        await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
-        if (session.IsAgent || !await projects.CanDispatchAsync((await read).TeamId, cancellationToken))
-            throw new RefusedException(Refusal.FormChangeNotAllowed);
+        List<(TextCopy Copy, long[] Ids)> read = copies.Select(copy => (copy, copy.Text.ParseMarkdown(cancellationToken).AttachmentIds())).ToList();
+        long[] allIds = read.SelectMany(item => item.Ids).Distinct().ToArray();
+        if (allIds.Length == 0)
+            return copies.Select(copy => copy.Text).ToList();
+
+        List<Attachment> pictures = await db.Attachments.AsNoTracking().Where(picture => allIds.Contains(picture.Id) && picture.IsTextPicture && picture.Scan == ScanState.Ready).ToListAsync(cancellationToken);
+        Dictionary<(TextOwner To, long Id), Attachment> made = new();
+        foreach ((TextCopy copy, long[] ids) in read)
+        {
+            foreach (Attachment picture in pictures.Where(picture => ids.Contains(picture.Id) && TextOwner.Of(picture) == copy.From && !made.ContainsKey((copy.To, picture.Id))))
+                made[(copy.To, picture.Id)] = CopyFor(copy.To, picture);
+        }
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        return read.Select(item => item.Copy.Text.ReplaceAttachments(item.Ids.ToDictionary(id => id, id => made.GetValueOrDefault((item.Copy.To, id))?.Id), cancellationToken)).ToList();
     }
 
-    private async Task RequireProjectTemplateChangeAsync(long templateId, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<long>> FindShownAsync(long[] pictureIds, CancellationToken cancellationToken)
     {
-        ProjectTemplate template = await projectTemplates.RequireReadAsync(db.ProjectTemplates.AsNoTracking(), templateId, cancellationToken);
-        if (!await projects.CanWorkAsync(template.TeamId, cancellationToken))
-            throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
+        if (pictureIds.Length == 0)
+            return new HashSet<long>();
+
+        string[] ids = pictureIds.Select(id => id.ToInvariantString()).ToArray();
+        List<string> shown = await db.Database.SqlQuery<string>($"""
+            SELECT DISTINCT found[1] AS "Value"
+            FROM (
+                SELECT description AS body FROM tasks
+                UNION ALL SELECT body FROM comments
+                UNION ALL SELECT text FROM drafts
+                UNION ALL SELECT next_steps FROM drafts
+                UNION ALL SELECT description FROM private_notes
+                UNION ALL SELECT description FROM goals
+                UNION ALL SELECT current_progress FROM goal_status_updates
+                UNION ALL SELECT next_steps FROM goal_status_updates
+                UNION ALL SELECT description FROM projects
+                UNION ALL SELECT current_progress FROM status_updates
+                UNION ALL SELECT next_steps FROM status_updates
+                UNION ALL SELECT body FROM status_update_comments
+                UNION ALL SELECT why FROM recorded_decisions
+                UNION ALL SELECT context FROM decision_rounds
+                UNION ALL SELECT answer FROM decision_rounds
+                UNION ALL SELECT comment FROM review_verdicts
+                UNION ALL SELECT comment FROM rule_actions
+                UNION ALL SELECT introduction FROM forms
+                UNION ALL SELECT description FROM project_templates
+                UNION ALL SELECT content::text FROM project_template_parts
+                UNION ALL SELECT description FROM task_template_tasks
+            ) texts, regexp_matches(body, 'hasana:attachment/(\d+)', 'g') found
+            WHERE body LIKE '%hasana:attachment/%' AND found[1] = ANY({ids})
+            """).ToListAsync(cancellationToken);
+        return shown.Select(id => long.Parse(id, CultureInfo.InvariantCulture)).ToHashSet();
     }
+
+    /// <summary>A copy of <paramref name="picture" />, added to <paramref name="owner" /> by the caller now.</summary>
+    private Attachment CopyFor(TextOwner owner, Attachment picture)
+    {
+        Attachment made = picture.Copy();
+        (made.AddedById, made.AddedAt) = (session.RequirePersonId(), clock.GetUtcNow());
+        owner.Take(made);
+        db.Attachments.Add(made);
+        return made;
+    }
+
+    /// <summary>Holds the rows of the attachments with <paramref name="ids" /> until the open change ends.</summary>
+    private Task HoldAsync(long[] ids, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM attachments WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", cancellationToken);
 
     /// <summary>Every text of <paramref name="owner" /> that shows its pictures.</summary>
     private async Task<IReadOnlyList<string>> ReadTextsAsync(TextOwner owner, CancellationToken cancellationToken)
