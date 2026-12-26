@@ -6,7 +6,7 @@
 @inject IOfferedForms Offered
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="update-page">
+<div class="flex flex-col gap-4">
     <PageHeading Text="@Localizer["RequestWork"]"/>
     <RefusalAlert Refusal="Refusal"/>
     @if (_forms is { } forms)
