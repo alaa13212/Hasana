@@ -17,7 +17,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>What a screen opened again shows before Hasana answers it.</summary>
 public sealed class RecentAnswersTests : BunitContext
 {
-    private const string READ = "TaskService/GetTask";
+    private const string READ = "TaskService/GetAssignable";
     private const string LIST = "TagService/GetTags";
     private const string CHANGE = "TaskService/SetStatus";
     private const string OLD = "old";
