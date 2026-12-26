@@ -129,16 +129,38 @@ async function install() {
     await self.skipWaiting();
 }
 
-/** Keeps every file of this version and the page they belong to. */
+/** Keeps every file of this version and the page they belong to; those unchanged since the newest version kept here are not asked for again. */
 async function keepVersion() {
     const cache = await caches.open(VERSION_CACHE + VERSION);
-    const files = ASSETS.filter(({ url }) => !LEFT_OUT.test(url));
-    await cache.addAll(files.map(({ url, hash }) => new Request(url, { integrity: hash, cache: "no-cache" })));
+    const newest = await openVersion(await readState(NEWEST));
+    const changed = [];
+    for (const file of ASSETS.filter(({ url }) => !LEFT_OUT.test(url))) {
+        if (!await copyUnchanged(file, newest, cache).catch(() => false))
+            changed.push(file);
+    }
+
+    await cache.addAll(changed.map(({ url, hash }) => new Request(url, { integrity: hash, cache: "no-cache" })));
     const page = await fetch(PAGE, { cache: "no-cache", headers: { Accept: "text/html" } });
     if (!isAppPage(page))
         throw new Error(`Hasana sent no page to keep, but ${page.status}.`);
 
     await cache.put(PAGE, page);
+}
+
+/** Copies a file from one version kept here to another, when it is there with the same content; whether it was. */
+async function copyUnchanged({ url, hash }, from, to) {
+    const kept = await from?.match(url);
+    if (!kept || await hashOf(kept.clone()) !== hash)
+        return false;
+
+    await to.put(url, kept);
+    return true;
+}
+
+/** The hash of a file's content, as the list of a version's files gives it. */
+async function hashOf(file) {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
 }
 
 async function activate() {
