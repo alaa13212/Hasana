@@ -8,7 +8,7 @@ public sealed class EarlyBatch(DateTimeOffset askedAt)
     /// <summary>When the answers were asked for.</summary>
     public DateTimeOffset AskedAt => askedAt;
 
-    /// <summary>Has <paramref name="answer" /> answer the next call that makes <paramref name="read" />; the call asks for itself when that is null.</summary>
+    /// <summary>Has <paramref name="answer" /> answer the next call that makes <paramref name="read" />, with its result or a whole <c>RemoteAnswer</c>; the call asks for itself when that is null.</summary>
     public void Offer(EarlyRead read, Func<Task<object?>> answer) => _answers[read.Key] = answer;
 
     /// <summary>Takes the answer to <paramref name="read" /> out of the batch; null for none.</summary>
