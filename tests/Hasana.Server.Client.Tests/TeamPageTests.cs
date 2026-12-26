@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -16,9 +15,9 @@ public sealed class TeamPageTests : LocalisedContextBase
 {
 
     [Theory]
-    [InlineData("en", "Members", "Sub-teams", "Projects", "Project templates", "Finished work", "Lead")]
-    [InlineData("ar", "الأعضاء", "الفرق الفرعية", "المشاريع", "قوالب المشاريع", "العمل المنجز", "قائد")]
-    public void A_team_page_speaks_its_language(string code, string members, string subTeams, string projects, string templates, string finished, string lead)
+    [InlineData("en", "Members", "Projects", "Goals", "Sub-teams", "Project templates", "Finished work", "Lead")]
+    [InlineData("ar", "الأعضاء", "المشاريع", "الأهداف", "الفرق الفرعية", "قوالب المشاريع", "العمل المنجز", "قائد")]
+    public void A_team_page_speaks_its_language(string code, string members, string projects, string goals, string subTeams, string templates, string finished, string lead)
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -26,8 +25,8 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal([members, projects, templates, subTeams, finished], page.FindAll("h2:not(.dialog-title)").Select(heading => heading.TextContent));
-        Assert.Equal(lead, page.Find("#members .member-role").TextContent);
+        Assert.Equal([members, projects, goals, subTeams, templates, finished], page.FindAll("h2:not(.dialog-title)").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(lead, page.Find($"#role-{DefaultServerAnswers.SAAD.Id}").TextContent.Trim());
     }
 
     [Theory]
@@ -67,7 +66,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         Assert.Equal("Your role: Member", page.Find("#your-standing").TextContent);
         Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
         Assert.Empty(page.FindAll("form"));
-        Assert.Empty(page.FindAll("#members select"));
+        Assert.Empty(page.FindAll("#members [id^=role-]:is(button)"));
         Assert.Empty(Server.CallsTo<ITeamService>(service => service.GetPeopleAsync(default)));
     }
 
@@ -83,10 +82,10 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         Assert.Equal(standing, page.Find("#your-standing").TextContent);
-        Assert.Equal(2, page.FindAll("#members select").Count);
-        Assert.NotNull(page.Find("#new-member"));
-        Assert.NotNull(page.Find("#sub-team-name"));
-        Assert.Empty(page.FindAll("#place-under"));
+        Assert.Equal(2, page.FindAll("#members [id^=role-]:is(button)").Count);
+        Assert.NotNull(page.Find("#add-member"));
+        Assert.NotNull(page.Find("#add-sub-team"));
+        Assert.Empty(page.FindAll("#team-place"));
     }
 
     [Fact]
@@ -99,38 +98,41 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         Assert.Equal(["Saad Al-Qahtani", "منى السعود"], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
-        Assert.Empty(page.FindAll("#members select"));
-        Assert.Empty(page.FindAll("#new-member"));
+        Assert.Empty(page.FindAll("#members [id^=role-]:is(button)"));
+        Assert.Empty(page.FindAll("#add-member"));
         Assert.Equal("Memberships follow the provider's groups, so they change at each member's next sign-in.", page.Find("#memberships-follow-provider").TextContent);
-        Assert.NotNull(page.Find("#sub-team-name"));
+        Assert.NotNull(page.Find("#add-sub-team"));
     }
 
     [Fact]
-    public void Adding_a_person_offers_only_people_outside_the_team_and_sends_their_role()
+    public async Task Adding_a_person_offers_only_people_outside_the_team_and_shows_them_at_once_as_a_Member()
     {
         UseLanguage("en");
+        TaskCompletionSource<object?> added = Server.Hold<ITeamService>(service => service.SetMemberAsync(default!, default));
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        IElement people = page.Find("#new-member");
-        Assert.Equal(["Choose a person", "هدى الحربي (\u2068huda@alnoor.example\u2069)"], people.QuerySelectorAll("option").Select(option => option.TextContent));
-        people.Change("1");
-        page.Find("#new-member-role").Change("3");
-        page.Find("#new-member").Closest("form")!.Submit();
+        Assert.Equal([DefaultServerAnswers.HUDA.Name], page.OptionsOf("add-member"));
+        page.Pick("add-member", 0);
 
         MembershipForm sent = Assert.Single(Server.Sent<ITeamService, MembershipForm>(service => service.SetMemberAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.HUDA.Id, TeamRole.Guest), (sent.TeamId, sent.PersonId, sent.Role));
+        Assert.Equal((DefaultServerAnswers.CHARACTERS, DefaultServerAnswers.HUDA.Id, TeamRole.Member), (sent.TeamId, sent.PersonId, sent.Role));
+        Assert.Equal("Member", page.Find($"#role-{DefaultServerAnswers.HUDA.Id}").TextContent.Trim());
+
+        await page.InvokeAsync(() => added.SetException(new RefusedException(Refusal.MembershipChangeNotAllowed)));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#role-{DefaultServerAnswers.HUDA.Id}")));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
     }
 
     [Fact]
-    public void Adding_without_choosing_a_person_is_refused_before_anything_is_sent()
+    public void A_member_removed_leaves_the_list_before_the_server_answers()
     {
-        UseLanguage("ar");
+        Server.Hold<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        page.Find("#new-member").Closest("form")!.Submit();
+        page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
 
-        Assert.Empty(Server.CallsTo<ITeamService>(service => service.SetMemberAsync(default!, default)));
-        Assert.Equal("اختر شخصًا من القائمة.", page.Find("#new-member-refusal").TextContent);
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#remove-{DefaultServerAnswers.SAAD.Id}")));
+        Assert.Equal([DefaultServerAnswers.MONA.Name], page.FindAll("#members li .item-name bdi").Select(name => name.TextContent));
     }
 
     [Fact]
@@ -139,7 +141,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        page.Find($"#role-{DefaultServerAnswers.MONA.Id}").Change("1");
+        page.Pick($"role-{DefaultServerAnswers.MONA.Id}", 1);
         page.Find($"#remove-{DefaultServerAnswers.SAAD.Id}").Click();
 
         MembershipForm change = Assert.Single(Server.Sent<ITeamService, MembershipForm>(service => service.SetMemberAsync(default!, default)));
@@ -186,9 +188,9 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        Assert.Equal(["Rigging"], page.FindAll("#sub-teams a .team-name bdi").Select(name => name.TextContent));
-        page.Find("#sub-team-name").Change("Faces");
-        page.Find("#sub-team-name").Closest("form")!.Submit();
+        Assert.Equal(["Rigging"], page.FindAll("#sub-teams .team-name a bdi").Select(name => name.TextContent));
+        page.Find("#add-sub-team").Input("Faces");
+        page.Find("#add-sub-team").KeyDown("Enter");
 
         NewTeamForm sent = Assert.Single(Server.Sent<ITeamService, NewTeamForm>(service => service.CreateTeamAsync(default!, default)));
         Assert.Equal(("Faces", (long?)DefaultServerAnswers.CHARACTERS), (sent.Name, sent.ParentId));
@@ -200,12 +202,9 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        page.Find("#team-actions-button").Click();
-        IElement parents = page.Find("#place-under");
-        Assert.Equal(["Top of the tree", "Art", "Engineering"], parents.QuerySelectorAll("option").Select(option => option.TextContent));
-        Assert.Equal("1", parents.GetAttribute("value"));
-        parents.Change("2");
-        parents.Closest("form")!.Submit();
+        Assert.Equal(["Top of the tree", "Art", "Engineering"], page.OptionsOf("team-place"));
+        Assert.Equal("Under \u2068Art\u2069", page.Find("#team-place").TextContent.Trim());
+        page.Pick("team-place", 2);
 
         MoveTeamForm moved = Assert.Single(Server.Sent<ITeamService, MoveTeamForm>(service => service.MoveTeamAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, (long?)DefaultServerAnswers.ENGINEERING), (moved.TeamId, moved.ParentId));
