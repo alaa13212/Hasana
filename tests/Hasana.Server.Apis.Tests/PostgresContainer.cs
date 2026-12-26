@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
@@ -28,8 +29,11 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The pool every parallel test on the shared database draws from.</summary>
     private const int SHARED_POOL_SIZE = 100;
 
-    /// <summary>The pool of one isolated database.</summary>
-    private const int ISOLATED_POOL_SIZE = 32;
+    /// <summary>The pool of one isolated database, which stays open between tests.</summary>
+    private const int ISOLATED_POOL_SIZE = 8;
+
+    /// <summary>How many seconds a connection no test uses stays open.</summary>
+    private const int IDLE_CONNECTION_SECONDS = 60;
 
     private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
 
@@ -64,6 +68,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "full_page_writes=off",
             "-c", "autovacuum=off",
             "-c", "jit=off",
+            "-c", "plan_cache_mode=force_generic_plan",
             "-c", $"track_activity_query_size={LONGEST_WATCHED_STATEMENT}",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
@@ -72,13 +77,13 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
-    private readonly ConcurrentDictionary<IsolatedServer, ConcurrentBag<IsolatedSlot>> _isolatedServers = new();
-    private readonly ConcurrentBag<string> _isolatedDatabases = new();
+    private readonly ConcurrentStack<IsolatedSlot> _isolatedSlots = new();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly Outbox _sharedOutbox = new();
     private readonly FakeClamAv _scanner = new();
     private readonly Lazy<HasanaServer> _emailServer;
     private readonly Lazy<HasanaServer> _agentToolsServer;
+    private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
     private PlannerStatistics? _statistics;
@@ -108,6 +113,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
+        _isReachedDirectly = OperatingSystem.IsLinux() && await AnswersAsync(_container.IpAddress);
         SlowStatements = new SlowStatementWatch(_container.GetConnectionString());
         SlowStatements.Start();
 
@@ -177,46 +183,45 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// </summary>
     internal async Task<HasanaSession> TakeIsolatedSessionAsync(IsolatedServer kind = IsolatedServer.Web)
     {
-        ConcurrentBag<IsolatedSlot> pool = _isolatedServers.GetOrAdd(kind, _ => new ConcurrentBag<IsolatedSlot>());
-        if (!pool.TryTake(out IsolatedSlot? slot))
+        IsolatedSlot slot = await TakeSlotAsync();
+        if (slot.Servers.TryGetValue(kind, out HasanaServer? server))
         {
-            string database = await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE);
-            HasanaServer server = Track(new HasanaServer(database, builder =>
+            server.ResetForReuse();
+        }
+        else
+        {
+            server = Track(new HasanaServer(slot.Database, builder =>
             {
                 ConfigurationOf(kind)(builder);
                 HasanaServer.WorkersStartedByTests(builder);
             }));
-            slot = new IsolatedSlot(database, server);
-        }
-        else
-        {
-            await EmptyAsync(slot.Database, "data_protection_keys");
-            slot.Server.ResetForReuse();
+            slot.Servers.Add(kind, server);
         }
 
-        await slot.Server.StartWorkersAsync();
+        await server.StartWorkersAsync();
 
-        return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
+        return new HasanaSession(server, server.Clock, async () =>
         {
-            await slot.Server.StopWorkersAsync();
-            ClearPool(slot.Database);
-            pool.Add(slot);
+            await server.StopWorkersAsync();
+            _isolatedSlots.Push(slot);
         });
     }
 
     /// <summary>Checks out a pooled isolated migrated database for a test that builds its own custom server.</summary>
     internal async Task<IsolatedDatabase> TakeIsolatedDatabaseAsync()
     {
-        if (!_isolatedDatabases.TryTake(out string? database))
-            database = await CloneFromTemplateAsync($"hasana_db_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE);
-        else
-            await EmptyAsync(database);
+        IsolatedSlot slot = await TakeSlotAsync();
+        return new IsolatedDatabase(slot.Database, () => _isolatedSlots.Push(slot));
+    }
 
-        return new IsolatedDatabase(database, returned =>
-        {
-            ClearPool(returned);
-            _isolatedDatabases.Add(returned);
-        });
+    /// <summary>The isolated database returned last, emptied, or a new one when tests hold them all. The keys its servers hold in memory stay.</summary>
+    private async Task<IsolatedSlot> TakeSlotAsync()
+    {
+        if (!_isolatedSlots.TryPop(out IsolatedSlot? slot))
+            return new IsolatedSlot(await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE));
+
+        await EmptyAsync(slot.Database, "data_protection_keys");
+        return slot;
     }
 
     private HasanaServer Track(HasanaServer server)
@@ -225,26 +230,23 @@ public sealed class PostgresContainer : IAsyncLifetime
         return server;
     }
 
-    /// <summary>Closes the idle connections of a database's pool.</summary>
-    private static void ClearPool(string database)
-    {
-        using NpgsqlConnection idle = new(database);
-        NpgsqlConnection.ClearPool(idle);
-    }
-
     private string ConnectionFor(string databaseName, int poolSize)
     {
         NpgsqlConnectionStringBuilder builder = new(_container.GetConnectionString())
         {
             Database = databaseName,
-            MaxAutoPrepare = 200,
+            MaxAutoPrepare = 100,
             AutoPrepareMinUsages = 2,
             NoResetOnClose = true,
             Enlist = false,
             MaxPoolSize = poolSize,
+            ConnectionIdleLifetime = IDLE_CONNECTION_SECONDS,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))
             builder.Host = "127.0.0.1";
+
+        if (_isReachedDirectly)
+            (builder.Host, builder.Port) = (_container.IpAddress, PostgreSqlBuilder.PostgreSqlPort);
 
         return builder.ConnectionString;
     }
@@ -281,14 +283,14 @@ public sealed class PostgresContainer : IAsyncLifetime
     ///     Empties the few tables a test filled, but for <paramref name="keptTable" />, which is many times quicker than truncating all.
     ///     The replica role turns foreign keys off, so any order works. The vacuum gives the pages back, so the next test's rows lie in order.
     /// </summary>
-    private static async Task EmptyAsync(string database, string? keptTable = null)
+    private static async Task EmptyAsync(string database, string keptTable)
     {
         await using NpgsqlConnection connection = new(database);
         await connection.OpenAsync();
         List<string> filled = new();
         await using (NpgsqlCommand find = new(FIND_FILLED_TABLES, connection))
         {
-            find.Parameters.AddWithValue("kept", keptTable ?? string.Empty);
+            find.Parameters.AddWithValue("kept", keptTable);
             await using NpgsqlDataReader reader = await find.ExecuteReaderAsync();
             while (await reader.ReadAsync())
                 filled.Add(reader.GetString(0));
@@ -304,8 +306,24 @@ public sealed class PostgresContainer : IAsyncLifetime
         }
 
         await using NpgsqlCommand restart = new(RESTART_SEQUENCES, connection);
-        restart.Parameters.AddWithValue("kept", keptTable ?? string.Empty);
+        restart.Parameters.AddWithValue("kept", keptTable);
         await restart.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Whether PostgreSQL can be reached at its container's own address, without Docker's proxy.</summary>
+    private static async Task<bool> AnswersAsync(string address)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(1));
+        using TcpClient client = new();
+        try
+        {
+            await client.ConnectAsync(address, PostgreSqlBuilder.PostgreSqlPort, timeout.Token);
+            return true;
+        }
+        catch (Exception error) when (error is SocketException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     private static async Task ExecuteAsync(string database, string sql)
@@ -316,5 +334,9 @@ public sealed class PostgresContainer : IAsyncLifetime
         await command.ExecuteNonQueryAsync();
     }
 
-    private sealed record IsolatedSlot(string Database, HasanaServer Server);
+    /// <summary>An isolated database and the servers that tests have started on it.</summary>
+    private sealed record IsolatedSlot(string Database)
+    {
+        public Dictionary<IsolatedServer, HasanaServer> Servers { get; } = new();
+    }
 }

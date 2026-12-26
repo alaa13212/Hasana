@@ -7,9 +7,6 @@ public sealed class PostgresContainerTests(PostgresContainer postgres)
 {
     private const int CLIENTS_AT_ONCE = 20_000;
 
-    private static readonly TimeSpan CLOSE_TIMEOUT = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromMilliseconds(50);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -24,24 +21,6 @@ public sealed class PostgresContainerTests(PostgresContainer postgres)
         Assert.True(
             sharedPool + parallelTests * isolatedPool + PostgresContainer.ADMIN_CONNECTIONS <= await MaxConnectionsAsync(),
             $"A shared pool of {sharedPool} and {parallelTests} isolated pools of {isolatedPool} can pass PostgreSQL's max_connections.");
-    }
-
-    [Fact]
-    public async Task A_returned_isolated_database_keeps_no_connection_open()
-    {
-        int backend;
-        await using (IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync())
-            backend = await ScalarAsync<int>(database.ConnectionString, new NpgsqlCommand("SELECT pg_backend_pid()"));
-
-        long start = TimeProvider.System.GetTimestamp();
-        bool isOpen = await IsOpenAsync(backend);
-        while (isOpen && TimeProvider.System.GetElapsedTime(start) < CLOSE_TIMEOUT)
-        {
-            await Task.Delay(POLL_INTERVAL, TimeProvider.System, Ct);
-            isOpen = await IsOpenAsync(backend);
-        }
-
-        Assert.False(isOpen, $"The returned isolated database's connection {backend} stayed open for {CLOSE_TIMEOUT}.");
     }
 
     [Fact]
@@ -62,13 +41,6 @@ public sealed class PostgresContainerTests(PostgresContainer postgres)
     }
 
     private async Task<int> MaxConnectionsAsync() => int.Parse(await ScalarAsync<string>(postgres.SharedDatabase, new NpgsqlCommand("SHOW max_connections")));
-
-    private Task<bool> IsOpenAsync(int backend)
-    {
-        NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = @backend)");
-        command.Parameters.AddWithValue("backend", backend);
-        return ScalarAsync<bool>(postgres.SharedDatabase, command);
-    }
 
     /// <summary>Runs <paramref name="command" /> on a new connection to <paramref name="database" /> and disposes it.</summary>
     private static async Task<T> ScalarAsync<T>(string database, NpgsqlCommand command)
