@@ -24,9 +24,8 @@ public sealed class EmailSettingsTests(PostgresContainer postgres)
     [Fact]
     public async Task An_install_with_SMTP_set_up_offers_password_reset()
     {
-        (HasanaSession server, _) = postgres.EmailSession();
-        await using HasanaSession session = server;
+        await using HasanaSession server = postgres.EmailSession();
 
-        Assert.True((await session.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
+        Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
     }
 }

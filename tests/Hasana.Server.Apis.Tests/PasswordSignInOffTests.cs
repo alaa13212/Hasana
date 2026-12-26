@@ -15,15 +15,16 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly Outbox _outbox = new();
     private readonly CookieContainer _admin = new();
     private HasanaSession _server = null!;
+
+    private Outbox Outbox => _server.Outbox;
 
     private IInviteService AdminInvites => _server.Api<IInviteService>(_admin);
 
     public async ValueTask InitializeAsync()
     {
-        _server = HasanaServer.Start(postgres, HasanaServer.Email(_outbox));
+        _server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
         await _server.Api<ISetupService>(_admin).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _admin);
         await _server.SignInThroughProviderAsync(_admin, new ProviderAccount("huda", SetupTests.ADMIN_EMAIL));
@@ -37,7 +38,7 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     public async Task A_reset_link_neither_signs_in_nor_changes_the_password_until_password_sign_in_is_on_again()
     {
         await RequestResetAsync(MEMBER_EMAIL);
-        PasswordResetForm form = new() { Token = _outbox.LastTokenTo(MEMBER_EMAIL), Password = NEW_PASSWORD };
+        PasswordResetForm form = new() { Token = Outbox.LastTokenTo(MEMBER_EMAIL), Password = NEW_PASSWORD };
         CookieContainer browser = new();
         await SwitchPasswordSignInAsync(false);
 
@@ -53,13 +54,13 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task Asking_for_a_reset_link_is_refused_alike_for_every_email_and_none_is_sent()
     {
-        int sentBefore = _outbox.Sent.Count;
+        int sentBefore = Outbox.Sent.Count;
         await SwitchPasswordSignInAsync(false);
 
         await AssertRefusedAsync(() => RequestResetAsync(MEMBER_EMAIL));
         await AssertRefusedAsync(() => RequestResetAsync("nobody@alnoor.example"));
 
-        Assert.Equal(sentBefore, _outbox.Sent.Count);
+        Assert.Equal(sentBefore, Outbox.Sent.Count);
     }
 
     [Fact]
@@ -82,13 +83,13 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     public async Task No_invite_is_sent_or_resent_and_the_waiting_link_stays_as_it_was()
     {
         SentInvite sent = await AdminInvites.InviteAsync(InviteTests.Form(), Ct);
-        int sentBefore = _outbox.Sent.Count;
+        int sentBefore = Outbox.Sent.Count;
         await SwitchPasswordSignInAsync(false);
 
         await AssertRefusedAsync(() => AdminInvites.InviteAsync(new InviteForm { Name = "Sara Nasser", Email = "sara@alnoor.example" }, Ct));
         await AssertRefusedAsync(() => AdminInvites.ResendAsync(sent.Id, Ct));
 
-        Assert.Equal(sentBefore, _outbox.Sent.Count);
+        Assert.Equal(sentBefore, Outbox.Sent.Count);
         Assert.Equal(sent.Id, Assert.Single(await AdminInvites.ListAsync(Ct)).Id);
         Assert.Equal("Omar Haddad", (await _server.Api<IInviteService>().OpenAsync(sent.Token, Ct)).Name);
     }

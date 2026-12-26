@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
@@ -9,6 +10,7 @@ internal sealed class OutsideWorld
     private static int _visitors;
 
     private readonly Lazy<FakeSignInProvider> _provider;
+    private readonly Lazy<FakeClamAv> _scanner = new(() => new FakeClamAv());
 
     public FakeTimeProvider Clock { get; }
 
@@ -30,10 +32,31 @@ internal sealed class OutsideWorld
 
     public FakeSlack Slack { get; } = new();
 
+    /// <summary>The emails sent by a server that sends any.</summary>
+    public Outbox Outbox { get; } = new();
+
+    public RecordingNoticeChannel Notices { get; } = new();
+
+    public RecordingChangePublisher Changes { get; } = new();
+
+    /// <summary>What the server warned of.</summary>
+    public ServerLog Log { get; } = new(LogLevel.Warning);
+
+    /// <summary>The daemon of a server that scans files.</summary>
+    public FakeClamAv Scanner => _scanner.Value;
+
     public OutsideWorld(FakeTimeProvider clock)
     {
         Clock = clock;
         _provider = new Lazy<FakeSignInProvider>(() => new FakeSignInProvider(() => clock));
+    }
+
+    /// <summary>Gives up what still runs for the test.</summary>
+    public void End()
+    {
+        Files.End();
+        if (_scanner.IsValueCreated)
+            _scanner.Value.Dispose();
     }
 
     /// <summary>An address no other test of this run was given.</summary>

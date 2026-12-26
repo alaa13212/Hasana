@@ -410,7 +410,8 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_password_reset_does_not_replace_the_code_so_the_member_still_signs_in_with_one()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using Install install = await InviteOmarAsync(server, postgres.NewAdminBrowser());
         string secret = await install.OmarAddsACodeAsync();
         await install.Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = install.OmarEmail }, Ct);

@@ -26,7 +26,6 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly Outbox _outbox = new();
 
     /// <summary>The browser of Huda, the workspace admin, signed in with her password.</summary>
     private readonly CookieContainer _huda = new();
@@ -37,12 +36,14 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     private HasanaSession _server = null!;
     private int _askedBefore;
 
+    private Outbox Outbox => _server.Outbox;
+
     /// <summary>How many requests the provider got since the Team source switched.</summary>
     private int AskedCount => _server.Provider.RequestCount - _askedBefore;
 
     public async ValueTask InitializeAsync()
     {
-        _server = HasanaServer.Start(postgres, HasanaServer.Email(_outbox));
+        _server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
         await _server.Api<ISetupService>(_huda).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _huda);
         await _server.Api<ITeamSourceService>(_huda).MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);
@@ -407,7 +408,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     {
         IPasswordResetService resets = _server.Api<IPasswordResetService>(browser);
         await resets.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
-        return await resets.ResetAsync(new PasswordResetForm { Token = _outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
+        return await resets.ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
     }
 
     private async Task TakeAdminAwayAsync()

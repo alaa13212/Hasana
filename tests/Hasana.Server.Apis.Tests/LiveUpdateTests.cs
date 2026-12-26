@@ -400,8 +400,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Creating_projects_tasks_and_teams_never_publishes_zero_ids()
     {
-        RecordingChangePublisher publisher = new();
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Changes(publisher));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        RecordingChangePublisher publisher = workspace.Server.Changes;
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         long project = await mona.CreateProjectAsync("Spring release", art);

@@ -384,13 +384,12 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
     /// <summary>The one Rule of the cast's project.</summary>
     private async Task<RuleView> FindRuleAsync() => Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules);
 
-    /// <summary>Lets another server, which runs the background workers, run the Rules that wait.</summary>
+    /// <summary>Has the background workers run the Rules that wait.</summary>
     private async Task RunWaitingAsync()
     {
-        HasanaSession worker = Cast.Workspace.AddServer(HasanaServer.AllInOne);
-        worker.Clock.SetUtcNow(Cast.Workspace.Server.Clock.GetUtcNow());
-        await worker.StartWorkersAsync();
-        await Rules.RunAsync(worker);
+        await Cast.Workspace.Server.StartWorkersAsync();
+        await Rules.RunAsync(Cast.Workspace.Server);
+        await Cast.Workspace.Server.StopWorkersAsync();
     }
 
     private async Task CompleteProjectAsync()

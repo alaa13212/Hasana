@@ -43,6 +43,9 @@ internal sealed class ArtTeamCast : IAsyncDisposable
     /// <summary>Starts the cast on a server that runs every background worker.</summary>
     public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
 
+    /// <summary>Starts the cast on a server that also scans files for malware.</summary>
+    public static async Task<ArtTeamCast> StartWithScannerAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner));
+
     /// <summary>Starts the cast on a server of its own built with <paramref name="configure" />.</summary>
     public static async Task<ArtTeamCast> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, configure));
 

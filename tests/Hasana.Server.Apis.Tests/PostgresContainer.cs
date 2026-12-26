@@ -19,16 +19,13 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
-    /// <summary>Connections kept free for work outside the pool of the tests.</summary>
-    internal const int ADMIN_CONNECTIONS = 10;
-
     /// <summary>The pool every test draws from.</summary>
-    private const int SHARED_POOL_SIZE = 60;
+    private const int SHARED_POOL_SIZE = 32;
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
     private const int IDLE_CONNECTION_SECONDS = 60;
 
-    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + ADMIN_CONNECTIONS;
+    private const int MAX_CONNECTIONS = 200;
 
     /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
     private const int LONGEST_WATCHED_STATEMENT = 32768;
@@ -65,9 +62,6 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
-    private readonly Outbox _sharedOutbox = new();
-    private readonly FakeClamAv _scanner = new();
-    private readonly Lazy<HasanaServer> _emailServer;
     private readonly ConcurrentDictionary<ServerKind, Lazy<HasanaServer>> _servers = new();
     private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
@@ -88,11 +82,6 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     /// <summary>What the PostgreSQL container has been running for long; null until it has started.</summary>
     internal SlowStatementWatch? SlowStatements { get; private set; }
-
-    public PostgresContainer()
-    {
-        _emailServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, HasanaServer.Email(_sharedOutbox))));
-    }
 
     public async ValueTask InitializeAsync()
     {
@@ -126,7 +115,6 @@ public sealed class PostgresContainer : IAsyncLifetime
             await _statistics.DisposeAsync();
 
         SlowStatements?.Dispose();
-        _scanner.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
     }
 
@@ -149,23 +137,25 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>A lightweight session on the shared server whose clock starts at <paramref name="start" />.</summary>
     internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, start, OwnRows());
 
-    /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
-    internal (HasanaSession Session, Outbox Outbox) EmailSession() => (new HasanaSession(_emailServer.Value, HasanaServer.START, OwnRows()), _sharedOutbox);
+    /// <summary>A lightweight session on the shared server that sends email.</summary>
+    internal HasanaSession EmailSession() => new(ServerOf(ServerKind.WebWithEmail), HasanaServer.START, OwnRows());
 
     /// <summary>A session of an install that nobody has set up yet, on the shared server or on one of its own built with <paramref name="configure" />.</summary>
     internal HasanaSession NewInstall(Action<IWebHostBuilder>? configure)
     {
-        OwnRows none = new() { IsSetUp = false };
         if (configure is null)
-            return new HasanaSession(_sharedServer, HasanaServer.START, none);
+            return NewInstall(ServerKind.WebAndWorkers);
 
         HasanaServer server = new(_sharedDatabase, builder =>
         {
             configure(builder);
             HasanaServer.WorkersStartedByTests(builder);
         });
-        return new HasanaSession(server, HasanaServer.START, none, () => server.DisposeAsync());
+        return new HasanaSession(server, HasanaServer.START, new OwnRows { IsSetUp = false }, () => server.DisposeAsync());
     }
+
+    /// <summary>A session of an install that nobody has set up yet, on the shared server of <paramref name="kind" />.</summary>
+    internal HasanaSession NewInstall(ServerKind kind) => new(ServerOf(kind), HasanaServer.START, new OwnRows { IsSetUp = false });
 
     /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
     internal async Task<HasanaSession> TakeSessionAsync(ServerKind kind)
@@ -185,7 +175,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return rows;
     }
 
-    private HasanaServer ServerOf(ServerKind kind) => _servers.GetOrAdd(kind, _ => new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
+    private HasanaServer ServerOf(ServerKind kind) => _servers.GetOrAdd(kind, _ => new Lazy<HasanaServer>(() => Started(new HasanaServer(_sharedDatabase, builder =>
     {
         ConfigurationOf(kind)(builder);
         HasanaServer.WorkersStartedByTests(builder);
@@ -201,9 +191,11 @@ public sealed class PostgresContainer : IAsyncLifetime
         _adminCookies = browser.GetAllCookies().ToArray();
     }
 
-    private HasanaServer Track(HasanaServer server)
+    /// <summary><paramref name="server" /> once it has started, as tests that ask it for something at once would each start it.</summary>
+    private HasanaServer Started(HasanaServer server)
     {
         _ownedServers.Add(server);
+        _ = server.Services;
         return server;
     }
 
@@ -232,8 +224,9 @@ public sealed class PostgresContainer : IAsyncLifetime
     {
         ServerKind.Web => HasanaServer.WebOnly,
         ServerKind.WebOnHttps => HasanaServer.WebOnHttps,
+        ServerKind.WebWithEmail => HasanaServer.WebWithEmail,
         ServerKind.WebAndWorkers => HasanaServer.AllInOne,
-        ServerKind.WebAndWorkersWithScanner => builder => HasanaServer.AllInOne(builder.UseSetting(FakeClamAv.SETTING, _scanner.Address)),
+        ServerKind.WebAndWorkersWithScanner => HasanaServer.AllInOneWithScanner,
         ServerKind.AgentTools => AgentTestTools.ConfigureWebOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };

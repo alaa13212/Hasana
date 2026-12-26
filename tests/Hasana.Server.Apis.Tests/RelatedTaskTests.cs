@@ -19,7 +19,6 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly RecordingChangePublisher _publisher = new();
     private TestWorkspace.Member _dana = null!;
 
     private ArtAndEngineeringCast _cast = null!;
@@ -29,7 +28,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>Mona works on Art's projects, Lina leads Engineering, Dana is in Engineering, Omar is in no team.</summary>
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Changes(_publisher)), new ArtAndEngineeringCast.Seats(Omar: null));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres), new ArtAndEngineeringCast.Seats(Omar: null));
         _dana = await _cast.Workspace.AddPersonToAsync("Dana Omar", (_cast.EngineeringId, TeamRole.Member));
         _release = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ship the spring release");
         _hero = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
@@ -262,12 +261,12 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         await _cast.Mona.AssignTeamAsync(duplicate, _cast.EngineeringId);
         await RelateAsync(_cast.Mona, (duplicate, _release));
         LiveItem releasePage = new(LiveItemKind.Task, _release);
-        await _publisher.WaitForAsync(items => items.Contains(releasePage), Ct);
-        int before = _publisher.Items.Count(item => item == releasePage);
+        await _cast.Workspace.Server.Changes.WaitForAsync(items => items.Contains(releasePage), Ct);
+        int before = _cast.Workspace.Server.Changes.Items.Count(item => item == releasePage);
 
         await _cast.Workspace.Server.Api<IIntakeService>(_cast.Lina.Browser).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = _hero }, Ct);
 
-        await _publisher.WaitForAsync(items => items.Count(item => item == releasePage) > before, Ct);
+        await _cast.Workspace.Server.Changes.WaitForAsync(items => items.Count(item => item == releasePage) > before, Ct);
     }
 
     [Fact]

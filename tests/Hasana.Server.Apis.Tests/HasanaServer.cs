@@ -11,9 +11,10 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
@@ -30,6 +31,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
@@ -60,7 +62,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     private static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
 
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
-    private readonly Lock _clientsLock = new();
+    private readonly Lock _startLock = new();
     private readonly OutsideWorld _own = new(new FakeTimeProvider(START));
 
     /// <summary>Whether browsers reach this server through a proxy that ends TLS, as an install with an https address is reached.</summary>
@@ -151,16 +153,20 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public new HttpClient CreateClient() => CreateDefaultClient(new RedirectHandler(), new CookieContainerHandler());
 
     /// <summary>An HTTP client that sends its requests through <paramref name="handlers" />. Tests on several threads may ask for one at once.</summary>
-    /// <remarks>The base class adds each client to a plain list and disposes them all at the end; adding at once can leave an empty entry there.</remarks>
+    /// <remarks>The base class would keep each client, and the test it belongs to, until the server stops.</remarks>
     public new HttpClient CreateDefaultClient(params DelegatingHandler[] handlers)
     {
-        lock (_clientsLock)
+        HttpMessageHandler transport;
+        lock (_startLock)
+            transport = OnItsWay(Server.CreateHandler());
+
+        foreach (DelegatingHandler handler in handlers.Append(new CookieClockHandler(() => _own.Clock)).Reverse())
         {
-            CookieClockHandler cookieClock = new(() => _own.Clock);
-            HttpClient client = base.CreateDefaultClient(IsBehindTlsProxy ? [.. handlers, cookieClock, new TlsProxyHandler()] : [.. handlers, cookieClock]);
-            client.BaseAddress = BrowserBaseAddress;
-            return client;
+            handler.InnerHandler = transport;
+            transport = handler;
         }
+
+        return new HttpClient(transport) { BaseAddress = BrowserBaseAddress };
     }
 
     public override async ValueTask DisposeAsync()
@@ -196,6 +202,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     /// <summary>A session on the shared server of an install that is not set up yet, or on a server of its own built with <paramref name="configure" />.</summary>
     internal static HasanaSession Start(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null) => postgres.NewInstall(configure);
+
+    /// <summary>A session on the shared server of <paramref name="kind" /> of an install that is not set up yet.</summary>
+    internal static HasanaSession Start(PostgresContainer postgres, ServerKind kind) => postgres.NewInstall(kind);
 
     /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
     internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
@@ -265,34 +274,21 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher>(publisher));
     };
 
-    /// <summary>Configuration for a server whose install sends email, into <paramref name="outbox" />.</summary>
-    internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
+    /// <summary>Configuration for a server whose install sends email, which each test finds in its own outbox.</summary>
+    internal static void WebWithEmail(IWebHostBuilder builder)
     {
         WebOnly(builder);
         builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
-        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
-    };
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(new WorldEmail(() => CallingTest.Current!.World.Outbox)));
+    }
 
-    /// <summary>As <see cref="Email(Outbox)" />, for a server that also logs into <paramref name="log" />.</summary>
-    internal static Action<IWebHostBuilder> Email(Outbox outbox, ServerLog log) => builder =>
+    /// <summary>Configuration for a server that serves HTTP, runs every background worker and has each file scanned by the scanner of its test.</summary>
+    internal static void AllInOneWithScanner(IWebHostBuilder builder)
     {
-        Email(outbox)(builder);
-        builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(log));
-    };
-
-    /// <summary>Configuration for a server whose notices also go through <paramref name="channel" />.</summary>
-    internal static Action<IWebHostBuilder> Notices(RecordingNoticeChannel channel) => builder =>
-    {
-        WebOnly(builder);
-        builder.ConfigureTestServices(services => services.AddSingleton<INoticeChannel>(channel));
-    };
-
-    /// <summary>Configuration for a server whose live updates go through <paramref name="publisher" />.</summary>
-    internal static Action<IWebHostBuilder> Changes(RecordingChangePublisher publisher) => builder =>
-    {
-        WebOnly(builder);
-        builder.ConfigureTestServices(services => services.AddSingleton<IChangePublisher>(publisher));
-    };
+        AllInOne(builder);
+        builder.UseSetting(FakeClamAv.SETTING, "scanner-of-each-test");
+        builder.ConfigureTestServices(services => services.AddSingleton<IMalwareScanner>(new WorldScanner(() => CallingTest.Current!.World.Scanner)));
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -315,6 +311,10 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddSingleton<IStartupFilter>(new CallingTest.Filter(() => World));
             services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => World.Clock));
             services.AddSingleton<IAttachmentStorage>(new WorldFiles(() => World.Files));
+            services.AddSingleton<INoticeChannel>(new WorldNotices(() => World.Notices));
+            services.AddSingleton<ILoggerProvider>(new WorldLog(() => World.Log));
+            Type publisher = services.Last(descriptor => descriptor.ServiceType == typeof(IChangePublisher)).ImplementationType!;
+            services.AddSingleton<IChangePublisher>(provider => new WorldChanges(() => World.Changes, (IChangePublisher)ActivatorUtilities.CreateInstance(provider, publisher)));
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Provider));
             services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.GitHub));
@@ -323,6 +323,10 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Turnstile));
             services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Slack));
             services.AddSingleton<IStartConfiguration>(provider => new OwnStartConfiguration(() => World, provider.GetRequiredService<IProviderClient>(), provider.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<IRecentChanges>(provider => new OwnRecentChanges(() => World, provider.GetRequiredService<LiveUpdateSettings>(), provider.GetRequiredService<TimeProvider>()));
+            if (services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(HubLifetimeManager<>))?.ImplementationType == typeof(DefaultHubLifetimeManager<>))
+                services.AddSingleton<HubLifetimeManager<ChangesHub>, OwnGroups>();
+
             services.AddSingleton<ITextWorkshop>(provider => new OwnTextWorkshop(() => World, provider.GetRequiredService<ILogger<TextWorkshop>>()));
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);

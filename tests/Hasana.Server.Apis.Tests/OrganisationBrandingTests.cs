@@ -250,8 +250,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task An_invite_email_carries_the_logo_the_button_colour_and_the_organisation_as_sender()
     {
-        Outbox outbox = new();
-        await using HasanaSession server = HasanaServer.Start(postgres, HasanaServer.Email(outbox));
+        await using HasanaSession server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
+        Outbox outbox = server.Outbox;
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form =>
@@ -354,8 +354,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [InlineData(false)]
     public async Task Invites_and_password_resets_go_without_the_logo_when_storage_fails_or_never_answers(bool isSilent)
     {
-        Outbox outbox = new();
-        await using HasanaSession server = HasanaServer.Start(postgres, HasanaServer.Email(outbox));
+        await using HasanaSession server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
+        Outbox outbox = server.Outbox;
         CookieContainer browser = new();
         SetupForm setup = SetupTests.Form();
         await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);

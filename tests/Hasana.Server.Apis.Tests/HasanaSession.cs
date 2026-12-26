@@ -50,6 +50,16 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public FakePushService Push => World.Push;
 
+    public Outbox Outbox => World.Outbox;
+
+    public RecordingNoticeChannel Notices => World.Notices;
+
+    public RecordingChangePublisher Changes => World.Changes;
+
+    public ServerLog Log => World.Log;
+
+    public FakeClamAv Scanner => World.Scanner;
+
     public RoutedAgentClientDocuments Documents => _server.Documents;
 
     /// <summary>The address every request of this session comes from.</summary>
@@ -235,7 +245,7 @@ internal sealed class HasanaSession : IAsyncDisposable
             scope.Dispose();
 
         _clients.Clear();
-        World.Files.End();
+        World.End();
         await StopWorkersAsync();
         _test.Dispose();
         if (_onDispose is not null)

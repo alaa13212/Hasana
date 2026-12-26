@@ -24,7 +24,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>The tools by which an agent of Omar, who is in no team, or of Huda, who leads the Store team, reads and sends the Forms of Art.</summary>
 public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBase(postgres)
 {
-    private readonly FakeClamAv _clamAv = new();
     private readonly List<McpClient> _agents = [];
 
     public override async ValueTask DisposeAsync()
@@ -33,7 +32,6 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
             await agent.DisposeAsync();
 
         await base.DisposeAsync();
-        _clamAv.Dispose();
     }
 
     [Fact]
@@ -278,7 +276,7 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
         Assert.Equal(["get_form", "list_forms", "send_form"], (await omar.ListToolsAsync(cancellationToken: Ct)).Select(tool => tool.Name).Where(name => name.Contains("form", StringComparison.Ordinal)).Order());
     }
 
-    private protected override Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartAsync(Postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
+    private protected override Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartWithScannerAsync(Postgres);
 
     private static AgentFormQuestion QuestionOf(AgentFormDetail form, string question) => form.Questions.Single(asked => asked.Question == question);
 

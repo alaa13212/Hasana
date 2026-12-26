@@ -19,14 +19,15 @@ public sealed class SignInAttemptTests(PostgresContainer postgres) : IAsyncLifet
 
     private readonly string _omar = $"omar.{postgres.NextUniqueId()}@alnoor.example";
     private readonly string _nobody = $"nobody.{postgres.NextUniqueId()}@alnoor.example";
-    private readonly Outbox _outbox = new();
     private TestWorkspace _workspace = null!;
 
     private HasanaSession Server => _workspace.Server;
 
+    private Outbox Outbox => Server.Outbox;
+
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Email(_outbox));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebWithEmail);
         SentInvite sent = await Server.Api<IInviteService>(_workspace.Admin.Browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = _omar }, Ct);
         await Server.Api<IInviteService>().AcceptAsync(InviteTests.Accept(sent.Token), Ct);
     }
@@ -106,7 +107,7 @@ public sealed class SignInAttemptTests(PostgresContainer postgres) : IAsyncLifet
         await resets.RequestAsync(new PasswordResetRequest { Email = _omar }, Ct);
         await AssertWaitsAsync(_omar);
 
-        await resets.ResetAsync(new PasswordResetForm { Token = _outbox.LastTokenTo(_omar), Password = NEW_PASSWORD }, Ct);
+        await resets.ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(_omar), Password = NEW_PASSWORD }, Ct);
 
         await TryAsync(_omar, NEW_PASSWORD);
     }

@@ -9,10 +9,13 @@ internal enum ServerKind
     /// <summary>Pages and the API of an install with an https address, without background workers.</summary>
     WebOnHttps,
 
+    /// <summary>Pages and the API of an install that sends email, without background workers.</summary>
+    WebWithEmail,
+
     /// <summary>Pages, the API and every background worker, as the all-in-one role runs them.</summary>
     WebAndWorkers,
 
-    /// <summary>Pages, the API and every background worker, with a malware scanner that finds every file clean.</summary>
+    /// <summary>Pages, the API and every background worker, with a malware scanner of each test's own.</summary>
     WebAndWorkersWithScanner,
 
     /// <summary>Pages and the API with the extra MCP test tools registered.</summary>

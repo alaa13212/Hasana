@@ -352,8 +352,7 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Files_of_a_note_are_scanned_and_one_found_infected_stays_blocked_on_the_task()
     {
         await _workspace.DisposeAsync();
-        using FakeClamAv clamAv = new();
-        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, clamAv.Address)));
+        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner));
         long note = await AddAsync("Paper", NOTE_TEXT);
         long clean = await UploadAsync(note, ("clean.png", "clean"));
         long virus = await UploadAsync(note, ("virus.png", FakeClamAv.INFECTED));
