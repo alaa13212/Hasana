@@ -4395,6 +4395,12 @@
   <data name="RelativeDayOn" xml:space="preserve">
     <value>A date</value>
   </data>
+  <data name="EarlierThisWeek" xml:space="preserve">
+    <value>Earlier this week</value>
+  </data>
+  <data name="LastWeek" xml:space="preserve">
+    <value>Last week</value>
+  </data>
   <data name="RelativeDayToday" xml:space="preserve">
     <value>Today</value>
   </data>

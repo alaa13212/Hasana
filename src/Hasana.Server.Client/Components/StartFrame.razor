@@ -1,0 +1,15 @@
+@inject IStringLocalizer<Strings> Localizer
+
+@* Drawn as index.html draws it while Hasana is being read, so nothing moves in between. *@
+<div class="@($"start-frame {(IsEntry ? "is-entry" : null)}".TrimEnd())" role="status">
+    <span class="sr-only">@Localizer["Loading"]</span>
+    <i class="start-progress"></i>
+    <i class="start-side"></i>
+    <i class="start-top"></i>
+</div>
+
+@code {
+    /// <summary>Whether what opens is a page for someone without a session, which has no side menu.</summary>
+    [Parameter]
+    public bool IsEntry { get; set; }
+}

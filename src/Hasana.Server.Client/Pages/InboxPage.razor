@@ -555,7 +555,7 @@
         ListRows();
     }
 
-    /// <summary>Lists the rows with those of unfolded groups below them, and what opens each day.</summary>
+    /// <summary>Lists the rows with those of unfolded groups below them, and what heads each stretch of days.</summary>
     private void ListRows()
     {
         _rows = Unfold(_folded);
@@ -566,7 +566,7 @@
         string? above = null;
         foreach (InboxRow row in _folded)
         {
-            string heading = IsListedAsNew(row) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(row.Item.At), calendar);
+            string heading = IsListedAsNew(row) ? Localizer["New"] : Localizer.PeriodHeading(calendar.DayOf(row.Item.At), calendar);
             if (heading != above)
                 _headings.Add(row.Key, heading);
 

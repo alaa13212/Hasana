@@ -62,15 +62,19 @@ public sealed class NearDayTextTests : LocalisedContextBase
     [Theory]
     [InlineData("en", 0, "Today")]
     [InlineData("en", 1, "Yesterday")]
-    [InlineData("en", 2, "6 Dec")]
+    [InlineData("en", 2, "Earlier this week")]
+    [InlineData("en", 3, "Last week")]
+    [InlineData("en", 10, "November")]
+    [InlineData("en", 400, "November 2025")]
     [InlineData("ar", 0, "اليوم")]
     [InlineData("ar", 1, "أمس")]
-    [InlineData("ar", 2, "6 ديسمبر")]
-    public void A_list_by_day_heads_today_and_yesterday_in_words_and_other_days_by_their_date(string code, int daysAgo, string heading)
+    [InlineData("ar", 2, "في وقت سابق من هذا الأسبوع")]
+    [InlineData("ar", 10, "نوفمبر")]
+    public void The_latest_days_have_headings_of_their_own_and_older_ones_share_their_weeks_or_months(string code, int daysAgo, string heading)
     {
         UseLanguage(code);
 
-        Assert.Equal(heading, Services.GetRequiredService<IStringLocalizer<Strings>>().DayHeading(TODAY.AddDays(-daysAgo), _calendar));
+        Assert.Equal(heading, Services.GetRequiredService<IStringLocalizer<Strings>>().PeriodHeading(TODAY.AddDays(-daysAgo), _calendar));
     }
 
     private static DateOnly? DayAfter(int? days) => days is { } count ? TODAY.AddDays(count) : null;

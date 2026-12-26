@@ -41,13 +41,23 @@ public static class NearDayText
         _ => localizer.ShortDates(range, calendar),
     };
 
-    /// <summary>What heads the things of <paramref name="day" /> in a list by day: "Today", "Yesterday" or the date.</summary>
-    public static string DayHeading(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar calendar) => (calendar.Today.DayNumber - day.DayNumber) switch
+    /// <summary>
+    ///     What heads the things of <paramref name="day" /> in a list with the latest first: "Today", "Yesterday", "Earlier this week", "Last week" or the month. The
+    ///     further back, the more days share a heading.
+    /// </summary>
+    public static string PeriodHeading(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar calendar)
     {
-        0 => localizer.Name(RelativeDay.Today),
-        1 => localizer.Name(RelativeDay.Yesterday),
-        _ => localizer.ShortDate(day, calendar),
-    };
+        DateOnly today = calendar.Today;
+        DateOnly week = calendar.StartOfWeek(today);
+        return (today.DayNumber - day.DayNumber) switch
+        {
+            0 => localizer.Name(RelativeDay.Today),
+            1 => localizer.Name(RelativeDay.Yesterday),
+            _ when day >= week => localizer["EarlierThisWeek"],
+            _ when day >= week.AddDays(-WorkingCalendar.DAYS_IN_WEEK) => localizer["LastWeek"],
+            _ => day.ToMonth(today),
+        };
+    }
 
     /// <summary><paramref name="day" /> as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
     public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar? calendar) => localizer.ShortDates(new DateRange(null, day), calendar);

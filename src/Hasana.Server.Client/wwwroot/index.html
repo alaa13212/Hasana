@@ -7,6 +7,7 @@
     <title>Hasana</title>
     <base href="/" />
     <script src="js/appearance.js"></script>
+    <script src="js/start.js"></script>
     <link rel="stylesheet" href="css/app.css" />
     <style id="brand-style"></style>
     <link id="brand-favicon" rel="icon" type="image/png" href="icon-192.png" />
@@ -16,11 +17,11 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div class="start-frame" role="status" aria-label="Hasana">
+            <i class="start-progress"></i>
+            <i class="start-side"></i>
+            <i class="start-top"></i>
+        </div>
     </div>
 
     <div id="blazor-error-ui" class="toast toast-end z-50">
