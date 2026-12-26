@@ -97,6 +97,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         await Http.SignOutAsync();
     }
 
+    /// <summary>Re-checks a session that is due and seals it afresh, but for a request of a live updates connection already open, which is refused and leaves the cookie as it is.</summary>
     private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         DateTimeOffset now = context.Options.TimeProvider!.GetUtcNow();
@@ -105,6 +106,12 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         DateTimeOffset due = RecheckDueOf(context.Properties);
         if (due <= (isOpeningConnection ? now + SessionRecheck.EARLY_WINDOW : now))
         {
+            if (isLiveUpdates && !isOpeningConnection)
+            {
+                context.RejectPrincipal();
+                return;
+            }
+
             if (!await RecheckAsync(context, now))
                 return;
 
