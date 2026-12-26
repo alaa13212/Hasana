@@ -2,7 +2,6 @@
 @using Hasana.Application.Activity
 @using Hasana.Application.Comments
 @using Hasana.Application.Decisions
-@using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Domain.Calendar
@@ -195,8 +194,6 @@
     /// <summary>The task's Decision requests, whose rounds the feed shows and whose decisions it pins.</summary>
     [Parameter]
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
-
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
 
     private IReadOnlyList<FeedEntry>? Shown => IsMissing
         ? []

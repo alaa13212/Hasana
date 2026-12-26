@@ -16,10 +16,14 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
     public static readonly TimeSpan LIFETIME = TimeSpan.FromSeconds(10);
 
     private EarlyBatch? _batch;
+    private int _changeCount;
+    private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public EarlyBatch Start() => _batch = new EarlyBatch(clock.GetUtcNow());
 
     public void Forget() => _batch = null;
+
+    public Task WhenChangedAsync() => _changeCount == 0 ? Task.CompletedTask : _changed.Task;
 
     public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
@@ -42,6 +46,7 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
     private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
     {
         Forget();
+        _changeCount++;
         try
         {
             return await change();
@@ -49,7 +54,17 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
         finally
         {
             Forget();
+            EndChange();
         }
+    }
+
+    private void EndChange()
+    {
+        if (--_changeCount > 0)
+            return;
+
+        _changed.SetResult();
+        _changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     /// <summary>The early answer to <paramref name="read" />, or its refusal; null when there is none, it takes too long or asking for it failed.</summary>

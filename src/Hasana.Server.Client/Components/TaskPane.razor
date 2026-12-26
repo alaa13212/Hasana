@@ -27,6 +27,8 @@
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject ITaskPaneOpening Opening
+@inject IEarlyAnswers EarlyAnswers
+@inject TimeProvider Clock
 @inject IUndoOffers UndoOffers
 @inject IQuickTaskActions QuickActions
 @inject IShortcuts Shortcuts
@@ -42,11 +44,11 @@
 
 @if (_parent is { Id: var watchedParentId })
 {
-    <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="RefreshAsync"/>
+    <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="_refresh.HearAsync"/>
 }
 @foreach (LiveItem item in HomeItems)
 {
-    <LiveWatch @key="item" Item="item" OnChanged="RefreshAsync"/>
+    <LiveWatch @key="item" Item="item" OnChanged="_refresh.HearAsync"/>
 }
 @if (_task is not null || _isMissing)
 {
@@ -372,7 +374,7 @@
         @if (_task is not null)
         {
             <footer class="task-pane-foot">
-                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" OnAdded="ReloadFeedAsync"/>
+                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" OnAdded="RefreshAsync"/>
             </footer>
         }
     </ChildContent>
@@ -411,6 +413,7 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
+    private SharedRefresh _refresh = null!;
 
     /// <summary>The read of the organisation's calendar, which the task waits for before it shows.</summary>
     private Task _calendarRead = Task.CompletedTask;
@@ -489,6 +492,7 @@
     {
         Shortcuts.Changed -= Redraw;
         Shortcuts.Leave(this);
+        _refresh.Stop();
         await _watches.DisposeAsync();
         await base.DisposeAsync();
     }
@@ -501,9 +505,10 @@
     protected override async Task ReloadOnReturnAsync()
     {
         await RefreshAsync();
-        await ReloadFeedAsync();
         StateHasChanged();
     }
+
+    protected override void OnInitialized() => _refresh = new SharedRefresh(ReadAgainAsync, EarlyAnswers, Clock);
 
     protected override async Task OnInitializedAsync()
     {
@@ -515,7 +520,7 @@
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await WatchAsync();
-        Opening.Begin(new TaskPaneQuery { TaskId = TaskId, OpenedFromProjectId = ProjectId });
+        BeginOpening();
         _calendarRead = OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
             return;
@@ -650,31 +655,38 @@
         }
     }
 
-    /// <summary>Shows what another person changed, leaving alone a name or description being typed.</summary>
-    private async Task RefreshAsync()
+    /// <summary>Reads the task and its feed again, leaving alone a name or description being typed.</summary>
+    private Task RefreshAsync() => _refresh.AskAsync();
+
+    /// <summary>Asks in one call for all the pane shows.</summary>
+    private void BeginOpening() => Opening.Begin(new TaskPaneQuery { TaskId = TaskId, OpenedFromProjectId = ProjectId });
+
+    private async Task ReadAgainAsync()
     {
-        Opening.Forget();
+        BeginOpening();
         bool wasMissing = _isMissing;
         if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(_task!.Name, _name.Name)))
             ResetName();
 
-        if (_task is not null && _descriptionView is not null)
+        StateHasChanged();
+        if (_task is null)
+            return;
+
+        Task feed = _feed?.RefreshAsync() ?? Task.CompletedTask;
+        if (_descriptionView is not null)
             await _descriptionView.RefreshFilesAsync();
+
+        await feed;
     }
 
-    /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
+    /// <summary>Reloads after a change, leaving alone a name or description being typed, while the page reloads; closes the pane when the change took the task out of the person's sight.</summary>
     private async Task ReloadPaneAsync()
     {
+        Task page = OnChanged.InvokeAsync();
         await RefreshAsync();
+        await page;
         if (_isMissing)
-        {
-            await OnChanged.InvokeAsync();
             await OnClose.InvokeAsync();
-            return;
-        }
-
-        await ReloadFeedAsync();
-        await OnChanged.InvokeAsync();
     }
 
     /// <summary>Closes the pane, once what is written in it is saved or the person agrees to lose what is not.</summary>
@@ -693,14 +705,12 @@
     /// <summary>Watches the task, and the person's drafts until the pane has read them.</summary>
     private async Task WatchAsync()
     {
-        Task task = _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
+        Task task = _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, _refresh.HearAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), new EventCallback(null, Opening.Forget));
 
         await task;
     }
-
-    private Task ReloadFeedAsync() => _feed?.RefreshAsync() ?? Task.CompletedTask;
 
     /// <summary>Fetches the task and its parent, unless a later fetch showed them already; false, with the task marked missing, when it is refused.</summary>
     private async Task<bool> FetchAsync()
@@ -845,11 +855,6 @@
         await ActAsync(change, shouldReload: false);
         await RefreshAsync();
         if (_isMissing)
-        {
             await OnClose.InvokeAsync();
-            return;
-        }
-
-        await ReloadFeedAsync();
     }
 }

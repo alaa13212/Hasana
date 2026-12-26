@@ -87,7 +87,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         if (_connection is null)
         {
             _connection = connect();
-            _connection.On<LiveItem>(LiveUpdateMessages.CHANGED, ChangedAsync);
+            _connection.On<LiveItem>(LiveUpdateMessages.CHANGED, Changed);
             _connection.Closed += ReturnAsync;
         }
 
@@ -106,7 +106,8 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         return Opening.Open;
     }
 
-    private async Task ChangedAsync(LiveItem item) => await RunAsync(CallbacksOf(item), item);
+    /// <summary>Tells everyone watching <paramref name="item" />, without holding up the updates after it.</summary>
+    private void Changed(LiveItem item) => _ = RunAsync(CallbacksOf(item), item);
 
     /// <summary>
     ///     Opens the connection again after it broke, trying until it opens, the session has ended or nobody here watches anything,
@@ -222,21 +223,21 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             return _watchers.Values.SelectMany(callbacks => callbacks).Distinct().ToList();
     }
 
-    private async Task RunAsync(List<Func<Task>> callbacks, LiveItem? item)
+    /// <summary>Runs <paramref name="callbacks" /> at the same time, for <paramref name="item" /> or, when null, for a connection that is back.</summary>
+    private Task RunAsync(List<Func<Task>> callbacks, LiveItem? item) => Task.WhenAll(callbacks.Select(callback => TryRunAsync(callback, item)));
+
+    private async Task TryRunAsync(Func<Task> callback, LiveItem? item)
     {
-        foreach (Func<Task> callback in callbacks)
+        try
         {
-            try
-            {
-                await callback();
-            }
-            catch (Exception exception)
-            {
-                if (item is { } changed)
-                    logger.LogError(exception, "Live updates: a watcher failed to handle an update for {Kind} {Id}", changed.Kind, changed.Id);
-                else
-                    logger.LogError(exception, "Live updates: a watcher failed to handle a reconnect refresh");
-            }
+            await callback();
+        }
+        catch (Exception exception)
+        {
+            if (item is { } changed)
+                logger.LogError(exception, "Live updates: a watcher failed to handle an update for {Kind} {Id}", changed.Kind, changed.Id);
+            else
+                logger.LogError(exception, "Live updates: a watcher failed to handle a reconnect refresh");
         }
     }
 
