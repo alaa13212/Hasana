@@ -12,5 +12,6 @@ public interface IPaletteService
     ///     saved searches. Leaves out what the caller may not read, deleted items, deactivated people and Forms
     ///     that take no answers; an Offered form is found whether or not the caller may read its project. Refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
+    [SecretAnswer]
     Task<IReadOnlyList<PaletteItem>> FindAsync(PaletteForm form, CancellationToken cancellationToken);
 }

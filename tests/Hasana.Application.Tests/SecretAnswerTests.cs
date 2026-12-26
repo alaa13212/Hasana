@@ -1,5 +1,9 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Hasana.Application.Drafts;
+using Hasana.Application.Forms;
+using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Search;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Tests;
@@ -9,7 +13,18 @@ public sealed partial class SecretAnswerTests
     /// <summary>A token only the person it was made for can use.</summary>
     private const string UNDO_TOKEN = "UndoToken";
 
-    [GeneratedRegex("Token|Secret|Password$|PrivateKey")]
+    /// <summary>The types whose <c>Key</c> is that of a Form's link.</summary>
+    private static readonly Type[] KEYED_BY_FORM_LINK = [typeof(OpenFormView), typeof(DraftedForm)];
+
+    /// <summary>The methods left out: a search, whose answers may be compressed with the few Form link keys in them, and two whose Forms have no link.</summary>
+    private static readonly string[] LEFT_OUT =
+    [
+        $"{nameof(ISearchService)}.{nameof(ISearchService.SearchAsync)}",
+        $"{nameof(IFormService)}.{nameof(IFormService.PreviewFormAsync)}",
+        $"{nameof(IProjectTemplatePartService)}.{nameof(IProjectTemplatePartService.GetFormAsync)}",
+    ];
+
+    [GeneratedRegex("Token|Secret|Password$|PrivateKey|LinkKey")]
     private static partial Regex SecretName { get; }
 
     [Fact]
@@ -23,7 +38,9 @@ public sealed partial class SecretAnswerTests
 
         Assert.Contains(naming, method => method.Name == "InviteAsync");
         Assert.Contains(naming, method => method.Name == "StartSetupAsync");
-        Assert.All(naming, method => Assert.True(IsMarked(method), $"Mark {method.DeclaringType!.Name}.{method.Name} [SecretAnswer]."));
+        Assert.Contains(naming, method => method.Name == "GetFormsAsync");
+        Assert.Contains(naming, method => method.Name == "GetFormDraftAsync");
+        Assert.All(naming.Where(method => !LEFT_OUT.Contains($"{method.DeclaringType!.Name}.{method.Name}")), method => Assert.True(IsMarked(method), $"Mark {method.DeclaringType!.Name}.{method.Name} [SecretAnswer]."));
     }
 
     private static bool IsMarked(MethodInfo method) =>
@@ -43,7 +60,13 @@ public sealed partial class SecretAnswerTests
             .Any(property => IsSecret(property) || NamesSecret(property.PropertyType, seen));
     }
 
-    private static bool IsSecret(PropertyInfo property) =>
-        property.Name != UNDO_TOKEN && SecretName.IsMatch(property.Name) &&
-        (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType) is Type held && (held == typeof(string) || held == typeof(Guid));
+    private static bool IsSecret(PropertyInfo property)
+    {
+        Type held = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        if (held != typeof(string) && held != typeof(Guid))
+            return false;
+
+        return (property.Name == nameof(OpenFormView.Key) && KEYED_BY_FORM_LINK.Contains(property.DeclaringType))
+               || (property.Name != UNDO_TOKEN && SecretName.IsMatch(property.Name));
+    }
 }

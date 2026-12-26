@@ -46,12 +46,23 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         "AgentConsentService/Deny",
         "AgentConsentService/Describe",
         "AuthenticatorCodeService/StartSetup",
+        "DraftService/GetMyDrafts",
+        "FormDraftService/GetFormDraft",
+        "FormService/GetForm",
+        "FormService/GetForms",
+        "FormService/GetOfferedForms",
+        "FormService/GetOpenForm",
+        "FormService/ReplaceLink",
         "GitHubService/StartManifest",
         "InviteService/Invite",
         "InviteService/Resend",
+        "PaletteService/Find",
+        "PublicFormService/GetPublicForm",
         "SignInService/FinishProviderSignIn",
         "SignInService/StartProviderSignIn",
         "SlackLinkService/Start",
+        "TaskFormService/GetAssignmentForms",
+        "TaskFormService/GetForm",
     ];
 
     [Fact]
