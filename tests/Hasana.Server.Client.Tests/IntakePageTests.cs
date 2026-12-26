@@ -254,8 +254,8 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         pane.Find("#task-actions-button").Click();
         Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
-        Assert.Equal(question, pane.Find("#hand-off-team").ParentElement!.FirstElementChild!.TextContent);
-        pane.Find("#hand-off-team").Change("1");
+        Assert.Equal(question, pane.LabelOf("hand-off-team"));
+        pane.Pick("hand-off-team", 0);
         pane.Find("#hand-off-task-form").Submit();
 
         SendToTeamForm sent = Assert.Single(Server.Sent<ITaskService, SendToTeamForm>(service => service.HandOffAsync(default!, default)));
@@ -435,10 +435,10 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#claim-task").Click();
         pane.Find("#ask-question").Change("Which hero?");
         pane.Find("#ask-requester-form").Submit();
-        pane.Find("#forward-team").Change("1");
+        pane.Pick("forward-team", 0);
         pane.Find("#forward-task-form").Submit();
         pane.Find("#triage-more-button").Click();
-        pane.Find("#merge-original").Change("1");
+        pane.Pick("merge-original", 0);
         pane.Find("#merge-task-form").Submit();
         pane.Find("#decline-reason").Change("Out of scope");
         pane.Find("#decline-task-form").Submit();

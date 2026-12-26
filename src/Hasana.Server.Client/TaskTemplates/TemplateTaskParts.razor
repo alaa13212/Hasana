@@ -54,7 +54,7 @@
     @if (Choices.BlockersFor(Task) is [_, ..] blockers)
     {
         <div class="picked-field">
-            <OptionPicker TValue="long?" @key="Task.BlockedBy.Count" Id="@($"{Id}-blockers")" Label="@Localizer["DependencyDirectionBlockedBy"]" Class="w-full" Items="CandidatesOf(blockers)"
+            <NamedPicker TValue="long?" @key="Task.BlockedBy.Count" Id="@($"{Id}-blockers")" Kind="NamedKind.Task" Label="@Localizer["DependencyDirectionBlockedBy"]" Items="CandidatesOf(blockers)"
                           ItemText="@(key => key is { } picked ? NameOf(picked) : Localizer["ChooseSubtask"])" ValueChanged="WaitOn"/>
             @if (Task.BlockedBy.Count > 0)
             {

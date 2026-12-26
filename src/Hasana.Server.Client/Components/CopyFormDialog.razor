@@ -24,7 +24,7 @@ else
 {
     <FormDialog Id="@ID" Title="@Localizer["CopyFormElsewhere"]" SubmitText="@Localizer["CopyForm"]" IsOpenedElsewhere="true" Model="_form" Send="CopyAsync" OnAccepted="OpenCopy">
         <TextField Id="copy-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
-        <OptionField TValue="long" Id="copy-form-project" Label="@Localizer["TaskProject"]" Items="projects.Select(project => project.Id).ToList()" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
+        <NamedField TValue="long" Id="copy-form-project" Kind="NamedKind.Project" Label="@Localizer["TaskProject"]" Items="projects.Select(project => project.Id).ToList()" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
         <p id="copy-form-hint" class="field-hint">@Localizer["CopyFormHint"]</p>
     </FormDialog>
 }

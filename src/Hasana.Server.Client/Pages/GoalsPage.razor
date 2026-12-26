@@ -44,7 +44,7 @@
                 {
                     <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="PrepareAsync" OnAccepted="OpenCreated">
                         <TextField Id="goal-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newGoal.Name"/>
-                        <OptionField TValue="long?" Id="goal-team" Label="@Localizer["Team"]" Items="Makeable" ItemText="TeamText" @bind-Value="_newGoal.TeamId"/>
+                        <NamedField TValue="long?" Id="goal-team" Kind="NamedKind.Team" IsNoneOffered="true" Label="@Localizer["Team"]" Items="Makeable" ItemText="TeamText" @bind-Value="_newGoal.TeamId"/>
                         @if (LedTeams.Count > 0)
                         {
                             <p id="goal-team-hint" class="field-hint">@Localizer["GoalTeamHint"]</p>
@@ -56,7 +56,7 @@
                 }
                 @if (Scope == GoalScope.Team && Teams.Count > 0)
                 {
-                    <OptionPicker TValue="long?" Id="goals-team" Label="@Localizer["Team"]" IsLabelHidden="true" Items="@Teams.Select(team => (long?)team.Id).ToList()" ItemText="TeamText"
+                    <NamedPicker TValue="long?" Id="goals-team" Kind="NamedKind.Team" Label="@Localizer["Team"]" IsLabelHidden="true" Items="@Teams.Select(team => (long?)team.Id).ToList()" ItemText="TeamText"
                                   Value="ShownTeamId" ValueChanged="ShowTeam"/>
                 }
                 @if (CanFilter)
@@ -68,7 +68,7 @@
                                       Value="PickedStatus" ValueChanged="PickStatus"/>
                         @if (Scope != GoalScope.Mine)
                         {
-                            <OptionPicker TValue="long?" Id="goals-owner" Class="select-sm" Label="@Localizer["GoalOwner"]" IsLabelHidden="true" Items="OwnerIds" ItemText="OwnerText"
+                            <NamedPicker TValue="long?" Id="goals-owner" Kind="NamedKind.Person" IsNoneOffered="true" Class="is-filter" Label="@Localizer["GoalOwner"]" IsLabelHidden="true" Items="OwnerIds" ItemText="OwnerText"
                                           Value="PickedOwnerId" ValueChanged="PickOwner"/>
                         }
                         <ToggleField Id="goals-closed" Class="toggle-sm" Label="@Localizer["ShowClosedGoals"]" Value="IsClosedShown" ValueChanged="ShowClosed" ValueExpression="() => IsClosedShown"/>

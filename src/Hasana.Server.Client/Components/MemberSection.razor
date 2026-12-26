@@ -13,7 +13,7 @@
         @if (CanEdit)
         {
             <FormDialog Id="@($"add-{Kind}-member")" Title="@Localizer["AddPerson"]" SubmitText="@SubmitText" Model="_form" Send="Add" OnAccepted="ReloadAsync">
-                <OptionField TValue="long?" Id="@($"new-{Kind}-member")" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
+                <NamedField TValue="long?" Id="@($"new-{Kind}-member")" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
             </FormDialog>
         }
     </Actions>

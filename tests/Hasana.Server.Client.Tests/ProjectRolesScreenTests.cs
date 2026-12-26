@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -79,8 +80,8 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["Mona Al-Saud"], page.FindAll("#new-project-role-person option").Skip(1).Select(option => option.TextContent.Split('(', '<')[0].Trim().Trim('\u2068', '\u2069')));
-        page.Find("#new-project-role-person").Change("1");
+        Assert.Equal(["Mona Al-Saud"], page.OptionsOf("new-project-role-person").Select(option => option.Split('(', '<')[0].Trim().Trim('\u2068', '\u2069')));
+        page.Pick("new-project-role-person", 0);
         page.Find("#new-project-role-label").Change("Delivery");
         page.Find("#add-project-role-form").Submit();
 

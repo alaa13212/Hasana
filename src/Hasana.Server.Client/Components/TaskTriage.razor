@@ -68,7 +68,7 @@
                 <MoreActionsMenu Id="@MENU_ID" @ref="_menu" @bind-IsOpen="_isMenuOpen">
                     <FormDialog Id="@MERGE_ID" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm justify-start" Model="_merge"
                                 Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                        <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
+                        <NamedField TValue="long?" Id="merge-original" Kind="NamedKind.Task" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
                     </FormDialog>
                     <FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger" Model="_decline"
                                 Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(Detail.Name, form))" OnAccepted="DeclinedAsync">

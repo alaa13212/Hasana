@@ -270,7 +270,7 @@ public sealed class PropertyPickerTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Enter_picks_nothing_while_the_options_for_the_words_searched_for_are_still_being_read()
+    public void Enter_picks_the_first_match_once_the_options_for_the_words_searched_for_are_read()
     {
         UseLanguage("en");
         List<string> asked = [];
@@ -290,9 +290,35 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         Assert.Null(_picked);
 
         picker.Render(parameters => parameters.Add(shown => shown.IsReading, false).Add(shown => shown.Items, ["Omar Salem"]));
-        picker.Find("#person-search").KeyDown("Enter");
-        Assert.Equal("Omar Salem", _picked);
+        picker.WaitForAssertion(() => Assert.Equal("Omar Salem", _picked));
         Assert.Equal([string.Empty, "omar"], asked);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Enter_still_waiting_for_options_picks_nothing_once_the_words_change_or_the_list_closes(bool isTypingOn)
+    {
+        UseLanguage("en");
+        IRenderedComponent<PropertyPicker<string>> picker = Render<PropertyPicker<string>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "Person")
+            .Add(shown => shown.Items, PEOPLE)
+            .Add(shown => shown.ItemText, person => person)
+            .Add(shown => shown.SearchLabel, "Search")
+            .Add(shown => shown.IsReading, true)
+            .Add(shown => shown.ValueChanged, person => _picked = person));
+        picker.Find("#person").Click();
+        picker.Find("#person-search").Input("omar");
+        picker.Find("#person-search").KeyDown("Enter");
+
+        if (isTypingOn)
+            picker.Find("#person-search").Input("huda");
+        else
+            picker.Find("#person").Click();
+        picker.Render(parameters => parameters.Add(shown => shown.IsReading, false));
+
+        Assert.Null(_picked);
     }
 
     /// <summary>Whether <paramref name="text" /> holds <paramref name="search" /> in any case and with or without marks over letters.</summary>

@@ -5895,52 +5895,103 @@
         position: relative;
     }
 
-    /* What a request rarely needs to say, under a line and a step quieter. */
-    .dialog-form .request-extras {
+    /* A form that opens where its button is, over nothing. */
+    .inline-form {
         display: flex;
         flex-direction: column;
-        gap: 0.375rem;
-        margin-block-start: 0.875rem;
-        padding-block-start: 0.5rem;
-        border-block-start: 1px solid var(--color-base-300);
+        flex-basis: 100%;
+        min-inline-size: 0;
+        inline-size: 100%;
+        margin-block: 0.75rem 0.25rem;
+        padding: 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        scroll-margin-block: 0.75rem;
     }
 
-    .request-extras:not(:has(*)) {
+    .inline-form .form-buttons {
+        margin-block-start: 0.25rem;
+    }
+
+    .inline-form[hidden] {
         display: none;
     }
 
-    .dialog-form .fieldset .request-extras :is(label.label, label.select > .label) {
+    .inline-form > .choice-chips {
+        margin-block-end: 0.75rem;
+    }
+
+    .inline-form .field-form,
+    .inline-form .field-form .fieldset {
+        max-inline-size: none;
+        padding: 0;
+    }
+
+    /* Who is asked for what by when, as one sentence with the answers in it. */
+    .ask-sentence {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.5rem;
+        font-size: 0.9375rem;
+    }
+
+    .ask-sentence .date-picker {
+        inline-size: 10.5rem;
+    }
+
+    .asked-parties,
+    .asked-party {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    .asked-party.is-locked {
+        padding-inline: 0.25rem;
+        font-weight: 500;
+    }
+
+    .asked-button.asked-button {
+        max-inline-size: 16rem;
+        margin-inline: 0;
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 20%, transparent);
+        font-weight: 500;
+    }
+
+    /* What the form rarely needs to say. */
+    .form-more {
+        margin-block-start: 0.25rem;
+    }
+
+    .form-more > summary {
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         font-size: 0.875rem;
-        font-weight: 400;
+        font-weight: 500;
     }
 
-    .dialog-form .request-extras > :is(fieldset, .fieldset) > label.label {
-        margin-block-start: 0.5rem;
+    .form-more > div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
     }
 
-    .request-row {
-        display: grid;
-        gap: 0.375rem 0.75rem;
+    .review-asked {
+        font-size: 0.9375rem;
+        font-weight: 500;
     }
 
-    @media (width >= 40rem) {
-        .request-row:has(> :nth-child(3)) {
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    .review-asked.is-late {
+        color: var(--color-error);
+    }
 
-            > label.select {
-                grid-area: 1 / 1 / 3 / 2;
-                align-self: end;
-            }
-
-            > label.label {
-                grid-area: 1 / 2;
-            }
-
-            > .date-picker {
-                grid-area: 2 / 2;
-            }
-        }
+    .wizard-ask .picker-none {
+        font-size: 0.8125rem;
+        max-inline-size: 20rem;
+        white-space: normal;
     }
 
     .dialog-form .textarea {
@@ -6088,8 +6139,7 @@
         overflow: visible;
     }
 
-    .field-form label.select:first-child,
-    .field-form .picked-field > label.select {
+    .field-form label.select:first-child {
         margin-block-start: 1.625rem;
     }
 
@@ -6913,7 +6963,7 @@
     }
 
     /* What can be done with a review or a decision, what moves it on first and the rest quiet beside it. */
-    .review-actions,
+    .review-actions:not([hidden]),
     .form-buttons {
         display: flex;
         flex-wrap: wrap;
@@ -6951,7 +7001,7 @@
     }
 
     /* What a review rarely needs: attaching to it, passing it on, changing or ending it, small under a line. */
-    .review-asides {
+    .review-asides:not([hidden]) {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -6965,6 +7015,7 @@
     }
 
     .review-asides > .btn-ghost,
+    .review-asides > .property-picker > .btn-ghost,
     .review-asides .attach-buttons .btn-ghost {
         margin-inline-start: -0.4rem;
         padding-inline: 0.4rem;
@@ -6973,7 +7024,8 @@
         font-weight: 400;
     }
 
-    .review-asides > .btn-ghost:hover {
+    .review-asides > .btn-ghost:hover,
+    .review-asides > .property-picker > .btn-ghost:hover {
         color: var(--color-base-content);
     }
 
@@ -13252,16 +13304,6 @@
         margin-inline-start: -0.75rem;
     }
 
-    .dropdown-content .request-approval {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0;
-    }
-
-    .dropdown-content .request-approval > .btn {
-        justify-content: flex-start;
-    }
-
     .task-pane-actions .btn-outline {
         border-color: var(--color-base-300);
     }
@@ -14796,6 +14838,14 @@
         gap: 0.25rem;
     }
 
+    .field-form .assignee-field:not(:first-child) {
+        margin-block-start: 0.5rem;
+    }
+
+    .assignee-field.is-filter {
+        inline-size: 12rem;
+    }
+
     .assignee-field-label {
         font-size: 0.875rem;
         color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
@@ -14807,6 +14857,8 @@
 
     .assignee-field-picker > .property-button {
         inline-size: 100%;
+        max-inline-size: 100%;
+        margin-inline: 0;
         justify-content: flex-start;
         border: 1px solid var(--color-base-300);
     }

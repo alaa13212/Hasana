@@ -10,7 +10,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
-    <button @ref="_trigger" id="@Id" type="button" class="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button"))" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+    <button @ref="_trigger" id="@Id" type="button" class="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button"))" disabled="@IsDisabled" autofocus="@IsFocused" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
             aria-label="@(ButtonLabel ?? Label)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="ToggleAsync">
         @(Face ?? ValueFace)
     </button>
@@ -24,7 +24,7 @@
                 <label class="picker-search">
                     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
                     <input @ref="_searchBox" id="@($"{Id}-search")" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
-                           value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickFirstAsync"/>
+                           value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickOnEnterAsync"/>
                 </label>
             }
             <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" aria-multiselectable="@(IsPicked is null ? null : "true")" class="picker-list">
@@ -139,6 +139,9 @@
     private bool _isOpen;
     private bool _isOpening;
     private bool _didCloseOnKey;
+
+    /// <summary>Whether Enter was pressed while the options were being read, which picks the first match once they are there.</summary>
+    private bool _isPickAwaited;
 
     /// <summary>The button's element id; each option's id starts with it.</summary>
     [Parameter, EditorRequired]
@@ -264,6 +267,14 @@
     [Parameter]
     public bool IsSamePickTold { get; set; }
 
+    /// <summary>Whether nothing can be picked now.</summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    /// <summary>Whether a dialog that holds the picker opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
+
     private string MenuId => $"{Id}-menu";
 
     private string MoreId => $"{Id}-more";
@@ -308,6 +319,13 @@
         {
             _isReaching = false;
             await ReachAsync(_reached);
+        }
+
+        if (_isPickAwaited && !IsReading)
+        {
+            _isPickAwaited = false;
+            await PickFirstAsync();
+            StateHasChanged();
         }
 
         if (!_isOpening)
@@ -408,6 +426,7 @@
         _matches = null;
         _reached = NO_OPTION;
         _drawn = DRAWN_STEP;
+        _isPickAwaited = false;
     }
 
     private Task DrawMoreAsync() => InvokeAsync(() =>
@@ -419,6 +438,7 @@
     private async Task CloseAsync()
     {
         _isOpen = false;
+        _isPickAwaited = false;
         _options.Clear();
         await RemoveListenersAsync();
         await OnClosed.InvokeAsync();
@@ -452,12 +472,19 @@
         await OnNew.InvokeAsync(name);
     }
 
-    /// <summary>Picks the first option left by the words searched for, or makes the item they name, when Enter is pressed in the search box.</summary>
-    private async Task PickFirstAsync(KeyboardEventArgs args)
+    /// <summary>Picks as <see cref="PickFirstAsync" /> does when Enter is pressed in the search box, once the options are read.</summary>
+    private Task PickOnEnterAsync(KeyboardEventArgs args)
     {
-        if (args.Key != ENTER_KEY || _search.Trim().Length == 0 || (OnSearch.HasDelegate && IsReading))
-            return;
+        if (args.Key != ENTER_KEY || _search.Trim().Length == 0)
+            return Task.CompletedTask;
 
+        _isPickAwaited = IsReading;
+        return _isPickAwaited ? Task.CompletedTask : PickFirstAsync();
+    }
+
+    /// <summary>Picks the first option left by the words searched for, or makes the item they name.</summary>
+    private async Task PickFirstAsync()
+    {
         if (Matches.Count > 0)
             await PickAsync(Items[Matches[0].Index]);
         else if (IsNewOffered)

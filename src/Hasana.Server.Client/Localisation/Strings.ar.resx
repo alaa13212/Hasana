@@ -1851,6 +1851,60 @@
   <data name="Review" xml:space="preserve">
     <value>المراجعة</value>
   </data>
+  <data name="PickPersonOrTeam" xml:space="preserve">
+    <value>اختر شخصًا أو فريقًا</value>
+  </data>
+  <data name="FindPersonOrTeam" xml:space="preserve">
+    <value>ابحث عن شخص أو فريق</value>
+  </data>
+  <data name="AskAnother" xml:space="preserve">
+    <value>اطلب من شخص آخر أيضًا</value>
+  </data>
+  <data name="AskToApprove" xml:space="preserve">
+    <value>اطلب من {0} الموافقة على هذا في موعد أقصاه {1}</value>
+  </data>
+  <data name="AskOnGitHub" xml:space="preserve">
+    <value>اطلب الموافقة على GitHub في موعد أقصاه {0}</value>
+  </data>
+  <data name="AskToDecide" xml:space="preserve">
+    <value>اطلب من {0} اتخاذ القرار في موعد أقصاه {1}</value>
+  </data>
+  <data name="AskedTeamHint" xml:space="preserve">
+    <value>يحدد الفريق مَن يجيب من أعضائه.</value>
+  </data>
+  <data name="MoreOptions" xml:space="preserve">
+    <value>خيارات أخرى</value>
+  </data>
+  <data name="SendRequest" xml:space="preserve">
+    <value>إرسال الطلب</value>
+  </data>
+  <data name="AskApproval" xml:space="preserve">
+    <value>موافقة</value>
+  </data>
+  <data name="AskDecision" xml:space="preserve">
+    <value>قرار</value>
+  </data>
+  <data name="AsksYouToApprove" xml:space="preserve">
+    <value>يطلب منك {0} الموافقة على هذا</value>
+  </data>
+  <data name="AsksYouToApproveBy" xml:space="preserve">
+    <value>يطلب منك {0} الموافقة على هذا في موعد أقصاه {1}</value>
+  </data>
+  <data name="RequestChangesReason" xml:space="preserve">
+    <value>ما الذي ينبغي تغييره؟</value>
+  </data>
+  <data name="RejectReason" xml:space="preserve">
+    <value>لماذا ترفضه؟</value>
+  </data>
+  <data name="CannotReviewReason" xml:space="preserve">
+    <value>لماذا لا يمكنك مراجعة هذا؟</value>
+  </data>
+  <data name="DecidedByOn" xml:space="preserve">
+    <value>قرّره {0} بتاريخ {1}</value>
+  </data>
+  <data name="RecordedDecisionMore" xml:space="preserve">
+    <value>السبب والمهام والقرارات السابقة</value>
+  </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>طلب الموافقة</value>
   </data>
@@ -2375,9 +2429,6 @@
   </data>
   <data name="Decider" xml:space="preserve">
     <value>صاحب القرار</value>
-  </data>
-  <data name="PickDecider" xml:space="preserve">
-    <value>اختر صاحب القرار</value>
   </data>
   <data name="AnswerBy" xml:space="preserve">
     <value>الرد بحلول</value>
@@ -3030,8 +3081,8 @@
   <data name="ActivityReviewDeclined" xml:space="preserve">
     <value>اعتذر عن المراجعة: {0}</value>
   </data>
-  <data name="ReviewerTeam" xml:space="preserve">
-    <value>الفريق</value>
+  <data name="NobodyAskedToReview" xml:space="preserve">
+    <value>لا أحد مطلوب منه مراجعة هذا الآن.</value>
   </data>
   <data name="WaitingForTeamToRoute" xml:space="preserve">
     <value>بانتظار توجيه {0}</value>
@@ -3050,12 +3101,6 @@
   </data>
   <data name="HandReview" xml:space="preserve">
     <value>تحويل إلى زميل</value>
-  </data>
-  <data name="HandAction" xml:space="preserve">
-    <value>تحويل</value>
-  </data>
-  <data name="HandTo" xml:space="preserve">
-    <value>الزميل</value>
   </data>
   <data name="DeclineReview" xml:space="preserve">
     <value>الاعتذار عن المراجعة</value>

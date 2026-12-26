@@ -7,6 +7,7 @@ using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -158,7 +159,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
 
         page.Find("#goals-period").Change("1");
         page.Find("#goals-status").Change("5");
-        page.Find("#goals-owner").Change("1");
+        page.Pick("goals-owner", 1);
 
         GoalPeriod period = FOLDED.Periods[0];
         GoalsQuery asked = Sent()[^1];
@@ -186,7 +187,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         Assert.Equal("2", page.Find("#goals-owner").GetAttribute("value"));
 
         page.Find("#goals-period").Change("0");
-        page.Find("#goals-owner").Change("0");
+        page.Pick("goals-owner", 0);
 
         GoalsQuery asked = Sent()[^1];
         Assert.Equal((null, null, null), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.OwnerId));

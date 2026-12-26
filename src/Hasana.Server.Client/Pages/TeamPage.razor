@@ -46,7 +46,7 @@ else
                         {
                             <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm justify-start" Model="_move" Send="MoveAsync"
                                         OnAccepted="MovedAsync">
-                                <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
+                                <NamedField TValue="long?" Id="place-under" Kind="NamedKind.Team" IsNoneOffered="true" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
                                              @bind-Value="_move.ParentId"/>
                             </FormDialog>
                             @if (team.IsRetired)
@@ -79,7 +79,7 @@ else
                 <div class="view-toolbar">
                     <FormDialog Id="add-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToTeam"]" ButtonClass="btn-primary btn-sm" Model="_membership" Send="SetMemberAsync"
                                 OnAccepted="ReloadAsync">
-                        <OptionField TValue="long?" Id="new-member" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
+                        <NamedField TValue="long?" Id="new-member" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
                                      @bind-Value="_membership.PersonId"/>
                         <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
                     </FormDialog>

@@ -15,6 +15,12 @@ internal static class PropertyPicks
         return words;
     }
 
+    /// <summary>The words of what the picker <paramref name="id" /> has picked.</summary>
+    public static string PickedIn<TComponent>(this IRenderedComponent<TComponent> rendered, string id) where TComponent : IComponent => rendered.Find($"#{id} .truncate").TextContent.Trim();
+
+    /// <summary>The label above the picker <paramref name="id" />.</summary>
+    public static string LabelOf<TComponent>(this IRenderedComponent<TComponent> rendered, string id) where TComponent : IComponent => rendered.Find($"div:has(> div > #{id}) > .label").TextContent.Trim();
+
     /// <summary>Opens the picker <paramref name="id" /> and picks its option at <paramref name="index" />.</summary>
     public static void Pick<TComponent>(this IRenderedComponent<TComponent> rendered, string id, int index) where TComponent : IComponent
     {
