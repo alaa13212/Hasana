@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const int RACES = 5;

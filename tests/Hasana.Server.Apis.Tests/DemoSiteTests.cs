@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The demo site: the data it fills itself with, choosing whom to be, and backups.</summary>
+[Collection<OrganisationTests>]
 public sealed class DemoSiteTests(DemoInstall install) : IClassFixture<DemoInstall>
 {
     private const string PAGE = "text/html";

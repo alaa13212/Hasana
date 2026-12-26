@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Recurring Asana tasks and the links between Asana tasks, as a load brings them in.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     /// <summary>Makes every new link of Related tasks fail, as a broken link step would.</summary>

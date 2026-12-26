@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Rules that start on a day counted from a date of a task. The cast starts on Tuesday 8 December 2026 and works from Sunday to Thursday.</summary>
+[Collection<OrganisationTests>]
 public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBase(postgres)
 {
     private static readonly RuleTriggerForm ON_DUE_DATE = RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE);
@@ -146,9 +147,9 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         Assert.Empty(await CheckAsync(9));
 
         Cast.MoveTo(Day(17));
-        HasanaServer second = Cast.Workspace.AddServer(HasanaServer.WebOnly);
+        HasanaSession second = Cast.Workspace.AddServer(HasanaServer.WebOnly);
         second.Clock.SetUtcNow(Cast.Workspace.Server.Clock.GetUtcNow());
-        await Task.WhenAll(Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>(), ActivatorUtilities.CreateInstance<RuleDateWorker>(second.Services).CheckOnceAsync(Ct));
+        await Task.WhenAll(Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>(), second.RunCheckAsync<RuleDateWorker>());
 
         Assert.Equal(["Remind"], await Rules.TakeWaitingAsync());
         Assert.Empty(await CheckAsync());
@@ -365,9 +366,9 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
     /// <summary>Lets another server, which runs the background workers, run the Rules that wait.</summary>
     private async Task RunWaitingAsync()
     {
-        HasanaServer worker = Cast.Workspace.AddServer(HasanaServer.AllInOne);
+        HasanaSession worker = Cast.Workspace.AddServer(HasanaServer.AllInOne);
         worker.Clock.SetUtcNow(Cast.Workspace.Server.Clock.GetUtcNow());
-        _ = worker.Services;
+        await worker.StartWorkersAsync();
         await Rules.RunAsync(worker);
     }
 

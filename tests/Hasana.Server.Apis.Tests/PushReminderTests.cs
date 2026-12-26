@@ -20,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What Hasana reminds of as a day starts, sent from the Reminder hour. The organisation is in Riyadh, 3 hours ahead of UTC, and starts on Tuesday 8 December 2026.</summary>
+[Collection<OrganisationTests>]
 public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
     private static readonly DateOnly TOMORROW = new(2026, 12, 9);

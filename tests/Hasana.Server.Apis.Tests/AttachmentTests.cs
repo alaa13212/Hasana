@@ -17,6 +17,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const int MEGABYTE = 1024 * 1024;

@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The approval subtasks of the Raw crawl: where the approver arrives as a person they become a Work review of the task.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string PENDING_SUBTASK = """

@@ -347,7 +347,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     {
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(3));
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        using DueJobs due = new(_workspace.Server.Services, JobRunner<TaskUndoExpiry>.Type);
+        using DueJobs due = new(_workspace.Server, JobRunner<TaskUndoExpiry>.Type);
         await due.RunUntilAsync(async () => !await db.DateChanges.AnyAsync(change => change.Token == token && change.IsNoticeHeld, Ct), "The offer did not run out");
     }
 

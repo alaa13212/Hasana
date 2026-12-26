@@ -14,6 +14,7 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

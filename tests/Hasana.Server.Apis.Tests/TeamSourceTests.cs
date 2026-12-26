@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda Al-Harbi", Groups: ["directory-admins"]);

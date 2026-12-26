@@ -14,6 +14,7 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Which kind push sends of one change that assigned a task to Huda and mentioned them in its description.</summary>
+[Collection<OrganisationTests>]
 public sealed class PushKindOfChangeTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
     [Theory]

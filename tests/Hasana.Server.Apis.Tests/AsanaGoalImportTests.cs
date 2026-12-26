@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The goals of the crawl: the team those of each Asana team go to, and how a trial and the bulk import bring them in.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoalImportTestsBase(postgres)
 {
     [Fact]

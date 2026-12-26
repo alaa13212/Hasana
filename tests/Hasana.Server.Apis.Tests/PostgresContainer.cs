@@ -23,19 +23,13 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>Connections kept free for creating, cloning and resetting databases outside the test pools.</summary>
     internal const int ADMIN_CONNECTIONS = 10;
 
-    /// <summary>The most tests xunit.runner.json lets run at once.</summary>
-    private const int MAX_PARALLEL_TESTS = 16;
-
     /// <summary>The pool every parallel test on the shared database draws from.</summary>
-    private const int SHARED_POOL_SIZE = 100;
-
-    /// <summary>The pool of one isolated database, which stays open between tests.</summary>
-    private const int ISOLATED_POOL_SIZE = 8;
+    private const int SHARED_POOL_SIZE = 60;
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
     private const int IDLE_CONNECTION_SECONDS = 60;
 
-    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
+    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + ADMIN_CONNECTIONS;
 
     /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
     private const int LONGEST_WATCHED_STATEMENT = 32768;
@@ -77,12 +71,11 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
-    private readonly ConcurrentStack<IsolatedSlot> _isolatedSlots = new();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly Outbox _sharedOutbox = new();
     private readonly FakeClamAv _scanner = new();
     private readonly Lazy<HasanaServer> _emailServer;
-    private readonly Lazy<HasanaServer> _agentToolsServer;
+    private readonly ConcurrentDictionary<IsolatedServer, Lazy<HasanaServer>> _servers = new();
     private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
@@ -90,7 +83,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     private Uri _sharedBaseAddress = null!;
     private Cookie[] _adminCookies = [];
     private long _uniqueCounter;
-    private long _databaseCounter;
 
     /// <summary>The connection string of the shared, already-migrated and set-up database.</summary>
     public string SharedDatabase => _sharedDatabase;
@@ -107,7 +99,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     public PostgresContainer()
     {
         _emailServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, HasanaServer.Email(_sharedOutbox))));
-        _agentToolsServer = new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, AgentTestTools.ConfigureWebOnly)));
     }
 
     public async ValueTask InitializeAsync()
@@ -117,7 +108,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         SlowStatements = new SlowStatementWatch(_container.GetConnectionString());
         SlowStatements.Start();
 
-        string templateConnection = ConnectionFor(TEMPLATE_DATABASE, ISOLATED_POOL_SIZE);
+        string templateConnection = ConnectionFor(TEMPLATE_DATABASE, SHARED_POOL_SIZE);
         await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {TEMPLATE_DATABASE}");
         await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
@@ -126,16 +117,12 @@ public sealed class PostgresContainer : IAsyncLifetime
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
         _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE, SHARED_POOL_SIZE);
-        _sharedServer = Track(new HasanaServer(_sharedDatabase, HasanaServer.WebOnly));
+        _sharedServer = ServerOf(IsolatedServer.WebAndWorkers);
 
-        CookieContainer adminBrowser = new();
-        await _sharedServer.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), CancellationToken.None);
-        SignInState state = await _sharedServer.Api<ISignInService>(adminBrowser).GetStateAsync(CancellationToken.None);
-        AdminId = state.Person!.Id;
+        await SetUpAsync();
         _statistics = new PlannerStatistics(_sharedDatabase);
         _statistics.Start();
         _sharedBaseAddress = _sharedServer.Server.BaseAddress;
-        _adminCookies = adminBrowser.GetAllCookies().ToArray();
     }
 
     public async ValueTask DisposeAsync()
@@ -165,63 +152,89 @@ public sealed class PostgresContainer : IAsyncLifetime
     }
 
     /// <summary>A lightweight session on the shared server with its own clock.</summary>
-    internal HasanaSession SharedSession() => SharedSession(HasanaServer.START);
+    internal Task<HasanaSession> SharedSessionAsync() => SharedSessionAsync(HasanaServer.START);
 
     /// <summary>A lightweight session on the shared server whose clock starts at <paramref name="start" />.</summary>
-    internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, new FakeTimeProvider(start));
+    internal async Task<HasanaSession> SharedSessionAsync(DateTimeOffset start)
+    {
+        await StartOverAsync();
+        return new HasanaSession(_sharedServer, start);
+    }
 
     /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
-    internal (HasanaSession Session, Outbox Outbox) EmailSession() =>
-        (new HasanaSession(_emailServer.Value, new FakeTimeProvider(HasanaServer.START)), _sharedOutbox);
-
-    /// <summary>A lightweight session on the shared server with the extra MCP test tools registered.</summary>
-    internal HasanaSession AgentToolsSession() => new(_agentToolsServer.Value, new FakeTimeProvider(HasanaServer.START));
-
-    /// <summary>
-    ///     Checks out a pooled isolated server of <paramref name="kind" /> with an empty migrated database, reset for one
-    ///     test, whose background workers start afresh and stop again when the test returns it.
-    /// </summary>
-    internal async Task<HasanaSession> TakeIsolatedSessionAsync(IsolatedServer kind = IsolatedServer.Web)
+    internal async Task<(HasanaSession Session, Outbox Outbox)> EmailSessionAsync()
     {
-        IsolatedSlot slot = await TakeSlotAsync();
-        if (slot.Servers.TryGetValue(kind, out HasanaServer? server))
-        {
-            server.ResetForReuse();
-        }
-        else
-        {
-            server = Track(new HasanaServer(slot.Database, builder =>
-            {
-                ConfigurationOf(kind)(builder);
-                HasanaServer.WorkersStartedByTests(builder);
-            }));
-            slot.Servers.Add(kind, server);
-        }
+        await StartOverAsync();
+        return (new HasanaSession(_emailServer.Value, HasanaServer.START), _sharedOutbox);
+    }
 
-        await server.StartWorkersAsync();
+    /// <summary>Empties the database and sets the install up again for one of the <see cref="OrganisationTests" />; other tests share the install as it is.</summary>
+    internal async Task StartOverAsync()
+    {
+        if (!OrganisationTests.IsRunning)
+            return;
 
-        return new HasanaSession(server, server.Clock, async () =>
-        {
-            await server.StopWorkersAsync();
-            _isolatedSlots.Push(slot);
-        });
+        await EmptyAsync();
+        await SetUpAsync();
     }
 
     /// <summary>Checks out a pooled isolated migrated database for a test that builds its own custom server.</summary>
     internal async Task<IsolatedDatabase> TakeIsolatedDatabaseAsync()
     {
-        IsolatedSlot slot = await TakeSlotAsync();
-        return new IsolatedDatabase(slot.Database, () => _isolatedSlots.Push(slot));
+        await EmptyAsync();
+        return new IsolatedDatabase(_sharedDatabase, () => { });
     }
 
-    /// <summary>The isolated database returned last, emptied, or a new one when tests hold them all. The keys its servers hold in memory stay.</summary>
-    private async Task<IsolatedSlot> TakeSlotAsync()
+    /// <summary>Empties the database for one of the <see cref="OrganisationTests" />, as before the install was set up.</summary>
+    internal async Task EmptyAsync()
     {
-        if (!_isolatedSlots.TryPop(out IsolatedSlot? slot))
-            return new IsolatedSlot(await CloneFromTemplateAsync($"hasana_iso_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE));
+        if (!OrganisationTests.IsRunning)
+            throw new InvalidOperationException($"Only a test of the {nameof(OrganisationTests)} collection may empty the database that all tests share.");
 
-        await EmptyAsync(slot.Database, "data_protection_keys");
-        return slot;
+        await EmptyAsync(_sharedDatabase, "data_protection_keys");
+        foreach (HasanaServer server in _ownedServers)
+            server.Forget();
+    }
+
+    /// <summary>A session on the shared server with the database as it is.</summary>
+    internal HasanaSession Session() => new(_sharedServer, HasanaServer.START);
+
+    /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
+    internal async Task<HasanaSession> TakeSessionAsync(IsolatedServer kind)
+    {
+        await StartOverAsync();
+        HasanaSession session = new(ServerOf(kind == IsolatedServer.Web ? IsolatedServer.WebAndWorkers : kind), HasanaServer.START, alone: OwnRows());
+        if (kind is IsolatedServer.WebAndWorkers or IsolatedServer.WebAndWorkersWithScanner)
+            await session.StartWorkersAsync();
+
+        return session;
+    }
+
+    /// <summary>The rows of a test that reads no others: only the workspace admin at first. Null for one of the <see cref="OrganisationTests" />, which has the whole database.</summary>
+    internal OwnRows? OwnRows()
+    {
+        if (OrganisationTests.IsRunning)
+            return null;
+
+        OwnRows rows = new();
+        rows.Add("people", AdminId);
+        return rows;
+    }
+
+    private HasanaServer ServerOf(IsolatedServer kind) => _servers.GetOrAdd(kind, _ => new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
+    {
+        ConfigurationOf(kind)(builder);
+        HasanaServer.WorkersStartedByTests(builder);
+    })))).Value;
+
+    /// <summary>Sets the install up with the workspace admin whose session every test shares.</summary>
+    private async Task SetUpAsync()
+    {
+        CookieContainer browser = new();
+        await _sharedServer.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), CancellationToken.None);
+        SignInState state = await _sharedServer.Api<ISignInService>(browser).GetStateAsync(CancellationToken.None);
+        AdminId = state.Person!.Id;
+        _adminCookies = browser.GetAllCookies().ToArray();
     }
 
     private HasanaServer Track(HasanaServer server)
@@ -332,11 +345,5 @@ public sealed class PostgresContainer : IAsyncLifetime
         await connection.OpenAsync();
         await using NpgsqlCommand command = new(sql, connection);
         await command.ExecuteNonQueryAsync();
-    }
-
-    /// <summary>An isolated database and the servers that tests have started on it.</summary>
-    private sealed record IsolatedSlot(string Database)
-    {
-        public Dictionary<IsolatedServer, HasanaServer> Servers { get; } = new();
     }
 }

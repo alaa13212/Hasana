@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Who a Report's reviews waited for, and who sees them by name. Reviews asked on Tuesday 8 December 2026 at noon are due on the 10th.</summary>
+[Collection<OrganisationTests>]
 public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

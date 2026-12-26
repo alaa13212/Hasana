@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What happens to Sara's account when the organisation gives Sara a new email and the old one to somebody else.</summary>
+[Collection<OrganisationTests>]
 public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string OLD = "sara@alnoor.example";

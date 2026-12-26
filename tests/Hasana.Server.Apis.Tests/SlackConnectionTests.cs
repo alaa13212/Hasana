@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class SlackConnectionTests(PostgresContainer postgres) : SlackTestsBase(postgres)
 {
     [Fact]

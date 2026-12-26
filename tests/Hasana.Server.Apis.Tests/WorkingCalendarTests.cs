@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class WorkingCalendarTests(PostgresContainer postgres)
 {
     private static readonly DayOfWeek[] MONDAY_TO_FRIDAY =
@@ -19,7 +20,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
     [Fact]
     public async Task A_member_reads_the_organisation_work_week_and_time_zone()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer browser = postgres.NewAdminBrowser();
 
         CalendarSettings settings = await server.Api<IWorkingCalendarService>(browser).GetCalendarSettingsAsync(Ct);
@@ -31,7 +32,7 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
     [Fact]
     public async Task A_signed_out_caller_is_refused_the_organisation_work_week_and_time_zone()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
 
         RemoteServiceException refusal = await Assert.ThrowsAsync<RemoteServiceException>(
             () => server.Api<IWorkingCalendarService>(new CookieContainer()).GetCalendarSettingsAsync(Ct));

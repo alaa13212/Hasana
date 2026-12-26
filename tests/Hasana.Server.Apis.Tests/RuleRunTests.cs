@@ -33,6 +33,7 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What starts a project's Rules, what they do and what they leave alone.</summary>
+[Collection<OrganisationTests>]
 public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -506,9 +507,9 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await cast.Mona.QuickAddAsync(cast.ProjectId, "Sketch");
         Assert.Equal((1, WorkStatus.ToDo), (await rules.CountWaitingAsync(), (await cast.Mona.Tasks.GetTaskAsync(task, Ct)).Status));
 
-        HasanaServer next = cast.Workspace.AddServer(HasanaServer.AllInOne);
+        HasanaSession next = cast.Workspace.AddServer(HasanaServer.AllInOne);
         next.Clock.SetUtcNow(cast.Workspace.Server.Clock.GetUtcNow());
-        _ = next.Services;
+        await next.StartWorkersAsync();
         await CodeWaits.UntilAsync(async () => await rules.CountWaitingAsync() == 0);
 
         Assert.Equal((WorkStatus.InProgress, null), await rules.OutcomeAsync(task));

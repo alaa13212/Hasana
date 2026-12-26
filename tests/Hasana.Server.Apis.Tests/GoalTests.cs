@@ -18,6 +18,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     Goals of Art, under Studio, and of the Organisation: Sara leads Studio, which has no team above it, Lina leads Art, Mona is a member of Art, Huda is a member of Air
 ///     and Omar belongs to no team.
 /// </summary>
+[Collection<OrganisationTests>]
 public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly GoalPeriod FIRST_QUARTER = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Quarter, 1);

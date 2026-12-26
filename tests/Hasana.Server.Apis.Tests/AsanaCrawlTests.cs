@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The crawl of an Asana faked at the edge, which answers with recorded replies, rate-limit replies among them.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string STORIES = "tasks/2001/stories";

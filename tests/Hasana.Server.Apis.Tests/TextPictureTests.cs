@@ -26,6 +26,7 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The pictures that belong to the texts of goals, Forms and templates themselves.</summary>
+[Collection<OrganisationTests>]
 public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private static readonly GoalPeriod PERIOD = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1);

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class SignInProviderTests(PostgresContainer postgres)
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda at the provider");

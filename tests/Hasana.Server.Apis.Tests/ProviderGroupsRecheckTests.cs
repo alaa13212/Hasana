@@ -16,6 +16,7 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>How the sessions and agents of people from the provider follow its groups at their re-checks.</summary>
+[Collection<OrganisationTests>]
 public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string GROUPS_READ_AT_ITEM = "hasana.groups-read-at";

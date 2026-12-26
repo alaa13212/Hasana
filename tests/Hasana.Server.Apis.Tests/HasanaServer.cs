@@ -58,12 +58,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The compiled queries of every server, without the limit EF Core sets by default.</summary>
     private static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
 
-    private static int _visitors;
-
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
     private readonly Lock _clientsLock = new();
-    private FakeTimeProvider _clock = new(START);
-    private FakeSignInProvider? _provider;
+    private readonly OutsideWorld _own = new(new FakeTimeProvider(START));
 
     /// <summary>Whether browsers reach this server through a proxy that ends TLS, as an install with an https address is reached.</summary>
     private bool IsBehindTlsProxy => Services.GetRequiredService<IConfiguredAddress>().IsHttps;
@@ -73,34 +70,31 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The database connection string this server runs against.</summary>
     public string ConnectionString => connectionString;
 
-    public FakeTimeProvider Clock => _clock;
+    public FakeTimeProvider Clock => _own.Clock;
 
     /// <summary>The files attached to this server's tasks.</summary>
-    public InMemoryAttachmentStorage Files { get; } = new();
+    public InMemoryAttachmentStorage Files => _own.Files;
+
+    /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
+    public FakeSignInProvider Provider => _own.Provider;
+
+    internal FakeGitHub GitHub => _own.GitHub;
+
+    /// <summary>The address that requests naming no test come from.</summary>
+    public IPAddress VisitorAddress
+    {
+        get => _own.VisitorAddress;
+        set => _own.VisitorAddress = value;
+    }
 
     /// <summary>Per-host metadata document handlers registered on this server.</summary>
     internal RoutedAgentClientDocuments Documents { get; } = new();
 
-    /// <summary>The address every request to this server comes from, another for each test that uses the server.</summary>
-    public IPAddress VisitorAddress { get; set; } = NextVisitorAddress();
+    /// <summary>What the calls of a test that has this server for itself meet outside it.</summary>
+    internal OutsideWorld Own => _own;
 
-    /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
-    public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(() => _clock);
-
-    /// <summary>The GitHub every server reaches in place of a real one.</summary>
-    internal FakeGitHub GitHub { get; } = new();
-
-    /// <summary>The Asana every server reaches in place of the real one.</summary>
-    internal FakeAsana Asana { get; } = new();
-
-    /// <summary>The push services every server reaches in place of real ones.</summary>
-    internal FakePushService Push { get; } = new();
-
-    /// <summary>The Cloudflare Turnstile every server reaches in place of the real one.</summary>
-    internal FakeTurnstile Turnstile { get; } = new();
-
-    /// <summary>The Slack every server reaches in place of the real one.</summary>
-    internal FakeSlack Slack { get; } = new();
+    /// <summary>What the code running now meets outside the server: the calling test's, or else this server's own.</summary>
+    private OutsideWorld World => CallingTest.Current?.World ?? _own;
 
     /// <summary>An Application interface called through the HTTP API, exactly as the Blazor client calls it.</summary>
     public T Api<T>() where T : notnull => Api<T>(new CookieContainer());
@@ -134,29 +128,29 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => FeedOf(new Listener(cookies, Server.CreateHandler()) { OnSessionEnded = onSessionEnded ?? (() => { }) });
+    internal IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null, CallingTest? test = null) => FeedOf(new Listener(cookies, Server.CreateHandler()) { Test = test, OnSessionEnded = onSessionEnded ?? (() => { }) });
 
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
-    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network)
+    internal IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network, CallingTest? test)
     {
         network.InnerHandler = Server.CreateHandler();
-        return FeedOf(new Listener(cookies, network) { Logger = network.Log });
+        return FeedOf(new Listener(cookies, network) { Test = test, Logger = network.Log });
     }
 
     /// <summary>
     ///     The live updates of a browser holding <paramref name="cookies" /> whose connection negotiates with the hub and
     ///     then fails on every transport, as behind a proxy that lets none through.
     /// </summary>
-    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => FeedOf(new Listener(cookies, new BlockedTransportHandler(Server.CreateHandler())));
+    internal IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies, CallingTest? test) => FeedOf(new Listener(cookies, new BlockedTransportHandler(Server.CreateHandler())) { Test = test });
 
     /// <summary>
     ///     The live updates of a browser holding <paramref name="cookies" /> whose connection starts and then fails on the
     ///     first request it sends to the hub.
     /// </summary>
-    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => FeedOf(new Listener(cookies, new DroppingHandler(Server.CreateHandler())));
+    internal IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies, CallingTest? test) => FeedOf(new Listener(cookies, new DroppingHandler(Server.CreateHandler())) { Test = test });
 
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />, which does not return once closed.</summary>
-    public HubConnection Connect(CookieContainer cookies) => HubOf(cookies, Server.CreateHandler()).Build();
+    internal HubConnection Connect(CookieContainer cookies, CallingTest? test = null) => HubOf(new Listener(cookies, Server.CreateHandler()) { Test = test }).Build();
 
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
@@ -174,21 +168,11 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
     }
 
-    /// <summary>Restores the server's in-memory test state between pooled isolated tests.</summary>
-    public void ResetForReuse()
-    {
-        _clock = new FakeTimeProvider(START);
-        VisitorAddress = NextVisitorAddress();
-        Services.GetRequiredService<IStartConfiguration>().Forget();
-        _provider?.Reset();
-        Files.Clear();
-        GitHub.Reset();
-        Asana.Reset();
-        Push.Reset();
-        Turnstile.Reset();
-        Slack.Reset();
-        ClearClientCache();
-    }
+    /// <summary>Has the server forget what it read from the database at its start.</summary>
+    public void Forget() => Services.GetRequiredService<IStartConfiguration>().Forget();
+
+    /// <summary>The background workers of a server built with <see cref="WorkersStartedByTests" />.</summary>
+    internal IEnumerable<Type> WorkerTypes => Services.GetServices<BackgroundService>().Select(worker => worker.GetType());
 
     /// <summary>Starts the background workers of a server built with <see cref="WorkersStartedByTests" />, as a fresh server starts them.</summary>
     public async Task StartWorkersAsync()
@@ -213,7 +197,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     {
         lock (_clientsLock)
         {
-            CookieClockHandler cookieClock = new(() => _clock);
+            CookieClockHandler cookieClock = new(() => _own.Clock);
             HttpClient client = base.CreateDefaultClient(IsBehindTlsProxy ? [.. handlers, cookieClock, new TlsProxyHandler()] : [.. handlers, cookieClock]);
             client.BaseAddress = BrowserBaseAddress;
             return client;
@@ -226,8 +210,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         await base.DisposeAsync();
     }
 
-    /// <summary>An isolated server session from <paramref name="postgres" />'s pool.</summary>
-    internal static Task<HasanaSession> StartAsync(PostgresContainer postgres) => postgres.TakeIsolatedSessionAsync();
+    /// <summary>A session on the shared server of an install that is not set up yet.</summary>
+    internal static async Task<HasanaSession> StartAsync(PostgresContainer postgres)
+    {
+        await postgres.EmptyAsync();
+        return postgres.Session();
+    }
 
     /// <summary>
     ///     Runs <c>admin-link</c> with <paramref name="answers" /> against this server's database as the image would,
@@ -354,43 +342,39 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
-            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES));
+            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new OwnRows.Noting(null), new OwnRows.Narrowing()));
             services.AddHttpContextAccessor();
-            services.AddSingleton<IStartupFilter>(new VisitorAddressFilter(() => VisitorAddress));
-            services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => _clock));
-            services.AddSingleton<IAttachmentStorage>(Files);
+            services.AddSingleton<IStartupFilter>(new CallingTest.Filter(() => World));
+            services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => World.Clock));
+            services.AddSingleton<IAttachmentStorage>(new WorldFiles(() => World.Files));
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
-            services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Provider);
-            services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => GitHub);
-            services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Asana);
-            services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Push);
-            services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => Turnstile);
-            services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Slack);
+            services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Provider));
+            services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.GitHub));
+            services.AddHttpClient(AsanaClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Asana));
+            services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Push));
+            services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Turnstile));
+            services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Slack));
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });
         configure?.Invoke(builder);
     }
 
-    /// <summary>An address no other server of this run was given.</summary>
-    private static IPAddress NextVisitorAddress()
-    {
-        int number = Interlocked.Increment(ref _visitors);
-        return new IPAddress([10, (byte)(number >> 16), (byte)(number >> 8), (byte)number]);
-    }
-
     private ChangeFeed FeedOf(Listener listener) =>
-        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener.Cookies, listener.Transport).Build(), listener.OnSessionEnded, _clock, listener.Logger);
+        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener).Build(), listener.OnSessionEnded, listener.Test?.World.Clock ?? _own.Clock, listener.Logger);
 
-    private IHubConnectionBuilder HubOf(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
+    private IHubConnectionBuilder HubOf(Listener listener) => new HubConnectionBuilder()
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
-            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies)
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(listener.Cookies)
             {
-                InnerHandler = new CookieClockHandler(() => _clock) { InnerHandler = IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport },
+                InnerHandler = new CookieClockHandler(() => _own.Clock) { InnerHandler = listener.Test is null ? OnItsWay(listener.Transport) : new CallingTest.Handler(listener.Test) { InnerHandler = OnItsWay(listener.Transport) } },
             };
         });
+
+    /// <summary><paramref name="transport" />, through the proxy that ends TLS if the server is behind one.</summary>
+    private HttpMessageHandler OnItsWay(HttpMessageHandler transport) => IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport;
 
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
         TestApiClientFactory.CreateScope(CreateDefaultClient(new FailureDetailHandler(), new CookieContainerHandler(cookies)));
@@ -424,6 +408,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>A browser holding <paramref name="Cookies" /> that listens for live updates over <paramref name="Transport" />.</summary>
     private sealed record Listener(CookieContainer Cookies, HttpMessageHandler Transport)
     {
+        public CallingTest? Test { get; init; }
+
         public Action OnSessionEnded { get; init; } = () => { };
 
         public ILogger<ChangeFeed> Logger { get; init; } = NullLogger<ChangeFeed>.Instance;

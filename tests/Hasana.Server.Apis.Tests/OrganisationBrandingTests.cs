@@ -18,6 +18,7 @@ using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 {
     private const string SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>""";

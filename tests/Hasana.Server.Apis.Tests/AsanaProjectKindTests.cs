@@ -9,6 +9,7 @@ using Hasana.Domain.Teams;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The kind of project each row of the mapping arrives as: how it is prefilled, who changes it and what that does to the sign-off.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaProjectKindTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string NO_RECORDS = """{"data":[]}""";

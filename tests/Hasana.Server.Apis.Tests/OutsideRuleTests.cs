@@ -12,6 +12,7 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What Rules do with an Outside request, and the condition that finds them for Rules, people and agents.</summary>
+[Collection<OrganisationTests>]
 public sealed class OutsideRuleTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private RuleCast Rules => new(Cast);

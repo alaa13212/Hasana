@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The mapping of the crawled Asana projects to teams, their sign-off by leads, and the People table.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string MEMBERSHIPS = "workspaces/100/workspace_memberships";

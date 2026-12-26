@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A sign-in provider that takes a request and does not answer it.</summary>
+[Collection<OrganisationTests>]
 public sealed class SlowProviderTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);

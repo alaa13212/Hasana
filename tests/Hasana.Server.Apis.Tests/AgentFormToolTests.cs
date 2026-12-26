@@ -22,6 +22,7 @@ using ModelContextProtocol.Protocol;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The tools by which an agent of Omar, who is in no team, or of Huda, who leads the Store team, reads and sends the Forms of Art.</summary>
+[Collection<OrganisationTests>]
 public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBase(postgres)
 {
     private readonly FakeClamAv _clamAv = new();

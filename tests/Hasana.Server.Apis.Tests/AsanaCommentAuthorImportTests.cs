@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Whose comments the imported ones are when Asana does not say who wrote them.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaCommentAuthorImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     private static readonly ActorSummary NOBODY = new(null, string.Empty, ActorKind.Person) { IsNamed = false };

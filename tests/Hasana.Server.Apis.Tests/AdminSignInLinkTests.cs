@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class AdminSignInLinkTests(PostgresContainer postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -14,7 +15,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task The_admin_link_command_prints_a_link_that_signs_the_first_workspace_admin_in_once()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
 
         (int exitCode, string token) = await IssueAsync(server);
         ISignInService browser = server.Api<ISignInService>(new CookieContainer());
@@ -32,7 +33,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task The_admin_link_command_prints_the_whole_link_on_the_Hasana_address_it_is_given()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         StringWriter output = new();
 
         int exitCode = await server.RunAdminLinkAsync(output, SetupTests.ADMIN_EMAIL, "https://hasana.alnoor.example/");
@@ -49,7 +50,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_does_not_sign_in_an_admin_who_has_been_deactivated()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         string email = $"deactivated.admin.{postgres.NextUniqueId()}@alnoor.example";
         await using (HasanaDbContext db = server.OpenDatabase())
         {
@@ -70,7 +71,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_unused_for_an_hour_has_expired()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         (_, string token) = await IssueAsync(server);
 
         server.Clock.Advance(TimeSpan.FromHours(1));

@@ -37,7 +37,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly PostgresContainer _postgres;
-    private readonly List<HasanaServer> _others = new();
+    private readonly List<HasanaSession> _others = new();
     private readonly IsolatedDatabase? _isolatedDatabase;
 
     public HasanaSession Server { get; }
@@ -52,42 +52,30 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     /// <summary>Starts a workspace on the shared set-up server and database.</summary>
-    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres)
-    {
-        TestWorkspace workspace = new(postgres, postgres.SharedSession());
-        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
-        return Task.FromResult(workspace);
-    }
+    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres) => SignedInAsAdmin(new TestWorkspace(postgres, await postgres.SharedSessionAsync()));
 
     /// <summary>Starts a workspace on the shared set-up server with the extra MCP test tools registered.</summary>
-    public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres)
-    {
-        TestWorkspace workspace = new(postgres, postgres.AgentToolsSession());
-        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
-        return Task.FromResult(workspace);
-    }
+    public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres) => StartIsolatedAsync(postgres, IsolatedServer.AgentTools);
 
     /// <summary>Starts a custom-configured server against the shared set-up database.</summary>
-    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
-    {
-        HasanaServer server = new(postgres.SharedDatabase, configure);
-        HasanaSession session = new(server, server.Clock, () => server.DisposeAsync());
-        TestWorkspace workspace = new(postgres, session);
-        workspace.Admin = workspace.SignedIn(postgres.NewAdminBrowser(), (postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
-        return Task.FromResult(workspace);
-    }
+    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => StartIsolatedAsync(postgres, configure);
 
     /// <summary>Starts a workspace on its own isolated database and a pooled server that runs <paramref name="kind" />.</summary>
     public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, IsolatedServer kind = IsolatedServer.Web) =>
-        await SetUpAsync(new TestWorkspace(postgres, await postgres.TakeIsolatedSessionAsync(kind)));
+        SignedInAsAdmin(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
 
     /// <summary>Starts a workspace on its own isolated database and a server built for it with <paramref name="configure" />.</summary>
     public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
     {
-        IsolatedDatabase isolatedDatabase = await postgres.TakeIsolatedDatabaseAsync();
-        HasanaServer server = new(isolatedDatabase.ConnectionString, configure);
-        HasanaSession session = new(server, server.Clock, () => server.DisposeAsync());
-        return await SetUpAsync(new TestWorkspace(postgres, session, isolatedDatabase));
+        await postgres.StartOverAsync();
+        HasanaServer server = new(postgres.SharedDatabase, builder =>
+        {
+            configure(builder);
+            HasanaServer.WorkersStartedByTests(builder);
+        });
+        HasanaSession session = new(server, HasanaServer.START, () => server.DisposeAsync(), postgres.OwnRows());
+        await session.StartWorkersAsync();
+        return SignedInAsAdmin(new TestWorkspace(postgres, session));
     }
 
     /// <summary>Fails unless <paramref name="call" /> is refused with <paramref name="expected" />.</summary>
@@ -110,7 +98,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (HasanaServer other in _others)
+        foreach (HasanaSession other in _others)
             await other.DisposeAsync();
 
         await Server.DisposeAsync();
@@ -119,9 +107,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     /// <summary>Another web container on this workspace's database, as a second container of the same install.</summary>
-    public HasanaServer AddServer(Action<IWebHostBuilder>? configure = null)
+    public HasanaSession AddServer(Action<IWebHostBuilder>? configure = null)
     {
-        HasanaServer other = new(Server.Database, configure ?? HasanaServer.WebOnly);
+        HasanaSession other = Server.On(new HasanaServer(Server.Database, builder =>
+        {
+            (configure ?? HasanaServer.WebOnly)(builder);
+            HasanaServer.WorkersStartedByTests(builder);
+        }));
         _others.Add(other);
         return other;
     }
@@ -303,12 +295,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
     private Member SignedIn(CookieContainer browser, (long Id, string Email) account) =>
         new(account.Id, account.Email, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser), Server.Api<ITaskDateService>(browser), Server.Api<ITaskUndoService>(browser));
 
-    private static async Task<TestWorkspace> SetUpAsync(TestWorkspace workspace)
+    private static TestWorkspace SignedInAsAdmin(TestWorkspace workspace)
     {
-        CookieContainer browser = new();
-        await workspace.Server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
-        SignInState state = await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct);
-        workspace.Admin = workspace.SignedIn(browser, (state.Person!.Id, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        workspace.Admin = workspace.SignedIn(workspace._postgres.NewAdminBrowser(), (workspace._postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
         return workspace;
     }
 

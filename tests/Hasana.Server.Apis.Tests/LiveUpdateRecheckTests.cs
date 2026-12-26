@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);

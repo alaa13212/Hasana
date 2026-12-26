@@ -8,6 +8,7 @@ using Microsoft.Extensions.Primitives;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example");

@@ -7,6 +7,7 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Agents allowed from a password session while the provider's groups are the Team source.</summary>
+[Collection<OrganisationTests>]
 public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

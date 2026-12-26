@@ -13,6 +13,7 @@ using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class RequestedAndDueDatesTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly DateOnly REQUESTED = new(2026, 12, 20);

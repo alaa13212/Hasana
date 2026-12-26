@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>When Hasana has GitHub read a pull request for a person, how often, and what it says of one it cannot read.</summary>
+[Collection<OrganisationTests>]
 public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string REPOSITORY = "alnoor/site";

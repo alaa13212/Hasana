@@ -148,8 +148,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     [InlineData("Hasana__AzureBlob__ConnectionString", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files;Hasana:AzureBlob:ConnectionString=nonsense")]
     public async Task Wrong_configuration_stops_the_start_and_names_the_setting(string named, string settings)
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer server = new(database.ConnectionString, builder =>
+        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
             HasanaServer.WebOnly(builder);
             foreach (string[] setting in settings.Split(';').Select(pair => pair.Split('=', 2)))

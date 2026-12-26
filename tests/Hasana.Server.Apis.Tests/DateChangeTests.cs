@@ -12,6 +12,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly DateOnly REQUESTED = new(2026, 12, 18);

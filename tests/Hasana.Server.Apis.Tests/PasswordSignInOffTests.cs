@@ -8,6 +8,7 @@ using Hasana.Application.SignIn;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Reset and invite links while a workspace admin has turned password sign-in off.</summary>
+[Collection<OrganisationTests>]
 public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string MEMBER_EMAIL = "mona@alnoor.example";

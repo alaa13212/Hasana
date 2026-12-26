@@ -3,6 +3,7 @@ using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class PostgresContainerTests(PostgresContainer postgres)
 {
     private const int CLIENTS_AT_ONCE = 20_000;

@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Start dates and Milestones of imported tasks, and which project owns a Milestone that a Backlog and a Delivery project list.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaTaskPlanImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     /// <summary>A milestone given to Lina that Asana counts two subtasks of, beside an ordinary task.</summary>

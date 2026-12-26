@@ -22,6 +22,7 @@ using Npgsql;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Sara, a workspace admin whom Huda deactivates while Sara's session still lives.</summary>
+[Collection<OrganisationTests>]
 public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string ORGANISATION_HELD = "FOR UPDATE";

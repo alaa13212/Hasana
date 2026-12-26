@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class ProcessRoleTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromSeconds(30);

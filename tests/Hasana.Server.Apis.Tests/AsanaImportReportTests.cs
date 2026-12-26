@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Import report each load leaves: who reads it, which load it is of and when it goes.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaImportReportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

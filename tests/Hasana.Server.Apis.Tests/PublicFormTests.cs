@@ -26,6 +26,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Forms open to anyone with their link: who may open them, what they show and ask without an account, and the Outside requests they make.</summary>
+[Collection<OrganisationTests>]
 public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     [Fact]

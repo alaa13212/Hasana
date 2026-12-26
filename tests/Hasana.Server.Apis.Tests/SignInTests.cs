@@ -11,7 +11,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task The_workspace_admin_signs_in_with_their_password_and_out_again()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer browser = new();
         ISignInService signIn = server.Api<ISignInService>(browser);
 
@@ -29,7 +29,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [InlineData("nobody@alnoor.example", SetupTests.PASSWORD)]
     public async Task A_wrong_email_or_password_is_refused_without_saying_which(string email, string password)
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => signIn.SignInAsync(new PasswordSignIn { Email = email, Password = password }, Ct));
@@ -41,7 +41,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task Signing_out_without_a_session_does_nothing()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
 
         await signIn.SignOutAsync(Ct);
@@ -54,7 +54,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [InlineData(10)]
     public async Task A_session_goes_by_the_tests_clock_however_far_that_is_from_the_real_one(int years)
     {
-        await using HasanaSession server = postgres.SharedSession(TimeProvider.System.GetUtcNow().AddYears(years));
+        await using HasanaSession server = await postgres.SharedSessionAsync(TimeProvider.System.GetUtcNow().AddYears(years));
         CookieContainer browser = new();
         ISignInService signIn = await SignedInAsync(server, browser);
 
@@ -67,7 +67,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_ends_30_days_after_its_last_use()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         ISignInService signIn = await SignedInAsync(server, new CookieContainer());
 
         server.Clock.Advance(TimeSpan.FromDays(10));
@@ -82,7 +82,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_unused_for_30_days_has_ended()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         ISignInService signIn = await SignedInAsync(server, new CookieContainer());
 
         server.Clock.Advance(TimeSpan.FromDays(30) + TimeSpan.FromSeconds(1));
@@ -93,7 +93,7 @@ public sealed class SignInTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_started_on_one_web_container_works_on_another()
     {
-        await using HasanaSession first = postgres.SharedSession();
+        await using HasanaSession first = await postgres.SharedSessionAsync();
         CookieContainer browser = new();
         await SignedInAsync(first, browser);
 

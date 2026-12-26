@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class SetupTests(PostgresContainer postgres)
 {
     public const string ADMIN_EMAIL = "Huda@AlNoor.example";

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What the address GitHub delivers webhooks to reads, and how much of it at a time.</summary>
+[Collection<OrganisationTests>]
 public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifetime
 {
     /// <summary>A well-formed signature of nothing the app signed.</summary>

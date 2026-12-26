@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class SessionRecheckTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
@@ -25,7 +26,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_deactivated_person_cannot_sign_in_with_their_password_at_once()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, _) = await AddOmarAsync(server, admin);
         await DeactivateAsync(server.Api<IPersonService>(admin), email);
@@ -40,7 +41,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_deactivated_person_with_the_wrong_password_is_told_only_that_it_is_wrong()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, _) = await AddOmarAsync(server, admin);
         await DeactivateAsync(server.Api<IPersonService>(admin), email);
@@ -55,7 +56,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task The_session_of_a_deactivated_person_ends_at_the_next_re_check_within_30_minutes()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
         ISignInService omarsSignIn = server.Api<ISignInService>(omar);
@@ -71,7 +72,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_failed_re_check_answers_the_members_next_call_with_401_so_they_go_straight_to_sign_in()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
         await DeactivateAsync(server.Api<IPersonService>(admin), email);
@@ -85,7 +86,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task Every_browser_of_a_deactivated_person_is_told_so_at_whichever_call_comes_first_and_at_each_one_after()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
         await DeactivateAsync(server.Api<IPersonService>(admin), email);
@@ -101,7 +102,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_browser_whose_session_merely_ended_or_that_never_had_one_is_not_told_of_a_deactivated_account()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
         await using (HasanaDbContext db = server.OpenDatabase())
@@ -120,7 +121,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_that_passes_its_re_checks_never_ends_for_being_idle()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         ISignInService signIn = server.Api<ISignInService>(postgres.NewAdminBrowser());
 
         server.Clock.Advance(TimeSpan.FromHours(5));
@@ -134,7 +135,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_workspace_admin_cannot_deactivate_themselves_and_only_admins_deactivate()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
         IPersonService admins = server.Api<IPersonService>(admin);
@@ -161,7 +162,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task Deactivating_a_person_shows_in_the_list_of_people()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         (string email, _) = await AddOmarAsync(server, admin);
 
@@ -335,7 +336,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_deactivated_person_cannot_use_an_invite_they_had_not_yet_accepted()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
         CookieContainer admin = postgres.NewAdminBrowser();
         string email = $"recheck.{postgres.NextUniqueId()}@alnoor.example";
         SentInvite sent = await server.Api<IInviteService>(admin).InviteAsync(InviteTests.Form(form => form.Email = email), Ct);

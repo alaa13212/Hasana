@@ -9,6 +9,7 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What a message that leaves Hasana says of Outside requests.</summary>
+[Collection<OrganisationTests>]
 public sealed class OutsideMessageTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private const string DINAS_ACCOUNT = "U0DINA";

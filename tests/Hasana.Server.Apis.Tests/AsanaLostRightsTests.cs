@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Changes of the import from Asana whose admin, Noor, is deactivated while they wait for another change of it.</summary>
+[Collection<OrganisationTests>]
 public sealed class AsanaLostRightsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     /// <summary>The advisory lock a change of the import holds.</summary>

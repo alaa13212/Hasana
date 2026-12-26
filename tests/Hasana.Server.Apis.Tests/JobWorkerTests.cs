@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class JobWorkerTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromSeconds(30);

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Cloudflare Turnstile on Public forms, from the keys a workspace admin enters to the check of each sending.</summary>
+[Collection<OrganisationTests>]
 public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private HasanaSession Server => Cast.Workspace.Server;

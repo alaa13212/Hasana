@@ -17,6 +17,7 @@ using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class OrganisationSettingsTests(PostgresContainer postgres)
 {
     private const string MEMBER_EMAIL = "sara@alnoor.example";

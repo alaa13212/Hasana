@@ -2,6 +2,7 @@ using Hasana.Application.About;
 
 namespace Hasana.Server.Apis.Tests;
 
+[Collection<OrganisationTests>]
 public sealed class WalkingSkeletonTests(PostgresContainer postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -9,7 +10,7 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
     [Fact]
     public async Task The_shell_fetches_the_release_and_schema_through_the_API()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
 
         AboutInfo about = await server.Api<IAboutService>().GetAboutAsync(Ct);
 

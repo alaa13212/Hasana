@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Whose password signs them in, and keeps a session going, while the provider's groups are the Team source.</summary>
+[Collection<OrganisationTests>]
 public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string MEMBER_EMAIL = "mona@alnoor.example";

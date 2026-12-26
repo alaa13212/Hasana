@@ -310,7 +310,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task With_a_Redis_address_a_change_on_one_web_container_reaches_a_member_on_another()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        HasanaSession second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
 
         await (await ChangeWatchedOnAsync(workspace, second)).WaitAsync();
     }
@@ -319,7 +319,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Without_a_Redis_address_a_change_stays_on_its_own_web_container()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
-        HasanaServer second = workspace.AddServer();
+        HasanaSession second = workspace.AddServer();
 
         await (await ChangeWatchedOnAsync(workspace, second)).AssertNoneAsync();
     }
@@ -749,7 +749,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     /// <summary>Has a member of <paramref name="workspace" /> add a task in a project that another member watches through <paramref name="second" />; the watcher's signal.</summary>
-    private static async Task<ChangeSignal> ChangeWatchedOnAsync(TestWorkspace workspace, HasanaServer second)
+    private static async Task<ChangeSignal> ChangeWatchedOnAsync(TestWorkspace workspace, HasanaSession second)
     {
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
