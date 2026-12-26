@@ -123,7 +123,7 @@ internal sealed class FormTasks(
     {
         if (!form.IsAssigningNobody && !await db.IsTeamRetiredAsync(form.IntakeTeamId, cancellationToken))
         {
-            await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.IntakeTeamId ?? form.Project.TeamId))], cancellationToken);
+            await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.IntakeTeamId ?? form.Project.TeamId)) { OutsideFormId = task.IsOutside ? form.Id : null }], cancellationToken);
             return;
         }
 
@@ -133,7 +133,7 @@ internal sealed class FormTasks(
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = senderId });
         }
 
-        await notices.ProduceFormTaskUnassignedAsync(task, form.Project.TeamId, cancellationToken);
+        await notices.ProduceFormTaskUnassignedAsync(task, form, cancellationToken);
     }
 
     /// <summary><paramref name="form" /> as the caller sends it, with what <paramref name="content" /> holds.</summary>

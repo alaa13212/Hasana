@@ -87,7 +87,7 @@ public sealed class InboxItem
     /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, whose description mentions the recipient, or whose Form or Rule the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
-    /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
+    /// <summary>The id of the Form that took its last Outside request for the day, or that the Outside request the item tells of came through; null for any other and once the Form is gone.</summary>
     public long? FormId { get; set; }
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
@@ -157,8 +157,8 @@ public sealed class InboxItem
 
     public Project? Project { get; set; }
 
-    /// <summary>The Form the notice is about, whose deletion takes the item with it.</summary>
-    [DeleteBehavior(DeleteBehavior.Cascade)]
+    /// <summary>The Form the notice names, whose deletion leaves the item without it.</summary>
+    [DeleteBehavior(DeleteBehavior.SetNull)]
     public Form? Form { get; set; }
 
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
@@ -267,6 +267,7 @@ public sealed class InboxItem
         TeamId = other.TeamId;
         FileName = other.FileName;
         ProjectId = other.ProjectId;
+        FormId = other.FormId;
         ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
         DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
         IsMentionedInAnswer = other.IsMentionedInAnswer;

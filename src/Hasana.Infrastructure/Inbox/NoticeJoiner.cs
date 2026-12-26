@@ -55,7 +55,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         long[] itemIds = waiting.Notices.Select(notice => notice.Item.Id).Distinct().ToArray();
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Team)
             .Include(item => item.Comment).Include(item => item.StatusUpdateComment).Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
-            .Include(item => item.WizardRound)
+            .Include(item => item.WizardRound).Include(item => item.Form)
             .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null
                            && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
             .ToListAsync(cancellationToken);
@@ -80,11 +80,11 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     {
         InboxItem first = told[0].Item;
         List<InboxItem> counted = told.Select(item => item.Item).ToList();
-        HashSet<long> knownRules = (await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), counted.Select(item => item.RuleId), cancellationToken)).Except(hidden.RuleIds).ToHashSet();
+        KnownNames known = await db.ReadKnownNamesAsync(new InboxReading(await visibility.GetScopeAsync(cancellationToken), hidden), counted, cancellationToken);
         IReadOnlyList<WrittenWords> written = first.GroupKey is null ? await ReadReasonsAsync(counted, DUE_DATE_MOVES, cancellationToken) : await ReadWordsAsync(counted, cancellationToken);
         bool hasWords = !told.Any(item => item.IsPrivate) && !written.Distinct().Skip(1).Any();
         string words = hasWords ? await ExcerptOfAsync(written[0], hidden, cancellationToken) : string.Empty;
-        return NoticeMessage.Count(told, new MessageText(writer.WriteGroup(GroupWording.Of(counted, knownRules), first.Recipient.Language), words));
+        return NoticeMessage.Count(told, new MessageText(writer.WriteGroup(GroupWording.Of(counted, known), first.Recipient.Language), words));
     }
 
     /// <summary>The message in which the first of <paramref name="told" />, all about one task, speaks for the others.</summary>

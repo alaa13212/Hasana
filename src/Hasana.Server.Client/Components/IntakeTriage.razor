@@ -59,6 +59,10 @@
                 <ItemTemplate Context="row">
                     <span class="item-name">
                         <a id="@LinkIdOf(row.Id)" class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a>
+                        @if (row.IsOutside)
+                        {
+                            <span id="@($"intake-outside-{row.Id}")" class="badge badge-soft">@Localizer["OutsideRequest"]</span>
+                        }
                         @if (row.Status != WorkStatus.ToDo)
                         {
                             <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
@@ -101,7 +105,7 @@
                                             ValueChanged="id => AssignAsync(row.Id, group.TeamId, id)"/>
                             <MoreActionsMenu Id="@($"intake-actions-{row.Id}")" IsOpen="_menuTaskId == row.Id" IsOpenChanged="isOpen => _menuTaskId = isOpen ? row.Id : null">
                                 <FormDialog Id="@($"intake-ask-{row.Id}")" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-ghost btn-sm justify-start"
-                                            Model="ask" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
+                                            OffReason="@(row.Requester is null ? Localizer["NobodyToAsk"].Value : null)" Model="ask" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
                                     <TextField Id="@($"intake-question-{row.Id}")" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true"
                                                @bind-Value="ask.Question"/>
                                 </FormDialog>

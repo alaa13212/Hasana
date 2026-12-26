@@ -25,6 +25,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string GROUP_PREFIX = "Group";
     private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
+    private const string OUTSIDE_REQUESTS_KEY = "GroupOutsideRequests";
     private const string GIVERS_KEY = "Givers";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
@@ -54,6 +55,9 @@ internal sealed class NoticeWriter : INoticeWriter
     public string WriteGroup(GroupWording wording, Language language)
     {
         CultureInfo culture = language.CreateCulture();
+        if (wording.OutsideForm is not null)
+            return string.Format(culture, TemplateOf(OUTSIDE_REQUESTS_KEY + wording.Count.PluralForm(), culture), wording.Count, wording.OutsideForm.Isolated());
+
         string actor = wording switch
         {
             { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),

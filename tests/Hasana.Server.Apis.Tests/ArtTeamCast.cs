@@ -37,6 +37,9 @@ internal sealed class ArtTeamCast : IAsyncDisposable
         return await FillAsync(workspace);
     }
 
+    /// <summary>Starts the cast on an install with an https address.</summary>
+    public static async Task<ArtTeamCast> StartOnHttpsAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps));
+
     /// <summary>Starts the cast on a server that runs every background worker.</summary>
     public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
 

@@ -543,6 +543,18 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
   </data>
+  <data name="GroupOutsideRequestsTwo" xml:space="preserve">
+    <value>وصل طلبان من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsFew" xml:space="preserve">
+    <value>وصلت {0:N0} طلبات من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsMany" xml:space="preserve">
+    <value>وصل {0:N0} طلبًا من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsOther" xml:space="preserve">
+    <value>وصل {0:N0} طلب من الخارج عبر {1}</value>
+  </data>
   <data name="OpenInHasana" xml:space="preserve">
     <value>الفتح في Hasana</value>
   </data>

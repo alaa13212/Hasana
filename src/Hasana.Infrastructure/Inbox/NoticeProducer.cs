@@ -135,9 +135,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken) =>
         ProducePlacedAsync([new PlacedTask(task, new AssignmentPlacement(teamId))], cancellationToken);
 
-    public async Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
+    public async Task ProduceFormTaskUnassignedAsync(TaskItem task, Form form, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, At = clock.GetUtcNow() };
+        long teamId = form.Project.TeamId;
+        Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, FormId = task.IsOutside ? form.Id : null, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
@@ -170,7 +171,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         Notice notice = new() { Kind = NoticeKind.Assigned, ActorId = MakerId(), At = clock.GetUtcNow() };
         await DeliverAsync(placed.Select(task => task.Placement.AssigneeId is { } assigneeId
             ? new Delivery(notice with { TaskId = task.Task.Id }, [assigneeId])
-            : new Delivery(notice with { Kind = NoticeKind.LandedInIntake, TaskId = task.Task.Id, TeamId = task.Placement.TeamId }, told[task.Placement.TeamId])).ToList(), cancellationToken);
+            : new Delivery(notice with { Kind = NoticeKind.LandedInIntake, TaskId = task.Task.Id, TeamId = task.Placement.TeamId, FormId = task.OutsideFormId }, told[task.Placement.TeamId])).ToList(), cancellationToken);
     }
 
     public async Task ProduceDepartureAsync(Departure departure, CancellationToken cancellationToken)

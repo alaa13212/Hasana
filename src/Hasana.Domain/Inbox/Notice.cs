@@ -61,7 +61,7 @@ public sealed record Notice
     /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, which passed its Target finish, or whose Form or Rule the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; init; }
 
-    /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
+    /// <summary>The id of the Form that took its last Outside request for the day, or that the Outside request the notice tells of came through; null for any other.</summary>
     public long? FormId { get; init; }
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>

@@ -607,6 +607,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>
     ///     A new open task as the task's next copy, its dates <paramref name="days" /> later and made at <paramref name="now" />: it keeps the name,
     ///     description, Requester, assignee and project, and nothing of the task's comments, Reviews, Decisions, subtasks or Suggested assignee.
+    ///     The copy of an Outside request is none itself and has no Requester.
     /// </summary>
     public TaskItem CopyShiftedBy(int days, DateTimeOffset now)
     {
@@ -620,7 +621,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             RequestedDate = RequestedDate?.AddDays(days),
             DueDate = DueDate?.AddDays(days),
             StartDate = StartDate?.AddDays(days),
-            RequesterId = RequesterId,
+            RequesterId = IsOutside ? null : RequesterId,
             AssigneeId = AssigneeId,
             AssigneeTeamId = AssigneeTeamId,
             AssignedAt = AssigneeId is null ? null : now,

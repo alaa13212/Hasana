@@ -24,6 +24,9 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for Milestones.</summary>
     public const string MILESTONE = "milestone";
 
+    /// <summary>The value of <see cref="SearchOperator.Is" /> for Outside requests.</summary>
+    public const string OUTSIDE = "outside";
+
     /// <summary>The value of <see cref="SearchOperator.Is" /> for late projects.</summary>
     public const string LATE = "late";
 

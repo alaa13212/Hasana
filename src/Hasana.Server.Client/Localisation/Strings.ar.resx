@@ -6231,6 +6231,9 @@
   <data name="FilterFieldForm" xml:space="preserve">
     <value>النموذج</value>
   </data>
+  <data name="FilterFieldOutside" xml:space="preserve">
+    <value>خارجي</value>
+  </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>المعالم لمشاريع التسليم فقط.</value>
   </data>
@@ -12005,6 +12008,12 @@
   </data>
   <data name="SomeoneOutside" xml:space="preserve">
     <value>شخص من الخارج</value>
+  </data>
+  <data name="OutsideRequestNote" xml:space="preserve">
+    <value>أرسل هذا الطلب شخص من الخارج، لذا ليس له طالب مهمة. لا يُبلغه Hasana بأي شيء، فالرد عليه يعود إليكم.</value>
+  </data>
+  <data name="NobodyToAsk" xml:space="preserve">
+    <value>ليس لهذا الطلب طالب مهمة تسأله.</value>
   </data>
   <data name="OutsideRequest" xml:space="preserve">
     <value>خارجي</value>
