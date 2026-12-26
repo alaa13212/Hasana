@@ -44,6 +44,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>When the stored copy that the last load showed was made; null when Hasana answered.</summary>
     protected DateTimeOffset? CopiedAt { get; private set; }
 
+    /// <summary>Whether the component has left the screen.</summary>
+    protected bool HasLeft => _isDisposed;
+
     /// <summary>The live items this component watches while it stays on screen.</summary>
     protected virtual IEnumerable<LiveItem> Watching => [];
 

@@ -103,6 +103,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     protected sealed override async Task OnParametersSetAsync()
     {
+        if (HasLeft)
+            return;
+
         if (_shownPage != Target)
             LeavePage();
 
@@ -122,7 +125,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
         Task loading = _loading;
         await loading;
-        if (loading == _loading)
+        if (loading == _loading && !HasLeft)
             await OnLoadedAsync();
     }
 
