@@ -16,7 +16,7 @@ internal sealed class StatusOwings(HasanaDbContext db) : IStatusOwings
     public async Task<IReadOnlyList<ProjectStatusDue>> ReadNextAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         List<StatusRow> rows = await RowsOf(WithCadence(projects)).ToListAsync(cancellationToken);
-        return rows.Select(row => (row.Id, Due: ScheduleOf(row, calendar).NextAfter(LatestOf(row)))).Where(row => row.Due is not null).Select(row => new ProjectStatusDue(row.Id, row.Due!.Value)).ToList();
+        return rows.Select(row => (row.Id, DueDate: ScheduleOf(row, calendar).NextAfter(LatestOf(row)))).Where(row => row.DueDate is not null).Select(row => new ProjectStatusDue(row.Id, row.DueDate!.Value)).ToList();
     }
 
     public async Task<StatusOwingPage> ReadPageAsync(IQueryable<Project> projects, WorkingCalendar calendar, CancellationToken cancellationToken)

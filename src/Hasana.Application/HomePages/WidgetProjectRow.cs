@@ -1,6 +1,5 @@
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
-using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.HomePages;
 
@@ -8,7 +7,6 @@ namespace Hasana.Application.HomePages;
 public sealed record WidgetProjectRow(
     long ProjectId,
     string Name,
-    ItemVisibility Visibility,
     string TeamName,
     ProjectHeadline Headline,
     PortfolioProjectFacts Facts,
@@ -17,7 +15,7 @@ public sealed record WidgetProjectRow(
 {
     /// <summary>The row of the project of <paramref name="readout" />, with what its Status updates say.</summary>
     public static WidgetProjectRow From(PortfolioProjectReadout readout, WidgetProjectStatus status) =>
-        new(readout.Project.Id, readout.Project.Name, readout.Project.Visibility, readout.Project.Team.Name, readout.Headline, readout.Facts, status.LatestUpdate, status.IsLate);
+        new(readout.Project.Id, readout.Project.Name, readout.Project.Team.Name, readout.Headline, readout.Facts, status.LatestUpdate, status.IsLate);
 }
 
 /// <summary>What a project's Status updates say: the latest, null for none, and whether the next one is late.</summary>

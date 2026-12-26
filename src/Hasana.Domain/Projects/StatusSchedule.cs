@@ -62,14 +62,14 @@ public sealed class StatusSchedule
     }
 
     /// <summary>The day the project's next update is due after its latest update <paramref name="latest" />, null for none: the missed one while it is late; null when none is coming.</summary>
-    public StatusDue? NextAfter(StatusMark? latest)
+    public DateOnly? NextAfter(StatusMark? latest)
     {
         if (_cadence == StatusCadence.Off || (latest is { } last && IsStoppedBy(last)))
             return null;
 
         return OwingAfter(latest) is { IsLate: true } owing
-            ? new StatusDue(owing.DueDate, IsLate: true)
-            : new StatusDue(_periods.NextDueFrom(_calendar.Today, latest is { } mark ? _calendar.DayOf(mark.PostedAt) : null), IsLate: false);
+            ? owing.DueDate
+            : _periods.NextDueFrom(_calendar.Today, latest is { } mark ? _calendar.DayOf(mark.PostedAt) : null);
     }
 
     /// <summary>Whether the latest update <paramref name="latest" /> stops the cadence: On hold, Dropped, or a Complete one from Asana in a project not reopened in Hasana.</summary>

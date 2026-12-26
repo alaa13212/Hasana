@@ -13,7 +13,6 @@ using Hasana.Domain.HomePages;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
 using Hasana.Server.Client.ActivityGrids;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -318,7 +317,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
 
     private static string? Text(IElement within, string selector) => within.QuerySelector(selector)?.TextContent.Trim();
 
-    private static WidgetProjectRow Troubled() => new(DefaultServerAnswers.LAUNCH, "Launch", ItemVisibility.Public, "Art",
+    private static WidgetProjectRow Troubled() => new(DefaultServerAnswers.LAUNCH, "Launch", "Art",
         new ProjectHeadline(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.OffTrack, TODAY.AddDays(-2), true, null),
         new PortfolioProjectFacts(MONA, new MilestoneProgress(2, 1, new MilestoneView(TASK, "Beta", TODAY.AddDays(3), false, false)), 0, DefaultServerAnswers.POSTED, null, 0),
         new StatusUpdateSummary(1, StatusUpdateValue.OffTrack, "Week 12", MONA, DefaultServerAnswers.POSTED, false), true);
@@ -326,7 +325,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
     private static RecentActivityItem Completed(long entryId) =>
         new(RecentActivityKind.TaskCompleted, entryId, BY_MONA, DefaultServerAnswers.POSTED, "Sketch the hero") { TaskId = TASK, ProjectName = "Website" };
 
-    private static WidgetProjectRow Backlog() => new(DefaultServerAnswers.IDEAS, "Ideas", ItemVisibility.Public, "Engineering",
+    private static WidgetProjectRow Backlog() => new(DefaultServerAnswers.IDEAS, "Ideas", "Engineering",
         new ProjectHeadline(ProjectKind.Backlog, false, 5, 1, null, null, false, new BacklogHealth(4, new OldestOpenTask(12, TASK, "Old idea"), 1, 30)),
         new PortfolioProjectFacts(null, null, 0, null, null, 0), null, false);
 

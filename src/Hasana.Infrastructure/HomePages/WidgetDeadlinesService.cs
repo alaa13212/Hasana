@@ -89,7 +89,7 @@ internal sealed class WidgetDeadlinesService(
         int startMonth = await db.ReadGoalYearStartMonthAsync(cancellationToken);
         IEnumerable<Entry> ofGoals = reminders.Select(goal => (goal.GoalId, Day: goal.NextUpdateDue(calendar, startMonth))).Where(goal => goal.Day is not null)
             .Select(goal => new Entry { Kind = DeadlineKind.GoalStatusUpdate, ItemId = goal.GoalId, Day = goal.Day!.Value, IsReadable = readableGoalIds.Contains(goal.GoalId) });
-        return projectDues.Select(due => new Entry { Kind = DeadlineKind.ProjectStatusUpdate, ItemId = due.ProjectId, Day = due.Due.DueDate, IsReadable = readableProjectIds.Contains(due.ProjectId) })
+        return projectDues.Select(due => new Entry { Kind = DeadlineKind.ProjectStatusUpdate, ItemId = due.ProjectId, Day = due.DueDate, IsReadable = readableProjectIds.Contains(due.ProjectId) })
             .Concat(ofGoals).ToList();
     }
 

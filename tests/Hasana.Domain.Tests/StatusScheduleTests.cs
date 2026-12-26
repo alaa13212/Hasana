@@ -147,10 +147,10 @@ public sealed class StatusScheduleTests
         StatusSchedule schedule = Schedule(StatusCadence.Weekly);
         StatusMark tuesday = new(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero), StatusUpdateValue.OnTrack);
 
-        Assert.Equal(new StatusDue(new DateOnly(2026, 12, 17), IsLate: false), schedule.NextAfter(null));
-        Assert.Equal(new StatusDue(new DateOnly(2026, 12, 24), IsLate: false), At(schedule, new DateOnly(2026, 12, 15)).NextAfter(tuesday));
-        Assert.Equal(new StatusDue(new DateOnly(2026, 12, 17), IsLate: false), At(schedule, new DateOnly(2026, 12, 17)).NextAfter(null));
-        Assert.Equal(new StatusDue(new DateOnly(2026, 12, 17), IsLate: true), At(schedule, new DateOnly(2026, 12, 18)).NextAfter(null));
+        Assert.Equal(new DateOnly(2026, 12, 17), schedule.NextAfter(null));
+        Assert.Equal(new DateOnly(2026, 12, 24), At(schedule, new DateOnly(2026, 12, 15)).NextAfter(tuesday));
+        Assert.Equal(new DateOnly(2026, 12, 17), At(schedule, new DateOnly(2026, 12, 17)).NextAfter(null));
+        Assert.Equal(new DateOnly(2026, 12, 17), At(schedule, new DateOnly(2026, 12, 18)).NextAfter(null));
         Assert.Null(schedule.NextAfter(tuesday with { Value = StatusUpdateValue.OnHold }));
         Assert.Null(Schedule(StatusCadence.Off).NextAfter(null));
     }
