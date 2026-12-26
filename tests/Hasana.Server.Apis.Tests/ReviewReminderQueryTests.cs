@@ -58,7 +58,7 @@ public sealed class ReviewReminderQueryTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await _queries.StartIsolatedWorkspaceAsync(postgres);
+        _workspace = await _queries.StartAloneAsync(postgres);
         _teamId = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_teamId, TeamRole.Lead));
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (_teamId, TeamRole.Member));

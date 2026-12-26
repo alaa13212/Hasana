@@ -48,11 +48,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # The lint job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
+      # The lint-and-tests job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
       - name: Whitespace
         run: dotnet format whitespace . --folder --verify-no-changes
 
-  lint:
+  lint-and-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -70,6 +70,19 @@ jobs:
       - name: Third-party notices are up to date
         if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
+      # Every test but those of the API, on the build that is there already.
+      - name: Test
+        if: ${{ !cancelled() && contains(steps.setup.outputs.projects, 'tests/') }}
+        env:
+          PROJECTS: ${{ steps.setup.outputs.projects }}
+        run: |
+          failed=
+          for tests in $(echo "$PROJECTS" | grep '^tests/'); do
+            name=$(basename "$tests" .csproj)
+            [ "$name" != Hasana.Server.Apis.Tests ] || continue
+            "tests/$name/bin/Debug/net11.0/$name" -noColor || failed="$failed $name"
+          done
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 
   api-tests:
     runs-on: ubuntu-latest
@@ -91,7 +104,7 @@ jobs:
         id: setup
         with:
           tools: 'false'
-      # The lint job runs the analyzers.
+      # The lint-and-tests job runs the analyzers.
       - name: Build
         if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
         run: dotnet build tests/Hasana.Server.Apis.Tests -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
@@ -99,33 +112,9 @@ jobs:
         if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
         run: sh scripts/test-shard.sh Hasana.Server.Apis.Tests ${{ matrix.share }}/${{ strategy.job-total }}
 
-  other-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/setup-build
-        id: setup
-        with:
-          tools: 'false'
-      - name: Build
-        if: contains(steps.setup.outputs.projects, 'tests/')
-        run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
-      - name: Test
-        if: contains(steps.setup.outputs.projects, 'tests/')
-        run: |
-          failed=
-          for tests in tests/*/bin/Debug/net11.0; do
-            name=$(basename "${tests%/bin/*}")
-            [ "$name" != Hasana.Server.Apis.Tests ] || continue
-            "$tests/$name" -noColor || failed="$failed $name"
-          done
-          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
-
   # One result for the whole run.
   build-and-test:
-    needs: [scripts, lint, api-tests, other-tests]
+    needs: [scripts, lint-and-tests, api-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:

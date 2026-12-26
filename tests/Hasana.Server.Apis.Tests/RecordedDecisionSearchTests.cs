@@ -26,7 +26,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));

@@ -32,7 +32,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres), new ArtAndEngineeringCast.Seats(Mona: TeamRole.Lead));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres), new ArtAndEngineeringCast.Seats(Mona: TeamRole.Lead));
         _huda = await _cast.Workspace.AddPersonToAsync("Huda Nasser", (_cast.ArtId, TeamRole.Member));
         _sketch = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
         _ink = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ink the hero");

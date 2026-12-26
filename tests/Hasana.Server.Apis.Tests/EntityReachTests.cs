@@ -54,16 +54,16 @@ public sealed class EntityReachTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_changed_member_capacity_reaches_the_Intakes_and_a_changed_completion_window_the_Backlogs()
     {
-        await using TestWorkspace isolated = await TestWorkspace.StartIsolatedAsync(postgres);
-        long team = await isolated.CreateTeamAsync("Art");
-        TestWorkspace.Member sara = await isolated.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
+        long team = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));
         long backlog = await sara.CreateBacklogAsync("Chores", team);
         ChangeSignal onIntake = new();
         ChangeSignal onBacklog = new();
-        IChangeFeed feed = isolated.Server.ChangeFeed(sara.Browser);
+        IChangeFeed feed = workspace.Server.ChangeFeed(sara.Browser);
         await using IAsyncDisposable intakeWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Intake, team), onIntake.SignalAsync);
         await using IAsyncDisposable backlogWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, backlog), onBacklog.SignalAsync);
-        IOrganisationSettingsService settings = isolated.Server.Api<IOrganisationSettingsService>(isolated.Admin.Browser);
+        IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
 
         OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
         form.MemberCapacity++;

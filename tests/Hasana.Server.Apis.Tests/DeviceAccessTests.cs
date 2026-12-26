@@ -38,7 +38,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres), new ArtAndEngineeringCast.Seats(TeamRole.Lead, TeamRole.Dispatcher));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres), new ArtAndEngineeringCast.Seats(TeamRole.Lead, TeamRole.Dispatcher));
         _project = await _cast.Mona.CreateProjectAsync(PROJECT_NAME, _cast.ArtId);
         _device = new TestDevice(_cast.Workspace.Server, _cast.Omar.Browser);
     }

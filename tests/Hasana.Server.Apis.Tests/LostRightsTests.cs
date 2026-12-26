@@ -14,7 +14,6 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,11 +48,8 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_deadlocks)));
-        });
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
+        _workspace.Server.Intercept(_deadlocks);
         _studio = await _workspace.CreateTeamAsync("Studio");
         _art = await _workspace.CreateTeamAsync("Art", _studio);
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_studio, TeamRole.Lead));

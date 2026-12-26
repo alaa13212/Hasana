@@ -18,7 +18,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task Google_is_asked_at_every_sign_in_for_a_token_that_ends_the_session_once_it_is_revoked()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.IsGoogle = true;
         CookieContainer admin = await ConnectedAsync(server);
         CookieContainer first = new();
@@ -42,7 +42,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [InlineData(true, "openid email profile offline_access")]
     public async Task Only_Google_gets_Googles_parameters(bool isEntra, string scope)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.IsEntra = isEntra;
         CookieContainer admin = await ConnectedAsync(server);
 
@@ -59,7 +59,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_that_lists_only_the_offline_access_scope_counts_as_giving_refresh_tokens_before_anyone_signs_in()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.IsEntra = true;
 
         Assert.True(await HasRefreshTokensAsync(server, await ConnectedAsync(server)));
@@ -68,7 +68,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task The_settings_follow_what_sign_ins_bring_when_the_provider_stops_and_starts_giving_refresh_tokens()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await ConnectedAsync(server);
         Assert.True(await HasRefreshTokensAsync(server, admin));
 
@@ -84,7 +84,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task One_active_person_without_a_refresh_token_is_enough_whoever_signs_in_after_them()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await ConnectedAsync(server);
         server.Provider.ShouldWithholdRefreshTokens = true;
         await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
@@ -100,7 +100,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task After_a_change_of_issuer_a_person_without_a_refresh_token_counts_until_they_sign_in_again()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await ConnectedAsync(server);
         server.Provider.ShouldWithholdRefreshTokens = true;
         await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
@@ -118,7 +118,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task A_refresh_token_of_another_issuer_says_nothing_of_the_new_one()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await ConnectedAsync(server);
         await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
         server.Provider.IsGoogle = true;
@@ -130,7 +130,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     [Fact]
     public async Task Signing_in_again_with_the_same_outcome_writes_nothing_to_the_person()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         await ConnectedAsync(server);
         await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
         string before = await RowVersionAsync(server);

@@ -20,7 +20,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
 
     private TestWorkspace _workspace = null!;
 
-    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -64,7 +64,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         Assert.False(unread.Asked.IsCompleted);
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task A_delivery_waits_for_a_place_and_is_taken_when_one_comes_free()
     {
         await ConnectAsync();
@@ -85,7 +85,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         Assert.All(await Task.WhenAll(held).WaitAsync(PATIENCE, Ct), status => Assert.Equal(StatusCodes.Status401Unauthorized, status));
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task A_delivery_no_place_comes_free_for_fails_unread()
     {
         await ConnectAsync();
@@ -109,7 +109,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         await Task.WhenAll(held).WaitAsync(PATIENCE, Ct);
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task Senders_that_never_finish_lose_their_places()
     {
         await ConnectAsync();
@@ -144,6 +144,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
             http.Request.Headers["X-Hub-Signature-256"] = delivery.Signature;
             http.Request.ContentLength = delivery.Length;
             http.Request.Body = delivery.Body;
+            _workspace.Server.Mark(http.Request);
         }, Ct);
         return answered.Response.StatusCode;
     }

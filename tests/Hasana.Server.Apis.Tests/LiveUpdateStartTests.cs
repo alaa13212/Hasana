@@ -19,7 +19,7 @@ public sealed class LiveUpdateStartTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.WebOnly);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(_workspace);
         _mona = cast.Mona;
         long project = await _mona.CreateProjectAsync("Spring release", cast.ArtId);

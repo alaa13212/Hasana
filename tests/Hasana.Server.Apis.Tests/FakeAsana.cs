@@ -59,19 +59,6 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>How many times <paramref name="path" /> was asked.</summary>
     public int TimesAsked(string path) => _asked.Count(asked => asked == path);
 
-    public void Reset()
-    {
-        _limits.Clear();
-        _asked.Clear();
-        Used.Clear();
-        Changed.Clear();
-        Errors.Clear();
-        _gates.Clear();
-        IsDown = false;
-        Restore(Tokens, KNOWN_TOKENS);
-        Restore(Files, KNOWN_FILES);
-    }
-
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         HttpResponseMessage answer = Answer(request);
@@ -86,13 +73,6 @@ internal sealed class FakeAsana : HttpMessageHandler
         }
 
         return answer;
-    }
-
-    private static void Restore<TValue>(ConcurrentDictionary<string, TValue> table, Dictionary<string, TValue> known)
-    {
-        table.Clear();
-        foreach ((string key, TValue value) in known)
-            table[key] = value;
     }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string json) =>

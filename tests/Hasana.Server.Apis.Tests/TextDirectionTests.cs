@@ -41,7 +41,7 @@ public sealed class TextDirectionTests(PostgresContainer postgres) : IAsyncLifet
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("منى Al-Saud", (art, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("إطلاق Hasana", art);

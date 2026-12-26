@@ -35,7 +35,7 @@ public sealed class HostileTextTests(PostgresContainer postgres)
     [Fact]
     public async Task Files_made_to_exhaust_the_highlighter_end_in_plain_text_in_time_and_hold_up_nobody()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
         long project = await mona.CreateProjectAsync("Spring release", art);
@@ -146,7 +146,7 @@ public sealed class HostileTextTests(PostgresContainer postgres)
 
         public static async Task<SilentTable> StartAsync(PostgresContainer postgres)
         {
-            TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+            TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
             long art = await workspace.CreateTeamAsync("Art");
             TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
             TestWorkspace.Member omar = await workspace.AddPersonAsync("Omar Salem");

@@ -20,7 +20,6 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly RecordingNoticeChannel _channel = new();
     private ArtTeamCast _cast = null!;
     private long _task;
 
@@ -28,7 +27,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtTeamCast.StartAsync(postgres, HasanaServer.Notices(_channel));
+        _cast = await ArtTeamCast.StartAsync(postgres);
         _task = await AddDoneAsync(_cast.Mona.Id);
         await Inbox.MarkQueueSeenAsync(InboxQueue.Activity, Ct);
     }
@@ -255,14 +254,14 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
     [Fact]
     public async Task No_Notice_channel_is_handed_one()
     {
-        int before = _channel.Delivered.Count;
+        int before = _cast.Workspace.Server.Notices.Delivered.Count;
 
         await GiveAsync(_cast.Dina);
         await GiveAsync(_cast.Sami);
         await Service(_cast.Sami).TakeBackAppreciationAsync(_task, Ct);
 
         Assert.Single(await ToldAsync());
-        Assert.Equal(before, _channel.Delivered.Count);
+        Assert.Equal(before, _cast.Workspace.Server.Notices.Delivered.Count);
     }
 
     [Fact]
