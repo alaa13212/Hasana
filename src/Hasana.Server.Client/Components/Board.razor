@@ -64,6 +64,7 @@
     /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
     private RenderFragment Column(BoardColumn column) => __builder =>
     {
+        DateOnly? today = Calendar?.Today;
         <section @key="column.Key" class="board-column snap-start"
                  aria-labelledby="@($"board-heading-{column.Key}")" data-drag-id="@(column.IsNamed ? column.SectionId : null)">
             @if (column.IsNamed)
@@ -87,7 +88,7 @@
                  data-section-id="@(column.CanDrop ? column.SectionId : null)">
                 @foreach (TaskRow task in column.Tasks)
                 {
-                    @Card(task)
+                    @Card(task, today)
                 }
             </div>
             @if (column.CanDrop && Detail.CanEdit)
@@ -101,14 +102,16 @@
         : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key"/>;
 
     /// <summary>One task's card, which the person opens by its body or name.</summary>
-    private RenderFragment Card(TaskRow task) => __builder =>
+    private RenderFragment Card(TaskRow task, DateOnly? today) => __builder =>
     {
         <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-            <TaskCard Task="task" CanEdit="Detail.CanEdit" OnLiked="OnChanged" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
-                <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
-                    <UserText Text="@task.Name"/>
-                </button>
-            </TaskCard>
+            <RenderedOnChange Inputs="InputsOf(task, today)">
+                <TaskCard Task="task" CanEdit="Detail.CanEdit" OnLiked="OnChanged" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
+                    <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
+                        <UserText Text="@task.Name"/>
+                    </button>
+                </TaskCard>
+            </RenderedOnChange>
         </article>
     };
 
