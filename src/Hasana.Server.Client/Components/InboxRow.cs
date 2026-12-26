@@ -24,6 +24,12 @@ public sealed record InboxRow
     /// <summary>Whether something in the row waits for an answer of the reader or their team, beyond a task to do.</summary>
     public bool IsWaiting => Items.Any(item => item.AccessRequest is not null || (!item.Standing.IsSettled && NoticeFacts.Of(item.Kind) is { Answerer: InboxAnswerer.Reader or InboxAnswerer.Team, Subject: not InboxSubject.Assignment }));
 
+    /// <summary>Whether everything in the row is dealt with, by the reader or another.</summary>
+    public bool IsSettled => Items.All(item => item.Standing.IsSettled);
+
+    /// <summary>The key of the words for how the row's item is dealt with.</summary>
+    public string SettledKey => NoticeFacts.Of(Item.Kind).Answerer == InboxAnswerer.Others ? "NoLongerLate" : "NoLongerWaiting";
+
     /// <summary>The words of the row.</summary>
     public string Text => IsGroup ? Item.Group!.Text : Item.Text;
 

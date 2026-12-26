@@ -58,6 +58,7 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         Assert.Equal([FilterField.WhoMustAct, FilterField.Assignee], FieldsOf(home.Find("#my-number-owed")));
         Assert.Equal([FilterField.Assignee, FilterField.WhoMustAct, FilterField.CompletedOn], FieldsOf(home.Find("#my-number-waiting")));
         Assert.Equal(["my-number-late"], home.FindAll("#my-number .is-late").Select(tile => tile.Id));
+        Assert.Equal(["my-number-completed", "my-number-waiting"], home.FindAll("#my-number .is-none").Select(tile => tile.Id));
         AssertFitsAPhone(home);
     }
 

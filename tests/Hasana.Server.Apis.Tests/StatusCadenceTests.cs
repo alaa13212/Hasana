@@ -133,6 +133,17 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task What_told_a_leader_of_a_late_update_is_dealt_with_once_the_owner_posts_one()
+    {
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+        Assert.False(Assert.Single(await ActivityAsync(_cast.Sami)).Standing.IsSettled);
+
+        await PostAsync(StatusUpdateValue.OnTrack);
+
+        Assert.True(Assert.Single(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate).Standing.IsSettled);
+    }
+
+    [Fact]
     public async Task With_no_owner_the_team_s_own_lead_and_Dispatchers_are_reminded_and_with_no_leaders_the_nearest_lead_above_is_reminded_and_told()
     {
         long print = await _cast.Workspace.CreateTeamAsync("Print", _cast.StudioId);

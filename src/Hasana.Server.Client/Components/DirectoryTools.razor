@@ -1,14 +1,9 @@
-@using Hasana.Domain.Names
 @using Hasana.Server.Client.Browser
 @inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="directory-tools">
-    @if (Search.Length > 0 || Count > MOST_WITHOUT_SEARCH)
-    {
-        <input id="@($"find-{Kind}")" type="search" class="input input-sm find-box" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@FindText" aria-label="@FindText"
-               value="@Search" @oninput="typed => SearchChanged.InvokeAsync(typed.Value?.ToString() ?? string.Empty)"/>
-    }
+    <FindBox Id="@($"find-{Kind}")" Text="@FindText" Count="Count" Value="@Search" ValueChanged="SearchChanged"/>
     @if (Count > 1)
     {
         <ToggleField Id="@($"{Kind}s-by-team")" Class="toggle-sm" Label="@Localizer["GroupByTeam"]" Value="IsByTeam" ValueChanged="GroupAsync" ValueExpression="() => IsByTeam"/>
@@ -16,9 +11,6 @@
 </div>
 
 @code {
-    /// <summary>The most items a person finds their way in without a search.</summary>
-    private const int MOST_WITHOUT_SEARCH = 5;
-
     private const string BY_TEAM = "true";
 
     /// <summary>What is listed, in the element ids and in what the browser remembers the grouping by: <c>project</c> or <c>portfolio</c>.</summary>

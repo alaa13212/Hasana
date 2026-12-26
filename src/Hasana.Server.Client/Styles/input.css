@@ -2677,6 +2677,11 @@
         overflow-wrap: anywhere;
     }
 
+    .number-tile.is-none > .number-value {
+        color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+        font-weight: 500;
+    }
+
     .number-tile.is-late > .number-value,
     .number-link.is-late {
         color: var(--color-error);
@@ -5315,7 +5320,7 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
-    .person-table { --item-columns: minmax(0, 1fr) 17rem 9rem 2.75rem; }
+    .person-table { --item-columns: minmax(0, 1fr) minmax(0, 13rem) 15rem 9rem 2.75rem; }
     .invite-table { --item-columns: minmax(0, 1fr) 17rem 10rem 6.5rem; }
 
     .person-table .item-cell > .btn {
@@ -5476,19 +5481,19 @@
         margin-inline-end: 0;
     }
 
-    /* On a phone the search has a line of its own, over the grouping and the views. */
+    /* On a phone the grouping and the views have a line of their own, under the search when there is one. */
     @media (width < 40rem) {
-        .view-toolbar:has(.directory-tools > .find-box) {
+        .view-toolbar:has(.directory-tools) {
             flex-wrap: wrap;
         }
 
-        .view-toolbar > .view-tools:has(> .directory-tools > .find-box) {
+        .view-toolbar > .view-tools:has(> .directory-tools) {
             flex: 1 1 100%;
             justify-content: space-between;
             gap: 0.5rem;
         }
 
-        .view-tools > .directory-tools:has(> .find-box) {
+        .view-tools > .directory-tools {
             display: contents;
         }
 
@@ -8682,6 +8687,31 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
+    /* What is dealt with steps back behind what is not. */
+    .inbox-row.is-settled:not(.is-new) > .avatar-initials {
+        opacity: 0.5;
+    }
+
+    .inbox-row.is-settled:not(.is-new) :is(.inbox-sentence, .inbox-who, .inbox-which, .item-asked) {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+    }
+
+    .settled-offer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.6rem;
+        padding-block: 0.35rem;
+        padding-inline: 0.75rem 0.35rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .settled-offer > .btn {
+        margin-inline-start: auto;
+    }
+
     .inbox-row.is-new :is(.inbox-who, .inbox-which) {
         font-weight: 600;
     }
@@ -8787,6 +8817,11 @@
             order: 0;
             flex: 1 1 calc(100% - 4rem);
             margin-inline-start: 3.2rem;
+        }
+
+        /* Words of the other direction start under the sentence too, which is at their own end. */
+        :is([dir=rtl] .inbox-words > .item-asked:dir(ltr), [dir=ltr] .inbox-words > .item-asked:dir(rtl)) {
+            margin-inline: 0 3.2rem;
         }
 
         .inbox-words > .inbox-project {

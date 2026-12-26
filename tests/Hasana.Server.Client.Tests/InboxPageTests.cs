@@ -716,6 +716,42 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "No longer waiting for you", "No longer late", "2 items no longer wait for anything.", "Archive them")]
+    [InlineData("ar", "لم يعد بانتظارك", "لم يعد متأخرًا", "عنصران لم يعودا ينتظران شيئًا.", "أرشفتها")]
+    public void What_is_dealt_with_is_dimmed_and_archived_together_and_the_rest_stays(string code, string settled, string noLongerLate, string offer, string archive)
+    {
+        UseLanguage(code);
+        InboxItemView waiting = ItemAbout(3, NoticeKind.DecisionRequested);
+        AnswerInbox(
+            ItemAbout(1, NoticeKind.ReviewRequested) with { Standing = new InboxItemStanding(IsSettled: true) },
+            ItemAbout(2, NoticeKind.StatusLate) with { TaskId = null, Standing = new InboxItemStanding(IsSettled: true) },
+            waiting);
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal([settled, noLongerLate], page.FindAll(".is-settled .item-settled").Select(words => words.TextContent));
+        Assert.DoesNotContain("is-settled", page.Find("#inbox-item-3").ClassList);
+        Assert.Equal(offer, page.Find("#settled-items > span").TextContent);
+        Assert.Equal(archive, page.Find("#archive-settled").TextContent.Trim());
+        AssertFitsAPhone(page);
+
+        AnswerInbox(waiting);
+        page.Find("#archive-settled").Click();
+
+        Assert.Equal([new InboxRowPick(1, false), new InboxRowPick(2, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
+        Assert.Equal(["inbox-item-3"], RowIds(page));
+        Assert.Empty(page.FindAll("#settled-items"));
+    }
+
+    [Fact]
+    public void A_single_item_dealt_with_is_not_offered_to_be_archived()
+    {
+        AnswerInbox(ItemAbout(1, NoticeKind.ReviewRequested) with { Standing = new InboxItemStanding(IsSettled: true) }, ItemAbout(2, NoticeKind.DecisionRequested));
+
+        Assert.Empty(Render<InboxPage>().FindAll("#settled-items"));
+    }
+
+    [Theory]
     [InlineData("en", 1, "and 1 more")]
     [InlineData("en", 2, "and 2 more")]
     [InlineData("en", 11, "and 11 more")]
