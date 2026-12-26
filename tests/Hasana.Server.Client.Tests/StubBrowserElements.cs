@@ -40,6 +40,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>Clicks the element with the id the page pressed, and says whether it was there; null for a page the test only watches.</summary>
     public Func<string, bool>? OnPress { get; set; }
 
+    /// <summary>What the page runs when a box is scrolled near its end, by the id of the box.</summary>
+    public Dictionary<string, Func<Task>> Neared { get; } = new();
+
     /// <summary>The ids of the elements the page pressed.</summary>
     public List<string> Pressed { get; } = new();
 
@@ -147,6 +150,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         ScrolledInto.Add(elementId);
         return Task.CompletedTask;
+    }
+
+    public Task<IAsyncDisposable> WatchMoreAsync(string elementId, Func<Task> neared)
+    {
+        Neared[elementId] = neared;
+        return Task.FromResult<IAsyncDisposable>(Stream.Null);
     }
 
     public Task EnableResizingAsync(string elementId) => Task.CompletedTask;

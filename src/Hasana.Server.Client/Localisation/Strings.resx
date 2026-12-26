@@ -13746,4 +13746,22 @@
   <data name="ShowEarlierLeft" xml:space="preserve">
     <value>Show earlier ({0} left)</value>
   </data>
+  <data name="PickerMoreZero" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
+  <data name="PickerMoreOne" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
+  <data name="PickerMoreTwo" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
+  <data name="PickerMoreFew" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
+  <data name="PickerMoreMany" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
+  <data name="PickerMoreOther" xml:space="preserve">
+    <value>Show {0} more</value>
+  </data>
 </root>

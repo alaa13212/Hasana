@@ -54,7 +54,7 @@ internal sealed class WidgetDeadlinesService(
     private IQueryable<Entry> Dated(Reading reading)
     {
         (long[] teamIds, ReadScope scope, _) = reading;
-        IQueryable<long> readableTaskIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
+        IQueryable<TaskItem> readableTasks = db.Tasks.Where(scope.Tasks);
         IQueryable<long> readableProjectIds = db.Projects.Where(scope.Projects).Select(project => project.Id);
         IQueryable<long> readableGoalIds = db.Goals.Where(scope.Goals).Select(goal => goal.Id);
         IQueryable<Entry> tasks = db.WorkOf(teamIds)
@@ -64,7 +64,7 @@ internal sealed class WidgetDeadlinesService(
                 Kind = task.IsMilestone ? DeadlineKind.Milestone : DeadlineKind.Task,
                 ItemId = task.Id,
                 Day = task.DueDate!.Value,
-                IsReadable = readableTaskIds.Contains(task.Id),
+                IsReadable = readableTasks.Any(readable => readable.Id == task.Id),
             });
         IQueryable<Entry> targets = db.Projects.Where(Project.IS_IN_WORK)
             .Where(project => project.Kind == ProjectKind.Delivery && project.TargetFinish != null && teamIds.Contains(project.TeamId))

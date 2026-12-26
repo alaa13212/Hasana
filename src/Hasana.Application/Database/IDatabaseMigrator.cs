@@ -4,7 +4,7 @@ public interface IDatabaseMigrator
 {
     /// <summary>
     ///     Brings the database to this release's schema. Safe to call from several containers at once; refuses a
-    ///     database whose schema is newer than this release knows.
+    ///     database whose schema is newer than this release knows. Turns PostgreSQL's JIT off for Hasana's role in it, unless a choice is saved there.
     /// </summary>
     Task MigrateAsync(CancellationToken cancellationToken);
 

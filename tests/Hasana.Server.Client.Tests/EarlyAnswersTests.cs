@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Reading;
@@ -67,6 +69,17 @@ public sealed class EarlyAnswersTests
         await change;
 
         Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
+    [Fact]
+    public async Task What_the_frame_of_a_page_reads_meanwhile_forgets_nothing()
+    {
+        Offer(TASK);
+
+        await _early.InvokeAsync<bool>(RemoteRoutes.RouteOf(nameof(IFormService), nameof(IFormService.HasOfferedFormsAsync)), [], Ct);
+        await _early.InvokeAsync<SearchNames>(RemoteRoutes.RouteOf(nameof(ISearchService), nameof(ISearchService.NameAsync)), [RemoteJson.ToElement(new SearchNameForm())], Ct);
+
+        Assert.Equal(EARLY, await ReadNameAsync(TASK));
     }
 
     [Fact]

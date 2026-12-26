@@ -76,6 +76,12 @@ public interface IBrowserElements
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 
+    /// <summary>
+    ///     Runs <paramref name="neared" /> each time the element with <paramref name="elementId" /> is scrolled near the element in it that its
+    ///     <c>data-more</c> names, while there is one, until the returned handle is disposed.
+    /// </summary>
+    Task<IAsyncDisposable> WatchMoreAsync(string elementId, Func<Task> neared);
+
     /// <summary>Lets the separator with <paramref name="elementId" /> resize the pane it sits in, keeping the width on this device.</summary>
     Task EnableResizingAsync(string elementId);
 }

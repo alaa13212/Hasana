@@ -357,6 +357,38 @@ export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();
 }
 
+/** How far below the foot of a box an element in it counts as near. */
+const NEAR_PX = 400;
+
+/** Tells the listener each time the box with this id is scrolled near the element that its data-more names, while there is one, until the returned handle's remove is called. */
+export function watchMore(boxId, listener) {
+    const box = document.getElementById(boxId);
+    if (!box)
+        return null;
+
+    let isTelling = false;
+
+    async function tellIfNear() {
+        const element = document.getElementById(box.dataset.more);
+        if (isTelling || !element || element.getBoundingClientRect().top > box.getBoundingClientRect().bottom + NEAR_PX)
+            return;
+
+        isTelling = true;
+        try {
+            await listener.invokeMethodAsync("NearedAsync");
+        } finally {
+            isTelling = false;
+        }
+    }
+
+    function remove() {
+        box.removeEventListener("scroll", tellIfNear);
+    }
+
+    box.addEventListener("scroll", tellIfNear, { passive: true });
+    return { remove };
+}
+
 const PANE_WIDTH = "--task-pane-width";
 const PANE_WIDTH_KEY = "hasana.task-pane-width";
 const KEY_STEP_PX = 24;

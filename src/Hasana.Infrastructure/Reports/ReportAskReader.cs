@@ -34,8 +34,8 @@ internal sealed class ReportAskReader(HasanaDbContext db, ICurrentSession sessio
     {
         IQueryable<long> current = reviewers.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id);
         IQueryable<long> nameable = await NameableAsync(cancellationToken);
-        List<ReviewerReading> asks = await reviewers.Asks.ReadInPagesAsync(
-            ask => new ReviewerReading(
+        List<ReviewerReading> asks = await reviewers.Asks.OrderBy(ask => ask.Id)
+            .Select(ask => new ReviewerReading(
                 ask.TaskId,
                 ask.FirstAskId ?? ask.Id,
                 new AskTimes(ask.Id, ask.AskedAt, ask.DueDate, ask.EndedAt, ask.AnsweredAt, ask.IsPassedOn),
@@ -43,8 +43,8 @@ internal sealed class ReportAskReader(HasanaDbContext db, ICurrentSession sessio
                     new Askee(ask.PersonId, ask.TeamId),
                     ask.PersonId != null ? ask.Person!.Name : ask.Team!.Name,
                     ask.PersonId != null && current.Contains(ask.PersonId.Value),
-                    ask.PersonId != null && nameable.Contains(ask.PersonId.Value))),
-            ask => ask.Times.Id, cancellationToken);
+                    ask.PersonId != null && nameable.Contains(ask.PersonId.Value))))
+            .ToListAsync(cancellationToken);
         return asks.Select(ask => ask.ToAsk()).ToList();
     }
 

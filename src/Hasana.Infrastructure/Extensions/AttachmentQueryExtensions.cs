@@ -1,5 +1,6 @@
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -17,13 +18,13 @@ internal static class AttachmentQueryExtensions
     {
         long personId = scope.PersonId;
         bool isAgent = scope.IsAgent;
-        IQueryable<long> readableTasks = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
+        IQueryable<TaskItem> readableTasks = db.Tasks.Where(scope.Tasks);
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         IQueryable<long> readableTemplates = db.ProjectTemplates.Where(scope.ProjectTemplates).Select(template => template.Id);
         IQueryable<long> readableGoals = db.Goals.Where(scope.Goals).Select(goal => goal.Id);
         IQueryable<long> answeredForms = db.Forms.Where(Form.TAKING_ANSWERS).Select(form => form.Id);
         IQueryable<long> dispatchedForms = db.Forms.Where(scope.DispatchedForms).Select(form => form.Id);
-        return db.Attachments.Where(attachment => (attachment.TaskId != null && readableTasks.Contains(attachment.TaskId.Value)
+        return db.Attachments.Where(attachment => (attachment.TaskId != null && readableTasks.Any(task => task.Id == attachment.TaskId)
                                                    || attachment.ProjectId != null && readableProjects.Contains(attachment.ProjectId.Value)
                                                    || attachment.TaskTemplate != null && attachment.TaskTemplate.ProjectId != null && readableProjects.Contains(attachment.TaskTemplate.ProjectId.Value)
                                                    || attachment.TaskTemplate != null && attachment.TaskTemplate.ProjectTemplateId != null && readableTemplates.Contains(attachment.TaskTemplate.ProjectTemplateId.Value)

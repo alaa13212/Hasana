@@ -27,6 +27,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string REVEAL = "reveal";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
+    private const string WATCH_MORE = "watchMore";
 
     public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
 
@@ -67,6 +68,12 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task LeaveDialogsAsync() => CallAsync(LEAVE_DIALOGS);
 
     public Task EnableResizingAsync(string elementId) => CallAsync(ENABLE_RESIZING, elementId);
+
+    public async Task<IAsyncDisposable> WatchMoreAsync(string elementId, Func<Task> neared)
+    {
+        DotNetObjectReference<NearedListener> listener = DotNetObjectReference.Create(new NearedListener(neared));
+        return new ScriptWatch(await new ScriptModule(js, MODULE).TryCallAsync<IJSObjectReference>(WATCH_MORE, elementId, listener), listener);
+    }
 
     private async Task<bool> AskAsync(string function, string elementId)
     {

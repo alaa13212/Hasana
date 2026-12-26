@@ -182,6 +182,20 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task The_composer_reads_and_leaves_while_its_live_updates_are_never_answered()
+    {
+        UseLanguage("en");
+        _changes.Held = new TaskCompletionSource();
+        _changes.IsReadyAtOnce = true;
+
+        IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
+            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
+
+        composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default, default))));
+        await composer.InvokeAsync(() => composer.Instance.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void The_composer_reads_its_draft_only_once_it_hears_of_changes()
     {
         UseLanguage("en");

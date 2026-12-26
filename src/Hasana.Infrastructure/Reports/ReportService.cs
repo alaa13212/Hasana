@@ -42,7 +42,7 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
             LeftOut = reading.Tasks.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(now.Tasks.Where(task => part.Holds(task.CompletedAt)).ToList()),
                 ReviewFigures.From(now.Reviews.Where(ask => part.Holds(ask.Times.AskedAt)).ToList(), window.Moment))).ToList(),
-            Breakdown = await BreakDownAsync(new GroupedWork(work, window, now), shown, cancellationToken),
+            Breakdown = await BreakDownAsync(new GroupedWork(work, now), shown, cancellationToken),
             Awaited = reading.IsOfOnePerson ? null : new ReviewerTable(ReviewerRow.ListOf(reading.Asks.Where(ask => counted.Contains(ask.FirstAskId)), window.Moment), reviews),
             Given = work.TeamIds is { } teamIds ? ReviewerTable.From(await asks.ReadGivenAsync(teamIds, window, cancellationToken), window.Moment) : null,
         };
