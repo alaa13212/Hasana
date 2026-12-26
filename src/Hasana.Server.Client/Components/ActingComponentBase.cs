@@ -9,10 +9,11 @@ namespace Hasana.Server.Client.Components;
 /// <summary>A screen or part of one that loads its data, watches live updates, runs changes and shows refusals.</summary>
 public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 {
-    private readonly Dictionary<LiveItem, IAsyncDisposable> _watches = new();
-    private readonly SemaphoreSlim _watchLock = new(1, 1);
+    private readonly Dictionary<LiveItem, Task<IAsyncDisposable>> _watches = new();
     private readonly List<IAsyncDisposable> _ownedUntilDisposed = new();
     private CancellationTokenSource? _loadCancellation;
+    /// <summary>Completes when the watches that new parameters started let the component read.</summary>
+    private Task _watchesOfParameters = Task.CompletedTask;
     private Task? _inFlightLoad;
     private Task? _pendingReload;
     private TaskCompletionSource? _actingFinished;
@@ -22,6 +23,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isReloadOwed;
     private bool _isAwaitingConnection;
     private bool _isReadAgainAtOnce;
+    /// <summary>The clock's timestamp when the read of what is shown began; null before the first.</summary>
+    private long? _readAt;
     private ReadSource? _readFor;
     private CopyReading? _reading;
     private CopyReading? _late;
@@ -52,6 +55,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     [Inject]
     private IConnection Connection { get; set; } = null!;
 
+    [Inject]
+    private TimeProvider Clock { get; set; } = null!;
+
     public virtual async ValueTask DisposeAsync()
     {
         if (_isDisposed)
@@ -63,24 +69,18 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         foreach (IAsyncDisposable owned in _ownedUntilDisposed)
             await owned.DisposeAsync();
 
-        await _watchLock.WaitAsync();
-        try
-        {
-            await StopWatchesAsync();
-        }
-        finally
-        {
-            _watchLock.Release();
-            _watchLock.Dispose();
-        }
+        foreach (Task<IAsyncDisposable> watch in _watches.Values)
+            _ = StopAsync(watch);
 
+        _watches.Clear();
         GC.SuppressFinalize(this);
     }
 
     protected override async Task OnParametersSetAsync()
     {
         Task read = ReadForNewSourceAsync();
-        await SyncWatchesAsync();
+        _watchesOfParameters = Task.WhenAll(_watchesOfParameters, SyncWatchesAsync());
+        await _watchesOfParameters;
         await read;
     }
 
@@ -315,6 +315,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             return;
 
         _isReloadOwed = false;
+        if (_answered is null)
+            _readAt = Clock.GetTimestamp();
+
         long version = ++_loadVersion;
         CancelInFlightLoad();
         CancellationTokenSource cancellation = new();
@@ -378,7 +381,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             _isLoadRefusal = true;
         }
 
-        await SyncWatchesAsync();
+        _ = SyncWatchesAsync();
     }
 
     private void ReloadOnReturn(object? sender, EventArgs args)
@@ -455,62 +458,32 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>Stops watching what the component no longer names and watches what it newly names, until the component may read.</summary>
     private async Task SyncWatchesAsync()
     {
         if (_isDisposed)
             return;
 
-        try
+        HashSet<LiveItem> wanted = Watching.ToHashSet();
+        foreach (LiveItem item in _watches.Keys.Where(item => !wanted.Contains(item)).ToList())
         {
-            await _watchLock.WaitAsync();
-        }
-        catch (ObjectDisposedException) when (_isDisposed)
-        {
-            return;
+            _ = StopAsync(_watches[item]);
+            _watches.Remove(item);
         }
 
-        try
+        List<Task> ready = new();
+        foreach (LiveItem item in wanted.Where(item => !_watches.ContainsKey(item)).ToList())
         {
-            if (_isDisposed)
-                return;
-
-            HashSet<LiveItem> wanted = Watching.ToHashSet();
-            List<LiveItem> stale = _watches.Keys.Where(item => !wanted.Contains(item)).ToList();
-            foreach (LiveItem item in stale)
-            {
-                IAsyncDisposable watch = _watches[item];
-                _watches.Remove(item);
-                await watch.DisposeAsync();
-            }
-
-            foreach (LiveItem item in wanted)
-            {
-                if (_watches.ContainsKey(item))
-                    continue;
-
-                IAsyncDisposable watch = await Feed.WatchAsync(item, OnLiveUpdateAsync);
-                if (_isDisposed)
-                {
-                    await watch.DisposeAsync();
-                    return;
-                }
-
-                _watches[item] = watch;
-            }
+            StartedWatch watch = Feed.Start(new ReadItem(item, _readAt), OnLiveUpdateAsync);
+            _watches[item] = watch.Watch;
+            ready.Add(watch.Ready);
         }
-        finally
-        {
-            _watchLock.Release();
-        }
+
+        await Task.WhenAll(ready);
     }
 
-    private async Task StopWatchesAsync()
-    {
-        foreach (IAsyncDisposable watch in _watches.Values)
-            await watch.DisposeAsync();
-
-        _watches.Clear();
-    }
+    /// <summary>Ends a watch as soon as it has begun, which may be never.</summary>
+    private static async Task StopAsync(Task<IAsyncDisposable> watch) => await (await watch).DisposeAsync();
 
     private Task OnLiveUpdateAsync() => InvokeAsync(ReloadAsync);
 }

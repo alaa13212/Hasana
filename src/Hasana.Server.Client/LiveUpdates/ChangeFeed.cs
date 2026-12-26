@@ -12,31 +12,86 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     /// <summary>How long a connection stays open before its next break counts as the first one.</summary>
     private static readonly TimeSpan STEADY = TimeSpan.FromMinutes(1);
 
+    /// <summary>How long a component waits for the hub to take in a watch before it reads.</summary>
+    private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(1);
+
     /// <summary>The wait before each attempt to return, the last one repeated.</summary>
     private static readonly TimeSpan[] RETURN_DELAYS =
         [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
 
     private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
+    /// <summary>The items that somebody began to watch, with when they were read, or that nobody watches any more, since the hub was last told.</summary>
+    private readonly Dictionary<LiveItem, long?> _due = new();
     /// <summary>What the hub answers to being asked for each watched item.</summary>
     private readonly Dictionary<LiveItem, Task> _joins = new();
+    /// <summary>When a change of each watched item was last heard of.</summary>
+    private readonly Dictionary<LiveItem, long> _heardAt = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _disposal = new();
     private HubConnection? _connection;
     private long _openedAt;
+    private long? _returnedAt;
     private int _attempts;
     private bool _isReturning;
 
-    public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
+    public Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged) => WatchReadAsync(new ReadItem(item, null), onChanged);
+
+    public StartedWatch Start(ReadItem read, Func<Task> onChanged)
     {
+        if (_connection?.State != HubConnectionState.Connected)
+            return new StartedWatch(WatchReadAsync(read with { ReadAt = read.ReadAt ?? clock.GetTimestamp() }, onChanged), Task.CompletedTask);
+
+        Task<IAsyncDisposable> watch = WatchReadAsync(read, onChanged);
+        return new StartedWatch(watch, read.ReadAt is null ? WaitForAsync(watch, read.Item) : Task.CompletedTask);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _disposal.CancelAsync();
+        if (_connection is not { } connection)
+            return;
+
+        connection.Closed -= ReturnAsync;
+        await connection.DisposeAsync();
+    }
+
+    /// <summary>Stops running <paramref name="onChanged" /> for <paramref name="item" />, and asks the hub to stop sending its updates once nobody here watches it.</summary>
+    internal async Task StopAsync(LiveItem item, Func<Task> onChanged)
+    {
+        if (!Remove(item, onChanged))
+            return;
+
+        await Task.Yield();
+        await _gate.WaitAsync();
+        try
+        {
+            if (_connection?.State == HubConnectionState.Connected)
+                TellHub();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Splits <paramref name="items" /> into those that one message names together.</summary>
+    private static IEnumerable<LiveItem[]> InMessages(List<LiveItem> items) =>
+        items.Where(item => item.IsWatchedInLists()).Chunk(LiveUpdateMessages.MAX_ITEMS).Concat(items.Where(item => !item.IsWatchedInLists()).Select(item => new[] { item }));
+
+    private async Task<IAsyncDisposable> WatchReadAsync(ReadItem read, Func<Task> onChanged)
+    {
+        LiveItem item = read.Item;
+        if (Add(read, onChanged))
+            _ = TryRunAsync(onChanged, item);
+
+        await Task.Yield();
         Task joined;
         await _gate.WaitAsync();
         try
         {
-            bool isNew = Add(item, onChanged);
-            bool isAlreadyOpen = _connection?.State == HubConnectionState.Connected;
-            if (isAlreadyOpen && isNew)
-                _joins[item] = TryInvokeAsync(LiveUpdateMessages.WATCH, item);
-            else if (!isAlreadyOpen && !_isReturning && await TryOpenAsync() == Opening.Failed)
+            if (_connection?.State == HubConnectionState.Connected)
+                TellHub();
+            else if (!_isReturning && await TryOpenAsync() == Opening.Failed)
                 _ = ReturnAsync(null);
 
             joined = _joins.GetValueOrDefault(item, Task.CompletedTask);
@@ -50,35 +105,17 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         return new Watch(this, item, onChanged);
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Waits a short while for <paramref name="watch" />; once one that takes longer has begun, asks the hub whether <paramref name="item" /> changed meanwhile.</summary>
+    private async Task WaitForAsync(Task watch, LiveItem item)
     {
-        await _disposal.CancelAsync();
-        if (_connection is not { } connection)
-            return;
-
-        connection.Closed -= ReturnAsync;
-        await connection.DisposeAsync();
+        if (await Task.WhenAny(watch, Task.Delay(PATIENCE, clock, _disposal.Token)) != watch)
+            _ = AskAfterAsync(watch, new ReadItem(item, clock.GetTimestamp()));
     }
 
-    /// <summary>Stops running <paramref name="onChanged" /> for <paramref name="item" />, and stops the hub sending its updates once nobody here watches it.</summary>
-    internal async Task StopAsync(LiveItem item, Func<Task> onChanged)
+    private async Task AskAfterAsync(Task watch, ReadItem read)
     {
-        Task left = Task.CompletedTask;
-        await _gate.WaitAsync();
-        try
-        {
-            if (Remove(item, onChanged))
-            {
-                _joins.Remove(item);
-                left = TryInvokeAsync(LiveUpdateMessages.UNWATCH, item);
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
-
-        await left;
+        await watch;
+        await TryJoinAsync(new WatchList([read.Item], clock.GetElapsedTime(read.ReadAt!.Value)));
     }
 
     /// <summary>Opens the connection when it is not open and asks the hub for every watched item.</summary>
@@ -107,7 +144,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     }
 
     /// <summary>Tells everyone watching <paramref name="item" />, without holding up the updates after it.</summary>
-    private void Changed(LiveItem item) => _ = RunAsync(CallbacksOf(item), item);
+    private void Changed(LiveItem item) => _ = RunAsync(Hear(item), item);
 
     /// <summary>
     ///     Opens the connection again after it broke, trying until it opens, the session has ended or nobody here watches anything,
@@ -129,8 +166,11 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             opening = await TryReturnAsync();
         }
 
-        if (opening == Opening.Open)
-            await RunAsync(AllCallbacks(), item: null);
+        if (opening != Opening.Open)
+            return;
+
+        _returnedAt = clock.GetTimestamp();
+        await RunAsync(AllCallbacks(), item: null);
     }
 
     /// <summary>Marks the feed as returning; false when it is already.</summary>
@@ -170,29 +210,73 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         }
     }
 
+    /// <summary>Asks the hub of a connection just opened for every watched item.</summary>
     private async Task WatchAllAsync()
     {
-        foreach (LiveItem item in WatchedItems())
-            _joins[item] = TryInvokeAsync(LiveUpdateMessages.WATCH, item);
-
+        Dictionary<LiveItem, long?> readAt = TakeDue().Joining.ToDictionary(read => read.Item, read => read.ReadAt);
+        _joins.Clear();
+        Join(WatchedItems().Select(item => new ReadItem(item, readAt.GetValueOrDefault(item))).ToList());
         await Task.WhenAll(_joins.Values);
     }
 
-    /// <summary>Adds a callback for an item; true when nobody watched the item before.</summary>
-    private bool Add(LiveItem item, Func<Task> onChanged)
+    /// <summary>Asks the hub for the items that somebody began to watch since it was last told, and to leave those that nobody watches any more.</summary>
+    private void TellHub()
     {
-        lock (_watchers)
-        {
-            bool isNew = !_watchers.TryGetValue(item, out List<Func<Task>>? callbacks);
-            if (isNew)
-                _watchers[item] = callbacks = new List<Func<Task>>();
+        (List<ReadItem> joining, List<LiveItem> leaving) = TakeDue();
+        Join(joining);
+        foreach (LiveItem item in leaving)
+            _joins.Remove(item);
 
-            callbacks!.Add(onChanged);
-            return isNew;
+        foreach (LiveItem[] together in InMessages(leaving))
+            _ = TryLeaveAsync(together);
+    }
+
+    private void Join(List<ReadItem> reads)
+    {
+        Dictionary<LiveItem, long?> readAt = reads.ToDictionary(read => read.Item, read => read.ReadAt);
+        foreach (LiveItem[] together in InMessages(readAt.Keys.ToList()))
+        {
+            Task joined = TryJoinAsync(new WatchList(together, together.Min(item => readAt[item]) is { } began ? clock.GetElapsedTime(began) : null));
+            foreach (LiveItem item in together)
+                _joins[item] = joined;
         }
     }
 
-    /// <summary>Removes a callback of an item; true when nobody watches the item any more.</summary>
+    /// <summary>Takes what the hub is still to be told: the items watched now and those that are not.</summary>
+    private (List<ReadItem> Joining, List<LiveItem> Leaving) TakeDue()
+    {
+        lock (_watchers)
+        {
+            ILookup<bool, ReadItem> due = _due.ToLookup(item => _watchers.ContainsKey(item.Key), item => new ReadItem(item.Key, item.Value));
+            _due.Clear();
+            return (due[true].ToList(), due[false].Select(read => read.Item).ToList());
+        }
+    }
+
+    /// <summary>
+    ///     Adds a callback for an item, which the hub is to be told of when nobody watched the item before; whether others who watch it
+    ///     heard of a change since it was read.
+    /// </summary>
+    private bool Add(ReadItem read, Func<Task> onChanged)
+    {
+        lock (_watchers)
+        {
+            if (!_watchers.TryGetValue(read.Item, out List<Func<Task>>? callbacks))
+            {
+                _watchers[read.Item] = callbacks = new List<Func<Task>>();
+                _due[read.Item] = read.ReadAt;
+            }
+            else if (_due.TryGetValue(read.Item, out long? readAt))
+            {
+                _due[read.Item] = readAt is { } earlier && read.ReadAt is { } later ? Math.Min(earlier, later) : readAt ?? read.ReadAt;
+            }
+
+            callbacks.Add(onChanged);
+            return callbacks.Count > 1 && read.ReadAt is { } began && (_heardAt.GetValueOrDefault(read.Item, long.MinValue) >= began || _returnedAt >= began);
+        }
+    }
+
+    /// <summary>Removes a callback of an item; true when nobody watches the item any more, which the hub is to be told of.</summary>
     private bool Remove(LiveItem item, Func<Task> onChanged)
     {
         lock (_watchers)
@@ -201,6 +285,8 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
                 return false;
 
             _watchers.Remove(item);
+            _heardAt.Remove(item);
+            _due[item] = null;
             return true;
         }
     }
@@ -211,10 +297,17 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             return _watchers.Keys.ToList();
     }
 
-    private List<Func<Task>> CallbacksOf(LiveItem item)
+    /// <summary>Notes that <paramref name="item" /> changed; the callbacks of everyone watching it.</summary>
+    private List<Func<Task>> Hear(LiveItem item)
     {
         lock (_watchers)
-            return _watchers.GetValueOrDefault(item)?.ToList() ?? new List<Func<Task>>();
+        {
+            if (!_watchers.TryGetValue(item, out List<Func<Task>>? callbacks))
+                return new List<Func<Task>>();
+
+            _heardAt[item] = clock.GetTimestamp();
+            return callbacks.ToList();
+        }
     }
 
     private List<Func<Task>> AllCallbacks()
@@ -223,7 +316,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             return _watchers.Values.SelectMany(callbacks => callbacks).Distinct().ToList();
     }
 
-    /// <summary>Runs <paramref name="callbacks" /> at the same time, for <paramref name="item" /> or, when null, for a connection that is back.</summary>
+    /// <summary>Runs <paramref name="callbacks" /> at the same time, for <paramref name="item" /> or, when null, for several items or a connection that is back.</summary>
     private Task RunAsync(List<Func<Task>> callbacks, LiveItem? item) => Task.WhenAll(callbacks.Select(callback => TryRunAsync(callback, item)));
 
     private async Task TryRunAsync(Func<Task> callback, LiveItem? item)
@@ -237,7 +330,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             if (item is { } changed)
                 logger.LogError(exception, "Live updates: a watcher failed to handle an update for {Kind} {Id}", changed.Kind, changed.Id);
             else
-                logger.LogError(exception, "Live updates: a watcher failed to handle a reconnect refresh");
+                logger.LogError(exception, "Live updates: a watcher failed to read again after the connection returned or the watch began");
         }
     }
 
@@ -260,18 +353,40 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         }
     }
 
-    private async Task TryInvokeAsync(string method, LiveItem item)
+    private Task TryJoinAsync(WatchList list) => TryTellAsync(list.Items, async connection =>
+    {
+        if (list.Items is [{ } only])
+        {
+            if (list.ReadAgo is not { } readAgo)
+                await connection.InvokeAsync(LiveUpdateMessages.WATCH, only);
+            else if (await connection.InvokeAsync<bool>(LiveUpdateMessages.WATCH_READ, only, readAgo))
+                _ = RunAsync(Hear(only), only);
+
+            return;
+        }
+
+        WatchAnswer answer = await connection.InvokeAsync<WatchAnswer>(LiveUpdateMessages.WATCH_ALL, list);
+        if (answer.Refused is [{ } refused, ..])
+            logger.LogWarning("Live updates: the hub refused {Count} of {Asked} items, the first being {Kind} {Id}", answer.Refused.Count, list.Items.Count, refused.Kind, refused.Id);
+
+        _ = RunAsync(answer.Changed.SelectMany(Hear).Distinct().ToList(), item: null);
+    });
+
+    private Task TryLeaveAsync(LiveItem[] items) => TryTellAsync(items, connection =>
+        items is [{ } only] ? connection.InvokeAsync(LiveUpdateMessages.UNWATCH, only) : connection.InvokeAsync(LiveUpdateMessages.UNWATCH_ALL, items));
+
+    private async Task TryTellAsync(IReadOnlyList<LiveItem> items, Func<HubConnection, Task> tell)
     {
         if (_connection is not { State: HubConnectionState.Connected } connection)
             return;
 
         try
         {
-            await connection.InvokeAsync(method, item);
+            await tell(connection);
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Live updates: {Method} for {Kind} {Id} failed", method, item.Kind, item.Id);
+            logger.LogWarning(exception, "Live updates: telling the hub to watch or leave {Count} items failed, the first being {Kind} {Id}", items.Count, items[0].Kind, items[0].Id);
         }
     }
 

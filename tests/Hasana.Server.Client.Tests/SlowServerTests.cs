@@ -36,6 +36,7 @@ public sealed class SlowServerTests : BunitContext
         _connection.Changed += CountLoss;
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IConnection>(_connection);
+        Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IRemoteServiceInvoker>(new CopiedReads(_server, _connection, _copies, _clock));
     }
 

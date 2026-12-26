@@ -125,6 +125,8 @@ public static class ServiceCollectionExtensions
         if (settings.RedisAddress is { } address)
             signalR.AddStackExchangeRedis(address, options => options.ConnectionFactory = log => ConnectWithSignalRDefaults(options.Configuration, log));
 
+        services.AddSingleton(settings);
+        services.AddSingleton<IRecentChanges, RecentChanges>();
         services.Replace(ServiceDescriptor.Singleton<IChangePublisher, HubChangePublisher>());
     }
 
