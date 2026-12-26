@@ -493,13 +493,13 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         Assert.Equal("a", pane.Find("#task-assignee").GetAttribute("aria-keyshortcuts"));
         Assert.Equal("Shortcut: \u2068A\u2069", pane.Find("#task-assignee").GetAttribute("title"));
-        Assert.Equal("\u2068Edit description\u2069 (\u2068R\u2069)", pane.Find("#edit-description").GetAttribute("title"));
+        Assert.Equal("Shortcut: \u2068R\u2069", pane.Find("#edit-description").GetAttribute("title"));
         Assert.Equal("Control+Enter", pane.Find("#pane-complete").GetAttribute("aria-keyshortcuts"));
 
         pane.InvokeAsync(() => Services.GetRequiredService<IShortcuts>().TurnLetters(false));
 
         Assert.False(pane.Find("#task-assignee").HasAttribute("aria-keyshortcuts"));
-        Assert.Equal("Edit description", pane.Find("#edit-description").GetAttribute("title"));
+        Assert.False(pane.Find("#edit-description").HasAttribute("title"));
         Assert.Equal("Control+Enter", pane.Find("#pane-complete").GetAttribute("aria-keyshortcuts"));
     }
 

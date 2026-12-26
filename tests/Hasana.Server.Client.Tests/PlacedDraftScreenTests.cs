@@ -200,7 +200,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
 
         TaskCompletionSource<long> sending = Server.HoldNext<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default));
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
-        comments.Find(body).Input("Looks good And more");
+        comments.Find(body).Input("And more");
         sending.SetResult(41);
 
         comments.WaitForAssertion(() => Assert.Equal("And more", comments.Find(body).GetAttribute("value")));

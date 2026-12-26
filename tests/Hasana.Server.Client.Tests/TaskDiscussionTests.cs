@@ -2,12 +2,14 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Hasana.Server.Client.Tests.Extensions;
@@ -19,11 +21,12 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
 
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserTextArea _textArea = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED.AddHours(3));
 
     public TaskDiscussionTests()
     {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("riyadh", TimeSpan.FromHours(3), "Riyadh", "Riyadh"));
@@ -125,12 +128,142 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Refuse<ICommentService>(service => service.DeleteCommentAsync(0, default), Refusal.CommentChangeNotAllowed);
+        AnswerOwnComment();
         IRenderedComponent<TaskFeed> list = ShowComments();
 
         list.Find("#delete-comment-2").Click();
 
-        Assert.Contains("Only a comment's author can delete it, or for a rule's comment, anyone who works on its team's projects. A workspace admin can also restore it.", list.Find("[role=alert]").TextContent);
+        Assert.Contains("Only a comment's author can edit it. They can delete it too, and for a rule's comment, anyone who works on its team's projects can. A workspace admin can also restore it.", list.Find("#comment-2 [role=alert]").TextContent);
         Assert.Empty(list.FindAll("#comment-deleted-2"));
+
+        list.Find("#edit-comment-2").Click();
+        Assert.Empty(list.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public async Task A_comment_shows_before_the_server_answers_and_empties_the_box()
+    {
+        UseLanguage("en");
+        _textArea.Html = "<p><strong>Great</strong></p>";
+        TaskCompletionSource<long> adding = Server.Hold<ICommentService, long>(service => service.AddCommentAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        pane.Find("#comment-body").Input("**Great**");
+        pane.Find("#comment-form").Submit();
+
+        Assert.Contains("<strong>Great</strong>", LastComment(pane).InnerHtml);
+        Assert.Contains(DefaultServerAnswers.ADMIN.Name, LastComment(pane).TextContent);
+        Assert.Empty(LastComment(pane).QuerySelectorAll(".comment-actions"));
+        Assert.Equal(string.Empty, pane.Find("#comment-body").GetAttribute("value"));
+
+        CommentView added = new(9, ActorSummary.Of(DefaultServerAnswers.ADMIN), "<p>Great</p>", DefaultServerAnswers.POSTED.AddDays(9), IsDeleted: false, IsOwn: true) { Markdown = "**Great**" };
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), [.. DefaultServerAnswers.COMMENTS, added]);
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        Assert.Equal(DefaultServerAnswers.COMMENTS.Count + 1, pane.FindAll("#task-feed .feed-comment").Count);
+        adding.SetResult(9);
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#comment-form button[type=submit][disabled]")));
+        Assert.Equal(DefaultServerAnswers.COMMENTS.Count + 1, pane.FindAll("#task-feed .feed-comment").Count);
+    }
+
+    [Fact]
+    public void A_refused_comment_goes_and_its_words_come_back_before_those_typed_since()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ICommentService, long>(service => service.AddCommentAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#comment-body").Input("First");
+        pane.Find("#comment-form").Submit();
+        Assert.Equal(DefaultServerAnswers.COMMENTS.Count + 1, pane.FindAll("#task-feed .feed-comment").Count);
+        pane.Find("#comment-body").Input("Second");
+
+        adding.SetException(new RefusedException(Refusal.UnknownTask));
+
+        pane.WaitForAssertion(() => Assert.Equal("First\n\nSecond", pane.Find("#comment-body").GetAttribute("value")));
+        Assert.Equal(DefaultServerAnswers.COMMENTS.Count, pane.FindAll("#task-feed .feed-comment").Count);
+        Assert.Single(pane.FindAll("#comment-form [role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Edit", "edited")]
+    [InlineData("ar", "تعديل", "معدَّل")]
+    public void The_author_edits_a_comment_where_it_stands_and_sees_it_before_the_server_answers(string code, string edit, string edited)
+    {
+        UseLanguage(code);
+        _textArea.Html = "<p>Better</p>";
+        AnswerOwnComment();
+        TaskCompletionSource<object?> saving = Server.Hold<ICommentService>(service => service.EditCommentAsync(default!, default));
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+        Assert.Empty(feed.FindAll("#edit-comment-1"));
+        Assert.Equal(edit, feed.Find("#edit-comment-2").TextContent.Trim());
+
+        feed.Find("#edit-comment-2").Click();
+        Assert.Equal("Mine", feed.Find("#comment-edit-2").GetAttribute("value"));
+        AssertFitsAPhone(feed);
+        feed.Find("#comment-edit-2").Input("Better");
+        feed.Find("#comment-edit-2-form").Submit();
+
+        Assert.Contains("<p>Better</p>", LastComment(feed).InnerHtml);
+        Assert.Equal(edited, feed.Find("#comment-edited-2").TextContent);
+        Assert.True(feed.Find(".comment-editor").HasAttribute("hidden"));
+        saving.SetResult(null);
+        feed.WaitForAssertion(() => Assert.Empty(feed.FindAll(".comment-editor")));
+        EditCommentForm sent = Assert.Single(Server.Sent<ICommentService, EditCommentForm>(service => service.EditCommentAsync(default!, default)));
+        Assert.Equal((2L, "Better"), (sent.CommentId, sent.Body));
+    }
+
+    [Fact]
+    public void A_refused_edit_takes_the_words_back_into_the_editor()
+    {
+        UseLanguage("en");
+        _textArea.Html = "<p>Better</p>";
+        AnswerOwnComment();
+        Server.Refuse<ICommentService>(service => service.EditCommentAsync(default!, default), Refusal.UnknownComment);
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+        feed.Find("#edit-comment-2").Click();
+        feed.Find("#comment-edit-2").Input("Better");
+
+        feed.Find("#comment-edit-2-form").Submit();
+
+        Assert.False(feed.Find(".comment-editor").HasAttribute("hidden"));
+        Assert.Equal("Better", feed.Find("#comment-edit-2").GetAttribute("value"));
+        Assert.Single(feed.FindAll(".comment-editor [role=alert]"));
+        feed.Find("#comment-edit-2-cancel").Click();
+        Assert.Contains("<p>Mine</p>", LastComment(feed).InnerHtml);
+        Assert.Empty(feed.FindAll("#comment-edited-2"));
+    }
+
+    [Fact]
+    public void Escape_closes_the_editor_of_a_comment_only_while_nothing_was_changed()
+    {
+        UseLanguage("en");
+        AnswerOwnComment();
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+        feed.Find("#edit-comment-2").Click();
+        feed.Find("#comment-edit-2").Input("Better");
+        feed.Find(".comment-editor").KeyDown("Escape");
+        Assert.Single(feed.FindAll(".comment-editor"));
+
+        feed.Find("#comment-edit-2").Input("Mine");
+        feed.Find(".comment-editor").KeyDown("Escape");
+
+        Assert.Empty(feed.FindAll(".comment-editor"));
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.EditCommentAsync(default!, default)));
+    }
+
+    [Fact]
+    public void A_deleted_comment_goes_before_the_server_answers()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> deleting = Server.Hold<ICommentService>(service => service.DeleteCommentAsync(0, default));
+        IRenderedComponent<TaskFeed> feed = ShowComments();
+
+        feed.Find("#delete-comment-2").Click();
+        Assert.Single(feed.FindAll("#comment-deleted-2"));
+        deleting.SetException(new RefusedException(Refusal.UnknownComment));
+
+        feed.WaitForAssertion(() => Assert.Empty(feed.FindAll("#comment-deleted-2")));
+        Assert.Contains("<p>Mine</p>", LastComment(feed).InnerHtml);
     }
 
     [Fact]
@@ -165,7 +298,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
-        Assert.Equal($"<p>See <span class=\"mention mention-private\" dir=\"auto\">{expected}</span></p>", list.FindAll("#task-feed li.feed-comment")[1].QuerySelector(".rich-text")!.InnerHtml);
+        Assert.Equal($"<p>See <span class=\"mention mention-private\" data-kind=\"{kind}\" dir=\"auto\">{expected}</span></p>", list.FindAll("#task-feed li.feed-comment")[1].QuerySelector(".rich-text")!.InnerHtml);
     }
 
     [Theory]
@@ -411,7 +544,16 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
     private IRenderedComponent<CommentComposer> ShowComposer() => Render<CommentComposer>(parameters => parameters
         .Add(component => component.TaskId, TASK)
-        .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH));
+        .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH)
+        .Add(component => component.Add, (_, send) => send()));
+
+    private IRenderedComponent<TaskPane> ShowPane() =>
+        WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN)));
+
+    private void AnswerOwnComment() =>
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), [DefaultServerAnswers.COMMENTS[0], DefaultServerAnswers.COMMENTS[1] with { Markdown = "Mine" }]);
+
+    private static IElement LastComment(IRenderedComponent<IComponent> shown) => shown.FindAll("#task-feed .feed-comment")[^1];
 
     /// <summary>The feed of a task with every change in it.</summary>
     private IRenderedComponent<TaskFeed> ShowActivity()

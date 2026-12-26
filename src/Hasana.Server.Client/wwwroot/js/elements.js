@@ -80,6 +80,13 @@ export function autoSave(elementId) {
 /** Has a click on the text of the section with this id press the button that its data-edit-by names, while it names one. */
 export function openOnClick(sectionId) {
     const section = document.getElementById(sectionId);
+    for (const nearing of ["pointerover", "pointerdown", "focusin"]) {
+        section?.addEventListener(nearing, () => {
+            if (section.dataset.editBy)
+                import("./editor.js").catch(() => {});
+        }, { passive: true });
+    }
+
     section?.addEventListener("click", event => {
         const text = section.querySelector(".rich-text");
         const button = document.getElementById(section.dataset.editBy);
@@ -120,7 +127,7 @@ export function foldOverflow(elementId) {
             return;
 
         const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-        const items = [...row.children].filter(child => child !== more && !child.matches("[role=alert], dialog, .sr-only") && child.offsetWidth > 0);
+        const items = [...row.children].filter(child => child !== more && !child.matches("[role=alert], dialog, [popover], .sr-only") && child.offsetWidth > 0);
         const widthOf = item => item.getBoundingClientRect().width + gap;
         const available = row.clientWidth + gap;
         if (items.reduce((total, item) => total + widthOf(item), 0) <= available) {
@@ -139,10 +146,10 @@ export function foldOverflow(elementId) {
     fit();
 }
 
-/** Moves focus to the element with this id unless another element has it. */
+/** Moves focus to the element with this id unless another element has it, and leaves the page where it is. */
 export function focusIfLost(elementId) {
     if (!document.activeElement || document.activeElement === document.body)
-        focus(elementId);
+        document.getElementById(elementId)?.focus({ preventScroll: true });
 }
 
 /** Presses the control with this id as a click would and leaves focus on it, showing it first when its row folded it away. Returns whether there was one to press. */

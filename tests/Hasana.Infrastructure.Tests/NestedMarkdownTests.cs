@@ -73,7 +73,7 @@ public sealed class NestedMarkdownTests
 
         string html = Render(markdown, (SARA, new LinkedItem("Sara", null)));
 
-        Assert.Contains("<span class=\"mention\" dir=\"auto\">Sara</span> after", html);
+        Assert.Contains("<span class=\"mention\" data-kind=\"person\" dir=\"auto\">Sara</span> after", html);
         Assert.DoesNotContain("Secret", html);
         Assert.Equal([SARA], markdown.Mentions(Ct));
         Assert.EndsWith("[](hasana:person/1) after", markdown.ToStoredMarkdown(Ct));

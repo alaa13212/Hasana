@@ -16,7 +16,7 @@
         <CascadingValue Value="_answers" IsFixed="true">
             <RichTextField @ref="_field" Id="@Id" Label="@LabelText" Placeholder="@Placeholder" FilePlace="@FilePlace" OnFileSent="() => OnFileSent.InvokeAsync()" OnFileLate="KeepLateAsync"
                            CanMention="true" MentionTaskId="@(FilePlace is { TaskId: > 0 } place ? place.TaskId : null)" MentionProjectId="ProjectId" OnLeft="LeaveAsync"
-                           Value="@_saver.Text" ValueChanged="WriteAsync" ValueExpression="() => _saver.Text"/>
+                           Value="@_saver.Text" ValueChanged="WriteAsync" ValueExpression="() => _saver.Text" Cover="ReadingAs(null)"/>
         </CascadingValue>
         @if (_saver.IsFailing)
         {
@@ -29,11 +29,10 @@
             @Heading
             @if (CanEdit)
             {
-                <ActionButton Id="@ButtonId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@EditWords" Shortcut="EditShortcut" AriaLabel="@EditLabel" OnClick="Open"/>
+                <ActionButton Id="@ButtonId" Class="sr-only description-opener" Text="@EditWords" Shortcut="EditShortcut" AriaLabel="@EditLabel" OnClick="Open"/>
             }
         </div>
-        <RichTextView Html="@_saver.Shown.DescriptionHtml" EmptyText="@(CanEdit && Placeholder is not null ? Placeholder : Localizer["NoDescription"])" id="@($"{Id}-text")"
-                      class="@($"task-description rich-text {(_saver.Shown.DescriptionHtml.Length == 0 ? "text-muted" : null)}".TrimEnd())"/>
+        @ReadingAs($"{Id}-text")
     }
 </section>
 @if (_saver.IsOpen && IsAskingOnLeave)
@@ -157,6 +156,10 @@
     private RenderFragment Heading => IsInSection
         ? @<h3 id="@HeadingId" class="section-title">@LabelText</h3>
         : @<h2 id="@HeadingId" class="section-title">@LabelText</h2>;
+
+    /// <summary>The description as it is read, in a block with <paramref name="id" />; null for none.</summary>
+    private RenderFragment ReadingAs(string? id) =>
+        @<RichTextView Html="@_saver.Shown.DescriptionHtml" EmptyText="@(CanEdit && Placeholder is not null ? Placeholder : Localizer["NoDescription"])" id="@id" class="@($"task-description rich-text {(_saver.Shown.DescriptionHtml.Length == 0 ? "text-muted" : null)}".TrimEnd())"/>;
 
     public async ValueTask DisposeAsync()
     {

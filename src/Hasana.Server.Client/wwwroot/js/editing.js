@@ -102,8 +102,13 @@ class Editing {
         textArea.form?.addEventListener("submit", () => this.#leave(), { capture: true, signal });
         for (const move of ["input", "keyup", "click"]) {
             textArea.addEventListener(move, () => {
-                if (!this.isShown)
-                    this.#boxes.read(move === "input");
+                if (this.isShown)
+                    return;
+
+                if (move === "input")
+                    this.#box.classList.add("is-settled");
+
+                this.#boxes.read(move === "input");
             }, { signal });
         }
 
@@ -347,7 +352,6 @@ class Editing {
         const { signal } = this.#leaving;
         const opening = takeOpening();
         this.#box.classList.toggle("is-loading", this.#isMarkdown);
-        this.#box.style.minBlockSize = opening ? `${opening.height}px` : "";
         try {
             const host = textArea.nextElementSibling;
             const editor = await within(LOAD_LIMIT_MS, import("./editor.js").then(({ createEditor }) => createEditor(host, {
@@ -378,7 +382,6 @@ class Editing {
             this.#editor = editor;
         } catch (error) {
             console.error(error);
-            this.#box.style.minBlockSize = "";
             if (!signal.aborted)
                 this.#explain(UNAVAILABLE);
 
@@ -393,7 +396,9 @@ class Editing {
         const focus = textArea.focus;
         textArea.focus = options => this.isShown ? editor.focus() : focus.call(textArea, options);
         this.#present();
-        this.#box.style.minBlockSize = "";
+        if (this.isShown && document.activeElement === editor.dom)
+            editor.goToEnd();
+
         if (opening && this.isShown)
             this.#settle(opening);
     }
@@ -435,6 +440,7 @@ class Editing {
 
     #explain(reason) {
         this.#box.classList.toggle("is-formatted", this.#editor !== null && reason === null);
+        this.#box.classList.add("is-settled");
         if (this.#reason === reason)
             return;
 

@@ -267,7 +267,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     private async Task AddTasksAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)
     {
         foreach (TaskPage task in await db.ReadTaskPagesAsync(mentions.Scope, mentions.Ids, cancellationToken))
-            items[new MentionLink(MentionKind.Task, task.Id)] = new LinkedItem($"#{task.Id} {task.Name}", task.PageProjectId is { } projectId ? ProjectLink.PathOf(projectId) : null);
+            items[new MentionLink(MentionKind.Task, task.Id)] = new LinkedItem($"#{task.Id} {task.Name}", task.PageProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, task.Id) : null);
     }
 
     /// <summary>A Markdown file and what it links to.</summary>

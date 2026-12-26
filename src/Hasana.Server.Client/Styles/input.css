@@ -233,6 +233,73 @@
         font-weight: 600;
     }
 
+    /* A mention is a chip with a sign of its kind, the same while it is read and written. */
+    .rich-text .mention[data-kind] {
+        border-radius: 0.3rem;
+        padding: 0.05em 0.3em;
+        background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+        color: color-mix(in oklab, var(--color-primary) 72%, var(--color-base-content));
+        font-weight: 500;
+        text-decoration: none;
+        box-decoration-break: clone;
+    }
+
+    .rich-text .mention[data-kind]:hover {
+        background: color-mix(in oklab, var(--color-primary) 20%, transparent);
+    }
+
+    .rich-text .mention-private[data-kind],
+    .rich-text .mention-private[data-kind]:hover {
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .editor-text .mention {
+        cursor: pointer;
+    }
+
+    .rich-text .mention[data-kind]::before {
+        content: "";
+        display: inline-block;
+        inline-size: 0.95em;
+        block-size: 0.95em;
+        margin-inline-end: 0.25em;
+        vertical-align: -0.12em;
+        background: currentColor;
+        mask: var(--mention-sign) center / contain no-repeat;
+    }
+
+    .rich-text .mention[data-kind=person]::before {
+        content: "@";
+        inline-size: auto;
+        block-size: auto;
+        margin-inline-end: 0.05em;
+        vertical-align: baseline;
+        background: none;
+        opacity: 0.75;
+        mask: none;
+    }
+
+    .mention[data-kind=task] {
+        --mention-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E");
+    }
+
+    .mention[data-kind=project] {
+        --mention-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2'/%3E%3Cpath d='M4 16a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -2'/%3E%3C/svg%3E");
+    }
+
+    .mention[data-kind=team] {
+        --mention-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0'/%3E%3Cpath d='M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1'/%3E%3Cpath d='M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0'/%3E%3Cpath d='M17 10h2a2 2 0 0 1 2 2v1'/%3E%3Cpath d='M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0'/%3E%3Cpath d='M3 13v-1a2 2 0 0 1 2 -2h2'/%3E%3C/svg%3E");
+    }
+
+    .mention[data-kind=portfolio] {
+        --mention-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9'/%3E%3Cpath d='M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2'/%3E%3Cpath d='M12 12l0 .01'/%3E%3Cpath d='M3 13a20 20 0 0 0 18 0'/%3E%3C/svg%3E");
+    }
+
+    .mention[data-kind=attachment] {
+        --mention-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5'/%3E%3C/svg%3E");
+    }
+
     .rich-text .mention-blocked-image {
         display: block;
         inline-size: fit-content;
@@ -1372,13 +1439,6 @@
     .attach-file:focus-within,
     .logo-pick:focus-within {
         outline: 2px solid var(--color-primary);
-    }
-
-    .composer-files {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        margin-block-start: 0.25rem;
     }
 
     .rich-text img {
@@ -8753,8 +8813,16 @@
         font-size: 0.8125rem;
     }
 
-    .feed-comment .like-button.btn-square {
+    main .feed-comment .like-button.btn.btn-square {
         inline-size: 1.6rem;
+        min-inline-size: 0;
+        min-block-size: 0;
+    }
+
+    /* Beside the name, on the line that the name makes. */
+    .feed-comment .like {
+        align-self: center;
+        margin-block: -0.25rem;
     }
 
     .like {
@@ -13953,7 +14021,7 @@
     }
 
     .editor-head > .label {
-        flex: none;
+        flex: 0 1 auto;
         order: -1;
     }
 
@@ -13969,25 +14037,21 @@
         visibility: hidden;
     }
 
+    /* One row, however narrow: what does not fit is behind its last button. */
     .editor-toolbar {
         display: flex;
+        flex: 1;
         gap: 0.125rem;
         min-inline-size: 0;
-        overflow-x: auto;
-        scrollbar-width: none;
+    }
+
+    .editor-bar > .editor-toolbar {
+        flex-wrap: nowrap;
+        overflow: hidden;
     }
 
     .editor-bar .btn {
         flex: none;
-    }
-
-    /* What one row cannot hold goes to a second. */
-    :is(.is-bar-under, .editor-field:focus-within) .editor-bar {
-        align-items: start;
-
-        > .editor-toolbar {
-            flex-wrap: wrap;
-        }
     }
 
     .editor-toolbar .btn[aria-pressed=true] {
@@ -14026,36 +14090,6 @@
             float: inline-end;
             margin-block-start: -0.375rem;
             margin-inline-start: 0.75rem;
-        }
-    }
-
-    /* Where the row holds not both, the bar takes it from the name; in a dialog it stands under the name. */
-    @container (width < 38rem) {
-        .editor-field:focus-within:not(.has-long-label, .dialog-box *) > .editor-head:has(> .editor-bar) > .label {
-            position: absolute;
-            inline-size: 1px;
-            block-size: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-        }
-
-        .dialog-box .editor-field:not(.has-long-label) > .editor-head:has(> .editor-bar) {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 0.25rem;
-        }
-    }
-
-    @media (pointer: fine) {
-        @container (width < 30rem) {
-            main .editor-toolbar {
-                gap: 1px;
-            }
-
-            main .editor-toolbar .btn.btn-sm.btn-square {
-                inline-size: 1.6rem !important;
-                min-inline-size: 0;
-            }
         }
     }
 
@@ -14294,9 +14328,9 @@
         line-height: 1.5;
     }
 
+    /* The cursor says where the person writes, so the box only firms up a little. */
     .editor-text:focus {
-        outline-color: var(--color-primary);
-        outline-width: 2px;
+        outline-color: color-mix(in oklab, var(--color-base-content) 34%, transparent);
     }
 
     .editor-host .editor-text {
@@ -14311,6 +14345,22 @@
     .editor-box.is-formatted > textarea,
     .editor-box:not(.is-formatted) > .editor-host {
         display: none;
+    }
+
+    /* A text that was read in this place stands there until the editor shows it. */
+    .editor-cover {
+        pointer-events: none;
+    }
+
+    .editor-box.is-settled > .editor-cover {
+        display: none;
+    }
+
+    .editor-box:not(.is-settled):has(> .editor-cover) > textarea {
+        position: absolute;
+        inset: 0;
+        min-block-size: 0;
+        opacity: 0;
     }
 
     /* The Markdown of a text that is about to show formatted. */
@@ -14456,13 +14506,19 @@
         gap: 0.25rem;
     }
 
-    .description-text > .section-head {
-        min-block-size: 2rem;
+    :is(.description-text, .task-pane-body .description-text) > .section-head {
+        min-block-size: 2.15rem;
+    }
+
+    .description-text .task-description {
+        padding: 0.375rem 0.5rem;
+    }
+
+    .description-text > .task-description {
+        margin-inline: -0.5rem;
     }
 
     .description-text[data-edit-by] > .task-description {
-        margin-inline: -0.5rem;
-        padding: 0.375rem 0.5rem;
         border-radius: var(--radius-field);
         cursor: text;
         transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -14470,6 +14526,11 @@
 
     .description-text[data-edit-by] > .task-description:hover {
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    /* The button that opens the editor shows by the text it opens. */
+    .description-text:has(> .section-head > .description-opener:focus-visible) > .task-description {
+        outline: 2px solid var(--color-primary);
     }
 
     /* The name and the words stand at the same place while they are read and written. */
@@ -14484,7 +14545,10 @@
     }
 
     .description-text .editor-text {
+        min-block-size: 0;
         max-block-size: none;
+        outline: 0;
+        background: transparent;
     }
 
     /* Writing a comment: the writer beside one box that grows with the words and holds its own tools. */
@@ -14515,8 +14579,7 @@
     }
 
     .composer-box:focus-within {
-        border-color: var(--color-primary);
-        box-shadow: 0 0 0 1px var(--color-primary);
+        border-color: color-mix(in oklab, var(--color-base-content) 38%, transparent);
     }
 
     .composer {
@@ -14537,7 +14600,7 @@
 
     .composer .editor-text {
         min-block-size: 4rem;
-        max-block-size: 12rem;
+        max-block-size: 16rem;
         padding: 0.5rem 0.75rem;
         outline: 0;
         background: transparent;
@@ -14545,63 +14608,70 @@
         resize: none;
     }
 
-    .composer .editor-bar {
-        visibility: visible;
-        padding: 0.125rem 0.25rem;
-    }
-
+    /* What the comment was refused for stands over the row of tools, which is the last line of the box. */
     .composer :is(.field-refusal, [role=alert]) {
         padding-inline: 0.75rem;
     }
 
-    /* Under the words: what goes with the comment and, at the end of the same line, the button that sends it. */
-    .composer-files {
-        display: flex;
-        flex-direction: column;
-        gap: 0.4rem;
-        padding: 0.125rem 0.25rem 0.25rem;
+    .composer > [role=alert] {
+        order: -1;
+        padding-block-start: 0.5rem;
     }
 
-    .composer-files > .attachment-chip,
-    .composer-files > ul {
-        padding: 0.25rem 0.5rem 0;
-    }
-
-    .composer-files > #comment-attach {
+    .composer .editor-bar {
+        visibility: visible;
         order: 1;
-        flex-direction: column-reverse;
+        padding: 0 0.25rem 0.25rem;
+        margin-inline-end: calc(var(--composer-tools) * 2.15rem + 6rem);
     }
 
-    .composer-files > #comment-draft {
-        padding-inline: 0.5rem;
+    .composer-attachments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem 0;
+    }
+
+    /* What goes with the comment, beside its formats and before the button that sends it. */
+    .composer-files,
+    .composer-box > .draft-place {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        min-block-size: 2.4rem;
+        padding: 0 0.25rem 0.25rem;
         font-size: 0.8125rem;
     }
 
-    .composer-files .btn-ghost {
-        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    .composer-box {
+        --composer-tools: 2;
     }
 
-    /* A comment that takes no files keeps the same last line for its button. */
-    .composer-box.is-plain .fieldset {
-        padding-block-end: 2.5rem;
+    .composer-box.is-plain {
+        --composer-tools: 0;
     }
 
-    .composer-box.is-plain:not(:focus-within):has(textarea:placeholder-shown) .fieldset {
-        padding-block-end: 0;
+    .composer-box:has(#comment-draft) {
+        --composer-tools: 3;
     }
 
-    /* The line about its draft stands above that last line. */
     .composer-box.is-plain:has(> .draft-place > *) {
-        padding-block-end: 2.5rem;
+        --composer-tools: 1;
+    }
 
-        .fieldset {
-            padding-block-end: 0;
-        }
+    .composer-box:has(.editor-bar) > :is(.composer-files, .draft-place):not(:has([role=alert])) {
+        position: absolute;
+        inset-block-end: 0;
+        inset-inline-end: 5.9rem;
+        padding-inline: 0;
+    }
 
-        > .draft-place {
-            padding-inline: 0.75rem 0.25rem;
-            font-size: 0.8125rem;
-        }
+    .composer-files > #comment-attach {
+        flex-direction: column-reverse;
+    }
+
+    :is(.composer-files, .draft-place) .btn-ghost {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
     }
 
     .composer > button[type=submit] {
@@ -14609,7 +14679,9 @@
         z-index: 1;
         inset-block-end: 0.25rem;
         inset-inline-end: 0.25rem;
+        inline-size: 5.5rem;
         block-size: 2rem;
+        padding-inline: 0.25rem;
         font-size: 0.875rem;
     }
 
@@ -14618,8 +14690,8 @@
         visibility: hidden;
     }
 
-    /* Until the person writes or attaches something, the box is one line with its two icons at the end. */
-    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft, .editor-uploads, [role=alert])):has(textarea:placeholder-shown) {
+    /* Away from the box it is one line, the first of what was written, with its icons at the end; a press on its button, which in Safari takes the focus out of the box, leaves it as it is. */
+    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])) {
         flex-direction: row;
         align-items: center;
 
@@ -14628,24 +14700,8 @@
             min-inline-size: 0;
         }
 
-        > .composer .editor-bar {
-            display: none;
-        }
-
-        > .composer .editor-text {
-            min-block-size: 2.5rem;
-            block-size: 2.5rem;
-            padding-block: 0.5rem;
-        }
-
-        > .composer-files {
-            padding-block: 0;
-        }
-    }
-
-    /* A comment left half-written shows its first line until the person goes on with it or presses to send it, which in Safari takes the focus out of the box. */
-    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])):has(#comment-draft) {
-        > .composer .editor-bar {
+        > .composer .editor-bar,
+        > .composer > button.form-submit {
             display: none;
         }
 
@@ -14656,8 +14712,13 @@
             overflow: hidden;
         }
 
-        > .composer > button.form-submit,
-        #comment-attach {
+        > :is(.composer-files, .draft-place) {
+            position: static;
+            flex-wrap: nowrap;
+            padding: 0 0.25rem;
+        }
+
+        > .draft-place:not(:has(*)) {
             display: none;
         }
     }
@@ -15951,21 +16012,94 @@
         padding-block: 0.375rem !important;
     }
 
-    /* Waits in the corner of the comment, out of its words' way. */
-    .comment-delete {
+    /* A name reads as a part of its sentence, and as a link once pointed at. */
+    :is(.activity-text, .feed-comment, .review-pinned) :is(a.link:not(.rich-text *)) {
+        color: inherit;
+        font-weight: 500;
+        text-decoration-line: none;
+    }
+
+    :is(.activity-text, .feed-comment, .review-pinned) :is(a.link:not(.rich-text *)):is(:hover, :focus-visible) {
+        color: var(--color-base-content);
+        text-decoration-line: underline;
+    }
+
+    /* Wait in the corner of the comment, out of its words' way. */
+    .comment-actions {
+        display: flex;
         position: absolute;
         inset-block-start: 0.6rem;
         inset-inline-end: 0.375rem;
+        border-radius: var(--radius-field);
+        background: var(--color-base-200);
+    }
+
+    .comment-actions .btn {
         block-size: 1.75rem;
+        min-block-size: 0;
+        padding-inline: 0.5rem;
         font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
         font-weight: 500;
     }
 
     @media (hover: hover) {
-        .feed-comment:not(:hover, :focus-within) .comment-delete {
+        .feed-comment:not(:hover, :focus-within) .comment-actions {
             opacity: 0;
         }
+    }
+
+    /* The words of a comment being changed, written where they were read. */
+    .comment-block:has(> .comment-editor:not([hidden])) {
+        outline: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent);
+    }
+
+    #task-feed .comment-block:has(> .comment-editor:not([hidden])) {
+        background: var(--color-base-100);
+    }
+
+    /* Its tools and buttons lie over what follows, which stays where it is. */
+    .feed-comment:not(:last-child) > .comment-block:has(> .comment-editor:not([hidden])) {
+        position: relative;
+        z-index: 2;
+        margin-block-end: -3.2rem;
+        box-shadow: 0 0.5rem 1.25rem color-mix(in oklab, black 14%, transparent);
+    }
+
+    .feed-comment:not(:last-child) > .comment-block:has(> .comment-editor:not([hidden]) .editor-bar) {
+        margin-block-end: -4.65rem;
+    }
+
+    .comment-edit-form {
+        gap: 0.25rem;
+        max-inline-size: none;
+    }
+
+    .comment-edit-form .editor-field {
+        gap: 0.25rem;
+    }
+
+    .comment-edit-form .editor-head {
+        position: absolute;
+    }
+
+    .comment-edit-form .editor-text {
+        min-block-size: 0;
+        padding: 0;
+        outline: 0;
+        background: transparent;
+        font-size: inherit;
+        line-height: inherit;
+    }
+
+    .comment-edit-form .editor-bar {
+        margin-inline-start: -0.5rem;
+    }
+
+    .comment-edit-form .form-buttons .btn {
+        block-size: 2rem;
+        min-block-size: 0;
+        font-size: 0.875rem;
     }
 
     /* Every section of the pane opens the same way: its name and count, and at the end of that line what adds to it or changes it. */
@@ -16067,8 +16201,8 @@
             padding-inline: 0.65rem;
         }
 
-        .composer-box.is-plain:has(> .draft-place > *) {
-            padding-block-end: 3.45rem;
+        .composer-box > :is(.composer-files, .draft-place) {
+            min-block-size: 3.2rem;
         }
 
         .composer .editor-bar .btn {

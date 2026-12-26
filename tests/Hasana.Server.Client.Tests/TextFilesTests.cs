@@ -372,19 +372,19 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal("![hero1.png](hasana:attachment/31)", Assert.Single(Described).Description);
     }
 
-    [Theory]
-    [InlineData("Look there", "there")]
-    [InlineData("Something else", "Something else")]
-    public void What_is_typed_while_a_comment_is_added_stays_in_the_composer(string typed, string left)
+    [Fact]
+    public void What_is_typed_while_a_comment_is_added_stays_in_the_composer()
     {
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find(COMMENT).Input("Look");
         TaskCompletionSource<long> adding = Server.Hold<ICommentService, long>(service => service.AddCommentAsync(default!, default));
         pane.Find("#comment-form").Submit();
-        pane.Find(COMMENT).Input(typed);
+        Assert.Equal(string.Empty, pane.Find(COMMENT).GetAttribute("value"));
+        pane.Find(COMMENT).Input("Look there");
         adding.SetResult(101);
 
-        pane.WaitForAssertion(() => Assert.Equal(left, pane.Find(COMMENT).GetAttribute("value")));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#comment-form button[type=submit][disabled]")));
+        Assert.Equal("Look there", pane.Find(COMMENT).GetAttribute("value"));
     }
 
     [Fact]

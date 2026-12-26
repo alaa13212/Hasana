@@ -100,7 +100,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         string card = pane.Find($"#decision-{DECISION}").TextContent;
-        Assert.Contains(heading, pane.Find("#task-decisions").TextContent, StringComparison.Ordinal);
+        Assert.Contains(heading, pane.Find("#task-other-decisions").TextContent, StringComparison.Ordinal);
         Assert.Contains(QUESTION, card, StringComparison.Ordinal);
         Assert.Contains("Two quotes came in.", card, StringComparison.Ordinal);
         Assert.Contains("Cheaper, slower.", card, StringComparison.Ordinal);
@@ -218,7 +218,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains(answered, pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Contains("Two quotes came in.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Contains("Cheaper, slower.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
-        Assert.Empty(pane.FindAll("#task-decisions"));
+        Assert.Empty(pane.FindAll("#task-decisions, #task-other-decisions"));
         AssertFitsAPhone(pane);
     }
 

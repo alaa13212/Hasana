@@ -18,15 +18,19 @@ public sealed record LikesView(IReadOnlyList<string> Names, bool IsLiked)
         return ordered.Count == 0 ? NONE : new LikesView(ordered.Select(like => like.Name).ToList(), ordered.Any(like => like.PersonId == readerId));
     }
 
-    /// <summary>These Likes with that of the reader, named <paramref name="reader" />, given or taken back.</summary>
-    public LikesView Toggled(string reader)
+    /// <summary>These Likes once the reader, called <paramref name="name" />, gave theirs or took it back, as <paramref name="isLiked" /> says.</summary>
+    public LikesView With(string name, bool isLiked)
     {
-        if (!IsLiked)
-            return new LikesView([.. Names, reader], IsLiked: true);
+        if (isLiked == IsLiked)
+            return this;
 
-        List<string> names = Names.ToList();
-        names.Remove(reader);
-        return new LikesView(names, IsLiked: false);
+        List<string> names = [.. Names];
+        if (isLiked)
+            names.Add(name);
+        else
+            names.Remove(name);
+
+        return new LikesView(names.Order(StringComparer.CurrentCultureIgnoreCase).ToList(), isLiked);
     }
 
     public bool Equals(LikesView? other) => other is not null && IsLiked == other.IsLiked && Names.SequenceEqual(other.Names);

@@ -440,10 +440,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions.Mentioned, mentions.AlreadyTold), cancellationToken), cancellationToken);
     }
 
-    public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)
+    public async Task ProduceMentionsAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.CreatedAt, Comment = comment };
-        await TellMentionedAsync(notice, comment.Mentions.Select(mention => new MentionLink(mention.Kind, mention.TargetId)).ToList(), cancellationToken);
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = comment.AuthorId, TaskId = comment.TaskId, At = comment.EditedAt ?? comment.CreatedAt, Comment = comment };
+        await TellMentionedAsync(notice, mentioned, cancellationToken);
     }
 
     public async Task ProduceDescriptionMentionsAsync(TaskItem task, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken)
@@ -522,6 +522,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt, StatusUpdateComment = comment };
         List<Delivery> mentions = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, mentioned, author), cancellationToken);
         await DeliverAsync([new Delivery(commented, author), .. mentions], cancellationToken);
+    }
+
+    public async Task ProduceStatusUpdateCommentMentionsAsync(StatusUpdateComment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedInStatusUpdateComment, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.EditedAt ?? comment.CreatedAt, StatusUpdateComment = comment };
+        await TellMentionedAsync(notice, mentioned, cancellationToken);
     }
 
     public async Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken)

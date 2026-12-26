@@ -75,6 +75,9 @@ public interface IBrowserTextArea
     /// </summary>
     Task<string?> PutFileAsync(ElementReference textArea, FileInText file);
 
+    /// <summary>The HTML that a page shows for the text of <paramref name="textArea" />; null while the person writes in the text box itself or when the browser could not make it.</summary>
+    Task<string?> ReadHtmlAsync(ElementReference textArea);
+
     /// <summary>Shows the picture selected in <paramref name="textArea" /> in <paramref name="size" /> and answers the text box's new text; null when the browser could not.</summary>
     Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size);
 }
