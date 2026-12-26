@@ -888,6 +888,9 @@ public enum Refusal
     /// <summary>An agent listed tasks with neither a project nor a search query to list them by.</summary>
     AgentListNeedsProjectOrQuery,
 
+    /// <summary>An agent listed Rules without naming either a project or a team, or naming both.</summary>
+    AgentRulesNeedProjectOrTeam,
+
     /// <summary>An agent asked to hand a task to another team, which an agent may not do.</summary>
     AgentHandOffNotAllowed,
 

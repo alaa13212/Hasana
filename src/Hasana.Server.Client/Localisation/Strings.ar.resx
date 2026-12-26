@@ -4512,6 +4512,9 @@
   <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
     <value>حدّد مشروعًا أو أرسل استعلام بحث لعرض المهام.</value>
   </data>
+  <data name="RefusalAgentRulesNeedProjectOrTeam" xml:space="preserve">
+    <value>حدّد إما مشروعًا أو فريقًا لعرض القواعد.</value>
+  </data>
   <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
     <value>لا يستطيع الوكيل تسليم مهمة إلى فريق آخر. سلّمها من هاسانا، أو اطلب ذلك من فريقها.</value>
   </data>

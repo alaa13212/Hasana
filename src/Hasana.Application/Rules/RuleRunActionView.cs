@@ -11,4 +11,7 @@ public sealed record RuleRunActionView(int Position, bool IsSkipped, RuleEffect?
     /// <summary>The view of <paramref name="action" />, only numbered unless <paramref name="isTold" />.</summary>
     public static RuleRunActionView From(RuleRunAction action, bool isTold) =>
         new(action.Position, action.SkippedFor is not null, isTold ? action.Effect : null, isTold && Enum.TryParse(action.SkippedFor, out Refusal reason) ? reason : null);
+
+    /// <summary>This, with what <paramref name="named" /> shows for its stored comment, if it has one.</summary>
+    public RuleRunActionView WithComments(IReadOnlyDictionary<string, string> named) => Effect is { Comment: { } comment } effect ? this with { Effect = effect with { Comment = named[comment] } } : this;
 }

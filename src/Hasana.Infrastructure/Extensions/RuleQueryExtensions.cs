@@ -23,6 +23,9 @@ internal static class RuleQueryExtensions
         return rules.Standing().Where(rule => rule.ProjectId == projectId && rule.TeamId == teamId);
     }
 
+    /// <summary>The Rules nobody deleted that belong to a project or an Intake.</summary>
+    public static IQueryable<Rule> OfProjectsAndIntakes(this IQueryable<Rule> rules) => rules.Standing().Where(rule => rule.ProjectId != null || rule.TeamId != null);
+
     /// <summary>The Rules nobody deleted that name any of <paramref name="things" />.</summary>
     public static IQueryable<Rule> Naming(this IQueryable<Rule> rules, NamedThings things)
     {

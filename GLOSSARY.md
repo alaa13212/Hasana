@@ -415,7 +415,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict and answers no Decision request.
+An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict, answers no Decision request and only reads Goals and Rules.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
