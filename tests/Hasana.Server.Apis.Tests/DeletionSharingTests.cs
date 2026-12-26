@@ -353,12 +353,7 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         await _monaDeletion.DeleteTaskAsync(poison, Ct);
         await _monaDeletion.DeleteTaskAsync(fine, Ct);
         await _linaDeletion.DeleteProjectAsync(project, Ct);
-        await using (HasanaDbContext setup = _workspace.OpenDatabase())
-        {
-            await setup.Database.ExecuteSqlAsync($"CREATE FUNCTION refuse_poison() RETURNS trigger AS $$ BEGIN IF OLD.name = 'Poison' THEN RAISE EXCEPTION 'poisoned'; END IF; RETURN OLD; END $$ LANGUAGE plpgsql", Ct);
-            await setup.Database.ExecuteSqlAsync($"CREATE TRIGGER refuse_poison BEFORE DELETE ON tasks FOR EACH ROW EXECUTE FUNCTION refuse_poison()", Ct);
-        }
-
+        using FailingWrites failing = FailingWrites.Of(_workspace.Server, "DELETE FROM tasks ", poison);
         ListLogger<PurgeWorker> logger = new();
         FakeTimeProvider clock = _workspace.Server.Clock;
         clock.Advance(TimeSpan.FromDays(31));
@@ -376,8 +371,6 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         finally
         {
             await worker.StopAsync(CancellationToken.None);
-            await using HasanaDbContext cleanup = _workspace.OpenDatabase();
-            await cleanup.Database.ExecuteSqlAsync($"DROP TRIGGER refuse_poison ON tasks", CancellationToken.None);
         }
 
         await using HasanaDbContext db = _workspace.OpenDatabase();

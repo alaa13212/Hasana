@@ -73,7 +73,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
             configure(builder);
             HasanaServer.WorkersStartedByTests(builder);
         });
-        HasanaSession session = new(server, HasanaServer.START, () => server.DisposeAsync(), postgres.OwnRows());
+        HasanaSession session = new(server, HasanaServer.START, PostgresContainer.ReadingOf(Reading.Own), postgres.OwnRows(), () => server.DisposeAsync());
         await session.StartWorkersAsync();
         return SignedInAsAdmin(new TestWorkspace(postgres, session));
     }

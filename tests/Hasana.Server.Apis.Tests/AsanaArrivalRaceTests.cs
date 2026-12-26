@@ -20,11 +20,11 @@ public sealed class AsanaArrivalRaceTests(PostgresContainer postgres) : IAsyncLi
 
     private IAsanaMappingService Mapping => _workspace.Server.Api<IAsanaMappingService>(_workspace.Admin.Browser);
 
-    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+    public async ValueTask InitializeAsync()
     {
-        HasanaServer.AllInOne(builder);
-        builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_usersSaved)));
-    });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _workspace.Server.Intercept(_usersSaved);
+    }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 

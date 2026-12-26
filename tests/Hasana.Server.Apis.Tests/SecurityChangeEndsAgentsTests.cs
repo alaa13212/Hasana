@@ -25,11 +25,8 @@ public sealed class SecurityChangeEndsAgentsTests(PostgresContainer postgres) : 
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_codeAdded)));
-        });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace.Server.Intercept(_codeAdded);
         long art = await _workspace.CreateTeamAsync("Art");
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));

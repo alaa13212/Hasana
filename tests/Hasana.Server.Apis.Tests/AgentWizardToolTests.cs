@@ -50,11 +50,8 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_attaching, _following)));
-        });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace.Server.Intercept(_attaching, _following);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));

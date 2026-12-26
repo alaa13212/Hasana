@@ -34,7 +34,6 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     private readonly CallingTest? _test;
     private readonly DbContextOptions<HasanaDbContext>? _database;
-    private readonly ConcurrentDictionary<int, bool> _connections = new();
     private readonly List<BackgroundService> _workers = new();
 
     private OutsideWorld World => _test?.World ?? _server.Own;
@@ -85,20 +84,27 @@ internal sealed class HasanaSession : IAsyncDisposable
         _onDispose = onDispose;
     }
 
-    /// <summary>A session of one test on a server that all tests share, whose clock starts at <paramref name="start" />. The server and the test read only <paramref name="alone" /> in it, or every row when it is null.</summary>
-    public HasanaSession(HasanaServer server, DateTimeOffset start, Func<ValueTask>? onDispose = null, OwnRows? alone = null)
+    /// <summary>A session of one test on a server that all tests share, whose clock starts at <paramref name="start" />. <paramref name="rows" /> are those the test has added already.</summary>
+    public HasanaSession(HasanaServer server, DateTimeOffset start, Reading reading, OwnRows rows, Func<ValueTask>? onDispose = null)
     {
         _server = server;
         _onDispose = onDispose;
         Clock = new FakeTimeProvider(start);
-        _test = new CallingTest(new OutsideWorld(Clock), alone) { IsAlone = alone is not null };
+        _test = new CallingTest(new OutsideWorld(Clock), reading, rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, alone is null ? QUEUES : []), new Connections(_connections));
+        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new Connections(_test));
         _database = options.Options;
     }
 
+    /// <summary>Shows <paramref name="interceptors" /> each statement the server sends for this test from now on.</summary>
+    public void Intercept(params DbCommandInterceptor[] interceptors)
+    {
+        foreach (DbCommandInterceptor interceptor in interceptors)
+            _test!.Interceptors.Enqueue(interceptor);
+    }
+
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
-    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, () => server.DisposeAsync(), _test is { IsAlone: true } ? _test.Rows : null);
+    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test!.Reading, _test.Rows, () => server.DisposeAsync());
 
     /// <summary>Starts every background worker for this test alone.</summary>
     public async Task StartWorkersAsync()
@@ -162,10 +168,10 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Direct access to the database backing this session.</summary>
     public HasanaDbContext OpenDatabase() => _database is null ? TestDatabase.Open(_server.ConnectionString) : new HasanaDbContext(_database);
 
-    /// <summary>Waits until <paramref name="count" /> calls wait for a lock that a connection of <see cref="OpenDatabase" /> holds.</summary>
+    /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
     public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count);
 
-    /// <summary>Waits until no call waits for a lock that a connection of <see cref="OpenDatabase" /> holds.</summary>
+    /// <summary>Waits until no call of this test waits for a lock.</summary>
     public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0);
 
     /// <summary>Sends the two calls while <paramref name="stall" /> holds up the first and the first the second; what each was refused for.</summary>
@@ -205,7 +211,9 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Runs <paramref name="work" /> for this test, reading only its own rows in <paramref name="tables" />, or in every table when there are none.</summary>
     public Task AloneAsync(Func<Task> work, params string[] tables) => _test is null ? work() : _test.RunAsync(() =>
     {
-        OwnRows.ReadAlone(tables);
+        if (_test.Reading != Reading.Everything)
+            OwnRows.ReadAlone(tables);
+
         return work();
     });
 
@@ -226,23 +234,16 @@ internal sealed class HasanaSession : IAsyncDisposable
     private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough)
     {
         await using HasanaDbContext db = OpenDatabase();
-        while (!isEnough(await (_database is null ? AllBlocked(db) : BlockedBy(db, [.. _connections.Keys])).SingleAsync(TestContext.Current.CancellationToken)))
+        while (!isEnough(await (_database is null ? AllBlocked(db) : BlockedAmong(db, [.. _test!.Connections.Keys])).SingleAsync(TestContext.Current.CancellationToken)))
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
     }
 
     private static IQueryable<int> AllBlocked(HasanaDbContext db) =>
         db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
 
-    /// <summary>How many calls wait for a lock of <paramref name="holders" />, or for a call that does.</summary>
-    private static IQueryable<int> BlockedBy(HasanaDbContext db, int[] holders) => db.Database.SqlQuery<int>(
-        $"""
-         WITH RECURSIVE held(pid) AS (
-             SELECT unnest({holders})
-             UNION
-             SELECT waiting.pid FROM pg_stat_activity waiting JOIN held ON held.pid = ANY(pg_blocking_pids(waiting.pid)) WHERE waiting.wait_event_type = 'Lock'
-         )
-         SELECT count(*)::int AS "Value" FROM held WHERE pid <> ALL({holders})
-         """);
+    /// <summary>How many of <paramref name="connections" /> wait for a lock.</summary>
+    private static IQueryable<int> BlockedAmong(HasanaDbContext db, int[] connections) =>
+        db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE pid = ANY({connections}) AND wait_event_type = 'Lock'");
 
     private DelegatingHandler[] ForTest() => _test is null ? [] : [new CallingTest.Handler(_test)];
 
@@ -251,29 +252,5 @@ internal sealed class HasanaSession : IAsyncDisposable
         CookieContainerHandler cookies = new(client.Cookies);
         FailureDetailHandler details = new();
         return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(details, cookies) : CreateDefaultClient(details, client.Language, cookies));
-    }
-
-    /// <summary>Keeps the processes that serve the open connections in <paramref name="open" />.</summary>
-    private sealed class Connections(ConcurrentDictionary<int, bool> open) : DbConnectionInterceptor
-    {
-        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData) => open[((NpgsqlConnection)connection).ProcessID] = true;
-
-        public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
-        {
-            open[((NpgsqlConnection)connection).ProcessID] = true;
-            return Task.CompletedTask;
-        }
-
-        public override ValueTask<InterceptionResult> ConnectionClosingAsync(DbConnection connection, ConnectionEventData eventData, InterceptionResult result)
-        {
-            open.TryRemove(((NpgsqlConnection)connection).ProcessID, out _);
-            return ValueTask.FromResult(result);
-        }
-
-        public override InterceptionResult ConnectionClosing(DbConnection connection, ConnectionEventData eventData, InterceptionResult result)
-        {
-            open.TryRemove(((NpgsqlConnection)connection).ProcessID, out _);
-            return result;
-        }
     }
 }

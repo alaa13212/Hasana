@@ -31,11 +31,9 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_deadlocks)));
-        }));
+        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        workspace.Server.Intercept(_deadlocks);
+        _cast = await ArtAndEngineeringCast.StartAsync(workspace);
         _sketch = await Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
         _ink = await Mona.QuickAddAsync(_cast.ProjectId, "Ink");
     }

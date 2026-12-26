@@ -23,11 +23,8 @@ public sealed class TimelineReadRaceTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_subtasksRead)));
-        });
+        _workspace = await TestWorkspace.StartAsync(postgres);
+        _workspace.Server.Intercept(_subtasksRead);
         _artId = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_artId, TeamRole.Member));
     }

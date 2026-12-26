@@ -14,8 +14,8 @@ internal sealed partial class OwnRows
 {
     private static readonly AsyncLocal<IReadOnlySet<string>?> READ_ALONE = new();
 
-    /// <summary>The tables that hold rows no context adds, which are therefore never noted.</summary>
-    private static readonly HashSet<string> UNNOTED_TABLES = ["agent_authorization_codes", "data_protection_keys", "dependencies", "goal_values", "invites", "my_task_sections", "opened_reports", "seen_groups", "used_sums", "wrong_password_counts"];
+    /// <summary>The tables read whole by every test: those with rows no context adds, and tags, which have one name across the install.</summary>
+    private static readonly HashSet<string> WHOLE_TABLES = ["agent_authorization_codes", "data_protection_keys", "dependencies", "goal_values", "invites", "my_task_sections", "opened_reports", "seen_groups", "tags", "used_sums", "wrong_password_counts"];
 
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<long, bool>> _ids = new();
 
@@ -30,56 +30,29 @@ internal sealed partial class OwnRows
     /// <summary>Notes the rows that contexts add for <paramref name="test" />, or for the calling test when it is null.</summary>
     internal sealed class Noting(CallingTest? test) : SaveChangesInterceptor
     {
-        private readonly ConcurrentDictionary<DbContext, List<EntityEntry>> _adding = new();
-
         public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
         {
-            Remember(eventData.Context!);
+            Watch(eventData.Context!);
             return result;
         }
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            Remember(eventData.Context!);
+            Watch(eventData.Context!);
             return ValueTask.FromResult(result);
         }
 
-        public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+        private void Watch(DbContext db)
         {
-            Note(eventData.Context!);
-            return result;
+            db.ChangeTracker.StateChanged -= Note;
+            db.ChangeTracker.StateChanged += Note;
         }
 
-        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        private void Note(object? sender, EntityStateChangedEventArgs change)
         {
-            Note(eventData.Context!);
-            return ValueTask.FromResult(result);
-        }
-
-        public override void SaveChangesFailed(DbContextErrorEventData eventData) => _adding.TryRemove(eventData.Context!, out _);
-
-        public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
-        {
-            _adding.TryRemove(eventData.Context!, out _);
-            return Task.CompletedTask;
-        }
-
-        private void Remember(DbContext db)
-        {
-            if ((test ?? CallingTest.Current) is not null)
-                _adding[db] = [.. db.ChangeTracker.Entries().Where(entry => entry.State == EntityState.Added)];
-        }
-
-        private void Note(DbContext db)
-        {
-            if (!_adding.TryRemove(db, out List<EntityEntry>? added) || (test ?? CallingTest.Current) is not { } owner)
-                return;
-
-            foreach (EntityEntry entry in added)
-            {
-                if (entry.Metadata.GetTableName() is { } table && IdOf(entry.Metadata) is { } id)
-                    owner.Rows.Add(table, (long)entry.Property(id).CurrentValue!);
-            }
+            if (change is { OldState: EntityState.Added, NewState: EntityState.Unchanged } && (test ?? CallingTest.Current) is { } owner
+                                                                                           && change.Entry.Metadata.GetTableName() is { } table && IdOf(change.Entry.Metadata) is { } id)
+                owner.Rows.Add(table, (long)change.Entry.Property(id).CurrentValue!);
         }
 
         private static string? IdOf(IReadOnlyEntityType type) =>
@@ -111,7 +84,7 @@ internal sealed partial class OwnRows
 
         private void Narrow(DbCommand command, CommandEventData eventData)
         {
-            if ((only is null ? READ_ALONE.Value : always.ToHashSet()) is not { } alone || (only ?? CallingTest.Current) is not { } test || eventData.Context is not { } db)
+            if ((only is null ? READ_ALONE.Value : always.ToHashSet()) is not { } alone || (only ?? CallingTest.Current) is not { Reading: not Reading.Everything } test || eventData.Context is not { } db)
                 return;
 
             HashSet<string> withIds = TABLES.GetOrAdd(db.Model, TablesWithIds);
@@ -163,7 +136,7 @@ internal sealed partial class OwnRows
 
         private static HashSet<string> TablesWithIds(IModel model) => model.GetEntityTypes()
             .Where(type => type.FindPrimaryKey() is { Properties: [{ Name: "Id" } id] } && id.ClrType == typeof(long))
-            .Select(type => type.GetTableName()!).Where(table => !UNNOTED_TABLES.Contains(table)).ToHashSet();
+            .Select(type => type.GetTableName()!).Where(table => !WHOLE_TABLES.Contains(table)).ToHashSet();
 
         [GeneratedRegex(@"(?<start>(?<!DELETE )\bFROM\s+|\bJOIN\s+)(?<table>[a-z_]+)\b(?!\s*\()(?:\s+(?:AS\s+)?(?<alias>[a-z]\w*))?")]
         private static partial Regex ReadTables();

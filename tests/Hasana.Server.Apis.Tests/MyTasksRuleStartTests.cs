@@ -302,7 +302,7 @@ public sealed class MyTasksRuleStartTests(PostgresContainer postgres) : MyTasksR
         long today = await AddSectionAsync(Cast.Mona, "Today");
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
         long rule = await MakeAsync((Cast.Mona, "Doing", RuleCast.Gets(null)), To(today));
-        await using (await FailingWrites.OfMyTasksAsync(Cast))
+        using (FailingWrites.OfMyTasks(Cast))
         {
             await SetAsync(Cast.Sami, (task, WorkStatus.InProgress));
             await Rules.RunUntilFailedAsync(1);

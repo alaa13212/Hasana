@@ -342,7 +342,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
-            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new OwnRows.Noting(null), new OwnRows.Narrowing()));
+            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new Connections(null)));
             services.AddHttpContextAccessor();
             services.AddSingleton<IStartupFilter>(new CallingTest.Filter(() => World));
             services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => World.Clock));

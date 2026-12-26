@@ -204,7 +204,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
                     builder.UseSetting(key, value);
 
                 builder.ConfigureLogging(logging => logging.AddProvider(install.Log));
-                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is InMemoryAttachmentStorage)));
+                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is WorldFiles)));
                 builder.ConfigureTestServices(setup.Replace);
             });
             install._workspace.Server.Clock.SetUtcNow(TimeProvider.System.GetUtcNow());

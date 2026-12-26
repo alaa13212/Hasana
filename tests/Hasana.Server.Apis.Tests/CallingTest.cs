@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hasana.Domain.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Primitives;
 
 namespace Hasana.Server.Apis.Tests;
@@ -26,14 +27,19 @@ internal sealed class CallingTest : IDisposable
     /// <summary>The rows the test and the server working for it added.</summary>
     public OwnRows Rows { get; }
 
-    /// <summary>Whether the server and the test read no rows but the test's own.</summary>
-    public bool IsAlone { get; init; }
+    /// <summary>The processes of PostgreSQL that serve the connections open for the test.</summary>
+    public ConcurrentDictionary<int, bool> Connections { get; } = new();
 
-    /// <param name="rows">The rows of the test when it has another session already.</param>
-    public CallingTest(OutsideWorld world, OwnRows? rows = null)
+    /// <summary>What sees each statement the server sends for the test.</summary>
+    public ConcurrentQueue<DbCommandInterceptor> Interceptors { get; } = new();
+
+    public Reading Reading { get; }
+
+    public CallingTest(OutsideWorld world, Reading reading, OwnRows rows)
     {
         World = world;
-        Rows = rows ?? new OwnRows();
+        Reading = reading;
+        Rows = rows;
         RUNNING[Key] = this;
     }
 
@@ -45,7 +51,7 @@ internal sealed class CallingTest : IDisposable
     public void Enter()
     {
         CURRENT.Value = this;
-        if (IsAlone)
+        if (Reading == Reading.Own)
             OwnRows.ReadAlone();
     }
 
@@ -66,7 +72,7 @@ internal sealed class CallingTest : IDisposable
             app.Use((http, following) =>
             {
                 CURRENT.Value = http.Request.Headers.TryGetValue(HEADER, out StringValues key) ? RUNNING.GetValueOrDefault(key.ToString()) : null;
-                if (Current is { IsAlone: true })
+                if (Current is { Reading: Reading.Own })
                     OwnRows.ReadAlone();
 
                 http.Connection.RemoteIpAddress = world().VisitorAddress;

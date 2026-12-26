@@ -82,7 +82,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task Only_answers_of_remote_calls_without_a_secret_may_be_compressed()
     {
-        await using HasanaSession server = postgres.SharedSession();
+        await using HasanaSession server = await postgres.SharedSessionAsync();
 
         ILookup<bool, string> calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .ToLookup(endpoint => endpoint.Metadata.GetMetadata<CompressibleAnswer>() is not null, endpoint => endpoint.RoutePattern.RawText!);

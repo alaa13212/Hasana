@@ -320,7 +320,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task With_a_Redis_address_a_page_that_joined_by_list_hears_of_a_change_on_another_container_before_and_after_its_join()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        HasanaSession second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         List<LiveItem> shown = new();

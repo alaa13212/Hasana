@@ -40,6 +40,14 @@ public sealed class PostgresContainer : IAsyncLifetime
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
 
+    /// <summary>Numbers projects, tasks and attachments in the millions, so none of their ids is found by chance in a response.</summary>
+    private const string NUMBER_APART =
+        """
+        ALTER TABLE projects ALTER COLUMN id SET START WITH 7310001 RESTART;
+        ALTER TABLE tasks ALTER COLUMN id SET START WITH 8420001 RESTART;
+        ALTER TABLE attachments ALTER COLUMN id SET START WITH 9530001 RESTART;
+        """;
+
     private const string FIND_FILLED_TABLES =
         """
         SELECT format('%I', relname) FROM pg_class
@@ -113,6 +121,8 @@ public sealed class PostgresContainer : IAsyncLifetime
         await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
+        await ExecuteAsync(templateConnection, NUMBER_APART);
+
         NpgsqlConnection.ClearAllPools();
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
@@ -158,14 +168,14 @@ public sealed class PostgresContainer : IAsyncLifetime
     internal async Task<HasanaSession> SharedSessionAsync(DateTimeOffset start)
     {
         await StartOverAsync();
-        return new HasanaSession(_sharedServer, start);
+        return new HasanaSession(_sharedServer, start, ReadingOf(Reading.WithOthers), OwnRows());
     }
 
     /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
     internal async Task<(HasanaSession Session, Outbox Outbox)> EmailSessionAsync()
     {
         await StartOverAsync();
-        return (new HasanaSession(_emailServer.Value, HasanaServer.START), _sharedOutbox);
+        return (new HasanaSession(_emailServer.Value, HasanaServer.START, ReadingOf(Reading.WithOthers), OwnRows()), _sharedOutbox);
     }
 
     /// <summary>Empties the database and sets the install up again for one of the <see cref="OrganisationTests" />; other tests share the install as it is.</summary>
@@ -197,25 +207,25 @@ public sealed class PostgresContainer : IAsyncLifetime
     }
 
     /// <summary>A session on the shared server with the database as it is.</summary>
-    internal HasanaSession Session() => new(_sharedServer, HasanaServer.START);
+    internal HasanaSession Session() => new(_sharedServer, HasanaServer.START, Reading.Everything, OwnRows());
 
     /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
     internal async Task<HasanaSession> TakeSessionAsync(IsolatedServer kind)
     {
         await StartOverAsync();
-        HasanaSession session = new(ServerOf(kind == IsolatedServer.Web ? IsolatedServer.WebAndWorkers : kind), HasanaServer.START, alone: OwnRows());
+        HasanaSession session = new(ServerOf(kind == IsolatedServer.Web ? IsolatedServer.WebAndWorkers : kind), HasanaServer.START, ReadingOf(Reading.Own), OwnRows());
         if (kind is IsolatedServer.WebAndWorkers or IsolatedServer.WebAndWorkersWithScanner)
             await session.StartWorkersAsync();
 
         return session;
     }
 
-    /// <summary>The rows of a test that reads no others: only the workspace admin at first. Null for one of the <see cref="OrganisationTests" />, which has the whole database.</summary>
-    internal OwnRows? OwnRows()
-    {
-        if (OrganisationTests.IsRunning)
-            return null;
+    /// <summary>What a test that asks for <paramref name="reading" /> reads: everything when it is one of the <see cref="OrganisationTests" />.</summary>
+    internal static Reading ReadingOf(Reading reading) => OrganisationTests.IsRunning ? Reading.Everything : reading;
 
+    /// <summary>The rows of a test at its start: only the workspace admin.</summary>
+    internal OwnRows OwnRows()
+    {
         OwnRows rows = new();
         rows.Add("people", AdminId);
         return rows;

@@ -52,7 +52,6 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
             await db.SaveChangesAsync(Ct);
         }
 
-        await StartSecretIdsApartAsync();
         long project = await _mona.CreateProjectAsync("Spring release", art);
         _task = await _mona.QuickAddAsync(project, "Sketch the hero");
         _secretProject = await _mona.CreateProjectAsync(SECRET_PROJECT, (air, ItemVisibility.Private));
@@ -270,14 +269,6 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
         Assert.Contains(deleted, item => item.Name == $"Ask #{_secretTask} Renamed");
         Assert.Equal($"See #{_secretTask} Renamed", deleted.Single(item => item.Kind == DeletedKind.Attachment).DeletedWithin!.Name);
-    }
-
-    /// <summary>Numbers what is made next in the millions, so an id is not found by chance in a response.</summary>
-    private async Task StartSecretIdsApartAsync()
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await db.Database.ExecuteSqlRawAsync(
-            "ALTER TABLE projects ALTER COLUMN id RESTART WITH 7310001; ALTER TABLE tasks ALTER COLUMN id RESTART WITH 8420001; ALTER TABLE attachments ALTER COLUMN id RESTART WITH 9530001;", Ct);
     }
 
     private string Secrets() => $"[{SECRET_TASK}](hasana:task/{_secretTask}) [{SECRET_PROJECT}](hasana:project/{_secretProject}) ![{SECRET_FILE}](hasana:attachment/{_secretFile})";

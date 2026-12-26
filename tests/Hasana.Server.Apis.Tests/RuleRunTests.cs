@@ -442,7 +442,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
         long untouched;
         long reopened;
-        await using (await FailingWrites.OfMovesAsync(_cast))
+        using (FailingWrites.OfMoves(_cast))
         {
             untouched = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Untouched");
             reopened = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Reopened");
@@ -461,7 +461,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _rules.MakeAsync(("File and close", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress), RuleCast.MoveTo(_finished), RuleCast.Set(WorkStatus.Done));
         long task;
-        await using (await FailingWrites.OfMovesAsync(_cast))
+        using (FailingWrites.OfMoves(_cast))
         {
             task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
             await _rules.RunUntilFailedAsync(1);
@@ -480,7 +480,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         long task;
         await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
         {
-            await using (await FailingWrites.OfMovesAsync(_cast))
+            using (FailingWrites.OfMoves(_cast))
             {
                 await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
                 task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");

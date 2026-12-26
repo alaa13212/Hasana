@@ -41,11 +41,8 @@ public sealed class ReportReadOnceTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_queries, _grouping)));
-        });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace.Server.Intercept(_queries, _grouping);
         _team = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_team, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("Spring release", _team);
