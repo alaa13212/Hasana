@@ -268,14 +268,14 @@ public sealed class CopiedReadsTests
     [Fact]
     public async Task The_text_Hasana_sent_is_what_is_stored_and_read_again()
     {
-        const string SENT = """[{"id":5,"name":"هدى Nasser","email":"huda@example.com","isSentByALaterServer":true}]""";
-        using HttpClient http = new(new FixedAnswer($$"""{"status":"Ok","result":{{SENT}}}"""));
+        const string sent = """[{"id":5,"name":"هدى Nasser","email":"huda@example.com","isSentByALaterServer":true}]""";
+        using HttpClient http = new(new FixedAnswer($$"""{"status":"Ok","result":{{sent}}}"""));
         http.BaseAddress = new Uri("https://hasana.example/");
         await _copies.BelongToAsync(1);
         _reads = new CopiedReads(new EarlyAnswers(new RemoteServiceInvoker(http, []), _clock), _connection, _copies, _clock);
         await ReadAssignableAsync();
 
-        Assert.Equal(SENT, Encoding.UTF8.GetString(Assert.Single(_browser.Answers).Value));
+        Assert.Equal(sent, Encoding.UTF8.GetString(Assert.Single(_browser.Answers).Value));
         Disconnect();
         _reads = Open();
         Assert.Equal("هدى Nasser", Assert.Single(await ReadAssignableAsync()).Name);
