@@ -1,11 +1,10 @@
-using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Reading;
 
 /// <summary>Sends calls through <paramref name="server" />, but answers a read with the early answer to it while there is one. A call that may change something forgets them all.</summary>
-public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider clock) : IRemoteServiceInvoker, IEarlyAnswers
+public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider clock) : ForgettingInvokerBase(server), IEarlyAnswers
 {
     /// <summary>How long a call waits for its early answer before it asks for itself.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(5);
@@ -23,43 +22,20 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
 
     public Task WhenChangedAsync() => _changeCount == 0 ? Task.CompletedTask : _changed.Task;
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
-
-    public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
-    {
-        if (!ReadRoutes.IsRead(route))
-            return await ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
-
-        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) is TResult early
+    protected override async Task<RemoteAnswer<TResult>> ReadAsync<TResult>(EarlyRead read, CancellationToken cancellationToken) =>
+        await FindAsync(read, cancellationToken) is TResult early
             ? new RemoteAnswer<TResult>(early, null)
-            : await server.AskAsync<TResult>(route, arguments, cancellationToken);
-    }
+            : await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
 
-    public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        ForgettingAsync(async () =>
-        {
-            await server.InvokeAsync(route, arguments, cancellationToken);
-            return true;
-        });
-
-    private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
+    protected override void BeginChange()
     {
         Forget();
         _changeCount++;
-        try
-        {
-            return await change();
-        }
-        finally
-        {
-            Forget();
-            EndChange();
-        }
     }
 
-    private void EndChange()
+    protected override void EndChange()
     {
+        Forget();
         if (--_changeCount > 0)
             return;
 

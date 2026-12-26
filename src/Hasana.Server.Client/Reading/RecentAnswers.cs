@@ -5,7 +5,7 @@ using Hasana.RemoteService;
 namespace Hasana.Server.Client.Reading;
 
 /// <summary>Sends calls through <paramref name="server" /> and keeps in memory what the latest <see cref="RecentReading" />s were answered with, which later ones are given at once while Hasana is asked anew. A call that may change something forgets it all.</summary>
-public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clock) : IRemoteServiceInvoker
+public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clock) : ForgettingInvokerBase(server)
 {
     /// <summary>How much text of answers is kept; the oldest go first.</summary>
     public const int MOST_BYTES = 4_000_000;
@@ -18,46 +18,26 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
     /// <summary>Grows as a call that may change something begins and as it ends.</summary>
     private long _changes;
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    protected override async Task<RemoteAnswer<TResult>> ReadAsync<TResult>(EarlyRead read, CancellationToken cancellationToken)
     {
-        if (!ReadRoutes.IsRead(route))
-            return await ForgettingAsync(() => server.InvokeAsync<TResult>(route, arguments, cancellationToken));
-
         if (RecentReading.Current is not { } reading)
-            return await server.InvokeAsync<TResult>(route, arguments, cancellationToken);
+            return await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
 
-        EarlyRead read = new(route, arguments);
         if (Find(read.Key) is not { Answer: TResult answer } kept || (kept.AskedAt < reading.NewSince && !reading.CanShowOlder))
         {
             await reading.WhenReady;
-            return (await AskAndKeepAsync<TResult>(read, asked => asked.Value, cancellationToken)).Value;
+            return await AskAndKeepAsync<TResult>(read, asked => asked.Value, cancellationToken);
         }
 
         if (kept.AskedAt < reading.NewSince)
             reading.RenewLater(() => IsStillAsync<TResult>(read, kept));
 
-        return answer;
+        return new RemoteAnswer<TResult>(answer, kept.Json);
     }
 
-    public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        ForgettingAsync(async () =>
-        {
-            await server.InvokeAsync(route, arguments, cancellationToken);
-            return true;
-        });
+    protected override void BeginChange() => Forget();
 
-    private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
-    {
-        Forget();
-        try
-        {
-            return await change();
-        }
-        finally
-        {
-            Forget();
-        }
-    }
+    protected override void EndChange() => Forget();
 
     private void Forget()
     {
@@ -86,7 +66,7 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
         long askedAt = clock.GetTimestamp();
         try
         {
-            RemoteAnswer<TResult> answer = await server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
+            RemoteAnswer<TResult> answer = await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
             object? value = valueOf(answer);
             if (changes == _changes)
                 Keep(read.Key, value is not null && answer.Json is { } json ? new KeptAnswer(value, json, askedAt) : null);

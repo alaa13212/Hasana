@@ -28,12 +28,12 @@
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;
 
-    protected override bool ShouldShowRecent => true;
-
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey, Slot.RowCount);
 
     /// <summary>Reads the activity again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
+
+    protected override bool ShouldShowRecent => true;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _activity = await Activity.GetAsync(new RecentActivityQuery { TeamIds = Slot.Place.TeamIds?.ToList(), Count = Slot.RowCount + _moreCount }, cancellationToken);
