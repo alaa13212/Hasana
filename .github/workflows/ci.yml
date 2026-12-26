@@ -81,7 +81,7 @@ jobs:
         if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
       - name: Test
-        if: contains(steps.setup.outputs.projects, 'tests/')
+        if: ${{ !cancelled() && contains(steps.setup.outputs.projects, 'tests/') }}
         env:
           PROJECTS: ${{ steps.setup.outputs.projects }}
         run: |
