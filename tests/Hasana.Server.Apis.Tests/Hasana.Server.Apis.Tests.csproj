@@ -20,6 +20,11 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserBranding.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserCopies.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserStorage.cs" LinkBase="Device" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Demo\Hasana.Demo.csproj" />
     <ProjectReference Include="..\..\src\Hasana.Server\Hasana.Server.csproj" />
   </ItemGroup>

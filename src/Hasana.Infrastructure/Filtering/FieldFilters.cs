@@ -30,9 +30,9 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
             case FilterField.Intake:
                 return TaskItem.IS_IN_INTAKE.And(task => isAny || ids.Contains(task.AssigneeTeamId!.Value));
             case FilterField.Project:
-                return Listed(Homes(run).Where(home => isAny || ids.Contains(home.ProjectId)));
+                return isAny ? AnywhereIn(Homes(run)) : Listed(Homes(run).Where(home => ids.Contains(home.ProjectId)));
             case FilterField.Section:
-                return Listed(Homes(run).Where(home => home.SectionId != null && (isAny || ids.Contains(home.SectionId.Value))));
+                return isAny ? AnywhereIn(Homes(run).Where(home => home.SectionId != null)) : Listed(Homes(run).Where(home => home.SectionId != null && ids.Contains(home.SectionId.Value)));
             case FilterField.Tag:
                 return Tagged(new WantedIds(ids, isAny), run);
             case FilterField.RelatedTo:
@@ -51,15 +51,14 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
 
         string name = condition.CustomName.ToLowerInvariant();
         IQueryable<long> projects = Projects(run);
-        IQueryable<TaskListing> listings = db.TaskListings();
         IQueryable<TaskFieldValue> values = db.TaskFieldValues.Where(value =>
             !value.CustomField.IsOffList && value.CustomField.Kind == kind && value.CustomField.Name.ToLower() == name && projects.Contains(value.CustomField.ProjectId)
-            && listings.Any(listing => listing.TaskId == value.TaskId && listing.ProjectId == value.CustomField.ProjectId));
+            && (db.TaskHomes.Any(home => home.TaskId == value.TaskId && home.ProjectId == value.CustomField.ProjectId)
+                || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && db.TaskHomes.Any(home => home.TaskId == above.AncestorId && home.ProjectId == value.CustomField.ProjectId))));
         if (Valued(values, condition) is not { } passing)
             return null;
 
-        IQueryable<long> ids = passing.Select(value => value.TaskId);
-        return task => ids.Contains(task.Id);
+        return task => passing.Any(value => value.TaskId == task.Id);
     }
 
     private static IQueryable<TaskFieldValue>? Valued(IQueryable<TaskFieldValue> values, FilterCondition condition)
@@ -118,27 +117,30 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
         return task => ids.Contains(task.Id);
     }
 
+    /// <summary>The same tasks as <see cref="Listed" />, each asked about alone.</summary>
+    private Expression<Func<TaskItem, bool>> AnywhereIn(IQueryable<TaskHome> homes) =>
+        task => homes.Any(home => home.TaskId == task.Id) || db.TaskAncestors.Any(above => above.TaskId == task.Id && homes.Any(home => home.TaskId == above.AncestorId));
+
     /// <summary>The tasks showing one of the tags: one a readable project that lists the task lists too.</summary>
     private Expression<Func<TaskItem, bool>> Tagged(WantedIds wanted, FilterRun run)
     {
         (IReadOnlyList<long> tagIds, bool isAny) = wanted;
-        IQueryable<long> projects = Projects(run);
-        IQueryable<TaskListing> listings = db.TaskListings();
-        IQueryable<long> ids = db.TaskTags
+        IQueryable<TaskHome> homes = Homes(run);
+        IQueryable<TaskTag> tags = db.TaskTags
             .Where(tagged => (isAny || tagIds.Contains(tagged.TagId))
-                             && db.ProjectTags.Any(listed => listed.TagId == tagged.TagId && projects.Contains(listed.ProjectId)
-                                                             && listings.Any(listing => listing.TaskId == tagged.TaskId && listing.ProjectId == listed.ProjectId)))
-            .Select(tagged => tagged.TaskId);
-        return task => ids.Contains(task.Id);
+                             && (homes.Any(home => home.TaskId == tagged.TaskId && db.ProjectTags.Any(listed => listed.ProjectId == home.ProjectId && listed.TagId == tagged.TagId))
+                                 || db.TaskAncestors.Any(above => above.TaskId == tagged.TaskId
+                                                                  && homes.Any(home => home.TaskId == above.AncestorId && db.ProjectTags.Any(listed => listed.ProjectId == home.ProjectId && listed.TagId == tagged.TagId)))));
+        return task => tags.Any(tagged => tagged.TaskId == task.Id);
     }
 
     /// <summary>The tasks related to one of the tasks, or to any task, that the reader may read.</summary>
     private Expression<Func<TaskItem, bool>> RelatedTo(WantedIds wanted, FilterRun run)
     {
         (IReadOnlyList<long> relatedIds, bool isAny) = wanted;
-        IQueryable<long> readable = db.Tasks.Where(run.Scope.Tasks).Select(task => task.Id);
-        IQueryable<long> ids = db.RelatedTasks.Where(link => (isAny || relatedIds.Contains(link.RelatedId)) && readable.Contains(link.RelatedId)).Select(link => link.TaskId);
-        return task => ids.Contains(task.Id);
+        IQueryable<TaskItem> readable = db.Tasks.Where(run.Scope.Tasks);
+        IQueryable<RelatedTask> links = db.RelatedTasks.Where(link => (isAny || relatedIds.Contains(link.RelatedId)) && readable.Any(related => related.Id == link.RelatedId));
+        return task => links.Any(link => link.TaskId == task.Id);
     }
 
     /// <summary>The tasks one of the Forms, or any Form, made or was filled in on.</summary>

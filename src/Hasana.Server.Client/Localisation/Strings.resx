@@ -13740,6 +13740,12 @@
   <data name="RecentActivityRepeatsGoalClosedOther" xml:space="preserve">
     <value>closed {0} goals</value>
   </data>
+  <data name="ShowMoreLeft" xml:space="preserve">
+    <value>Show more ({0} left)</value>
+  </data>
+  <data name="ShowEarlierLeft" xml:space="preserve">
+    <value>Show earlier ({0} left)</value>
+  </data>
   <data name="PickerMoreZero" xml:space="preserve">
     <value>Show {0} more</value>
   </data>

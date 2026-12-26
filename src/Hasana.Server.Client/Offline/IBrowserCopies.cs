@@ -9,6 +9,9 @@ public interface IBrowserCopies
     /// <summary>The text stored under <paramref name="key" />; null when there is none or the browser blocks storage.</summary>
     Task<string?> GetAsync(string key);
 
+    /// <summary>The label of the copy under each of <paramref name="keys" />, in their order; null for one that is not stored, and none at all when the browser blocks storage.</summary>
+    Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys);
+
     /// <summary>Stores <paramref name="copy" />, unless the copies belong to someone else or nobody by then.</summary>
     Task SetAsync(OwnedCopy copy);
 

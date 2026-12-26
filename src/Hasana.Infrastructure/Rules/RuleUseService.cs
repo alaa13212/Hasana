@@ -156,7 +156,8 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
     private async Task<RuleSearch> OfTasksAsync(IReadOnlyList<long> taskIds, ReadScope scope, CancellationToken cancellationToken)
     {
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id)).Select(task => task.Id);
-        long[] goneIds = await db.Tasks.Where(task => readable.Contains(task.Id) || task.Ancestors.Any(above => readable.Contains(above.AncestorId))).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        IQueryable<long> withSubtasks = readable.Union(db.TaskAncestors.Where(above => readable.Contains(above.AncestorId)).Select(above => above.TaskId));
+        long[] goneIds = await db.Tasks.Where(task => withSubtasks.Contains(task.Id)).Select(task => task.Id).ToArrayAsync(cancellationToken);
         return Naming(new NamedThings(RuleThing.Task, goneIds));
     }
 

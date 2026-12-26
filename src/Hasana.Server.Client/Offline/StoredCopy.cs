@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Offline;
 
@@ -20,6 +21,19 @@ public sealed record StoredCopy(DateTimeOffset At, string Json, string Version)
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    /// <summary>The answer itself; the default when it cannot be read as <typeparamref name="TAnswer" />.</summary>
+    public TAnswer? ReadAnswer<TAnswer>()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TAnswer>(Json, RemoteJson.OPTIONS);
+        }
+        catch (JsonException)
+        {
+            return default;
         }
     }
 }

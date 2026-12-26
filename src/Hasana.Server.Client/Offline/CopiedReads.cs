@@ -83,20 +83,8 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     }
 
     /// <summary>What this device stored for <paramref name="read" />; null when it stored nothing it can read.</summary>
-    private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read)
-    {
-        if (await copies.FindAsync(read) is not { } copy)
-            return null;
-
-        try
-        {
-            return JsonSerializer.Deserialize<TResult>(copy.Json, RemoteJson.OPTIONS) is { } answer ? new CopiedAnswer<TResult>(copy.At, answer) : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read) =>
+        await copies.FindAsync(read) is { } copy && copy.ReadAnswer<TResult>() is { } answer ? new CopiedAnswer<TResult>(copy.At, answer) : null;
 
     private async Task<TResult> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<TResult>> ask, CancellationToken cancellationToken)
     {
@@ -125,7 +113,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         if (answer is SignInState state)
             await copies.BelongToAsync(state.Person?.Id);
 
-        await copies.KeepAsync(read, json);
+        await copies.KeepAsync(read, new StoredAnswer(json, NamedItems.NamedBy(read, answer)));
     }
 
     /// <summary>What Hasana answers; refused for want of a connection when it cannot be reached, at once when that is known and the call does not find it out.</summary>

@@ -18,7 +18,7 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
     public async Task<ILookup<long, WaitedOn>> ReadAsync(ReadScope scope, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {
         if (taskIds.Count == 0)
-            return Enumerable.Empty<Wait>().ToLookup(wait => wait.TaskId, wait => new WaitedOn(wait.Name));
+            return Enumerable.Empty<Wait>().ToLookup(wait => wait.TaskId, wait => wait.On);
 
         IQueryable<Deliverable> deliverables = db.WaitingReviewRounds().Where(round => taskIds.Contains(round.Deliverable.Review.TaskId)).Select(round => round.Deliverable);
         IQueryable<DecisionRound> decisions = db.WaitingDecisionRounds().Where(round => taskIds.Contains(round.Request.TaskId));
@@ -35,9 +35,9 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
                 .Select(task => new Wait(task.Id, task.Requester!.Name)).ToListAsync(cancellationToken),
             .. await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => taskIds.Contains(link.BlockedTaskId))
                 .OrderBy(link => link.BlockingTaskId)
-                .Select(link => new Wait(link.BlockedTaskId, readable.Any(task => task.Id == link.BlockingTaskId) ? link.BlockingTask.Name : null)).ToListAsync(cancellationToken),
+                .Select(link => new Wait(link.BlockedTaskId, readable.Any(task => task.Id == link.BlockingTaskId) ? link.BlockingTask.Name : null, link.BlockingTaskId)).ToListAsync(cancellationToken),
         ];
-        return waits.Distinct().ToLookup(wait => wait.TaskId, wait => new WaitedOn(wait.Name));
+        return waits.DistinctBy(wait => (wait.TaskId, wait.On)).ToLookup(wait => wait.TaskId, wait => wait.On);
     }
 
     public async Task<IReadOnlyDictionary<long, DateTimeOffset>> ReadSinceAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
@@ -83,5 +83,9 @@ internal sealed class MyTaskWaits(HasanaDbContext db) : IMyTaskWaits
     /// <summary>The moments a link that holds a task back may have begun to: when it was made, and when either of its tasks was last reopened, both null for never recorded, and when its tasks were added.</summary>
     private sealed record Hold(long BlockedTaskId, DateTimeOffset? LinkedAt, DateTimeOffset? ReopenedAt, DateTimeOffset BlockedAddedAt, DateTimeOffset BlockingAddedAt);
 
-    private sealed record Wait(long TaskId, string? Name);
+    /// <summary>What a task waits on, by its name: a person, a team or, with <paramref name="BlockingTaskId" />, a task, whose name is null when the reader may not read it.</summary>
+    private sealed record Wait(long TaskId, string? Name, long? BlockingTaskId = null)
+    {
+        public WaitedOn On => WaitedOn.Of(Name, BlockingTaskId);
+    }
 }

@@ -16,8 +16,8 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Adds 2,000 standing tasks, and as many comments and history entries, then counts the rows for the planner.</summary>
     private const string FILL =
         """
-        INSERT INTO tasks (project_id, name, description, status, position, created_at, push_count, shift_push_count, is_milestone, is_with_reviewers, search_text, name_search_text)
-        SELECT task.project_id, 'Budget ' || number, '', task.status, number, task.created_at, 0, 0, false, false, 'budget ' || number, 'budget ' || number
+        INSERT INTO tasks (project_id, name, description, description_version, status, position, created_at, push_count, shift_push_count, is_milestone, is_outside, is_with_reviewers, search_text, name_search_text)
+        SELECT task.project_id, 'Budget ' || number, '', 0, task.status, number, task.created_at, 0, 0, false, false, false, 'budget ' || number, 'budget ' || number
         FROM tasks task CROSS JOIN generate_series(1, 2000) number;
         INSERT INTO comments (task_id, author_kind, body, created_at, search_text)
         SELECT id, 0, 'Done', created_at, 'done' FROM tasks;

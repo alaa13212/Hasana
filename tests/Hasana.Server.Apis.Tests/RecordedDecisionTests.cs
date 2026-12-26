@@ -572,7 +572,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
     [Fact]
     public async Task A_link_to_a_task_merged_into_one_the_reader_may_not_read_shows_as_private()
     {
-        long duplicate = await _mona.QuickAddAsync(_project, "Zeppelin again");
+        long duplicate = await _mona.QuickAddAsync(_project, "Airship again");
         long recorded = await RecordAsync(_mona, Form("Ship in May", form => form.TaskIds = [duplicate]));
 
         await MergeAsync(duplicate, _secret);
@@ -580,6 +580,8 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         RecordedDecisionTaskView seen = Assert.Single((await Decisions(_omar).GetAsync(recorded, Ct)).Tasks);
         Assert.Equal((null, null, true, false), (seen.Id, seen.Name, seen.IsPrivate, seen.IsDeleted));
         Assert.Equal([(_secret, "Zeppelin")], (await Decisions(_mona).GetAsync(recorded, Ct)).Tasks.Select(task => (task.Id!.Value, task.Name!)));
+        Assert.Empty((await TabAsync(_omar, new ProjectDecisionsQuery { Source = "Zeppelin" })).Items);
+        Assert.Equal([recorded], (await TabAsync(_mona, new ProjectDecisionsQuery { Source = "Zeppelin" })).Items.Select(entry => entry.Recorded!.Id));
     }
 
     [Fact]
