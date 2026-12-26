@@ -93,7 +93,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
     private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
     {
-        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(scope, query.ProjectId).AsNoTracking();
+        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(query.ProjectId).AsNoTracking();
         if (query.DeciderId is { } deciderId)
             rounds = rounds.Where(round => round.DeciderId == deciderId);
 

@@ -13,6 +13,9 @@ internal sealed class RecordedDecisionTasks(HasanaDbContext db) : IRecordedDecis
 
     public async Task<LinkedTasks> ReadAsync(ReadScope scope, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {
+        if (taskIds.Count == 0)
+            return new LinkedTasks(new Dictionary<long, long>(), new Dictionary<long, RecordedDecisionTaskView>());
+
         Dictionary<long, long> survivors = await SurvivorsAsync(taskIds, cancellationToken);
         long[] survivorIds = taskIds.Select(taskId => survivors.GetValueOrDefault(taskId, taskId)).Distinct().ToArray();
         Dictionary<long, RecordedDecisionTaskView> views = await db.Tasks.AsNoTracking().Where(scope.Tasks).Where(task => survivorIds.Contains(task.Id))
