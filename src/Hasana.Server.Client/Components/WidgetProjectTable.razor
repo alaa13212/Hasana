@@ -22,7 +22,8 @@
         </span>
         @if (row.Headline.Backlog is not null)
         {
-            <span class="item-cell project-health"><ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline" TaskPath="Home.PathOf"/></span>
+            string oldestId = $"project-{row.ProjectId}-oldest";
+            <span class="item-cell project-health"><ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline" TaskPath="Home.PathOf" OldestLinkId="@oldestId" OnOpenOldest="() => OnOpenTask.InvokeAsync(oldestId)"/></span>
         }
         else
         {
@@ -81,6 +82,7 @@
         <span class="item-cell project-owner">
             @if (row.Facts.Owner is { } owner)
             {
+                <span class="sr-only">@Localizer["ProjectOwner"]</span>
                 <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true" IsNamed="true"/>
             }
         </span>

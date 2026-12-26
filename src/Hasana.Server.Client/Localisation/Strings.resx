@@ -13330,7 +13330,10 @@
     <value>in {0}</value>
   </data>
   <data name="RecentActivityRepeats" xml:space="preserve">
-    <value>Show each of them</value>
+    <value>Show each of them: {0}</value>
+  </data>
+  <data name="RecentActivityNoneLeft" xml:space="preserve">
+    <value>None of these are left.</value>
   </data>
   <data name="PrivateProjectsOne" xml:space="preserve">
     <value>{0} private project</value>

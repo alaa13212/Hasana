@@ -50,6 +50,33 @@ public sealed class RecentActivityTests(PostgresContainer postgres) : ArtTeamWor
     }
 
     [Fact]
+    public async Task A_date_one_Actor_moves_several_times_in_a_day_is_told_from_where_it_began_and_not_at_all_when_it_ends_there()
+    {
+        long milestone = await OwnAsync("Launch");
+        await Cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
+        await MoveBothAsync(3);
+        Cast.MoveTo(MONDAY.AddDays(1));
+        foreach (int day in new[] { 5, 8, 9 })
+            await MoveBothAsync(day);
+        Cast.MoveTo(MONDAY.AddDays(2));
+        foreach (int day in new[] { 12, 9 })
+            await MoveBothAsync(day);
+
+        RecentActivityItem[] moves = (await ReadAsync(Cast.Mona)).Items.Where(item => item.To is not null).OrderBy(item => item.Kind).ToArray();
+
+        Assert.Equal(
+            [(RecentActivityKind.MilestoneMoved, MONDAY.AddDays(3), MONDAY.AddDays(9), 1), (RecentActivityKind.TargetFinishMoved, MONDAY.AddDays(3), MONDAY.AddDays(9), 1)],
+            moves.Select(item => (item.Kind, item.From!.Value, item.To!.Value, item.Count)));
+
+        async Task MoveBothAsync(int day)
+        {
+            await DueAsync(milestone, MONDAY.AddDays(day));
+            await FinishOnAsync(MONDAY.AddDays(day));
+            Tick();
+        }
+    }
+
+    [Fact]
     public async Task The_goals_of_the_teams_are_told_of_and_an_Organisation_goal_is_not()
     {
         IGoalService goals = Cast.Workspace.Server.Api<IGoalService>(Cast.Sami.Browser);

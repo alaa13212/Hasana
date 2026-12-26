@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Goals;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -25,9 +26,6 @@ internal sealed class WidgetDeadlinesService(
     IWorkingCalendarService calendars,
     TimeProvider clock) : IWidgetDeadlinesService
 {
-    /// <summary>How many deadlines the list starts with.</summary>
-    private const int FIRST = 10;
-
     public async Task<WidgetDeadlines> GetAsync(WidgetDeadlinesQuery query, CancellationToken cancellationToken)
     {
         long[] teamIds = (await widgetTeams.ReadAsync(query, cancellationToken)).Select(team => team.Id).ToArray();
@@ -43,9 +41,9 @@ internal sealed class WidgetDeadlinesService(
         IQueryable<Entry> asked = query.IsPast ? dated.Where(entry => entry.Day < today) : dated.Where(entry => entry.Day >= today && entry.Day <= until);
         List<Entry> askedOwed = owed.Where(entry => query.IsPast ? entry.Day < today : entry.Day >= today && entry.Day <= until).ToList();
         IOrderedQueryable<Entry> soonestFirst = asked.Where(entry => entry.IsReadable).OrderBy(entry => entry.Day).ThenBy(entry => entry.Kind).ThenBy(entry => entry.ItemId);
-        IEnumerable<Entry> merged = (await (query.IsWhole ? soonestFirst : soonestFirst.Take(FIRST)).ToListAsync(cancellationToken)).Concat(askedOwed.Where(entry => entry.IsReadable))
+        IEnumerable<Entry> merged = (await (query.IsWhole ? soonestFirst : soonestFirst.Take(WidgetPlace.ROWS_WIDE)).ToListAsync(cancellationToken)).Concat(askedOwed.Where(entry => entry.IsReadable))
             .OrderBy(entry => entry.Day).ThenBy(entry => entry.Kind).ThenBy(entry => entry.ItemId);
-        List<Entry> shown = (query.IsWhole ? merged : merged.Take(FIRST)).ToList();
+        List<Entry> shown = (query.IsWhole ? merged : merged.Take(WidgetPlace.ROWS_WIDE)).ToList();
         return new WidgetDeadlines(HasTeams: true, await ReadItemsAsync(shown, reading, cancellationToken),
             await asked.CountAsync(entry => entry.IsReadable, cancellationToken) + askedOwed.Count(entry => entry.IsReadable),
             await asked.CountAsync(entry => !entry.IsReadable, cancellationToken) + askedOwed.Count(entry => !entry.IsReadable),
@@ -59,10 +57,8 @@ internal sealed class WidgetDeadlinesService(
         IQueryable<long> readableTaskIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         IQueryable<long> readableProjectIds = db.Projects.Where(scope.Projects).Select(project => project.Id);
         IQueryable<long> readableGoalIds = db.Goals.Where(scope.Goals).Select(goal => goal.Id);
-        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
-        IQueryable<Entry> tasks = db.Tasks
-            .Where(task => task.ClosedAt == null && task.DueDate != null && teamIds.Contains(task.AssigneeTeamId ?? task.Project.TeamId))
-            .Where(task => !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id) && (task.IsMilestone || ownWorkIds.Contains(task.Id)))
+        IQueryable<Entry> tasks = db.WorkOf(teamIds)
+            .Where(task => task.ClosedAt == null && task.DueDate != null && !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
             .Select(task => new Entry
             {
                 Kind = task.IsMilestone ? DeadlineKind.Milestone : DeadlineKind.Task,
@@ -84,9 +80,9 @@ internal sealed class WidgetDeadlinesService(
     private async Task<List<Entry>> ReadStatusUpdatesDueAsync(Reading reading, CancellationToken cancellationToken)
     {
         (long[] teamIds, ReadScope scope, WorkingCalendar calendar) = reading;
-        IQueryable<Project> projects = db.Projects.Where(project => teamIds.Contains(project.TeamId));
-        HashSet<long> readableProjectIds = (await projects.Where(scope.Projects).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
-        IReadOnlyList<ProjectStatusDue> projectDues = await owings.ReadNextAsync(projects, calendar, cancellationToken);
+        IReadOnlyList<ProjectStatusDue> projectDues = await owings.ReadNextAsync(db.Projects.Where(project => teamIds.Contains(project.TeamId)), calendar, cancellationToken);
+        long[] owingIds = projectDues.Select(due => due.ProjectId).ToArray();
+        HashSet<long> readableProjectIds = (await db.Projects.Where(scope.Projects).Where(project => owingIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
         IQueryable<Goal> goals = OpenGoals(teamIds).Where(goal => goal.StatusCadence != StatusCadence.Off);
         HashSet<long> readableGoalIds = (await goals.Where(scope.Goals).Select(goal => goal.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<GoalReminders> reminders = await goals.Select(GoalReminders.FROM_GOAL).ToListAsync(cancellationToken);

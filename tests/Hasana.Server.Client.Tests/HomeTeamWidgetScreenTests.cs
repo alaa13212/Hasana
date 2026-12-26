@@ -32,17 +32,17 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
     private static readonly PersonSummary MONA = PersonSummary.Named(3, "Mona Al-Saud");
     private static readonly ActorSummary BY_MONA = new(3, "Mona Al-Saud", ActorKind.Person);
 
-    public static TheoryData<string, string[]> Told => new()
+    public static TheoryData<string, string, string[]> Told => new()
     {
         {
-            "en",
+            "en", "Show each of them: Mona Al-Saud completed 6 tasks in Website",
             [
                 "Mona Al-Saud completed Sketch the hero in Website", "Mona Al-Saud posted “Week 12” in Launch: At risk", "Mona Al-Saud moved the target finish of Launch from 24 Dec 2020 to 5 Jan 2021",
                 "Mona Al-Saud closed the goal Grow signups as Achieved", "Mona Al-Saud completed 6 tasks in Website",
             ]
         },
         {
-            "ar",
+            "ar", "عرض كل منها: Mona Al-Saud أكمل 6 مهام في Website",
             [
                 "Mona Al-Saud أكمل Sketch the hero في Website", "Mona Al-Saud نشر «Week 12» في Launch: معرّض للخطر", "Mona Al-Saud نقل موعد الانتهاء المستهدف للمشروع Launch من",
                 "Mona Al-Saud أغلق الهدف Grow signups بنتيجة «تحقق»", "Mona Al-Saud أكمل 6 مهام في Website",
@@ -55,9 +55,9 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
     public HomeTeamWidgetScreenTests() => Services.AddSingleton<IBrowserElements>(_elements);
 
     [Theory]
-    [InlineData("en", "Off track", "Status late", "Late", "Next milestone", "{0} of {1} tasks completed", "2 private projects", "Backlog · \u2068Engineering\u2069")]
-    [InlineData("ar", "خارج المسار", "تحديث الحالة متأخر", "متأخر", "المعلم التالي", "اكتمل {0} من {1} من المهام", "مشروعان خاصان", "قائمة الأعمال المؤجلة · \u2068Engineering\u2069")]
-    public void Projects_say_how_each_is_going_and_end_with_the_private_ones_as_a_number(string code, string offTrack, string statusLate, string late, string milestone, string progress, string privateCount, string backlog)
+    [InlineData("en", "Off track", "Status late", "Late", "Next milestone", "{0} of {1} tasks completed", "2 private projects", "Backlog · \u2068Engineering\u2069", "Project owner")]
+    [InlineData("ar", "خارج المسار", "تحديث الحالة متأخر", "متأخر", "المعلم التالي", "اكتمل {0} من {1} من المهام", "مشروعان خاصان", "قائمة الأعمال المؤجلة · \u2068Engineering\u2069", "مالك المشروع")]
+    public void Projects_say_how_each_is_going_and_end_with_the_private_ones_as_a_number(string code, string offTrack, string statusLate, string late, string milestone, string progress, string privateCount, string backlog, string owner)
     {
         UseLanguage(code);
         Server.Answer<IWidgetProjectsService, WidgetProjects>(service => service.GetAsync(default!, default), new WidgetProjects(true, [Troubled(), Backlog()], 2, 2));
@@ -71,6 +71,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         Assert.Equal(string.Format(null, progress, 4, 10), row.QuerySelector(".progress-figure")!.GetAttribute("title"));
         Assert.Equal(("Beta", Home.PathOf(TASK)), (Text(row, ".project-milestone-name"), row.QuerySelector(".project-milestone-name")!.GetAttribute("href")));
         Assert.Equal("Mona Al-Saud", row.QuerySelector(".project-owner [role=img]")!.GetAttribute("aria-label"));
+        Assert.Equal(owner, Text(row, ".project-owner .sr-only"));
         Assert.Contains(milestone, home.FindAll(".item-table-head span").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(backlog, Text(home.Find($"#project-row-{DefaultServerAnswers.IDEAS}"), ".project-about"));
         Assert.Equal(Home.PathOf(TASK), home.Find($"#project-row-{DefaultServerAnswers.IDEAS} .headline-oldest a").GetAttribute("href"));
@@ -185,10 +186,10 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(Told))]
-    public void Recent_activity_tells_who_did_what_and_opens_repeats_in_place(string code, string[] told)
+    public void Recent_activity_tells_who_did_what_and_opens_repeats_in_place(string code, string buttonName, string[] told)
     {
         UseLanguage(code);
-        RecentActivityItem done = new(RecentActivityKind.TaskCompleted, 1, BY_MONA, DefaultServerAnswers.POSTED, "Sketch the hero") { TaskId = TASK, ProjectName = "Website" };
+        RecentActivityItem done = Completed(1);
         RecentActivityItem[] items =
         [
             done,
@@ -207,7 +208,11 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         Assert.Equal(told.Length, lines.Length);
         Assert.Equal(Home.PathOf(TASK), home.Find("#recent-items a").GetAttribute("href"));
 
-        home.Find("#recent-taskcompleted-5").Click();
+        IElement button = home.Find("#recent-taskcompleted-5");
+        Assert.Equal(buttonName, button.GetAttribute("aria-label")!.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+        Assert.Contains("\u2068Mona Al-Saud\u2069", button.GetAttribute("aria-label"));
+        Assert.Contains("\u2068Website\u2069", button.GetAttribute("aria-label"));
+        button.Click();
 
         Assert.Equal(["Sketch the hero", "Paint the hero"], home.FindAll(".recent-repeats a").Select(link => link.TextContent));
         AssertFitsAPhone(home);
@@ -216,6 +221,59 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
 
         Assert.Equal([10, 20], Server.Sent<IRecentActivityService, RecentActivityQuery>(service => service.GetAsync(default!, default)).Select(query => query.Count));
         Assert.Empty(home.FindAll("#recent-activity-more"));
+    }
+
+    [Theory]
+    [InlineData("en", "None of these are left.")]
+    [InlineData("ar", "لم يبقَ شيء منها.")]
+    public void An_open_line_of_repeats_follows_what_is_done_meanwhile_and_says_when_nothing_is_left(string code, string noneLeft)
+    {
+        UseLanguage(code);
+        AnswerDeadlines();
+        RecentActivityItem[] each = Enumerable.Range(1, 3).Select(id => Completed(id) with { Name = $"Task {id}" }).ToArray();
+        int left = 3;
+        Server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), () => new RecentActivity(true, [each[0] with { Count = Math.Max(left, 2) }], false));
+        Server.Answer<IRecentActivityService, IReadOnlyList<RecentActivityItem>>(service => service.GetRepeatsAsync(default!, default), () => each[..left]);
+        IRenderedComponent<Home> home = ShowOnly(WidgetKind.UpcomingDeadlines, WidgetKind.RecentActivity);
+        home.Find("#recent-taskcompleted-1").Click();
+        Assert.Equal(3, home.FindAll(".recent-repeats > li").Count);
+
+        left = 0;
+        home.Find($"#deadline-check-{TASK}").Click();
+
+        Assert.Equal(noneLeft, home.Find(".recent-repeats").TextContent.Trim());
+        Assert.Empty(home.FindAll(".recent-repeats > li"));
+    }
+
+    [Fact]
+    public void Closing_a_task_returns_to_the_activity_or_oldest_task_it_was_opened_from()
+    {
+        Server.Answer<IWidgetProjectsService, WidgetProjects>(service => service.GetAsync(default!, default), new WidgetProjects(true, [Backlog()], 1, 0));
+        Server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), new RecentActivity(true, [Completed(1), Completed(2) with { Count = 2 }], false));
+        Server.Answer<IRecentActivityService, IReadOnlyList<RecentActivityItem>>(service => service.GetRepeatsAsync(default!, default), [Completed(2), Completed(3)]);
+        IRenderedComponent<Home> home = ShowOnly(WidgetKind.Projects, WidgetKind.RecentActivity);
+        home.Find("#recent-taskcompleted-2").Click();
+
+        foreach (string linkId in new[] { "recent-taskcompleted-1-link", "recent-taskcompleted-3-link", $"project-{DefaultServerAnswers.IDEAS}-oldest" })
+        {
+            home.Find($"#{linkId}").Click();
+            Services.GetRequiredService<NavigationManager>().NavigateTo(Home.PathOf(TASK));
+            Services.GetRequiredService<NavigationManager>().NavigateTo("/");
+
+            home.WaitForAssertion(() => Assert.Equal(linkId, _elements.Focused[^1]));
+        }
+    }
+
+    [Fact]
+    public void A_task_completed_on_the_page_leaves_the_organisations_squares_as_they_were_read()
+    {
+        AnswerDeadlines();
+        IRenderedComponent<Home> home = ShowOnly(WidgetKind.UpcomingDeadlines, WidgetKind.ActivityGrid);
+
+        home.Find($"#deadline-check-{TASK}").Click();
+
+        Assert.Equal(2, Server.CallsTo<IWidgetDeadlinesService>(service => service.GetAsync(default!, default)).Count());
+        Assert.Single(Server.CallsTo<IActivityGridService>(service => service.GetAsync(default!, default)));
     }
 
     [Theory]
@@ -264,6 +322,9 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         new ProjectHeadline(ProjectKind.Delivery, false, 10, 4, StatusUpdateValue.OffTrack, TODAY.AddDays(-2), true, null),
         new PortfolioProjectFacts(MONA, new MilestoneProgress(2, 1, new MilestoneView(TASK, "Beta", TODAY.AddDays(3), false, false)), 0, DefaultServerAnswers.POSTED, null, 0),
         new StatusUpdateSummary(1, StatusUpdateValue.OffTrack, "Week 12", MONA, DefaultServerAnswers.POSTED, false), true);
+
+    private static RecentActivityItem Completed(long entryId) =>
+        new(RecentActivityKind.TaskCompleted, entryId, BY_MONA, DefaultServerAnswers.POSTED, "Sketch the hero") { TaskId = TASK, ProjectName = "Website" };
 
     private static WidgetProjectRow Backlog() => new(DefaultServerAnswers.IDEAS, "Ideas", ItemVisibility.Public, "Engineering",
         new ProjectHeadline(ProjectKind.Backlog, false, 5, 1, null, null, false, new BacklogHealth(4, new OldestOpenTask(12, TASK, "Old idea"), 1, 30)),

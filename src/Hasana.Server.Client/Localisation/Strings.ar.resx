@@ -13330,7 +13330,10 @@
     <value>في {0}</value>
   </data>
   <data name="RecentActivityRepeats" xml:space="preserve">
-    <value>عرض كل منها</value>
+    <value>عرض كل منها: {0}</value>
+  </data>
+  <data name="RecentActivityNoneLeft" xml:space="preserve">
+    <value>لم يبقَ شيء منها.</value>
   </data>
   <data name="PrivateProjectsOne" xml:space="preserve">
     <value>مشروع خاص واحد</value>

@@ -13,6 +13,13 @@ internal static class TeamQueryExtensions
     /// <summary>The teams that take work.</summary>
     public static IQueryable<Team> InUse(this IQueryable<Team> teams) => teams.Where(team => team.RetiredAt == null);
 
+    /// <summary>The tasks assigned through the teams with <paramref name="teamIds" /> or, through none, in their projects; subtasks with their parent's assignee are left out unless they are Milestones.</summary>
+    public static IQueryable<TaskItem> WorkOf(this HasanaDbContext db, long[] teamIds)
+    {
+        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
+        return db.Tasks.Where(task => teamIds.Contains(task.AssigneeTeamId ?? task.Project.TeamId) && (task.IsMilestone || ownWorkIds.Contains(task.Id)));
+    }
+
     /// <summary>The ids of the retired teams among those with <paramref name="teamIds" />.</summary>
     public static async Task<HashSet<long>> ReadRetiredTeamsAsync(this HasanaDbContext db, long[] teamIds, CancellationToken cancellationToken) =>
         (await db.Teams.Where(team => teamIds.Contains(team.Id) && team.RetiredAt != null).Select(team => team.Id).ToListAsync(cancellationToken)).ToHashSet();

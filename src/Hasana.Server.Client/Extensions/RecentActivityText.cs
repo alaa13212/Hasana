@@ -1,29 +1,34 @@
 using Hasana.Application.HomePages;
-using Hasana.Domain.Calendar;
+using Hasana.Application.People;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
 using Hasana.Server.Client.Localisation;
-using Hasana.Server.Client.Pages;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Recent activity in words.</summary>
+/// <summary>Recent activity in plain words.</summary>
 public static class RecentActivityText
 {
-    /// <summary>What was done, without who did it, such as "completed Sketch the hero" or, of several things in one line, "completed 6 tasks"; dates are as read today by <paramref name="calendar" />.</summary>
-    public static RenderFragment RecentActivityWords(this IStringLocalizer<Strings> localizer, RecentActivityItem item, WorkingCalendar? calendar)
-    {
-        if (item.Count > 1)
-            return builder => builder.AddContent(0, localizer[$"RecentActivityRepeats{item.Kind}".PluralKey(item.Count), item.Count]);
+    /// <summary>What was done of the several things in the line <paramref name="item" />, such as "completed 6 tasks".</summary>
+    public static string RepeatsWords(this IStringLocalizer<Strings> localizer, RecentActivityItem item) => localizer[$"RecentActivityRepeats{item.Kind}".PluralKey(item.Count), item.Count];
 
-        string key = $"{nameof(RecentActivityKind)}{item.Kind}";
-        LinkedText name = new(item.Name, item.TaskId is { } taskId ? Home.PathOf(taskId) : item.Path!);
-        return item switch
-        {
-            { Kind: RecentActivityKind.StatusUpdatePosted } => localizer.WithUserText(key, item.UpdateTitle!, name, localizer.Name(item.Status!.Value)),
-            { GoalStatus: { } status } => localizer.WithUserText(key, name, localizer.Name(status)),
-            { From: { } from, To: { } to } => localizer.WithUserText(key, name, localizer.ShortDate(from, calendar), localizer.ShortDate(to, calendar)),
-            _ => localizer.WithUserText(key, name),
-        };
+    /// <summary>What the button that opens the line <paramref name="item" /> is called: who did what, in which project.</summary>
+    public static string RepeatsButtonWords(this IStringLocalizer<Strings> localizer, RecentActivityItem item)
+    {
+        string words = $"{localizer.ActorWords(item.Actor)} {localizer.RepeatsWords(item)}";
+        if (item.ProjectName is { } project)
+            words += $" {localizer["RecentActivityInProject", project.Isolated()]}";
+
+        return localizer["RecentActivityRepeats", words.Isolated()];
     }
+
+    private static string ActorWords(this IStringLocalizer<Strings> localizer, ActorSummary actor) => actor switch
+    {
+        { Kind: ActorKind.Rule, IsNamed: false } => localizer["ARule"],
+        { Kind: ActorKind.Outside } => localizer["SomeoneOutside"],
+        { IsNamed: false } => localizer["FormerAsanaUser"],
+        { Kind: ActorKind.Rule } => localizer["RuleQuoted", actor.Name.Isolated()],
+        _ => actor.Name.Isolated(),
+    };
 }

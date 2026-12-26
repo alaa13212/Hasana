@@ -4,6 +4,7 @@ using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.HomePages;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -23,9 +24,6 @@ internal sealed class WidgetProjectsService(
     IWorkingCalendarService calendars,
     TimeProvider clock) : IWidgetProjectsService
 {
-    /// <summary>How many projects the list starts with.</summary>
-    private const int FIRST = 10;
-
     public async Task<WidgetProjects> GetAsync(WidgetProjectsQuery query, CancellationToken cancellationToken)
     {
         long[] teamIds = (await widgetTeams.ReadAsync(query, cancellationToken)).Select(team => team.Id).ToArray();
@@ -36,7 +34,7 @@ internal sealed class WidgetProjectsService(
         IQueryable<Project> ofTeams = db.Projects.Where(Project.IS_IN_WORK).Where(project => teamIds.Contains(project.TeamId));
         IQueryable<Project> listed = readable.Where(Project.IS_IN_WORK).Where(project => teamIds.Contains(project.TeamId) || pins.Any(pin => pin.ProjectId == project.Id));
         IQueryable<long> ordered = PressingFirst(listed, calendar.Today);
-        List<long> shownIds = await (query.IsWhole ? ordered : ordered.Take(FIRST)).ToListAsync(cancellationToken);
+        List<long> shownIds = await (query.IsWhole ? ordered : ordered.Take(WidgetPlace.ROWS_WIDE)).ToListAsync(cancellationToken);
         return new WidgetProjects(teamIds.Length > 0, await ReadRowsAsync(shownIds, calendar, cancellationToken), await listed.CountAsync(cancellationToken),
             await ofTeams.CountAsync(project => !readable.Any(allowed => allowed.Id == project.Id), cancellationToken));
     }

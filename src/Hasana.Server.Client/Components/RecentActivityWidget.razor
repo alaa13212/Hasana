@@ -8,7 +8,7 @@
     @if (_activity is not null || !IsMissing)
     {
         <ItemList TItem="RecentActivityItem" Id="recent-items" Items="_activity?.Items" EmptyText="@Localizer[_activity is { HasTeams: false } ? "NoTeamsForActivity" : "NoRecentActivity"]" IsPlain="true" ItemKey="item => (item.Kind, item.EntryId)">
-            <ItemTemplate Context="item"><RecentActivityLine Item="item"/></ItemTemplate>
+            <ItemTemplate Context="item"><RecentActivityLine Item="item" OnOpenTask="OnOpenTask"/></ItemTemplate>
         </ItemList>
     }
     @if (_activity is { HasMore: true })
@@ -20,6 +20,10 @@
 @code {
     private RecentActivity? _activity;
     private int _moreCount;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
 
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;

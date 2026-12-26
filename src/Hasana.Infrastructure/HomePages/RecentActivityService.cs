@@ -18,7 +18,7 @@ namespace Hasana.Infrastructure.HomePages;
 
 internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams widgetTeams, IVisibility visibility, IWorkingCalendarService calendars, TimeProvider clock) : IRecentActivityService
 {
-    private static readonly ProjectActivityKind[] PROJECT_KINDS = [ProjectActivityKind.Made, ProjectActivityKind.Completed, ProjectActivityKind.Reopened, ProjectActivityKind.TargetFinishMoved];
+    private static readonly ProjectActivityKind[] PROJECT_KINDS = [ProjectActivityKind.Made, ProjectActivityKind.Completed, ProjectActivityKind.Reopened];
 
     private static readonly GoalStatus[] OPEN_VALUES = GoalStatusUpdate.OPEN_VALUES.ToArray();
 
@@ -43,7 +43,7 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
             .OrderByDescending(line => line.At).ThenBy(line => line.Kind).ThenByDescending(line => line.EntryId)
             .Take(count + 1)
             .ToListAsync(cancellationToken);
-        return new RecentActivity(HasTeams: true, await ReadItemsAsync(lines.Take(count).ToList(), span.Scope, cancellationToken), lines.Count > count);
+        return new RecentActivity(HasTeams: true, await ReadItemsAsync(lines.Take(count).ToList(), span, cancellationToken), lines.Count > count);
     }
 
     public async Task<IReadOnlyList<RecentActivityItem>> GetRepeatsAsync(ActivityRepeatsQuery query, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.EntryId)
             .Select(entry => new Line { Kind = entry.Kind, EntryId = entry.EntryId, At = entry.At, Count = 1 })
             .ToListAsync(cancellationToken);
-        return await ReadItemsAsync(lines, span.Scope, cancellationToken);
+        return await ReadItemsAsync(lines, span, cancellationToken);
     }
 
     private async Task<Span> ReadSpanAsync(WidgetTeamsQuery query, CancellationToken cancellationToken)
@@ -69,14 +69,15 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
     }
 
     /// <summary>Everything done over <paramref name="span" />, each thing alone.</summary>
-    private IQueryable<Entry> Entries(Span span) => Completions(span).Concat(MilestoneMoves(span)).Concat(ProjectChanges(span)).Concat(ProjectUpdates(span)).Concat(GoalChanges(span)).Concat(GoalUpdates(span));
+    private IQueryable<Entry> Entries(Span span) => Completions(span).Concat(MilestoneMoves(span)).Concat(ProjectChanges(span)).Concat(TargetFinishMoves(span)).Concat(ProjectUpdates(span)).Concat(GoalChanges(span)).Concat(GoalUpdates(span));
 
-    /// <summary>The tasks of the teams the caller may read, subtasks with their parent's assignee left out unless they are Milestones.</summary>
-    private IQueryable<TaskItem> TasksIn(Span span)
+    /// <summary>The work of the teams the caller may read.</summary>
+    private IQueryable<TaskItem> TasksIn(Span span) => db.WorkOf(span.TeamIds).Where(span.Scope.Tasks);
+
+    private IQueryable<long> ProjectIdsIn(Span span)
     {
-        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
         long[] teamIds = span.TeamIds;
-        return db.Tasks.Where(span.Scope.Tasks).Where(task => teamIds.Contains(task.AssigneeTeamId ?? task.Project.TeamId) && (task.IsMilestone || ownWorkIds.Contains(task.Id)));
+        return db.Projects.Where(span.Scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
     }
 
     /// <summary>The last completion of each task on each day it was not opened again on.</summary>
@@ -102,35 +103,63 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
             });
     }
 
-    /// <summary>The last move of each Milestone by each Actor on each day.</summary>
-    private IQueryable<Entry> MilestoneMoves(Span span)
+    /// <summary>The moves of each Milestone and each Target finish by each Actor on each day, as one from the first date it had to the last; none where it ended where it began or without a date.</summary>
+    private IQueryable<DateMove> DateMoves(Span span)
     {
         (_, DateTimeOffset from, string zone, _) = span;
-        var moves = db.ProjectActivities.Where(entry => entry.At >= from && entry.Kind == ProjectActivityKind.MilestoneMoved && entry.FromDate != null && entry.ToDate != null)
-            .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
-        return moves
-            .Where(move => !moves.Any(later => later.Entry.MilestoneId == move.Entry.MilestoneId && later.Day == move.Day && later.Entry.Id > move.Entry.Id
-                                               && later.Entry.ActorKind == move.Entry.ActorKind && later.Entry.ActorId == move.Entry.ActorId && later.Entry.RuleId == move.Entry.RuleId))
-            .Join(TasksIn(span).Where(task => task.IsMilestone), move => move.Entry.MilestoneId, task => task.Id, (move, task) => new Entry
+        var ends = db.ProjectActivities.Where(entry => entry.At >= from && (entry.Kind == ProjectActivityKind.MilestoneMoved || entry.Kind == ProjectActivityKind.TargetFinishMoved))
+            .GroupBy(entry => new
             {
-                Kind = RecentActivityKind.MilestoneMoved,
-                EntryId = move.Entry.Id,
-                At = move.Entry.At,
-                Day = move.Day,
-                ActorKind = move.Entry.ActorKind,
-                ActorId = move.Entry.ActorId,
-                RuleId = move.Entry.RuleId,
-                ProjectId = task.ProjectId,
-            });
+                entry.Kind,
+                SubjectId = entry.MilestoneId ?? entry.ProjectId,
+                entry.ActorKind,
+                entry.ActorId,
+                entry.RuleId,
+                Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)),
+            })
+            .Select(moves => new { moves.Key.Day, LastId = moves.Max(entry => entry.Id), FirstId = moves.Min(entry => entry.FromDate != null ? (long?)entry.Id : null) });
+        return from end in ends
+               join last in db.ProjectActivities on end.LastId equals last.Id
+               join first in db.ProjectActivities on end.FirstId equals first.Id
+               where last.ToDate != null && first.FromDate != last.ToDate
+               select new DateMove { Entry = last, Day = end.Day, From = first.FromDate!.Value };
     }
 
-    /// <summary>The making of projects, and the last completion, reopening and move of the Target finish of each by each Actor on each day.</summary>
+    private IQueryable<Entry> MilestoneMoves(Span span) =>
+        DateMoves(span).Join(TasksIn(span).Where(task => task.IsMilestone), move => move.Entry.MilestoneId, task => task.Id, (move, task) => new Entry
+        {
+            Kind = RecentActivityKind.MilestoneMoved,
+            EntryId = move.Entry.Id,
+            At = move.Entry.At,
+            Day = move.Day,
+            ActorKind = move.Entry.ActorKind,
+            ActorId = move.Entry.ActorId,
+            RuleId = move.Entry.RuleId,
+            ProjectId = task.ProjectId,
+        });
+
+    private IQueryable<Entry> TargetFinishMoves(Span span)
+    {
+        IQueryable<long> projectIds = ProjectIdsIn(span);
+        return DateMoves(span).Where(move => move.Entry.Kind == ProjectActivityKind.TargetFinishMoved && projectIds.Contains(move.Entry.ProjectId)).Select(move => new Entry
+        {
+            Kind = RecentActivityKind.TargetFinishMoved,
+            EntryId = move.Entry.Id,
+            At = move.Entry.At,
+            Day = move.Day,
+            ActorKind = move.Entry.ActorKind,
+            ActorId = move.Entry.ActorId,
+            RuleId = move.Entry.RuleId,
+            ProjectId = null,
+        });
+    }
+
+    /// <summary>The making of projects, and the last completion and reopening of each by each Actor on each day.</summary>
     private IQueryable<Entry> ProjectChanges(Span span)
     {
-        (long[] teamIds, DateTimeOffset from, string zone, ReadScope scope) = span;
-        IQueryable<long> projectIds = db.Projects.Where(scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
+        (_, DateTimeOffset from, string zone, _) = span;
+        IQueryable<long> projectIds = ProjectIdsIn(span);
         var changes = db.ProjectActivities.Where(entry => entry.At >= from && PROJECT_KINDS.Contains(entry.Kind) && projectIds.Contains(entry.ProjectId))
-            .Where(entry => entry.Kind != ProjectActivityKind.TargetFinishMoved || (entry.FromDate != null && entry.ToDate != null))
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
         return changes
             .Where(change => !changes.Any(later => later.Entry.ProjectId == change.Entry.ProjectId && later.Entry.Kind == change.Entry.Kind && later.Day == change.Day && later.Entry.Id > change.Entry.Id
@@ -139,8 +168,7 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
             {
                 Kind = change.Entry.Kind == ProjectActivityKind.Made ? RecentActivityKind.ProjectCreated
                     : change.Entry.Kind == ProjectActivityKind.Completed ? RecentActivityKind.ProjectCompleted
-                    : change.Entry.Kind == ProjectActivityKind.Reopened ? RecentActivityKind.ProjectReopened
-                    : RecentActivityKind.TargetFinishMoved,
+                    : RecentActivityKind.ProjectReopened,
                 EntryId = change.Entry.Id,
                 At = change.Entry.At,
                 Day = change.Day,
@@ -153,8 +181,8 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
 
     private IQueryable<Entry> ProjectUpdates(Span span)
     {
-        (long[] teamIds, DateTimeOffset from, string zone, ReadScope scope) = span;
-        IQueryable<long> projectIds = db.Projects.Where(scope.Projects).Where(project => teamIds.Contains(project.TeamId)).Select(project => project.Id);
+        (_, DateTimeOffset from, string zone, _) = span;
+        IQueryable<long> projectIds = ProjectIdsIn(span);
         return db.StatusUpdates.Where(update => update.PostedAt >= from && !update.IsImported && projectIds.Contains(update.ProjectId)).Select(update => new Entry
         {
             Kind = RecentActivityKind.StatusUpdatePosted,
@@ -210,50 +238,72 @@ internal sealed class RecentActivityService(HasanaDbContext db, IWidgetTeams wid
     }
 
     /// <summary>What <paramref name="lines" /> show, in their order.</summary>
-    private async Task<IReadOnlyList<RecentActivityItem>> ReadItemsAsync(IReadOnlyList<Line> lines, ReadScope scope, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<RecentActivityItem>> ReadItemsAsync(IReadOnlyList<Line> lines, Span span, CancellationToken cancellationToken)
     {
+        ReadScope scope = span.Scope;
         long[] taskEntryIds = IdsOf(RecentActivityKind.TaskCompleted, RecentActivityKind.MilestoneReached);
         long[] projectEntryIds = IdsOf(RecentActivityKind.MilestoneMoved, RecentActivityKind.ProjectCreated, RecentActivityKind.ProjectCompleted, RecentActivityKind.ProjectReopened, RecentActivityKind.TargetFinishMoved);
         long[] updateIds = IdsOf(RecentActivityKind.StatusUpdatePosted);
         long[] goalEntryIds = IdsOf(RecentActivityKind.GoalCreated, RecentActivityKind.GoalClosed);
         long[] goalUpdateIds = IdsOf(RecentActivityKind.GoalUpdated);
-        List<TaskActivity> completions = await db.TaskActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Rule).Include(entry => entry.Task)
-            .Where(entry => taskEntryIds.Contains(entry.Id)).ToListAsync(cancellationToken);
-        List<ProjectActivity> changes = await db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Rule).Include(entry => entry.Project)
-            .Where(entry => projectEntryIds.Contains(entry.Id)).ToListAsync(cancellationToken);
-        List<StatusUpdate> updates = await db.StatusUpdates.AsNoTracking().Include(update => update.Author).Include(update => update.Project).Where(update => updateIds.Contains(update.Id)).ToListAsync(cancellationToken);
-        List<GoalActivity> goals = await db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Goal).Where(entry => goalEntryIds.Contains(entry.Id)).ToListAsync(cancellationToken);
-        List<GoalStatusUpdate> goalUpdates = await db.GoalStatusUpdates.AsNoTracking().Include(update => update.Author).Include(update => update.Goal)
-            .Where(update => goalUpdateIds.Contains(update.Id)).ToListAsync(cancellationToken);
-        long[] milestoneIds = changes.Select(entry => entry.MilestoneId).OfType<long>().Distinct().ToArray();
+        Dictionary<long, TaskActivity> completions = await db.TaskActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Rule).Include(entry => entry.Task)
+            .Where(entry => taskEntryIds.Contains(entry.Id)).ToDictionaryAsync(entry => entry.Id, cancellationToken);
+        Dictionary<long, ProjectActivity> changes = await db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Rule).Include(entry => entry.Project)
+            .Where(entry => projectEntryIds.Contains(entry.Id)).ToDictionaryAsync(entry => entry.Id, cancellationToken);
+        long[] moveIds = IdsOf(RecentActivityKind.MilestoneMoved, RecentActivityKind.TargetFinishMoved);
+        Dictionary<long, DateOnly> movedFrom = await DateMoves(span).Where(move => moveIds.Contains(move.Entry.Id)).ToDictionaryAsync(move => move.Entry.Id, move => move.From, cancellationToken);
+        Dictionary<long, StatusUpdate> updates = await db.StatusUpdates.AsNoTracking().Include(update => update.Author).Include(update => update.Project)
+            .Where(update => updateIds.Contains(update.Id)).ToDictionaryAsync(update => update.Id, cancellationToken);
+        Dictionary<long, GoalActivity> goals = await db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.Goal)
+            .Where(entry => goalEntryIds.Contains(entry.Id)).ToDictionaryAsync(entry => entry.Id, cancellationToken);
+        Dictionary<long, GoalStatusUpdate> goalUpdates = await db.GoalStatusUpdates.AsNoTracking().Include(update => update.Author).Include(update => update.Goal)
+            .Where(update => goalUpdateIds.Contains(update.Id)).ToDictionaryAsync(update => update.Id, cancellationToken);
+        long[] milestoneIds = changes.Values.Select(entry => entry.MilestoneId).OfType<long>().Distinct().ToArray();
         Dictionary<long, TaskItem> milestones = await db.Tasks.AsNoTracking().Where(task => milestoneIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
-        IReadOnlySet<long> known = await db.ReadKnownRulesAsync(scope, completions.Select(entry => entry.RuleId).Concat(changes.Select(entry => entry.RuleId)), cancellationToken);
-        Dictionary<long, long> projectOf = completions.Select(entry => entry.Task).Concat(milestones.Values).DistinctBy(task => task.Id).ToDictionary(task => task.Id, task => task.ProjectId);
-        long[] projectIds = projectOf.Values.Distinct().ToArray();
+        IReadOnlySet<long> known = await db.ReadKnownRulesAsync(scope, completions.Values.Select(entry => entry.RuleId).Concat(changes.Values.Select(entry => entry.RuleId)), cancellationToken);
+        long[] projectIds = completions.Values.Select(entry => entry.Task).Concat(milestones.Values).Select(task => task.ProjectId).Distinct().ToArray();
         Dictionary<long, string> projectNames = await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, project => project.Name, cancellationToken);
 
-        Dictionary<(RecentActivityKind, long), RecentActivityItem> items = completions.Select(entry => RecentActivityItem.FromTask(entry, IsKnown(entry.RuleId)))
-            .Concat(changes.Select(ItemOf).OfType<RecentActivityItem>())
-            .Concat(updates.Select(RecentActivityItem.FromUpdate))
-            .Concat(goals.Select(RecentActivityItem.FromGoal))
-            .Concat(goalUpdates.Select(RecentActivityItem.FromGoalUpdate))
-            .ToDictionary(item => (item.Kind, item.EntryId));
-        return lines.Where(line => items.ContainsKey((line.Kind, line.EntryId))).Select(line => InFull(items[(line.Kind, line.EntryId)], line)).ToList();
+        return lines.Select(ItemOf).OfType<RecentActivityItem>().ToList();
 
         long[] IdsOf(params RecentActivityKind[] kinds) => lines.Where(line => kinds.Contains(line.Kind)).Select(line => line.EntryId).ToArray();
 
         bool IsKnown(long? ruleId) => ruleId is { } id && known.Contains(id);
 
-        RecentActivityItem? ItemOf(ProjectActivity entry)
+        RecentActivityItem? ItemOf(Line line) => line.Kind switch
         {
-            if (entry.MilestoneId is not { } milestoneId)
-                return RecentActivityItem.FromProject(entry, IsKnown(entry.RuleId));
+            RecentActivityKind.TaskCompleted or RecentActivityKind.MilestoneReached => completions.GetValueOrDefault(line.EntryId) is { } entry
+                ? RecentActivityItem.FromTask(entry, new RecentActivityReadout(line.Count, IsKnown(entry.RuleId)) { ProjectName = projectNames.GetValueOrDefault(entry.Task.ProjectId) })
+                : null,
+            RecentActivityKind.StatusUpdatePosted => updates.GetValueOrDefault(line.EntryId) is { } update ? RecentActivityItem.FromUpdate(update, line.Count) : null,
+            RecentActivityKind.GoalCreated or RecentActivityKind.GoalClosed => goals.GetValueOrDefault(line.EntryId) is { } entry ? RecentActivityItem.FromGoal(entry, line.Count) : null,
+            RecentActivityKind.GoalUpdated => goalUpdates.GetValueOrDefault(line.EntryId) is { } update ? RecentActivityItem.FromGoalUpdate(update, line.Count) : null,
+            _ => changes.GetValueOrDefault(line.EntryId) is { } entry ? ItemOfChange(entry, line) : null,
+        };
 
-            return milestones.TryGetValue(milestoneId, out TaskItem? milestone) ? RecentActivityItem.FromMove((entry, milestone), IsKnown(entry.RuleId)) : null;
+        RecentActivityItem? ItemOfChange(ProjectActivity entry, Line line)
+        {
+            TaskItem? milestone = entry.MilestoneId is { } milestoneId ? milestones.GetValueOrDefault(milestoneId) : null;
+            RecentActivityReadout readout = new(line.Count, IsKnown(entry.RuleId))
+            {
+                ProjectName = milestone is null ? null : projectNames.GetValueOrDefault(milestone.ProjectId),
+                MovedFrom = movedFrom.TryGetValue(entry.Id, out DateOnly from) ? from : null,
+            };
+            if (entry.MilestoneId is null)
+                return RecentActivityItem.FromProject(entry, readout);
+
+            return milestone is null ? null : RecentActivityItem.FromMove((entry, milestone), readout);
         }
+    }
 
-        RecentActivityItem InFull(RecentActivityItem item, Line line) =>
-            item.Folding(line.Count, item.TaskId is { } taskId ? projectNames.GetValueOrDefault(projectOf[taskId]) : null);
+    /// <summary>One Actor's moves of a date on one day: the last of them, and the date before the first.</summary>
+    private sealed class DateMove
+    {
+        public ProjectActivity Entry { get; init; } = null!;
+
+        public DateOnly Day { get; init; }
+
+        public DateOnly From { get; init; }
     }
 
     /// <summary>One thing done and the row that records it.</summary>

@@ -83,7 +83,7 @@
                         <ActivityGrid @ref="_finishedWork" Subject="ActivityGridSubject.Organisation" DayOnPage="_openDay" OnPick="PickDayAsync"/>
                         break;
                     case WidgetKind.RecentActivity:
-                        <RecentActivityWidget @ref="_recentActivity"/>
+                        <RecentActivityWidget @ref="_recentActivity" OnOpenTask="KeepLink"/>
                         break;
                 }
             </WidgetGrid>
@@ -417,7 +417,6 @@
             _teamNumbers?.RefreshAsync(),
             _projects?.RefreshAsync(),
             _deadlines?.RefreshAsync(),
-            _finishedWork?.RefreshAsync(),
             _recentActivity?.RefreshAsync(),
         }.OfType<Task>());
 
