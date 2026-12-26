@@ -23,4 +23,11 @@ internal static class QueryableExtensions
         Expression satisfied = Expression.Invoke(predicate, part.Body);
         return source.Where(Expression.Lambda<Func<T, bool>>(satisfied, part.Parameters));
     }
+
+    /// <summary>What <paramref name="result" /> makes of each item of <paramref name="source" /> and whether the item satisfies <paramref name="predicate" />.</summary>
+    public static IQueryable<TResult> SelectTested<T, TResult>(this IQueryable<T> source, Expression<Func<T, bool>> predicate, Expression<Func<T, bool, TResult>> result)
+    {
+        Expression made = Expression.Invoke(result, predicate.Parameters[0], predicate.Body);
+        return source.Select(Expression.Lambda<Func<T, TResult>>(made, predicate.Parameters));
+    }
 }

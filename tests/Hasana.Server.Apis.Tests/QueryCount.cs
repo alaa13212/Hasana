@@ -37,6 +37,9 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     /// <summary>The queries of the last <see cref="OfAsync" /> that ask whether an id is among those of many tasks, as a value or beside another condition.</summary>
     public IReadOnlyList<string> AskingAmongTasks() => _sent.Where(query => AmongTasks().IsMatch(query)).ToList();
 
+    /// <summary>How many queries of the last <see cref="OfAsync" /> hold a match of <paramref name="pattern" />.</summary>
+    public int OfPattern(Regex pattern) => _sent.Count(pattern.IsMatch);
+
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         if (eventData.CommandSource != CommandSource.SaveChanges)
