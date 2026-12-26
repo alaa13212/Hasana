@@ -182,7 +182,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     internal IChangeFeed ChangeFeedThrough(Listener listener, BreakableNetwork network)
     {
         network.InnerHandler = Server.CreateHandler();
-        return FeedOf(listener with { Logger = network.Log }, network);
+        return FeedOf(listener with { Logger = network.Log, Hasana = network.Hasana }, network);
     }
 
     /// <summary>
@@ -335,7 +335,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     private ChangeFeed FeedOf(Listener listener, HttpMessageHandler transport) =>
-        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener, transport).Build(), listener.OnSessionEnded, listener.Test.World.Clock, listener.Logger);
+        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener, transport).Build(), listener.OnSessionEnded, listener.Hasana, listener.Test.World.Clock, listener.Logger);
 
     private IHubConnectionBuilder HubOf(Listener listener, HttpMessageHandler transport) => new HubConnectionBuilder()
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>

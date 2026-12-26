@@ -88,7 +88,7 @@ public static class ServiceCollectionExtensions
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();
             IDeviceCopies copies = provider.GetRequiredService<IDeviceCopies>();
             Uri hubUrl = navigation.ToAbsoluteUri(LiveUpdateMessages.PATH);
-            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
         });
         return services;
     }

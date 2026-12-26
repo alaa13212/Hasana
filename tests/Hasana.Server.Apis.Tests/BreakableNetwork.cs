@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -14,6 +15,9 @@ public sealed class BreakableNetwork : DelegatingHandler
 
     /// <summary>While set, no request reaches the server until this completes.</summary>
     public TaskCompletionSource? Held { get; set; }
+
+    /// <summary>What the browser's calls to Hasana found out about it, which the test says.</summary>
+    public IConnection Hasana { get; } = new Connection(TimeProvider.System);
 
     /// <summary>What the live updates on this network logged.</summary>
     internal ListLogger<ChangeFeed> Log { get; } = new();

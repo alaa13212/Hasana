@@ -6,6 +6,9 @@ public interface IConnection
     /// <summary>Raised when the connection is lost and when it is back.</summary>
     event EventHandler? Changed;
 
+    /// <summary>Raised whenever Hasana answers.</summary>
+    event EventHandler? Answered;
+
     /// <summary>Whether the last call had no answer.</summary>
     bool IsOffline { get; }
 
