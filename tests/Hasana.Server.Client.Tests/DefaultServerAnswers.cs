@@ -559,6 +559,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.FoldSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));

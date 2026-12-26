@@ -1,6 +1,7 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits CalendarPageBase
 @implements IOpenProject
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
@@ -174,7 +175,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
@@ -183,12 +184,12 @@ else
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
+                <Board @ref="_arrangement" Detail="detail" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -229,6 +230,7 @@ else
     private OpenTaskPane? _pane;
     private bool _isMenuOpen;
     private long? _keptProjectId;
+    private string? _takenShow;
 
     /// <summary>The id of the project the page shows.</summary>
     [Parameter]
@@ -289,8 +291,22 @@ else
             Open(taskId, false);
 
         _namedTaskId = OpenTask;
+        TakeUpShow();
         if (!IsTimeline)
             ForgetExpandedHere();
+    }
+
+    /// <summary>Shows a list whose address newly names a completion filter by it, over its own completion window.</summary>
+    private void TakeUpShow()
+    {
+        bool isNew = _takenShow is null;
+        _takenShow = IsCalendar ? null : ShowText;
+        if (!isNew || _takenShow is null)
+            return;
+
+        PickCompletionFilterOfAddress();
+        _windowDays = null;
+        _since = null;
     }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
@@ -357,6 +373,7 @@ else
         _overview = null;
         _openTaskId = null;
         _namedTaskId = null;
+        _takenShow = null;
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;

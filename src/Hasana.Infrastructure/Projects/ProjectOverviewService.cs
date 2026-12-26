@@ -27,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals, ISectionProgressReader sectionProgress) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -51,6 +51,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             Headline = (await headlines.ReadAsync(db.Projects.Where(item => item.Id == projectId), cancellationToken)).Single().Headline,
             Portfolios = await portfolios.ReadListingAsync(projectId, cancellationToken),
             Goals = await goals.ReadAsync(new GoalItem(GoalItemKind.Project, projectId), cancellationToken),
+            Sections = await sectionProgress.ReadAsync(project, cancellationToken),
         });
     }
 

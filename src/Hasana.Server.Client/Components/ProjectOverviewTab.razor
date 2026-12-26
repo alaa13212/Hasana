@@ -61,6 +61,10 @@
         {
             <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
+        @if (Overview.Sections.Count > 0)
+        {
+            <ProjectSectionsCard ProjectId="ProjectId" Sections="Overview.Sections" Class="order-1"/>
+        }
         <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Name="@Name" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
         <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="order-7"/>

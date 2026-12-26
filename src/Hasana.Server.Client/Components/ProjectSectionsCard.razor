@@ -1,0 +1,67 @@
+@using System.Globalization
+@using Hasana.Application.Filtering
+@using Hasana.Application.Projects
+@using Hasana.Application.Sections
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="project-sections-card" Heading="@Localizer["SectionsHeading"]" Class="@Class">
+    <p id="overview-sections-legend" class="report-legend">
+        @foreach (SectionPart part in PARTS)
+        {
+            <span @key="part" class="@($"report-key {ClassOf(part)}")">@Localizer.SectionPartName(part, Sections[0].WindowDays)</span>
+        }
+    </p>
+    <ItemList TItem="SectionProgress" Id="overview-sections" Items="Sections" IsPlain="true" EmptyText="@Localizer["SectionNoTasks"]" ItemKey="@(section => section.Id)"
+              ItemId="@(section => $"overview-section-{section.Id}")" ItemClass="@(_ => "section-line")">
+        <ItemTemplate Context="section">
+            <a class="section-line-name link link-hover" href="@HrefOf(section.Filter(), TaskFilter.All)"><UserText Text="@section.Name"/></a>
+            <span class="section-line-bar">
+                <span class="section-parts" role="group" aria-label="@section.Name.Isolated()" style="@($"--share: {ShareOf(section)}%")">
+                    @foreach (SectionPart part in PARTS.Where(part => section.CountOf(part) > 0))
+                    {
+                        string words = Localizer["SectionPartLink", section.Name.Isolated(), Localizer.SectionPartName(part, section.WindowDays), section.CountOf(part)];
+                        <a @key="part" class="@($"section-part {ClassOf(part)}")" style="@($"--count: {section.CountOf(part).ToInvariantString()}")" href="@HrefOf(section.FilterOf(part), section.ShowOf(part))"
+                           title="@words" aria-label="@words">@section.CountOf(part).ToString(CultureInfo.CurrentCulture)</a>
+                    }
+                </span>
+            </span>
+            <span class="section-line-total">@Localizer.SectionTotal(section)</span>
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+
+@code {
+    private const int WHOLE_SHARE = 100;
+
+    private static readonly IReadOnlyList<SectionPart> PARTS = Enum.GetValues<SectionPart>();
+
+    /// <summary>The id of the project whose sections show.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The project's named sections in its order, at least one.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SectionProgress> Sections { get; set; } = [];
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private static string ClassOf(SectionPart part) => part switch
+    {
+        SectionPart.Completed => "is-completed",
+        SectionPart.InReview => "is-in-review",
+        SectionPart.AwaitingDecision => "is-decision",
+        SectionPart.Late => "is-late",
+        _ => "is-other",
+    };
+
+    /// <summary>How long the bar of <paramref name="section" /> is beside the longest, in percent.</summary>
+    private string ShareOf(SectionProgress section) =>
+        (section.PartsCount * WHOLE_SHARE / Math.Max(1, Sections.Max(item => item.PartsCount))).ToInvariantString();
+
+    private string HrefOf(FilterGroup filter, TaskFilter show) => ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(filter)).WithShow(show);
+}

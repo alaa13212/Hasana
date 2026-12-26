@@ -232,6 +232,7 @@ internal static class EntityReach
         typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),
+        typeof(SectionFold),
         typeof(WeeklyCapacityDefault),
         typeof(WeeklyCapacityOverride),
     ];

@@ -305,7 +305,7 @@ The one check of whether a person may read an item, reused by every view, search
 A named group of a project's tasks, or of a task's subtasks, kept in an order. A task's section in a project is part of its Home; a task may sit in no section.
 
 **Section progress**:
-How many of the tasks listed in a project's section are Completed tasks, subtasks left out, whatever a filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
+How many of the tasks listed in a project's section are Completed tasks, subtasks left out unless the project lists them, whatever a filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
 _Avoid_: Completion rate, percentage
 
 **Home**:

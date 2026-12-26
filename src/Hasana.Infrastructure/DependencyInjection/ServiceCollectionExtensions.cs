@@ -278,6 +278,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
+        services.AddScoped<ISectionProgressReader, SectionProgressReader>();
         services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();

@@ -13257,4 +13257,82 @@
   <data name="SignOutUnsentIntroOther" xml:space="preserve">
     <value>لم يُرسل {0} تغيير بعد. تسجيل الخروج يفقدها.</value>
   </data>
+  <data name="SectionsHeading" xml:space="preserve">
+    <value>الأقسام</value>
+  </data>
+  <data name="SectionDoneOf" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="SectionOneDone" xml:space="preserve">
+    <value>اكتملت مهمة واحدة</value>
+  </data>
+  <data name="SectionAllDone" xml:space="preserve">
+    <value>اكتملت كلها، {0}</value>
+  </data>
+  <data name="SectionShown" xml:space="preserve">
+    <value>المعروض {0}</value>
+  </data>
+  <data name="SectionNoTasks" xml:space="preserve">
+    <value>لا مهام</value>
+  </data>
+  <data name="SectionOpen" xml:space="preserve">
+    <value>{0} مفتوحة</value>
+  </data>
+  <data name="SectionSplit" xml:space="preserve">
+    <value>{0}. مفتوحة: {1}، متأخرة: {2}، قيد المراجعة: {3}، بانتظار القرار: {4}</value>
+  </data>
+  <data name="SectionPartLink" xml:space="preserve">
+    <value>{0}، {1}: {2}</value>
+  </data>
+  <data name="SectionPartCompleted" xml:space="preserve">
+    <value>مكتملة</value>
+  </data>
+  <data name="SectionPartInReview" xml:space="preserve">
+    <value>قيد المراجعة</value>
+  </data>
+  <data name="SectionPartAwaitingDecision" xml:space="preserve">
+    <value>بانتظار القرار</value>
+  </data>
+  <data name="SectionPartLate" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="SectionPartOtherOpen" xml:space="preserve">
+    <value>مفتوحة أخرى</value>
+  </data>
+  <data name="SectionInWindowZero" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في {2} يوم</value>
+  </data>
+  <data name="SectionInWindowOne" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في يوم واحد</value>
+  </data>
+  <data name="SectionInWindowTwo" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في يومين</value>
+  </data>
+  <data name="SectionInWindowFew" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في {2} أيام</value>
+  </data>
+  <data name="SectionInWindowMany" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في {2} يومًا</value>
+  </data>
+  <data name="SectionInWindowOther" xml:space="preserve">
+    <value>{0} مفتوحة، {1} مكتملة في {2} يوم</value>
+  </data>
+  <data name="SectionCompletedInWindowZero" xml:space="preserve">
+    <value>مكتملة في {0} يوم</value>
+  </data>
+  <data name="SectionCompletedInWindowOne" xml:space="preserve">
+    <value>مكتملة في يوم واحد</value>
+  </data>
+  <data name="SectionCompletedInWindowTwo" xml:space="preserve">
+    <value>مكتملة في يومين</value>
+  </data>
+  <data name="SectionCompletedInWindowFew" xml:space="preserve">
+    <value>مكتملة في {0} أيام</value>
+  </data>
+  <data name="SectionCompletedInWindowMany" xml:space="preserve">
+    <value>مكتملة في {0} يومًا</value>
+  </data>
+  <data name="SectionCompletedInWindowOther" xml:space="preserve">
+    <value>مكتملة في {0} يوم</value>
+  </data>
 </root>

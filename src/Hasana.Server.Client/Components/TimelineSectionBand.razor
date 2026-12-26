@@ -1,0 +1,34 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.Sections
+
+<div class="timeline-section">
+    <div class="timeline-section-line" dir="@Language.Current.HtmlDirection">
+        @if (IsHeading)
+        {
+            <h2 class="truncate" title="@Section?.Name"><TimelineSectionName Section="Section"/></h2>
+        }
+        else
+        {
+            <span class="truncate" title="@Section?.Name"><TimelineSectionName Section="Section"/></span>
+        }
+        <SectionProgressMark Detail="Detail" SectionId="Section?.Id" IsFiltered="IsFiltered"/>
+    </div>
+</div>
+
+@code {
+    /// <summary>The project the Timeline shows.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>The section the band heads, or no section; null for the tasks of other projects.</summary>
+    [Parameter, EditorRequired]
+    public SectionView? Section { get; set; }
+
+    /// <summary>Whether a filter narrows the tasks.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    /// <summary>Whether the name is a heading.</summary>
+    [Parameter]
+    public bool IsHeading { get; set; }
+}

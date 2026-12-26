@@ -13,16 +13,13 @@
     }
     @if (Level == 4)
     {
-        <h4 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h4>
+        <h4 id="@HeadingId" class="section-title"><UserText Text="@Name"/></h4>
     }
     else
     {
-        <h2 id="@HeadingId" class="section-title"><UserText Text="@Name"/>@Facts</h2>
+        <h2 id="@HeadingId" class="@(Mark is null ? "section-title" : "section-title truncate")" title="@(Mark is null ? null : Name)"><UserText Text="@Name"/></h2>
     }
-    @if (Count is { } count)
-    {
-        <span class="section-count">@count</span>
-    }
+    @Mark
     @if (CanEdit)
     {
         <span class="section-tools">
@@ -64,17 +61,13 @@
     [Parameter]
     public string? HeadingId { get; set; }
 
-    /// <summary>What follows the name in the heading, such as a count; null for nothing.</summary>
+    /// <summary>What tells how far the section is, after its name, which is cut to leave it room; null for nothing.</summary>
     [Parameter]
-    public RenderFragment? Facts { get; set; }
+    public RenderFragment? Mark { get; set; }
 
     /// <summary>What the section offers besides its own changes, to its readers too; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Tools { get; set; }
-
-    /// <summary>How many tasks the section holds, shown after its heading; null to leave it out.</summary>
-    [Parameter]
-    public int? Count { get; set; }
 
     /// <summary>Whether the section's tasks are hidden.</summary>
     [Parameter]

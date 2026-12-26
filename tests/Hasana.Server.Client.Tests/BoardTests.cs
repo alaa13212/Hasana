@@ -36,7 +36,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal([noSection + "1", "Polish1"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([noSection + "1", "Polish"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal("Set up the rig", page.Find("#board-column-none #board-task-name-21").TextContent.Trim());
         Assert.Equal("Review shots", page.Find("#board-column-31 #board-task-name-22").TextContent.Trim());
         Assert.Equal(addSection, page.Find("#board > :last-child #add-section-form button").TextContent);
@@ -118,7 +118,7 @@ public sealed class BoardTests : LocalisedContextBase
 
         OpenFilter(page).Find("#group-done").Change(true);
 
-        Assert.Equal(["No section1", "Polish1", "Done2"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal(["No section1", "Polish", "Done2"], page.FindAll("#board h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["board-task-23", "board-task-24"], page.FindAll("#board-column-done article").Select(card => card.Id));
         Assert.Equal(["", "31"], page.FindAll("#board [data-drop-list]").Select(column => column.GetAttribute("data-section-id") ?? string.Empty));
         Assert.Empty(page.FindAll("#quick-add-done"));

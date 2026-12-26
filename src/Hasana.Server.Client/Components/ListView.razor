@@ -1,10 +1,13 @@
 @inherits TaskArrangementBase
+@using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
 @using Hasana.Domain.Extensions
 @inject IBrowserStorage Storage
+@inject IConnection Connection
 
 <RefusalAlert Refusal="Refusal"/>
 @if (CanArrange)
@@ -18,21 +21,14 @@
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
     {
         string key = SectionKeys.Of(section.Id);
-        string fold = FoldOf(key);
-        bool isFolded = section.Tasks.Count > 0 && _folded.Contains(fold);
         <section @key="key" class="task-section">
             @if (section.Tasks.Count > 0)
             {
-                <TaskGroupHeading Id="@($"{SECTION_PREFIX}{key}")" Text="@Localizer["NoSection"]" Count="section.Tasks.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)">
-                    <Actions>
-                        @if (!isFolded)
-                        {
-                            <SelectTasksMenu Id="@($"select-{key}")" Name="@Localizer["NoSection"]" Group="@key"/>
-                        }
-                    </Actions>
+                <TaskGroupHeading Id="@($"{SECTION_PREFIX}{key}")" Text="@Localizer["NoSection"]" Count="section.Tasks.Count">
+                    <Actions><SelectTasksMenu Id="@($"select-{key}")" Name="@Localizer["NoSection"]" Group="@key"/></Actions>
                 </TaskGroupHeading>
             }
-            <div hidden="@isFolded">@Body(section)</div>
+            <div>@Body(section)</div>
         </section>
     }
 
@@ -43,12 +39,12 @@
             {
                 long sectionId = section.Id!.Value;
                 string key = SectionKeys.Of(sectionId);
-                string fold = FoldOf(key);
-                bool isFolded = _folded.Contains(fold);
+                bool isFolded = IsFolded(section);
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
-                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Count="section.Tasks.Count"
-                                    IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
+                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit"
+                                    IsFolded="isFolded" OnFold="() => TurnAsync(section)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
                                     OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                        <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                         <Tools>
                             @if (!isFolded && section.Tasks.Count > 0)
                             {
@@ -64,10 +60,9 @@
 
     @if (Shown.Done is { Count: > 0 } done)
     {
-        string fold = FoldOf(DONE_KEY);
-        bool isFolded = _folded.Contains(fold);
+        bool isFolded = IsDoneFolded;
         <section @key="DONE_KEY" class="task-section">
-            <TaskGroupHeading Id="@($"{SECTION_PREFIX}{DONE_KEY}")" Text="@Localizer["DoneGroup"]" Count="done.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)">
+            <TaskGroupHeading Id="@($"{SECTION_PREFIX}{DONE_KEY}")" Text="@Localizer["DoneGroup"]" Count="done.Count" IsFolded="isFolded" OnFold="() => _foldedDone.ToggleAsync(DoneFold)">
                 <Actions>
                     @if (!isFolded)
                     {
@@ -93,42 +88,95 @@
 <RowHighlight @ref="Highlight" Place="Place" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
-    /// <summary>Whether a filter narrows the list.</summary>
-    [Parameter]
-    public bool IsFiltered { get; set; }
-
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
 
     private readonly HashSet<long> _expanded = new();
     private readonly Dictionary<long, IReadOnlyList<TaskRow>> _subtasks = new();
-    private StoredNames _folded = null!;
+
+    /// <summary>The sections the person has just folded or unfolded, until the project says the same.</summary>
+    private readonly Dictionary<long, bool> _turned = new();
+
+    /// <summary>The sections the person folded of those a filter opened, until they filter anew.</summary>
+    private readonly HashSet<long> _closedHere = new();
+
+    /// <summary>The filter <see cref="_closedHere" /> was folded under.</summary>
+    private string? _closedUnder;
+
+    /// <summary>The projects whose Done group this browser keeps folded.</summary>
+    private StoredNames _foldedDone = null!;
 
     protected override bool CanMovePastSection => true;
 
     protected override Task OnInitializedAsync()
     {
-        _folded = new StoredNames(Storage, FOLDED_KEY);
-        return _folded.LoadAsync();
+        _foldedDone = new StoredNames(Storage, FOLDED_KEY);
+        return _foldedDone.LoadAsync();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_closedUnder != FilterText)
+        {
+            _closedUnder = FilterText;
+            _closedHere.Clear();
+        }
+
+        foreach (long sectionId in _turned.Where(turned => Detail.FoldedSectionIds.Contains(turned.Key) == turned.Value).Select(turned => turned.Key).ToList())
+            _turned.Remove(sectionId);
+
+        return base.OnParametersSetAsync();
     }
 
     protected override async Task ShowSectionAsync(SectionView section)
     {
-        string fold = FoldOf(SectionKeys.Of(section.Id));
-        if (!_folded.Contains(fold))
+        if (!IsFolded(section))
             return;
 
-        await _folded.ToggleAsync(fold);
+        await TurnAsync(section);
         StateHasChanged();
+    }
+
+    /// <summary>Whether a section's tasks are hidden: as the person left it, but open by itself while a filter finds something in it.</summary>
+    private bool IsFolded(SectionView section)
+    {
+        if (section.Id is not { } id)
+            return false;
+
+        return IsOpenByItself(section) ? _closedHere.Contains(id) : _turned.GetValueOrDefault(id, Detail.FoldedSectionIds.Contains(id));
+    }
+
+    private bool IsOpenByItself(SectionView section) => IsFiltered && section.Tasks.Count > 0;
+
+    /// <summary>Folds or unfolds a section, for good unless a filter opened it or there is no connection.</summary>
+    private async Task TurnAsync(SectionView section)
+    {
+        long sectionId = section.Id!.Value;
+        bool isFolded = !IsFolded(section);
+        if (IsOpenByItself(section))
+        {
+            if (!_closedHere.Remove(sectionId))
+                _closedHere.Add(sectionId);
+
+            return;
+        }
+
+        _turned[sectionId] = isFolded;
+        if (Connection.IsOffline)
+            return;
+
+        await ActAsync(() => ProjectService.FoldSectionAsync(new FoldSectionForm { ProjectId = Detail.Id, SectionId = sectionId, IsFolded = isFolded }, CancellationToken.None));
+        if (Refusal is not null)
+            _turned.Remove(sectionId);
     }
 
     /// <summary>The rows of the groups that are not folded, each with its subtasks' under it while they show.</summary>
     private List<ShortcutTarget> VisibleRows()
     {
         IEnumerable<ShortcutTarget> open = ShownSections
-            .Where(section => section.Tasks.Count > 0 && !_folded.Contains(FoldOf(SectionKeys.Of(section.Id))))
+            .Where(section => section.Tasks.Count > 0 && !IsFolded(section))
             .SelectMany(section => section.Tasks.SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task)))).Select(row => row with { Group = SectionKeys.Of(section.Id) }));
-        IEnumerable<ShortcutTarget> done = _folded.Contains(FoldOf(DONE_KEY)) ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task))).Select(row => row with { Group = DONE_KEY });
+        IEnumerable<ShortcutTarget> done = IsDoneFolded ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task))).Select(row => row with { Group = DONE_KEY });
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 
@@ -139,8 +187,10 @@
     private IEnumerable<ShortcutTarget> SubtaskRowsOf(TaskRow task) =>
         _expanded.Contains(task.Id) && task.SubtaskCount > 0 ? _subtasks.GetValueOrDefault(task.Id, []).Select(RowOf) : [];
 
-    /// <summary>What the browser keeps a folded group of this project under.</summary>
-    private string FoldOf(string key) => $"{Detail.Id}-{key}";
+    /// <summary>What the browser keeps this project's folded Done group under.</summary>
+    private string DoneFold => $"{Detail.Id}-{DONE_KEY}";
+
+    private bool IsDoneFolded => _foldedDone.Contains(DoneFold);
 
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>

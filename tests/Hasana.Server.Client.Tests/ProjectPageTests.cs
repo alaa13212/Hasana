@@ -511,38 +511,21 @@ public sealed class ProjectPageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
-    [Fact]
-    public void A_folded_section_keeps_its_count_and_stays_folded_the_next_time_the_project_opens()
-    {
-        UseLanguage("en");
-        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
-        IRenderedComponent<ProjectPage> page = Show();
-        Assert.False(page.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
-
-        page.Find("section:has(#tasks-none) .section-heading .expand-button").Click();
-
-        Assert.All([page, Show()], shown =>
-        {
-            Assert.True(shown.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
-            Assert.Equal("1", shown.Find("section:has(#tasks-none) .section-count").TextContent);
-        });
-    }
-
     [Theory]
     [InlineData("en", "Add task")]
     [InlineData("ar", "إضافة مهمة")]
     public void Add_task_unfolds_the_first_section_and_puts_the_cursor_on_its_new_line(string code, string words)
     {
         UseLanguage(code);
-        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, []), DefaultServerAnswers.LAUNCH_DETAIL.Sections[1]], FoldedSectionIds = [DefaultServerAnswers.SECTION] });
         IRenderedComponent<ProjectPage> page = Show();
-        page.Find("section:has(#tasks-none) .section-heading .expand-button").Click();
+        Assert.True(page.Find("div:has(> #tasks-31)").HasAttribute("hidden"));
         Assert.Equal(words, page.Find("#add-task").TextContent.Trim());
 
         page.Find("#add-task").Click();
 
-        Assert.False(page.Find("div:has(> #tasks-none)").HasAttribute("hidden"));
-        Assert.Equal("quick-add-none", _elements.Focused[^1]);
+        Assert.False(page.Find("div:has(> #tasks-31)").HasAttribute("hidden"));
+        Assert.Equal("quick-add-31", _elements.Focused[^1]);
     }
 
     [Fact]

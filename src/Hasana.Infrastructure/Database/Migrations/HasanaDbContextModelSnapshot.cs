@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225221315_TakenSaves";
+    public override string LastMigrationId => "20261226013450_SectionFolds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5229,6 +5229,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sections_project_id_position");
 
                 b.ToTable("sections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.SectionFold", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.HasKey("PersonId", "SectionId")
+                    .HasName("pk_section_folds");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_section_folds_section_id");
+
+                b.ToTable("section_folds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>
@@ -11676,6 +11695,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_sections_projects_project_id");
 
                 b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.SectionFold", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_section_folds_people_person_id");
+
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_section_folds_sections_section_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>

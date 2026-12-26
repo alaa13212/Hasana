@@ -19,7 +19,7 @@ public static class FilterLinks
     public static string WithNamedView(this string address, long? viewId) =>
         viewId is null ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{NamedViewAddress.QUERY}={viewId}";
 
-    /// <summary><paramref name="address" /> of a Calendar view showing the tasks <paramref name="filter" /> lets through; unchanged when none is picked.</summary>
+    /// <summary><paramref name="address" /> of a view showing the tasks <paramref name="filter" /> lets through; unchanged when none is picked.</summary>
     public static string WithShow(this string address, TaskFilter? filter) =>
         filter is null ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{ProjectLink.SHOW_QUERY}={LayoutAddress.WriteShow(filter)}";
 }

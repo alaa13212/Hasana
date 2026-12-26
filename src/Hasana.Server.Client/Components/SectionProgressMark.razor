@@ -1,0 +1,47 @@
+@using System.Globalization
+@using Hasana.Application.Projects
+@using Hasana.Application.Sections
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Detail.Progress.FirstOrDefault(section => section.Id == SectionId) is { TaskCount: > 0 } progress)
+{
+    string figure = WithShown(Localizer.SectionFigure(progress));
+    string split = WithShown(Localizer.SectionSplit(progress));
+    if (progress.IsFinished || progress.WindowDays is not null)
+    {
+        <span class="@MarkClass(progress)" title="@split">
+            @if (progress.IsFinished)
+            {
+                <span class="section-finished"><Icon Name="IconName.Check" Class="size-3"/></span>
+            }
+            <span aria-hidden="true">@figure</span>
+            <span class="sr-only">@split</span>
+        </span>
+    }
+    else
+    {
+        <ProgressFigure Class="@MarkClass(progress)" DoneCount="progress.Completed" Count="progress.TaskCount" Figure="@figure" Text="@split"/>
+    }
+}
+
+@code {
+    /// <summary>The project whose section is marked.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>The id of the section; null for the tasks in no section, which have no mark.</summary>
+    [Parameter, EditorRequired]
+    public long? SectionId { get; set; }
+
+    /// <summary>Whether a filter is on, so the mark adds how many of the section's tasks show.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    /// <summary>The mark's classes: a long figure stands under the name on a narrow Board column.</summary>
+    private string MarkClass(SectionProgress section) => IsFiltered || section.WindowDays is not null ? "section-progress is-long" : "section-progress";
+
+    private string WithShown(string text) => IsFiltered
+        ? $"{text} · {Localizer["SectionShown", Detail.Sections.Where(section => section.Id == SectionId).Sum(section => section.Tasks.Count).ToString(CultureInfo.CurrentCulture)]}"
+        : text;
+}
