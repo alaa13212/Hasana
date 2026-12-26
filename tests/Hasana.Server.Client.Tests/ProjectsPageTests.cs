@@ -84,7 +84,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         Assert.Equal([yours, others], page.FindAll("main h2, section h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal("/projects/1", Assert.Single(page.FindAll("#projects .row-link")).GetAttribute("href"));
-        Assert.Equal("/projects/2", Assert.Single(page.FindAll("#projects-of-others .row-link")).GetAttribute("href"));
+        Assert.Equal("/projects/2", Assert.Single(page.FindAll("#projects-other .row-link")).GetAttribute("href"));
     }
 
     [Fact]

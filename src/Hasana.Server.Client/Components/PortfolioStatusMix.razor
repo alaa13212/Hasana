@@ -1,0 +1,27 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Shown.Count > 0)
+{
+    <span class="status-mix" role="img" aria-label="@Words" title="@Words">
+        @foreach (PortfolioStanding standing in Shown)
+        {
+            <i @key="standing" class="status-mix-part" data-standing="@standing" style="@($"--count: {Rollup.CountOf(standing).ToInvariantString()}")"></i>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The ways of counting projects that count each project at most once, in the order the bar shows them.</summary>
+    public static readonly IReadOnlyList<PortfolioStanding> PARTS = [PortfolioStanding.OnTrack, PortfolioStanding.AtRisk, PortfolioStanding.OffTrack, PortfolioStanding.OnHold, PortfolioStanding.Ended, PortfolioStanding.Unsaid];
+
+    /// <summary>The projects whose statuses are drawn as one bar, a part for each status; nothing shows without any.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioRollup Rollup { get; set; } = null!;
+
+    private IReadOnlyList<PortfolioStanding> Shown => PARTS.Where(standing => Rollup.CountOf(standing) > 0).ToList();
+
+    private string Words => Localizer.ListOfWords(Shown.Select(standing => Localizer["GoalStatusCount", Rollup.CountOf(standing), Localizer.Name(standing)].Value));
+}

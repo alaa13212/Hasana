@@ -1,4 +1,5 @@
 @using Hasana.Application.Projects
+@using Hasana.Application.Teams
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -14,13 +15,9 @@
             }
             <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
         </span>
-        <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
+        <span class="item-cell project-owner"><a class="truncate link link-hover" href="@TeamLink.PathOf(project.TeamId)" title="@project.TeamName"><UserText Text="@project.TeamName"/></a></span>
         <span class="item-cell is-wide project-person">
-            @if (project.Owner is { } owner)
-            {
-                <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
-                <span class="truncate" title="@owner.Name"><UserText Text="@owner.Name"/></span>
-            }
+            <ProjectOwnerField Id="@($"project-owner-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Owner="project.Owner" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
         </span>
         <span class="item-cell project-progress">
             @if (project.Tally is { TaskCount: > 0 } tally)
@@ -35,8 +32,19 @@
                 }
             }
         </span>
-        <span class="item-cell"><ProjectStanding Project="project"/></span>
-        <span class="item-cell"><ProjectWhen Project="project"/></span>
+        <span class="item-cell">
+            @if (project.Kind == ProjectKind.Delivery)
+            {
+                <ProjectStatusField Id="@($"project-status-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Status="project.Status" IsCompleted="project.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
+            }
+        </span>
+        <span class="item-cell">
+            @if (project.Kind == ProjectKind.Delivery)
+            {
+                <ProjectDatesField Id="@($"project-dates-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Dates="new DateRange(project.StartDate, project.TargetFinish)" IsLate="project.IsLate"
+                                   CanEdit="project.CanEdit" OnEdit="OnEdit"/>
+            }
+        </span>
         <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="OnPinned"/></span>
     </ItemTemplate>
 </ItemTable>
@@ -61,6 +69,10 @@
     /// <summary>Runs when the person pins or unpins one of the projects.</summary>
     [Parameter]
     public EventCallback OnPinned { get; set; }
+
+    /// <summary>Runs with what the person changes of one of the projects.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
 
     private IReadOnlyList<ItemColumn> Columns =>
     [

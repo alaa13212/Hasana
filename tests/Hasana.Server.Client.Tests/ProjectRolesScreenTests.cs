@@ -35,7 +35,7 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud Delivery", "Huda Nasser Design"],
-            page.FindAll("#project-roles .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll(":scope > span").Select(span => span.TextContent.Trim()))));
+            page.FindAll("#project-roles .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll(":scope > a, :scope > span").Select(span => span.TextContent.Trim()))));
         Assert.Equal(add, page.Find("#add-project-role-open").TextContent.Trim());
         Assert.Equal(edit, Unisolated(page.Find("#edit-project-role-9-open").TextContent));
         Assert.Equal(remove, Unisolated(page.Find("#remove-project-role-9").GetAttribute("aria-label")!));
@@ -59,17 +59,15 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#project-roles-card button, #project-key-resources-card button, #key-resource-attach"));
     }
 
-    [Theory]
-    [InlineData("en", "No roles yet.", "No Key resources yet.")]
-    [InlineData("ar", "لا توجد أدوار بعد.", "لا توجد موارد أساسية بعد.")]
-    public void A_project_with_neither_says_so(string code, string roles, string resources)
+    [Fact]
+    public void A_project_with_neither_offers_an_editor_one_low_line_to_add_each_and_shows_a_reader_nothing()
     {
-        UseLanguage(code);
-
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(roles, page.Find("#project-roles-card p").TextContent);
-        Assert.Equal(resources, page.Find("#project-key-resources-card p").TextContent);
+        Assert.Equal(["project-roles-card", "project-key-resources-card"], page.FindAll(".overview-side > .is-empty").Select(card => card.Id));
+        Assert.NotEmpty(page.FindAll("#add-project-role-open"));
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false });
+        Assert.Empty(Show().FindAll("#project-roles-card, #project-key-resources-card"));
     }
 
     [Fact]

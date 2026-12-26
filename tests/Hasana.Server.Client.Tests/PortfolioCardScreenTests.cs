@@ -30,8 +30,8 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Project owner,Milestones,Late tasks,Start date", "More fields", "Owning team,Last status update,Next milestone,Budget")]
-    [InlineData("ar", "مالك المشروع,المعالم,المهام المتأخرة,تاريخ البدء", "حقول أخرى", "الفريق المالك,آخر تحديث للحالة,المعلم التالي,Budget")]
+    [InlineData("en", "Status,Progress,Dates,Project owner,Milestones,Late tasks,Start date", "More fields", "Owning team,Last status update,Next milestone,Budget")]
+    [InlineData("ar", "الحالة,التقدم,التواريخ,مالك المشروع,المعالم,المهام المتأخرة,تاريخ البدء", "حقول أخرى", "الفريق المالك,آخر تحديث للحالة,المعلم التالي,Budget")]
     public void A_card_names_the_summary_columns_in_the_tables_order_and_folds_the_others_under_More_fields(string code, string summary, string more, string folded)
     {
         UseLanguage(code);
@@ -69,9 +69,9 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake,Goals", "Portfolio")]
-    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق,الأهداف", "محفظة")]
-    public void A_card_leaves_out_the_columns_that_never_apply_to_its_kind_of_item(string code, string backlog, string kind)
+    [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake,Goals", "Status,Projects,Dates")]
+    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق,الأهداف", "الحالة,المشاريع,التواريخ")]
+    public void A_card_leaves_out_the_columns_that_never_apply_to_its_kind_of_item(string code, string backlog, string rollup)
     {
         UseLanguage(code);
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Columns = Enum.GetValues<PortfolioColumn>(), Portfolios = [LAUNCHES] });
@@ -80,8 +80,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll($"{LAUNCH_CARD} .is-inapplicable"));
         Assert.Equal(backlog.Split(','), Labels(page, $"{BACKLOG_CARD} td:not(.is-inapplicable)"));
-        Assert.Equal([backlog.Split(',')[0], backlog.Split(',')[^1]], Labels(page, $"{NESTED_CARD} td:not(.is-inapplicable)"));
-        Assert.Equal(kind, page.Find($"{NESTED_CARD} .portfolio-kind").TextContent);
+        Assert.Equal([.. rollup.Split(','), backlog.Split(',')[0], backlog.Split(',')[^1]], Labels(page, $"{NESTED_CARD} td:not(.is-inapplicable)"));
     }
 
     [Fact]

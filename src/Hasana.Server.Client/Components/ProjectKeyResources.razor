@@ -10,10 +10,6 @@
         }
     </Actions>
     <ChildContent>
-        @if (Overview.KeyResources.Count == 0)
-        {
-            <EmptyLine Text="@Localizer["NoKeyResources"]"/>
-        }
         <AttachmentList Id="key-resources" Items="Overview.KeyResources" OnChanged="OnChanged"/>
     </ChildContent>
 </PageSection>

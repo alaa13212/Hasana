@@ -18,19 +18,24 @@ public abstract class PortfolioPageBase : ActingComponentBase
     protected IPortfolioService PortfolioService { get; set; } = null!;
 
     /// <summary>The portfolio as the caller may read it; null until it is read or when it cannot be.</summary>
-    protected PortfolioDetail? Detail { get; set; }
+    protected PortfolioDetail? Detail => Changes.Shown;
+
+    /// <summary>The portfolio as last read, with the person's changes made to it at once.</summary>
+    protected ShownWithChanges<PortfolioDetail> Changes { get; }
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.PortfolioList]
         : Detail is { } detail ? WatchingOf(detail)
         : [];
 
+    protected PortfolioPageBase() => Changes = new ShownWithChanges<PortfolioDetail>(StateHasChanged);
+
     protected override async Task OnParametersSetAsync()
     {
         if (_shownPortfolioId != PortfolioId)
         {
             _shownPortfolioId = PortfolioId;
-            Detail = null;
+            Changes.Clear();
             OnPortfolioChanged();
         }
 
@@ -38,8 +43,7 @@ public abstract class PortfolioPageBase : ActingComponentBase
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        Detail = await PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => Changes.ReadAsync(() => PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken));
 
     /// <summary>What the page watches while it shows <paramref name="detail" />: the portfolio itself unless a page adds more.</summary>
     protected virtual IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) => [new(LiveItemKind.Portfolio, PortfolioId)];

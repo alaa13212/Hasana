@@ -11,7 +11,7 @@
     <Actions>
         @if (Overview.CanEdit)
         {
-            <FormDialog Id="add-project-role" Title="@Localizer["AddProjectRole"]" IsIconOnly="true" Model="_new" Send="SetAsync" OnAccepted="AddedAsync">
+            <FormDialog Id="add-project-role" Title="@Localizer["AddProjectRole"]" IsIconOnly="true" Model="_new" Send="AddAsync" OnAccepted="ForgetNew">
                 <OptionField TValue="long?" Id="new-project-role-person" Label="@Localizer["Person"]" Items="Choices" ItemText="PersonText"
                              @bind-Value="_new.PersonId"/>
                 <TextField Id="new-project-role-label" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH" @bind-Value="_new.Label"/>
@@ -20,31 +20,34 @@
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        <ItemList TItem="ProjectRoleView" Id="project-roles" Items="Overview.Roles" IsPlain="true" EmptyText="@Localizer["NoProjectRoles"]"
-                  ItemKey="role => role.Person.Id">
-            <ItemTemplate Context="role">
-                <PersonAvatar PersonId="role.Person.Id" Name="@role.Person.Name" IsSmall="true"/>
-                <div class="list-col-grow flex min-w-0 flex-col break-words">
-                    <span><UserText Text="@role.Person.Name"/></span>
-                    <span class="text-muted text-sm"><UserText Text="@role.Label"/></span>
-                </div>
-                @if (Overview.CanEdit)
-                {
-                    ProjectRoleForm form = _forms[role.Person.Id];
-                    <div class="flex">
-                        <FormDialog Id="@($"edit-project-role-{role.Person.Id}")" Title="@Localizer["EditProjectRole", role.Person.Name.Isolated()]" SubmitText="@Localizer["Save"]"
-                                    ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="form" Send="SetAsync" OnAccepted="ChangedAsync"
-                                    OnClosed="() => Restore(role)">
-                            <TextField Id="@($"project-role-label-{role.Person.Id}")" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH"
-                                       @bind-Value="form.Label"/>
-                        </FormDialog>
-                        <ActionButton Id="@($"remove-project-role-{role.Person.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash"
-                                      Text="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]" AriaLabel="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]"
-                                      OnClick="() => RemoveAsync(role.Person.Id)"/>
+        @if (Overview.Roles.Count > 0)
+        {
+            <ItemList TItem="ProjectRoleView" Id="project-roles" Items="Overview.Roles" IsPlain="true" EmptyText="@Localizer["NoProjectRoles"]"
+                      ItemKey="role => role.Person.Id">
+                <ItemTemplate Context="role">
+                    <PersonAvatar PersonId="role.Person.Id" Name="@role.Person.Name" IsSmall="true"/>
+                    <div class="list-col-grow flex min-w-0 flex-col break-words">
+                        <a class="link link-hover" href="@PersonLink.PathOf(role.Person.Id)"><UserText Text="@role.Person.Name"/></a>
+                        <span class="text-muted text-sm"><UserText Text="@role.Label"/></span>
                     </div>
-                }
-            </ItemTemplate>
-        </ItemList>
+                    @if (Overview.CanEdit)
+                    {
+                        ProjectRoleForm form = _forms[role.Person.Id];
+                        <div class="flex">
+                            <FormDialog Id="@($"edit-project-role-{role.Person.Id}")" Title="@Localizer["EditProjectRole", role.Person.Name.Isolated()]" SubmitText="@Localizer["Save"]"
+                                        ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="form" Send="ChangeAsync"
+                                        OnClosed="() => Restore(role)">
+                                <TextField Id="@($"project-role-label-{role.Person.Id}")" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH"
+                                           @bind-Value="form.Label"/>
+                            </FormDialog>
+                            <ActionButton Id="@($"remove-project-role-{role.Person.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash"
+                                          Text="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]" AriaLabel="@Localizer["RemoveProjectRole", role.Person.Name.Isolated()]"
+                                          OnClick="() => RemoveAsync(role.Person.Id)"/>
+                        </div>
+                    }
+                </ItemTemplate>
+            </ItemList>
+        }
     </ChildContent>
 </PageSection>
 
@@ -53,9 +56,14 @@
     private readonly LiveGuards<string> _guards = new();
     private ProjectRoleForm _new = new();
     private IReadOnlyList<PersonSummary> _candidates = [];
+
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
+
+    /// <summary>What the Overview shows, to make changes to the roles that show at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<ProjectOverview> Changes { get; set; } = null!;
 
     /// <summary>The id of the project whose roles are shown.</summary>
     [Parameter, EditorRequired]
@@ -65,7 +73,7 @@
     [Parameter]
     public string? Class { get; set; }
 
-    protected override ReadSource LoadsFor => new(Overview, ProjectId);
+    protected override ReadSource LoadsFor => new(this, ProjectId, Overview.CanEdit);
 
     /// <summary>No one yet, then each reader of the project who holds no role.</summary>
     private IReadOnlyList<long?> Choices =>
@@ -92,15 +100,19 @@
     private string PersonText(long? personId) =>
         Localizer.PersonChoice(new PersonAmong(_candidates, personId), "ChoosePerson");
 
-    private Task SetAsync(ProjectRoleForm form) => RoleService.SetRoleAsync(form, CancellationToken.None);
+    private Task AddAsync(ProjectRoleForm form) => form.PersonId is { } personId && _candidates.FirstOrDefault(person => person.Id == personId) is { } person ? GiveAsync(person, form) : Task.CompletedTask;
 
-    private Task AddedAsync()
+    private Task ChangeAsync(ProjectRoleForm form) => Overview.Roles.FirstOrDefault(role => role.Person.Id == form.PersonId) is { } role ? GiveAsync(role.Person, form) : Task.CompletedTask;
+
+    /// <summary>Shows <paramref name="person" /> with the role of <paramref name="form" /> at once and sends it without keeping the dialog open.</summary>
+    private Task GiveAsync(PersonSummary person, ProjectRoleForm form)
     {
-        _new = new ProjectRoleForm { ProjectId = ProjectId };
-        return OnChanged.InvokeAsync();
+        ProjectRoleForm sent = new() { ProjectId = form.ProjectId, PersonId = person.Id, Label = form.Label.Trim() };
+        _ = ActAsync(() => Changes.MakeAsync(overview => overview.WithRole(ProjectRoleView.Of(person, sent.Label)), () => RoleService.SetRoleAsync(sent, CancellationToken.None)), shouldReload: false);
+        return Task.CompletedTask;
     }
 
-    private Task ChangedAsync() => OnChanged.InvokeAsync();
+    private void ForgetNew() => _new = new ProjectRoleForm { ProjectId = ProjectId };
 
     /// <summary>Puts the role's label back in its form, dropping what was typed and not saved.</summary>
     private void Restore(ProjectRoleView role)
@@ -109,5 +121,6 @@
         _guards[role.Person.Id].Filled(role.Label);
     }
 
-    private Task RemoveAsync(long personId) => ActAsync(() => RoleService.RemoveRoleAsync(ProjectId, personId, CancellationToken.None));
+    private Task RemoveAsync(long personId) =>
+        ActAsync(() => Changes.MakeAsync(overview => overview.WithoutRole(personId), () => RoleService.RemoveRoleAsync(ProjectId, personId, CancellationToken.None)), shouldReload: false);
 }

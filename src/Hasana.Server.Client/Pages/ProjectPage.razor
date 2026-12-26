@@ -6,6 +6,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
@@ -14,11 +15,13 @@
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.ProjectEdits
 @using Hasana.Server.Client.ProjectTemplates
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
+@inject IProjectEditor Editor
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
 @inject ISelection Selection
@@ -47,7 +50,7 @@ else
                     <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                 </Beside>
                 <Facts>
-                    <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
+                    <a id="owned-by" class="link link-hover" href="@TeamLink.PathOf(detail.TeamId)">@Localizer.WithUserText("OwnedBy", detail.TeamName)</a>
                     <span aria-hidden="true">·</span>
                     <span>@Localizer.Name(detail.Kind)</span>
                     <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
@@ -57,7 +60,7 @@ else
                     }
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
+                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnEdit="EditAsync"/>
                     }
                 </Facts>
                 <Actions>
@@ -156,9 +159,9 @@ else
             }
             @if (IsOverview)
             {
-                @if (_overview is { } overview)
+                @if (_overview.Shown is not null)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Name="@detail.Name" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Name="@detail.Name" Kind="detail.Kind" Changes="_overview" OnEdit="EditAsync" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
                 }
                 else
                 {
@@ -215,8 +218,8 @@ else
     private readonly HashSet<long> _foldedHere = [];
 
     private readonly ShownWithChanges<ProjectDetail> _changes;
+    private readonly ShownWithChanges<ProjectOverview> _overview;
     private WorkingCalendar? _calendar;
-    private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
     private int? _windowDays;
@@ -264,7 +267,11 @@ else
         new("view-report", "ViewReport", IconName.Report, ProjectLink.ReportPathOf(ProjectId)) { IsSelected = IsReport },
     ];
 
-    public ProjectPage() => _changes = new ShownWithChanges<ProjectDetail>(StateHasChanged);
+    public ProjectPage()
+    {
+        _changes = new ShownWithChanges<ProjectDetail>(StateHasChanged);
+        _overview = new ShownWithChanges<ProjectOverview>(StateHasChanged);
+    }
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
@@ -278,6 +285,13 @@ else
     {
         Page.Leave(this);
         return base.DisposeAsync();
+    }
+
+    /// <summary>Shows <paramref name="edit" /> on the header and the Overview at once and sends it.</summary>
+    private Task EditAsync(ProjectEditBase edit)
+    {
+        Lazy<Task> sending = new(() => Editor.SendAsync(edit));
+        return ActAsync(() => Task.WhenAll(_changes.MakeAsync(detail => detail.With(edit), () => sending.Value), _overview.MakeAsync(overview => overview.With(edit), () => sending.Value)));
     }
 
     public Task PinAsync(bool isPinned) => ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
@@ -317,7 +331,11 @@ else
     {
         _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
         await _changes.ReadAsync(() => ReadDetailAsync(cancellationToken));
-        _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
+        if (IsOverview)
+            await _overview.ReadAsync(() => OverviewService.GetOverviewAsync(ProjectId, cancellationToken));
+        else
+            _overview.Clear();
+
         if (IsHeaderOnly)
             return;
 
@@ -378,7 +396,7 @@ else
     {
         base.ShowAfresh();
         _changes.Clear();
-        _overview = null;
+        _overview.Clear();
         _openTaskId = null;
         _namedTaskId = null;
         _takenShow = null;

@@ -4,9 +4,10 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Names
+@using Hasana.Server.Client.ProjectEdits
 @using Hasana.Server.Client.ProjectTemplates
 @inject IProjectService ProjectService
+@inject IProjectEditor Editor
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -19,11 +20,7 @@
             <NewProjectDialog Id="@CREATE_ID" Title="@Localizer["CreateProject"]" OnMadeInPart="made => _made = made"/>
             <DialogByAddress DialogId="@CREATE_ID"/>
             <div class="view-tools">
-                @if (IsSearching || Shown?.Count > MOST_WITHOUT_SEARCH)
-                {
-                    <input id="find-project" type="search" class="input input-sm find-box" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Localizer["FindProject"]"
-                           aria-label="@Localizer["FindProject"]" @bind="_search" @bind:event="oninput"/>
-                }
+                <DirectoryTools Kind="project" Count="Shown?.Count ?? 0" FindText="@Localizer["FindProject"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
                 <SegmentedTabs Id="project-list-views">
                     <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
                     <SegmentedTab Id="projects-archived" IsActive="IsArchivedShown" Href="@ARCHIVED_ROUTE">@Localizer["ArchivedProjects"]</SegmentedTab>
@@ -36,19 +33,11 @@
             <LeftOutNotice Made="_made"/>
         }
 
-        @if (Yours.Count > 0 && Others.Count > 0)
-        {
-            <PageSection Id="your-projects" Heading="@Localizer["YourProjects"]">
-                <ProjectTable Id="projects" Items="Yours" EmptyText="@string.Empty" OnPinned="ReloadAsync"/>
-            </PageSection>
-            <PageSection Id="other-projects" Heading="@Localizer["OtherProjects"]" Class="mt-6">
-                <ProjectTable Id="projects-of-others" Items="Others" EmptyText="@string.Empty" OnPinned="ReloadAsync"/>
-            </PageSection>
-        }
-        else
-        {
-            <ProjectTable Id="projects" Items="Found" EmptyText="@EmptyText" EmptyAction="@(IsArchivedShown || IsSearching ? null : CreateLink)" OnPinned="ReloadAsync"/>
-        }
+        <DirectoryList TItem="ProjectSummary" Id="projects" Items="Found" IsByTeam="_isByTeam" YoursHeading="@Localizer["YourProjects"]" OthersHeading="@Localizer["OtherProjects"]">
+            <Table Context="listed">
+                <ProjectTable Id="@listed.Id" Items="listed.Items" EmptyText="@EmptyText" EmptyAction="@(IsArchivedShown || IsSearching ? null : CreateLink)" OnPinned="ReloadAsync" OnEdit="EditAsync"/>
+            </Table>
+        </DirectoryList>
     </ChildContent>
 </PaneLayout>
 
@@ -59,15 +48,13 @@
     /// <summary>The query name that shows archived projects instead of the others.</summary>
     public const string ARCHIVED_QUERY = "archived";
 
-    /// <summary>The most projects a person finds their way in without a search.</summary>
-    private const int MOST_WITHOUT_SEARCH = 5;
-
     private const string CREATE_ID = "create-project";
     private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
 
-    private IReadOnlyList<ProjectSummary>? _projects;
+    private readonly ShownWithChanges<IReadOnlyList<ProjectSummary>> _projects;
     private ProjectFromTemplate? _made;
     private string _search = string.Empty;
+    private bool _isByTeam;
 
     /// <summary>Whether the address asks for the archived projects.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ARCHIVED_QUERY)]
@@ -75,16 +62,12 @@
 
     private bool IsArchivedShown => Archived == true;
 
-    private IReadOnlyList<ProjectSummary>? Shown => _projects?.Where(project => project.IsArchived == IsArchivedShown).ToList();
+    private IReadOnlyList<ProjectSummary>? Shown => _projects.Shown?.Where(project => project.IsArchived == IsArchivedShown).ToList();
 
     private bool IsSearching => _search.Trim().Length > 0;
 
     /// <summary>The projects shown whose name, team or owner holds what the person typed.</summary>
     private IReadOnlyList<ProjectSummary>? Found => Shown?.Where(IsFound).ToList();
-
-    private IReadOnlyList<ProjectSummary> Yours => Found?.Where(project => project.IsYours).ToList() ?? [];
-
-    private IReadOnlyList<ProjectSummary> Others => Found?.Where(project => !project.IsYours).ToList() ?? [];
 
     private string EmptyText => IsSearching ? Localizer["NoProjectFound", _search.Trim().Isolated()] : Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"];
 
@@ -92,10 +75,14 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
 
+    public ProjectsPage() => _projects = new ShownWithChanges<IReadOnlyList<ProjectSummary>>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _projects = await ProjectService.GetProjectsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _projects.ReadAsync(() => ProjectService.GetProjectsAsync(cancellationToken));
+
+    private Task EditAsync(ProjectEditBase edit) =>
+        ActAsync(() => _projects.MakeAsync(projects => projects.Select(project => project.Id == edit.ProjectId ? project.With(edit) : project).ToList(), () => Editor.SendAsync(edit)));
 
     private bool IsFound(ProjectSummary project) =>
         new[] { project.Name, project.TeamName, project.Owner?.Name }.Any(text => text?.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) == true);

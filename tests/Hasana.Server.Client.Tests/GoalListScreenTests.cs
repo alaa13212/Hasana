@@ -7,6 +7,7 @@ using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -360,7 +361,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     private IRenderedComponent<GoalsPage> Show() => Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
 
     private IRenderedComponent<ProjectOverviewTab> Overview(ProjectOverview overview) =>
-        Render<ProjectOverviewTab>(parameters => parameters.Add(tab => tab.ProjectId, DefaultServerAnswers.LAUNCH).Add(tab => tab.Overview, overview));
+        Render<ProjectOverviewTab>(parameters => parameters.Add(tab => tab.ProjectId, DefaultServerAnswers.LAUNCH).Add(tab => tab.Changes, overview.Shown()));
 
     private void Answer(GoalList list) => Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), list);
 

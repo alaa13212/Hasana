@@ -4,12 +4,15 @@
 @inject IPinnedProjects Pins
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"pin-{ProjectId}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsPinned ? "true" : "false")"
-        aria-label="@Localizer["PinProject", Name.Isolated()]" title="@Localizer[IsPinned ? "Unpin" : "Pin"]" @onclick="() => ActAsync(() => Pins.SetAsync(ProjectId, !IsPinned))" @onclick:stopPropagation>
+<button id="@($"pin-{ProjectId}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsShownPinned ? "true" : "false")"
+        aria-label="@Localizer["PinProject", Name.Isolated()]" title="@Localizer[IsShownPinned ? "Unpin" : "Pin"]" @onclick="PinAsync" @onclick:stopPropagation>
     <Icon Name="IconName.Pin" Class="size-4"/>
 </button>
 
 @code {
+    /// <summary>What the person last asked for, shown until the project says so itself; null for nothing.</summary>
+    private bool? _asked;
+
     /// <summary>The id of the project the button pins to the side navigation.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
@@ -21,4 +24,22 @@
     /// <summary>Whether the project is pinned now.</summary>
     [Parameter]
     public bool IsPinned { get; set; }
+
+    private bool IsShownPinned => _asked ?? IsPinned;
+
+    /// <summary>Pins or unpins the project, which shows at once and is taken back when it is refused.</summary>
+    private async Task PinAsync()
+    {
+        bool isPinned = !IsShownPinned;
+        _asked = isPinned;
+        try
+        {
+            await ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
+        }
+        finally
+        {
+            if (_asked == isPinned)
+                _asked = null;
+        }
+    }
 }
