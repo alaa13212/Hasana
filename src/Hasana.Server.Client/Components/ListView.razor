@@ -250,7 +250,7 @@
                                 </button>
                                 @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", row.Task.SubtaskCount]</span>
+                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount".PluralKey(row.Task.SubtaskCount), row.Task.SubtaskCount]</span>
                                 }
                                 <TaskFlags Task="row.Task"/>
                                 <TaskRowLikes Id="@($"task-like-{row.Task.Id}")" Task="row.Task" OnChanged="OnChanged"/>

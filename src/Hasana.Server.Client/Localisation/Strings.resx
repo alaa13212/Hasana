@@ -1065,7 +1065,19 @@
   <data name="Subtasks" xml:space="preserve">
     <value>Subtasks</value>
   </data>
-  <data name="SubtaskCount" xml:space="preserve">
+  <data name="SubtaskCountOne" xml:space="preserve">
+    <value>{0} subtask</value>
+  </data>
+  <data name="SubtaskCountTwo" xml:space="preserve">
+    <value>{0} subtasks</value>
+  </data>
+  <data name="SubtaskCountFew" xml:space="preserve">
+    <value>{0} subtasks</value>
+  </data>
+  <data name="SubtaskCountMany" xml:space="preserve">
+    <value>{0} subtasks</value>
+  </data>
+  <data name="SubtaskCountOther" xml:space="preserve">
     <value>{0} subtasks</value>
   </data>
   <data name="NoSubtasks" xml:space="preserve">
