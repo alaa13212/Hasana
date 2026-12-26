@@ -9,13 +9,6 @@
       ],
       "rollForward": false
     },
-    "jetbrains.resharper.globaltools": {
-      "version": "2026.3.1",
-      "commands": [
-        "jb"
-      ],
-      "rollForward": false
-    },
     "nuget-license": {
       "version": "4.0.19",
       "commands": [
