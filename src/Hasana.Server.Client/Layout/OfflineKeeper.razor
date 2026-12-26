@@ -41,9 +41,13 @@
     /// <summary>How often it does so again while the page stays open.</summary>
     public static readonly TimeSpan STORE_EVERY = TimeSpan.FromHours(1);
 
+    /// <summary>How long after the connection is back this device does so at the latest, each at a moment of its own.</summary>
+    public static readonly TimeSpan RETURN_SPREAD = TimeSpan.FromSeconds(30);
+
     private IAsyncDisposable? _watch;
     private ITimer? _asking;
     private ITimer? _storing;
+    private ITimer? _returning;
     private bool _isVersionReady;
     private bool _isAsking;
     private bool _isDisposed;
@@ -58,6 +62,7 @@
         Connection.Changed -= Follow;
         _asking?.Dispose();
         _storing?.Dispose();
+        _returning?.Dispose();
         if (_watch is not null)
             await _watch.DisposeAsync();
     }
@@ -98,7 +103,27 @@
         await Browser.TurnAsync(null);
         await Unsent.SendAsync();
         if (_storing is not null)
-            await Device.RefreshAsync();
+            await ReturnAsync();
+    }
+
+    /// <summary>Removes the copies of what the person may no longer read, and stores what they read most: at once when a list still names some of that, otherwise within <see cref="RETURN_SPREAD" />.</summary>
+    private async Task ReturnAsync()
+    {
+        bool hasLoss = await Device.CheckAsync();
+        if (_isDisposed)
+            return;
+
+        if (hasLoss)
+            await StoreAsync();
+        else
+            _returning ??= Clock.CreateTimer(_ => InvokeAsync(StoreAfterReturnAsync), null, RETURN_SPREAD * Random.Shared.NextDouble(), Timeout.InfiniteTimeSpan);
+    }
+
+    private Task StoreAfterReturnAsync()
+    {
+        _returning?.Dispose();
+        _returning = null;
+        return StoreAsync();
     }
 
     private Task StoreAsync() => _isDisposed || Connection.IsOffline ? Task.CompletedTask : Device.RefreshAsync();

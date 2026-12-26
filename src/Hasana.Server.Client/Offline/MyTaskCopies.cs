@@ -30,15 +30,15 @@ public sealed class MyTaskCopies(
         }
     }
 
-    /// <summary>Reads what the task pane shows of a task, passing over one that went out of reach since it was listed.</summary>
+    /// <summary>Reads what the task pane shows of a task, the task itself last, passing over one that went out of reach since it was listed.</summary>
     private async Task ReadAsync(long taskId)
     {
         try
         {
-            await tasks.GetTaskAsync(taskId, CancellationToken.None);
             await comments.GetCommentsAsync(taskId, CancellationToken.None);
             await activity.GetActivityAsync(taskId, CancellationToken.None);
             await decisions.GetForTaskAsync(taskId, CancellationToken.None);
+            await tasks.GetTaskAsync(taskId, CancellationToken.None);
         }
         catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
         {

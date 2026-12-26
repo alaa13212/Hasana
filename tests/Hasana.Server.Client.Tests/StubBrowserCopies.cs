@@ -9,6 +9,9 @@ internal sealed class StubBrowserCopies : IBrowserCopies
 
     public Dictionary<string, string> Texts { get; } = new();
 
+    /// <summary>The label of each copy, by its key.</summary>
+    public Dictionary<string, string> Labels { get; } = new();
+
     /// <summary>What every call waits for before it does anything; a source that never completes is a database that never answers.</summary>
     public Task Answering { get; set; } = Task.CompletedTask;
 
@@ -18,6 +21,12 @@ internal sealed class StubBrowserCopies : IBrowserCopies
         return Texts.GetValueOrDefault(key);
     }
 
+    public async Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys)
+    {
+        await Answering;
+        return keys.Select(key => Labels.GetValueOrDefault(key)).ToList();
+    }
+
     public async Task SetAsync(OwnedCopy copy)
     {
         await Answering;
@@ -25,6 +34,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
             return;
 
         Texts[copy.Key] = copy.Text;
+        Labels[copy.Key] = copy.Label;
         _order.Remove(copy.Key);
         _order.Insert(0, copy.Key);
     }
@@ -47,6 +57,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
         foreach (string key in keys)
         {
             Texts.Remove(key);
+            Labels.Remove(key);
             _order.Remove(key);
         }
     }
@@ -55,6 +66,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
     {
         await Answering;
         Texts.Clear();
+        Labels.Clear();
         _order.Clear();
     }
 }

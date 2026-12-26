@@ -3,7 +3,13 @@ namespace Hasana.Server.Client.Offline;
 /// <summary>Everything of a person that this device stores.</summary>
 public interface IDeviceStore
 {
-    /// <summary>Stores My Tasks, the Inbox and the Private notes as they stand, and removes the copies of what the person may no longer read; a call while that runs waits for it.</summary>
+    /// <summary>Removes the copies of the projects and tasks the person may no longer read; whether a list stored here still names one of them, or that could not be found out.</summary>
+    Task<bool> CheckAsync();
+
+    /// <summary>
+    ///     Stores My Tasks, the Inbox and the Private notes, reading again what is not stored, was stored a while ago or may name what the person may no longer read, and removes the copies of
+    ///     projects and tasks they may no longer read; a call while that runs waits for it.
+    /// </summary>
     Task RefreshAsync();
 
     /// <summary>Removes every copy and every text not sent yet.</summary>
