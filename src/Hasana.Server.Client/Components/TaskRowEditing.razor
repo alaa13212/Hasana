@@ -5,6 +5,7 @@
 @inject ITaskService TaskService
 @inject IUndoableAssignments UndoableAssignments
 @inject IUndoableDates UndoableDates
+@inject TimeProvider Clock
 @inject ILogger<TaskRowEditing> Logger
 
 <RefusalAlert Refusal="Refusal"/>
@@ -12,6 +13,12 @@
 <CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
 
 @code {
+    /// <summary>How many times rows wait <see cref="WAIT" /> for the reader's rights before they show without them.</summary>
+    public const int WAIT_COUNT = 10;
+
+    /// <summary>One wait for the reader's rights; a browser busy for longer uses up no more than one.</summary>
+    public static readonly TimeSpan WAIT = TimeSpan.FromMilliseconds(50);
+
     private IReadOnlyDictionary<long, TaskRowRights> _rights = new Dictionary<long, TaskRowRights>();
     private AssignmentForms _forms = null!;
 
@@ -27,7 +34,20 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
+    /// <summary>Whether the rows wait for the first read of the reader's rights, for a moment, to show with them at once.</summary>
+    [Parameter]
+    public bool ShouldAwaitRights { get; set; }
+
+    /// <summary>Whether the rows wait for the reader's rights now.</summary>
+    public bool IsAwaitingRights { get; private set; }
+
     protected override ReadSource LoadsFor => new(Source);
+
+    public override ValueTask DisposeAsync()
+    {
+        IsAwaitingRights = false;
+        return base.DisposeAsync();
+    }
 
     /// <summary>What the reader may change of <paramref name="task" />; null while that is not known.</summary>
     public TaskRowRights? RightsTo(TaskRow task) => _rights.GetValueOrDefault(task.Id);
@@ -38,6 +58,10 @@
     /// <summary>Changes the dates of <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
     public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form), shouldReload: false);
 
+    protected override void OnInitialized() => IsAwaitingRights = ShouldAwaitRights;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
+
     private Task AssignAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form)), shouldReload: false);
 
     /// <summary>Reads what the reader may change of the rows; the rows stay as they read when that fails.</summary>
@@ -45,7 +69,10 @@
     {
         TaskRowRightsQuery query = new() { TaskIds = Tasks.Select(task => task.Id).Distinct().ToList() };
         if (query.TaskIds.Count == 0)
+        {
+            IsAwaitingRights = false;
             return;
+        }
 
         try
         {
@@ -56,5 +83,21 @@
         {
             Logger.LogWarning(exception, "Task list: reading the rights to {Count} rows failed.", query.TaskIds.Count);
         }
+
+        if (!cancellationToken.IsCancellationRequested)
+            IsAwaitingRights = false;
+    }
+
+    /// <summary>Shows the rows without the reader's rights when these are not read in time.</summary>
+    private async Task ShowWhenLateAsync()
+    {
+        for (int wait = 0; wait < WAIT_COUNT && IsAwaitingRights; wait++)
+            await Task.Delay(WAIT, Clock);
+
+        if (!IsAwaitingRights)
+            return;
+
+        IsAwaitingRights = false;
+        StateHasChanged();
     }
 }

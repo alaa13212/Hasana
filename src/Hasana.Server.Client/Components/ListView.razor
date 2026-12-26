@@ -15,7 +15,7 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <TaskRowEditing @ref="_editing" Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" OnChanged="OnChanged">
+    <TaskRowEditing @ref="_editing" Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" ShouldAwaitRights="true" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -108,6 +108,9 @@
 
     private TaskRowEditing? _editing;
 
+    /// <summary>Whether the rows wait to show with what the reader may change of them.</summary>
+    private bool IsAwaitingRights => _editing?.IsAwaitingRights == true;
+
     protected override bool CanMovePastSection => true;
 
     protected override Task OnInitializedAsync()
@@ -199,7 +202,7 @@
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
+        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id" aria-busy="@(IsAwaitingRights ? "true" : null)">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))
@@ -214,6 +217,9 @@
 
     private RenderFragment Rows(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
     {
+        if (IsAwaitingRights)
+            return;
+
         DateOnly? today = Calendar?.Today;
         @foreach (TaskRow task in tasks)
         {
