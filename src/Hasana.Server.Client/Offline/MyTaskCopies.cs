@@ -46,9 +46,9 @@ public sealed class MyTaskCopies(IDeviceCopies copies, IRemoteServiceInvoker ser
     private async Task StoreAsync(long[] taskIds)
     {
         int clearCount = copies.ClearCount;
-        JsonElement answer = await server.InvokeAsync<JsonElement>(TASKS_ROUTE, [RemoteJson.ToElement(new CopiedTasksQuery { TaskIds = [.. taskIds] })], CancellationToken.None);
+        JsonElement tasks = await server.InvokeAsync<JsonElement>(TASKS_ROUTE, [RemoteJson.ToElement(new CopiedTasksQuery { TaskIds = [.. taskIds] })], CancellationToken.None);
         HashSet<long> gone = [.. taskIds];
-        foreach (JsonElement task in answer.EnumerateArray())
+        foreach (JsonElement task in tasks.EnumerateArray())
         {
             long taskId = task.GetProperty(NameOf(nameof(CopiedTask.Task))).GetProperty(NameOf(nameof(TaskDetail.Id))).GetInt64();
             gone.Remove(taskId);
@@ -57,7 +57,9 @@ public sealed class MyTaskCopies(IDeviceCopies copies, IRemoteServiceInvoker ser
                 if (clearCount != copies.ClearCount)
                     return;
 
-                await copies.KeepAsync(ReadOf(route, taskId), new StoredAnswer(JsonMarshal.GetRawUtf8Value(task.GetProperty(part)).ToArray()));
+                StoredRead read = ReadOf(route, taskId);
+                JsonElement answer = task.GetProperty(part);
+                await copies.KeepAsync(read, new StoredAnswer(JsonMarshal.GetRawUtf8Value(answer).ToArray(), NamedItems.NamedBy(read, answer)));
             }
         }
 
