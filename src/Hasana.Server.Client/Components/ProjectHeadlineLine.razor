@@ -18,7 +18,7 @@
             }
             else if (oldest is { TaskId: { } taskId, Name: { } name })
             {
-                <a class="headline-value link link-hover flex min-w-0 items-center gap-1" href="@ProjectLink.OverviewTaskPathOf(ProjectId, taskId)">
+                <a class="headline-value link link-hover flex min-w-0 items-center gap-1" href="@(TaskPath?.Invoke(taskId) ?? ProjectLink.OverviewTaskPathOf(ProjectId, taskId))">
                     <span class="font-medium whitespace-nowrap">@Age(oldest.AgeDays)</span>
                     <span class="truncate"><UserText Text="@name"/></span>
                 </a>
@@ -72,6 +72,10 @@
     /// <summary>What the project reports at a glance: a Delivery project its progress, Status and Target finish; a Backlog its Backlog health.</summary>
     [Parameter, EditorRequired]
     public ProjectHeadline Headline { get; set; } = null!;
+
+    /// <summary>Where a Backlog's oldest task opens, by its id; null for the project's Overview.</summary>
+    [Parameter]
+    public Func<long, string>? TaskPath { get; set; }
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]

@@ -6,6 +6,9 @@ namespace Hasana.Domain.HomePages;
 /// <param name="TeamIds">The ids of the teams ticked for a Widget about teams; null while it follows the person's own.</param>
 public sealed record WidgetPlace(WidgetKind Kind, bool IsFullWidth = false, IReadOnlyList<long>? TeamIds = null)
 {
+    /// <summary>Whether the Widget has a whole row, as one that is always at full width does whatever is asked.</summary>
+    public bool IsFullWidth { get; init => field = value || Kind.IsAlwaysFullWidth(); } = IsFullWidth || Kind.IsAlwaysFullWidth();
+
     /// <summary>Whether it is a Widget about teams with none ticked.</summary>
     internal bool HasNoneTicked => Kind.IsAboutTeams() && TeamIds is null;
 

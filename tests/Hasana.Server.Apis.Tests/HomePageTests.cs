@@ -34,7 +34,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
-    public async Task A_Home_page_never_changed_starts_with_every_Widget_the_numbers_at_full_width()
+    public async Task A_Home_page_never_changed_starts_with_every_Widget_but_Recent_activity()
     {
         WidgetArrangement home = await Home(_mona).GetArrangementAsync(Ct);
 
@@ -42,9 +42,11 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(
             [
                 new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.TeamNumbers, true),
-                new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
+                new WidgetPlace(WidgetKind.ActivityGrid, true), new WidgetPlace(WidgetKind.UpcomingDeadlines), new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Projects, true),
+                new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
             ],
             home.Places);
+        Assert.Equal([WidgetKind.RecentActivity], home.MissingKinds());
     }
 
     [Fact]
@@ -131,7 +133,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.HomePageChangedSince, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct));
 
-        Assert.Equal([WidgetKind.MyNumbers, WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.TeamNumbers, WidgetKind.WaitingOnOthers, WidgetKind.PrivateNotes], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
+        Assert.Equal([WidgetKind.MyNumbers, WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.TeamNumbers, WidgetKind.ActivityGrid, WidgetKind.UpcomingDeadlines, WidgetKind.WaitingOnOthers, WidgetKind.Projects, WidgetKind.PrivateNotes], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
     }
 
     [Fact]
@@ -266,12 +268,11 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task<IReadOnlyList<long>?> ChosenAsync(TestWorkspace.Member member) =>
         (await Home(member).GetArrangementAsync(Ct)).Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;
 
-    /// <summary>Takes the Widgets of numbers and of Private notes off Mona's Home page, leaving four at half width.</summary>
+    /// <summary>Leaves the Today strip, Up next, Waiting on others and Drafts on Mona's Home page.</summary>
     private async Task RemoveOtherWidgetsAsync()
     {
-        await RemoveAsync(WidgetKind.PrivateNotes);
-        await RemoveAsync(WidgetKind.MyNumbers);
-        await RemoveAsync(WidgetKind.TeamNumbers);
+        foreach (WidgetKind kind in new[] { WidgetKind.PrivateNotes, WidgetKind.MyNumbers, WidgetKind.TeamNumbers, WidgetKind.ActivityGrid, WidgetKind.UpcomingDeadlines, WidgetKind.Projects })
+            await RemoveAsync(kind);
     }
 
     private Task MoveAsync(WidgetKind kind, WidgetKind? before) => Home(_mona).MoveWidgetAsync(new MoveWidgetForm { Kind = kind, Before = before }, Ct);

@@ -4,12 +4,12 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Hasana.Application.ActivityGrids;
 
-/// <summary>Activity grids: how much work was finished on each day in a project, a team or a portfolio.</summary>
+/// <summary>Activity grids: how much work was finished on each day in a project, a team, a portfolio or the organisation.</summary>
 [RemoteService]
 public interface IActivityGridService
 {
     /// <summary>
-    ///     The grid of a project or portfolio the caller may read, or of any team, with private work counted as a bare number. Refuses with
+    ///     The grid of a project or portfolio the caller may read, of any team or of the organisation, with private work counted as a bare number. Refuses with
     ///     <see cref="Refusal.UnknownProject" />, <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.UnknownPortfolio" /> and <see cref="Refusal.InvalidActivityGrid" />.
     /// </summary>
     [Authorize]

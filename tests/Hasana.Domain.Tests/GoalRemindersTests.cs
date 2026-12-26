@@ -30,6 +30,23 @@ public sealed class GoalRemindersTests
         Assert.Equal(expected, Days(MADE_AT).First(day => At(reminders, (day, JANUARY)) is not null).ToString("O", null));
     }
 
+    [Theory]
+    [InlineData("2026-12-08", null, "2027-01-31")]
+    [InlineData("2027-01-31", null, "2027-01-31")]
+    [InlineData("2027-02-01", null, "2027-02-28")]
+    [InlineData("2027-02-10", "2027-02-02", "2027-03-31")]
+    public void The_next_update_of_a_goal_is_due_no_earlier_than_today_whatever_was_missed(string today, string? postedOn, string expected)
+    {
+        FakeTimeProvider clock = new(new DateTimeOffset(DateOnly.Parse(today, CultureInfo.InvariantCulture), new TimeOnly(6, 0), TimeSpan.Zero));
+        WorkingCalendar calendar = new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), clock);
+        DateTimeOffset? postedAt = postedOn is null ? null : new DateTimeOffset(DateOnly.Parse(postedOn, CultureInfo.InvariantCulture), new TimeOnly(9, 0), TimeSpan.Zero);
+
+        DateOnly? due = (Reminders(StatusCadence.Monthly) with { LatestPostedAt = postedAt }).NextUpdateDue(calendar, JANUARY);
+
+        Assert.Equal(expected, due?.ToString("O", null));
+        Assert.Null(Reminders(StatusCadence.Off).NextUpdateDue(calendar, JANUARY));
+    }
+
     [Fact]
     public void Quarters_follow_the_goal_year()
     {

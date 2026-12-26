@@ -1,0 +1,63 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IRecentActivityService Activity
+@inject IStringLocalizer<Strings> Localizer
+
+<ActorAvatar Actor="Item.Actor" IsSmall="true"/>
+<div class="list-col-grow recent-line">
+    <span class="activity-text">
+        <ActorName Actor="Item.Actor"/> @Localizer.RecentActivityWords(Item, Calendar)
+        @if (Item.ProjectName is { } project)
+        {
+            @(" ")
+            @Localizer.WithUserText("RecentActivityInProject", project)
+        }
+    </span>
+    @if (Item.Count > 1)
+    {
+        <ExpandButton Id="@($"recent-{Item.Kind.ToString().ToLowerInvariant()}-{Item.EntryId}")" IsExpanded="_isOpen" AriaLabel="@Localizer["RecentActivityRepeats"]" OnClick="ToggleAsync"/>
+    }
+    <RelativeTime At="Item.At"/>
+    @if (_isOpen)
+    {
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_repeats is null && Refusal is null)
+        {
+            <Loading/>
+        }
+        <ul class="recent-repeats">
+            @foreach (RecentActivityItem repeat in _repeats ?? [])
+            {
+                <li @key="repeat.EntryId"><span class="activity-text">@Localizer.RecentActivityWords(repeat, Calendar)</span> <RelativeTime At="repeat.At"/></li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<RecentActivityItem>? _repeats;
+    private bool _isOpen;
+
+    /// <summary>What someone did, or the latest of several things folded into one line.</summary>
+    [Parameter, EditorRequired]
+    public RecentActivityItem Item { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _repeats = await Activity.GetRepeatsAsync(new ActivityRepeatsQuery { TeamIds = Slot.Place.TeamIds?.ToList(), Kind = Item.Kind, EntryId = Item.EntryId }, cancellationToken);
+
+    /// <summary>Opens the line on everything folded into it, or folds it again.</summary>
+    private Task ToggleAsync()
+    {
+        _isOpen = !_isOpen;
+        return _isOpen ? LoadAsync() : Task.CompletedTask;
+    }
+}

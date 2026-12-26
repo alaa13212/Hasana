@@ -33,6 +33,14 @@ public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period
         return due == default ? null : due;
     }
 
+    /// <summary>The day the open goal's next Status update is due, today or later and no earlier than the goal's first day; null while its cadence is off.</summary>
+    /// <param name="calendar">The organisation's Working calendar.</param>
+    /// <param name="goalYearStartMonth">The month a goal year starts.</param>
+    public DateOnly? NextUpdateDue(WorkingCalendar calendar, int goalYearStartMonth) =>
+        Cadence == StatusCadence.Off
+            ? null
+            : PeriodsOf(calendar, goalYearStartMonth).NextDueFrom(Period.StartsOn > calendar.Today ? Period.StartsOn : calendar.Today, LatestPostedAt is { } postedAt ? calendar.DayOf(postedAt) : null);
+
     /// <summary>
     ///     Whether what <paramref name="reminder" /> asks of the open goal is still to be done: no update was posted and no other cadence set since, and the Goal period
     ///     had begun by then; or the Goal period was not moved to a later one.
@@ -55,7 +63,7 @@ public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period
         if (Cadence == StatusCadence.Off)
             return null;
 
-        CadencePeriods periods = new(Cadence, calendar.DayOf(CadenceSetAt), calendar) { GoalYearStartMonth = goalYearStartMonth };
+        CadencePeriods periods = PeriodsOf(calendar, goalYearStartMonth);
         StatusPeriod current = periods.PeriodOf(calendar.Today);
         StatusPeriod last = periods.DueDateOf(current) <= calendar.Today ? current : periods.Before(current);
         DateOnly due = periods.DueDateOf(last);
@@ -63,6 +71,8 @@ public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period
         bool isReminded = UpdateRemindedFor >= last.First;
         return periods.IsOwed(last) && due >= Period.StartsOn && !hasUpdate && !isReminded && HasCome(due, calendar) ? due : null;
     }
+
+    private CadencePeriods PeriodsOf(WorkingCalendar calendar, int goalYearStartMonth) => new(Cadence, calendar.DayOf(CadenceSetAt), calendar) { GoalYearStartMonth = goalYearStartMonth };
 
     /// <summary>Whether <paramref name="due" /> has come, no earlier than the reminders were set.</summary>
     private bool HasCome(DateOnly due, WorkingCalendar calendar) => due <= calendar.Today && due >= calendar.DayOf(SetAt);

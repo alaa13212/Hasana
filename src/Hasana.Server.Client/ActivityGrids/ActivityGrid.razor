@@ -5,30 +5,20 @@
 @inject IActivityGridService Grids
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="activity-grid" Heading="@Localizer["FinishedWork"]" Class="@Class">
-    <Actions>
-        @if (_grid is { Years.Count: > 0 } offered)
-        {
-            <OptionPicker TValue="int?" Id="activity-grid-period" Class="select-sm w-auto" Label="@Localizer["ReportPeriod"]" IsLabelHidden="true" Items="[null, .. offered.Years]"
-                          ItemText="PeriodText" Value="_year" ValueChanged="ShowPeriodAsync"/>
-        }
-    </Actions>
-    <ChildContent>
-        <RefusalAlert Refusal="Refusal"/>
-        @if (_grid is { } grid && Calendar is { } calendar)
-        {
-            <ActivityGridSquares @ref="_squares" Grid="grid" Calendar="calendar" PeriodText="@PeriodText(_shownYear)" OpenDay="_openDay" OnPick="Pick"/>
-            @if (_openDay is { } day)
-            {
-                <ActivityGridDayList @key="day" Subject="Subject" Day="day" OnClose="CloseAsync"/>
-            }
-        }
-        else if (Refusal is null)
-        {
-            <Loading Shape="LoadingShape.Rows"/>
-        }
-    </ChildContent>
-</PageSection>
+@if (Slot is null)
+{
+    <PageSection Id="activity-grid" Heading="@Localizer["FinishedWork"]" Class="@Class">
+        <Actions>@Period</Actions>
+        <ChildContent>@Squares</ChildContent>
+    </PageSection>
+}
+else
+{
+    <WidgetFrame Id="activity-grid">
+        <Choice>@Period</Choice>
+        <ChildContent>@Squares</ChildContent>
+    </WidgetFrame>
+}
 
 @code {
     private ActivityGridSquares? _squares;
@@ -41,7 +31,11 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>The project, team or portfolio whose finished work is shown; a grid keeps to the one it was made with.</summary>
+    /// <summary>Where the grid stands as a Widget of the Home page; null on another page.</summary>
+    [CascadingParameter]
+    private WidgetSlot? Slot { get; set; }
+
+    /// <summary>The project, team or portfolio whose finished work is shown, or the organisation; a grid keeps to the one it was made with.</summary>
     [Parameter, EditorRequired]
     public ActivityGridSubject Subject { get; set; }
 
@@ -49,7 +43,55 @@
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>The day whose list the page has open; null for none.</summary>
+    [Parameter]
+    public DateOnly? DayOnPage { get; set; }
+
+    /// <summary>Runs with the day picked, for a page that opens its list itself; without it the list opens under the squares.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnPick { get; set; }
+
     protected override ReadSource LoadsFor => new(this, Subject);
+
+    /// <summary>What the organisation's grid says until any work was finished; null for how much was.</summary>
+    private string? FirstDayText => Subject == ActivityGridSubject.Organisation && _grid is { Days.Count: 0, Years.Count: 0 } ? Localizer["FinishedWorkFirstDay"].Value : null;
+
+    /// <summary>The choice of the last 12 months or an earlier year; nothing without one.</summary>
+    private RenderFragment Period => __builder =>
+    {
+        if (_grid is { Years.Count: > 0 } offered)
+        {
+            <OptionPicker TValue="int?" Id="activity-grid-period" Class="select-sm w-auto" Label="@Localizer["ReportPeriod"]" IsLabelHidden="true" Items="[null, .. offered.Years]"
+                          ItemText="PeriodText" Value="_year" ValueChanged="ShowPeriodAsync"/>
+        }
+    };
+
+    private RenderFragment Squares => __builder =>
+    {
+        <RefusalAlert Refusal="Refusal"/>
+        if (_grid is { } grid && Calendar is { } calendar)
+        {
+            <ActivityGridSquares @ref="_squares" Grid="grid" Calendar="calendar" PeriodText="@PeriodText(_shownYear)" EmptyText="@FirstDayText" OpenDay="_openDay ?? DayOnPage" OnPick="PickAsync"/>
+            if (_openDay is { } day)
+            {
+                <ActivityGridDayList @key="day" Subject="Subject" Day="day" OnClose="CloseAsync"/>
+            }
+        }
+        else if (Refusal is null)
+        {
+            <Loading Shape="LoadingShape.Rows"/>
+        }
+    };
+
+    /// <summary>Counts again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    /// <summary>Puts the focus on the square the Tab key reaches.</summary>
+    public async Task FocusAsync()
+    {
+        if (_squares is not null)
+            await _squares.FocusAsync();
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -68,11 +110,18 @@
     }
 
     /// <summary>Opens the list of <paramref name="day" />, or closes it when it is open.</summary>
-    private void Pick(DateOnly day) => _openDay = _openDay == day ? null : day;
+    private Task PickAsync(DateOnly day)
+    {
+        if (OnPick.HasDelegate)
+            return OnPick.InvokeAsync(day);
 
-    private async Task CloseAsync()
+        _openDay = _openDay == day ? null : day;
+        return Task.CompletedTask;
+    }
+
+    private Task CloseAsync()
     {
         _openDay = null;
-        await _squares!.FocusAsync();
+        return FocusAsync();
     }
 }

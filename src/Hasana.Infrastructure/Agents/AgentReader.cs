@@ -74,7 +74,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             IsCompleted = stored.IsCompleted,
             IsArchived = stored.IsArchived,
             ShiftMode = settings.ShiftMode,
-            BacklogHealth = stored.Kind == ProjectKind.Backlog ? await health.ReadAsync(projectId, cancellationToken) : null,
+            BacklogHealth = stored.Kind == ProjectKind.Backlog ? (await health.ReadAsync([projectId], cancellationToken))[projectId] : null,
             Dates = stored.Kind == ProjectKind.Delivery ? ProjectDates.From(stored, (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today) : null,
             Milestones = stored.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             StatusCadence = stored.Kind == ProjectKind.Delivery ? stored.StatusCadence : null,

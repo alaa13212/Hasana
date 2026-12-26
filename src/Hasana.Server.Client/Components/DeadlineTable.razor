@@ -1,0 +1,95 @@
+@using Hasana.Application.Goals
+@using Hasana.Application.HomePages
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Pages
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemTable TItem="WidgetDeadline" Id="@Id" Class="deadline-table" Columns="[]" Items="Items" EmptyText="@EmptyText" ItemKey="item => (item.Kind, item.ItemId)" ItemId="@(item => $"{LinkIdOf(item)}-row")" ItemClass="RowClass">
+    <ItemTemplate Context="item">
+        <span class="item-name">
+            @if (item is { Task: { } task })
+            {
+                <CompletionCheck Task="task" IdPrefix="deadline-" CanEdit="item.CanChange" OnToggle="isDone => OnStatus.InvokeAsync(StatusRequest.From(task, CompletionCheck.StatusOf(isDone)))"/>
+                <a id="@LinkIdOf(item)" class="row-link" href="@Home.PathOf(item.ItemId)" title="@item.Name" aria-current="@(IsOpen(item) ? "true" : null)" @onclick="() => OnOpenTask.InvokeAsync(LinkIdOf(item))"><UserText Text="@item.Name"/></a>
+            }
+            else
+            {
+                <span class="home-mark"><Icon Name="IconOf(item.Kind)" Class="size-4"/></span>
+                <a id="@LinkIdOf(item)" class="row-link" href="@PathOf(item)" title="@item.Name"><UserText Text="@item.Name"/></a>
+            }
+            <span class="@(item.Kind == DeadlineKind.Task ? "home-cue sr-only" : "home-cue")">@Localizer.Name(item.Kind)</span>
+        </span>
+        <span class="item-cell deadline-place">
+            @if (item.ProjectName is { } project)
+            {
+                <span class="truncate" title="@project"><UserText Text="@project"/></span>
+            }
+        </span>
+        <span class="item-cell deadline-whose">
+            @if (item.Person is { } person)
+            {
+                <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                <span class="truncate" title="@person.Name"><UserText Text="@person.Name"/></span>
+            }
+            else
+            {
+                <span class="truncate" title="@item.TeamName"><UserText Text="@item.TeamName"/></span>
+            }
+        </span>
+        <span class="item-cell deadline-when"><WrittenDates Range="new DateRange(null, item.Day)" IsLate="Calendar?.Today > item.Day"/></span>
+    </ItemTemplate>
+</ItemTable>
+
+@code {
+    /// <summary>The list's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The deadlines, in order; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WidgetDeadline>? Items { get; set; }
+
+    /// <summary>The words shown when there are none.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The id of the task open beside the page; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    /// <summary>Runs with the status the person's tick asks for.</summary>
+    [Parameter]
+    public EventCallback<StatusRequest> OnStatus { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The element id of the link that opens what <paramref name="item" /> is about.</summary>
+    public static string LinkIdOf(WidgetDeadline item) => $"deadline-{item.Kind.ToString().ToLowerInvariant()}-{item.ItemId}";
+
+    private static string PathOf(WidgetDeadline item) => item.Kind switch
+    {
+        DeadlineKind.TargetFinish => ProjectLink.PathOf(item.ItemId),
+        DeadlineKind.ProjectStatusUpdate => ProjectLink.OverviewPathOf(item.ItemId),
+        _ => GoalLink.PathOf(item.ItemId),
+    };
+
+    private static IconName IconOf(DeadlineKind kind) => kind switch
+    {
+        DeadlineKind.TargetFinish => IconName.Flag,
+        DeadlineKind.GoalPeriodEnd => IconName.Goal,
+        _ => IconName.Pencil,
+    };
+
+    private bool IsOpen(WidgetDeadline item) => item.Task is { } task && task.Id == OpenTaskId;
+
+    private string RowClass(WidgetDeadline item) => IsOpen(item) ? "row-linked task-row-open" : "row-linked";
+}

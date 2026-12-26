@@ -13254,4 +13254,292 @@
   <data name="SignOutUnsentIntroOther" xml:space="preserve">
     <value>{0} changes were not sent yet. Signing out loses them.</value>
   </data>
+  <data name="WidgetKindProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="WidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>Upcoming deadlines</value>
+  </data>
+  <data name="WidgetKindActivityGrid" xml:space="preserve">
+    <value>Finished work</value>
+  </data>
+  <data name="WidgetKindRecentActivity" xml:space="preserve">
+    <value>Recent activity</value>
+  </data>
+  <data name="AboutWidgetKindProjects" xml:space="preserve">
+    <value>Your teams' projects and those you pinned, the ones in trouble first</value>
+  </data>
+  <data name="AboutWidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>What your teams have due in the next 14 days</value>
+  </data>
+  <data name="AboutWidgetKindActivityGrid" xml:space="preserve">
+    <value>How much the whole organisation finished on each day</value>
+  </data>
+  <data name="AboutWidgetKindRecentActivity" xml:space="preserve">
+    <value>What your teams completed, posted and moved lately</value>
+  </data>
+  <data name="NoTeamsForProjects" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their projects here.</value>
+  </data>
+  <data name="NoTeamsForDeadlines" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their deadlines here.</value>
+  </data>
+  <data name="NoTeamsForActivity" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their activity here.</value>
+  </data>
+  <data name="NoWidgetProjects" xml:space="preserve">
+    <value>No projects yet. Your teams' projects show here, those in trouble first.</value>
+  </data>
+  <data name="NoUpcomingDeadlines" xml:space="preserve">
+    <value>Nothing is due in the next 14 days. Due dates, milestones and target finishes of your teams show here.</value>
+  </data>
+  <data name="NoRecentActivity" xml:space="preserve">
+    <value>Nothing has happened in the last 30 days. What your teams complete, post and move shows here.</value>
+  </data>
+  <data name="NoLateDeadlines" xml:space="preserve">
+    <value>Nothing late that you can open.</value>
+  </data>
+  <data name="FinishedWorkFirstDay" xml:space="preserve">
+    <value>Finished work will fill this in, day by day.</value>
+  </data>
+  <data name="TasksCompletedColumn" xml:space="preserve">
+    <value>Tasks completed</value>
+  </data>
+  <data name="DeadlineKindMilestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="DeadlineKindTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="DeadlineKindTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="DeadlineKindGoalPeriodEnd" xml:space="preserve">
+    <value>Goal period ends</value>
+  </data>
+  <data name="DeadlineKindProjectStatusUpdate" xml:space="preserve">
+    <value>Status update due</value>
+  </data>
+  <data name="DeadlineKindGoalStatusUpdate" xml:space="preserve">
+    <value>Goal status update due</value>
+  </data>
+  <data name="RecentActivityShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="RecentActivityInProject" xml:space="preserve">
+    <value>in {0}</value>
+  </data>
+  <data name="RecentActivityRepeats" xml:space="preserve">
+    <value>Show each of them</value>
+  </data>
+  <data name="PrivateProjectsOne" xml:space="preserve">
+    <value>{0} private project</value>
+  </data>
+  <data name="PrivateProjectsTwo" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsFew" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsMany" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsOther" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateDeadlinesOne" xml:space="preserve">
+    <value>{0} private deadline</value>
+  </data>
+  <data name="PrivateDeadlinesTwo" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesFew" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesMany" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesOther" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="LateDeadlinesOne" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesTwo" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesFew" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesMany" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesOther" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="RecentActivityKindTaskCompleted" xml:space="preserve">
+    <value>completed {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneReached" xml:space="preserve">
+    <value>reached the milestone {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneMoved" xml:space="preserve">
+    <value>moved the milestone {0} from {1} to {2}</value>
+  </data>
+  <data name="RecentActivityKindStatusUpdatePosted" xml:space="preserve">
+    <value>posted “{0}” in {1}: {2}</value>
+  </data>
+  <data name="RecentActivityKindProjectCreated" xml:space="preserve">
+    <value>created the project {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectCompleted" xml:space="preserve">
+    <value>completed the project {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectReopened" xml:space="preserve">
+    <value>reopened the project {0}</value>
+  </data>
+  <data name="RecentActivityKindTargetFinishMoved" xml:space="preserve">
+    <value>moved the target finish of {0} from {1} to {2}</value>
+  </data>
+  <data name="RecentActivityKindGoalCreated" xml:space="preserve">
+    <value>created the goal {0}</value>
+  </data>
+  <data name="RecentActivityKindGoalUpdated" xml:space="preserve">
+    <value>updated the goal {0}: {1}</value>
+  </data>
+  <data name="RecentActivityKindGoalClosed" xml:space="preserve">
+    <value>closed the goal {0} as {1}</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedTwo" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedFew" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedMany" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedOther" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedTwo" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedFew" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedMany" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedOther" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedTwo" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedFew" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedMany" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedOther" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedTwo" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedFew" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedMany" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedOther" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedTwo" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedFew" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedMany" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedOther" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedTwo" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedFew" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedMany" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedOther" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedTwo" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedFew" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedMany" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedOther" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedTwo" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedFew" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedMany" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedOther" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedTwo" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedFew" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedMany" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedOther" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedTwo" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedFew" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedMany" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedOther" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedTwo" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedFew" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedMany" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedOther" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
 </root>

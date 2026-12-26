@@ -13254,4 +13254,292 @@
   <data name="SignOutUnsentIntroOther" xml:space="preserve">
     <value>لم يُرسل {0} تغيير بعد. تسجيل الخروج يفقدها.</value>
   </data>
+  <data name="WidgetKindProjects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="WidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>المواعيد القادمة</value>
+  </data>
+  <data name="WidgetKindActivityGrid" xml:space="preserve">
+    <value>العمل المنجز</value>
+  </data>
+  <data name="WidgetKindRecentActivity" xml:space="preserve">
+    <value>آخر النشاط</value>
+  </data>
+  <data name="AboutWidgetKindProjects" xml:space="preserve">
+    <value>مشاريع فرقك والمشاريع التي ثبّتها، المتعثرة أولًا</value>
+  </data>
+  <data name="AboutWidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>ما يستحق على فرقك خلال الأيام الـ14 القادمة</value>
+  </data>
+  <data name="AboutWidgetKindActivityGrid" xml:space="preserve">
+    <value>مقدار ما أنجزته المؤسسة كلها في كل يوم</value>
+  </data>
+  <data name="AboutWidgetKindRecentActivity" xml:space="preserve">
+    <value>ما أكملته فرقك ونشرته ونقلته مؤخرًا</value>
+  </data>
+  <data name="NoTeamsForProjects" xml:space="preserve">
+    <value>لست في أي فريق بعد. اختر فرقًا لترى مشاريعها هنا.</value>
+  </data>
+  <data name="NoTeamsForDeadlines" xml:space="preserve">
+    <value>لست في أي فريق بعد. اختر فرقًا لترى مواعيدها هنا.</value>
+  </data>
+  <data name="NoTeamsForActivity" xml:space="preserve">
+    <value>لست في أي فريق بعد. اختر فرقًا لترى نشاطها هنا.</value>
+  </data>
+  <data name="NoWidgetProjects" xml:space="preserve">
+    <value>لا توجد مشاريع بعد. تظهر هنا مشاريع فرقك، المتعثرة أولًا.</value>
+  </data>
+  <data name="NoUpcomingDeadlines" xml:space="preserve">
+    <value>لا شيء يستحق خلال الأيام الـ14 القادمة. تظهر هنا مواعيد استحقاق فرقك ومعالمها ومواعيد انتهاء مشاريعها.</value>
+  </data>
+  <data name="NoRecentActivity" xml:space="preserve">
+    <value>لم يحدث شيء خلال آخر 30 يومًا. يظهر هنا ما تكمله فرقك وتنشره وتنقله.</value>
+  </data>
+  <data name="NoLateDeadlines" xml:space="preserve">
+    <value>لا شيء متأخر يمكنك فتحه.</value>
+  </data>
+  <data name="FinishedWorkFirstDay" xml:space="preserve">
+    <value>سيملأ العمل المنجز هذه المربعات يومًا بعد يوم.</value>
+  </data>
+  <data name="TasksCompletedColumn" xml:space="preserve">
+    <value>المهام المكتملة</value>
+  </data>
+  <data name="DeadlineKindMilestone" xml:space="preserve">
+    <value>معلم</value>
+  </data>
+  <data name="DeadlineKindTask" xml:space="preserve">
+    <value>مهمة</value>
+  </data>
+  <data name="DeadlineKindTargetFinish" xml:space="preserve">
+    <value>موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="DeadlineKindGoalPeriodEnd" xml:space="preserve">
+    <value>نهاية فترة الهدف</value>
+  </data>
+  <data name="DeadlineKindProjectStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة مستحق</value>
+  </data>
+  <data name="DeadlineKindGoalStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة هدف مستحق</value>
+  </data>
+  <data name="RecentActivityShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
+  <data name="RecentActivityInProject" xml:space="preserve">
+    <value>في {0}</value>
+  </data>
+  <data name="RecentActivityRepeats" xml:space="preserve">
+    <value>عرض كل منها</value>
+  </data>
+  <data name="PrivateProjectsOne" xml:space="preserve">
+    <value>مشروع خاص واحد</value>
+  </data>
+  <data name="PrivateProjectsTwo" xml:space="preserve">
+    <value>مشروعان خاصان</value>
+  </data>
+  <data name="PrivateProjectsFew" xml:space="preserve">
+    <value>{0} مشاريع خاصة</value>
+  </data>
+  <data name="PrivateProjectsMany" xml:space="preserve">
+    <value>{0} مشروعًا خاصًا</value>
+  </data>
+  <data name="PrivateProjectsOther" xml:space="preserve">
+    <value>{0} مشروع خاص</value>
+  </data>
+  <data name="PrivateDeadlinesOne" xml:space="preserve">
+    <value>موعد خاص واحد</value>
+  </data>
+  <data name="PrivateDeadlinesTwo" xml:space="preserve">
+    <value>موعدان خاصان</value>
+  </data>
+  <data name="PrivateDeadlinesFew" xml:space="preserve">
+    <value>{0} مواعيد خاصة</value>
+  </data>
+  <data name="PrivateDeadlinesMany" xml:space="preserve">
+    <value>{0} موعدًا خاصًا</value>
+  </data>
+  <data name="PrivateDeadlinesOther" xml:space="preserve">
+    <value>{0} موعد خاص</value>
+  </data>
+  <data name="LateDeadlinesOne" xml:space="preserve">
+    <value>موعد متأخر واحد</value>
+  </data>
+  <data name="LateDeadlinesTwo" xml:space="preserve">
+    <value>موعدان متأخران</value>
+  </data>
+  <data name="LateDeadlinesFew" xml:space="preserve">
+    <value>{0} مواعيد متأخرة</value>
+  </data>
+  <data name="LateDeadlinesMany" xml:space="preserve">
+    <value>{0} موعدًا متأخرًا</value>
+  </data>
+  <data name="LateDeadlinesOther" xml:space="preserve">
+    <value>{0} موعد متأخر</value>
+  </data>
+  <data name="RecentActivityKindTaskCompleted" xml:space="preserve">
+    <value>أكمل {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneReached" xml:space="preserve">
+    <value>حقّق المعلم {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneMoved" xml:space="preserve">
+    <value>نقل المعلم {0} من {1} إلى {2}</value>
+  </data>
+  <data name="RecentActivityKindStatusUpdatePosted" xml:space="preserve">
+    <value>نشر «{0}» في {1}: {2}</value>
+  </data>
+  <data name="RecentActivityKindProjectCreated" xml:space="preserve">
+    <value>أنشأ المشروع {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectCompleted" xml:space="preserve">
+    <value>أكمل المشروع {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectReopened" xml:space="preserve">
+    <value>أعاد فتح المشروع {0}</value>
+  </data>
+  <data name="RecentActivityKindTargetFinishMoved" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف للمشروع {0} من {1} إلى {2}</value>
+  </data>
+  <data name="RecentActivityKindGoalCreated" xml:space="preserve">
+    <value>أنشأ الهدف {0}</value>
+  </data>
+  <data name="RecentActivityKindGoalUpdated" xml:space="preserve">
+    <value>حدّث الهدف {0}: {1}</value>
+  </data>
+  <data name="RecentActivityKindGoalClosed" xml:space="preserve">
+    <value>أغلق الهدف {0} بنتيجة «{1}»</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedTwo" xml:space="preserve">
+    <value>أكمل مهمتين</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedFew" xml:space="preserve">
+    <value>أكمل {0} مهام</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedMany" xml:space="preserve">
+    <value>أكمل {0} مهمة</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedOther" xml:space="preserve">
+    <value>أكمل {0} مهمة</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedTwo" xml:space="preserve">
+    <value>حقّق معلمين</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedFew" xml:space="preserve">
+    <value>حقّق {0} معالم</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedMany" xml:space="preserve">
+    <value>حقّق {0} معلمًا</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedOther" xml:space="preserve">
+    <value>حقّق {0} معلم</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedTwo" xml:space="preserve">
+    <value>نقل معلمين</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedFew" xml:space="preserve">
+    <value>نقل {0} معالم</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedMany" xml:space="preserve">
+    <value>نقل {0} معلمًا</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedOther" xml:space="preserve">
+    <value>نقل {0} معلم</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedTwo" xml:space="preserve">
+    <value>نشر تحديثي حالة</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedFew" xml:space="preserve">
+    <value>نشر {0} تحديثات حالة</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedMany" xml:space="preserve">
+    <value>نشر {0} تحديث حالة</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedOther" xml:space="preserve">
+    <value>نشر {0} تحديث حالة</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedTwo" xml:space="preserve">
+    <value>أنشأ مشروعين</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedFew" xml:space="preserve">
+    <value>أنشأ {0} مشاريع</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedMany" xml:space="preserve">
+    <value>أنشأ {0} مشروعًا</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedOther" xml:space="preserve">
+    <value>أنشأ {0} مشروع</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedTwo" xml:space="preserve">
+    <value>أكمل مشروعين</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedFew" xml:space="preserve">
+    <value>أكمل {0} مشاريع</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedMany" xml:space="preserve">
+    <value>أكمل {0} مشروعًا</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedOther" xml:space="preserve">
+    <value>أكمل {0} مشروع</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedTwo" xml:space="preserve">
+    <value>أعاد فتح مشروعين</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedFew" xml:space="preserve">
+    <value>أعاد فتح {0} مشاريع</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedMany" xml:space="preserve">
+    <value>أعاد فتح {0} مشروعًا</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedOther" xml:space="preserve">
+    <value>أعاد فتح {0} مشروع</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedTwo" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف لمشروعين</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedFew" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف لـ{0} مشاريع</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedMany" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف لـ{0} مشروعًا</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedOther" xml:space="preserve">
+    <value>نقل موعد الانتهاء المستهدف لـ{0} مشروع</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedTwo" xml:space="preserve">
+    <value>أنشأ هدفين</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedFew" xml:space="preserve">
+    <value>أنشأ {0} أهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedMany" xml:space="preserve">
+    <value>أنشأ {0} هدفًا</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedOther" xml:space="preserve">
+    <value>أنشأ {0} هدف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedTwo" xml:space="preserve">
+    <value>نشر تحديثي أهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedFew" xml:space="preserve">
+    <value>نشر {0} تحديثات أهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedMany" xml:space="preserve">
+    <value>نشر {0} تحديثًا لأهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedOther" xml:space="preserve">
+    <value>نشر {0} تحديث لأهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedTwo" xml:space="preserve">
+    <value>أغلق هدفين</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedFew" xml:space="preserve">
+    <value>أغلق {0} أهداف</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedMany" xml:space="preserve">
+    <value>أغلق {0} هدفًا</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedOther" xml:space="preserve">
+    <value>أغلق {0} هدف</value>
+  </data>
 </root>

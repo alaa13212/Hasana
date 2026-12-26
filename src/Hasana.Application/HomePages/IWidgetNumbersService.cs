@@ -12,5 +12,5 @@ public interface IWidgetNumbersService
     /// <summary>
     ///     The counts of each team <paramref name="query" /> asks for, by name; whoever asks reads the same ones, private work included. A team that is not there or is retired is left out.
     /// </summary>
-    Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(TeamNumbersQuery query, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(WidgetTeamsQuery query, CancellationToken cancellationToken);
 }

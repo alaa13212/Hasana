@@ -14,13 +14,17 @@
         }
         else
         {
-            <ActionButton Id="@($"{Id}-all")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer["ShowAllCount", Count]" OnClick="() => ShowAllAsync(Items![shown.Count])"/>
+            <ActionButton Id="@($"{Id}-all")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer["ShowAllCount", Count]" OnClick="() => ShowAllAsync(shown.Count)"/>
         }
     }
+    @Footer
 </WidgetFrame>
 
 @code {
     private bool _isWhole;
+
+    /// <summary>How many items stand before the one to move on to once it shows; null for none.</summary>
+    private int? _movesPast;
 
     /// <summary>The element id of the Widget's section.</summary>
     [Parameter, EditorRequired]
@@ -38,6 +42,14 @@
     [Parameter]
     public string? RestHref { get; set; }
 
+    /// <summary>Runs before every item is shown, to read those <see cref="Items" /> is without; nothing when it holds them all.</summary>
+    [Parameter]
+    public EventCallback OnShowAll { get; set; }
+
+    /// <summary>What stands under the list; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
     /// <summary>The element id of what opens an item.</summary>
     [Parameter, EditorRequired]
     public Func<TItem, string> LinkId { get; set; } = null!;
@@ -54,11 +66,20 @@
 
     private int Count => TotalCount ?? Items?.Count ?? 0;
 
-    /// <summary>Shows every item and moves on to <paramref name="first" />, the first that was left out.</summary>
-    private async Task ShowAllAsync(TItem first)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_movesPast is not { } count || Items is not { } all || all.Count <= count)
+            return;
+
+        _movesPast = null;
+        await Elements.FocusAsync(LinkId(all[count]));
+    }
+
+    /// <summary>Shows every item and moves on to the first that was left out, past the <paramref name="shownCount" /> shown.</summary>
+    private Task ShowAllAsync(int shownCount)
     {
         _isWhole = true;
-        StateHasChanged();
-        await Elements.FocusAsync(LinkId(first));
+        _movesPast = shownCount;
+        return OnShowAll.InvokeAsync();
     }
 }

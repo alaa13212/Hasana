@@ -1,6 +1,5 @@
 using Hasana.Application.Calendar;
 using Hasana.Application.HomePages;
-using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
@@ -16,7 +15,7 @@ namespace Hasana.Infrastructure.HomePages;
 
 internal sealed class WidgetNumbersService(
     HasanaDbContext db,
-    ICurrentSession session,
+    IWidgetTeams widgetTeams,
     IVisibility visibility,
     IOwedAnswers owedAnswers,
     IWorkingCalendarService calendars,
@@ -42,13 +41,13 @@ internal sealed class WidgetNumbersService(
         IQueryable<TaskItem> Mine(IQueryable<TaskItem> tasks) => tasks.Where(task => task.AssigneeId == scope.PersonId);
     }
 
-    public async Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(TeamNumbersQuery query, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(WidgetTeamsQuery query, CancellationToken cancellationToken)
     {
-        long[] teamIds = query.TeamIds?.ToArray() ?? await ReadOwnTeamsAsync(cancellationToken);
-        List<Team> teams = await db.Teams.AsNoTracking().InUse().Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        IReadOnlyList<Team> teams = await widgetTeams.ReadAsync(query, cancellationToken);
         if (teams.Count == 0)
             return [];
 
+        long[] teamIds = teams.Select(team => team.Id).ToArray();
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         TeamNumbersReadout readout = new(await CountTasksAsync(teamIds, calendar, cancellationToken), await CountActiveProjectsAsync(teamIds, calendar.Today, cancellationToken));
         return teams.Select(team => TeamNumbers.From(team, readout)).ToList();
@@ -94,7 +93,4 @@ internal sealed class WidgetNumbersService(
             .GroupBy(project => project.TeamId)
             .Select(team => new { TeamId = team.Key, Count = team.Count() })
             .ToDictionaryAsync(team => team.TeamId, team => team.Count, cancellationToken);
-
-    private async Task<long[]> ReadOwnTeamsAsync(CancellationToken cancellationToken) =>
-        (await db.ReadTeamTreeAsync(cancellationToken)).TeamsWith(TeamRight.WorkOnProjects, await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken));
 }

@@ -39,6 +39,16 @@ public sealed class CadencePeriods
     /// <summary>The period before <paramref name="period" />.</summary>
     public StatusPeriod Before(StatusPeriod period) => PeriodOf(period.First.AddDays(-1));
 
+    /// <summary>The first due day on or after <paramref name="day" /> of a period that owes an update and began after <paramref name="postedOn" />, the day of the latest update; null for none.</summary>
+    public DateOnly NextDueFrom(DateOnly day, DateOnly? postedOn)
+    {
+        StatusPeriod period = PeriodOf(day);
+        while (DueDateOf(period) < day || !IsOwed(period) || postedOn >= period.First)
+            period = PeriodOf(period.Last.AddDays(1));
+
+        return DueDateOf(period);
+    }
+
     /// <summary>The last Working day of <paramref name="period" />.</summary>
     public DateOnly DueDateOf(StatusPeriod period) => _calendar.LastWorkingDayWithin(period.First, period.Last);
 

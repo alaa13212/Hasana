@@ -1,0 +1,11 @@
+<p id="@Id" class="activity-private"><Icon Name="IconName.Lock" Class="size-4"/> @Text</p>
+
+@code {
+    /// <summary>The line's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How many private things are left out, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

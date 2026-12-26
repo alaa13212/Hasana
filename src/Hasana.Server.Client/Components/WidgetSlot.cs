@@ -13,6 +13,9 @@ public sealed record WidgetSlot(WidgetPlace Place, WidgetKind? Previous, WidgetK
     /// <summary>How many rows a list in the Widget shows at first.</summary>
     public int RowCount => IsWide ? ROWS_WIDE : ROWS_NARROW;
 
+    /// <summary>The ids of the teams the Widget is told to be about, as one text; null when it follows the person's own.</summary>
+    public string? TeamsKey => Place.TeamIds is { } teamIds ? string.Join(',', teamIds) : null;
+
     /// <summary>The slots of <paramref name="arrangement" /> in order, a half with none beside it filling its row.</summary>
     public static IReadOnlyList<WidgetSlot> ListOf(WidgetArrangement arrangement)
     {

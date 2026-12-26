@@ -68,6 +68,10 @@
     [Parameter, EditorRequired]
     public string PeriodText { get; set; } = string.Empty;
 
+    /// <summary>What is said in place of how much the whole grid holds; null to say that.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
+
     /// <summary>The day whose list is open; null for none.</summary>
     [Parameter]
     public DateOnly? OpenDay { get; set; }
@@ -78,8 +82,8 @@
 
     protected override IReadOnlyList<string> HandledKeys => ARROW_KEYS;
 
-    /// <summary>What the day last pointed at or focused holds, else how much the whole grid does.</summary>
-    private string Facts => (_pointed ?? _focused) is { } day ? _words[day] : Localizer["FinishedWorkPeriod", PeriodText.Isolated(), Localizer.FinishedWorkTotal(Grid.Days.Sum(active => active.Total))];
+    /// <summary>What the day last pointed at or focused holds, else <see cref="EmptyText" /> or how much the whole grid holds.</summary>
+    private string Facts => (_pointed ?? _focused) is { } day ? _words[day] : EmptyText ?? Localizer["FinishedWorkPeriod", PeriodText.Isolated(), Localizer.FinishedWorkTotal(Grid.Days.Sum(active => active.Total))];
 
     /// <summary>Puts the focus on the square the Tab key reaches.</summary>
     public ValueTask FocusAsync() => _days[_reachable].FocusAsync();
