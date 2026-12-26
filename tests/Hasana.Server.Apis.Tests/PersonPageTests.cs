@@ -183,7 +183,7 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _mona.QuickAddAsync(_project, "Sketch");
         await _mona.DescribeAsync(task, $"Ask [](hasana:person/{_huda.Id})");
 
-        Assert.Contains($"<a href=\"/people/{_huda.Id}\" class=\"mention\" dir=\"auto\">Huda Karim</a>", (await _omar.Tasks.GetTaskAsync(task, Ct)).DescriptionHtml);
+        Assert.Contains($"<a href=\"/people/{_huda.Id}\" class=\"mention\" data-kind=\"person\" dir=\"auto\">Huda Karim</a>", (await _omar.Tasks.GetTaskAsync(task, Ct)).DescriptionHtml);
     }
 
     private static IEnumerable<long> IdsOf(PersonDetail page, PersonTaskGroupKind kind) => page.Groups.Single(group => group.Kind == kind).Rows.Select(row => row.Task.Id);

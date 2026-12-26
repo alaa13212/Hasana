@@ -332,7 +332,7 @@ A link in a text that names a person, task, team, project or portfolio and shows
 _Avoid_: Tag, @-name
 
 **Comment**:
-What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
+What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Its author may edit it, which shows as "edited". Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
 _Avoid_: Reply, Note
 
 **Like**:

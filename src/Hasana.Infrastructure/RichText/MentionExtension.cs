@@ -22,7 +22,7 @@ internal sealed class MentionExtension : IMarkdownExtension
     }
 
     /// <summary>
-    ///     Writes a mention as a link when the item has a page, otherwise as a span, always with its name escaped and isolated in its own direction. A file that is not ready is a span of
+    ///     Writes a mention as a link when the item has a page, otherwise as a span, with its kind in <c>data-kind</c>, always with its name escaped and isolated in its own direction. A file that is not ready is a span of
     ///     the class <c>mention-blocked</c> with where it stands in <c>data-scan</c>. A private item is an
     ///     empty span of the classes <c>mention mention-private</c> with its kind in <c>data-kind</c>, for the page to fill in with words.
     /// </summary>
@@ -30,9 +30,10 @@ internal sealed class MentionExtension : IMarkdownExtension
     {
         protected override void Write(HtmlRenderer renderer, MentionInline obj)
         {
-            if (obj.Item.PrivateKind is { } kind)
+            string kind = obj.Kind.ToString().ToLowerInvariant();
+            if (obj.Item.PrivateKind is not null)
             {
-                renderer.Write("<span class=\"mention mention-private\" data-kind=\"").Write(kind.ToString().ToLowerInvariant()).Write("\"></span>");
+                renderer.Write("<span class=\"mention mention-private\" data-kind=\"").Write(kind).Write("\"></span>");
                 return;
             }
 
@@ -49,9 +50,11 @@ internal sealed class MentionExtension : IMarkdownExtension
             }
 
             if (obj.Item.Address is { } address)
-                renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\" dir=\"auto\">");
+                renderer.Write("<a href=\"").WriteEscapeUrl(address).Write("\" class=\"mention\"");
             else
-                renderer.Write("<span class=\"mention\" dir=\"auto\">");
+                renderer.Write("<span class=\"mention\"");
+
+            renderer.Write(" data-kind=\"").Write(kind).Write("\" dir=\"auto\">");
 
             renderer.WriteEscape(obj.Item.Text);
             renderer.Write(obj.Item.Address is null ? "</span>" : "</a>");

@@ -24,6 +24,9 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>When its author last changed its words; null when they never did.</summary>
+    public DateTimeOffset? EditedAt { get; private set; }
+
     public StatusUpdate StatusUpdate { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
@@ -35,4 +38,14 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
     Person IWrittenComment.Author => Author;
 
     public void Write(StoredText body) => Body = body.Value;
+
+    /// <summary>Puts <paramref name="body" /> in place of what it said, at <paramref name="now" />; nothing when it says the same.</summary>
+    public void Edit(StoredText body, DateTimeOffset now)
+    {
+        if (body.Value == Body)
+            return;
+
+        Write(body);
+        EditedAt = now;
+    }
 }

@@ -35,6 +35,9 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>When its author last changed its words; null when they never did.</summary>
+    public DateTimeOffset? EditedAt { get; private set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -50,6 +53,16 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
     public List<Attachment> Attachments { get; set; } = [];
 
     public void Write(StoredText body) => Body = body.Value;
+
+    /// <summary>Puts <paramref name="body" /> in place of what it said, at <paramref name="now" />; nothing when it says the same.</summary>
+    public void Edit(StoredText body, DateTimeOffset now)
+    {
+        if (body.Value == Body)
+            return;
+
+        Write(body);
+        EditedAt = now;
+    }
 
     /// <summary>Folds the body into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(markdown.TextOf(Body));

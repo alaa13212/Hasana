@@ -94,10 +94,10 @@ internal interface INoticeProducer
     Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
+    ///     Tells the people among <paramref name="mentioned" />, new to <paramref name="comment" />, and the leads and Dispatchers of the teams there, apart from its author
     ///     and anyone deactivated; each is told once, a person named by the comment before a team's lead or Dispatcher.
     /// </summary>
-    Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken);
+    Task ProduceMentionsAsync(Comment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells whoever is among <paramref name="mentioned" />, new to the description of <paramref name="task" />, as
@@ -125,6 +125,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those among <paramref name="mentioned" />, whom it mentions, of it, apart from the caller.</summary>
     Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people among <paramref name="mentioned" />, new to <paramref name="comment" /> on a Status update since it was edited, apart from the caller.</summary>
+    Task ProduceStatusUpdateCommentMentionsAsync(StatusUpdateComment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>Tells the people and teams among <paramref name="mentioned" />, new to the why of <paramref name="decision" />; Followers of its linked tasks are not told.</summary>
     Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);

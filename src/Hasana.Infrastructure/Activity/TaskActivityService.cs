@@ -88,11 +88,13 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         Dictionary<long, long> revisions = described.Length == 0
             ? []
             : await db.DescriptionRevisions.AsNoTracking().Where(revision => described.Contains(revision.ActivityId)).ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
+        HashSet<long> opened = await OpenEntryIdsAsync(batch with { Entries = visible }, cancellationToken);
         IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(batch.Scope, visible.Select(entry => entry.RuleId), cancellationToken);
         return visible.Select(entry => ActivityView.Of(entry, new ActivityReadout(
             entry.Kind.Target() == ActivityTarget.Person && entry.TargetId.HasValue ? targets[entry.TargetId.Value] : null,
             revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null,
-            entry.RuleId is { } ruleId && rules.Contains(ruleId)))).ToList();
+            entry.RuleId is { } ruleId && rules.Contains(ruleId),
+            opened.Contains(entry.Id)))).ToList();
     }
 
     /// <summary>Filters and redacts activity entries according to each kind's declared target.</summary>
@@ -156,6 +158,20 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         }
 
         return visible;
+    }
+
+    /// <summary>The ids of those entries that name a team, a project or another task whose page the caller may open.</summary>
+    private async Task<HashSet<long>> OpenEntryIdsAsync(ActivityBatch batch, CancellationToken cancellationToken)
+    {
+        ILookup<ActivityTarget, TaskActivity> byTarget = batch.Entries.Where(entry => entry.TargetId.HasValue).ToLookup(entry => entry.Kind.Target());
+        List<TaskActivity> tasksNamed = byTarget[ActivityTarget.RelatedTask].Concat(byTarget[ActivityTarget.Subtask]).ToList();
+        HashSet<long> readableTasks = await ReadableTaskIdsAsync(tasksNamed, batch.Scope, cancellationToken);
+        long[] teamIds = TargetIds(byTarget[ActivityTarget.Team]);
+        HashSet<long> standingTeams = teamIds.Length == 0 ? [] : (await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(team => team.Id).ToListAsync(cancellationToken)).ToHashSet();
+        return tasksNamed.Where(entry => readableTasks.Contains(entry.TargetId!.Value))
+            .Concat(byTarget[ActivityTarget.Team].Where(entry => standingTeams.Contains(entry.TargetId!.Value)))
+            .Concat(byTarget[ActivityTarget.Project])
+            .Select(entry => entry.Id).ToHashSet();
     }
 
     private static long[] TargetIds(IEnumerable<TaskActivity> entries) =>
