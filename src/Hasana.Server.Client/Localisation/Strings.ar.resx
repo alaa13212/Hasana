@@ -13788,4 +13788,31 @@
   <data name="AppearanceDark" xml:space="preserve">
     <value>داكن</value>
   </data>
+  <data name="ShowSideNav" xml:space="preserve">
+    <value>إظهار القائمة الجانبية</value>
+  </data>
+  <data name="HideSideNav" xml:space="preserve">
+    <value>إخفاء القائمة الجانبية</value>
+  </data>
+  <data name="PhonePlaces" xml:space="preserve">
+    <value>الأماكن الرئيسية</value>
+  </data>
+  <data name="Menu" xml:space="preserve">
+    <value>القائمة</value>
+  </data>
+  <data name="CreateMenuNone" xml:space="preserve">
+    <value>يمكنك إنشاء المهام والمشاريع حين يتيح لك أحد الفرق العمل على مشاريعه. اسأل قائد الفريق.</value>
+  </data>
+  <data name="CreateMenuFailed" xml:space="preserve">
+    <value>تعذّرت قراءة ما يمكنك إنشاؤه. أغلق هذه القائمة وحاول مرة أخرى.</value>
+  </data>
+  <data name="ShortcutCreateTask" xml:space="preserve">
+    <value>إنشاء مهمة</value>
+  </data>
+  <data name="NoTasksOfMine" xml:space="preserve">
+    <value>ليست لديك مهام مفتوحة</value>
+  </data>
+  <data name="NoTasksOfMineHint" xml:space="preserve">
+    <value>يظهر هنا العمل المسند إليك، وفي أوله ما ينتظر ردك. يمكنك أيضًا إضافة مهمة لنفسك.</value>
+  </data>
 </root>

@@ -13788,4 +13788,31 @@
   <data name="AppearanceDark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="ShowSideNav" xml:space="preserve">
+    <value>Show the side menu</value>
+  </data>
+  <data name="HideSideNav" xml:space="preserve">
+    <value>Hide the side menu</value>
+  </data>
+  <data name="PhonePlaces" xml:space="preserve">
+    <value>Main places</value>
+  </data>
+  <data name="Menu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="CreateMenuNone" xml:space="preserve">
+    <value>You can create tasks and projects once a team lets you work on its projects. Ask its lead.</value>
+  </data>
+  <data name="CreateMenuFailed" xml:space="preserve">
+    <value>What you can create could not be read. Close this menu and try again.</value>
+  </data>
+  <data name="ShortcutCreateTask" xml:space="preserve">
+    <value>Create a task</value>
+  </data>
+  <data name="NoTasksOfMine" xml:space="preserve">
+    <value>You have no open tasks</value>
+  </data>
+  <data name="NoTasksOfMineHint" xml:space="preserve">
+    <value>Work assigned to you shows here, with what needs your answer first. You can also add a task of your own.</value>
+  </data>
 </root>

@@ -8,10 +8,14 @@
 @implements IDisposable
 
 <nav class="navbar app-topbar">
-    <div class="flex-none lg:hidden">
+    <div class="hidden flex-none sm:block lg:hidden">
         <label for="@MainLayout.DRAWER_ID" class="btn btn-square btn-ghost" aria-label="@Localizer["OpenMenu"]">
             <Icon Name="IconName.Menu" Class="size-6"/>
         </label>
+    </div>
+    <div class="topbar-fold hidden flex-none lg:block">
+        <ActionButton Id="toggle-side-nav" Class="btn-square btn-ghost btn-sm" Text="@FoldText" AriaLabel="@FoldText" title="@FoldText" Icon="IconName.Menu" OnClick="OnFold"
+                      aria-expanded="@(IsSideNavFolded ? "false" : "true")" data-works-offline="true"/>
     </div>
     <span class="hidden px-2 sm:inline lg:hidden"><span class="brand text-lg">Hasana</span></span>
     <OrganisationMark Class="flex-none px-1 lg:hidden"/>
@@ -65,6 +69,16 @@
     private SignedInPerson Person { get; set; } = null!;
 
     private bool _isMenuOpen;
+
+    /// <summary>Whether the side navigation is folded away on a wide screen.</summary>
+    [Parameter]
+    public bool IsSideNavFolded { get; set; }
+
+    /// <summary>Folds the side navigation away on a wide screen, or brings it back.</summary>
+    [Parameter]
+    public EventCallback OnFold { get; set; }
+
+    private string FoldText => Localizer[IsSideNavFolded ? "ShowSideNav" : "HideSideNav"];
 
     protected override void OnInitialized()
     {

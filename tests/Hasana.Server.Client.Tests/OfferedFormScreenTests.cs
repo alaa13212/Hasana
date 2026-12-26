@@ -100,7 +100,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     public void The_sidebar_and_the_Create_menu_lead_to_Request_work_while_a_team_offers_a_form(string code, string words, string create)
     {
         UseLanguage(code);
-        Assert.Empty(Render<MainLayout>().FindAll("#nav-request-work, #create-menu"));
+        Assert.Empty(Render<MainLayout>().FindAll("#nav-request-work"));
         Server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), true);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
@@ -122,7 +122,9 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.NotEmpty(shell.FindAll("#account-menu"));
-        Assert.Empty(shell.FindAll("#nav-request-work, #create-menu"));
+        Assert.Empty(shell.FindAll("#nav-request-work"));
+        shell.Find("#create-menu").Click();
+        Assert.Empty(shell.FindAll("#create-request-work"));
     }
 
     [Theory]

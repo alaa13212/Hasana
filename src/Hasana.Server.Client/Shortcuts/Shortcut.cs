@@ -9,6 +9,8 @@ public enum Shortcut
 
     ShowList,
 
+    CreateTask,
+
     Close,
 
     GoHome,

@@ -17,10 +17,12 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Undo
 @using Hasana.Server.Client.Offline
 @inject IMyWorkService MyWork
+@inject IPageInView PageInView
 @inject IConnection Connection
 @inject ISelection Selection
 @inject ISelectionService Selections
@@ -58,39 +60,29 @@
                 <ViewTab Id="view-calendar" IsSelected="IsCalendar" Href="@ViewPath(ViewLayout.Calendar)" Icon="IconName.Calendar">@Localizer["ViewCalendar"]</ViewTab>
             </ViewTabs>
             <div class="view-tools">
-                <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@(IsCalendar ? Localizer.Name(CompletionFilter) : null)"
-                               ToggleLabel="@(IsCalendar ? Localizer["FilterTasks", Localizer.Name(CompletionFilter)].Value : null)">
-                    @if (IsCalendar)
-                    {
-                        <div id="filter-panel" class="filter-panel">
-                            <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
-                        </div>
-                    }
-                    <div class="filter-popover-section">
-                        <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
-                        <div id="quick-filters" class="flex flex-wrap gap-2" role="group" aria-label="@Localizer["QuickFilters"]">
-                            @foreach ((string key, FilterGroup filter) in QUICK_FILTERS)
-                            {
-                                string? written = FilterAddress.Write(filter);
-                                bool isOn = written == Where;
-                                <ActionButton Id="@($"quick-{key}")" Class="@(isOn ? "btn-sm btn-primary" : "btn-sm")" Text="@Localizer[$"QuickFilter{key}"]" OnClick="() => WriteFilter(isOn ? null : written)"
-                                              aria-pressed="@(isOn ? "true" : "false")"/>
-                            }
-                        </div>
-                    </div>
-                </FilterBuilder>
-                @if (!IsCalendar)
+                @if (IsCalendar)
                 {
-                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
-                    <FormDialog Id="@ADD_SECTION_ID" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
-                                Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
-                        <TextField Id="@($"{ADD_SECTION_ID}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
-                    </FormDialog>
+                    @Narrowing
                 }
                 <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" OnPick="PickViewAsync" OnPickActive="ResetToActiveViewAsync"
                           OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
             </div>
         </div>
+
+        @if (!IsCalendar)
+        {
+            <div class="view-toolbar">
+                <ActionButton Id="add-my-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="PageInView.BeginTaskAsync"/>
+                <div class="view-tools">
+                    @Narrowing
+                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
+                    <FormDialog Id="@ADD_SECTION_ID" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
+                                Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
+                        <TextField Id="@($"{ADD_SECTION_ID}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
+                    </FormDialog>
+                </div>
+            </div>
+        }
 
         @if (IsCalendar)
         {
@@ -116,6 +108,10 @@
                 <EmptyLine Id="nothing-matches" Text="@Localizer["FilterHidesTasks"]">
                     <Action><ActionButton Id="clear-filter" Class="btn-link btn-sm" Text="@Localizer["FilterClear"]" OnClick="() => WriteFilter(null)"/></Action>
                 </EmptyLine>
+            }
+            else if (!IsBoard && groups.All(IsUnused))
+            {
+                <EmptyStart Id="no-tasks-of-mine" Icon="IconName.Check" Heading="@Localizer["NoTasksOfMine"]" Text="@Localizer["NoTasksOfMineHint"]"/>
             }
             else if (IsBoard)
             {
@@ -376,6 +372,9 @@
     private List<MyTaskGroup> GroupsOf(MyTasks mine) => (ShownSort == TaskSort.DueDate ? mine.ByDueDate() : mine).Groups
         .Where(group => !IsFiltered || group.YourMove.Count > 0 || FoldsOf(group).Any()).ToList();
 
+    /// <summary>Whether <paramref name="group" /> holds no task and is no section the person made.</summary>
+    private bool IsUnused(MyTaskGroup group) => group.SectionId is null && group.YourMove.Count == 0 && !FoldsOf(group).Any();
+
     /// <summary>Those of <paramref name="groups" /> the list shows: the one picked on a phone, or all.</summary>
     private IReadOnlyList<MyTaskGroup> ListedOf(IReadOnlyList<MyTaskGroup> groups) => IsOnePicked(groups) ? groups.Where(IsPicked).ToList() : groups;
 
@@ -439,6 +438,32 @@
                 @Folds(group, fold => Rows(group, new MyRows($"{fold.Id}-tasks", fold.Rows, false)))
             </div>
         </section>
+    };
+
+    /// <summary>What narrows the tasks to some of them.</summary>
+    private RenderFragment Narrowing => __builder =>
+    {
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@(IsCalendar ? Localizer.Name(CompletionFilter) : null)"
+                       ToggleLabel="@(IsCalendar ? Localizer["FilterTasks", Localizer.Name(CompletionFilter)].Value : null)">
+            @if (IsCalendar)
+            {
+                <div id="filter-panel" class="filter-panel">
+                    <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                </div>
+            }
+            <div class="filter-popover-section">
+                <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
+                <div id="quick-filters" class="flex flex-wrap gap-2" role="group" aria-label="@Localizer["QuickFilters"]">
+                    @foreach ((string key, FilterGroup filter) in QUICK_FILTERS)
+                    {
+                        string? written = FilterAddress.Write(filter);
+                        bool isOn = written == Where;
+                        <ActionButton Id="@($"quick-{key}")" Class="@(isOn ? "btn-sm btn-primary" : "btn-sm")" Text="@Localizer[$"QuickFilter{key}"]" OnClick="() => WriteFilter(isOn ? null : written)"
+                                      aria-pressed="@(isOn ? "true" : "false")"/>
+                    }
+                </div>
+            </div>
+        </FilterBuilder>
     };
 
     /// <summary>The folds at the foot of a group, each showing <paramref name="content" /> while open.</summary>

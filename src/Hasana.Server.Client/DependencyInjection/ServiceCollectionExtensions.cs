@@ -73,6 +73,7 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IDeviceCopies>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
+        services.AddSingleton<IInboxCount, InboxCount>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();

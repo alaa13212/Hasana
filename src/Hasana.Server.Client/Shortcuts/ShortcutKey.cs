@@ -16,6 +16,7 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
         new(Shortcut.GoToSearch, SLASH) { IsPlainCharacter = true },
         new(Shortcut.ShowList, SLASH) { IsWithControl = true },
         new(Shortcut.ShowList, "?") { IsPlainCharacter = true },
+        new(Shortcut.CreateTask, "q") { IsPlainCharacter = true },
         new(Shortcut.Close, KeyNames.ESCAPE),
         new(Shortcut.GoHome, "h") { After = GO, IsPlainCharacter = true },
         new(Shortcut.GoToMyTasks, "m") { After = GO, IsPlainCharacter = true },

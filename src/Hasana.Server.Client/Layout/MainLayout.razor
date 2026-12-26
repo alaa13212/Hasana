@@ -1,8 +1,10 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @using Hasana.Application.Forms
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
+@inject IBrowserStorage Storage
 
 <SignInGate Route="@Home.ROUTE" Visitor="Visitor">
     <ChildContent Context="state">
@@ -13,14 +15,15 @@
         else
         {
             <CascadingValue Value="state.Person!" IsFixed="true">
-                <div class="drawer lg:drawer-open">
+                <div class="@(_isFolded ? "drawer" : "drawer lg:drawer-open")">
                     <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
                     <div class="drawer-content flex min-h-screen flex-col">
-                        <TopBar/>
+                        <TopBar IsSideNavFolded="_isFolded" OnFold="FoldAsync"/>
                         <OfflineKeeper Me="state.Person!"/>
                         <main class="flex-1 px-4 py-5 wrap-anywhere lg:px-8">
                             <OfflineGate>@Body</OfflineGate>
                         </main>
+                        <PhonePlaces/>
                     </div>
                     <SideNav/>
                 </div>
@@ -42,14 +45,28 @@
     /// <summary>The id of the checkbox that opens the side navigation on narrow screens.</summary>
     public const string DRAWER_ID = "shell-drawer";
 
+    private const string FOLDED_KEY = "hasana-side-nav-folded";
+
     private int _drawerKey;
+    private bool _isFolded;
 
     /// <summary>The Form open here as someone without a session fills it in; null on every other page.</summary>
     private RenderFragment? Visitor => FormLink.TryRead($"/{Navigation.PagePath()}", out Guid key) ? @<PublicForm Key="key"/> : null;
 
-    protected override void OnInitialized() => Navigation.LocationChanged += CloseDrawer;
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += CloseDrawer;
+        _isFolded = await Storage.GetAsync(FOLDED_KEY) is not null;
+    }
 
     public void Dispose() => Navigation.LocationChanged -= CloseDrawer;
+
+    /// <summary>Folds the side navigation away on a wide screen, or brings it back, and keeps that in this browser.</summary>
+    private Task FoldAsync()
+    {
+        _isFolded = !_isFolded;
+        return _isFolded ? Storage.SetAsync(FOLDED_KEY, bool.TrueString) : Storage.RemoveAsync(FOLDED_KEY);
+    }
 
     /// <summary>Closes the side navigation on a narrow screen once a place in it is opened, by drawing its toggle afresh.</summary>
     private void CloseDrawer(object? sender, LocationChangedEventArgs args)

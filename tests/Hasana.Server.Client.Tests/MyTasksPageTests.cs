@@ -356,6 +356,31 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "You have no open tasks", "Add task")]
+    [InlineData("ar", "ليست لديك مهام مفتوحة", "إضافة مهمة")]
+    public void Without_any_task_the_list_says_what_shows_there_and_a_task_can_be_added(string code, string heading, string add)
+    {
+        UseLanguage(code);
+        AnswerMine(MyTaskLists.Group());
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#no-tasks-of-mine h2").TextContent);
+        Assert.Empty(page.FindAll(".my-task-table"));
+        Assert.Equal(add, page.Find("#add-my-task").TextContent.Trim());
+        page.Find("#add-my-task").Click();
+        Assert.NotEmpty(page.FindAll("#new-task-pane"));
+    }
+
+    [Fact]
+    public void A_section_the_person_made_shows_while_it_holds_no_task()
+    {
+        AnswerMine(MyTaskLists.Group(), MyTaskLists.Group() with { SectionId = 5, Name = "Later" });
+
+        Assert.Empty(Show().FindAll("#no-tasks-of-mine"));
+    }
+
+    [Theory]
     [InlineData("en", "Section \u2068Later\u2069 removed. Its tasks are in Recently assigned.")]
     [InlineData("ar", "أُزيل القسم \u2068Later\u2069. مهامه الآن في المسندة حديثًا.")]
     public async Task Removing_a_section_asks_nothing_and_offers_to_put_it_back(string code, string words)

@@ -11,7 +11,9 @@ namespace Hasana.Server.Client.Layout;
 /// <summary>A page the side navigation lists, by the key of its name in <see cref="Localisation.Strings" />.</summary>
 public sealed record MenuPlace(string NameKey, string Href, IconName Icon)
 {
-    /// <summary>The pages for everyone.</summary>
+    private const int PHONE_COUNT = 4;
+
+    /// <summary>The pages for everyone, those opened most first.</summary>
     public static readonly IReadOnlyList<MenuPlace> EVERYONE =
     [
         new("Home", Home.ROUTE, IconName.Home) { Shortcut = Shortcuts.Shortcut.GoHome },
@@ -23,6 +25,9 @@ public sealed record MenuPlace(string NameKey, string Href, IconName Icon)
         new("Teams", TeamsPage.ROUTE, IconName.Teams) { Shortcut = Shortcuts.Shortcut.GoToTeams },
         new("Reports", ReportsPage.ROUTE, IconName.Report),
     ];
+
+    /// <summary>The pages the bar at the foot of a phone leads to.</summary>
+    public static readonly IReadOnlyList<MenuPlace> ON_PHONE = EVERYONE.Take(PHONE_COUNT).ToList();
 
     /// <summary>The pages for workspace admins alone.</summary>
     public static readonly IReadOnlyList<MenuPlace> ADMIN =

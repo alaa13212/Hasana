@@ -1758,6 +1758,29 @@
         background: var(--color-base-100);
     }
 
+    /* The button that folds the sidebar stands in the margin before the search, which keeps in line with the page. */
+    .topbar-fold {
+        margin-inline: -1.25rem 0.3rem;
+    }
+
+    #create-menu {
+        margin-inline-end: 0.375rem;
+    }
+
+    /* Without the word Create only its icon is left on a phone. */
+    @media (width < 40rem) {
+        #create-menu {
+            inline-size: 2.6rem;
+            padding: 0;
+        }
+    }
+
+    .create-menu-none {
+        max-inline-size: 16rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
     .appearance-picker {
         display: flex;
         flex-direction: column;
@@ -1789,6 +1812,95 @@
 
     [data-theme="hasana-dark"] .organisation-logo.is-dark-only {
         display: revert;
+    }
+
+    /* How much of the foot of the window the places bar of a phone covers. */
+    body {
+        --foot: 0px;
+    }
+
+    .phone-places {
+        display: none;
+    }
+
+    @media (width < 40rem) {
+        body:has(.phone-places) {
+            --foot: calc(3.5rem + env(safe-area-inset-bottom));
+        }
+
+        .phone-places {
+            position: sticky;
+            inset-block-end: 0;
+            z-index: 14;
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            block-size: var(--foot);
+            padding-block-end: env(safe-area-inset-bottom);
+            border-block-start: 1px solid var(--color-base-300);
+            background: var(--color-base-100);
+        }
+
+        /* While the person writes, the keyboard needs the room. */
+        body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus) {
+            --foot: 0px;
+        }
+
+        body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus) .phone-places {
+            display: none;
+        }
+    }
+
+    .phone-place {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.15rem;
+        min-inline-size: 0;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        cursor: pointer;
+    }
+
+    .phone-place > .icon {
+        inline-size: 1.4rem;
+        block-size: 1.4rem;
+    }
+
+    .phone-place.menu-active {
+        color: var(--color-primary);
+        font-weight: 600;
+    }
+
+    .phone-place > .nav-count {
+        position: absolute;
+        inset-block-start: 0.2rem;
+        inset-inline-start: calc(50% + 0.35rem);
+    }
+
+    /* A page that has nothing to list: how things stand, and what shows there later. */
+    .empty-start {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4rem;
+        max-inline-size: 28rem;
+        margin-inline: auto;
+        padding-block: 3.5rem 2rem;
+        text-align: center;
+    }
+
+    .empty-start > .icon {
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+        margin-block-end: 0.4rem;
+        color: var(--color-primary);
+    }
+
+    .empty-start > h2 {
+        font-size: 1.125rem;
+        font-weight: 600;
     }
 
     /* Beside the sidebar the search starts where the page under it does. */
@@ -4445,7 +4557,7 @@
 
     .form-save-bar {
         position: sticky;
-        inset-block-end: 0;
+        inset-block-end: var(--foot);
         z-index: 10;
         display: flex;
         flex-wrap: wrap;
@@ -4677,7 +4789,7 @@
 
     .template-save {
         position: sticky;
-        inset-block-end: 0;
+        inset-block-end: var(--foot);
         z-index: 5;
         display: flex;
         flex-wrap: wrap;
@@ -9052,7 +9164,7 @@
     /* The bar stays at the bottom of the window within the column of the tasks, beside an open pane. */
     .selection-bar-place {
         position: sticky;
-        inset-block-end: 1rem;
+        inset-block-end: calc(var(--foot) + 1rem);
         z-index: 30;
         container-type: inline-size;
         margin-block-start: auto;
@@ -9169,7 +9281,7 @@
         inset-block-end: 7rem;
 
         @media (width < 40rem) {
-            inset-block-end: 9.5rem;
+            inset-block-end: calc(var(--foot) + 9.5rem);
         }
     }
 
@@ -9191,9 +9303,13 @@
         display: none;
     }
 
+    #undo-message {
+        inset-block-end: calc(var(--foot) + 1rem);
+    }
+
     .shortcut-message {
         position: fixed;
-        inset-block-end: 1.5rem;
+        inset-block-end: calc(var(--foot) + 1.5rem);
         inset-inline: 1rem;
         z-index: 40;
         display: flex;
@@ -9971,7 +10087,7 @@
     @media (width < 64rem) {
         .board {
             flex: none;
-            block-size: calc(100dvh - 9rem);
+            block-size: calc(100dvh - 9rem - var(--foot));
         }
     }
 
@@ -11899,7 +12015,7 @@
     /* A refused change is told at the foot of the screen, wherever the chart is scrolled to. */
     .timeline-refusal {
         position: sticky;
-        inset-block-end: 1rem;
+        inset-block-end: calc(var(--foot) + 1rem);
         z-index: 5;
         inline-size: fit-content;
     }
