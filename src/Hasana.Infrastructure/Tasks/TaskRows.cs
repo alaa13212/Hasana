@@ -12,15 +12,17 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class TaskRows(HasanaDbContext db, IGivenLikes likes) : ITaskRows
 {
-    public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken)
+    public async Task<List<SectionView>> ReadAsync<TItem>(TaskRowsSource<TItem> source, IReadOnlyList<TaskRowsSection> sections, CancellationToken cancellationToken) =>
+        InSections(await ReadGroupedAsync(source, cancellationToken), sections.Select(section => new SectionHeading(section.Id, section.Name)));
+
+    public Task<List<GroupedTaskRow>> ReadUnlikedAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
     {
-        ILookup<long?, TaskRow> bySection = await ReadGroupedAsync(source, cancellationToken);
-        return
-        [
-            SectionView.From(null, bySection[null].ToList()),
-            .. sections.Select(section => SectionView.From(new SectionHeading(section.Id, section.Name), bySection[section.Id].ToList())),
-        ];
+        IQueryable<TItem> readable = source.IsAllReadable ? source.Items : source.Items.WherePart(source.Task, source.Reader.Scope.Tasks);
+        return readable.Select(GroupedRowOf(source)).ToListAsync(cancellationToken);
     }
+
+    public async Task<List<SectionView>> LikeAsync(IReadOnlyList<GroupedTaskRow> rows, IReadOnlyList<SectionHeading> sections, CancellationToken cancellationToken) =>
+        InSections((await WithLikesAsync(rows, cancellationToken)).ToLookup(row => row.GroupId, row => row.Row), sections);
 
     public async Task<ILookup<long?, TaskRow>> ReadGroupedAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
     {
@@ -48,6 +50,12 @@ internal sealed class TaskRows(HasanaDbContext db, IGivenLikes likes) : ITaskRow
         IReadOnlyDictionary<long, LikesView> given = await ReadLikesAsync(rows, cancellationToken);
         return rows.Select(row => row.Liked(given[row.Id])).ToList();
     }
+
+    private static List<SectionView> InSections(ILookup<long?, TaskRow> bySection, IEnumerable<SectionHeading> sections) =>
+    [
+        SectionView.From(null, bySection[null].ToList()),
+        .. sections.Select(section => SectionView.From(section, bySection[section.Id].ToList())),
+    ];
 
     private async Task<List<GroupedTaskRow>> WithLikesAsync(IReadOnlyList<GroupedTaskRow> rows, CancellationToken cancellationToken)
     {
