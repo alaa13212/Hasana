@@ -1,8 +1,9 @@
 #!/bin/sh
 # Runs one share of a built test project, so CI can spread a long one over several machines: with 3/6, every sixth test
 # starting at the third. Each share lists the tests itself in one order, so the shares together hold every test once.
-# It runs two tests at a time for each processor: with more, a runner spends more time on the same tests. Methods called
-# often are optimised at once, not after a pause in new methods, which a test run hardly has.
+# It runs eight tests at a time, two for each processor of a runner: with more, it spends more time on the same tests and
+# their database needs more connections, each of which plans every statement again. Methods called often are optimised at
+# once, not after a pause in new methods, which a test run hardly has.
 # Run: sh scripts/test-shard.sh <project name> <share>/<shares>
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -20,4 +21,4 @@ echo "Share $2: $(grep -vc '^-id$' "$work/chosen") of the $(wc -l < "$work/ids")
 [ -s "$work/ids" ] || exit 0
 [ -s "$work/chosen" ]
 export DOTNET_TC_CallCountingDelayMs=0
-xargs -x -s 1000000 -n 100000 "$runner" -noColor -maxThreads $((2 * $(nproc))) < "$work/chosen"
+xargs -x -s 1000000 -n 100000 "$runner" -noColor -maxThreads 8 < "$work/chosen"

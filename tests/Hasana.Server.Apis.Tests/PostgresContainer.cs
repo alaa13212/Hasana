@@ -21,8 +21,8 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class PostgresContainer : IAsyncLifetime
 {
     /// <summary>
-    ///     How many statements a connection keeps planned. PostgreSQL plans a statement again on every connection, and
-    ///     whenever it was dropped for another, which took it longer than running the statements.
+    ///     How many statements a connection keeps planned. PostgreSQL plans a statement again on every connection, whenever
+    ///     it was dropped for another, and after an ANALYZE of its tables, which took it longer than running the statements.
     /// </summary>
     private const int STATEMENTS_KEPT_PLANNED = 1000;
 
@@ -66,9 +66,9 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     /// <summary>
     ///     The pool every test draws from: two connections for each test that runs at once, as some hold one while another
-    ///     waits for it. At most two tests run for each processor, in scripts/test-shard.sh.
+    ///     waits for it. More would plan the same statements again on each.
     /// </summary>
-    private readonly int _poolSize = Math.Max(16, 4 * Environment.ProcessorCount);
+    private readonly int _poolSize = Math.Max(16, 2 * Environment.ProcessorCount);
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
@@ -76,7 +76,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
-    private PlannerStatistics? _statistics;
     private Uri _sharedBaseAddress = null!;
     private Cookie[] _adminCookies = [];
     private long _uniqueCounter;
@@ -112,17 +111,12 @@ public sealed class PostgresContainer : IAsyncLifetime
         _sharedServer = ServerOf(ServerKind.WebAndWorkers);
 
         await SetUpAsync();
-        _statistics = new PlannerStatistics(_sharedDatabase);
-        _statistics.Start();
         _sharedBaseAddress = _sharedServer.Server.BaseAddress;
     }
 
     public async ValueTask DisposeAsync()
     {
         await Task.WhenAll(_ownedServers.Select(server => Task.Run(() => server.DisposeAsync().AsTask())));
-
-        if (_statistics is not null)
-            await _statistics.DisposeAsync();
 
         SlowStatements?.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
