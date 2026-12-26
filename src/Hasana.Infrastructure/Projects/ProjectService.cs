@@ -107,8 +107,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
-            Progress = await sectionProgress.ReadAsync(project, cancellationToken),
-            FoldedSectionIds = await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken),
+            Progress = query.Layout == ViewLayout.Calendar ? [] : await sectionProgress.ReadAsync(project, cancellationToken),
+            FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
         });
     }
 
@@ -359,10 +359,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         if (!await db.Sections.AnyAsync(section => section.Id == form.SectionId && section.ProjectId == form.ProjectId, cancellationToken))
             throw new RefusedException(Refusal.UnknownSection);
 
-        if (form.IsFolded)
-            await db.Database.ExecuteSqlAsync($"INSERT INTO section_folds (person_id, section_id) SELECT {session.RequirePersonId()}, id FROM sections WHERE id = {form.SectionId} FOR KEY SHARE ON CONFLICT DO NOTHING", cancellationToken);
-        else
-            await FoldedByCallerIn(form.ProjectId).Where(fold => fold.SectionId == form.SectionId).ExecuteDeleteAsync(cancellationToken);
+        int changed = form.IsFolded
+            ? await db.Database.ExecuteSqlAsync($"INSERT INTO section_folds (person_id, section_id) SELECT {session.RequirePersonId()}, id FROM sections WHERE id = {form.SectionId} FOR KEY SHARE ON CONFLICT DO NOTHING", cancellationToken)
+            : await FoldedByCallerIn(form.ProjectId).Where(fold => fold.SectionId == form.SectionId).ExecuteDeleteAsync(cancellationToken);
+        if (changed > 0)
+            reach.Record(db, [new LiveItem(LiveItemKind.Project, form.ProjectId)]);
     }
 
     public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)

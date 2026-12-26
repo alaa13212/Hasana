@@ -170,6 +170,16 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_fold_reaches_the_persons_other_screens_once_it_changes_something()
+    {
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
+
+        await signal.HearAsync(() => FoldAsync(_omar, true));
+        await signal.HearAsync(() => FoldAsync(_omar, false));
+    }
+
+    [Fact]
     public async Task A_section_of_another_project_and_a_project_one_may_not_read_are_refused_and_a_removed_section_takes_its_folds_along()
     {
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));

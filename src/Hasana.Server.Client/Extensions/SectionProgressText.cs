@@ -19,7 +19,7 @@ public static class SectionProgressText
         return localizer["SectionDoneOf", section.Completed, section.TaskCount];
     }
 
-    /// <summary>What ends the section's line on the Overview: its <see cref="SectionFigure" />, only the open tasks for a Backlog's, or that it has none.</summary>
+    /// <summary>What ends the section's line on the Overview, such as "6 of 9", for a Backlog's "2 open", or that it has no tasks.</summary>
     public static LocalizedString SectionTotal(this IStringLocalizer<Strings> localizer, SectionProgress section)
     {
         if (section.TaskCount == 0)
