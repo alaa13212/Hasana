@@ -21,7 +21,7 @@ public sealed class LiveUpdateReturnTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.WebOnly);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _watch = await _workspace.Server.ChangeFeedThrough(_workspace.Admin.Browser, _network).WatchAsync(LiveItem.ProjectList, _signal.SignalAsync);
         _network.IsBroken = true;
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(1));

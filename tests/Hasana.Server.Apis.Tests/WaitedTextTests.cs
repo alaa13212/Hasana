@@ -148,7 +148,7 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_record_of_an_editors_last_save_goes_after_ninety_days()
     {
-        await using TestWorkspace own = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace own = await TestWorkspace.StartAloneAsync(postgres);
         await using HasanaDbContext db = own.Server.OpenDatabase();
         db.TakenSaves.Add(new TakenSave { EditorId = _editor, Number = 1, Version = 1, TakenAt = own.Server.Clock.GetUtcNow() });
         await db.SaveChangesAsync(Ct);

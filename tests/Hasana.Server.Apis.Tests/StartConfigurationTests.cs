@@ -21,7 +21,7 @@ public sealed class StartConfigurationTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await ConnectAsync();
     }
 

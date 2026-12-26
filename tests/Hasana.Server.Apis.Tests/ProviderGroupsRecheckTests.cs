@@ -7,7 +7,6 @@ using Hasana.Application.TeamSources;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -39,11 +38,8 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_membershipAdded)));
-        });
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
+        _workspace.Server.Intercept(_membershipAdded);
         _art = await _workspace.CreateTeamAsync("Art");
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         ITeamSourceService source = Server.Api<ITeamSourceService>(_workspace.Admin.Browser);

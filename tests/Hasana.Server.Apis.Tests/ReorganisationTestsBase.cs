@@ -7,7 +7,7 @@ public abstract class ReorganisationTestsBase(PostgresContainer postgres) : IAsy
 
     private protected ReorganisationCast Cast { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync() => Cast = await ReorganisationCast.StartIsolatedAsync(postgres);
+    public async ValueTask InitializeAsync() => Cast = await ReorganisationCast.StartAloneAsync(postgres);
 
     public async ValueTask DisposeAsync() => await Cast.DisposeAsync();
 }

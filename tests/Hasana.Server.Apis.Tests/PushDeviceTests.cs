@@ -34,7 +34,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
@@ -171,7 +171,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_install_adds_push_services_of_its_own()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
         {
             HasanaServer.WebOnHttps(builder);
             builder.UseSetting(PushHosts.HOSTS_KEY, "push.alnoor.example, *.push.example.com");
@@ -191,7 +191,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(ConfiguredAddress.PUBLIC_URL_KEY, "http://localhost:8080")]
     public async Task An_install_without_a_secret_key_or_an_https_address_cannot_turn_push_on(string setting, string value)
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
         {
             HasanaServer.WebOnHttps(builder);
             builder.UseSetting(setting, value);
@@ -205,7 +205,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Hasana_makes_one_key_pair_keeps_it_encrypted_and_replaces_it_when_it_cannot_be_read()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(workspace.Admin.Browser);
         string?[] keys = (await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => push.GetAsync(Ct)))).Select(setup => setup.PublicKey).Distinct().ToArray();
         await using HasanaDbContext db = workspace.OpenDatabase();
@@ -226,7 +226,7 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(false)]
     public async Task Turning_push_on_as_the_person_is_deactivated_leaves_no_device(bool isDeactivatedFirst)
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         TestWorkspace.Member nora = await workspace.AddPersonToAsync("Nora Aziz", (await workspace.CreateTeamAsync("Ink"), TeamRole.Member));
         IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(nora.Browser);
         await push.GetAsync(Ct);

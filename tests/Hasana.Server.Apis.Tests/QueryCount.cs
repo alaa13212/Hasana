@@ -2,11 +2,7 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
@@ -20,10 +16,10 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     private readonly ConcurrentQueue<SentQuery> _sent = new();
 
     /// <summary>Starts a workspace whose server has its queries counted, without background jobs that would add their own.</summary>
-    public Task<TestWorkspace> StartWorkspaceAsync(PostgresContainer postgres) => TestWorkspace.StartAsync(postgres, CountOn);
+    public async Task<TestWorkspace> StartWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAsync(postgres));
 
-    /// <summary>The same on a database no other test uses.</summary>
-    public Task<TestWorkspace> StartIsolatedWorkspaceAsync(PostgresContainer postgres) => TestWorkspace.StartIsolatedAsync(postgres, CountOn);
+    /// <summary>The same for a test that reads no rows but its own.</summary>
+    public async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAloneAsync(postgres));
 
     /// <summary>How many queries <paramref name="call" /> sends.</summary>
     public async Task<int> OfAsync(Func<Task> call)
@@ -74,10 +70,10 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     [GeneratedRegex(@"(,|\bSELECT|\bOR) \w+\.\w+ IN \(\s*SELECT \w+\.id\s+FROM tasks AS ")]
     private static partial Regex AmongTasks();
 
-    private void CountOn(IWebHostBuilder builder)
+    private TestWorkspace Counted(TestWorkspace workspace)
     {
-        HasanaServer.WebOnly(builder);
-        builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(this)));
+        workspace.Server.Intercept(this);
+        return workspace;
     }
 
     private static IEnumerable<JsonElement> NodesOf(JsonElement node) =>

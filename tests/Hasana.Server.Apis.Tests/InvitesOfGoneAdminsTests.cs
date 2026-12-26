@@ -13,6 +13,7 @@ public sealed class InvitesOfGoneAdminsTests(PostgresContainer postgres) : IAsyn
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly string _omar = $"omar.{postgres.NextUniqueId()}@alnoor.example";
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _noor = null!;
     private SentInvite _sent = null!;
@@ -23,9 +24,9 @@ public sealed class InvitesOfGoneAdminsTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _noor = await _workspace.AddAdminAsync("Noor Al-Saud");
-        _sent = await _workspace.Server.Api<IInviteService>(_noor.Browser).InviteAsync(InviteTests.Form(), Ct);
+        _sent = await _workspace.Server.Api<IInviteService>(_noor.Browser).InviteAsync(InviteTests.Form(form => form.Email = _omar), Ct);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
@@ -80,7 +81,7 @@ public sealed class InvitesOfGoneAdminsTests(PostgresContainer postgres) : IAsyn
         Assert.Equal(Refusal.InvalidInviteLink, outcome);
         Assert.Null((await _workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.Null(await db.People.Where(person => person.Email == InviteTests.INVITED_EMAIL).Select(person => person.PasswordHash).SingleAsync(Ct));
+        Assert.Null(await db.People.Where(person => person.Email == _omar).Select(person => person.PasswordHash).SingleAsync(Ct));
         Assert.True(Assert.Single(await Admin.ListAsync(Ct)).IsLinkStopped);
     }
 

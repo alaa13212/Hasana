@@ -315,16 +315,8 @@ public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : Asa
     /// <summary>Runs <paramref name="act" /> while no dependency can be added.</summary>
     private async Task WhileLinkingFailsAsync(Func<Task> act)
     {
-        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        await db.Database.ExecuteSqlRawAsync("ALTER TABLE dependencies ADD CONSTRAINT test_refuse_linking CHECK (false)", Ct);
-        try
-        {
-            await act();
-        }
-        finally
-        {
-            await db.Database.ExecuteSqlRawAsync("ALTER TABLE dependencies DROP CONSTRAINT test_refuse_linking", CancellationToken.None);
-        }
+        using FailingWrites failing = FailingWrites.Of(Workspace.Server, "INSERT INTO dependencies ");
+        await act();
     }
 
     /// <summary>Asserts that the load ended in <paramref name="state" /> with nothing it added left.</summary>

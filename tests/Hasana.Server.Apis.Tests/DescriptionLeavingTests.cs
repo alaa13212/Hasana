@@ -30,7 +30,7 @@ public sealed class DescriptionLeavingTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));

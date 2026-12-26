@@ -148,8 +148,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     [InlineData("Hasana__AzureBlob__ConnectionString", "Hasana:Storage=azureblob;Hasana:AzureBlob:Container=files;Hasana:AzureBlob:ConnectionString=nonsense")]
     public async Task Wrong_configuration_stops_the_start_and_names_the_setting(string named, string settings)
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer server = new(database.ConnectionString, builder =>
+        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
             HasanaServer.WebOnly(builder);
             foreach (string[] setting in settings.Split(';').Select(pair => pair.Split('=', 2)))
@@ -198,14 +197,14 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
         public static async Task<Install> StartAsync(PostgresContainer postgres, Setup setup)
         {
             Install install = new();
-            install._workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+            install._workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
             {
                 HasanaServer.WebOnly(builder);
                 foreach ((string key, string? value) in setup.Settings)
                     builder.UseSetting(key, value);
 
                 builder.ConfigureLogging(logging => logging.AddProvider(install.Log));
-                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is InMemoryAttachmentStorage)));
+                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationInstance is WorldFiles)));
                 builder.ConfigureTestServices(setup.Replace);
             });
             install._workspace.Server.Clock.SetUtcNow(TimeProvider.System.GetUtcNow());
