@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -95,6 +96,22 @@ public sealed class LiveUpdateStartTests(PostgresContainer postgres) : IAsyncLif
 
         await using IAsyncDisposable later = await Start(_workspace.Server.Clock.GetTimestamp()).Watch;
         await _signal.AssertNoneAsync();
+    }
+
+    [Fact]
+    public async Task A_component_whose_items_take_several_messages_reads_again_once()
+    {
+        await using IAsyncDisposable open = await WatchDraftsAsync();
+        long readAt = _workspace.Server.Clock.GetTimestamp();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
+        LiveItem[] items = [_task, LiveItem.ProjectList, new(LiveItemKind.Inbox, _mona.Id)];
+
+        IAsyncDisposable[] watches = await Dispatcher.CreateDefault().InvokeAsync(() => Task.WhenAll(items.Select(item => _feed.Start(new ReadItem(item, readAt), _signal.SignalAsync).Watch)));
+
+        await _signal.WaitAsync();
+        await _signal.AssertNoneAsync();
+        foreach (IAsyncDisposable watch in watches)
+            await watch.DisposeAsync();
     }
 
     private StartedWatch Start(long? readAt) => _feed.Start(new ReadItem(_task, readAt), _signal.SignalAsync);

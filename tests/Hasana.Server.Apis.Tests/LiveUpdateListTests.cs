@@ -114,7 +114,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         await connection.StartAsync(Ct);
         LiveItem[] tooMany = Enumerable.Range(1, LiveUpdateMessages.MAX_ITEMS + 1).Select(id => new LiveItem(LiveItemKind.Task, id)).ToArray();
 
-        foreach (LiveItem[] items in new LiveItem[][] { tooMany, [LiveItem.GoalList] })
+        foreach (LiveItem[] items in new[] { tooMany, [LiveItem.GoalList] })
         {
             await Assert.ThrowsAsync<HubException>(() => WatchAsync(connection, new WatchList(items, null)));
             await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.UNWATCH_ALL, items, Ct));
