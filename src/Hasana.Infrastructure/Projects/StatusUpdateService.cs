@@ -101,7 +101,8 @@ internal sealed class StatusUpdateService(
                 await completion.ReopenAsync(project, cancellationToken);
 
             await notices.ProduceStatusUpdateMentionsAsync(posted, mentioned, cancellationToken);
-            await drafts.ClearAsync(DraftPlace.OfStatusUpdate(form.ProjectId), cancellationToken);
+            if (!form.ShouldKeepDraft)
+                await drafts.ClearAsync(DraftPlace.OfStatusUpdate(form.ProjectId), cancellationToken);
         }, cancellationToken);
         return posted.Id;
     }

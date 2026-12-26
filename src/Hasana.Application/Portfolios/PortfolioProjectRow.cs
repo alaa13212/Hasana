@@ -16,10 +16,16 @@ public sealed record PortfolioProjectRow(
     string TeamName,
     ProjectHeadline Headline,
     PortfolioProjectFacts Facts,
-    IReadOnlyList<PortfolioFieldAnswer> Values)
+    IReadOnlyList<PortfolioFieldAnswer> Values) : IPortfolioRow
 {
     /// <summary>Whether the project is a Delivery project that is completed, which the portfolio's page hides until Show completed is on.</summary>
     public bool IsCompletedDelivery => Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
+
+    /// <summary>The id of the team that owns the project.</summary>
+    public long TeamId { get; init; }
+
+    /// <summary>Whether the reader works on the project, which lets them change its owner, dates and status.</summary>
+    public bool CanEdit { get; init; }
 
     /// <summary>The goals it is connected to that the reader may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalSummary> Goals { get; init; } = [];
@@ -34,8 +40,13 @@ public sealed record PortfolioProjectRow(
         new(listing.Item.Id, readout.Project.Id, readout.Project.Name, readout.Project.Visibility, readout.Project.Team.Name, readout.Headline, readout.Facts,
             listing.Item.Values.Select(PortfolioFieldAnswer.From).ToList())
         {
+            TeamId = readout.Project.TeamId,
+            CanEdit = listing.CanEdit,
             Goals = listing.Goals,
         };
+
+    /// <summary>The row once <paramref name="edit" /> is made to its project.</summary>
+    public PortfolioProjectRow With(ProjectEditBase edit) => this with { Headline = Headline.With(edit), Facts = Facts.With(edit) };
 }
 
 /// <summary>What a project's row in a portfolio shows of the project: the project, whose team is loaded, its headline and what its columns say.</summary>

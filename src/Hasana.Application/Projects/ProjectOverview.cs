@@ -73,6 +73,19 @@ public sealed record ProjectOverview(
         Goals = readout.Goals,
         Sections = readout.Sections,
     };
+
+    /// <summary>The Overview once <paramref name="edit" /> is made to the project.</summary>
+    public ProjectOverview With(ProjectEditBase edit) => this with
+    {
+        Owner = edit is ProjectEditBase.ToOwner named ? named.Owner : Owner,
+        Headline = Headline?.With(edit),
+    };
+
+    /// <summary>The Overview with <paramref name="role" /> given, in place of the one its person held.</summary>
+    public ProjectOverview WithRole(ProjectRoleView role) => this with { Roles = [.. WithoutRole(role.Person.Id).Roles, role] };
+
+    /// <summary>The Overview without the role of the person with <paramref name="personId" />.</summary>
+    public ProjectOverview WithoutRole(long personId) => this with { Roles = Roles.Where(role => role.Person.Id != personId).ToList() };
 }
 
 /// <summary>What is read beside a project for its Overview, as far as the caller may see it.</summary>
