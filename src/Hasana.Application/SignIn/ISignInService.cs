@@ -28,6 +28,7 @@ public interface ISignInService
     ///     <see cref="Refusal.NoSignInProvider" /> when none is connected.
     /// </summary>
     [AllowAnonymous]
+    [SecretAnswer]
     Task<string> StartProviderSignInAsync(ProviderSignInStart start, CancellationToken cancellationToken);
 
     /// <summary>
@@ -36,6 +37,7 @@ public interface ISignInService
     ///     sign-in that was to approve an agent connects it instead: the address to send the browser to next, null otherwise.
     /// </summary>
     [AllowAnonymous]
+    [SecretAnswer]
     Task<FinishedProviderSignIn> FinishProviderSignInAsync(ProviderSignInFinish finish, CancellationToken cancellationToken);
 
     /// <summary>

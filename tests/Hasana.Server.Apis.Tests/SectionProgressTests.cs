@@ -27,15 +27,7 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
     private long _project;
     private long _design;
 
-    public async ValueTask InitializeAsync()
-    {
-        _workspace = await TestWorkspace.StartAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonAsync("Omar Haddad");
-        _project = await _mona.CreateProjectAsync("Spring release", _art);
-        _design = await AddSectionAsync(_project, "Design");
-    }
+    public async ValueTask InitializeAsync() => await FillAsync(await TestWorkspace.StartAsync(postgres));
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -61,6 +53,30 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(new SectionProgress(_design, "Design", 11, 3, 3, 1, 3, 1, null), design);
         Assert.Equal((8, 11, false), (design.Open, design.PartsCount, design.IsFinished));
         await AssertPartsListTheirTasksAsync(_project, design);
+    }
+
+    [Fact]
+    public async Task A_task_is_late_from_the_day_after_its_date_in_the_organisations_time_zone_on_its_row_in_its_section_the_filter_and_a_Status_update()
+    {
+        await _workspace.DisposeAsync();
+        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+            await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.TimeZone, "Asia/Riyadh"), Ct);
+        DateTimeOffset start = _workspace.Server.Clock.GetUtcNow();
+        DateTimeOffset evening = new DateTimeOffset(start.Year, start.Month, start.Day, 20, 50, 0, TimeSpan.Zero).AddDays(1);
+        _workspace.Server.Clock.Advance(evening - start);
+        DateOnly day = DateOnly.FromDateTime(evening.UtcDateTime);
+        long before = await DueAsync("Due the day before", day.AddDays(-1));
+        long onDay = await DueAsync("Due on the day", day);
+        await DueAsync("Due the day after", day.AddDays(1));
+        await AddAsync(_design, ("Without a date", WorkStatus.ToDo));
+        long closed = await DueAsync("Closed", day.AddDays(-1));
+        await _workspace.SetStatusDirectlyAsync(closed, WorkStatus.Done);
+        await _workspace.PauseAsync(await DueAsync("Paused", day.AddDays(-1)));
+
+        await AssertLateAsync(before);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(20));
+        await AssertLateAsync(before, onDay);
     }
 
     [Fact]
@@ -194,6 +210,34 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
         Assert.False(await db.SectionFolds.AnyAsync(fold => fold.SectionId == _design, Ct));
     }
 
+    private async Task FillAsync(TestWorkspace workspace)
+    {
+        _workspace = workspace;
+        _art = await _workspace.CreateTeamAsync("Art");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _omar = await _workspace.AddPersonAsync("Omar Haddad");
+        _project = await _mona.CreateProjectAsync("Spring release", _art);
+        _design = await AddSectionAsync(_project, "Design");
+    }
+
+    /// <summary>Asserts that exactly the tasks with <paramref name="ids" /> are late wherever the project shows it.</summary>
+    private async Task AssertLateAsync(params long[] ids)
+    {
+        ProjectDetail shown = await Projects(_mona).GetProjectAsync(new ProjectQuery { ProjectId = _project, Filter = TaskFilter.All }, Ct);
+
+        Assert.Equal(ids, shown.Sections.SelectMany(section => section.Tasks).Where(task => task.IsLate).Select(task => task.Id).Order());
+        Assert.Equal(ids.Length, Assert.Single(shown.Progress).Late);
+        Assert.Equal(ids, (await ListedAsync(_project, (TaskFilter.All, ReadyFilters.Of(ReadyFilter.Late)))).Order());
+        Assert.Equal(ids.Length, (await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).GetProgressAsync(_project, Ct)).LateTaskCount);
+    }
+
+    private async Task<long> DueAsync(string name, DateOnly due)
+    {
+        long id = await AddAsync(_design, (name, WorkStatus.ToDo));
+        await SetDueAsync(id, due);
+        return id;
+    }
+
     /// <summary>Asserts that the filter of each part lists as many tasks as the part counts, that they are all different, and that the section's own filter lists it whole.</summary>
     private async Task AssertPartsListTheirTasksAsync(long projectId, SectionProgress section)
     {
@@ -230,11 +274,12 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
         return id;
     }
 
-    private async Task LateAsync(long taskId)
+    private Task LateAsync(long taskId) => SetDueAsync(taskId, DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime).AddDays(-7));
+
+    private async Task SetDueAsync(long taskId, DateOnly due)
     {
-        DateOnly past = DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime).AddDays(-7);
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        await db.Tasks.Where(task => task.Id == taskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, past), Ct);
+        await db.Tasks.Where(task => task.Id == taskId).ExecuteUpdateAsync(setters => setters.SetProperty(task => task.DueDate, due), Ct);
     }
 
     private Task<long> AddSectionAsync(long projectId, string name) => Projects(_mona).AddSectionAsync(new NewSectionForm { ProjectId = projectId, Name = name }, Ct);

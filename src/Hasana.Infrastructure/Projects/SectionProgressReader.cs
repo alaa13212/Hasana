@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Hasana.Application.Calendar;
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
@@ -28,23 +29,22 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
         List<SectionTally> tallies = await db.TaskHomes.AsNoTracking()
             .Where(home => home.ProjectId == project.Id && home.SectionId != null)
-            .Select(PartOf(since, today))
+            .SelectTested(db.IsLateOn(today).Of((TaskHome home) => home.Task), PartOf(since))
             .GroupBy(part => new { part.SectionId, part.Part })
             .Select(group => new SectionTally(group.Key.SectionId, group.Key.Part, group.Count()))
             .ToListAsync(cancellationToken);
         return SectionProgress.ListOf(sections, new SectionTallies(tallies, windowDays));
     }
 
-    /// <summary>The part a task is in on <paramref name="today" />, in a project whose completed work counts from <paramref name="since" />, or all of it when null.</summary>
-    private Expression<Func<TaskHome, SectionedPart>> PartOf(DateTimeOffset? since, DateOnly today)
+    /// <summary>The part a task is in, given whether it is late, in a project whose completed work counts from <paramref name="since" />, or all of it when null.</summary>
+    private static Expression<Func<TaskHome, bool, SectionedPart>> PartOf(DateTimeOffset? since)
     {
-        IQueryable<long> late = db.TasksLateOn(today).Select(task => task.Id);
         IReadOnlyList<WorkStatus> inReview = OverviewCounts.ReviewStatuses;
-        return home => new SectionedPart
+        return (home, isLate) => new SectionedPart
         {
             SectionId = home.SectionId!.Value,
             Part = home.Task.ClosedAt != null ? (since == null || home.Task.ClosedAt >= since ? SectionPart.Completed : null)
-                : late.Contains(home.TaskId) ? SectionPart.Late
+                : isLate ? SectionPart.Late
                 : home.Task.Status == WorkStatus.AwaitingDecision ? SectionPart.AwaitingDecision
                 : inReview.Contains(home.Task.Status) ? SectionPart.InReview
                 : SectionPart.OtherOpen,

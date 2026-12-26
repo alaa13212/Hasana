@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,8 +48,11 @@ public sealed class RemoteDispatcher(
     public Task<IResult> DispatchAsync<TResult>(RemoteCall call, Func<RemoteArguments, Task<TResult>> invoke) =>
         DispatchCoreAsync(call, async arguments =>
         {
-            TResult result = await invoke(arguments);
-            return Envelope(new RemoteEnvelope { Status = RemoteStatus.Ok, Result = RemoteJson.ToElement(result) });
+            JsonElement result = RemoteJson.ToElement(await invoke(arguments));
+            if (JsonMarshal.GetRawUtf8Value(result).Length >= LargeAnswer.LEAST_BYTES)
+                call.Http.Features.Set(LargeAnswer.INSTANCE);
+
+            return Envelope(new RemoteEnvelope { Status = RemoteStatus.Ok, Result = result });
         });
 
     private static IResult Envelope(RemoteEnvelope envelope, int statusCode = StatusCodes.Status200OK) =>

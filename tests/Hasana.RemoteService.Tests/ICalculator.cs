@@ -11,6 +11,11 @@ public interface ICalculator
 
     Task RefuseAsync(string reason, CancellationToken cancellationToken);
 
+    Task<string> RepeatAsync(string text, int times, CancellationToken cancellationToken);
+
+    [SecretAnswer]
+    Task<string> RepeatSecretAsync(string text, int times, CancellationToken cancellationToken);
+
     [AllowAnonymous]
     Task<int> CountLettersAsync(string text, CancellationToken cancellationToken);
 

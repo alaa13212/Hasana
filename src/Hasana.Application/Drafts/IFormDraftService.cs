@@ -8,6 +8,7 @@ namespace Hasana.Application.Drafts;
 public interface IFormDraftService
 {
     /// <summary>The caller's draft of the Form whose link has <paramref name="key" />, open or closed; none when there is none.</summary>
+    [SecretAnswer]
     Task<FoundFormDraft> GetFormDraftAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>

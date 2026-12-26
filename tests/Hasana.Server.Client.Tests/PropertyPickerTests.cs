@@ -1,13 +1,32 @@
+using System.Globalization;
 using Bunit;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class PropertyPickerTests : LocalisedContextBase
 {
     private static readonly string[] PEOPLE = ["Sara Nasser", "Huda Karim", "Omar Salem"];
+
+    private static readonly string[] FIRST_NAMES =
+    [
+        "أحمد", "احمد", "أَحْمَد", "إيمان", "آمنة", "فاطمة", "فاطمه", "مُنى", "منى", "عليّ", "على", "سـارة", "ﻋﻠﻲ", "José", "Jose\u0301", "jose", "ZOË", "Straße",
+        "STRASSE", "Ægir", "Łukasz", "Işıl", "Ilker", "O’Brien", "O'Brien", "Ｓａｒａ", "Sa\u200Dra", "Ng", "Đặng", "李雷",
+    ];
+
+    private static readonly string[] LAST_NAMES = ["الهادي", "عبد الله", "عبدالله", "Núñez", "Nunez", "van der Berg", "Al-Saud", "Åberg 2", "(you)", "٣"];
+
+    private static readonly string[] TEAMS = ["Design", "الإنتاج", "Équipe", "R&D 3"];
+
+    private static readonly string[] SEARCHES =
+    [
+        "a", "احمد", "أحمد", "اح", "ايمان", "ة", "ه", "ى", "ي", "ّ", "سارة", "علي", "jose", "JOSÉ", "e\u0301", "zoe", "ss", "ß", "ae", "l", "i", "İ", "ı", "o'", "’", "sara", "ng", "n", "d",
+        "da", "雷", "nunez", "الله", "عبد ا", "al-", "-", " ", "aberg 2", "(", "3", "٣", "انتاج", "equipe", "r&d", "\u200D", "ـ", "zz",
+    ];
 
     private string? _picked;
 
@@ -69,6 +88,175 @@ public sealed class PropertyPickerTests : LocalisedContextBase
 
         Assert.Equal(picker.Find("#person-search").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
         Assert.Equal(["Enter"], Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_search_finds_what_comparing_each_name_and_team_by_itself_finds_in_the_same_order(string code)
+    {
+        UseLanguage(code);
+        List<string> names = FIRST_NAMES.SelectMany(first => LAST_NAMES.Select(last => $"{first} {last}")).ToList();
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(names.Count * 2, index => names[index % names.Count]);
+        picker.Render(parameters => parameters.Add(shown => shown.GroupText, index => TEAMS[index % 7 % TEAMS.Length]));
+
+        foreach (string search in SEARCHES)
+        {
+            picker.Find("#person-search").Input(search);
+            List<string> expected = Enumerable.Range(0, names.Count * 2)
+                .Where(index => search.Trim().Length == 0 || Holds(names[index % names.Count], search) || Holds(TEAMS[index % 7 % TEAMS.Length], search))
+                .Select(index => $"person-option-{index}")
+                .ToList();
+
+            Assert.Equal(expected.Take(50), OptionIds(picker));
+            Assert.Equal(Math.Max(0, expected.Count - 50) > 0, picker.FindAll("#person-more").Count > 0);
+            Assert.All(picker.FindAll("[role=option]"), option => Assert.Equal(expected.Count.ToString(CultureInfo.InvariantCulture), option.GetAttribute("aria-setsize")));
+            while (picker.FindAll("#person-more").Count > 0)
+                picker.Find("#person-more").Click();
+
+            Assert.Equal(expected, OptionIds(picker));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Show 1,394 more", "Show 1 more")]
+    [InlineData("ar", "عرض 1,394 خيارًا آخر", "عرض خيار آخر")]
+    public void A_long_list_draws_its_first_options_and_says_how_many_more_there_are(string code, string many, string one)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index => $"Person {index}");
+
+        Assert.Equal(50, picker.FindAll(".picker-option").Count);
+        Assert.Equal(many, picker.Find("#person-more").TextContent.Trim());
+        Assert.Equal(("50", "1444"), (picker.FindAll("[role=option]")[49].GetAttribute("aria-posinset"), picker.FindAll("[role=option]")[49].GetAttribute("aria-setsize")));
+        AssertFitsAPhone(picker);
+
+        picker.Render(parameters => parameters.Add(shown => shown.Items, Enumerable.Range(0, 51).ToList()));
+        Assert.Equal(one, picker.Find("#person-more").TextContent.Trim());
+        picker.Render(parameters => parameters.Add(shown => shown.Items, Enumerable.Range(0, 50).ToList()));
+        Assert.Empty(picker.FindAll("#person-more"));
+    }
+
+    [Fact]
+    public async Task Scrolling_and_the_arrow_keys_reach_the_options_beyond_those_drawn()
+    {
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(120, index => $"Person {index}");
+
+        await elements.Neared["person-menu"]();
+        Assert.Equal(100, picker.FindAll(".picker-option").Count);
+        for (int press = 0; press <= 100; press++)
+            await picker.Find("#person-search").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        Assert.Equal(120, picker.FindAll(".picker-option").Count);
+        Assert.Empty(picker.FindAll("#person-more"));
+        Assert.Equal(picker.Find("#person-option-100").GetAttribute("blazor:elementReference"), LastFocused());
+
+        await picker.Find("#person-search").InputAsync("person 1");
+        Assert.Equal(31, picker.FindAll(".picker-option").Count);
+        await picker.Find("#person-search").InputAsync("person");
+        Assert.Equal(50, picker.FindAll(".picker-option").Count);
+    }
+
+    [Fact]
+    public void Pressing_the_button_for_more_goes_on_from_the_first_new_option_and_Enter_on_it_picks_nobody()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(120, index => $"Person {index}");
+        picker.Find("#person-search").Input("person");
+
+        picker.Find("#person-more").Focus();
+        picker.Find("#person-more").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Assert.Null(_picked);
+        picker.Find("#person-more").Click();
+
+        Assert.Equal(100, picker.FindAll(".picker-option").Count);
+        Assert.Equal(picker.Find("#person-option-50").GetAttribute("blazor:elementReference"), LastFocused());
+    }
+
+    [Fact]
+    public void A_list_without_a_search_box_opens_at_the_option_picked_beyond_those_drawn_at_first()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = Render<PropertyPicker<int>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "Assignee")
+            .Add(shown => shown.Items, Enumerable.Range(0, 200).ToList())
+            .Add(shown => shown.Value, 130));
+
+        picker.Find("#person").Click();
+
+        Assert.Equal(150, picker.FindAll(".picker-option").Count);
+        Assert.Equal(picker.Find("#person-option-130").GetAttribute("blazor:elementReference"), LastFocused());
+    }
+
+    [Fact]
+    public void An_open_list_marks_the_option_picked_when_it_stands_past_the_first_ones_and_still_opens_at_its_search_box()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index => $"Person {index}");
+        Assert.Equal(picker.Find("#person-search").GetAttribute("blazor:elementReference"), LastFocused());
+
+        picker.Render(parameters => parameters.Add(shown => shown.Value, 130));
+
+        Assert.Equal("person-option-130", picker.Find("[role=option][aria-selected=true] button").Id);
+        Assert.Equal(150, picker.FindAll(".picker-option").Count);
+
+        picker.Find("#person-search").Input("person");
+        Assert.Equal(50, picker.FindAll(".picker-option").Count);
+        picker.Find("#person-search").Input(string.Empty);
+        Assert.Single(picker.FindAll("[role=option][aria-selected=true]"));
+    }
+
+    [Fact]
+    public void An_option_past_the_first_ones_is_picked_from_the_long_list()
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(120, index => $"Person {index}");
+        picker.Find("#person-more").Click();
+
+        picker.Find("#person-option-77").Click();
+
+        Assert.Equal("77", _picked);
+        Assert.Empty(picker.FindAll("#person-options"));
+    }
+
+    [Fact]
+    public void A_key_typed_reads_each_option_at_most_once_and_then_only_those_drawn()
+    {
+        List<int> reads = [];
+        IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index =>
+        {
+            reads.Add(index);
+            return $"Person {index}";
+        });
+        Assert.InRange(reads.Count, 1, 200);
+
+        picker.Find("#person-search").Input("p");
+        reads.Clear();
+        picker.Find("#person-search").Input("pe");
+
+        Assert.InRange(reads.Count, 1, 100);
+    }
+
+    /// <summary>Whether <paramref name="text" /> holds <paramref name="search" /> in any case and with or without marks over letters.</summary>
+    private static bool Holds(string text, string search) =>
+        CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, search.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private static IEnumerable<string?> OptionIds(IRenderedComponent<PropertyPicker<int>> picker) => picker.FindAll(".picker-option").Select(option => option.Id);
+
+    /// <summary>The reference of the element focus moved to last.</summary>
+    private string LastFocused() => Assert.IsType<ElementReference>(JSInterop.Invocations["Blazor._internal.domWrapper.focus"][^1].Arguments[0]).Id;
+
+    /// <summary>Opens a searched list of the numbers below <paramref name="count" />.</summary>
+    private IRenderedComponent<PropertyPicker<int>> OpenLong(int count, Func<int, string> textOf)
+    {
+        IRenderedComponent<PropertyPicker<int>> picker = Render<PropertyPicker<int>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "Assignee")
+            .Add(shown => shown.Items, Enumerable.Range(0, count).ToList())
+            .Add(shown => shown.ItemText, textOf)
+            .Add(shown => shown.SearchLabel, "Find a person")
+            .Add(shown => shown.Value, 0)
+            .Add(shown => shown.ValueChanged, person => _picked = person.ToString(CultureInfo.InvariantCulture)));
+        picker.Find("#person").Click();
+        return picker;
     }
 
     private static IEnumerable<string> Offered(IRenderedComponent<PropertyPicker<string>> picker) => picker.FindAll(".picker-option").Select(option => option.TextContent.Trim());
