@@ -69,7 +69,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         foreach (TestWorkspace.Member leader in new[] { _cast.Sami, _cast.Dina })
         {
             InboxItemView told = Assert.Single(await ActivityAsync(leader));
-            Assert.Equal((NoticeKind.StatusLate, _cast.ProjectId, $"The project {Isolated("Spring release")} is status late"), (told.Kind, told.ProjectId, told.Text));
+            Assert.Equal((NoticeKind.StatusLate, _cast.ProjectId, $"The status update for the project {Isolated("Spring release")} is late"), (told.Kind, told.ProjectId, told.Text));
         }
 
         await SpeakArabicAsync(_cast.Sami);
