@@ -42,18 +42,6 @@ internal sealed class FakePushService : HttpMessageHandler
     public IReadOnlyList<JsonObject> MessagesOf(FakePushDevice device) =>
         _taken.Where(message => message.Address == device.Address).Select(message => JsonNode.Parse(device.Decrypt(message.Body))!.AsObject()).ToList();
 
-    public void Reset()
-    {
-        _taken.Clear();
-        Signers.Clear();
-        _asked = 0;
-        Refusal = null;
-        RefusedDevice = null;
-        RetryAfter = null;
-        IsSilent = false;
-        AnsweredDevice = null;
-    }
-
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _asked);

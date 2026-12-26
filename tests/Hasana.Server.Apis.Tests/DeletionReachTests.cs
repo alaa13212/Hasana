@@ -18,7 +18,6 @@ public sealed class DeletionReachTests(PostgresContainer postgres) : IAsyncLifet
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly RecordingChangePublisher _publisher = new();
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _lina = null!;
@@ -32,7 +31,7 @@ public sealed class DeletionReachTests(PostgresContainer postgres) : IAsyncLifet
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Changes(_publisher));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
@@ -76,11 +75,11 @@ public sealed class DeletionReachTests(PostgresContainer postgres) : IAsyncLifet
         await _monaDeletion.DeleteTaskAsync(task, Ct);
         await _linaDeletion.DeleteProjectAsync(project, Ct);
 
-        await _publisher.WaitForAsync(items => items.Contains(new LiveItem(LiveItemKind.Intake, _art)) && items.Contains(LiveItem.ProjectList), Ct);
+        await _workspace.Server.Changes.WaitForAsync(items => items.Contains(new LiveItem(LiveItemKind.Intake, _art)) && items.Contains(LiveItem.ProjectList), Ct);
 
-        int before = _publisher.Items.Count(item => item == new LiveItem(LiveItemKind.Intake, _art));
+        int before = _workspace.Server.Changes.Items.Count(item => item == new LiveItem(LiveItemKind.Intake, _art));
         await _adminDeletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = project }, Ct);
-        await _publisher.WaitForAsync(items => items.Count(item => item == new LiveItem(LiveItemKind.Intake, _art)) > before, Ct);
+        await _workspace.Server.Changes.WaitForAsync(items => items.Count(item => item == new LiveItem(LiveItemKind.Intake, _art)) > before, Ct);
     }
 
     [Fact]

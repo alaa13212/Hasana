@@ -29,7 +29,7 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
     public async Task The_hub_ends_up_with_exactly_what_is_still_watched_after_components_came_and_went(int seed)
     {
         HubTrouble hub = new();
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, hub.Configure);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, hub.Configure);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         List<LiveItem> items = [new(LiveItemKind.Project, project), new(LiveItemKind.ProjectFields, project), LiveItem.ProjectList, new(LiveItemKind.Drafts, cast.Mona.Id)];
@@ -49,6 +49,8 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
 
         await churn.RunAsync(isBreaking: true);
         network.IsBroken = false;
+        LiveItem unseen = new(LiveItemKind.Task, await cast.Mona.QuickAddAsync(project, "Last frame"));
+        await renderer.Dispatcher.InvokeAsync(() => screen.Show(PLACES, [unseen]));
         await churn.AssertSettledAsync();
 
         int opened = hub.Opened;
@@ -83,7 +85,10 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
             Hub.OnList = _ => Task.CompletedTask;
         }
 
-        /// <summary>Fails unless the hub soon has the browser's one connection in the groups of exactly what the components on the screen watch, and keeps it so.</summary>
+        /// <summary>
+        ///     Fails unless the hub soon has the browser's one connection in the groups of exactly what the components on the screen watch,
+        ///     and keeps it so. The hub has a connection that broke until it notices, so only an item never watched before shows that the browser returned.
+        /// </summary>
         public async Task AssertSettledAsync()
         {
             List<string> watched = await Browser.InvokeAsync(() => Screen.Places.Values.SelectMany(place => place.Items).Distinct().Select(item => item.ToGroupName()).Order().ToList());

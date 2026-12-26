@@ -52,7 +52,8 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task With_email_the_invite_is_emailed_in_the_workspace_default_language()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         IInviteService admin = AdminInvites(server);
         string emailAddress = UniqueEmail();
@@ -70,7 +71,8 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task When_the_email_cannot_be_sent_the_link_can_still_be_copied()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string email = UniqueEmail();
         using IDisposable failing = outbox.FailFor(email);
@@ -105,7 +107,8 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task A_resent_invite_gets_a_fresh_link_good_for_7_more_days_and_the_old_link_stops_working()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();

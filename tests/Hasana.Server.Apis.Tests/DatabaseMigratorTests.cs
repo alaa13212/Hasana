@@ -12,24 +12,22 @@ public sealed class DatabaseMigratorTests(PostgresContainer postgres)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task Preparing_the_database_turns_JIT_off_for_every_later_connection()
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaDbContext db = await OpenWithoutJitSettingAsync(database.ConnectionString);
+        await using HasanaDbContext db = await OpenWithoutJitSettingAsync(postgres.SharedDatabase);
 
         await new DatabaseMigrator(db).MigrateAsync(Ct);
 
         Assert.Equal("off from database user", await ReadJitAsync(db));
-        await using HasanaDbContext own = TestDatabase.Open(new NpgsqlConnectionStringBuilder(database.ConnectionString) { Options = "-c jit=on" }.ConnectionString);
+        await using HasanaDbContext own = TestDatabase.Open(new NpgsqlConnectionStringBuilder(postgres.SharedDatabase) { Options = "-c jit=on" }.ConnectionString);
         Assert.Equal("on from client", await ReadJitAsync(own));
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task Preparing_the_database_keeps_the_JIT_setting_an_install_chose()
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaDbContext db = await OpenWithoutJitSettingAsync(database.ConnectionString);
+        await using HasanaDbContext db = await OpenWithoutJitSettingAsync(postgres.SharedDatabase);
         await db.Database.ExecuteSqlRawAsync(TURN_DATABASE_JIT_ON, Ct);
         try
         {
@@ -42,6 +40,9 @@ public sealed class DatabaseMigratorTests(PostgresContainer postgres)
             await db.Database.ExecuteSqlRawAsync(FORGET_DATABASE_JIT, Ct);
         }
     }
+
+    [Fact]
+    public async Task A_backup_restores_every_index_and_constraint() => Assert.Empty(await postgres.RestoreBackupAsync());
 
     private static async Task<HasanaDbContext> OpenWithoutJitSettingAsync(string database)
     {

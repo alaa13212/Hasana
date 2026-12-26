@@ -311,7 +311,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task With_a_Redis_address_a_change_on_one_web_container_reaches_a_member_on_another()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        HasanaSession second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
 
         await (await ChangeWatchedOnAsync(workspace, second)).WaitAsync();
     }
@@ -320,7 +320,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task With_a_Redis_address_a_page_that_joined_by_list_hears_of_a_change_on_another_container_before_and_after_its_join()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        HasanaSession second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         List<LiveItem> shown = new();
@@ -347,7 +347,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task Without_a_Redis_address_a_change_stays_on_its_own_web_container()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
-        HasanaServer second = workspace.AddServer();
+        HasanaSession second = workspace.AddServer();
 
         await (await ChangeWatchedOnAsync(workspace, second)).AssertNoneAsync();
     }
@@ -400,8 +400,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Creating_projects_tasks_and_teams_never_publishes_zero_ids()
     {
-        RecordingChangePublisher publisher = new();
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Changes(publisher));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        RecordingChangePublisher publisher = workspace.Server.Changes;
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         long project = await mona.CreateProjectAsync("Spring release", art);
@@ -489,7 +489,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Several_items_are_asked_for_without_waiting_for_the_first_to_be_answered()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         long first = await cast.Mona.QuickAddAsync(project, "Sketch the hero");
@@ -777,7 +777,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     /// <summary>Has a member of <paramref name="workspace" /> add a task in a project that another member watches through <paramref name="second" />; the watcher's signal.</summary>
-    private static async Task<ChangeSignal> ChangeWatchedOnAsync(TestWorkspace workspace, HasanaServer second)
+    private static async Task<ChangeSignal> ChangeWatchedOnAsync(TestWorkspace workspace, HasanaSession second)
     {
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));

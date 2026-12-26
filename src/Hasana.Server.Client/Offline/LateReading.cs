@@ -20,6 +20,6 @@ public sealed class LateReading
     {
         await reading.WhenAnsweredAsync();
         if (_last == reading && reading.FindLate<TResult>() is { } late)
-            await show(await late, true);
+            await show((await late).Value, true);
     }
 }

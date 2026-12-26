@@ -326,6 +326,9 @@ internal static class DefaultServerAnswers
             return shown with { WindowDays = query.WindowDays ?? shown.WindowDays, Since = query.Since };
         });
 
+    /// <summary>What a device stores of a task that shows nothing but itself.</summary>
+    public static CopiedTask CopyOf(long taskId) => new() { Task = BARE_TASK_DETAIL with { Id = taskId }, Comments = [], Activity = [], RecordedDecisions = [] };
+
     public static void AnswerInbox(FakeRemoteServer server, IReadOnlyList<InboxItemView> items)
     {
         server.Answer<IInboxService, IReadOnlyList<InboxQueueSummary>>(service => service.GetQueuesAsync(default),
@@ -602,6 +605,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskCalendarService, IReadOnlyList<CalendarTaskView>>(service => service.GetOfTeamAsync(default, default!, default), []);
         server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
         server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), copied => copied);
+        server.Answer<IDeviceCopyService, CopiedTasksQuery, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), query => query.TaskIds.Select(CopyOf).ToList());
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));

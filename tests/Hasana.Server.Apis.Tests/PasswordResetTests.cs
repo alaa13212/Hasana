@@ -29,7 +29,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task A_member_resets_their_password_from_the_emailed_link_and_is_signed_in()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ARABIC));
         Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
@@ -47,7 +48,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task The_reset_email_is_in_the_members_language_not_the_workspace_default()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string englishEmail = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         string arabicEmail = await AddMemberAsync(server, ("Huda Karim", Language.ARABIC));
@@ -69,7 +71,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [InlineData("ar", "Omar Haddad", "مرحبًا \u2068Omar Haddad\u2069،", "إلى \u2068Al-Noor Studio\u2069 على")]
     public async Task An_email_isolates_a_name_in_the_other_language(string code, string name, string greeting, string organisation)
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, (name, Language.Find(code)!));
 
@@ -84,7 +87,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task A_member_who_picks_another_language_gets_their_emails_in_it()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         CookieContainer browser = new();
         string email = UniqueEmail();
@@ -100,7 +104,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task An_email_without_a_password_account_gets_no_email_and_the_asker_is_not_told()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string invitedEmail = UniqueEmail();
         string nobodyEmail = UniqueEmail();
@@ -118,7 +123,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task A_reset_link_works_once_and_for_an_hour()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         IPasswordResetService reset = server.Api<IPasswordResetService>();
@@ -137,7 +143,8 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     [Fact]
     public async Task The_new_password_needs_14_characters()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         IPasswordResetService reset = server.Api<IPasswordResetService>();

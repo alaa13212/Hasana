@@ -12,5 +12,8 @@ internal sealed class OfflineReceiver(OfflineListener listener)
     public Task BlockedAsync() => listener.Blocked();
 
     [JSInvokable]
+    public Task SeenAsync() => listener.Seen();
+
+    [JSInvokable]
     public Task VersionReadyAsync() => listener.VersionReady();
 }

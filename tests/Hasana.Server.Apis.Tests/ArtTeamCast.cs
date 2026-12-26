@@ -30,7 +30,7 @@ internal sealed class ArtTeamCast : IAsyncDisposable
     /// <summary>Starts the cast, on the morning of <paramref name="startOn" /> when it is given.</summary>
     public static async Task<ArtTeamCast> StartAsync(PostgresContainer postgres, DateOnly? startOn = null)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         if (startOn is { } day)
             MoveTo(workspace, day);
 
@@ -38,13 +38,16 @@ internal sealed class ArtTeamCast : IAsyncDisposable
     }
 
     /// <summary>Starts the cast on an install with an https address.</summary>
-    public static async Task<ArtTeamCast> StartOnHttpsAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps));
+    public static async Task<ArtTeamCast> StartOnHttpsAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps));
 
     /// <summary>Starts the cast on a server that runs every background worker.</summary>
-    public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+    public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
+
+    /// <summary>Starts the cast on a server that also scans files for malware.</summary>
+    public static async Task<ArtTeamCast> StartWithScannerAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner));
 
     /// <summary>Starts the cast on a server of its own built with <paramref name="configure" />.</summary>
-    public static async Task<ArtTeamCast> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, configure));
+    public static async Task<ArtTeamCast> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres, configure));
 
     /// <summary>Moves the clock to 06:00 UTC on <paramref name="day" />.</summary>
     public void MoveTo(DateOnly day) => MoveTo(Workspace, day);

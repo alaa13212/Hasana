@@ -97,7 +97,7 @@ public sealed class SignInTests(PostgresContainer postgres)
         CookieContainer browser = new();
         await SignedInAsync(first, browser);
 
-        await using HasanaServer second = new(postgres.SharedDatabase, HasanaServer.WebOnly);
+        await using HasanaSession second = first.On(new HasanaServer(postgres.SharedDatabase, HasanaServer.WebOnly));
 
         Assert.Equal("Huda Al-Harbi", (await second.Api<ISignInService>(browser).GetStateAsync(Ct)).Person?.Name);
     }

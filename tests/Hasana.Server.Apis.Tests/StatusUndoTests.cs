@@ -31,7 +31,7 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
         _sara = await _cast.Workspace.AddPersonToAsync("Sara Nasser", (_cast.ArtId, TeamRole.Member));
         _task = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero");
     }

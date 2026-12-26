@@ -88,7 +88,7 @@ public sealed class AgentAuthorizationTests(PostgresContainer postgres)
     [Fact]
     public async Task Registrations_nobody_connected_are_forgotten_beyond_five_hundred_and_connected_ones_are_kept()
     {
-        await using TestWorkspace workspace = await StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await StartAloneAsync(postgres);
         Connected connected = await workspace.Server.Agents.ConnectAsync(workspace.Admin.Browser);
         string first = await workspace.Server.Agents.RegisterAsync("The first of many");
 

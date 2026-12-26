@@ -1,4 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 256 MB. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0Size" Value="268435456" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
@@ -15,7 +22,10 @@
   <ItemGroup>
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserBranding.cs" LinkBase="Device" />
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserCopies.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserOffline.cs" LinkBase="Device" />
     <Compile Include="..\Hasana.Server.Client.Tests\StubBrowserStorage.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StopWatching.cs" LinkBase="Device" />
+    <Compile Include="..\Hasana.Server.Client.Tests\StubChangeFeed.cs" LinkBase="Device" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hasana.Demo\Hasana.Demo.csproj" />

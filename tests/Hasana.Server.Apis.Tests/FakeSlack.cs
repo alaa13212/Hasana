@@ -57,22 +57,6 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The workspace people sign in to.</summary>
     public string SignInWorkspace { get; set; } = WORKSPACE;
 
-    public void Reset()
-    {
-        _taken.Clear();
-        _signIns.Clear();
-        _asked = 0;
-        Error = null;
-        RefusedAccount = null;
-        Status = null;
-        RetryAfter = null;
-        IsSilent = false;
-        AnsweredAccount = null;
-        HeldUntil = null;
-        IsDown = false;
-        SignInWorkspace = WORKSPACE;
-    }
-
     /// <summary>The messages taken for <paramref name="account" />, as text, oldest first.</summary>
     public IReadOnlyList<string> TextsTo(string account) => Messages.Where(message => message["channel"]!.GetValue<string>() == account).Select(message => message["text"]!.GetValue<string>()).ToList();
 

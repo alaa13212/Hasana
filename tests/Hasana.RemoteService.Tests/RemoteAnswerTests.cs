@@ -80,6 +80,31 @@ public sealed class RemoteAnswerTests
         Assert.Equal(("Broken", "c1", 500), (fault.Message, fault.CorrelationId, fault.StatusCode));
     }
 
+    /// <summary>What a proxy, or a server that is starting, answers in Hasana's place.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "", "Your session has ended. Sign in again.")]
+    [InlineData(HttpStatusCode.Forbidden, "<html>Forbidden</html>", "You don't have permission to do this.")]
+    [InlineData(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "Remote call 'Calculator/Add' returned HTTP 502 without an envelope.")]
+    [InlineData(HttpStatusCode.OK, "<html>Sign in to this network</html>", "Remote call 'Calculator/Add' returned HTTP 200 without an envelope.")]
+    public async Task An_answer_that_is_not_from_Hasana_fails_with_its_status(HttpStatusCode status, string sent, string message)
+    {
+        RemoteServiceException failure = await Assert.ThrowsAsync<RemoteServiceException>(() => AskAsync<Sum>(sent, new Sending(status, Encoding.UTF8)));
+
+        Assert.Equal((message, (int)status), (failure.Message, failure.StatusCode));
+    }
+
+    [Fact]
+    public async Task A_very_large_answer_is_read_whole()
+    {
+        string sent = $"[{string.Join(',', Enumerable.Repeat(SUM, 200_000))}]";
+
+        RemoteAnswer<IReadOnlyList<Sum>> answer = await AskAsync<IReadOnlyList<Sum>>($$"""{"status":"Ok","result":{{sent}}}""");
+
+        Assert.Equal(200_000, answer.Value.Count);
+        Assert.All(answer.Value, sum => Assert.Equal(new Sum(5, "٢ + 3"), sum));
+        Assert.Equal(Encoding.UTF8.GetByteCount(sent), answer.Json!.Value.Length);
+    }
+
     /// <summary>What a call returns when the server sends <paramref name="envelope" />.</summary>
     private static async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string envelope, Sending? sending = null)
     {

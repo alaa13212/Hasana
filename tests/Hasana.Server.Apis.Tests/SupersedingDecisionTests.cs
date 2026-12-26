@@ -55,8 +55,8 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         ProjectDecisions tab = await TabAsync(_omar);
         Assert.Equal([newer], tab.Items.Select(entry => entry.Recorded!.Id));
         RecordedDecisionSummary superseded = Assert.Single(tab.Superseded.Items).Recorded!;
-        Assert.Equal((earlier, new SupersedingDecisionView(newer, "Ship in June"), 1), (superseded.Id, superseded.SupersededBy, tab.Superseded.Count));
-        Assert.Equal(new SupersedingDecisionView(newer, "Ship in June"), (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
+        Assert.Equal((earlier, new SupersedingDecisionView(newer, "Ship in June") { ProjectId = _project }, 1), (superseded.Id, superseded.SupersededBy, tab.Superseded.Count));
+        Assert.Equal(new SupersedingDecisionView(newer, "Ship in June") { ProjectId = _project }, (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
         Assert.Equal([new SupersededDecisionView(earlier, null, "Ship in May")], (await Decisions(_omar).GetAsync(newer, Ct)).Supersedes);
         Assert.Contains(await ActivityAsync(), entry => entry is { Kind: ProjectActivityKind.DecisionSuperseded, FromLabelOrName: "Ship in May", ToLabelOrName: "Ship in June" });
         Assert.DoesNotContain((await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetOverviewAsync(_project, Ct)).Decisions, entry => entry.Recorded?.Id == earlier);
@@ -70,7 +70,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         long newer = await RecordAsync(_sami, Form("Paint it", form => form.SupersededRequestIds = [requestId]));
 
         DecisionRequestView decided = Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!);
-        Assert.Equal((true, new SupersedingDecisionView(newer, "Paint it")), (decided.IsSuperseded, decided.SupersededBy));
+        Assert.Equal((true, new SupersedingDecisionView(newer, "Paint it") { ProjectId = _project }), (decided.IsSuperseded, decided.SupersededBy));
         ProjectDecision superseded = Assert.Single((await TabAsync(_omar)).Superseded.Items).Asked!;
         Assert.Equal((requestId, newer), (superseded.RequestId, superseded.SupersededBy!.Id));
         foreach (TestWorkspace.Member told in new[] { _mona, _lina, _hana })
@@ -90,7 +90,7 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
 
         long newer = await RecordAsync(_mona, Form("Drop the hero", form => (form.ProjectId, form.SupersededRequestIds) = (secret, [requestId])));
 
-        SupersedingDecisionView named = new(newer, "Drop the hero");
+        SupersedingDecisionView named = new(newer, "Drop the hero") { ProjectId = secret };
         foreach ((TestWorkspace.Member reader, SupersedingDecisionView? expected) in new[] { (_mona, named), (_omar, null) })
         {
             ProjectDecisions tab = await TabAsync(reader);
@@ -199,8 +199,8 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
         Assert.Empty(reinstated.Supersedes);
         RecordedDecisionChangeView change = reinstated.History.Items.First(item => item.Kind == RecordedDecisionChangeKind.Reinstated);
         Assert.Equal(["Ship in May", "Which style?"], change.Unsuperseded!.Select(view => view.What));
-        Assert.Equal(new SupersedingDecisionView(second, "Print it"), (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
-        Assert.Equal(new SupersedingDecisionView(second, "Print it"), Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).SupersededBy);
+        Assert.Equal(new SupersedingDecisionView(second, "Print it") { ProjectId = _project }, (await Decisions(_omar).GetAsync(earlier, Ct)).Summary.SupersededBy);
+        Assert.Equal(new SupersedingDecisionView(second, "Print it") { ProjectId = _project }, Assert.Single((await _hana.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!).SupersededBy);
         Assert.Equal(2, await _workspace.ToldAsync(_hana, NoticeKind.DecisionSuperseded));
 
         await Decisions(_sami).WithdrawAsync(second, Ct);

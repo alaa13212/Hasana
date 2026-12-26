@@ -7,8 +7,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -44,7 +42,7 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        Workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         ArtId = await Workspace.CreateTeamAsync("Art");
         Mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (ArtId, TeamRole.Member));
         Huda = await Workspace.AddPersonToAsync("Huda Karim", (ArtId, TeamRole.Member));
@@ -89,20 +87,7 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
     };
 
     /// <summary>Runs <paramref name="act" /> while the install's address is set to <paramref name="address" />.</summary>
-    private protected async Task AtAddressAsync(string address, Func<Task> act)
-    {
-        IConfiguration configuration = Workspace.Server.Services.GetRequiredService<IConfiguration>();
-        string? before = configuration[ConfiguredAddress.PUBLIC_URL_KEY];
-        try
-        {
-            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = address;
-            await act();
-        }
-        finally
-        {
-            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = before;
-        }
-    }
+    private protected Task AtAddressAsync(string address, Func<Task> act) => Workspace.Server.WithSettingAsync((ConfiguredAddress.PUBLIC_URL_KEY, address), act);
 
     /// <summary>Lets <paramref name="time" /> go by and sends what is due then.</summary>
     private protected async Task PassAsync(TimeSpan time)

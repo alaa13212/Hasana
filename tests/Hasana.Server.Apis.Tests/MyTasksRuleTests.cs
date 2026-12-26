@@ -165,7 +165,7 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
     {
         Cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        using DueJobs due = new(Cast.Workspace.Server.Services, JobRunner<MyTaskSectionExpiry>.Type);
+        using DueJobs due = new(Cast.Workspace.Server, JobRunner<MyTaskSectionExpiry>.Type);
         await due.RunUntilAsync(async () => !await db.Jobs.AnyAsync(job => job.Type == typeof(MyTaskSectionExpiry).FullName, Ct), "The time to undo the removal did not end");
     }
 }

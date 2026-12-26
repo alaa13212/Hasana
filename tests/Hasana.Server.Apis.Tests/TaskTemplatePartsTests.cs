@@ -135,7 +135,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         long secret = await _air.Huda.CreateProjectAsync("Secret", (_air.Id, ItemVisibility.Private));
         long points = await Templates.AddFieldAsync(Cast.ProjectId, "Points");
         long length = await Templates.AddFieldAsync(airing, "Length");
-        long urgent = await Templates.AddTagAsync(Cast.ProjectId, "Urgent");
+        long urgent = await Templates.AddTagAsync(Cast.ProjectId, "Before noon");
         long live = await Templates.AddTagAsync(airing, "Live");
         long id = await Templates.CreateAsync("Launch");
         long brief = await Templates.UploadAsync((id, "brief.png"));
@@ -160,7 +160,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         TaskDetail task = await ReadAsync(made.TaskId);
 
         Assert.Equal((["Airing"], 1), (made.LeftOut.Projects, made.LeftOut.PrivateProjectCount), Comparing);
-        Assert.Equal((["Points"], ["Urgent"], ["Omar Haddad"], ["brief.png"]), (made.LeftOut.Fields, made.LeftOut.Tags, made.LeftOut.Followers, made.LeftOut.Files), ComparingAll);
+        Assert.Equal((["Points"], ["Before noon"], ["Omar Haddad"], ["brief.png"]), (made.LeftOut.Fields, made.LeftOut.Tags, made.LeftOut.Followers, made.LeftOut.Files), ComparingAll);
         Assert.Equal((Cast.ProjectId, 0, 0, Cast.Dina.Id), (Assert.Single(task.Homes).ProjectId, task.Tags.Count, task.Attachments!.Count, Assert.Single(task.Followers).Id));
 
         await Templates.SaveAsync((Sami, id), tasks => tasks[0].TagIds.Clear());

@@ -30,7 +30,7 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (await _workspace.CreateTeamAsync("Engineering"), TeamRole.Member));

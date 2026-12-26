@@ -208,11 +208,8 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_Report_is_answered_when_the_database_fails_to_remember_that_it_was_opened()
     {
         await CompleteAsync(Cast.Mona, await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero"));
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        await db.Database.ExecuteSqlAsync($"ALTER TABLE opened_reports RENAME TO opened_reports_gone", Ct);
-
-        Assert.Equal(1, (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks.Completed);
-        await db.Database.ExecuteSqlAsync($"ALTER TABLE opened_reports_gone RENAME TO opened_reports", Ct);
+        using (FailingWrites.Of(Cast.Workspace.Server, "INSERT INTO opened_reports "))
+            Assert.Equal(1, (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks.Completed);
 
         Assert.Empty((await Cast.Workspace.Server.Api<IReportListService>(Cast.Mona.Browser).GetAsync(Ct)).Opened);
     }

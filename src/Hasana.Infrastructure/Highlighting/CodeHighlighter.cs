@@ -15,10 +15,10 @@ internal sealed class CodeHighlighter : ICodeHighlighter
     /// <summary>How many coloured parts a text may have before it stays without colours.</summary>
     private const int MAX_SPANS = 200_000;
 
-    /// <summary>How long one read of a line may take. A line that takes longer is read once more: the first use of a grammar is slow.</summary>
-    private static readonly TimeSpan LINE_LIMIT = TimeSpan.FromMilliseconds(200);
-
     private readonly Registry _registry = new(new RegistryOptions(ThemeName.LightPlus));
+
+    /// <summary>How long the first read of a line may take. A line that takes longer is read once more, for as long as its text has left: the first use of a grammar and a busy server are slow.</summary>
+    public TimeSpan LineLimit { get; init; } = TimeSpan.FromMilliseconds(200);
 
     public bool Load(string language)
     {
@@ -35,6 +35,7 @@ internal sealed class CodeHighlighter : ICodeHighlighter
             return null;
 
         List<IReadOnlyList<CodeSpan>> read = new(lines.Count);
+        TimeBudget time = new(CodeHighlighters.READ_LIMIT);
         IStateStack? state = null;
         int count = 0;
         foreach (string line in lines)
@@ -47,9 +48,9 @@ internal sealed class CodeHighlighter : ICodeHighlighter
             }
 
             long started = Stopwatch.GetTimestamp();
-            ITokenizeLineResult result = grammar.TokenizeLine(line, state, LINE_LIMIT);
-            if (Stopwatch.GetElapsedTime(started) >= LINE_LIMIT)
-                result = grammar.TokenizeLine(line, state, LINE_LIMIT);
+            ITokenizeLineResult result = grammar.TokenizeLine(line, state, LineLimit);
+            if (Stopwatch.GetElapsedTime(started) >= LineLimit)
+                result = ReadAgain(limit => grammar.TokenizeLine(line, state, limit), time);
 
             state = result.RuleStack;
             List<CodeSpan> spans = SpansOf(result.Tokens, line.Length);
@@ -61,6 +62,14 @@ internal sealed class CodeHighlighter : ICodeHighlighter
         }
 
         return read;
+    }
+
+    /// <summary>The whole of a line read by <paramref name="read" /> in what is left of <paramref name="time" />; stops the text when that is too short.</summary>
+    private static ITokenizeLineResult ReadAgain(Func<TimeSpan, ITokenizeLineResult> read, TimeBudget time)
+    {
+        TimeSpan left = time.Left;
+        ITokenizeLineResult? result = left > TimeSpan.Zero ? read(left) : null;
+        return result is not null && time.Left > TimeSpan.Zero ? result : throw new OperationCanceledException("A line took all the time its text had.");
     }
 
     private IGrammar? GrammarOf(string language) => CodeLanguages.ScopeOf(language) is { } scope ? _registry.LoadGrammar(scope) : null;

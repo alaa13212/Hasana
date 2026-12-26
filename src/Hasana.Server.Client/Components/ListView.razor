@@ -91,6 +91,9 @@
     /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
     public const int MAX_ROWS_SHOWN_AT_ONCE = 1000;
 
+    /// <summary>How many rows a longer list shows while it waits.</summary>
+    public const int FIRST_ROWS = 40;
+
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
 
@@ -113,7 +116,7 @@
 
     private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
 
-    /// <summary>Whether the rows wait to show with what the reader may change of them.</summary>
+    /// <summary>Whether the rows after the first wait to show with what the reader may change of them.</summary>
     private bool IsAwaitingRights => _editing?.IsAwaitingRights == true;
 
     protected override bool CanMovePastSection => true;
@@ -190,6 +193,16 @@
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 
+    /// <summary>Those of <paramref name="tasks" /> that show now: all of them, or while rows wait those among the first <see cref="FIRST_ROWS" /> that are not folded away.</summary>
+    private IEnumerable<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks)
+    {
+        if (!IsAwaitingRights)
+            return tasks;
+
+        HashSet<long> first = ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Take(FIRST_ROWS).Select(task => task.Id).ToHashSet();
+        return tasks.Where(task => first.Contains(task.Id));
+    }
+
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
 
     private static string RowId(TaskRow task) => $"task-{task.Id}";
@@ -222,11 +235,8 @@
 
     private RenderFragment Rows(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
     {
-        if (IsAwaitingRights)
-            return;
-
         DateOnly? today = Calendar?.Today;
-        @foreach (TaskRow task in tasks)
+        @foreach (TaskRow task in ShownNow(tasks))
         {
             TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Detail, OpenTaskId) : null };
             <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">

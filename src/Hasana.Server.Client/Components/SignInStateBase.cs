@@ -69,13 +69,13 @@ public abstract class SignInStateBase : ComponentBase, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>Takes <paramref name="late" /> in place of the copy read before it; when somebody else or nobody is signed in, removes the copies and opens the page anew.</summary>
+    /// <summary>Takes <paramref name="late" /> in place of the copy read before it; when somebody else or nobody is signed in, or the person became or no longer is a workspace admin, removes the copies and opens the page anew.</summary>
     private async Task ReplaceAsync(SignInState late)
     {
         if (_isDisposed || late == State)
             return;
 
-        if (late.Person?.Id != State?.Person?.Id)
+        if ((late.Person?.Id, late.Person?.IsWorkspaceAdmin) != (State?.Person?.Id, State?.Person?.IsWorkspaceAdmin))
         {
             await Copies.ClearAsync();
             Address.Refresh(forceReload: true);

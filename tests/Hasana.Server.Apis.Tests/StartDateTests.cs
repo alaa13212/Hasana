@@ -26,7 +26,7 @@ public sealed class StartDateTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres));
         _huda = await _cast.Workspace.AddPersonToAsync("Huda Karim", (_cast.EngineeringId, TeamRole.Member));
         _task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");
         await _cast.Mona.AssignTeamAsync(_task, _cast.EngineeringId);

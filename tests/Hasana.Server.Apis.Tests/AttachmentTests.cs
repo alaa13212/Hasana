@@ -186,7 +186,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(false)]
     public async Task The_size_limit_holds_whether_or_not_the_length_is_told_up_front(bool isLengthTold)
     {
-        await UseIsolatedAsync();
+        await StartAgainAsync();
         await LimitToAsync(1);
         Assert.Equal(MEGABYTE, await Files(_mona).Service.GetSizeLimitAsync(Ct));
 
@@ -268,7 +268,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_comments_file_is_taken_off_by_its_author_only()
     {
-        await UseIsolatedAsync(shouldRunJobs: true);
+        await StartAgainAsync(shouldRunJobs: true);
         long id = await DraftAsync(_sara, "hero.png");
         await PostAsync(_sara, id);
         Assert.False(Assert.Single((await DetailAsync()).Attachments!).CanRemove);
@@ -335,7 +335,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Taking_a_file_off_records_it_and_keeps_the_file_until_an_admin_purges_it()
     {
-        await UseIsolatedAsync(shouldRunJobs: true);
+        await StartAgainAsync(shouldRunJobs: true);
         long id = await UploadAsync(_mona, "hero.png");
 
         await Files(_sara).Service.RemoveAsync(id, Ct);
@@ -351,7 +351,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_upload_nobody_posts_is_forgotten_after_a_day_and_a_posted_one_is_not()
     {
-        await UseIsolatedAsync(shouldRunJobs: true);
+        await StartAgainAsync(shouldRunJobs: true);
         await DraftAsync(_sara, "abandoned.png");
         long posted = await DraftAsync(_sara, "posted.png");
         await PostAsync(_sara, posted);
@@ -463,12 +463,12 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     private static string Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out IEnumerable<string>? values) || response.Content.Headers.TryGetValues(name, out values) ? string.Join(", ", values) : string.Empty;
 
-    private async Task UseIsolatedAsync(bool shouldRunJobs = false)
+    private async Task StartAgainAsync(bool shouldRunJobs = false)
     {
         await _workspace.DisposeAsync();
         _workspace = shouldRunJobs
-            ? await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers)
-            : await TestWorkspace.StartIsolatedAsync(postgres);
+            ? await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers)
+            : await TestWorkspace.StartAloneAsync(postgres);
         await SeedWorkspaceAsync();
     }
 

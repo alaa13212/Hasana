@@ -10,10 +10,12 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>A demo site's database, filled once from the demo data that comes with it.</summary>
 public sealed class DemoInstall(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int CONNECTIONS = 10;
+
     internal const string ACCESS_CODE = "come in";
 
     internal DemoSettings Settings { get; } = new(
-        new NpgsqlConnectionStringBuilder(postgres.SharedDatabase) { Database = "hasana_demo", MaxPoolSize = PostgresContainer.ADMIN_CONNECTIONS }.ConnectionString,
+        new NpgsqlConnectionStringBuilder(postgres.SharedDatabase) { Database = "hasana_demo", MaxPoolSize = CONNECTIONS }.ConnectionString,
         Path.Combine(AppContext.BaseDirectory, "sample.json"))
     { AccessCode = ACCESS_CODE, ManageCode = "manage" };
 

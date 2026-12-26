@@ -184,6 +184,8 @@ else
 
     protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
 
+    protected override bool ShouldShowRecent => true;
+
     protected override void Forget()
     {
         _isCompletedOpen = null;

@@ -660,10 +660,17 @@
     private void Close()
     {
         if (OpenedId is { } id)
-            _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : _rows.Find(row => !row.IsGroup && row.Has(id))?.LinkId;
+            _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : RowToReturnTo(id)?.LinkId;
 
         _openTaskId = null;
         Navigation.NavigateTo(InboxLink.PathOf(Shown));
+    }
+
+    /// <summary>The row of the item with <paramref name="id" />, or the first row when that one is too far down to be drawn; null when the item is not listed.</summary>
+    private InboxRow? RowToReturnTo(long id)
+    {
+        InboxRow? row = _rows.Find(row => !row.IsGroup && row.Has(id));
+        return row is null || _window?.IsShown(PlaceOf(row)) != false ? row : _rows[0];
     }
 
     /// <summary>Marks the queue shown seen, or every queue with something new when all show.</summary>

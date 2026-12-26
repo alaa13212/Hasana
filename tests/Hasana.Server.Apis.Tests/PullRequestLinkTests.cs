@@ -32,7 +32,7 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
@@ -170,7 +170,7 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task Requests_to_two_servers_at_once_share_one_limit()
     {
-        await using HasanaServer second = new(_workspace.Server.Database, HasanaServer.WebOnly);
+        HasanaSession second = _workspace.AddServer();
         second.GitHub.Pull(7);
         GitHub.Pull(7);
         long[] ids = [_task, await _mona.QuickAddOwnAsync(_project, "Light the hero")];
@@ -196,8 +196,7 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         await WaitForQueryAsync();
 
         await _mona.RenameAsync(_task, "Build the villain").WaitAsync(TimeSpan.FromSeconds(20), Ct);
-        await using (HasanaDbContext db = _workspace.OpenDatabase())
-            Assert.Equal(0, await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'").SingleAsync(Ct));
+        Assert.Equal(0, await _workspace.Server.CountIdleTransactionsAsync());
 
         await OfferPullRequestsAsync(false);
         answer.SetResult();

@@ -186,7 +186,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Changing_the_month_a_goal_year_starts_moves_no_goal_and_new_periods_follow_it()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         IGoalService goals = workspace.Server.Api<IGoalService>(workspace.Admin.Browser);
         IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
         long goal = await goals.CreateGoalAsync(New("Enter Egypt", null), Ct);

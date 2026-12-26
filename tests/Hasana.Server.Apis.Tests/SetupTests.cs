@@ -20,7 +20,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task A_fresh_install_is_not_set_up_and_nobody_is_signed_in()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
 
         SignInState state = await server.Api<ISignInService>().GetStateAsync(Ct);
 
@@ -31,7 +31,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_signs_the_first_workspace_admin_in()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer browser = new();
 
         await server.Api<ISetupService>(browser).SetUpAsync(Form(), Ct);
@@ -46,7 +46,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_stores_the_organisation_settings_in_the_database()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.WorkWeek = [DayOfWeek.Monday, DayOfWeek.Sunday, DayOfWeek.Monday]), Ct);
 
@@ -65,7 +65,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task The_first_workspace_admin_keeps_the_language_they_set_up_in_not_the_workspace_default()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
 
         await server.Api<ISetupService>().SetUpAsync(Form(form => form.AdminLanguage = Language.ENGLISH), Ct);
 
@@ -77,7 +77,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Setup_refuses_a_password_under_14_characters_and_creates_nobody()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
             server.Api<ISetupService>().SetUpAsync(Form(form => form.Password = "13 characters"), Ct));
@@ -89,7 +89,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Once_set_up_setup_is_refused()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         ISetupService setup = server.Api<ISetupService>();
         await setup.SetUpAsync(Form(), Ct);
 
@@ -101,7 +101,7 @@ public sealed class SetupTests(PostgresContainer postgres)
     [Fact]
     public async Task Two_setups_at_once_create_one_workspace_admin()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         ISetupService setup = server.Api<ISetupService>();
 
         Task[] setups = [setup.SetUpAsync(Form(), Ct), setup.SetUpAsync(Form(form => form.AdminEmail = "second@example.com"), Ct)];

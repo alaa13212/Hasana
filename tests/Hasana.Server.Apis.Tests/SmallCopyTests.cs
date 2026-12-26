@@ -34,7 +34,7 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
     private long _project;
     private long _task;
 
-    public async ValueTask InitializeAsync() => await SeedAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+    public async ValueTask InitializeAsync() => await SeedAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
 
     public async ValueTask DisposeAsync()
     {
@@ -259,7 +259,7 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task UseAsync(Action<IWebHostBuilder> configure)
     {
         await _workspace.DisposeAsync();
-        await SeedAsync(await TestWorkspace.StartIsolatedAsync(postgres, configure));
+        await SeedAsync(await TestWorkspace.StartAloneAsync(postgres, configure));
     }
 
     private Task UseMakerAsync(ISmallCopyMaker maker) => UseAsync(builder => builder.ConfigureTestServices(services => services.AddSingleton(maker)));

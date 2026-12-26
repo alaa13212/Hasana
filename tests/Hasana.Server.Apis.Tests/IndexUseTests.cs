@@ -13,35 +13,22 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string NO_WHOLE_TABLES = "-c enable_seqscan=off";
 
-    /// <summary>Adds 2,000 standing tasks, and as many comments and history entries, then counts the rows for the planner.</summary>
-    private const string FILL =
-        """
-        INSERT INTO tasks (project_id, name, description, description_version, status, position, created_at, push_count, shift_push_count, is_milestone, is_outside, is_with_reviewers, search_text, name_search_text)
-        SELECT task.project_id, 'Budget ' || number, '', 0, task.status, number, task.created_at, 0, 0, false, false, false, 'budget ' || number, 'budget ' || number
-        FROM tasks task CROSS JOIN generate_series(1, 2000) number;
-        INSERT INTO comments (task_id, author_kind, body, created_at, search_text)
-        SELECT id, 0, 'Done', created_at, 'done' FROM tasks;
-        INSERT INTO task_activities (task_id, actor_kind, at, kind)
-        SELECT id, 0, created_at, 'Created' FROM tasks;
-        ANALYZE tasks, comments, task_activities;
-        """;
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
-    private HasanaServer _server = null!;
+    private HasanaSession _server = null!;
     private long _task;
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        _task = await lina.QuickAddAsync(await lina.CreateProjectAsync("Spring release", art), "Landing page");
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-            await db.Database.ExecuteSqlRawAsync(FILL, Ct);
-
-        _server = new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES }.ConnectionString, HasanaServer.WebOnly);
+        long project = await lina.CreateProjectAsync("Spring release", art);
+        _task = await lina.QuickAddAsync(project, "Zigzag page");
+        await FillAsync(project);
+        _server = _workspace.Server.On(new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES }.ConnectionString, HasanaServer.WebOnly));
+        _server.ReadAll();
     }
 
     public async ValueTask DisposeAsync()
@@ -51,13 +38,13 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("landing", "ix_tasks_name_search_text_words", "ix_tasks_name_search_text_parts")]
-    [InlineData("la", "ix_tasks_name_search_text_words")]
+    [InlineData("zigzag", "ix_tasks_name_search_text_words", "ix_tasks_name_search_text_parts")]
+    [InlineData("zi", "ix_tasks_name_search_text_words")]
     public Task Suggesting_a_task_finds_its_name_by_index(string typed, params string[] indexes) =>
         AssertUsesAsync(indexes, async () =>
         {
             IReadOnlyList<SearchSuggestion> found = await Api<ISearchService>().SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = typed }, Ct);
-            Assert.Equal(_task, Assert.Single(found).Id);
+            Assert.Contains(_task, found.Select(task => task.Id));
         });
 
     [Fact]
@@ -67,6 +54,23 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public Task The_Decisions_of_a_task_find_the_tasks_merged_into_it_by_index() =>
         AssertUsesAsync(["ix_task_activities_target_id"], () => Api<IRecordedDecisionService>().GetForTaskAsync(_task, Ct));
+
+    /// <summary>Adds 2,000 standing tasks to the project, and as many comments and history entries, then counts the rows for the planner.</summary>
+    private async Task FillAsync(long project)
+    {
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO tasks (project_id, name, description, description_version, status, position, created_at, push_count, shift_push_count, is_milestone, is_outside, is_with_reviewers, search_text, name_search_text)
+             SELECT task.project_id, 'Budget ' || number, '', 0, task.status, number, task.created_at, 0, 0, false, false, false, 'budget ' || number, 'budget ' || number
+             FROM tasks task CROSS JOIN generate_series(1, 2000) number WHERE task.project_id = {project};
+             INSERT INTO comments (task_id, author_kind, body, created_at, search_text)
+             SELECT id, 0, 'Done', created_at, 'done' FROM tasks WHERE project_id = {project};
+             INSERT INTO task_activities (task_id, actor_kind, at, kind)
+             SELECT id, 0, created_at, 'Created' FROM tasks WHERE project_id = {project};
+             ANALYZE tasks, comments, task_activities;
+             """, Ct);
+    }
 
     private T Api<T>() where T : notnull => _server.Api<T>(_workspace.Admin.Browser);
 
@@ -78,7 +82,7 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
 
         await read();
 
-        await using (NpgsqlConnection idle = new(_server.ConnectionString))
+        await using (NpgsqlConnection idle = new(_server.Database))
             NpgsqlConnection.ClearPool(idle);
 
         await CodeWaits.UntilAsync(async () =>

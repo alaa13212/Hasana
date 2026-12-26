@@ -110,33 +110,6 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             _refreshTokens.TryRemove(token, out _);
     }
 
-    /// <summary>Restores the provider to its initial state between isolated tests.</summary>
-    public void Reset()
-    {
-        _grants.Clear();
-        _refreshTokens.Clear();
-        _consented.Clear();
-        HasRefreshTokens = true;
-        ShouldWithholdRefreshTokens = false;
-        IsGoogle = false;
-        IsEntra = false;
-        IsDown = false;
-        IsClientRefused = false;
-        IsCodeReadFirst = false;
-        IsCallbackRefused = false;
-        IsOwnSignInRefused = false;
-        AnswerConfiguration = null;
-        AnswerTokens = null;
-        WhileConfigurationIsRead = null;
-        WhileTokensAreSent = null;
-        RefreshedAccount = null;
-        ChangeRefreshedIdToken = null;
-        ShouldSendEmailVerifiedAsText = false;
-        _configurationCount = 0;
-        _refreshCount = 0;
-        _requestCount = 0;
-    }
-
     /// <summary>
     ///     Plays <paramref name="account" /> signing in at the address Hasana sent the browser to, and returns what the
     ///     provider sends the browser back to Hasana with.

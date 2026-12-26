@@ -95,7 +95,7 @@ public sealed class HostFilteringTests(PostgresContainer postgres)
 
     private static IEnumerable<(string, HttpStatusCode)> All(HttpStatusCode status, params string[] hosts) => hosts.Select(host => (host, status));
 
-    private Task<TestWorkspace> StartAsync(params (string Key, string Value)[] settings) => TestWorkspace.StartIsolatedAsync(postgres, builder =>
+    private Task<TestWorkspace> StartAsync(params (string Key, string Value)[] settings) => TestWorkspace.StartAloneAsync(postgres, builder =>
     {
         HasanaServer.WebOnly(builder);
         foreach ((string key, string value) in settings)

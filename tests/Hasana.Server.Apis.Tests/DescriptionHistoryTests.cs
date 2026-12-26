@@ -33,7 +33,7 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.AgentTools);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.AgentTools);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));

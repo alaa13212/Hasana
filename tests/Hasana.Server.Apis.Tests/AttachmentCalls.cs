@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Sends, reads and takes off attached files over HTTP, as a member's browser does.</summary>
-internal sealed class AttachmentCalls(TestWorkspace workspace, TestWorkspace.Member member, HasanaServer? server = null)
+internal sealed class AttachmentCalls(TestWorkspace workspace, TestWorkspace.Member member, HasanaSession? server = null)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

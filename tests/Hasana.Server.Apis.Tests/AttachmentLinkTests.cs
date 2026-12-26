@@ -31,7 +31,7 @@ public sealed class AttachmentLinkTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
         _omar = await _workspace.AddPersonAsync("Omar Salem");

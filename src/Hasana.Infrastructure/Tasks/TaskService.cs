@@ -127,7 +127,7 @@ internal sealed class TaskService(
             Pause = pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
             RelatedTasks = await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
+            CanFollow = isReadThroughProject || !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
             CompletionRefusal = await FindCompletionRefusalAsync(task, review is not null || decisions.Count > 0, cancellationToken),
             Appreciations = await appreciations.ReadViewAsync(task, callerId, cancellationToken),
@@ -469,11 +469,10 @@ internal sealed class TaskService(
         return new ReviewedTask(task, state).CheckManualStatus(task.Status.NextByHand())?.ToRefusal();
     }
 
-    /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
+    /// <summary>The attachments on a task the caller may read and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<Attachment> attachments = await db.ReadableAttachments(scope).AsNoTracking()
+        List<Attachment> attachments = await db.Attachments.OnStandingTasks(db).AsNoTracking()
             .Include(attachment => attachment.AddedBy).Include(attachment => attachment.Comment).Include(attachment => attachment.Answers)
             .Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft && attachment.ReviewRoundId == null && attachment.DecisionRoundId == null)
             .ToListAsync(cancellationToken);

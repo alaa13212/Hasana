@@ -17,7 +17,7 @@ public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) :
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         await SetSourceAsync(TeamSource.ProviderGroups);
     }
@@ -69,9 +69,7 @@ public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) :
         Server.Provider.WhileConfigurationIsRead = async () =>
         {
             asked++;
-            await using HasanaDbContext db = Server.OpenDatabase();
-            held += await db.Database.SqlQueryRaw<int>(
-                "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'").SingleAsync(Ct);
+            held += await Server.CountIdleTransactionsAsync();
         };
 
         Assert.Equal(HttpStatusCode.OK, (await Server.Agents.PostTokenAsync(form)).Status);

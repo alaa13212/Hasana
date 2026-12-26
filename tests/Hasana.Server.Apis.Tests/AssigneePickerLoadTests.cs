@@ -19,7 +19,7 @@ public sealed class AssigneePickerLoadTests(PostgresContainer postgres)
     [Fact]
     public async Task Assignee_loads_match_intake_member_load_across_teams_undated_and_private_tasks_excluding_closed_and_deleted()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         await workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser).ChangeAsync(new OrganisationSettingsForm { MemberCapacity = 4 }, Ct);
 
         long backend = await workspace.CreateTeamAsync("Backend");
@@ -66,7 +66,7 @@ public sealed class AssigneePickerLoadTests(PostgresContainer postgres)
     [Fact]
     public async Task Only_people_in_teams_with_SeeWorkload_are_sent_and_portfolio_workloads_do_not_count()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long parent = await workspace.CreateTeamAsync("Product");
         long subteam = await workspace.CreateTeamAsync("Platform", parent);
         long external = await workspace.CreateTeamAsync("Marketing");
@@ -106,7 +106,7 @@ public sealed class AssigneePickerLoadTests(PostgresContainer postgres)
     [Fact]
     public async Task Guests_non_assigners_and_non_readers_receive_no_counts_or_unknown_task()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long engineering = await workspace.CreateTeamAsync("Engineering");
         long other = await workspace.CreateTeamAsync("Design");
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));

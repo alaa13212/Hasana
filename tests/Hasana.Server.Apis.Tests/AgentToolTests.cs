@@ -44,7 +44,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Mona leads Art and Air and reads everything; Huda is in Art; Omar is in no team and follows the task.</summary>
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _air = await _workspace.CreateTeamAsync("Air");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
@@ -310,7 +310,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "Ship it" }, Ct);
         await using (HasanaDbContext db = _workspace.OpenDatabase())
-            await db.Comments.ExecuteUpdateAsync(rows => rows.SetProperty(comment => comment.AuthorId, (long?)null), Ct);
+            await db.Comments.Where(comment => comment.TaskId == _task).ExecuteUpdateAsync(rows => rows.SetProperty(comment => comment.AuthorId, (long?)null), Ct);
 
         await using McpClient agent = await OpenAsync(_mona);
 

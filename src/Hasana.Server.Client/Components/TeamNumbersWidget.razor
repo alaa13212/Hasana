@@ -28,6 +28,8 @@
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;
 
+    protected override bool ShouldShowRecent => true;
+
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
 
     /// <summary>Counts again after a task was changed on the page.</summary>

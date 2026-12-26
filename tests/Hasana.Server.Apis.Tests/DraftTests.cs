@@ -35,7 +35,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
 
     private DraftPlace Here => DraftPlace.OfComment(_task);
 
-    public async ValueTask InitializeAsync() => await SeatAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+    public async ValueTask InitializeAsync() => await SeatAsync(await TestWorkspace.StartAloneAsync(postgres));
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -138,7 +138,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Discarding_a_draft_or_dropping_one_of_its_files_releases_the_file()
     {
-        await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+        await UseAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
         long kept = await UploadAsync(_mona, "kept.png");
         long dropped = await UploadAsync(_mona, "dropped.png");
         SaveDraftForm form = CommentWith("Here", kept);
@@ -160,7 +160,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_drafts_files_outlast_the_day_an_abandoned_upload_is_given()
     {
-        await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+        await UseAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
         long held = await UploadAsync(_mona, "held.png");
         await UploadAsync(_mona, "abandoned.png");
         await SaveAsync(_mona, CommentWith("Here", held));
@@ -280,7 +280,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task An_agent_has_no_draft_tool_and_its_saves_and_comments_leave_drafts_alone()
     {
-        await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.AgentTools));
+        await UseAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.AgentTools));
         await SaveAsync(_mona, "Mine");
         Connected connected = await _workspace.Server.Agents.ConnectAsync(_mona.Browser);
         McpClient agent = await _workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);

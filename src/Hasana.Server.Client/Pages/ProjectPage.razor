@@ -15,6 +15,8 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.ProjectTemplates
+@using Hasana.Server.Client.Reading
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
@@ -211,6 +213,8 @@ else
 
     private const int PROJECT_TAB_COUNT = 7;
 
+    private static readonly string PROJECT = RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetProjectAsync));
+
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
 
@@ -325,6 +329,9 @@ else
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
     }
+
+    protected override AskedRead? AskEarly(IEarlyAnswers early) =>
+        OpenTask is null && NamedView is null ? early.Ask<ProjectDetail>(new EarlyRead(PROJECT, RemoteJson.ToElement(QueryFor(Layout)))) : null;
 
     /// <summary>The shape of what the address names, before it is read.</summary>
     private LoadingShape ShapeShown =>

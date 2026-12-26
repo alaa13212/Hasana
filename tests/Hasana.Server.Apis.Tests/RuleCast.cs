@@ -137,10 +137,10 @@ internal sealed class RuleCast(ArtTeamCast cast)
     }
 
     /// <summary>Runs the Rules on <paramref name="server" />, or the cast's own, until none waits to run or to be looked over. The clock moves only to the time a failed run is tried again.</summary>
-    public async Task RunAsync(HasanaServer? server = null)
+    public async Task RunAsync(HasanaSession? server = null)
     {
         FakeTimeProvider clock = server?.Clock ?? cast.Workspace.Server.Clock;
-        using DueJobs due = DueOn(server?.Services ?? cast.Workspace.Server.Services);
+        using DueJobs due = DueOn(server ?? cast.Workspace.Server);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         for (int runs = 0; await NextAsync(db) is { } next; runs++)
         {
@@ -158,7 +158,7 @@ internal sealed class RuleCast(ArtTeamCast cast)
     /// <summary>Runs the Rules until <paramref name="count" /> runs failed and wait for another attempt.</summary>
     public async Task RunUntilFailedAsync(int count)
     {
-        using DueJobs due = DueOn(cast.Workspace.Server.Services);
+        using DueJobs due = DueOn(cast.Workspace.Server);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         await due.RunUntilAsync(async () => await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) >= count, "The Rules did not fail");
     }
@@ -223,7 +223,7 @@ internal sealed class RuleCast(ArtTeamCast cast)
         cast.Mona.Homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = cast.ProjectId, SectionId = sectionId }, Ct);
 
     /// <summary>The due jobs that run Rules or look them over.</summary>
-    private static DueJobs DueOn(IServiceProvider services) => new(services, JobRunner<RunRules>.Type, JobRunner<CheckRules>.Type);
+    private static DueJobs DueOn(HasanaSession server) => new(server, JobRunner<RunRules>.Type, JobRunner<CheckRules>.Type);
 
     /// <summary>The first job that runs Rules or looks them over and has not ended.</summary>
     private static Task<Job?> NextAsync(HasanaDbContext db) =>

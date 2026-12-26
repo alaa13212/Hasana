@@ -21,7 +21,7 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _omar = await _workspace.AddPersonAsync("Omar Haddad");
@@ -57,7 +57,7 @@ public sealed class AgentDecisionToolTests(PostgresContainer postgres) : IAsyncL
 
         Assert.Equal(newer.Id, Assert.Single(listed.Items).Recorded!.Id);
         RecordedDecisionSummary superseded = Assert.Single(listed.Superseded.Items).Recorded!;
-        Assert.Equal((earlier.Id, new SupersedingDecisionView(newer.Id, "Ship in June")), (superseded.Id, superseded.SupersededBy));
+        Assert.Equal((earlier.Id, new SupersedingDecisionView(newer.Id, "Ship in June") { ProjectId = _project }), (superseded.Id, superseded.SupersededBy));
     }
 
     [Fact]

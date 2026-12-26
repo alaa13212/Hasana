@@ -305,7 +305,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         long rule = await Rules.MakeAsync(("Extend", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
             RuleCast.SetDate(RuleDate.Due, (new RuleDay(3, RuleDayUnit.Days), RuleDate.Due)), RuleCast.MoveTo(section), RuleCast.Say("Extended"));
 
-        await using (await FailingWrites.OfMovesAsync(Cast))
+        using (FailingWrites.OfMoves(Cast))
         {
             await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
             await Rules.RunUntilFailedAsync(1);

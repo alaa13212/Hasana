@@ -14,7 +14,6 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -47,12 +46,8 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options =>
-                options.AddInterceptors(_organisationHeld, _invitesRead, _inviteAdded, _mappingsRead, _connectionsRead, _providerRead, _gitHubRead)));
-        });
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
+        _workspace.Server.Intercept(_organisationHeld, _invitesRead, _inviteAdded, _mappingsRead, _connectionsRead, _providerRead, _gitHubRead);
         _sara = await _workspace.AddAdminAsync("Sara Al-Qahtani");
     }
 
@@ -181,6 +176,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
             await db.Database.OpenConnectionAsync(Ct);
             await db.Database.ExecuteSqlAsync($"SET lock_timeout = '200ms'", Ct);
             failure = (await Record.ExceptionAsync(() => SetDeactivatedAsync(db, HasanaServer.START)) as PostgresException)?.SqlState;
+            await db.Database.ExecuteSqlAsync($"RESET lock_timeout", Ct);
         });
 
         await As<IInviteService>(_sara).InviteAsync(InviteTests.Form(), Ct);

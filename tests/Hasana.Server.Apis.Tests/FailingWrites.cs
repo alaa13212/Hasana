@@ -1,40 +1,58 @@
-using Hasana.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Has the database fail one kind of write until it is disposed.</summary>
-internal sealed class FailingWrites : IAsyncDisposable
+/// <summary>Has one kind of the calling test's writes fail until it is disposed.</summary>
+internal sealed class FailingWrites : DbCommandInterceptor, IDisposable
 {
-    private const string FUNCTION = "CREATE FUNCTION fail_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'The test fails this write'; END $$;";
-    private const string OF_MOVES = FUNCTION + "CREATE TRIGGER fail_write BEFORE UPDATE ON task_homes FOR EACH ROW EXECUTE FUNCTION fail_write();";
-    private const string OF_TAGS = FUNCTION + "CREATE TRIGGER fail_write BEFORE INSERT ON task_tags FOR EACH ROW EXECUTE FUNCTION fail_write();";
+    private readonly string[] _writes;
+    private readonly long? _id;
+    private bool _isOver;
 
-    private const string OF_MY_TASKS = FUNCTION + "CREATE TRIGGER fail_write BEFORE INSERT OR UPDATE ON my_task_places FOR EACH ROW EXECUTE FUNCTION fail_write();";
-
-    private readonly ArtTeamCast _cast;
-
-    private FailingWrites(ArtTeamCast cast) => _cast = cast;
-
-    /// <summary>Fails every move of a task in a project.</summary>
-    public static Task<FailingWrites> OfMovesAsync(ArtTeamCast cast) => StartAsync(cast, OF_MOVES);
-
-    /// <summary>Fails every move of a task on someone's My Tasks.</summary>
-    public static Task<FailingWrites> OfMyTasksAsync(ArtTeamCast cast) => StartAsync(cast, OF_MY_TASKS);
-
-    /// <summary>Fails every Tag added to a task.</summary>
-    public static Task<FailingWrites> OfTagsAsync(ArtTeamCast cast) => StartAsync(cast, OF_TAGS);
-
-    public async ValueTask DisposeAsync()
+    private FailingWrites(HasanaSession server, string[] writes, long? id = null)
     {
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await db.Database.ExecuteSqlRawAsync("DROP FUNCTION fail_write() CASCADE;");
+        _writes = writes;
+        _id = id;
+        server.Intercept(this);
     }
 
-    private static async Task<FailingWrites> StartAsync(ArtTeamCast cast, string sql)
+    /// <summary>Fails every move of a task in a project.</summary>
+    public static FailingWrites OfMoves(ArtTeamCast cast) => new(cast.Workspace.Server, ["UPDATE task_homes "]);
+
+    /// <summary>Fails every move of a task on someone's My Tasks.</summary>
+    public static FailingWrites OfMyTasks(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO my_task_places ", "UPDATE my_task_places "]);
+
+    /// <summary>Fails every Tag added to a task.</summary>
+    public static FailingWrites OfTags(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO task_tags "]);
+
+    /// <summary>Fails every write on <paramref name="server" /> that holds <paramref name="write" />.</summary>
+    public static FailingWrites Of(HasanaSession server, string write) => new(server, [write]);
+
+    /// <summary>Fails every write on <paramref name="server" /> that holds the text of <paramref name="write" /> and is of the row with its id.</summary>
+    public static FailingWrites Of(HasanaSession server, (string Text, long Id) write) => new(server, [write.Text], write.Id);
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
-        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        await db.Database.ExecuteSqlRawAsync(sql, TestContext.Current.CancellationToken);
-        return new FailingWrites(cast);
+        Refuse(command);
+        return ValueTask.FromResult(result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Refuse(command);
+        return ValueTask.FromResult(result);
+    }
+
+    public void Dispose() => _isOver = true;
+
+    private bool IsOfRow(DbCommand command) => _id is not { } id
+                                               || command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is long value && value == id || parameter.Value is IEnumerable<long> values && values.Contains(id));
+
+    private void Refuse(DbCommand command)
+    {
+        if (!_isOver && _writes.Any(write => command.CommandText.Contains(write, StringComparison.Ordinal)) && IsOfRow(command))
+            throw new NpgsqlException("The test fails this write");
     }
 }

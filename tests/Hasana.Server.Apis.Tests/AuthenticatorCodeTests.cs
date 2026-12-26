@@ -42,7 +42,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task The_longest_organisation_name_still_gives_a_QR_code_a_camera_can_read()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         await using HasanaDbContext db = install.Server.OpenDatabase();
         await db.Organisations.ExecuteUpdateAsync(update => update.SetProperty(organisation => organisation.Name, new string('漢', 200)), Ct);
 
@@ -174,7 +174,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task Of_two_authenticators_added_at_once_one_is_kept_and_the_other_refused()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         string[] secrets = [AuthenticatorSecret.Create().Text, AuthenticatorSecret.Create().Text];
         await using HasanaDbContext db = install.Server.OpenDatabase();
         await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
@@ -196,7 +196,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_password_replaced_while_it_is_checked_adds_nothing_and_counts_as_a_wrong_one()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         string secret = AuthenticatorSecret.Create().Text;
         string email = install.OmarEmail;
         await using HasanaDbContext db = install.Server.OpenDatabase();
@@ -235,7 +235,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_workspace_admin_held_back_after_an_admin_sign_in_link_adds_a_code_without_a_password()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         await install.AdminRequiresCodesAsync();
         (_, string token) = await AdminSignInLinkTests.IssueAsync(install.Server);
         CookieContainer browser = new();
@@ -247,7 +247,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_member_held_back_after_signing_in_through_the_provider_adds_a_code_without_a_password()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         await SignInProviderTests.ConnectAsync(install.Server, install.AdminBrowser);
         await install.AdminRequiresCodesAsync();
         CookieContainer browser = new();
@@ -350,7 +350,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_workspace_admin_requires_codes_and_a_member_without_one_must_add_it_before_continuing()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         Assert.False((await install.OmarSession.GetStateAsync(Ct)).ShouldAddAuthenticatorCode);
 
         await install.AdminRequiresCodesAsync();
@@ -369,7 +369,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_member_who_must_add_a_code_can_still_pick_their_language()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         await install.AdminRequiresCodesAsync();
 
         await install.OmarLanguage.SaveAsync(Language.ARABIC, Ct);
@@ -381,7 +381,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task The_requirement_holds_a_member_who_signs_in_afterwards_and_the_workspace_admin_too()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         await install.AdminRequiresCodesAsync();
 
         ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
@@ -394,7 +394,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_workspace_admin_who_has_a_code_keeps_working_when_they_require_codes_and_lifts_the_requirement_again()
     {
-        await using Install install = await IsolatedInstallAsync();
+        await using Install install = await OwnInstallAsync();
         IAuthenticatorCodeService adminCodes = install.Server.Api<IAuthenticatorCodeService>(install.AdminBrowser);
         AuthenticatorSetup setup = await adminCodes.StartSetupAsync(Ct);
         await adminCodes.AddAsync(new AddAuthenticatorCodeForm { Secret = setup.Secret, Password = SetupTests.PASSWORD, Code = install.CodeFor(setup.Secret) }, Ct);
@@ -410,7 +410,8 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_password_reset_does_not_replace_the_code_so_the_member_still_signs_in_with_one()
     {
-        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
+        HasanaSession server = postgres.EmailSession();
+        Outbox outbox = server.Outbox;
         await using Install install = await InviteOmarAsync(server, postgres.NewAdminBrowser());
         string secret = await install.OmarAddsACodeAsync();
         await install.Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = install.OmarEmail }, Ct);
@@ -498,11 +499,11 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
-    private Task<Install> SharedInstallAsync() => InviteOmarAsync(postgres.SharedSession(), postgres.NewAdminBrowser());
+    private async Task<Install> SharedInstallAsync() => await InviteOmarAsync(postgres.SharedSession(), postgres.NewAdminBrowser());
 
-    private async Task<Install> IsolatedInstallAsync()
+    private async Task<Install> OwnInstallAsync()
     {
-        HasanaSession server = await HasanaServer.StartAsync(postgres);
+        HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
         return await InviteOmarAsync(server, adminBrowser);

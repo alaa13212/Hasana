@@ -121,7 +121,7 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         Assert.Equal((null, null), await NamesAsync(Cast.Omar));
     }
 
-    [Theory]
+    [Theory(DisableParallelization = true)]
     [InlineData(false)]
     [InlineData(true)]
     public async Task A_rename_waits_for_a_rule_being_saved_or_copied(bool isCopied)

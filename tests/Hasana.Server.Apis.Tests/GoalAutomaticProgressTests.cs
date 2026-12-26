@@ -202,7 +202,7 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     [Fact]
     public async Task The_daily_job_keeps_one_value_a_day_on_the_line_even_when_two_servers_run_it_at_once()
     {
-        await UseAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await UseAsync(await TestWorkspace.StartAloneAsync(postgres));
         long sub = await MakeSubgoalAsync("Sub", (Percentage(), 30));
         long empty = await MakeGoalAsync("Empty");
         await MeasureAsync(empty, Automatic(GoalMeasureKind.SubgoalAverage));

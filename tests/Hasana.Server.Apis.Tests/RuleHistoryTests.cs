@@ -212,7 +212,7 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
         };
         long rule = await _rules.MakeAsync(_cast.Mona, form);
         long task;
-        await using (await FailingWrites.OfMovesAsync(_cast))
+        using (FailingWrites.OfMoves(_cast))
         {
             task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
             await _rules.RunUntilFailedAsync(1);

@@ -1,3 +1,4 @@
+using Hasana.Application.Activity;
 using Hasana.Application.DeviceCopies;
 using Hasana.Application.Goals;
 using Hasana.Application.Projects;
@@ -148,7 +149,7 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_record_of_an_editors_last_save_goes_after_ninety_days()
     {
-        await using TestWorkspace own = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace own = await TestWorkspace.StartAloneAsync(postgres);
         await using HasanaDbContext db = own.Server.OpenDatabase();
         db.TakenSaves.Add(new TakenSave { EditorId = _editor, Number = 1, Version = 1, TakenAt = own.Server.Clock.GetUtcNow() });
         await db.SaveChangesAsync(Ct);
@@ -216,6 +217,21 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
         CopiedItems readable = await _workspace.Server.Api<IDeviceCopyService>(_writer.Browser).GetReadableAsync(new CopiedItems { TaskIds = many }, Ct);
 
         Assert.Equal([_task, last], readable.TaskIds);
+    }
+
+    [Fact]
+    public async Task A_device_gets_the_tasks_the_person_may_read_as_the_task_pane_reads_them()
+    {
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        long secret = await _writer.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
+        long secretTask = await _writer.QuickAddAsync(secret, "Merge teams");
+        IDeviceCopyService copies = _workspace.Server.Api<IDeviceCopyService>(omar.Browser);
+
+        CopiedTask copied = Assert.Single(await copies.GetTasksAsync(new CopiedTasksQuery { TaskIds = [secretTask, _task, TestWorkspace.UNKNOWN_ID] }, Ct));
+
+        Assert.Equivalent(await omar.Tasks.GetTaskAsync(_task, Ct), copied.Task);
+        Assert.Equivalent(await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(_task, Ct), copied.Activity);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCopiedItems, () => copies.GetTasksAsync(new CopiedTasksQuery { TaskIds = [.. Enumerable.Repeat(_task, CopiedTasksQuery.MAX_COUNT + 1)] }, Ct));
     }
 
     [Fact]

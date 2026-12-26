@@ -176,7 +176,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_session_trades_its_refresh_token_at_every_re_check_and_goes_on()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignedInThroughProviderAsync(server);
         ISignInService signIn = server.Api<ISignInService>(sara);
 
@@ -196,7 +196,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task Two_calls_of_one_provider_session_past_its_re_check_both_go_on_though_the_provider_refuses_a_reused_refresh_token()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignedInThroughProviderAsync(server);
         CookieContainer saraAgain = new();
         saraAgain.Add(sara.GetAllCookies());
@@ -216,7 +216,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_session_ends_at_the_re_check_after_the_provider_stops_honouring_it()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignedInThroughProviderAsync(server);
         ISignInService signIn = server.Api<ISignInService>(sara);
         server.Provider.Revoke(SARA.Subject);
@@ -231,7 +231,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_session_ends_at_the_re_check_when_the_provider_cannot_be_reached()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignedInThroughProviderAsync(server);
         server.Provider.IsDown = true;
 
@@ -243,7 +243,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_provider_without_refresh_tokens_leaves_the_re_check_to_the_account_state()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.HasRefreshTokens = false;
         CookieContainer sara = await SignedInThroughProviderAsync(server);
         ISignInService signIn = server.Api<ISignInService>(sara);
@@ -258,7 +258,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task Turning_password_sign_in_off_ends_password_sessions_at_their_re_check_and_leaves_provider_sessions_without_refresh_tokens()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.HasRefreshTokens = false;
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
@@ -282,7 +282,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_session_with_no_record_of_how_it_started_counts_as_a_password_session()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         server.Provider.HasRefreshTokens = false;
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
@@ -302,7 +302,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task Deactivating_ends_a_provider_session_that_the_provider_still_honours()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         CookieContainer sara = new();
@@ -317,7 +317,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     [Fact]
     public async Task A_deactivated_person_cannot_sign_in_through_the_provider_at_once()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         await server.SignInThroughProviderAsync(new CookieContainer(), SARA);

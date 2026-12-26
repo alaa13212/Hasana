@@ -22,7 +22,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Triagers_see_each_members_load_across_all_teams_including_private_projects_and_waiting_reviews_uncounted()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long engineering = await workspace.CreateTeamAsync("Engineering");
         long design = await workspace.CreateTeamAsync("Design");
         TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
@@ -66,7 +66,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Intake_items_past_triage_target_are_flagged_live_and_keep_age_across_forwards()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         long engineering = await workspace.CreateTeamAsync("Engineering");
         long design = await workspace.CreateTeamAsync("Design");
@@ -104,7 +104,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Crossing_triage_target_sends_one_inbox_reminder_to_leads_and_dispatchers_or_ancestor_lead()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         long parent = await workspace.CreateTeamAsync("Product");
         long engineering = await workspace.CreateTeamAsync("Engineering", parent);
         long subteam = await workspace.CreateTeamAsync("Platform", parent);
@@ -140,7 +140,7 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
     [Fact]
     public async Task Closing_and_reopening_an_intake_task_starts_a_fresh_triage_target_spell()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         long engineering = await workspace.CreateTeamAsync("Engineering");
         TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (engineering, TeamRole.Lead));
         long project = await lina.CreateProjectAsync("Core", engineering);

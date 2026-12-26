@@ -29,12 +29,12 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     public IAsanaImportService Import => workspace.Server.Api<IAsanaImportService>(workspace.Admin.Browser);
 
     /// <summary>
-    ///     Starts an isolated workspace with workers and a scanner whose Art team Lina Haddad leads, and a driver for it with Asana listing the Spring release and Old site
+    ///     Starts a workspace with workers and a scanner whose Art team Lina Haddad leads, and a driver for it with Asana listing the Spring release and Old site
     ///     projects of an Art team, and Lina and Nour Aziz as its people.
     /// </summary>
     public static async Task<(TestWorkspace Workspace, AsanaCrawlDriver Crawl, TestWorkspace.Member Lead)> StartWithArtTeamAsync(PostgresContainer postgres)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner);
         AsanaCrawlDriver crawl = new(workspace);
         long team = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));

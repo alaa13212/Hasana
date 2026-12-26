@@ -42,14 +42,14 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
     [Fact]
     public async Task Changing_the_work_week_applies_to_new_calculations_only()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         IWorkingCalendarService calendars = server.Api<IWorkingCalendarService>(browser);
         WorkingCalendar sundayToThursday = new(await calendars.GetCalendarSettingsAsync(Ct), server.Clock);
         DateOnly dueBeforeTheChange = sundayToThursday.AddWorkingDays(sundayToThursday.Today, 3);
 
-        await ChangeWorkWeekAsync(server.Database, MONDAY_TO_FRIDAY);
+        await ChangeWorkWeekAsync(server, MONDAY_TO_FRIDAY);
         CalendarSettings settingsAfterTheChange = await calendars.GetCalendarSettingsAsync(Ct);
         WorkingCalendar mondayToFriday = new(settingsAfterTheChange, server.Clock);
 
@@ -60,9 +60,9 @@ public sealed class WorkingCalendarTests(PostgresContainer postgres)
     }
 
     /// <summary>Sets the organisation's work week.</summary>
-    private static async Task ChangeWorkWeekAsync(string database, DayOfWeek[] workWeek)
+    private static async Task ChangeWorkWeekAsync(HasanaSession server, DayOfWeek[] workWeek)
     {
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Organisation organisation = await db.Organisations.SingleAsync(Ct);
         organisation.WorkWeek = workWeek;
         await db.SaveChangesAsync(Ct);
