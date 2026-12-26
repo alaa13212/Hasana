@@ -29,9 +29,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, ISectionProgressReader sectionProgress, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, ISectionProgressReader sectionProgress, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
-    public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
+    public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<Project> readable = await db.Projects.AsNoTracking().Include(project => project.Team).Include(project => project.Owner).Where(scope.Projects)
+            .OrderBy(project => project.Name).ThenBy(project => project.Id).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, ProjectTally> tallies = await headlines.ReadTalliesAsync(readable.Select(project => project.Id).ToList(), cancellationToken);
+        HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
+        HashSet<long> yours = await CallersProjectIdsAsync(cancellationToken);
+        DateOnly today = await TodayAsync(cancellationToken);
+        return readable.Select(project => ProjectSummary.From(project, new ProjectDirectoryEntry(pinned.Contains(project.Id), yours.Contains(project.Id), tallies[project.Id], today))).ToList();
+    }
 
     public Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects.Where(Project.IsActive), cancellationToken);
 
@@ -387,6 +397,19 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     }
 
     private void RecordPin(long projectId) => reach.Record(db, [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)]);
+
+    /// <summary>The ids of the projects the caller owns, shares, works in the team of or has an open task in.</summary>
+    private async Task<HashSet<long>> CallersProjectIdsAsync(CancellationToken cancellationToken)
+    {
+        long callerId = session.RequirePersonId();
+        return await db.Projects
+            .Where(project => project.OwnerId == callerId
+                              || db.ProjectMembers.Any(member => member.ProjectId == project.Id && member.PersonId == callerId)
+                              || db.TeamMemberships.Any(membership => membership.TeamId == project.TeamId && membership.PersonId == callerId)
+                              || db.TaskHomes.Any(home => home.ProjectId == project.Id && home.Task.AssigneeId == callerId && home.Task.ClosedAt == null))
+            .Select(project => project.Id)
+            .ToHashSetAsync(cancellationToken);
+    }
 
     private async Task<IReadOnlyList<ProjectSummary>> SummariesAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Domain;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
@@ -28,6 +29,15 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
     /// <summary>The day the project is meant to finish; null for none.</summary>
     public DateOnly? TargetFinish { get; init; }
 
+    /// <summary>The Project owner; null for none, or where the list does not name one.</summary>
+    public PersonSummary? Owner { get; init; }
+
+    /// <summary>The project's top-level tasks counted; null where the list does not count them.</summary>
+    public ProjectTally? Tally { get; init; }
+
+    /// <summary>Whether the caller has to do with the project: they pinned it, own it, share it, work in its team or have an open task in it.</summary>
+    public bool IsYours { get; init; }
+
     /// <summary>The summary of <paramref name="project" />, whose team is loaded, marked late as it stands on the day <paramref name="listing" /> holds.</summary>
     public static ProjectSummary From(Project project, ProjectListing listing) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, listing.IsPinned)
@@ -39,7 +49,19 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
             StartDate = project.StartDate,
             TargetFinish = project.TargetFinish
         };
+
+    /// <summary>The summary of <paramref name="project" />, whose team and owner are loaded, with what the list of every project adds.</summary>
+    public static ProjectSummary From(Project project, ProjectDirectoryEntry entry) =>
+        From(project, new ProjectListing(entry.IsPinned, entry.Today, entry.Tally.Status)) with
+        {
+            Owner = project.Owner is { } owner ? PersonSummary.From(owner) : null,
+            Tally = entry.Tally,
+            IsYours = entry.IsYours || entry.IsPinned,
+        };
 }
 
 /// <summary>What a list of projects adds to one project: whether the caller pinned it, the workspace's today, and how its latest Status update says it is going, if it has one.</summary>
 public readonly record struct ProjectListing(bool IsPinned, DateOnly Today, StatusUpdateValue? Status);
+
+/// <summary>What the list of every project adds to one: whether the caller pinned it, whether they have to do with it, its tasks counted and the workspace's today.</summary>
+public readonly record struct ProjectDirectoryEntry(bool IsPinned, bool IsYours, ProjectTally Tally, DateOnly Today);

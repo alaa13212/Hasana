@@ -13815,4 +13815,19 @@
   <data name="NoTasksOfMineHint" xml:space="preserve">
     <value>يظهر هنا العمل المسند إليك، وفي أوله ما ينتظر ردك. يمكنك أيضًا إضافة مهمة لنفسك.</value>
   </data>
+  <data name="YourProjects" xml:space="preserve">
+    <value>مشاريعك</value>
+  </data>
+  <data name="OtherProjects" xml:space="preserve">
+    <value>مشاريع أخرى</value>
+  </data>
+  <data name="FindProject" xml:space="preserve">
+    <value>ابحث عن مشروع أو فريق أو مالك</value>
+  </data>
+  <data name="NoProjectFound" xml:space="preserve">
+    <value>لا يوجد مشروع يطابق «{0}».</value>
+  </data>
+  <data name="BacklogOpenCount" xml:space="preserve">
+    <value>{0} مفتوحة</value>
+  </data>
 </root>

@@ -13815,4 +13815,19 @@
   <data name="NoTasksOfMineHint" xml:space="preserve">
     <value>Work assigned to you shows here, with what needs your answer first. You can also add a task of your own.</value>
   </data>
+  <data name="YourProjects" xml:space="preserve">
+    <value>Your projects</value>
+  </data>
+  <data name="OtherProjects" xml:space="preserve">
+    <value>Other projects</value>
+  </data>
+  <data name="FindProject" xml:space="preserve">
+    <value>Find a project, team or owner</value>
+  </data>
+  <data name="NoProjectFound" xml:space="preserve">
+    <value>No project matches “{0}”.</value>
+  </data>
+  <data name="BacklogOpenCount" xml:space="preserve">
+    <value>{0} open</value>
+  </data>
 </root>

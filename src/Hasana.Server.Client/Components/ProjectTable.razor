@@ -1,0 +1,75 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemTable TItem="ProjectSummary" Id="@Id" Class="project-table" Columns="Columns" Items="Items" ItemKey="project => project.Id" EmptyText="@EmptyText" EmptyAction="EmptyAction">
+    <ItemTemplate Context="project">
+        <span class="item-name">
+            <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+            <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
+            @if (project.Kind == ProjectKind.Backlog)
+            {
+                <span class="project-kind badge badge-ghost badge-sm">@Localizer.Name(project.Kind)</span>
+            }
+            <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
+        </span>
+        <span class="item-cell project-owner"><span class="truncate" title="@project.TeamName"><UserText Text="@project.TeamName"/></span></span>
+        <span class="item-cell is-wide project-person">
+            @if (project.Owner is { } owner)
+            {
+                <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
+                <span class="truncate" title="@owner.Name"><UserText Text="@owner.Name"/></span>
+            }
+        </span>
+        <span class="item-cell project-progress">
+            @if (project.Tally is { TaskCount: > 0 } tally)
+            {
+                @if (project.Kind == ProjectKind.Backlog)
+                {
+                    <span class="text-muted">@Localizer["BacklogOpenCount", tally.TaskCount - tally.CompletedTaskCount]</span>
+                }
+                else
+                {
+                    <ProgressFigure DoneCount="tally.CompletedTaskCount" Count="tally.TaskCount" Text="@Localizer["ProgressTasks", tally.CompletedTaskCount, tally.TaskCount]"/>
+                }
+            }
+        </span>
+        <span class="item-cell"><ProjectStanding Project="project"/></span>
+        <span class="item-cell"><ProjectWhen Project="project"/></span>
+        <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="OnPinned"/></span>
+    </ItemTemplate>
+</ItemTable>
+
+@code {
+    /// <summary>The element id of the list of rows.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The projects, in the order they are listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectSummary>? Items { get; set; }
+
+    /// <summary>The words shown when there are no projects.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The action that fills an empty table, right after its words; null for none.</summary>
+    [Parameter]
+    public RenderFragment? EmptyAction { get; set; }
+
+    /// <summary>Runs when the person pins or unpins one of the projects.</summary>
+    [Parameter]
+    public EventCallback OnPinned { get; set; }
+
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["Name"]),
+        new(Localizer["Team"]),
+        new(Localizer["ProjectOwner"], "is-wide"),
+        new(Localizer["Progress"]),
+        new(Localizer["Status"]),
+        new(Localizer["ProjectDatesColumn"]),
+        new(string.Empty, "is-tool"),
+    ];
+}
