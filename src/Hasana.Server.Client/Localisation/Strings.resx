@@ -1203,9 +1203,6 @@
   <data name="Deactivate" xml:space="preserve">
     <value>Deactivate</value>
   </data>
-  <data name="WorkspaceAdminMenu" xml:space="preserve">
-    <value>Workspace admin</value>
-  </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>Name</value>
   </data>
@@ -1730,9 +1727,6 @@
   </data>
   <data name="SharedWithEveryone" xml:space="preserve">
     <value>everyone in the workspace. Make it private to choose people.</value>
-  </data>
-  <data name="FilterTasks" xml:space="preserve">
-    <value>Filter tasks. Showing: {0}</value>
   </data>
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}, {1}</value>
@@ -4449,12 +4443,6 @@
   <data name="ClearFilterToReorder" xml:space="preserve">
     <value>Clear the filter to reorder.</value>
   </data>
-  <data name="FilterShowResults" xml:space="preserve">
-    <value>Show results</value>
-  </data>
-  <data name="FilterSummaryCount" xml:space="preserve">
-    <value>{0} ({1})</value>
-  </data>
   <data name="SaveAsDefault" xml:space="preserve">
     <value>Save as default</value>
   </data>
@@ -4532,9 +4520,6 @@
   </data>
   <data name="SearchOperatorNotPicked" xml:space="preserve">
     <value>“{0}” was searched as words. Pick a match from the list to filter by it.</value>
-  </data>
-  <data name="SearchHintOperators" xml:space="preserve">
-    <value>Try assignee:me, is:open, due:today or find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>Copy link</value>
@@ -4997,9 +4982,6 @@
   </data>
   <data name="Filters" xml:space="preserve">
     <value>Filters</value>
-  </data>
-  <data name="AllFilters" xml:space="preserve">
-    <value>All filters</value>
   </data>
   <data name="AddFilter" xml:space="preserve">
     <value>Add filter</value>
@@ -13856,5 +13838,170 @@
   </data>
   <data name="InboxArchivedOther" xml:space="preserve">
     <value>Archived {0} items.</value>
+  </data>
+  <data name="FilterFindField" xml:space="preserve">
+    <value>Filter by…</value>
+  </data>
+  <data name="FilterFindValue" xml:space="preserve">
+    <value>Find a value</value>
+  </data>
+  <data name="FilterFindDay" xml:space="preserve">
+    <value>Pick a time, or type a number of days</value>
+  </data>
+  <data name="FilterOnDate" xml:space="preserve">
+    <value>On a date</value>
+  </data>
+  <data name="FilterTypeNumber" xml:space="preserve">
+    <value>Type a number</value>
+  </data>
+  <data name="FilterTypeWords" xml:space="preserve">
+    <value>Type words</value>
+  </data>
+  <data name="FilterBackToFields" xml:space="preserve">
+    <value>Back to the fields</value>
+  </data>
+  <data name="FilterAdvanced" xml:space="preserve">
+    <value>Advanced filter</value>
+  </data>
+  <data name="FilterActive" xml:space="preserve">
+    <value>Filters in force</value>
+  </data>
+  <data name="FilterMatchesAny" xml:space="preserve">
+    <value>Any of</value>
+  </data>
+  <data name="FilterMatchesEvery" xml:space="preserve">
+    <value>All of</value>
+  </data>
+  <data name="FilterMatchesAnyHint" xml:space="preserve">
+    <value>Shows what matches any of these filters. Press to ask for all of them.</value>
+  </data>
+  <data name="FilterMatchesEveryHint" xml:space="preserve">
+    <value>Shows what matches all of these filters. Press to accept any of them.</value>
+  </data>
+  <data name="FilterAnyValue" xml:space="preserve">
+    <value>any value</value>
+  </data>
+  <data name="FilterFieldValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FilterNameContains" xml:space="preserve">
+    <value>Name contains {0}</value>
+  </data>
+  <data name="FilterFieldGroupCommon" xml:space="preserve">
+    <value>Common</value>
+  </data>
+  <data name="FilterFieldGroupPeople" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="FilterFieldGroupDates" xml:space="preserve">
+    <value>Dates</value>
+  </data>
+  <data name="FilterFieldGroupReviews" xml:space="preserve">
+    <value>Reviews and approvals</value>
+  </data>
+  <data name="FilterFieldGroupDetails" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="FilterFieldGroupCustom" xml:space="preserve">
+    <value>Custom fields</value>
+  </data>
+  <data name="QuickFilterMine" xml:space="preserve">
+    <value>Assigned to me</value>
+  </data>
+  <data name="QuickFilterUnassigned" xml:space="preserve">
+    <value>No assignee</value>
+  </data>
+  <data name="QuickFilterRequestedByMe" xml:space="preserve">
+    <value>Requested by me</value>
+  </data>
+  <data name="SearchExamples" xml:space="preserve">
+    <value>Or type what you are after</value>
+  </data>
+  <data name="CheckWhileAdding" xml:space="preserve">
+    <value>This task is still being added.</value>
+  </data>
+  <data name="CheckClosedByReview" xml:space="preserve">
+    <value>Its review closed this task, so it can't be reopened here.</value>
+  </data>
+  <data name="CheckLeftToReview" xml:space="preserve">
+    <value>This task is completed through its review.</value>
+  </data>
+  <data name="CheckLeftToDecision" xml:space="preserve">
+    <value>This task waits for a decision.</value>
+  </data>
+  <data name="CheckNotAllowed" xml:space="preserve">
+    <value>Only the person it is assigned to and the people who work on its project can complete it.</value>
+  </data>
+  <data name="AccountMenu" xml:space="preserve">
+    <value>Your account</value>
+  </data>
+  <data name="SettingsYours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="SettingsWorkspace" xml:space="preserve">
+    <value>Workspace</value>
+  </data>
+  <data name="SettingsAccess" xml:space="preserve">
+    <value>People and access</value>
+  </data>
+  <data name="SettingsConnections" xml:space="preserve">
+    <value>Connections</value>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>Preferences</value>
+  </data>
+  <data name="PreferencesShortcutsHint" xml:space="preserve">
+    <value>See every shortcut, and turn those of a single letter on or off.</value>
+  </data>
+  <data name="SettingsAboutPreferences" xml:space="preserve">
+    <value>The language and look of Hasana for you.</value>
+  </data>
+  <data name="SettingsAboutNoticeChannels" xml:space="preserve">
+    <value>Where notices reach you outside Hasana.</value>
+  </data>
+  <data name="SettingsAboutAuthenticatorCode" xml:space="preserve">
+    <value>A second step when you sign in.</value>
+  </data>
+  <data name="SettingsAboutConnectedAgents" xml:space="preserve">
+    <value>AI agents that act for you.</value>
+  </data>
+  <data name="SettingsAboutOrganisationSettings" xml:space="preserve">
+    <value>Capacity, goals, attachments and rules for everyone.</value>
+  </data>
+  <data name="SettingsAboutImportFromAsana" xml:space="preserve">
+    <value>Bring projects and tasks over from Asana.</value>
+  </data>
+  <data name="SettingsAboutDeletedItems" xml:space="preserve">
+    <value>Bring back what was deleted.</value>
+  </data>
+  <data name="SettingsAboutPeople" xml:space="preserve">
+    <value>Everyone with an account and what they may do.</value>
+  </data>
+  <data name="SettingsAboutInvitePeople" xml:space="preserve">
+    <value>Send invites and see who has not joined yet.</value>
+  </data>
+  <data name="SettingsAboutSignInProvider" xml:space="preserve">
+    <value>Let people sign in with your company's accounts.</value>
+  </data>
+  <data name="SettingsAboutTeamSource" xml:space="preserve">
+    <value>Keep teams the same as the groups of your directory.</value>
+  </data>
+  <data name="SettingsAboutGitHub" xml:space="preserve">
+    <value>Follow pull requests from the tasks they belong to.</value>
+  </data>
+  <data name="SettingsAboutSlack" xml:space="preserve">
+    <value>Send notices to people in Slack.</value>
+  </data>
+  <data name="SettingsAboutAgentConnections" xml:space="preserve">
+    <value>See the agents connected to the workspace and end their access.</value>
+  </data>
+  <data name="PreferencesShowShortcuts" xml:space="preserve">
+    <value>Show the shortcuts</value>
+  </data>
+  <data name="QuickFilterInMyTeamsIntake" xml:space="preserve">
+    <value>In my team's intake</value>
+  </data>
+  <data name="QuickFilterStaleApprovals" xml:space="preserve">
+    <value>Stale approvals</value>
   </data>
 </root>

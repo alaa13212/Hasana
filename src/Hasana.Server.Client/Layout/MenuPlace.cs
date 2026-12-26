@@ -1,6 +1,3 @@
-using Hasana.Application.GitHub;
-using Hasana.Application.Import;
-using Hasana.Application.Slack;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
@@ -8,7 +5,7 @@ using Microsoft.AspNetCore.Components.Routing;
 
 namespace Hasana.Server.Client.Layout;
 
-/// <summary>A page the side navigation lists, by the key of its name in <see cref="Localisation.Strings" />.</summary>
+/// <summary>A page the menus list, by the key of its name in <see cref="Localisation.Strings" />.</summary>
 public sealed record MenuPlace(string NameKey, string Href, IconName Icon)
 {
     private const int PHONE_COUNT = 4;
@@ -29,22 +26,7 @@ public sealed record MenuPlace(string NameKey, string Href, IconName Icon)
     /// <summary>The pages the bar at the foot of a phone leads to.</summary>
     public static readonly IReadOnlyList<MenuPlace> ON_PHONE = EVERYONE.Take(PHONE_COUNT).ToList();
 
-    /// <summary>The pages for workspace admins alone.</summary>
-    public static readonly IReadOnlyList<MenuPlace> ADMIN =
-    [
-        new("OrganisationSettings", OrganisationSettingsPage.ROUTE, IconName.Settings),
-        new("People", PeoplePage.ROUTE, IconName.Person) { Match = NavLinkMatch.All },
-        new("InvitePeople", InvitesPage.ROUTE, IconName.Invite),
-        new("SignInProvider", SignInProviderPage.ROUTE, IconName.Key) { Id = "nav-sign-in-provider" },
-        new("TeamSource", TeamSourcePage.ROUTE, IconName.Exchange) { Id = "nav-team-source" },
-        new("GitHub", GitHubRoutes.SETTINGS_PAGE, IconName.Link) { Id = "nav-github" },
-        new("Slack", SlackRoutes.SETTINGS_PAGE, IconName.Bell) { Id = "nav-slack" },
-        new("ImportFromAsana", RawCrawlRoutes.PAGE, IconName.Archive) { Id = "nav-import" },
-        new("DeletedItems", DeletedPage.ROUTE, IconName.Trash) { Id = "nav-deleted" },
-        new("AgentConnections", AgentConnectionsPage.ROUTE, IconName.Key) { Id = "nav-agent-connections" },
-    ];
-
-    /// <summary>The element id of the page's link in the side navigation; null for none.</summary>
+    /// <summary>The element id of the page's link in the menus; null for none.</summary>
     public string? Id { get; init; }
 
     /// <summary>How the address must match for the page to show as current.</summary>

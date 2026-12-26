@@ -24,7 +24,7 @@
     </div>
     <UnsentMark/>
     <CreateMenu/>
-    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
+    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["AccountMenu"]" AriaLabel="@Localizer["AccountMenu"]" ButtonClass="btn-circle btn-ghost"
               ContentClass="action-menu" @bind-IsOpen="_isMenuOpen">
         <ButtonContent>
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
@@ -33,17 +33,9 @@
             <p class="menu-person">
                 <UserText Text="@Person.Name"/>
             </p>
-            <a id="account-authenticator-code" class="btn btn-ghost btn-sm justify-start" href="@AuthenticatorCodePage.ROUTE">
-                <Icon Name="IconName.Key" Class="size-4"/>
-                @Localizer["AuthenticatorCode"]
-            </a>
-            <a id="account-connected-agents" class="btn btn-ghost btn-sm justify-start" href="@ConnectedAgentsPage.ROUTE">
-                <Icon Name="IconName.PlugConnected" Class="size-4"/>
-                @Localizer["ConnectedAgents"]
-            </a>
-            <a id="account-notice-channels" class="btn btn-ghost btn-sm justify-start" href="@NoticeChannelsPage.ROUTE">
-                <Icon Name="IconName.Bell" Class="size-4"/>
-                @Localizer["NoticeChannels"]
+            <a id="account-settings" class="btn btn-ghost btn-sm justify-start" href="@SettingsPage.ROUTE">
+                <Icon Name="IconName.Settings" Class="size-4"/>
+                @Localizer["Settings"]
             </a>
             <button type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@LanguageDialog.ID" command="show-modal">
                 <Icon Name="IconName.Language" Class="size-4"/>

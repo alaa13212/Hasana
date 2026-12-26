@@ -1,0 +1,30 @@
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<li>
+    <a id="nav-settings" class="@(IsOnSettings ? "menu-active" : null)" href="@SettingsPage.ROUTE" aria-current="@(IsOnSettings ? "page" : null)"><Icon Name="IconName.Settings" Class="nav-icon"/>@Localizer["Settings"]</a>
+</li>
+
+@code {
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>Whether the page open is one of the settings.</summary>
+    private bool IsOnSettings
+    {
+        get
+        {
+            string path = $"/{Navigation.PagePath()}";
+            return path.Equals(SettingsPage.ROUTE, StringComparison.OrdinalIgnoreCase) || SettingsGroup.For(Person).Any(group => group.Places.Any(place => place.IsAt(path)));
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += Refresh;
+
+    public void Dispose() => Navigation.LocationChanged -= Refresh;
+
+    private void Refresh(object? sender, LocationChangedEventArgs args) => StateHasChanged();
+}
