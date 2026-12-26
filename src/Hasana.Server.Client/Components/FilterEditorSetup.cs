@@ -11,4 +11,14 @@ public sealed record FilterEditorSetup(FilterChoices Choices, bool IsInProject, 
 {
     /// <summary>The Template roles a condition on a person or team may name whoever fills; empty but in a Rule of a project template.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
+
+    /// <summary>The fields a condition can be on, the built-in ones first.</summary>
+    public IReadOnlyList<FilterFieldOption> Fields =>
+        Of == FilterOf.Projects
+            ? FilterFields.FieldsOf(FilterOf.Projects).Select(built => new FilterFieldOption(built)).ToList()
+            :
+            [
+                .. FilterFields.FieldsOf(FilterOf.Tasks).Where(built => built != (IsInProject ? FilterField.Project : FilterField.Section)).Select(built => new FilterFieldOption(built)),
+                .. Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)),
+            ];
 }

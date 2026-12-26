@@ -243,7 +243,7 @@ public sealed class BoardTests : LocalisedContextBase
 
     private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
     {
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         return page;
     }
 

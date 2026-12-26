@@ -63,7 +63,7 @@ else
                         <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnEdit="EditAsync"/>
                     }
                 </Facts>
-                <Actions>
+                <Menu>
                     <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
                         <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
                             <Icon Name="IconName.Settings" Class="size-4"/>
@@ -105,7 +105,7 @@ else
                             </ActionButton>
                         }
                     </MoreActionsMenu>
-                </Actions>
+                </Menu>
             </PageHeading>
 
             @if (!IsDayListed)
@@ -146,11 +146,16 @@ else
                     {
                         <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
                     }
+                    @Narrowed
                     <div class="view-tools">
                         @FilterOf(detail)
                         <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                     </div>
                 </div>
+            }
+            else if (IsTimeline || IsCalendar)
+            {
+                @Narrowed
             }
 
             @if (!IsDayListed)
@@ -574,15 +579,20 @@ else
 
     private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 
-    private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
-        @if (IsTimeline || IsCalendar)
-        {
-            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
-        }
-        else
-        {
-            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
-        }
-    </FilterBuilder>;
+    private RenderFragment Narrowed => @<FilterBar @key="@($"bar-{ProjectId}")" ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>;
+
+    private RenderFragment FilterOf(ProjectDetail detail) =>
+        @<text>
+            <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)">
+                @if (IsTimeline || IsCalendar)
+                {
+                    <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
+                }
+                else
+                {
+                    <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+                }
+            </ShowTasksMenu>
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+        </text>;
 }

@@ -1,0 +1,227 @@
+@typeparam TItem
+@implements IAsyncDisposable
+@using System.Globalization
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IBrowserKeyboard Keyboard
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="searched-list" @onkeydown="HandleKeyAsync">
+    <label class="picker-search">
+        <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
+        <input @ref="_box" id="@BoxId" type="search" dir="auto" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="@OptionsId" aria-activedescendant="@(Matches.Count == 0 ? null : OptionId(Matches[_highlighted]))"
+               aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@_search" @oninput="Search"/>
+    </label>
+    <ul id="@OptionsId" role="listbox" aria-label="@Label" aria-multiselectable="@(IsMultiple ? "true" : null)" class="picker-list">
+        @{ string? above = null; }
+        @foreach ((int place, TItem item) in Matches.Take(_drawn).Index())
+        {
+            int at = place;
+            bool isPicked = IsPicked?.Invoke(item) == true;
+            @if (Words.Length == 0 && GroupText?.Invoke(item) is { } group && group != above)
+            {
+                above = group;
+                <li @key="@($"{group}-{ItemKey(item)}")" role="presentation" class="picker-group">@group</li>
+            }
+            <li @key="ItemKey(item)" role="presentation">
+                <button id="@OptionId(item)" type="button" role="option" tabindex="-1" aria-selected="@(isPicked ? "true" : "false")"
+                        class="@($"picker-option {(place == _highlighted ? "is-highlighted" : null)} {(isPicked ? "is-current" : null)}")" @onclick="() => PickAsync(at)">
+                    @if (IsMultiple)
+                    {
+                        <span class="@($"picker-box {(isPicked ? "is-picked" : null)}")" aria-hidden="true">
+                            @if (isPicked)
+                            {
+                                <Icon Name="IconName.Check" Class="size-3"/>
+                            }
+                        </span>
+                    }
+                    @Leading?.Invoke(item)
+                    <UserText Text="@ItemText(item)" Class="truncate"/>
+                    @if (isPicked && !IsMultiple)
+                    {
+                        <span class="picker-option-end"><Icon Name="IconName.Check" Class="size-4 shrink-0 text-primary"/></span>
+                    }
+                    else if (LeadsOn?.Invoke(item) == true)
+                    {
+                        <span class="picker-option-end opacity-50"><Icon Name="IconName.ChevronRight" Class="size-4 shrink-0 rtl:-scale-x-100"/></span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+    @if (Matches.Count > _drawn)
+    {
+        <button id="@($"{Id}-more")" type="button" class="btn btn-ghost btn-sm justify-start px-2" @onclick="DrawMore">
+            @Localizer["PickerMore".PluralKey(Matches.Count - _drawn), (Matches.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]
+        </button>
+    }
+    @if (Matches.Count == 0)
+    {
+        <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">
+            @if (Words.Length == 0)
+            {
+                @Localizer["NothingToPick"]
+            }
+            else
+            {
+                @Localizer.WithUserText("NoSearchResults", Words)
+            }
+        </p>
+    }
+</div>
+
+@code {
+    private const string BACKSPACE_KEY = "Backspace";
+
+    /// <summary>How many options the list draws at first, and how many it adds each time.</summary>
+    private const int DRAWN_STEP = 60;
+
+    private ElementReference _box;
+    private IAsyncDisposable? _keys;
+    private IReadOnlyList<TItem>? _matches;
+    private string _search = string.Empty;
+    private int _highlighted;
+    private int _drawn = DRAWN_STEP;
+    private bool _isRevealing;
+
+    /// <summary>What the element ids of the list start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name what is picked.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What the search box says while it is empty; the label when null.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>The options, those of one group together.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>What tells an option from the others.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ItemKey { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public Func<TItem, string> ItemText { get; set; } = null!;
+
+    /// <summary>The words above the options an option stands with, until something is searched for; null for options in one group.</summary>
+    [Parameter]
+    public Func<TItem, string?>? GroupText { get; set; }
+
+    /// <summary>What leads an option's words, such as an icon; none when null.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? Leading { get; set; }
+
+    /// <summary>Whether an option is picked; null where none ever is.</summary>
+    [Parameter]
+    public Func<TItem, bool>? IsPicked { get; set; }
+
+    /// <summary>Whether picking an option leads to a further step; null where none does.</summary>
+    [Parameter]
+    public Func<TItem, bool>? LeadsOn { get; set; }
+
+    /// <summary>Whether several options can be picked together.</summary>
+    [Parameter]
+    public bool IsMultiple { get; set; }
+
+    /// <summary>The options that words typed find, in place of those whose own words hold them; null for those.</summary>
+    [Parameter]
+    public Func<string, IReadOnlyList<TItem>>? Find { get; set; }
+
+    /// <summary>Runs with the option the person picks or takes off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<TItem> OnPick { get; set; }
+
+    /// <summary>Runs when the person goes back from the empty search box.</summary>
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+
+    private string BoxId => $"{Id}-search";
+
+    private string OptionsId => $"{Id}-options";
+
+    private string Words => _search.Trim();
+
+    private IReadOnlyList<TItem> Matches => _matches ??= Words.Length == 0 ? Items : Find?.Invoke(Words) ?? Items.Where(item => ItemText(item).HoldsWords(Words)).ToList();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keys is not null)
+            await _keys.DisposeAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        _matches = null;
+        _highlighted = Math.Clamp(_highlighted, 0, Math.Max(0, Matches.Count - 1));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Elements.WriteUnlessPhoneAsync(BoxId);
+            _keys = await Keyboard.PreventDefaultsAsync(_box, [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP, KeyNames.ENTER]);
+        }
+
+        if (!_isRevealing)
+            return;
+
+        _isRevealing = false;
+        await Elements.RevealAsync(OptionId(Matches[_highlighted]));
+    }
+
+    private string OptionId(TItem item) => $"{Id}-{ItemKey(item).Replace(' ', '-')}";
+
+    private void Search(ChangeEventArgs change)
+    {
+        _search = (string?)change.Value ?? string.Empty;
+        _matches = null;
+        _highlighted = 0;
+        _drawn = DRAWN_STEP;
+    }
+
+    private void DrawMore() => _drawn += DRAWN_STEP;
+
+    private Task PickAsync(int place)
+    {
+        _highlighted = place;
+        return OnPick.InvokeAsync(Matches[place]);
+    }
+
+    private Task HandleKeyAsync(KeyboardEventArgs args)
+    {
+        switch (args.Key)
+        {
+            case KeyNames.ARROW_DOWN:
+                Highlight(_highlighted + 1);
+                return Task.CompletedTask;
+            case KeyNames.ARROW_UP:
+                Highlight(_highlighted - 1);
+                return Task.CompletedTask;
+            case KeyNames.ENTER when Matches.Count > 0:
+                return PickAsync(_highlighted);
+            case BACKSPACE_KEY when _search.Length == 0:
+                return OnBack.InvokeAsync();
+            default:
+                return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Highlights the option at <paramref name="place" />, going round past either end.</summary>
+    private void Highlight(int place)
+    {
+        if (Matches.Count == 0)
+            return;
+
+        _highlighted = (place + Matches.Count) % Matches.Count;
+        while (_highlighted >= _drawn)
+            DrawMore();
+
+        _isRevealing = true;
+    }
+}

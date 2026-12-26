@@ -1,0 +1,62 @@
+@implements IDisposable
+@using Hasana.Application.Filtering
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<input id="@Id" class="input input-sm w-full" type="@(IsNumber ? "number" : "text")" step="@(IsNumber ? "any" : null)" dir="auto" autocomplete="off" maxlength="@FilterRules.MAX_VALUE_LENGTH" aria-label="@Label"
+       placeholder="@Localizer[IsNumber ? "FilterTypeNumber" : "FilterTypeWords"]" value="@_typed" @oninput="TypeAsync" @onchange="KeepAsync"/>
+
+@code {
+    private readonly TypingPause _typing = new();
+    private string _typed = string.Empty;
+
+    /// <summary>The box's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the box.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The condition whose words or number are typed.</summary>
+    [Parameter, EditorRequired]
+    public FilterCondition Condition { get; set; } = null!;
+
+    /// <summary>Runs once the typing paused on other words.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private bool IsNumber => FilterFields.KindOf(Condition) == FilterFieldKind.Number;
+
+    private string Kept => Condition.Values.FirstOrDefault() ?? string.Empty;
+
+    public void Dispose() => _typing.Dispose();
+
+    protected override void OnInitialized() => _typed = Kept;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.WriteUnlessPhoneAsync(Id);
+    }
+
+    private async Task TypeAsync(ChangeEventArgs change)
+    {
+        _typed = (string?)change.Value ?? string.Empty;
+        if (await _typing.WaitAsync(Clock))
+            await KeepAsync();
+    }
+
+    private Task KeepAsync()
+    {
+        _typing.Cancel();
+        string typed = _typed.Trim();
+        if (typed == Kept)
+            return Task.CompletedTask;
+
+        Condition.Values = typed.Length == 0 ? [] : [typed];
+        return OnChanged.InvokeAsync();
+    }
+}

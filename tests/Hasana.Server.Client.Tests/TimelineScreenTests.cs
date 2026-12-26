@@ -217,7 +217,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view, #sort-menu"));
 
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
         Assert.Empty(page.FindAll("#group-done, #completion-window"));
         page.Find("#task-filter-Incomplete").Change(true);

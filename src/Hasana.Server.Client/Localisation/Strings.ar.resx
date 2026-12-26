@@ -1206,9 +1206,6 @@
   <data name="Deactivate" xml:space="preserve">
     <value>تعطيل</value>
   </data>
-  <data name="WorkspaceAdminMenu" xml:space="preserve">
-    <value>إدارة مساحة العمل</value>
-  </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>الاسم</value>
   </data>
@@ -1733,9 +1730,6 @@
   </data>
   <data name="SharedWithEveryone" xml:space="preserve">
     <value>كل من في مساحة العمل. اجعله خاصًا لتختار الأشخاص.</value>
-  </data>
-  <data name="FilterTasks" xml:space="preserve">
-    <value>تصفية المهام. المعروض: {0}</value>
   </data>
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}، {1}</value>
@@ -4458,12 +4452,6 @@
   <data name="ClearFilterToReorder" xml:space="preserve">
     <value>امسح عامل التصفية لإعادة الترتيب.</value>
   </data>
-  <data name="FilterShowResults" xml:space="preserve">
-    <value>عرض النتائج</value>
-  </data>
-  <data name="FilterSummaryCount" xml:space="preserve">
-    <value>{0} ({1})</value>
-  </data>
   <data name="SaveAsDefault" xml:space="preserve">
     <value>حفظ كافتراضي</value>
   </data>
@@ -4541,9 +4529,6 @@
   </data>
   <data name="SearchOperatorNotPicked" xml:space="preserve">
     <value>بُحث عن «{0}» ككلمات. اختر نتيجة من القائمة لتصفية بها.</value>
-  </data>
-  <data name="SearchHintOperators" xml:space="preserve">
-    <value>جرّب assignee:me أو is:open أو due:today أو find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>نسخ الرابط</value>
@@ -5003,9 +4988,6 @@
   </data>
   <data name="Filters" xml:space="preserve">
     <value>عوامل التصفية</value>
-  </data>
-  <data name="AllFilters" xml:space="preserve">
-    <value>كل عوامل التصفية</value>
   </data>
   <data name="AddFilter" xml:space="preserve">
     <value>إضافة عامل تصفية</value>
@@ -14021,5 +14003,170 @@
   </data>
   <data name="WizardFinishing" xml:space="preserve">
     <value>جارٍ الإنهاء…</value>
+  </data>
+  <data name="FilterFindField" xml:space="preserve">
+    <value>تصفية حسب…</value>
+  </data>
+  <data name="FilterFindValue" xml:space="preserve">
+    <value>ابحث عن قيمة</value>
+  </data>
+  <data name="FilterFindDay" xml:space="preserve">
+    <value>اختر وقتًا أو اكتب عدد أيام</value>
+  </data>
+  <data name="FilterOnDate" xml:space="preserve">
+    <value>في تاريخ</value>
+  </data>
+  <data name="FilterTypeNumber" xml:space="preserve">
+    <value>اكتب رقمًا</value>
+  </data>
+  <data name="FilterTypeWords" xml:space="preserve">
+    <value>اكتب كلمات</value>
+  </data>
+  <data name="FilterBackToFields" xml:space="preserve">
+    <value>العودة إلى الحقول</value>
+  </data>
+  <data name="FilterAdvanced" xml:space="preserve">
+    <value>تصفية متقدمة</value>
+  </data>
+  <data name="FilterActive" xml:space="preserve">
+    <value>عوامل التصفية السارية</value>
+  </data>
+  <data name="FilterMatchesAny" xml:space="preserve">
+    <value>أيٌّ من</value>
+  </data>
+  <data name="FilterMatchesEvery" xml:space="preserve">
+    <value>كل من</value>
+  </data>
+  <data name="FilterMatchesAnyHint" xml:space="preserve">
+    <value>يعرض ما يطابق أيًّا من هذه العوامل. اضغط لاشتراطها جميعًا.</value>
+  </data>
+  <data name="FilterMatchesEveryHint" xml:space="preserve">
+    <value>يعرض ما يطابق كل هذه العوامل. اضغط للاكتفاء بأيٍّ منها.</value>
+  </data>
+  <data name="FilterAnyValue" xml:space="preserve">
+    <value>أي قيمة</value>
+  </data>
+  <data name="FilterFieldValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FilterNameContains" xml:space="preserve">
+    <value>الاسم يحتوي على {0}</value>
+  </data>
+  <data name="FilterFieldGroupCommon" xml:space="preserve">
+    <value>الأكثر استخدامًا</value>
+  </data>
+  <data name="FilterFieldGroupPeople" xml:space="preserve">
+    <value>الأشخاص</value>
+  </data>
+  <data name="FilterFieldGroupDates" xml:space="preserve">
+    <value>التواريخ</value>
+  </data>
+  <data name="FilterFieldGroupReviews" xml:space="preserve">
+    <value>المراجعات والموافقات</value>
+  </data>
+  <data name="FilterFieldGroupDetails" xml:space="preserve">
+    <value>التفاصيل</value>
+  </data>
+  <data name="FilterFieldGroupCustom" xml:space="preserve">
+    <value>الحقول المخصصة</value>
+  </data>
+  <data name="QuickFilterMine" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="QuickFilterUnassigned" xml:space="preserve">
+    <value>غير مُسنَدة</value>
+  </data>
+  <data name="QuickFilterRequestedByMe" xml:space="preserve">
+    <value>طلبتُها</value>
+  </data>
+  <data name="SearchExamples" xml:space="preserve">
+    <value>أو اكتب ما تريد</value>
+  </data>
+  <data name="CheckWhileAdding" xml:space="preserve">
+    <value>ما زالت هذه المهمة قيد الإضافة.</value>
+  </data>
+  <data name="CheckClosedByReview" xml:space="preserve">
+    <value>أغلقت المراجعة هذه المهمة، فلا يمكن إعادة فتحها من هنا.</value>
+  </data>
+  <data name="CheckLeftToReview" xml:space="preserve">
+    <value>تُنجَز هذه المهمة من خلال مراجعتها.</value>
+  </data>
+  <data name="CheckLeftToDecision" xml:space="preserve">
+    <value>تنتظر هذه المهمة قرارًا.</value>
+  </data>
+  <data name="CheckNotAllowed" xml:space="preserve">
+    <value>لا يستطيع إنجازها إلا من أُسندت إليه ومن يعملون على مشروعها.</value>
+  </data>
+  <data name="AccountMenu" xml:space="preserve">
+    <value>حسابك</value>
+  </data>
+  <data name="SettingsYours" xml:space="preserve">
+    <value>إعداداتك</value>
+  </data>
+  <data name="SettingsWorkspace" xml:space="preserve">
+    <value>مساحة العمل</value>
+  </data>
+  <data name="SettingsAccess" xml:space="preserve">
+    <value>الأشخاص والوصول</value>
+  </data>
+  <data name="SettingsConnections" xml:space="preserve">
+    <value>الارتباطات</value>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>التفضيلات</value>
+  </data>
+  <data name="PreferencesShortcutsHint" xml:space="preserve">
+    <value>اطّلع على كل الاختصارات، وشغّل اختصارات الحرف الواحد أو أوقفها.</value>
+  </data>
+  <data name="SettingsAboutPreferences" xml:space="preserve">
+    <value>لغة Hasana ومظهره لديك.</value>
+  </data>
+  <data name="SettingsAboutNoticeChannels" xml:space="preserve">
+    <value>أين تصلك الإشعارات خارج Hasana.</value>
+  </data>
+  <data name="SettingsAboutAuthenticatorCode" xml:space="preserve">
+    <value>خطوة ثانية عند تسجيل دخولك.</value>
+  </data>
+  <data name="SettingsAboutConnectedAgents" xml:space="preserve">
+    <value>وكلاء ذكاء اصطناعي يعملون نيابةً عنك.</value>
+  </data>
+  <data name="SettingsAboutOrganisationSettings" xml:space="preserve">
+    <value>السعة والأهداف والمرفقات والقواعد للجميع.</value>
+  </data>
+  <data name="SettingsAboutImportFromAsana" xml:space="preserve">
+    <value>انقل المشاريع والمهام من Asana.</value>
+  </data>
+  <data name="SettingsAboutDeletedItems" xml:space="preserve">
+    <value>استعد ما حُذف.</value>
+  </data>
+  <data name="SettingsAboutPeople" xml:space="preserve">
+    <value>كل من لديه حساب وما يحق له.</value>
+  </data>
+  <data name="SettingsAboutInvitePeople" xml:space="preserve">
+    <value>أرسل الدعوات واعرف من لم ينضم بعد.</value>
+  </data>
+  <data name="SettingsAboutSignInProvider" xml:space="preserve">
+    <value>اسمح بتسجيل الدخول بحسابات شركتك.</value>
+  </data>
+  <data name="SettingsAboutTeamSource" xml:space="preserve">
+    <value>اجعل الفرق مطابقة لمجموعات دليلك.</value>
+  </data>
+  <data name="SettingsAboutGitHub" xml:space="preserve">
+    <value>تابع طلبات السحب من المهام التي تخصها.</value>
+  </data>
+  <data name="SettingsAboutSlack" xml:space="preserve">
+    <value>أرسل الإشعارات إلى الأشخاص في Slack.</value>
+  </data>
+  <data name="SettingsAboutAgentConnections" xml:space="preserve">
+    <value>اطّلع على الوكلاء المرتبطين بمساحة العمل وأنهِ وصولهم.</value>
+  </data>
+  <data name="PreferencesShowShortcuts" xml:space="preserve">
+    <value>اعرض الاختصارات</value>
+  </data>
+  <data name="QuickFilterInMyTeamsIntake" xml:space="preserve">
+    <value>في وارد فريقي</value>
+  </data>
+  <data name="QuickFilterStaleApprovals" xml:space="preserve">
+    <value>موافقات قديمة</value>
   </data>
 </root>

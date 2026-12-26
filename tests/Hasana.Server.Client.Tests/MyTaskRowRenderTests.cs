@@ -39,6 +39,7 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
         [nameof(MyTaskRow.ProjectId)] = row => row with { ProjectId = 9 },
         [nameof(MyTaskRow.ProjectName)] = row => row with { ProjectName = "Autumn release" },
         [nameof(MyTaskRow.IsAssigned)] = row => row with { IsAssigned = false },
+        [nameof(MyTaskRow.CanChange)] = row => row with { CanChange = !row.CanChange },
         [nameof(MyTaskRow.IsBack)] = row => row with { IsBack = true },
         [nameof(MyTaskRow.Owed)] = row => row with { Owed = [new OwedOfKind(OwedKind.Review, 2, DUE)] },
         [nameof(MyTaskRow.WaitsOn)] = row => row with { WaitsOn = [new WaitedOn("Huda Karim")] },

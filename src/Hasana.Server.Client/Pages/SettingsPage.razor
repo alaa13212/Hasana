@@ -1,0 +1,33 @@
+@attribute [Route(SettingsPage.ROUTE)]
+@using Hasana.Application.SignIn
+@inject IStringLocalizer<Strings> Localizer
+
+<PageHeading Text="@Localizer["Settings"]"/>
+<div id="settings-groups" class="settings-groups">
+    @foreach (SettingsGroup group in SettingsGroup.For(Person))
+    {
+        <PageSection @key="group.NameKey" Heading="@Localizer[group.NameKey]">
+            <div class="settings-cards">
+                @foreach (MenuPlace place in group.Places)
+                {
+                    <a @key="place.Href" id="@place.Id" class="settings-card" href="@place.Href">
+                        <Icon Name="place.Icon" Class="size-5 shrink-0"/>
+                        <span class="settings-card-words">
+                            <span class="settings-card-name">@Localizer[place.NameKey]</span>
+                            <span class="settings-card-hint">@Localizer[$"SettingsAbout{place.NameKey}"]</span>
+                        </span>
+                    </a>
+                }
+            </div>
+        </PageSection>
+    }
+</div>
+
+@code {
+    /// <summary>Where every settings page is listed.</summary>
+    public const string ROUTE = "/settings";
+
+    /// <summary>The person signed in, whose rights decide which settings are listed.</summary>
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+}

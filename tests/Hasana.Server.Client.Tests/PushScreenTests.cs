@@ -408,13 +408,14 @@ public sealed class PushScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Notice channels")]
     [InlineData("ar", "قنوات الإشعارات")]
-    public void The_account_menu_leads_to_the_page_and_signing_out_drops_the_registration(string code, string name)
+    public void The_settings_lead_to_the_page_and_signing_out_drops_the_registration(string code, string name)
     {
         UseLanguage(code);
         Push.Held = StubBrowserPush.REGISTRATION;
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        IElement link = RenderSignedIn<SettingsPage>(DefaultServerAnswers.ADMIN).Find("#settings-notice-channels");
+        Assert.Equal((name, NoticeChannelsPage.ROUTE), (link.QuerySelector(".settings-card-name")!.TextContent, link.GetAttribute("href")));
         shell.Find("#account-menu").Click();
-        Assert.Equal((name, NoticeChannelsPage.ROUTE), (shell.Find("#account-notice-channels").TextContent.Trim(), shell.Find("#account-notice-channels").GetAttribute("href")));
 
         shell.Find("#sign-out").Click();
 

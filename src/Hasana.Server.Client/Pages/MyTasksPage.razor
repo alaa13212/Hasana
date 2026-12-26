@@ -33,14 +33,14 @@
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["MyTasks"]">
-            <Actions>
+            <Menu>
                 <MoreActionsMenu Id="my-tasks-actions" @bind-IsOpen="_isMenuOpen">
                     <a id="my-tasks-rules" class="btn btn-ghost btn-sm justify-start" href="@MyTasksLink.RULES_PATH">
                         <Icon Name="IconName.Bolt" Class="size-4"/>
                         @Localizer["Rules"]
                     </a>
                 </MoreActionsMenu>
-            </Actions>
+            </Menu>
         </PageHeading>
         <CopyNote At="CopiedAt"/>
 
@@ -72,16 +72,17 @@
         {
             <div class="view-toolbar">
                 <ActionButton Id="add-my-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="PageInView.BeginTaskAsync"/>
+                @Narrowed
                 <div class="view-tools">
                     @Narrowing
                     <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
-                    <ActionButton Id="@($"{ADD_SECTION_ID}-open")" Class="btn-ghost btn-sm" Text="@Localizer["AddSection"]" LeadingIcon="IconName.Plus" OnClick="BeginSectionAsync"/>
                 </div>
             </div>
         }
 
         @if (IsCalendar)
         {
+            @Narrowed
             @if (Source is { } source)
             {
                 <CalendarView Source="source" IsReading="IsReadingDays" AddForm="ADD_FORM" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
@@ -105,9 +106,10 @@
                     <Action><ActionButton Id="clear-filter" Class="btn-link btn-sm" Text="@Localizer["FilterClear"]" OnClick="() => WriteFilter(null)"/></Action>
                 </EmptyLine>
             }
-            else if (!IsBoard && !_isSectionBegun && groups.All(IsUnused))
+            else if (!IsBoard && groups.All(IsUnused))
             {
                 <EmptyStart Id="no-tasks-of-mine" Icon="IconName.Check" Heading="@Localizer["NoTasksOfMine"]" Text="@Localizer["NoTasksOfMineHint"]"/>
+                <div class="task-table-foot">@SectionAdding</div>
             }
             else if (IsBoard)
             {
@@ -191,16 +193,6 @@
 
     private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
 
-    /// <summary>The filters offered with one click, by the key their button id and name are made from.</summary>
-    private static readonly IReadOnlyList<(string Key, FilterGroup Filter)> QUICK_FILTERS =
-    [
-        ("YourMove", ReadyFilters.Of(ReadyFilter.WaitingOnMe)),
-        ("WaitingOnOthers", ReadyFilters.WaitingOnOthers()),
-        ("Late", ReadyFilters.Of(ReadyFilter.Late)),
-        ("DueThisWeek", DueIn(RelativeDay.ThisWeek)),
-        ("DueNextWeek", DueIn(RelativeDay.NextWeek)),
-    ];
-
     private static readonly RenderFragment<CalendarAdding> ADD_FORM = adding => @<MyCalendarAdd Adding="adding"/>;
 
     private StatusGuard _guard = null!;
@@ -231,11 +223,6 @@
 
     private bool _isPhone;
     private bool _isMenuOpen;
-
-    /// <summary>Whether the person went to add a section, which shows the lists even while they are empty.</summary>
-    private bool _isSectionBegun;
-
-    private bool _isSectionBoxDue;
 
     /// <summary>The id of the person's own section whose name is being changed; null for none.</summary>
     private long? _renamedSectionId;
@@ -309,12 +296,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_isSectionBoxDue && _mine is not null)
-        {
-            _isSectionBoxDue = false;
-            await Elements.FocusAsync(SECTION_BOX_ID);
-        }
-
         _dragging ??= DisposeWithComponent(new ListDragging(Dragging, DropAsync));
         await _dragging.FollowAsync(_root, _mine is null || IsCalendar || !CanDrag ? string.Empty : $"{Layout}:{string.Join(',', _mine.Groups.Select(group => group.SectionId))}");
     }
@@ -371,11 +352,6 @@
         if (!sections.SequenceEqual(_sections))
             _sections = sections;
     }
-
-    private static FilterGroup DueIn(RelativeDay period) => new()
-    {
-        Conditions = [new FilterCondition { Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = new FilterDate { Kind = period } }],
-    };
 
     private string ViewPath(ViewLayout layout) => PathWith(layout, OpenTask);
 
@@ -475,28 +451,15 @@
     /// <summary>What narrows the tasks to some of them.</summary>
     private RenderFragment Narrowing => __builder =>
     {
-        <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@(IsCalendar ? Localizer.Name(CompletionFilter) : null)"
-                       ToggleLabel="@(IsCalendar ? Localizer["FilterTasks", Localizer.Name(CompletionFilter)].Value : null)">
-            @if (IsCalendar)
-            {
-                <div id="filter-panel" class="filter-panel">
-                    <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
-                </div>
-            }
-            <div class="filter-popover-section">
-                <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
-                <div id="quick-filters" class="flex flex-wrap gap-2" role="group" aria-label="@Localizer["QuickFilters"]">
-                    @foreach ((string key, FilterGroup filter) in QUICK_FILTERS)
-                    {
-                        string? written = FilterAddress.Write(filter);
-                        bool isOn = written == Where;
-                        <ActionButton Id="@($"quick-{key}")" Class="@(isOn ? "btn-sm btn-primary" : "btn-sm")" Text="@Localizer[$"QuickFilter{key}"]" OnClick="() => WriteFilter(isOn ? null : written)"
-                                      aria-pressed="@(isOn ? "true" : "false")"/>
-                    }
-                </div>
-            </div>
-        </FilterBuilder>
+        if (IsCalendar)
+        {
+            <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+        }
+
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
     };
+
+    private RenderFragment Narrowed => @<FilterBar QuickFilters="QuickFilter.OfMyTasks" Text="@Where" TextChanged="WriteFilter"/>;
 
     /// <summary>The folds at the foot of a group, each showing <paramref name="content" /> while open.</summary>
     private RenderFragment Folds(MyTaskGroup group, RenderFragment<MyFold> content) => __builder =>
@@ -525,7 +488,7 @@
                         {
                             <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => StepAsync(new RowMove(row.Task.Id, places < 0), HandleId(row))"/>
                         }
-                        <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
+                        <CompletionCheck Task="row.Task" CanEdit="row.CanChange" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                         <div class="task-name-line">
                             <a class="task-name row-link" href="@PathWith(row.Task.Id)" title="@row.Task.Name" aria-current="@(shown.IsOpen ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
                             @if (row.IsBack)
@@ -576,7 +539,7 @@
             <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(inputs.CanDrag ? row.Task.Id : null)"
                      class="board-card row-linked @(inputs.IsOpen ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(inputs.IsWaiting ? "my-task-waiting" : null)">
                 <RenderedOnChange Inputs="inputs" Context="shown">
-                    <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(shown)"
+                    <TaskCard Task="row.Task" CanEdit="row.CanChange" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(shown)"
                               OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
                         <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
                         @MenuOf(group, shown)
@@ -725,16 +688,6 @@
 
     private RenderFragment SectionAdding => @<AddSection FormId="@($"{ADD_SECTION_ID}-form")" BoxId="@SECTION_BOX_ID" Add="AddSectionAsync" OnAdded="ReloadAsync"/>;
 
-    /// <summary>Puts the cursor in the box a new section's name is typed in, showing every group first.</summary>
-    private void BeginSectionAsync()
-    {
-        _isSectionBegun = true;
-        _isSectionBoxDue = true;
-        _pickedKey = null;
-        if (IsFiltered)
-            WriteFilter(null);
-    }
-
     private Task AddSectionAsync(string name) => MyWork.AddSectionAsync(new NewMyTaskSectionForm { Name = name }, CancellationToken.None);
 
     private Task RenameSectionAsync(long sectionId, string name)
@@ -828,7 +781,7 @@
             IReadOnlyList<string> toFix = await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
             UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], PutBackAsync) with { RulesToFix = toFix });
         });
-        await Elements.FocusIfLostAsync($"{ADD_SECTION_ID}-open");
+        await Elements.FocusIfLostAsync(SECTION_BOX_ID);
 
         async Task PutBackAsync()
         {

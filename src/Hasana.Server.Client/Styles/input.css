@@ -1792,17 +1792,6 @@
         color: var(--color-primary);
     }
 
-    .app-nav details > summary.nav-group-title {
-        list-style: none;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
-    }
-
-    .app-nav details > summary.nav-group-title::-webkit-details-marker {
-        display: none;
-    }
-
     .app-nav details > ul {
         margin-inline-start: 0;
         padding-inline-start: 0;
@@ -3835,9 +3824,11 @@
         }
 
         .task-section .section-progress.is-long {
+            box-sizing: border-box;
             flex-basis: 100%;
             order: 1;
-            margin-inline: calc(var(--task-name-start) - var(--task-fold-lane)) 0;
+            margin-inline: 0;
+            padding-inline-start: calc(var(--task-name-start) - var(--task-fold-lane));
             padding-block-end: 0.5rem;
         }
     }
@@ -4830,6 +4821,123 @@
         max-inline-size: 60rem;
     }
 
+    /* The settings: their pages listed by group beside the page open, and on a narrow screen a way back to the list of them. */
+    .settings-area {
+        display: flex;
+        align-items: flex-start;
+        gap: 2.5rem;
+    }
+
+    .settings-body {
+        flex: 1;
+        min-inline-size: 0;
+    }
+
+    .settings-nav {
+        position: sticky;
+        inset-block-start: 5rem;
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: 1rem;
+        inline-size: 14rem;
+        padding-inline-end: 1.25rem;
+        border-inline-end: 1px solid var(--color-base-300);
+    }
+
+    .settings-nav-title {
+        padding-inline: 0.75rem;
+        font-size: 1.125rem;
+        font-weight: 650;
+    }
+
+    .settings-back {
+        display: none;
+        align-items: center;
+        gap: 0.25rem;
+        min-block-size: 2.25rem;
+        margin-inline-start: -0.25rem;
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    @media (width < 64rem) {
+        .settings-area {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.25rem;
+        }
+
+        .settings-nav {
+            display: none;
+        }
+
+        .settings-back {
+            display: inline-flex;
+            align-self: flex-start;
+        }
+    }
+
+    .settings-groups {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        max-inline-size: 72rem;
+        margin-block-start: 1.25rem;
+    }
+
+    .settings-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+        gap: 0.75rem;
+    }
+
+    .settings-card {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), border-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .settings-card:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+        background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
+    }
+
+    .settings-card:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+    .settings-card > .icon {
+        margin-block-start: 0.15rem;
+        color: var(--color-primary);
+    }
+
+    .settings-card-words {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .settings-card-name {
+        font-weight: 600;
+    }
+
+    .settings-card-hint {
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.875rem;
+        text-wrap: pretty;
+    }
+
+    #preferences-appearance .appearance-picker {
+        align-self: flex-start;
+        padding: 0;
+    }
+
     .settings-intro {
         max-inline-size: 42rem;
         margin-block-start: -0.75rem;
@@ -5516,6 +5624,22 @@
         align-items: center;
         gap: 0.25rem;
         min-inline-size: 0;
+    }
+
+    /* What is rarely done on the page stands by its name, where the eye already is however wide the window. */
+    .page-menu {
+        flex: none;
+        margin-inline-start: 0.35rem;
+    }
+
+    :is(.page-menu, .page-actions) .sheet-menu-button {
+        border-color: var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    :is(.page-menu, .page-actions) .sheet-menu-button:is(:hover, [aria-expanded=true]) {
+        border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     }
 
     .page-head .breadcrumbs {
@@ -6285,7 +6409,7 @@
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
     }
 
-    .dropdown-content.action-menu .btn:not(dialog *) {
+    .dropdown-content.action-menu .btn:not(dialog *, :where(.filter-step *)) {
         --aim: 2.15rem;
         justify-content: flex-start;
         gap: 0.625rem;
@@ -7268,12 +7392,8 @@
     }
 
     /* The first tool's words start where the page's name does. */
-    .search-tools > :first-child .btn {
+    .search-tools > .btn:first-child:not(.filter-on) {
         margin-inline-start: -0.75rem;
-    }
-
-    .search-tools > .ready-filters {
-        margin-inline-start: -0.65rem;
     }
 
     .view-tools {
@@ -7305,14 +7425,14 @@
     }
 
     /* In a filter panel or a dialog an open list of values takes room of its own. */
-    :is(.filter-popover, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
+    :is(.filter-menu, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
         position: relative;
         inset: auto;
         translate: none;
         margin-block-start: 0.25rem;
     }
 
-    :is(.filter-popover, .modal-box) .filter-condition > div:has(.checklist-menu) {
+    :is(.filter-menu, .modal-box) .filter-condition > div:has(.checklist-menu) {
         align-items: flex-start;
     }
 
@@ -7333,49 +7453,13 @@
         }
     }
 
-    .filter-popover-section {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .filter-popover-section + .filter-popover-all {
-        padding-block-start: 0.75rem;
-        border-block-start: 1px solid var(--color-base-300);
-    }
-
-    .sort-popover h3,
-    .filter-popover-heading,
-    .filter-popover-all > h3 {
+    .sort-popover h3 {
         font-size: 0.8125rem;
         font-weight: 600;
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
-    .filter-popover-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-    }
-
-    .filter-popover-head > h2 {
-        font-size: 0.9375rem;
-        font-weight: 650;
-    }
-
-    .filter-popover-all {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .filter-popover > .filter-panel + .filter-popover-all {
-        padding-block-start: 0.75rem;
-        border-block-start: 1px solid var(--color-base-300);
-    }
-
-    .filter-popover .filter-panel h3 {
+    .filter-panel h3 {
         font-size: 0.8125rem;
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
@@ -7384,11 +7468,6 @@
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
-    }
-
-    .filter-panel h3 {
-        font-size: 0.875rem;
-        font-weight: 600;
     }
 
     .search-field:focus-within {
@@ -7401,13 +7480,343 @@
         opacity: 0.6;
     }
 
-    /* The builder under the search box: the page's width on a phone, the box's width beside it. */
+    /* What the search box offers: the page's width on a phone, the box's width beside it. */
     .search-panel {
         position: fixed;
         inset-inline: 0.5rem;
         inset-block-start: 3.5rem;
         max-block-size: calc(100dvh - 4.5rem);
         overflow-y: auto;
+    }
+
+    /* The menu that filters a page: the fields, then the values of one, each list with a box to type in. */
+    .dropdown-content.filter-menu {
+        inline-size: 20rem;
+        max-inline-size: calc(100vw - 2rem);
+        max-block-size: min(30rem, 100dvh - 2rem);
+        padding: 0;
+    }
+
+    .filter-menu > :not(.searched-list, .filter-step) {
+        flex-shrink: 0;
+    }
+
+    .dropdown-content.filter-menu > :not(.searched-list, .filter-step, .filter-menu-foot, .sheet-menu-name) {
+        margin: 0.4rem;
+    }
+
+    .dropdown-content.filter-menu.is-wide {
+        inline-size: 38rem;
+    }
+
+    .dropdown-content.show-menu {
+        inline-size: 17rem;
+        padding: 0.5rem;
+    }
+
+    @media (width >= 40rem) {
+        .dropdown-content.filter-menu.is-from-start {
+            position-area: block-end span-inline-end;
+        }
+    }
+
+    @media (width < 40rem) {
+        .dropdown-content.filter-menu,
+        .dropdown-content.filter-menu.is-wide {
+            inline-size: 100%;
+            max-inline-size: none;
+            block-size: 75dvh;
+            padding: 0 0 env(safe-area-inset-bottom);
+        }
+
+        .dropdown-content.show-menu {
+            block-size: auto;
+            padding: 0.75rem;
+        }
+    }
+
+    .searched-list {
+        display: flex;
+        flex-direction: column;
+        padding: 0.3rem;
+    }
+
+    .searched-list > .picker-search {
+        inset-block-start: 0;
+    }
+
+    .picker-option.is-highlighted {
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    }
+
+    .searched-list .picker-option > bdi {
+        min-inline-size: 0;
+    }
+
+    .picker-box {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+        border: 1.5px solid color-mix(in oklab, var(--color-base-content) 45%, transparent);
+        border-radius: 0.25rem;
+    }
+
+    .picker-box.is-picked {
+        border-color: var(--color-primary);
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    @media (pointer: coarse) {
+        .searched-list .picker-option {
+            min-block-size: 2.95rem;
+        }
+    }
+
+    .filter-step {
+        display: flex;
+        flex-direction: column;
+        min-block-size: 0;
+    }
+
+    /* The options scroll between what stands above and below them. */
+    :is(.filter-menu, .filter-step) > .searched-list {
+        min-block-size: 10rem;
+        overflow-y: auto;
+    }
+
+    .filter-step-head {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.4rem 0.5rem;
+    }
+
+    .filter-step-name {
+        flex: 1;
+        min-inline-size: 0;
+        overflow: hidden;
+        padding-inline: 0.35rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .filter-step > :not(.filter-step-head, .searched-list, .filter-step-more) {
+        margin: 0 0.75rem 0.75rem;
+    }
+
+    .filter-step-more {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.6rem 0.85rem 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .filter-menu-foot {
+        position: sticky;
+        inset-block-end: 0;
+        margin-block-start: auto;
+        padding: 0.3rem;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .choice-chips.is-segmented.filter-kinds {
+        align-self: flex-start;
+    }
+
+    /* What narrows the page now: the common filters to press, and a chip for each other one. */
+    .filter-bar,
+    .quick-filters,
+    .filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+    }
+
+    .search-tools > .filter-bar {
+        flex: 1 1 14rem;
+    }
+
+    .quick-filter {
+        flex: none;
+        min-block-size: 1.9rem;
+        padding-inline: 0.7rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: 9999px;
+        color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quick-filter:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+        color: var(--color-base-content);
+    }
+
+    .quick-filter:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+    .quick-filter.is-on {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 13%, transparent);
+        color: var(--color-primary);
+    }
+
+    .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        max-inline-size: 22rem;
+        min-block-size: 1.9rem;
+        border: 1px solid color-mix(in oklab, var(--color-primary) 35%, transparent);
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-primary) 9%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .filter-chip.is-unavailable {
+        border-color: color-mix(in oklab, var(--color-warning) 60%, transparent);
+        background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+    }
+
+    .filter-chip-open {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        min-block-size: inherit;
+        padding-inline: 0.75rem 0.2rem;
+        border-radius: 9999px;
+        font-weight: 500;
+    }
+
+    button.filter-chip-open {
+        cursor: pointer;
+    }
+
+    button.filter-chip-open:hover {
+        color: var(--color-primary);
+    }
+
+    button.filter-chip-open:focus-visible {
+        outline: 2px solid var(--color-primary);
+    }
+
+    .filter-chip > .filter-chip-remove {
+        flex: none;
+        margin-inline-end: 0.2rem;
+    }
+
+    .filter-match {
+        text-decoration: underline dotted;
+        text-underline-offset: 0.2em;
+    }
+
+    @media (pointer: coarse) {
+        .quick-filter,
+        .filter-chip {
+            min-block-size: 2.75rem;
+        }
+
+        .filter-chip > .filter-chip-remove {
+            inline-size: 2.75rem;
+            block-size: 2.75rem;
+            margin: 0;
+        }
+    }
+
+    .view-toolbar > .filter-bar {
+        flex: 1 1 0;
+    }
+
+    /* On a phone the filters take a line of their own under the tools, the common ones on one line that scrolls. */
+    @media (width < 40rem) {
+        .view-toolbar:has(> .filter-bar) {
+            flex-wrap: wrap;
+        }
+
+        .view-toolbar > .filter-bar {
+            order: 1;
+            flex-basis: 100%;
+        }
+
+        .filter-bar > .quick-filters {
+            flex-wrap: nowrap;
+            max-inline-size: 100%;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .filter-chip {
+            max-inline-size: 100%;
+        }
+    }
+
+    /* Where a search starts from: ready-made filters, what was opened last, saved searches and words to try. */
+    .search-start {
+        display: grid;
+        gap: 1.5rem 2.5rem;
+        max-inline-size: 64rem;
+    }
+
+    @media (width >= 56rem) {
+        main .search-start {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        main .search-start > :is(#search-ready, #search-examples) {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .search-panel .search-start {
+        gap: 1rem;
+    }
+
+    .search-panel .section-title {
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .search-start-links {
+        display: flex;
+        flex-direction: column;
+        margin-inline: -0.6rem;
+    }
+
+    .search-start .ready-filters {
+        margin-inline: -0.65rem;
+    }
+
+    .search-examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .search-example {
+        padding: 0.25rem 0.55rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+    }
+
+    .search-example:hover {
+        background: color-mix(in oklab, var(--color-base-content) 13%, transparent);
     }
 
     /* What the words typed find, one line each, the one Enter follows filled. */
@@ -7506,56 +7915,10 @@
         color: var(--color-base-content);
     }
 
-    .ready-filter.is-shown {
-        background: color-mix(in oklab, var(--color-primary) 13%, transparent);
-        color: var(--color-primary);
-    }
-
     @media (pointer: coarse) {
         .ready-filter {
             min-block-size: 2.95rem;
         }
-    }
-
-    .search-panel .ready-filters {
-        margin-inline: -0.4rem;
-        padding-block-end: 0.6rem;
-        border-block-end: 1px solid var(--color-base-300);
-    }
-
-    /* The builder is open as the panel opens, so it is part of it: no button over it, no frame around it, and its words start where the filters' do. */
-    .search-panel > .filter-dropdown.dropdown-open > .btn,
-    #search-panel-apply:disabled {
-        display: none;
-    }
-
-    .search-panel > .filter-dropdown {
-        inline-size: 100%;
-        padding-inline: 0.25rem;
-    }
-
-    .search-panel > .filter-dropdown > .dropdown-content.filter-popover {
-        inline-size: 100%;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        box-shadow: none;
-    }
-
-    .search-panel .filter-popover-all > .btn-ghost {
-        margin-inline-start: -0.75rem;
-    }
-
-    .search-panel .filter-condition > div {
-        align-items: flex-start;
-    }
-
-    /* A menu in the panel takes its own room. */
-    .search-panel .dropdown > .dropdown-content {
-        position: relative;
-        inset: auto;
-        flex-shrink: 0;
-        translate: none;
     }
 
     @media (width >= 40rem) {
@@ -8600,6 +8963,11 @@
      * its sections, names and add rows start on one line. The table's own width says how many columns fit: beside an open pane the status goes
      * first, which the tick still tells, and on a phone a row is two lines.
      */
+    /* On a very wide window a list keeps a width that the eye follows from a task's name to its dates. */
+    .page-content:has(.task-table, .search-tools) {
+        max-inline-size: 112rem;
+    }
+
     .task-table {
         --task-columns: minmax(0, 1fr) 11.5rem 13.5rem 10rem;
         --task-fold-lane: 1.5rem;
@@ -9233,14 +9601,16 @@
 
     .task-section > .section-heading {
         min-block-size: 2.75rem;
-        padding-block-start: 0.6rem;
         padding-inline-start: var(--task-fold-lane);
         gap: 0;
-        border-block-end: 1px solid var(--task-rule);
+        border-block-end: 1px solid var(--color-base-300);
+        border-start-start-radius: var(--radius-field);
+        border-start-end-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-content) 5%, var(--color-base-100));
     }
 
     .task-section + .task-section > .section-heading {
-        margin-block-start: 1.25rem;
+        margin-block-start: 2rem;
     }
 
     .task-section > .section-heading > .expand-button {
@@ -9288,11 +9658,15 @@
 
     /* The row or card that Shortcuts act on, whose name has the focus. */
     .task-item[data-highlighted] > .list-row,
-    .list-row[data-highlighted],
+    .list-row[data-highlighted] {
+        --line: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+        box-shadow: inset 0 2px 0 var(--line), inset 0 -2px 0 var(--line);
+        scroll-margin-block: 5rem;
+    }
+
     .board-card[data-highlighted] {
         outline: 2px solid var(--color-primary);
-        outline-offset: -2px;
-        border-radius: var(--radius-field);
         scroll-margin-block: 5rem;
     }
 
@@ -9488,9 +9862,10 @@
         box-shadow: 0.6rem 0 0 var(--fill), -0.6rem 0 0 var(--fill);
     }
 
-    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted],
-    .my-task-table .task-item[data-highlighted] > .list-row {
-        outline: none;
+    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted]:not([data-selected]),
+    .my-task-table .task-item[data-highlighted]:not([data-selected]) > .list-row {
+        background: none;
+        box-shadow: none;
     }
 
     :is(.list-plain, .item-table.item-table) .list-row[data-highlighted]::after,
@@ -9500,9 +9875,8 @@
         position: absolute;
         inset-block: 0;
         inset-inline: -0.6rem;
-        outline: 2px solid var(--color-primary);
-        outline-offset: -2px;
-        border-radius: var(--radius-field);
+        border-block: 2px solid var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 9%, transparent);
         pointer-events: none;
     }
 
@@ -10809,7 +11183,7 @@
         rotate: -45deg;
     }
 
-    .check-circle:hover {
+    .check-circle:not([aria-disabled]):hover {
         border-color: var(--color-success);
         color: var(--color-success);
     }
@@ -10833,9 +11207,42 @@
     .check-circle[data-status=Approved] { --check-colour: var(--color-hasana); }
     .check-circle[data-status=Rejected] { --check-colour: color-mix(in oklab, var(--color-base-content) 45%, transparent); }
 
-    .check-circle:disabled {
-        cursor: default;
+    .check-circle[aria-disabled] {
+        cursor: help;
         opacity: 0.6;
+    }
+
+    /* A tick that cannot be pressed has no tick in it while the task is open. */
+    .check-circle[aria-disabled]:is([data-status=ToDo], [data-status=InProgress]) {
+        border-style: dashed;
+    }
+
+    .check-circle[aria-disabled]:is([data-status=ToDo], [data-status=InProgress]) > svg {
+        visibility: hidden;
+    }
+
+    .check-reason {
+        max-inline-size: min(18rem, 100vw - 2rem);
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: var(--color-base-100);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+        color: var(--color-base-content);
+        cursor: default;
+        font-size: 0.875rem;
+        font-weight: 400;
+        text-align: start;
+    }
+
+    @supports (position-area: block-end) {
+        .check-reason {
+            position-area: block-end span-inline-end;
+            position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+            inset: auto;
+            margin: 0;
+            margin-block-start: 0.3rem;
+        }
     }
 
     /* The custom completion window is one row: the number of days and its button. */

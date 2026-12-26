@@ -34,6 +34,8 @@
                     <Icon Name="IconName.Report" Class="size-4"/>
                     @Localizer["ViewReport"]
                 </a>
+            </Actions>
+            <Menu>
                 <MoreActionsMenu Id="portfolio-actions" @bind-IsOpen="_isMenuOpen">
                     @if (detail.CanEdit)
                     {
@@ -49,7 +51,7 @@
                         @Localizer["PortfolioSettings"]
                     </a>
                 </MoreActionsMenu>
-            </Actions>
+            </Menu>
         </PageHeading>
 
         <RefusalAlert Refusal="Refusal"/>

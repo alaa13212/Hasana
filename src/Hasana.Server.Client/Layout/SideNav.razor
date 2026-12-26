@@ -1,14 +1,11 @@
-@using Hasana.Application.SignIn
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
-@inject NavigationManager Navigation
 
 <div class="drawer-side z-20">
     <label for="@MainLayout.DRAWER_ID" class="drawer-overlay" aria-label="@Localizer["CloseMenu"]"></label>
     <div class="app-sidebar flex min-h-full w-64 flex-col gap-3 p-3">
         <Brand Class="px-2 pt-0.5"/>
 
-        @* Personal places first, then the shared work, then the workspace's own settings. *@
+        @* Personal places first, then the shared work, then the settings. *@
         <ul class="menu app-nav">
             <SideNavLink Href="" Match="NavLinkMatch.All" Text="@Localizer["Home"]" Icon="IconName.Home" Shortcut="Shortcut.GoHome"/>
             <SideNavLink Href="@MyTasksPage.ROUTE.TrimStart('/')" Text="@Localizer["MyTasks"]" Icon="IconName.Check" Shortcut="Shortcut.GoToMyTasks"/>
@@ -29,37 +26,8 @@
 
         <SavedSearchesMenu/>
 
-        @if (Person.IsWorkspaceAdmin)
-        {
-            <ul class="menu app-nav mt-auto">
-                <li>
-                    <details id="admin-menu" open="@IsOnAdminPage">
-                        <summary class="nav-group-title">@Localizer["WorkspaceAdminMenu"]</summary>
-                        <ul>
-                            @foreach (MenuPlace place in MenuPlace.ADMIN)
-                            {
-                                <SideNavLink @key="place.Href" Id="@place.Id" Href="@place.Href" Match="place.Match" Text="@Localizer[place.NameKey]" Icon="place.Icon"/>
-                            }
-                        </ul>
-                    </details>
-                </li>
-            </ul>
-        }
+        <ul class="menu app-nav mt-auto">
+            <SettingsNavLink/>
+        </ul>
     </div>
 </div>
-
-@code {
-    /// <summary>The person signed in, whose rights decide which places are listed.</summary>
-    [CascadingParameter]
-    private SignedInPerson Person { get; set; } = null!;
-
-    /// <summary>Whether the page open is one of the admin places, so their group starts open.</summary>
-    private bool IsOnAdminPage
-    {
-        get
-        {
-            string path = "/" + Navigation.PagePath();
-            return MenuPlace.ADMIN.Any(place => place.IsAt(path));
-        }
-    }
-}

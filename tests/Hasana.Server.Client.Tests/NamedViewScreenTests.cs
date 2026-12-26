@@ -471,7 +471,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void My_Tasks_keeps_the_sort_and_the_quick_filter_in_a_view_and_shows_them_again()
+    public void My_Tasks_keeps_the_sort_and_adds_the_quick_filter_to_a_view_and_shows_them_again()
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
@@ -479,12 +479,12 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Contains("sort=DueDate", Navigation.Uri);
         Assert.Equal("Sort: Due date", page.Find("#sort-menu").TextContent.Trim());
 
-        page.Find("#filter-menu").Click();
         page.Find("#quick-WaitingOnOthers").Click();
         OpenViewMenu(page);
         page.Find("#save-view").Click();
         ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
-        Assert.Equal((TaskSort.DueDate, FilterAddress.Write(ReadyFilters.WaitingOnOthers())), (form.Settings.Sort, FilterAddress.Write(form.Settings.Where)));
+        Assert.Equal(TaskSort.DueDate, form.Settings.Sort);
+        Assert.Equal([FilterField.Late, .. ReadyFilters.WaitingOnOthers().Conditions.Select(condition => condition.Field)], form.Settings.Where!.Conditions.Select(condition => condition.Field));
 
         PickView(page, PLAIN);
         Assert.DoesNotContain("sort=", Navigation.Uri);

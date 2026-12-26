@@ -13,7 +13,7 @@
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemKey="subtask => subtask.Id" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
             <div class="task-cell-name">
-                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
+                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="CanComplete(subtask)" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
                 <div class="task-name-line">
                     <button type="button" class="task-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
                         <UserText Text="@subtask.Name"/>
@@ -39,9 +39,9 @@
     [Parameter, EditorRequired]
     public object Source { get; set; } = null!;
 
-    /// <summary>Whether the reader edits the project the rows sit in.</summary>
+    /// <summary>Whether the reader may complete a subtask.</summary>
     [Parameter]
-    public bool CanEdit { get; set; }
+    public Func<TaskRow, bool> CanComplete { get; set; } = _ => false;
 
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]

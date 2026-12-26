@@ -63,6 +63,8 @@ else
                 {
                     <GoalClosing Goal="goal" OnChanged="ReloadAsync"/>
                 }
+            </Actions>
+            <Menu>
                 @if (goal.CanDelete)
                 {
                     <MoreActionsMenu Id="goal-actions" Name="@goal.Name" @bind-IsOpen="_isMenuOpen">
@@ -71,7 +73,7 @@ else
                         </ConfirmButton>
                     </MoreActionsMenu>
                 }
-            </Actions>
+            </Menu>
         </PageHeading>
 
         <RefusalAlert Refusal="Refusal"/>

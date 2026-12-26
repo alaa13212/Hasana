@@ -1,0 +1,37 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@using Hasana.Application.SignIn
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Person is not { } person)
+{
+    @Body
+    return;
+}
+
+<div class="settings-area">
+    <a id="settings-back" class="settings-back" href="@SettingsPage.ROUTE">
+        <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:-scale-x-100"/>
+        @Localizer["Settings"]
+    </a>
+    <nav class="settings-nav" aria-label="@Localizer["Settings"]">
+        <a class="settings-nav-title" href="@SettingsPage.ROUTE">@Localizer["Settings"]</a>
+        @foreach (SettingsGroup group in SettingsGroup.For(person))
+        {
+            <ul @key="group.NameKey" class="menu app-nav">
+                <li class="menu-title">@Localizer[group.NameKey]</li>
+                @foreach (MenuPlace place in group.Places)
+                {
+                    <SideNavLink @key="place.Href" Id="@place.Id" Href="@place.Href" Match="place.Match" Text="@Localizer[place.NameKey]" Icon="place.Icon"/>
+                }
+            </ul>
+        }
+    </nav>
+    <div class="settings-body">@Body</div>
+</div>
+
+@code {
+    /// <summary>The person signed in, whose rights decide which settings are listed; null while they must first add an authenticator code.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Person { get; set; }
+}

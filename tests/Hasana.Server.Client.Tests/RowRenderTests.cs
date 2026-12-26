@@ -162,7 +162,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         await ReadAgainAsync(page);
 
         Assert.Equal((1, 1), renders.Since());
-        Assert.All(page.FindAll(".check-circle"), check => Assert.True(check.HasAttribute("disabled")));
+        Assert.All(page.FindAll(".check-circle"), check => Assert.True(check.HasAttribute("aria-disabled")));
         Assert.Empty(page.FindAll(".task-lane .drag-handle"));
     }
 

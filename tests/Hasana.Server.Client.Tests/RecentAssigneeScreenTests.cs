@@ -114,7 +114,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         pane.Find("#accept-assignee").Click();
 
-        Assert.Equal([ME.Name, $"[{Text("RecentAssignees")}]", MONA.Name, "[Design]", AYA.Name], Listed(pane, "accept-assignee"));
+        Assert.Equal([string.Format(CultureInfo.CurrentCulture, Text("PersonYou"), ME.Name), $"[{Text("RecentAssignees")}]", MONA.Name, "[Design]", AYA.Name], Listed(pane, "accept-assignee"));
         Assert.Contains(true, Server.Sent<ITaskService, bool>(service => service.GetRecentAssigneesAsync(0, false, default), 1));
         AssertFitsAPhone(pane);
     }

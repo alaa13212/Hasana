@@ -64,7 +64,8 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<CompletionCheck> check = Render<CompletionCheck>(parameters => parameters
-            .Add(component => component.Task, new TaskRow(1, "Ship the beta", WorkStatus.ToDo, 0, IsMilestone: true)));
+            .Add(component => component.Task, new TaskRow(1, "Ship the beta", WorkStatus.ToDo, 0, IsMilestone: true))
+            .Add(component => component.CanEdit, true));
 
         Assert.Contains("is-milestone", check.Find("#check-1").ClassList);
         Assert.Equal(milestone, check.Find("#check-1").GetAttribute("aria-description"));

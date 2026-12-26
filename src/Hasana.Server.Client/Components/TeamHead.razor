@@ -5,7 +5,7 @@
 @inject IStringLocalizer<Strings> Localizer
 @inject NavigationManager Navigation
 
-<PageHeading Text="@Team.Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs">
+<PageHeading Text="@Team.Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs" Menu="Menu">
     <Facts>
         @if (Standing is { } standing)
         {
@@ -15,9 +15,6 @@
         <span>@Localizer["MemberCount", Team.MemberCount]</span>
         <RetiredBadge Team="Team"/>
     </Facts>
-    <Actions>
-        @Menu
-    </Actions>
 </PageHeading>
 <div class="view-bar">
     <ViewTabs Id="team-views">

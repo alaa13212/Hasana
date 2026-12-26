@@ -2,6 +2,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Selections;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
@@ -87,6 +88,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [CascadingParameter]
     protected WorkingCalendar? Calendar { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
 
@@ -151,7 +155,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected Task OpenAsync(TaskRow task) => task.IsBeingAdded ? Task.CompletedTask : OnOpen.InvokeAsync(task.Id);
 
     /// <summary>What the row or card of <paramref name="task" /> holds on the day <paramref name="today" />.</summary>
-    protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today);
+    protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today) { CanComplete = CanComplete(task) };
+
+    /// <summary>Whether the reader may complete <paramref name="task" />: they work on the project, or it is theirs.</summary>
+    protected bool CanComplete(TaskRow task) => !task.IsBeingAdded && (Detail.CanEdit || (Me is not null && task.Assignee?.Id == Me.Id));
 
     /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
     protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsTask = true, IsOpen = task.Id == OpenTaskId };
