@@ -232,6 +232,7 @@ public sealed class OfflineShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LetFirstStoringEndAsync(shell);
 
+        _clock.Advance(DeviceCopies.FRESH_FOR - OfflineKeeper.RETURN_SPREAD);
         await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"u8.ToArray()));
 
         await ReturnAsync(shell);
