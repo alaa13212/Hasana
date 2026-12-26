@@ -8,5 +8,5 @@ namespace Hasana.Infrastructure.Rules;
 internal sealed class RuleFieldNamingConfiguration : IEntityTypeConfiguration<RuleFieldNaming>
 {
     public void Configure(EntityTypeBuilder<RuleFieldNaming> builder) =>
-        builder.HasQueryFilter(naming => naming.Rule.TeamId != null || naming.Rule.Project != null);
+        builder.HasQueryFilter(naming => naming.Rule.TeamId != null || naming.Rule.PersonId != null || naming.Rule.Project != null);
 }

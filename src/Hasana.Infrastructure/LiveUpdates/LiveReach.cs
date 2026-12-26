@@ -197,8 +197,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     public async Task<IReadOnlyList<LiveItem>> RuleRunsAsync(IQueryable<RuleRun> runs, CancellationToken cancellationToken)
     {
-        var holders = await runs.AsNoTracking().IgnoreQueryFilters().Select(run => new { run.Rule.ProjectId, run.Rule.TeamId }).Distinct().ToListAsync(cancellationToken);
-        return holders.Select(holder => LiveItem.RuleRunsOf(new RuleHolder(holder.ProjectId, holder.TeamId))).ToList();
+        var holders = await runs.AsNoTracking().IgnoreQueryFilters().Select(run => new { run.Rule.ProjectId, run.Rule.TeamId, run.Rule.PersonId }).Distinct().ToListAsync(cancellationToken);
+        return holders.Select(holder => LiveItem.RuleRunsOf(new RuleHolder(holder.ProjectId, holder.TeamId, holder.PersonId))).ToList();
     }
 
     public void Record(HasanaDbContext db, IEnumerable<LiveItem> items)

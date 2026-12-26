@@ -30,7 +30,16 @@
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="@Localizer["MyTasks"]"/>
+        <PageHeading Text="@Localizer["MyTasks"]">
+            <Actions>
+                <MoreActionsMenu Id="my-tasks-actions" @bind-IsOpen="_isMenuOpen">
+                    <a id="my-tasks-rules" class="btn btn-ghost btn-sm justify-start" href="@MyTasksLink.RULES_PATH">
+                        <Icon Name="IconName.Bolt" Class="size-4"/>
+                        @Localizer["Rules"]
+                    </a>
+                </MoreActionsMenu>
+            </Actions>
+        </PageHeading>
         <CopyNote At="CopiedAt"/>
 
         @if (!IsDayListed)
@@ -169,7 +178,7 @@
 
 @code {
     /// <summary>Where My Tasks lives.</summary>
-    public const string ROUTE = "/my-tasks";
+    public const string ROUTE = MyTasksLink.PATH;
 
     private const string TASK_QUERY = "task";
     private const string SECTIONS_KEY = "sections";
@@ -206,6 +215,7 @@
     private string? _closedUnder;
 
     private bool _isPhone;
+    private bool _isMenuOpen;
 
     /// <summary>The key of the one group a phone shows; null for all of them.</summary>
     private string? _pickedKey;
@@ -687,13 +697,13 @@
     private Task MoveSectionAsync(long sectionId, int places) =>
         ActAsync(() => MyWork.MoveSectionAsync(new MoveMyTaskSectionForm { SectionId = sectionId, Places = places }, CancellationToken.None));
 
-    /// <summary>Removes a section and offers to put it back.</summary>
+    /// <summary>Removes a section and offers to put it back, telling which Rules need fixing until then.</summary>
     private async Task RemoveSectionAsync(long sectionId, string name)
     {
         await ActAsync(async () =>
         {
-            await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
-            UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], PutBackAsync));
+            IReadOnlyList<string> toFix = await MyWork.RemoveSectionAsync(sectionId, CancellationToken.None);
+            UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["MySectionRemoved", name.Isolated()], PutBackAsync) with { RulesToFix = toFix });
         });
         await Elements.FocusIfLostAsync($"{ADD_SECTION_ID}-open");
 

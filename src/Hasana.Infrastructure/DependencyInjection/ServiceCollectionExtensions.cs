@@ -425,6 +425,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskLeavings, MyTaskLeavings>();
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
+        services.AddScoped<IMyTaskListing, MyTaskListing>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IMyTaskMoves, MyWorkService>();
         services.AddScoped<IMyTaskOrder, MyWorkService>();

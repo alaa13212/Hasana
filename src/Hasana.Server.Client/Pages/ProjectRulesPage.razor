@@ -1,10 +1,13 @@
 @attribute [Route(ProjectRulesPage.ROUTE)]
 @attribute [Route(ProjectRulesPage.INTAKE_ROUTE)]
+@attribute [Route(MyTasksLink.RULES_PATH)]
 @inherits ActingComponentBase
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
 @using Hasana.Application.Projects
 @using Hasana.Application.Rules
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -26,7 +29,7 @@ else
     <div class="rules-page">
         <PageHeading Text="@Localizer["Rules"]" Crumbs="Localizer.HolderCrumbs(rules)">
             <Facts>
-                <p id="rules-order">@Localizer[Holder.IsIntake ? "IntakeRulesOrder" : "RulesOrder"]</p>
+                <p id="rules-order">@Localizer[TextFor(project: "RulesOrder", intake: "IntakeRulesOrder", person: "MyTasksRulesOrder")]</p>
             </Facts>
         </PageHeading>
 
@@ -58,7 +61,7 @@ else
 
         @if (rules.Rules.Count == 0)
         {
-            <EmptyLine Id="no-rules" Text="@Localizer[Holder.IsIntake ? "NoIntakeRules" : "NoRules"]"/>
+            <EmptyLine Id="no-rules" Text="@Localizer[TextFor(project: "NoRules", intake: "NoIntakeRules", person: "NoMyTasksRules")]"/>
             @if (rules.CanChange)
             {
                 <RuleExamples Holder="Holder" Choices="rules.Choices"/>
@@ -140,19 +143,27 @@ else
     private RuleHolder _shown;
     private bool _isCopied;
 
-    /// <summary>The id of the project whose Rules the page lists, unless <see cref="TeamId" /> is set.</summary>
+    /// <summary>The id of the project whose Rules the page lists; null for others.</summary>
     [Parameter]
-    public long ProjectId { get; set; }
+    public long? ProjectId { get; set; }
 
-    /// <summary>The id of the team whose Intake's Rules the page lists; null for those of a project.</summary>
+    /// <summary>The id of the team whose Intake's Rules the page lists; null for others. Without a project and a team the page lists the Rules of the signed-in person.</summary>
     [Parameter]
     public long? TeamId { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>What the Rules belong to.</summary>
-    private RuleHolder Holder => TeamId is { } teamId ? RuleHolder.OfIntake(teamId) : RuleHolder.OfProject(ProjectId);
+    private RuleHolder Holder => (ProjectId, TeamId) switch
+    {
+        ({ } projectId, _) => RuleHolder.OfProject(projectId),
+        (_, { } teamId) => RuleHolder.OfIntake(teamId),
+        _ => RuleHolder.OfPerson(Me?.Id ?? 0),
+    };
 
     protected override IEnumerable<LiveItem> Watching =>
-        IsMissing ? Holder.IsIntake ? [] : [LiveItem.ProjectList]
+        IsMissing ? Holder.IsProject ? [LiveItem.ProjectList] : []
         : _rules is not null ? [LiveItem.RulesOf(Holder), LiveItem.RuleRunsOf(Holder)]
         : [];
 
@@ -174,9 +185,17 @@ else
     protected override Task OnAfterRenderAsync(bool firstRender) =>
         _dragging!.FollowAsync(_root, !IsMissing && _rules is { CanChange: true, Rules.Count: > 0 } ? $"rules-{Holder}" : string.Empty);
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _rules = TeamId is { } teamId ? await RuleService.GetIntakeRulesAsync(teamId, cancellationToken) : await RuleService.GetRulesAsync(ProjectId, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _rules = await (Holder switch
+    {
+        { ProjectId: { } projectId } => RuleService.GetRulesAsync(projectId, cancellationToken),
+        { TeamId: { } teamId } => RuleService.GetIntakeRulesAsync(teamId, cancellationToken),
+        _ => RuleService.GetMyRulesAsync(cancellationToken),
+    });
 
     private static string HandleId(long ruleId) => $"rule-handle-{ruleId}";
+
+    /// <summary>The key of the words that fit what the Rules belong to.</summary>
+    private string TextFor(string project, string intake, string person) => Holder.IsPerson ? person : Holder.IsIntake ? intake : project;
 
     private IReadOnlyList<ItemColumn> Columns(bool canChange)
     {

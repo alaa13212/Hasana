@@ -15,4 +15,7 @@ public sealed record RunRules(long TaskId, long[] RuleIds, RuleCause Cause, Guid
 
     /// <summary>The date each Rule started for; empty for Rules a change started.</summary>
     public IReadOnlyList<RuleDateRun> DateRuns { get; init; } = [];
+
+    /// <summary>The Custom fields and Tags whose change started the Rules of people; empty for what else starts one.</summary>
+    public IReadOnlyList<RuleSubject> Subjects { get; init; } = [];
 }

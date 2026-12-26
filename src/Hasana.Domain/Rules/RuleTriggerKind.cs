@@ -41,4 +41,10 @@ public enum RuleTriggerKind
 
     /// <summary>The task waited in the Intake past its team's Triage target.</summary>
     TriageTargetPassed,
+
+    /// <summary>The task is newly assigned to the Rule's person, or a review, decision or Wizard round on it newly asked of them.</summary>
+    NewlyMine,
+
+    /// <summary>The task comes back to the Rule's person, no longer waiting on others.</summary>
+    BackToMe,
 }

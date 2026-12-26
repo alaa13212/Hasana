@@ -46,14 +46,15 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
     private bool HasKnownValues =>
         (Status is not { } status || Enum.IsDefined(status)) && (Date is not { } date || Enum.IsDefined(date)) && (Day is not { } day || day.IsValid);
 
-    /// <summary>Whether <paramref name="happening" />, in the Rule's project or to a task it lists, starts the Rule.</summary>
+    /// <summary>Whether <paramref name="happening" />, in the Rule's project or to a task it is about, starts the Rule.</summary>
     public bool IsMetBy(TaskHappening happening) =>
         happening.Kind == Kind && IsComplete && IsNamed(happening) && Choice switch
         {
             RuleTriggerChoice.Any or RuleTriggerChoice.Chosen => true,
             RuleTriggerChoice.AnyCompleted => happening.Status is { } status && status.IsClosed(),
             RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared => happening.Change == Choice,
-            RuleTriggerChoice.Assigned or RuleTriggerChoice.ByForm or RuleTriggerChoice.Forwarded or RuleTriggerChoice.HandedOff or RuleTriggerChoice.Returned => happening.Change == Choice,
+            RuleTriggerChoice.Assigned or RuleTriggerChoice.ByForm or RuleTriggerChoice.Forwarded or RuleTriggerChoice.HandedOff or RuleTriggerChoice.Returned or RuleTriggerChoice.Asked =>
+                happening.Change == Choice,
             _ => throw new InvalidOperationException($"No rule trigger choice {Choice}."),
         };
 
@@ -92,6 +93,8 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen) => TriggerParts.Form,
         (RuleTriggerKind.DateChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Date,
         (RuleTriggerKind.DateComing, RuleTriggerChoice.Any) => TriggerParts.Date | TriggerParts.Day,
+        (RuleTriggerKind.NewlyMine, RuleTriggerChoice.Any or RuleTriggerChoice.Assigned or RuleTriggerChoice.Asked) => TriggerParts.None,
+        (RuleTriggerKind.BackToMe, RuleTriggerChoice.Any) => TriggerParts.None,
         _ => null,
     };
 

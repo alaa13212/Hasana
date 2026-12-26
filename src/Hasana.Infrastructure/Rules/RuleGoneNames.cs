@@ -22,6 +22,16 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
             .Select(section => new RuleGoneName { Thing = RuleThing.Section, ThingId = section.Id, ProjectId = section.ProjectId, Name = section.Name }));
     }
 
+    public async Task KeepMySectionsAsync(IReadOnlyCollection<MyTaskSection> sections, CancellationToken cancellationToken)
+    {
+        if (sections.Count == 0)
+            return;
+
+        long[] namedIds = await NamedAmongAsync(new NamedThings(RuleThing.MyTaskSection, sections.Select(section => section.Id).ToArray()), cancellationToken);
+        db.RuleGoneNames.AddRange(sections.Where(section => namedIds.Contains(section.Id))
+            .Select(section => new RuleGoneName { Thing = RuleThing.MyTaskSection, ThingId = section.Id, ProjectId = RuleGoneName.NO_PROJECT, Name = section.Name }));
+    }
+
     public async Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         long[] namedIds = await NamedAmongAsync(new NamedThings(RuleThing.Task, taskIds), cancellationToken);

@@ -160,6 +160,20 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
     }
 
     [Fact]
+    public async Task No_tool_reads_the_Rules_of_My_Tasks_not_even_for_the_person_they_are_of()
+    {
+        long mine = await Rules.MakeAsync(Cast.Mona, new RuleForm
+        {
+            Holder = RuleHolder.OfPerson(Cast.Mona.Id), Name = "Sort", Trigger = new RuleTriggerForm { Kind = RuleTriggerKind.NewlyMine }, Actions = [new RuleActionForm { Kind = RuleActionKind.MoveToRecent }],
+        });
+        await using McpClient mona = await OpenAsync(Cast.Mona);
+
+        await mona.AssertRefusedAsync(Refusal.UnknownRule, ("list_rule_runs", McpClientCalls.Args(new { ruleId = mine })));
+        Assert.Empty((await ListAsync(mona, new { projectId = Cast.ProjectId })).Rules);
+        Assert.Empty((await ListAsync(mona, new { teamId = Cast.ArtId })).Rules);
+    }
+
+    [Fact]
     public async Task No_tool_makes_changes_orders_switches_or_deletes_a_Rule()
     {
         await using McpClient lina = await OpenAsync(Cast.Lina, AgentAccess.ReadAndChange);

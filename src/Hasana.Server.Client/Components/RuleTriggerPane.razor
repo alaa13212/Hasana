@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<RuleChoicePane TChoice="RuleTrigger?" Title="@Localizer["RuleTriggerTitle"]" Choices="@(Holder.IsIntake ? INTAKE_CHOICES : CHOICES)" Picked="Picked" KeyOf="choice => RuleText.KeyOf(choice!.Value, Holder.IsIntake)"
+<RuleChoicePane TChoice="RuleTrigger?" Title="@Localizer["RuleTriggerTitle"]" Choices="Choices" Picked="Picked" KeyOf="choice => RuleText.KeyOf(choice!.Value, Holder.IsIntake)"
                 GroupOf="@(choice => Localizer[Holder.IsIntake && IsAboutWaiting(choice!.Value.Kind) ? "Intake" : GroupKeyOf(choice!.Value.Kind)])" OnPicked="PickAsync" OnClose="OnClose" Details="Details"/>
 
 @code {
@@ -44,6 +44,16 @@
         .. CHOICES.Where(choice => RuleHolder.OfIntake(0).CanStartOn(choice!.Value with { Date = RuleDate.Requested }) && choice.Value.Kind != RuleTriggerKind.LandedInIntake),
     ];
 
+    /// <summary>Every trigger of a Rule on a person's My Tasks, naming nothing yet.</summary>
+    private static readonly IReadOnlyList<RuleTrigger?> PERSON_CHOICES =
+    [
+        Of(RuleTriggerKind.NewlyMine, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.NewlyMine, RuleTriggerChoice.Assigned),
+        Of(RuleTriggerKind.NewlyMine, RuleTriggerChoice.Asked),
+        Of(RuleTriggerKind.BackToMe, RuleTriggerChoice.Any),
+        .. CHOICES.Where(choice => RuleHolder.OfPerson(0).CanStartOn(choice!.Value with { Date = RuleDate.Due })),
+    ];
+
     /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
     public RuleHolder Holder { get; set; }
@@ -66,6 +76,8 @@
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
+
+    private IReadOnlyList<RuleTrigger?> Choices => Holder.IsPerson ? PERSON_CHOICES : Holder.IsIntake ? INTAKE_CHOICES : CHOICES;
 
     private RuleTrigger? Picked => Trigger.Kind is { } kind ? Of(kind, kind.HasOneEntry() ? RuleTriggerChoice.Any : Trigger.Choice) : null;
 
@@ -92,11 +104,11 @@
                                                                                        Names="Offered.People" Value="Trigger.PersonId" ValueChanged="PickPersonAsync"/>,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => @<RuleTeamPicker Id="rule-trigger-team" Offered="Offered" Value="Trigger.TeamId" ValueChanged="PickTeamAsync"/>,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]"
-                                                                                                             ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer[Holder.IsIntake ? "RuleNoTagsAnywhere" : "RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Trigger.TagId)) ?? Localizer[Holder.IsIntake ? "RulePrivateChoice" : "RuleTagOffListChoice"])" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
+                                                                                                             ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer[Holder.IsProject ? "RuleNoTags" : "RuleNoTagsAnywhere"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Trigger.TagId)) ?? Localizer[Holder.IsProject ? "RuleTagOffListChoice" : "RulePrivateChoice"])" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
         (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-form" Label="@Localizer["RuleForm"]" SearchLabel="@Localizer["FindForm"]" ChooseText="@Localizer["RuleChooseForm"]" EmptyText="@Localizer["RuleNoForms"]"
                                                                                    UnnamedText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Form, Trigger.FormId))" Names="Offered.Forms" Value="Trigger.FormId" ValueChanged="PickFormAsync"/>,
         (RuleTriggerKind.FieldChanged, _) => @<RuleFieldDetails Trigger="Trigger" Offered="Offered" OnChanged="TellAsync"/>,
-        (RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing, _) => @<RuleDateDetails Trigger="Trigger" IsDateSettled="Holder.IsIntake" OnChanged="TellAsync"/>,
+        (RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing, _) => @<RuleDateDetails Trigger="Trigger" Holder="Holder" OnChanged="TellAsync"/>,
         _ => null,
     };
 
@@ -107,6 +119,7 @@
 
     private static string GroupKeyOf(RuleTriggerKind kind) => kind switch
     {
+        RuleTriggerKind.NewlyMine or RuleTriggerKind.BackToMe => "MyTasks",
         RuleTriggerKind.AddedToProject => "RuleGroupProject",
         RuleTriggerKind.MovedToSection => "RuleGroupSections",
         RuleTriggerKind.StatusSet => "RuleGroupStatus",

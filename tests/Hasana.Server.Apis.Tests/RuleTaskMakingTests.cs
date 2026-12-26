@@ -155,7 +155,7 @@ public sealed class RuleTaskMakingTests(PostgresContainer postgres) : RuleAction
     public async Task An_action_a_rule_may_not_take_is_refused()
     {
         Assert.Equal(
-            ["MoveToSection", "SetStatus", "Assign", "AddComment", "AddFollowers", "SetField", "ClearField", "AddTag", "RemoveTag", "SetDate", "ClearDate", "AddToProject", "RemoveFromProject", "AddSubtasks", "CreateTask", "Forward", "AskRequester"],
+            ["MoveToSection", "SetStatus", "Assign", "AddComment", "AddFollowers", "SetField", "ClearField", "AddTag", "RemoveTag", "SetDate", "ClearDate", "AddToProject", "RemoveFromProject", "AddSubtasks", "CreateTask", "Forward", "AskRequester", "MoveToMySection", "MoveToRecent"],
             Enum.GetNames<RuleActionKind>());
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleStepNotAllowed, () => Rules.MakeAsync(("Make", RuleCast.Added), new RuleActionForm { Kind = (RuleActionKind)99 }));
         await IncompleteAsync(RuleCast.Set(WorkStatus.Rejected));

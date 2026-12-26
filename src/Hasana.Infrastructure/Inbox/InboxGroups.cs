@@ -22,7 +22,7 @@ internal sealed class InboxGroups(HasanaDbContext db, IVisibility visibility, II
         long[] ruleIds = grouping.Select(notice => notice.Notice.RuleId).OfType<long>().Distinct().ToArray();
         Dictionary<long, RuleHolder> holders = ruleIds.Length == 0
             ? []
-            : await db.Rules.IgnoreQueryFilters().Where(rule => ruleIds.Contains(rule.Id)).Select(rule => new { rule.Id, rule.ProjectId, rule.TeamId }).ToDictionaryAsync(rule => rule.Id, rule => new RuleHolder(rule.ProjectId, rule.TeamId), cancellationToken);
+            : await db.Rules.IgnoreQueryFilters().Where(rule => ruleIds.Contains(rule.Id)).Select(rule => new { rule.Id, rule.ProjectId, rule.TeamId, rule.PersonId }).ToDictionaryAsync(rule => rule.Id, rule => new RuleHolder(rule.ProjectId, rule.TeamId, rule.PersonId), cancellationToken);
         return grouping.ToDictionary(notice => notice, notice => new InboxGroupKey(InboxItem.Of(notice.Notice, notice.RecipientId), notice.Notice.RuleId is { } ruleId ? holders[ruleId] : null,
             calendar?.DayOf(notice.Notice.At) ?? DateOnly.FromDateTime(notice.Notice.At.UtcDateTime)));
     }

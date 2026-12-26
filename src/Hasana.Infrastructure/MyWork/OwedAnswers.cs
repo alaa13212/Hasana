@@ -37,6 +37,9 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
             .Select(round => new WaitingAnswer
             {
                 TaskId = round.Deliverable.Review.TaskId,
+                Kind = OwedKind.Review,
+                ItemId = round.DeliverableId,
+                DueDate = round.DueDate,
                 AuthorId = round.AuthorId,
                 TeamId = round.Deliverable.TeamId,
                 AskedAt = round.SubmittedAt,
@@ -45,11 +48,38 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
             .ToListAsync(cancellationToken);
         List<WaitingAnswer> decisions = await db.WaitingDecisionRounds()
             .Where(round => taskIds.Contains(round.Request.TaskId) || routed.Contains(round.Request.TaskId))
-            .Select(round => new WaitingAnswer { TaskId = round.Request.TaskId, AuthorId = round.AuthorId, TeamId = round.TeamId, AskedAt = round.AskedAt, AnswererId = round.DeciderId })
+            .Select(round => new WaitingAnswer
+            {
+                TaskId = round.Request.TaskId,
+                Kind = OwedKind.Decision,
+                ItemId = round.RequestId,
+                DueDate = round.AnswerBy,
+                AuthorId = round.AuthorId,
+                TeamId = round.TeamId,
+                AskedAt = round.AskedAt,
+                AnswererId = round.DeciderId,
+            })
             .ToListAsync(cancellationToken);
         List<WaitingAnswer> wizardRounds = await db.WaitingWizardAsks().Where(ask => taskIds.Contains(ask.TaskId))
-            .Select(ask => new WaitingAnswer { TaskId = ask.TaskId, AuthorId = ask.AskedById, TeamId = null, AskedAt = ask.AskedAt, AnswererId = ask.PersonId })
+            .Select(ask => new WaitingAnswer
+            {
+                TaskId = ask.TaskId,
+                Kind = OwedKind.WizardRound,
+                ItemId = ask.RoundId,
+                DueDate = null,
+                AuthorId = ask.AskedById,
+                TeamId = null,
+                AskedAt = ask.AskedAt,
+                AnswererId = ask.PersonId,
+            })
             .ToListAsync(cancellationToken);
         return [.. reviews, .. decisions, .. wizardRounds];
+    }
+
+    public async Task<WaitingAnswers> ReadOwedAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<WaitingAnswer> answers = await ReadWaitingAsync(taskIds, [], cancellationToken);
+        long[] teamIds = answers.Select(answer => answer.TeamId).OfType<long>().Distinct().ToArray();
+        return new WaitingAnswers(answers, teamIds.Length == 0 ? new Dictionary<long, long[]>() : await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken));
     }
 }

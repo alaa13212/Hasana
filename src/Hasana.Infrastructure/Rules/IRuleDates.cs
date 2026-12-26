@@ -10,14 +10,14 @@ internal interface IRuleDates
     Task<IReadOnlyList<RuleTiming>> ReadTimingsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The ids of the open tasks whose day for <paramref name="timing" /> is one of <paramref name="days" />, and that a running Rule of that timing has not started
+    ///     A query of the ids of the open tasks whose day for <paramref name="timing" /> is one of <paramref name="days" />, and that a running Rule of that timing has not started
     ///     for or led to. A Due date counts for nothing while it is paused.
     /// </summary>
-    IQueryable<long> TasksWaiting(RuleTiming timing, DaysToStart days);
+    Task<IQueryable<long>> QueryTasksWaitingAsync(RuleTiming timing, DaysToStart days, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Starts every Rule whose day for the task with <paramref name="taskId" /> is one of <paramref name="days" />. A day before today counts only when, by its end, the
-    ///     Rule ran and the task was open, listed by its project and had the date.
+    ///     Rule ran and the task was open, listed by its project or on its person's My Tasks, and had the date.
     /// </summary>
     Task StartAsync(long taskId, DaysToStart days, CancellationToken cancellationToken);
 

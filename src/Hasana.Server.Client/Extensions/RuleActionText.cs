@@ -51,7 +51,7 @@ public static class RuleActionText
     internal static RulePhrase Drafted(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => action switch
     {
         { Kind: null } => new RulePhrase("RuleActionToChoose"),
-        { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId } => RuleText.SectionName(sectionId, choices) is { } section ? new RulePhrase("RuleActionMoveTo", section) : new RulePhrase("RuleActionSectionRemoved") { IsFault = true },
+        { Kind: RuleActionKind.MoveToSection or RuleActionKind.MoveToMySection, SectionId: { } sectionId } => RuleText.SectionName(sectionId, choices) is { } section ? new RulePhrase("RuleActionMoveTo", section) : new RulePhrase("RuleActionSectionRemoved") { IsFault = true },
         { Status: { } status } => new RulePhrase("RuleActionSetTo", RuleText.Words(status)),
         { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", RuleText.AssigneeName(personId, choices)),
         { Kind: RuleActionKind.Forward, TeamId: { } teamId } => new RulePhrase("RuleActionForwardTo", RuleText.TeamName(teamId, choices)),

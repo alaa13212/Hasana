@@ -2,15 +2,19 @@
 @attribute [Route(RulePage.ROUTE)]
 @attribute [Route(RulePage.NEW_INTAKE_ROUTE)]
 @attribute [Route(RulePage.INTAKE_ROUTE)]
+@attribute [Route(RulePage.NEW_MY_TASKS_ROUTE)]
+@attribute [Route(RulePage.MY_TASKS_ROUTE)]
 @attribute [Route(RulePage.NEW_TEMPLATE_ROUTE)]
 @attribute [Route(RulePage.TEMPLATE_ROUTE)]
 @inherits AddressedPageBase<(RuleHolder Holder, long? TemplateId, long? RuleId)>
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Rules
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Names
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
@@ -75,6 +79,10 @@ else if (_content is { } content)
                     {
                         <RuleTriggerPane Trigger="trigger" Holder="Home.Holder" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
+                    else if (_selected is RuleActionForm move && Home.Holder.IsPerson)
+                    {
+                        <RuleMySectionPane Action="move" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                    }
                     else if (_selected is RuleActionForm action)
                     {
                         <RuleActionPane @key="action" Action="action" Holder="Home.Holder" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
@@ -117,6 +125,12 @@ else if (Saved is { } rule)
     /// <summary>Where a Rule of a team's Intake is read and changed.</summary>
     public const string INTAKE_ROUTE = ProjectRulesPage.INTAKE_ROUTE + "/{RuleId:long}";
 
+    /// <summary>Where a new Rule of the signed-in person's My Tasks is made.</summary>
+    public const string NEW_MY_TASKS_ROUTE = MyTasksLink.RULES_PATH + "/" + ProjectLink.NEW_SEGMENT;
+
+    /// <summary>Where a Rule of the signed-in person's My Tasks is read and changed.</summary>
+    public const string MY_TASKS_ROUTE = MyTasksLink.RULES_PATH + "/{RuleId:long}";
+
     /// <summary>Where a new Rule of a project template is made.</summary>
     public const string NEW_TEMPLATE_ROUTE = TEMPLATE_RULES_ROUTE + "/" + ProjectLink.NEW_SEGMENT;
 
@@ -141,9 +155,9 @@ else if (Saved is { } rule)
     private bool _isGone;
     private int _runCount;
 
-    /// <summary>The id of the project the Rule belongs to, unless <see cref="TemplateId" /> or <see cref="TeamId" /> is set.</summary>
+    /// <summary>The id of the project the Rule belongs to; null for another Rule. Without a project, a team and a template it is one of the signed-in person.</summary>
     [Parameter]
-    public long ProjectId { get; set; }
+    public long? ProjectId { get; set; }
 
     /// <summary>The id of the team whose Intake the Rule belongs to; null for another Rule.</summary>
     [Parameter]
@@ -165,16 +179,20 @@ else if (Saved is { } rule)
     [SupplyParameterFromQuery(Name = EXAMPLE_QUERY)]
     private string? Example { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     protected override (RuleHolder Holder, long? TemplateId, long? RuleId) Address => (Home.Holder, TemplateId, RuleId);
 
     protected override IEnumerable<LiveItem> Watching => _rules is not null && TemplateId is null ? [LiveItem.RulesOf(Home.Holder)] : [];
 
     /// <summary>What the Rule belongs to.</summary>
-    private IRuleHome Home => (TemplateId, TeamId) switch
+    private IRuleHome Home => (TemplateId, TeamId, ProjectId) switch
     {
-        ({ } templateId, _) => new TemplateRuleHome(templateId, Parts, Filters),
-        (_, { } teamId) => new IntakeRuleHome(teamId, RuleService, Filters),
-        _ => new ProjectRuleHome(ProjectId, RuleService, Filters),
+        ({ } templateId, _, _) => new TemplateRuleHome(templateId, Parts, Filters),
+        (_, { } teamId, _) => new IntakeRuleHome(teamId, RuleService, Filters),
+        (_, _, { } projectId) => new ProjectRuleHome(projectId, RuleService, Filters),
+        _ => new MyTasksRuleHome(Me?.Id ?? 0, RuleService, Filters),
     };
 
     /// <summary>The Rule as it is saved; null for a new one.</summary>

@@ -1,5 +1,6 @@
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Rules;
 
@@ -8,6 +9,9 @@ internal interface IRuleGoneNames
 {
     /// <summary>Keeps the names of those of <paramref name="sections" /> that a Rule names.</summary>
     Task KeepSectionsAsync(IReadOnlyCollection<Section> sections, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="KeepSectionsAsync" />, for sections people made on their own My Tasks.</summary>
+    Task KeepMySectionsAsync(IReadOnlyCollection<MyTaskSection> sections, CancellationToken cancellationToken);
 
     /// <summary>Keeps the names of those of the tasks with <paramref name="taskIds" /> that a Rule names.</summary>
     Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken);

@@ -467,7 +467,7 @@ A group a member makes on their own My Tasks to sort their work, which only they
 _Avoid_: Section on its own (that is a project's), folder, list
 
 **Recently assigned**:
-The fixed first group of My Tasks, where a task arrives when it is newly assigned to the member or newly asks something of them, unless it already sits in one of their My Tasks sections, and stays until they move it.
+The fixed first group of My Tasks, where a task arrives when it is newly assigned to the member or newly asks something of them, unless it already sits in one of their My Tasks sections, and stays until they or one of their own Rules move it.
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
@@ -491,7 +491,7 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project or one Intake, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, one Intake or their own My Tasks, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:

@@ -30,12 +30,12 @@ internal sealed record FoundThings
     /// <summary>The Custom fields of projects that are not deleted, by their ids.</summary>
     public required Dictionary<long, CustomField> Fields { get; init; }
 
-    /// <summary>The Custom fields on the list of any project, of those the Rules of Intakes know by name.</summary>
+    /// <summary>The Custom fields on the list of any project, of those the Rules of Intakes and people know by name.</summary>
     public required HashSet<NamedField> FieldNames { get; init; }
 
     public required HashSet<long> OptionIds { get; init; }
 
-    /// <summary>The Tags the Rules' projects list, and for the Rules of Intakes those any project does, deleted projects left out.</summary>
+    /// <summary>The Tags the Rules' projects list, and for the Rules of Intakes and people those any project does, deleted projects left out.</summary>
     public required HashSet<(long ProjectId, long TagId)> Tags { get; init; }
 
     /// <summary>The id of the project that owns each task, by the task's id.</summary>
@@ -43,6 +43,9 @@ internal sealed record FoundThings
 
     /// <summary>The ids of the Forms there are, whether or not they take answers now.</summary>
     public required HashSet<long> FormIds { get; init; }
+
+    /// <summary>The ids of the sections there are on people's own My Tasks.</summary>
+    public required HashSet<long> MyTaskSectionIds { get; init; }
 
     /// <summary>What filled each Template role that the Rules of the project made then still name.</summary>
     public required Dictionary<(long ProjectId, long RoleId), RoleFilling> RoleFillings { get; init; }
@@ -73,7 +76,8 @@ internal sealed record FoundThings
                 _ => RuleFaultReason.NotFilled,
             },
             RuleThing.Form => RemovedUnless(FormIds.Contains(id)),
-            RuleThing.Task => RemovedUnless(Tasks.TryGetValue(id, out long ownerId) && (use.Holder.IsIntake || ownerId == use.Holder.ProjectId)),
+            RuleThing.MyTaskSection => RemovedUnless(MyTaskSectionIds.Contains(id)),
+            RuleThing.Task => RemovedUnless(Tasks.TryGetValue(id, out long ownerId) && (!use.Holder.IsProject || ownerId == use.Holder.ProjectId)),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };
     }
@@ -98,7 +102,7 @@ internal sealed record FoundThings
     private static RuleFaultReason? RemovedUnless(bool isThere) => isThere ? null : RuleFaultReason.Removed;
 
     /// <summary>Whether the Custom field is on the list of its project, which for a Rule of a project is that project.</summary>
-    private bool IsOnList(long fieldId, RuleHolder holder) => Fields.TryGetValue(fieldId, out CustomField? field) && !field.IsOffList && (holder.IsIntake || field.ProjectId == holder.ProjectId);
+    private bool IsOnList(long fieldId, RuleHolder holder) => Fields.TryGetValue(fieldId, out CustomField? field) && !field.IsOffList && (!holder.IsProject || field.ProjectId == holder.ProjectId);
 
     /// <summary>Whether the section <paramref name="use" /> names is there, or the other project it must be in is what is gone.</summary>
     private bool IsSectionThere(RuleUse use)

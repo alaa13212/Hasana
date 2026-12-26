@@ -14,4 +14,7 @@ internal interface IOwedAnswers
     ///     <paramref name="teamIds" /> waits to route.
     /// </summary>
     Task<IReadOnlyList<WaitingAnswer>> ReadWaitingAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken);
+
+    /// <summary>Every verdict, decision and finished set of answers waited for on the open tasks among <paramref name="taskIds" />, with the people who owe them.</summary>
+    Task<WaitingAnswers> ReadOwedAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 }

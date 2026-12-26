@@ -4,11 +4,11 @@
 <div class="rule-reach field-form">
     <div>
         <ToggleField Id="rule-subtasks" Label="@Localizer["RuleOnSubtasks"]" @bind-Value="Content.CanRunOnSubtasks"/>
-        <p class="field-hint">@Localizer[Content.Holder.IsIntake ? "RuleOnSubtasksIntakeHint" : "RuleOnSubtasksHint"]</p>
+        <p class="field-hint">@Localizer[$"RuleOnSubtasks{Place}Hint"]</p>
     </div>
     <div>
         <ToggleField Id="rule-chained" Label="@Localizer["RuleByRules"]" @bind-Value="Content.CanBeSetOffByRules"/>
-        <p class="field-hint">@Localizer[Content.Holder.IsIntake ? "RuleByRulesIntakeHint" : "RuleByRulesHint"]</p>
+        <p class="field-hint">@Localizer[$"RuleByRules{Place}Hint"]</p>
     </div>
 </div>
 
@@ -16,4 +16,7 @@
     /// <summary>The Rule whose switches these are: whether it runs on subtasks and whether other Rules set it off.</summary>
     [Parameter, EditorRequired]
     public RuleForm Content { get; set; } = null!;
+
+    /// <summary>What the keys of the words name for what the Rule belongs to.</summary>
+    private string Place => Content.Holder.IsPerson ? "Mine" : Content.Holder.IsIntake ? "Intake" : string.Empty;
 }

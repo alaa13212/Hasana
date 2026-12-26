@@ -4,16 +4,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What a section, task, Form, Custom field or project that a <see cref="Rule" /> named was called when it was removed for good, or the Template role that a Rule of a project made from a template still names.</summary>
+/// <summary>What a section of a project or a person, task, Form, Custom field or project that a <see cref="Rule" /> named was called when it was removed for good, or the Template role that a Rule of a project made from a template still names.</summary>
 [PrimaryKey(nameof(Thing), nameof(ThingId), nameof(ProjectId))]
 [Index(nameof(ProjectId))]
 public sealed class RuleGoneName
 {
+    /// <summary>The <see cref="ProjectId" /> of a section of a person, which is in no project.</summary>
+    public const long NO_PROJECT = 0;
+
     public RuleThing Thing { get; set; }
 
     public long ThingId { get; set; }
 
-    /// <summary>The id of the project the thing was in, of the project itself, or of the one whose Rule names the role; one that was purged has a <see cref="RuleGoneProject" />.</summary>
+    /// <summary>The id of the project the thing was in, or <see cref="NO_PROJECT" />, of the project itself, or of the one whose Rule names the role; one that was purged has a <see cref="RuleGoneProject" />.</summary>
     public long ProjectId { get; set; }
 
     /// <summary>What filled the Template role; <see cref="RoleFilling.Nobody" /> for any other thing.</summary>

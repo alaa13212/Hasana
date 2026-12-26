@@ -2,6 +2,7 @@
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@inherits RuleActionPaneBase
 @inject IStringLocalizer<Strings> Localizer
 
 <RuleChoicePane TChoice="RuleActionKind?" Title="@Localizer["RuleActionTitle"]" Choices="@(Holder.IsIntake ? INTAKE_CHOICES : CHOICES)" Picked="Action.Kind" KeyOf="kind => RuleActionText.KeyOf(kind!.Value, Holder.IsIntake)"
@@ -11,28 +12,9 @@
     private static readonly IReadOnlyList<RuleActionKind?> CHOICES = [.. RuleHolder.PROJECT_ACTIONS];
     private static readonly IReadOnlyList<RuleActionKind?> INTAKE_CHOICES = [.. RuleHolder.INTAKE_ACTIONS];
 
-    /// <summary>The action the pane changes.</summary>
-    [Parameter, EditorRequired]
-    public RuleActionForm Action { get; set; } = null!;
-
-    /// <summary>What the action may name.</summary>
-    [Parameter, EditorRequired]
-    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
-
     /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
     public RuleHolder Holder { get; set; }
-
-    /// <summary>Closes the pane.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback OnClose { get; set; }
-
-    /// <summary>Runs once the action is changed.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
-
-    [CascadingParameter]
-    private EditContext EditContext { get; set; } = null!;
 
     private RenderFragment? Details => Action.Kind switch
     {
@@ -115,12 +97,5 @@
         (Action.PersonId, Action.TeamId, Action.RoleId) = assignee;
         Action.IsPersonChosen = assignee.PersonId is not null;
         return TellAsync();
-    }
-
-    /// <summary>Takes away what the step was refused for and tells the page of the change.</summary>
-    private Task TellAsync()
-    {
-        EditContext.NotifyFieldChanged(new FieldIdentifier(Action, nameof(RuleActionForm.IsComplete)));
-        return OnChanged.InvokeAsync();
     }
 }

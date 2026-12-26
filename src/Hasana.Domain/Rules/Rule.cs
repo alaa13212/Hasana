@@ -10,26 +10,30 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>Something a project or a team's Intake does by itself: one trigger and one or more actions in order.</summary>
+/// <summary>Something a project, a team's Intake or a person's My Tasks does by itself: one trigger and one or more actions in order.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
 [Index(nameof(TeamId), nameof(Position))]
+[Index(nameof(PersonId), nameof(Position))]
 public sealed class Rule : INamed, IWorkRecord, IPositioned
 {
-    /// <summary>The most Rules one project or Intake has.</summary>
+    /// <summary>The most Rules one project, Intake or person has.</summary>
     public const int MAX_PER_HOLDER = 50;
     public const int MAX_ACTIONS = 20;
 
     public long Id { get; set; }
 
-    /// <summary>The id of the project the Rule belongs to; null for a Rule of an Intake.</summary>
+    /// <summary>The id of the project the Rule belongs to; null for any other Rule.</summary>
     public long? ProjectId { get; private init; }
 
-    /// <summary>The id of the team whose Intake the Rule belongs to; null for a Rule of a project.</summary>
+    /// <summary>The id of the team whose Intake the Rule belongs to; null for any other Rule.</summary>
     public long? TeamId { get; private init; }
+
+    /// <summary>The id of the person whose My Tasks the Rule belongs to; null for any other Rule.</summary>
+    public long? PersonId { get; private init; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>Where the Rule stands among those of its project or Intake, counting from 1.</summary>
+    /// <summary>Where the Rule stands among those of its project, Intake or person, counting from 1.</summary>
     public int Position { get; set; }
 
     public bool IsOn { get; private set; }
@@ -80,7 +84,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>The filter a task must pass for the Rule to run, written as a page address keeps one; null for none.</summary>
     public string? ConditionsText { get; set; }
 
-    /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, and not only the ones added to the project themselves, or those that land in its Intake.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, and not only the ones added to the project themselves, those that land in its Intake, or those on its person's My Tasks.</summary>
     public bool CanRunOnSubtasks { get; private set; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>
@@ -97,12 +101,15 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>When the Rule was deleted, which leaves only its name for the histories of what it changed; null while it stands.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
 
-    /// <summary>How far the Rule worked when it was last looked over, which the leads and Dispatchers of its team were told of.</summary>
+    /// <summary>How far the Rule worked when it was last looked over, which the leads and Dispatchers of its team or its person were told of.</summary>
     public RuleHealth Health { get; private set; }
 
     public Project? Project { get; set; }
 
     public Team? Team { get; set; }
+
+    /// <summary>The person whose My Tasks the Rule belongs to; null for any other Rule.</summary>
+    public Person? Person { get; set; }
 
     public Person SavedBy { get; set; } = null!;
 
@@ -115,25 +122,25 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>What the trigger, the conditions and the actions name, each thing once.</summary>
     public List<RuleNaming> Namings { get; set; } = new();
 
-    /// <summary>The Custom fields the conditions of a Rule of an Intake ask for by name, each once; empty for a Rule of a project.</summary>
+    /// <summary>The Custom fields the conditions of a Rule of an Intake or a person ask for by name, each once; empty for a Rule of a project.</summary>
     public List<RuleFieldNaming> FieldNamings { get; set; } = new();
 
     /// <summary>What the Rule belongs to.</summary>
     [NotMapped]
     public RuleHolder Holder
     {
-        get => new(ProjectId, TeamId);
-        init => (ProjectId, TeamId) = value;
+        get => new(ProjectId, TeamId, PersonId);
+        init => (ProjectId, TeamId, PersonId) = value;
     }
 
-    /// <summary>The id of the team that looks after the Rule, read with its project: the one that owns it or whose Intake it is of.</summary>
+    /// <summary>The id of the team that looks after the Rule of a project or an Intake, read with its project: the one that owns it or whose Intake it is of.</summary>
     public long OwningTeamId => TeamId ?? Project!.TeamId;
 
-    /// <summary>The name of the project the Rule belongs to, or of the team whose Intake it is of, read with it.</summary>
-    public string HolderName => Team?.Name ?? Project!.Name;
+    /// <summary>The name of the project the Rule belongs to, or of the team or person whose Intake or My Tasks it is of, read with it.</summary>
+    public string HolderName => Team?.Name ?? Person?.Name ?? Project!.Name;
 
-    /// <summary>Whether the Rule, read with its project, is switched on and not in a completed project.</summary>
-    public bool IsRunning => IsOn && Project?.CompletedAt is null;
+    /// <summary>Whether the Rule, read with its project and person, is switched on and not in a completed project or of a deactivated person.</summary>
+    public bool IsRunning => IsOn && Project?.CompletedAt is null && Person?.DeactivatedAt is null;
 
     /// <summary>What starts the Rule.</summary>
     public RuleTrigger Trigger => new(TriggerKind, TriggerChoice, TriggerSectionId, TriggerStatus)

@@ -16,6 +16,7 @@ internal static class SavedHappenings
             .Concat(OfFields(tracker))
             .Concat(OfTags(tracker))
             .Concat(OfForms(tracker))
+            .Concat(OfReturns(tracker))
             .ToList();
 
     private static IEnumerable<NotedHappening> OfHome(EntityEntry<TaskHome> home)
@@ -29,9 +30,22 @@ internal static class SavedHappenings
             yield return new NotedHappening(() => place.TaskId, new TaskHappening(RuleTriggerKind.MovedToSection, place.ProjectId, sectionId));
     }
 
+    /// <summary>The tasks whose last change the save undoes.</summary>
+    private static HashSet<long> UndoneIn(ChangeTracker tracker) =>
+        tracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToHashSet();
+
+    /// <summary>The tasks that come back to a person.</summary>
+    private static IEnumerable<NotedHappening> OfReturns(ChangeTracker tracker)
+    {
+        HashSet<long> undone = UndoneIn(tracker);
+        return tracker.Entries<MyTaskPlace>()
+            .Where(entry => entry.Entity.IsBack && !undone.Contains(entry.Entity.TaskId) && (entry.State == EntityState.Added || entry.State == EntityState.Modified && entry.Property(place => place.IsBack).IsModified))
+            .Select(entry => new NotedHappening(() => entry.Entity.TaskId, new TaskHappening(RuleTriggerKind.BackToMe) { PersonId = entry.Entity.PersonId }));
+    }
+
     private static IEnumerable<NotedHappening> OfTasks(ChangeTracker tracker)
     {
-        HashSet<long> undone = tracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToHashSet();
+        HashSet<long> undone = UndoneIn(tracker);
         return tracker.Entries<TaskItem>()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified && !undone.Contains(entry.Entity.Id))
             .SelectMany(entry => OfTask(entry).Select(happening => new NotedHappening(() => entry.Entity.Id, happening)));
@@ -48,7 +62,10 @@ internal static class SavedHappenings
             yield return new TaskHappening(RuleTriggerKind.StatusSet, Status: task.Status);
 
         if (task.AssigneeId is { } personId && personId != before?.AssigneeId)
+        {
             yield return new TaskHappening(RuleTriggerKind.AssignedToPerson) { PersonId = personId };
+            yield return new TaskHappening(RuleTriggerKind.NewlyMine) { PersonId = personId, Change = RuleTriggerChoice.Assigned };
+        }
 
         if (task.AssigneeTeamId is { } teamId)
         {
@@ -63,7 +80,7 @@ internal static class SavedHappenings
         if (before is { TriageTargetRemindedAt: null } && task.TriageTargetRemindedAt is not null)
             yield return new TaskHappening(RuleTriggerKind.TriageTargetPassed);
 
-        foreach (RuleDate date in Enum.GetValues<RuleDate>())
+        foreach (RuleDate date in RuleDateExtensions.OF_TASK)
         {
             if (ChangeOf(before is null ? null : date.Of(before), date.Of(task)) is { } change)
                 yield return new TaskHappening(RuleTriggerKind.DateChanged) { Date = date, Change = change };

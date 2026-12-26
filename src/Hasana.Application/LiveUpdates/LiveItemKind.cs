@@ -71,4 +71,7 @@ public enum LiveItemKind
 
     /// <summary>The Rules of a team's Intake and their runs, named by the team's id.</summary>
     IntakeRules,
+
+    /// <summary>The Rules of one person on their My Tasks and the runs of those, named by the person's id, which only that person watches.</summary>
+    MyRules,
 }

@@ -9924,6 +9924,9 @@
   <data name="RuleMissingSection" xml:space="preserve">
     <value>The section {0}</value>
   </data>
+  <data name="RuleMissingMyTaskSection" xml:space="preserve">
+    <value>The section {0}</value>
+  </data>
   <data name="RuleMissingPerson" xml:space="preserve">
     <value>{0}</value>
   </data>
@@ -10017,6 +10020,9 @@
   <data name="RuleDateRequested" xml:space="preserve">
     <value>Requested date</value>
   </data>
+  <data name="RuleDateReviewDue" xml:space="preserve">
+    <value>Review due date</value>
+  </data>
   <data name="RuleDateDueInPhrase" xml:space="preserve">
     <value>due date</value>
   </data>
@@ -10025,6 +10031,9 @@
   </data>
   <data name="RuleDateRequestedInPhrase" xml:space="preserve">
     <value>requested date</value>
+  </data>
+  <data name="RuleDateReviewDueInPhrase" xml:space="preserve">
+    <value>review due date</value>
   </data>
   <data name="RuleDayUnitDays" xml:space="preserve">
     <value>Days</value>
@@ -11035,7 +11044,7 @@
     <value>The project does not list this task itself.</value>
   </data>
   <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
-    <value>The date was moved or paused, or the task was closed or left the project, before this action.</value>
+    <value>The date was moved or paused, or the task was closed or moved away, before this action.</value>
   </data>
   <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
     <value>The rule was switched off before this action.</value>
@@ -11045,6 +11054,9 @@
   </data>
   <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed before this action.</value>
+  </data>
+  <data name="RuleSkippedRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated before this action.</value>
   </data>
   <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
@@ -11144,6 +11156,9 @@
   </data>
   <data name="RefusalRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed while this rule ran.</value>
+  </data>
+  <data name="RefusalRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated while this rule ran.</value>
   </data>
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
@@ -11565,8 +11580,14 @@
   <data name="IntakeRulesOrder" xml:space="preserve">
     <value>Rules run by themselves on the tasks waiting in this team’s Intake, from top to bottom. Once a rule assigns or forwards a task, the rules below it leave that task alone. The team’s lead and Dispatchers change them.</value>
   </data>
+  <data name="MyTasksRulesOrder" xml:space="preserve">
+    <value>Only you see these rules. They move your tasks between your own sections, from top to bottom; when two move the same task, the later one wins.</value>
+  </data>
   <data name="NoIntakeRules" xml:space="preserve">
     <value>No rules yet. A rule can assign, forward or ask about a task while it waits here, without anyone opening it.</value>
+  </data>
+  <data name="NoMyTasksRules" xml:space="preserve">
+    <value>No rules yet. A rule can move work into the right section as soon as it reaches you.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>None</value>
@@ -11622,6 +11643,24 @@
   <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
     <value>Triage target passed</value>
   </data>
+  <data name="RuleTriggerKindNewlyMineAny" xml:space="preserve">
+    <value>A task or review is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAssigned" xml:space="preserve">
+    <value>A task is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAsked" xml:space="preserve">
+    <value>A review is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineCause" xml:space="preserve">
+    <value>Newly yours</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeAny" xml:space="preserve">
+    <value>A task comes back to you</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeCause" xml:space="preserve">
+    <value>Came back to you</value>
+  </data>
   <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
     <value>The Requested date of a task changes</value>
   </data>
@@ -11636,6 +11675,21 @@
   </data>
   <data name="RuleActionKindAskRequester" xml:space="preserve">
     <value>Ask the Requester a question you write</value>
+  </data>
+  <data name="RuleActionKindMoveToMySection" xml:space="preserve">
+    <value>Move the task to a section you choose</value>
+  </data>
+  <data name="RuleActionKindMoveToRecent" xml:space="preserve">
+    <value>Move the task to Recently assigned</value>
+  </data>
+  <data name="RuleMoveToMine" xml:space="preserve">
+    <value>Move the task to</value>
+  </data>
+  <data name="RuleMoveToMineHint" xml:space="preserve">
+    <value>It goes on top of the section. Nothing else about the task changes, and nobody else sees the move.</value>
+  </data>
+  <data name="RuleNoMySections" xml:space="preserve">
+    <value>You have no sections of your own yet. Add one on My Tasks to choose it here.</value>
   </data>
   <data name="RuleActionForwardTo" xml:space="preserve">
     <value>Forward the task to {0}</value>
@@ -11660,6 +11714,12 @@
   </data>
   <data name="RuleByRulesIntakeHint" xml:space="preserve">
     <value>Such as a project’s rule that sends a task here. While this is off, the rule leaves such a task alone. It never runs again because of its own change.</value>
+  </data>
+  <data name="RuleOnSubtasksMineHint" xml:space="preserve">
+    <value>Subtasks assigned to you, or whose review is asked of you. While this is off, the rule leaves them alone.</value>
+  </data>
+  <data name="RuleByRulesMineHint" xml:space="preserve">
+    <value>Such as a project’s rule that gives you a task. While this is off, the rule leaves such a task alone. Rules of My Tasks never set each other off.</value>
   </data>
   <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
     <value>It leaves subtasks that land here alone.</value>
@@ -11693,6 +11753,15 @@
   </data>
   <data name="RuleExampleLongWait" xml:space="preserve">
     <value>Nothing waits too long</value>
+  </data>
+  <data name="RuleExampleNewReview" xml:space="preserve">
+    <value>Reviews go to one section</value>
+  </data>
+  <data name="RuleExampleDueToday" xml:space="preserve">
+    <value>Work due today comes to one section</value>
+  </data>
+  <data name="RuleExampleNoDate" xml:space="preserve">
+    <value>New tasks without a due date go to one section</value>
   </data>
   <data name="RuleExampleQuestion" xml:space="preserve">
     <value>When do you need this?</value>

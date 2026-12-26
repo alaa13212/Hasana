@@ -1,4 +1,5 @@
 using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Domain.Rules;
 
@@ -8,8 +9,12 @@ namespace Hasana.Application.Rules;
 public static class RuleLink
 {
     /// <summary>The path of the page that lists the Rules of <paramref name="holder" />.</summary>
-    public static string ListPathOf(RuleHolder holder) =>
-        holder.TeamId is { } teamId ? $"{IntakeLink.PathOf(teamId)}/{ProjectLink.RULES_SEGMENT}" : ProjectLink.RulesPathOf(holder.ProjectId!.Value);
+    public static string ListPathOf(RuleHolder holder) => holder switch
+    {
+        { TeamId: { } teamId } => $"{IntakeLink.PathOf(teamId)}/{ProjectLink.RULES_SEGMENT}",
+        { IsPerson: true } => MyTasksLink.RULES_PATH,
+        _ => ProjectLink.RulesPathOf(holder.ProjectId!.Value),
+    };
 
     /// <summary>The path of the page that makes a new Rule of <paramref name="holder" />.</summary>
     public static string NewPathOf(RuleHolder holder) => $"{ListPathOf(holder)}/{ProjectLink.NEW_SEGMENT}";

@@ -12,7 +12,7 @@ public abstract class RuleEffectBase
 
     public RuleActionKind Kind { get; private set; }
 
-    /// <summary>The id of the section to move to, or to put the task in that is added or made; null for none and for another kind.</summary>
+    /// <summary>The id of the section of a project, or of a person for their own Rule, to move to, or to put the task in that is added or made; null for none and for another kind.</summary>
     public long? SectionId { get; private set; }
 
     /// <summary>The status to set; null for another kind.</summary>
