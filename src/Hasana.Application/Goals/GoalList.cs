@@ -26,7 +26,8 @@ public sealed record GoalList(IReadOnlyList<GoalListRow> Goals, IReadOnlyList<Op
     {
         ILookup<long, long?> subgoalIds = readout.Connections.ToLookup(connection => connection.GoalId, connection => connection.SubgoalId);
         return new GoalList(readout.Goals, readout.OpenedIds.Select(goalId => OpenedGoal.From(goalId, readout.Subgoals.IntersectBy(subgoalIds[goalId], row => row.Goal.Id))).ToList(),
-            readout.Periods, PersonSummary.ByName(readout.Owners)) { Counts = readout.Counts };
+            readout.Periods, PersonSummary.ByName(readout.Owners))
+        { Counts = readout.Counts };
     }
 
     /// <summary>How many of those goals are going the way <paramref name="status" /> says.</summary>

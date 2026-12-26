@@ -33,6 +33,8 @@
     /// <summary>Reads the activity again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
+    protected override bool ShouldShowRecent => true;
+
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _activity = await Activity.GetAsync(new RecentActivityQuery { TeamIds = Slot.Place.TeamIds?.ToList(), Count = Slot.RowCount + _moreCount }, cancellationToken);
 

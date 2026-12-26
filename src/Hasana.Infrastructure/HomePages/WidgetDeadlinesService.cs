@@ -40,14 +40,16 @@ internal sealed class WidgetDeadlinesService(
         List<Entry> owed = await ReadStatusUpdatesDueAsync(reading, cancellationToken);
         IQueryable<Entry> asked = query.IsPast ? dated.Where(entry => entry.Day < today) : dated.Where(entry => entry.Day >= today && entry.Day <= until);
         List<Entry> askedOwed = owed.Where(entry => query.IsPast ? entry.Day < today : entry.Day >= today && entry.Day <= until).ToList();
-        IOrderedQueryable<Entry> soonestFirst = asked.Where(entry => entry.IsReadable).OrderBy(entry => entry.Day).ThenBy(entry => entry.Kind).ThenBy(entry => entry.ItemId);
+        IOrderedQueryable<Entry> soonestFirst = asked.Where(entry => entry.IsReadable).Select(entry => new Entry { Kind = entry.Kind, ItemId = entry.ItemId, Day = entry.Day, IsReadable = true }).OrderBy(entry => entry.Day).ThenBy(entry => entry.Kind).ThenBy(entry => entry.ItemId);
         IEnumerable<Entry> merged = (await (query.IsWhole ? soonestFirst : soonestFirst.Take(WidgetPlace.ROWS_WIDE)).ToListAsync(cancellationToken)).Concat(askedOwed.Where(entry => entry.IsReadable))
             .OrderBy(entry => entry.Day).ThenBy(entry => entry.Kind).ThenBy(entry => entry.ItemId);
         List<Entry> shown = (query.IsWhole ? merged : merged.Take(WidgetPlace.ROWS_WIDE)).ToList();
+        Dictionary<bool, int> counts = await asked.GroupBy(entry => entry.IsReadable).Select(entries => new { IsReadable = entries.Key, Count = entries.Count() })
+            .ToDictionaryAsync(entries => entries.IsReadable, entries => entries.Count, cancellationToken);
         return new WidgetDeadlines(HasTeams: true, await ReadItemsAsync(shown, reading, cancellationToken),
-            await asked.CountAsync(entry => entry.IsReadable, cancellationToken) + askedOwed.Count(entry => entry.IsReadable),
-            await asked.CountAsync(entry => !entry.IsReadable, cancellationToken) + askedOwed.Count(entry => !entry.IsReadable),
-            await dated.CountAsync(entry => entry.Day < today, cancellationToken) + owed.Count(entry => entry.Day < today));
+            counts.GetValueOrDefault(true) + askedOwed.Count(entry => entry.IsReadable),
+            counts.GetValueOrDefault(false) + askedOwed.Count(entry => !entry.IsReadable),
+            (query.IsPast ? counts.Values.Sum() : await dated.CountAsync(entry => entry.Day < today, cancellationToken)) + owed.Count(entry => entry.Day < today));
     }
 
     /// <summary>The Due dates, Milestones, Target finishes and ends of Goal periods still ahead of or missed by the teams of <paramref name="reading" />.</summary>
@@ -103,7 +105,7 @@ internal sealed class WidgetDeadlinesService(
         Dictionary<long, TaskRow> taskRows = (await rows.ReadRowsAsync(tasks, reading.Calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
         Dictionary<long, string> taskTeams = await tasks.Select(task => new { task.Id, TeamName = task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.Project.Team.Name })
             .ToDictionaryAsync(task => task.Id, task => task.TeamName, cancellationToken);
-        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(reading.Scope, taskIds, cancellationToken)).ToDictionary(page => page.Id);
+        Dictionary<long, TaskPage> pages = (await db.ReadPagesOfReadableTasksAsync(reading.Scope, taskIds, cancellationToken)).ToDictionary(page => page.Id);
         IReadOnlySet<long> changeable = await access.FindChangeableAsync(tasks, cancellationToken);
         Dictionary<long, WidgetDeadlineItem> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id))
             .Select(project => new WidgetDeadlineItem(project.Id, project.Name, project.Owner, project.Team.Name)).ToDictionaryAsync(project => project.Id, cancellationToken);

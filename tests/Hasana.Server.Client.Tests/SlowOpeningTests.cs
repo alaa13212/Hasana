@@ -77,16 +77,17 @@ public sealed class SlowOpeningTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(2L)]
-    public async Task A_late_answer_that_nobody_or_somebody_else_is_signed_in_removes_the_copies_and_opens_the_page_anew(long? personId)
+    [InlineData(null, false)]
+    [InlineData(2L, true)]
+    [InlineData(1L, false)]
+    public async Task A_late_answer_that_nobody_or_somebody_else_is_signed_in_or_no_longer_an_admin_removes_the_copies_and_opens_the_page_anew(long? personId, bool isAdmin)
     {
         IRenderedComponent<SignInGate> shell = await OpenWithCopiesAsync();
 
-        _state.SetResult(StateOf(personId is { } id ? DefaultServerAnswers.ADMIN with { Id = id } : null));
+        _state.SetResult(StateOf(personId is { } id ? DefaultServerAnswers.ADMIN with { Id = id, IsWorkspaceAdmin = isAdmin } : null));
 
         shell.WaitForAssertion(() => Assert.True(Assert.Single(Navigation.History).Options.ForceLoad));
-        Assert.DoesNotContain(_browser.Texts.Keys, key => key.StartsWith("MyWorkService", StringComparison.Ordinal));
+        Assert.DoesNotContain(_browser.Answers.Keys, key => key.StartsWith("MyWorkService", StringComparison.Ordinal));
     }
 
     [Fact]

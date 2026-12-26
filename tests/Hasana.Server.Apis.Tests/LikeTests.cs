@@ -83,6 +83,27 @@ public sealed class LikeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task People_who_read_a_Private_project_at_the_same_moment_each_see_their_own_likes_and_rights_and_a_stranger_is_refused()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        long task = await _mona.QuickAddAsync(secret, "Plan the launch");
+        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _guest.Id }, Ct);
+        await _mona.Projects.PinProjectAsync(secret, Ct);
+        await LikeAsync(_mona, Of(task));
+
+        await Task.WhenAll(Enumerable.Range(0, 8).SelectMany(_ => new[] { AssertReadsAsync(_mona, true), AssertReadsAsync(_guest, false), AssertRefusedAsync() }));
+
+        async Task AssertReadsAsync(TestWorkspace.Member member, bool isMona)
+        {
+            ProjectDetail read = await member.Projects.GetProjectAsync(new ProjectQuery { ProjectId = secret }, Ct);
+            LikesView likes = Assert.Single(read.Sections.SelectMany(section => section.Tasks)).Likes;
+            Assert.Equal((1, isMona, isMona, isMona), (likes.Count, likes.IsLiked, read.IsPinned, read.CanEdit));
+        }
+
+        Task AssertRefusedAsync() => TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = secret }, Ct));
+    }
+
+    [Fact]
     public async Task A_comment_is_liked_shows_no_likes_while_deleted_and_has_them_again_when_restored()
     {
         long comment = await CommentAsync(_mona);

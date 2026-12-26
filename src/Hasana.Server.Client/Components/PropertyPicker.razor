@@ -24,7 +24,7 @@
             {
                 <label class="picker-search">
                     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
-                    <input @ref="_searchBox" id="@($"{Id}-search")" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
+                    <input @ref="_searchBox" id="@SearchId" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
                            value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickOnEnterAsync"/>
                 </label>
             }
@@ -48,7 +48,7 @@
                     }
                     above = place;
                     <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")" aria-posinset="@(position + 1)" aria-setsize="@(Matches.Count + NewCount)">
-                        <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" title="@text" @onclick="() => PickAsync(item)">
+                        <button id="@OptionIdOf(index)" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" title="@text" @onclick="() => PickAsync(item)">
                             @if (Leading is not null && !IsEmpty(item))
                             {
                                 @Leading(item)
@@ -124,7 +124,6 @@
     /// <summary>How many options the open list draws at first, and how many it adds each time.</summary>
     private const int DRAWN_STEP = 50;
 
-    private readonly Dictionary<int, ElementReference> _options = new();
     private ElementReference _trigger;
     private ElementReference _menu;
     private ElementReference _searchBox;
@@ -268,6 +267,8 @@
     [Parameter]
     public bool IsSamePickTold { get; set; }
 
+    private string SearchId => $"{Id}-search";
+
     private string MenuId => $"{Id}-menu";
 
     private string MoreId => $"{Id}-more";
@@ -331,13 +332,15 @@
         {
             // Enter picks and gives focus back to the button, which the same key press would click open again.
             _listeners.Add(await Keyboard.PreventDefaultsAsync(_searchBox, [ENTER_KEY]));
-            await FocusOnAsync(_searchBox);
+            await Elements.FocusAsync(SearchId);
         }
         else
             await ReachAsync(Math.Max(0, Items.ToList().IndexOf(Value!)));
 
         _listeners.Add(await Elements.WatchMoreAsync(MenuId, DrawMoreAsync));
     }
+
+    private string OptionIdOf(int index) => $"{Id}-option-{index}";
 
     private static bool IsEmpty(TValue? item) => item is null;
 
@@ -432,7 +435,6 @@
     {
         _isOpen = false;
         _isPickAwaited = false;
-        _options.Clear();
         await RemoveListenersAsync();
         await OnClosed.InvokeAsync();
     }
@@ -495,7 +497,7 @@
         else if (_search.Length > 0)
         {
             await SearchAsync(string.Empty);
-            await FocusOnAsync(_searchBox);
+            await Elements.FocusAsync(SearchId);
         }
     }
 
@@ -533,8 +535,7 @@
             return;
         }
 
-        if (_options.TryGetValue(matches[_reached].Index, out ElementReference option))
-            await FocusOnAsync(option);
+        await Elements.FocusAsync(OptionIdOf(matches[_reached].Index));
     }
 
     private async Task HandleKeyAsync(KeyboardEventArgs args)
@@ -557,11 +558,11 @@
                 break;
             case ARROW_UP_KEY:
                 _reached = NO_OPTION;
-                await FocusOnAsync(_searchBox);
+                await Elements.FocusAsync(SearchId);
                 break;
             case { Length: 1 } when _reached != NO_OPTION && SearchLabel is not null && !string.IsNullOrWhiteSpace(args.Key):
                 _reached = NO_OPTION;
-                await FocusOnAsync(_searchBox);
+                await Elements.FocusAsync(SearchId);
                 break;
         }
     }

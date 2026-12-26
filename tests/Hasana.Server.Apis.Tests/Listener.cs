@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -9,6 +10,8 @@ namespace Hasana.Server.Apis.Tests;
 internal sealed record Listener(CookieContainer Cookies, CallingTest Test)
 {
     public Action OnSessionEnded { get; init; } = () => { };
+
+    public IConnection Hasana { get; init; } = new Connection(TimeProvider.System);
 
     public ILogger<ChangeFeed> Logger { get; init; } = NullLogger<ChangeFeed>.Instance;
 }

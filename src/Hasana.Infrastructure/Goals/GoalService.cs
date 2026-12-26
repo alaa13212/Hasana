@@ -89,7 +89,8 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         GoalCalendar calendar = await ReadCalendarAsync(cancellationToken);
         GoalStatus? status = await db.Goals.Where(item => item.Id == goalId).Select(GoalSummary.ReadOn(calendar.Today)).Select(summary => summary.Status).SingleOrDefaultAsync(cancellationToken);
         return GoalDetail.From(goal, new GoalReadout(canEdit, await access.CanDeleteAsync(goal.TeamId, cancellationToken), description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
-            calendar, status) { CanAddSubgoals = canEdit && !goal.IsClosed && (await access.ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanMake(goal.TeamId) });
+            calendar, status)
+        { CanAddSubgoals = canEdit && !goal.IsClosed && (await access.ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanMake(goal.TeamId) });
     }
 
     public async Task<IReadOnlyList<GoalActivityView>> GetActivityAsync(long goalId, CancellationToken cancellationToken)

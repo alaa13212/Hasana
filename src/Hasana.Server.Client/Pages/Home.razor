@@ -178,6 +178,8 @@
 
     protected override IEnumerable<LiveItem> Watching => Person is { } person ? [new LiveItem(LiveItemKind.HomePage, person.Id)] : [];
 
+    protected override bool ShouldShowRecent => true;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override void OnParametersSet()

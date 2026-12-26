@@ -5,6 +5,8 @@ public sealed class Connection(TimeProvider clock) : IConnection
 {
     public event EventHandler? Changed;
 
+    public event EventHandler? Answered;
+
     public bool IsOffline { get; private set; }
 
     public DateTimeOffset? AnsweredAt { get; private set; }
@@ -13,6 +15,7 @@ public sealed class Connection(TimeProvider clock) : IConnection
     {
         AnsweredAt = clock.GetUtcNow();
         Turn(false);
+        Answered?.Invoke(this, EventArgs.Empty);
     }
 
     public void Lose() => Turn(true);

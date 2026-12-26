@@ -37,6 +37,23 @@ public sealed class ReadScopeTests
     }
 
     [Fact]
+    public void The_tasks_at_hand_are_those_of_a_readable_project_and_those_the_person_asked_for_or_is_assigned_all_of_them_readable()
+    {
+        Project hidden = new() { Id = 1, Visibility = ItemVisibility.Private, TeamId = ENGINEERING };
+        Project open = new() { Id = 2, Visibility = ItemVisibility.Public, TeamId = ENGINEERING };
+        TaskItem inOpen = new() { Project = open, ProjectId = open.Id };
+        TaskItem requested = new() { Project = hidden, ProjectId = hidden.Id, RequesterId = PERSON };
+        TaskItem assigned = new() { Project = hidden, ProjectId = hidden.Id, AssigneeId = PERSON };
+        TaskItem followed = new() { Project = hidden, ProjectId = hidden.Id, Followers = [new TaskFollower { PersonId = PERSON }] };
+        TaskItem listed = new() { Project = hidden, ProjectId = hidden.Id, Homes = [new TaskHome { Project = open, ProjectId = open.Id }] };
+        TaskItem unknown = new() { Project = hidden, ProjectId = hidden.Id };
+        IQueryable<TaskItem> tasks = new[] { inOpen, requested, assigned, followed, listed, unknown }.AsQueryable();
+
+        Assert.Equal([inOpen, requested, assigned], tasks.Where(ART_WORKER.TasksAtHand));
+        Assert.Equal([inOpen, requested, assigned, followed, listed], tasks.Where(ART_WORKER.Tasks));
+    }
+
+    [Fact]
     public void A_workspace_admin_reads_every_project_and_task()
     {
         Project project = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING };

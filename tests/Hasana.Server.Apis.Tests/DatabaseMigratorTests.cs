@@ -41,6 +41,9 @@ public sealed class DatabaseMigratorTests(PostgresContainer postgres)
         }
     }
 
+    [Fact]
+    public async Task A_backup_restores_every_index_and_constraint() => Assert.Empty(await postgres.RestoreBackupAsync());
+
     private static async Task<HasanaDbContext> OpenWithoutJitSettingAsync(string database)
     {
         HasanaDbContext db = TestDatabase.Open(database);

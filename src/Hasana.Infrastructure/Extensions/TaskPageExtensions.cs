@@ -16,11 +16,22 @@ internal static class TaskPageExtensions
         taskIds.Length == 0 ? [] : await db.ReadTaskPagesAsync(scope, db.Tasks.Where(task => taskIds.Contains(task.Id)), cancellationToken);
 
     /// <summary>The same for the tasks of <paramref name="source" />, without reading their ids first.</summary>
-    public static async Task<List<TaskPage>> ReadTaskPagesAsync(this HasanaDbContext db, ReadScope scope, IQueryable<TaskItem> source, CancellationToken cancellationToken)
+    public static Task<List<TaskPage>> ReadTaskPagesAsync(this HasanaDbContext db, ReadScope scope, IQueryable<TaskItem> source, CancellationToken cancellationToken) =>
+        db.PlaceAsync(scope, source.Where(scope.Tasks), cancellationToken);
+
+    /// <summary>The same for a caller who has made sure that the reader may read every task of <paramref name="taskIds" />.</summary>
+    public static async Task<List<TaskPage>> ReadPagesOfReadableTasksAsync(this HasanaDbContext db, ReadScope scope, long[] taskIds, CancellationToken cancellationToken) =>
+        taskIds.Length == 0 ? [] : await db.PlaceAsync(scope, db.Tasks.Where(task => taskIds.Contains(task.Id)), cancellationToken);
+
+    /// <summary>The pages of <paramref name="readableTasks" />, all of which the reader may read.</summary>
+    private static async Task<List<TaskPage>> PlaceAsync(this HasanaDbContext db, ReadScope scope, IQueryable<TaskItem> readableTasks, CancellationToken cancellationToken)
     {
-        IQueryable<TaskItem> readableTasks = source.AsNoTracking().Where(scope.Tasks);
-        List<ReadableTask> tasks = await readableTasks.Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
-        IQueryable<TaskListing> listings = db.TaskListings(readableTasks);
+        List<ReadableTask> tasks = await readableTasks.AsNoTracking().Select(task => new ReadableTask(task.Id, task.Name, task.ProjectId)).ToListAsync(cancellationToken);
+        if (tasks.Count == 0)
+            return [];
+
+        long[] foundIds = tasks.Select(task => task.Id).ToArray();
+        IQueryable<TaskListing> listings = db.TaskListings(db.Tasks.Where(task => foundIds.Contains(task.Id)));
         ILookup<long, ReadableProject> readable = (await (
                 from listing in listings
                 join project in db.Projects.AsNoTracking().Where(scope.Projects) on listing.ProjectId equals project.Id

@@ -29,7 +29,10 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         "da", "雷", "nunez", "الله", "عبد ا", "al-", "-", " ", "aberg 2", "(", "3", "٣", "انتاج", "equipe", "r&d", "\u200D", "ـ", "zz",
     ];
 
+    private readonly StubBrowserElements _elements = new();
     private string? _picked;
+
+    public PropertyPickerTests() => Services.AddSingleton<IBrowserElements>(_elements);
 
     [Fact]
     public void A_list_that_closed_before_focus_reached_it_breaks_nothing()
@@ -87,6 +90,23 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         Assert.Empty(picker.FindAll("#person-options"));
         Assert.Equal("false", picker.Find("#person").GetAttribute("aria-expanded"));
         Assert.Null(_picked);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_picker_whose_page_is_left_as_it_opens_raises_nothing(bool isSearched)
+    {
+        JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true).SetException(new JSException("Unable to focus an invalid element."));
+        HeldKeyboard keyboard = new();
+        Services.AddSingleton<IBrowserKeyboard>(keyboard);
+        Task<Exception> raised = Renderer.UnhandledException;
+        Open(isSearched);
+
+        await DisposeComponentsAsync();
+        await Renderer.Dispatcher.InvokeAsync(keyboard.Held.SetResult);
+
+        Assert.False(raised.IsCompleted, raised.IsCompleted ? (await raised).ToString() : null);
     }
 
     [Fact]
@@ -151,18 +171,16 @@ public sealed class PropertyPickerTests : LocalisedContextBase
     [Fact]
     public async Task Scrolling_and_the_arrow_keys_reach_the_options_beyond_those_drawn()
     {
-        StubBrowserElements elements = new();
-        Services.AddSingleton<IBrowserElements>(elements);
         IRenderedComponent<PropertyPicker<int>> picker = OpenLong(120, index => $"Person {index}");
 
-        await elements.Neared["person-menu"]();
+        await _elements.Neared["person-menu"]();
         Assert.Equal(100, picker.FindAll(".picker-option").Count);
         for (int press = 0; press <= 100; press++)
             await picker.Find("#person-search").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
 
         Assert.Equal(120, picker.FindAll(".picker-option").Count);
         Assert.Empty(picker.FindAll("#person-more"));
-        Assert.Equal(picker.Find("#person-option-100").GetAttribute("blazor:elementReference"), LastFocused());
+        Assert.Equal("person-option-100", _elements.Focused[^1]);
 
         await picker.Find("#person-search").InputAsync("person 1");
         Assert.Equal(31, picker.FindAll(".picker-option").Count);
@@ -182,7 +200,7 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         picker.Find("#person-more").Click();
 
         Assert.Equal(100, picker.FindAll(".picker-option").Count);
-        Assert.Equal(picker.Find("#person-option-50").GetAttribute("blazor:elementReference"), LastFocused());
+        Assert.Equal("person-option-50", _elements.Focused[^1]);
     }
 
     [Fact]
@@ -197,14 +215,14 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         picker.Find("#person").Click();
 
         Assert.Equal(150, picker.FindAll(".picker-option").Count);
-        Assert.Equal(picker.Find("#person-option-130").GetAttribute("blazor:elementReference"), LastFocused());
+        Assert.Equal("person-option-130", _elements.Focused[^1]);
     }
 
     [Fact]
     public void An_open_list_marks_the_option_picked_when_it_stands_past_the_first_ones_and_still_opens_at_its_search_box()
     {
         IRenderedComponent<PropertyPicker<int>> picker = OpenLong(1444, index => $"Person {index}");
-        Assert.Equal(picker.Find("#person-search").GetAttribute("blazor:elementReference"), LastFocused());
+        Assert.Equal("person-search", _elements.Focused[^1]);
 
         picker.Render(parameters => parameters.Add(shown => shown.Value, 130));
 
@@ -339,9 +357,6 @@ public sealed class PropertyPickerTests : LocalisedContextBase
 
     private static IEnumerable<string?> OptionIds(IRenderedComponent<PropertyPicker<int>> picker) => picker.FindAll(".picker-option").Select(option => option.Id);
 
-    /// <summary>The reference of the element focus moved to last.</summary>
-    private string LastFocused() => Assert.IsType<ElementReference>(JSInterop.Invocations["Blazor._internal.domWrapper.focus"][^1].Arguments[0]).Id;
-
     /// <summary>Opens a searched list of the numbers below <paramref name="count" />.</summary>
     private IRenderedComponent<PropertyPicker<int>> OpenLong(int count, Func<int, string> textOf)
     {
@@ -372,5 +387,17 @@ public sealed class PropertyPickerTests : LocalisedContextBase
             .Add(shown => shown.ValueChanged, person => _picked = person));
         picker.Find("#person").Click();
         return picker;
+    }
+
+    /// <summary>An <see cref="IBrowserKeyboard" /> that adds its listeners once <see cref="Held" /> completes.</summary>
+    private sealed class HeldKeyboard : IBrowserKeyboard
+    {
+        public TaskCompletionSource Held { get; } = new();
+
+        public async Task<IAsyncDisposable> PreventDefaultsAsync(ElementReference element, IReadOnlyCollection<string> keys)
+        {
+            await Held.Task;
+            return Stream.Null;
+        }
     }
 }

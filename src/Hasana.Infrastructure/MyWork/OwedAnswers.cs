@@ -4,6 +4,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -14,19 +15,11 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
 {
     public async Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken)
     {
-        long[] teams = await db.ReadRoutedTeamsAsync(personId, cancellationToken);
-        Expression<Func<ReviewRound, bool>> isReviewOfTeams = round =>
-            round.Deliverable.TeamId != null && teams.Contains(round.Deliverable.TeamId.Value) && round.AuthorId != personId;
-        Expression<Func<DecisionRound, bool>> isDecisionOfTeams = round => round.TeamId != null && teams.Contains(round.TeamId.Value) && round.AuthorId != personId;
-        IQueryable<OwedAnswer> reviews = db.WaitingReviewRounds().Where(WaitingRoundExtensions.VerdictWantedFrom(personId).Or(isReviewOfTeams))
-            .Select(round => new OwedAnswer { TaskId = round.Deliverable.Review.TaskId, Kind = OwedKind.Review, DueDate = round.DueDate, AskedAt = round.SubmittedAt });
-        IQueryable<OwedAnswer> decisions = db.WaitingDecisionRounds().Where(WaitingRoundExtensions.DecisionWantedFrom(personId).Or(isDecisionOfTeams))
-            .Select(round => new OwedAnswer { TaskId = round.Request.TaskId, Kind = OwedKind.Decision, DueDate = round.AnswerBy, AskedAt = round.AskedAt });
         ReadScope scope = await visibility.GetScopeOfAsync(personId, cancellationToken);
-        IQueryable<OwedAnswer> wizardRounds = db.WaitingWizardAsks().Where(ask => ask.PersonId == personId && db.Tasks.Where(scope.Tasks).Any(task => task.Id == ask.TaskId))
-            .Select(ask => new OwedAnswer { TaskId = ask.TaskId, Kind = OwedKind.WizardRound, DueDate = null, AskedAt = ask.AskedAt });
-        return reviews.Concat(decisions).Concat(wizardRounds);
+        return await QueryAsync(personId, ask => db.Tasks.Where(scope.Tasks).Any(task => task.Id == ask.TaskId), cancellationToken);
     }
+
+    public Task<IQueryable<OwedAnswer>> QueryAskedAsync(long personId, CancellationToken cancellationToken) => QueryAsync(personId, _ => true, cancellationToken);
 
     public async Task<IReadOnlyList<WaitingAnswer>> ReadWaitingAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken)
     {
@@ -81,5 +74,21 @@ internal sealed class OwedAnswers(HasanaDbContext db, IVisibility visibility) : 
         IReadOnlyList<WaitingAnswer> answers = await ReadWaitingAsync(taskIds, [], cancellationToken);
         long[] teamIds = answers.Select(answer => answer.TeamId).OfType<long>().Distinct().ToArray();
         return new WaitingAnswers(answers, teamIds.Length == 0 ? new Dictionary<long, long[]>() : await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken));
+    }
+
+    /// <summary>What <see cref="QueryAsync(long, CancellationToken)" /> finds, of the answers to Wizard rounds those that <paramref name="isAskKept" /> passes.</summary>
+    private async Task<IQueryable<OwedAnswer>> QueryAsync(long personId, Expression<Func<WizardAsk, bool>> isAskKept, CancellationToken cancellationToken)
+    {
+        long[] teams = await db.ReadRoutedTeamsAsync(personId, cancellationToken);
+        Expression<Func<ReviewRound, bool>> isReviewOfTeams = round =>
+            round.Deliverable.TeamId != null && teams.Contains(round.Deliverable.TeamId.Value) && round.AuthorId != personId;
+        Expression<Func<DecisionRound, bool>> isDecisionOfTeams = round => round.TeamId != null && teams.Contains(round.TeamId.Value) && round.AuthorId != personId;
+        IQueryable<OwedAnswer> reviews = db.WaitingReviewRounds().Where(WaitingRoundExtensions.VerdictWantedFrom(personId).Or(isReviewOfTeams))
+            .Select(round => new OwedAnswer { TaskId = round.Deliverable.Review.TaskId, Kind = OwedKind.Review, DueDate = round.DueDate, AskedAt = round.SubmittedAt });
+        IQueryable<OwedAnswer> decisions = db.WaitingDecisionRounds().Where(WaitingRoundExtensions.DecisionWantedFrom(personId).Or(isDecisionOfTeams))
+            .Select(round => new OwedAnswer { TaskId = round.Request.TaskId, Kind = OwedKind.Decision, DueDate = round.AnswerBy, AskedAt = round.AskedAt });
+        IQueryable<OwedAnswer> wizardRounds = db.WaitingWizardAsks().Where(ask => ask.PersonId == personId).Where(isAskKept)
+            .Select(ask => new OwedAnswer { TaskId = ask.TaskId, Kind = OwedKind.WizardRound, DueDate = null, AskedAt = ask.AskedAt });
+        return reviews.Concat(decisions).Concat(wizardRounds);
     }
 }

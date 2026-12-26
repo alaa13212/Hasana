@@ -59,10 +59,10 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
 
     public async Task<IReadOnlyList<LiveItem>> ListItemsAsync() => (await ListAsync()).Select(read => read.About).OfType<LiveItem>().Distinct().ToList();
 
-    public async Task<IReadOnlyList<StoredList>> ListListsAsync()
+    public async Task<IReadOnlyList<LabelledRead>> ListCopiesAsync()
     {
-        List<StoredRead> lists = (await ListAsync()).Where(read => read.About is null).ToList();
-        return lists.Zip(await ReadLabelsAsync(lists), (read, label) => new StoredList(read, label)).ToList();
+        IReadOnlyList<StoredRead> reads = await ListAsync();
+        return reads.Zip(await ReadLabelsAsync(reads), (read, label) => new LabelledRead(read, label)).ToList();
     }
 
     public async Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items)

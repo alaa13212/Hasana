@@ -1,17 +1,15 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess access, IVisibility visibility, IProjectDecisionsReader reader) : IProjectDecisionsService
+internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess access, IProjectDecisionsReader reader) : IProjectDecisionsService
 {
     public async Task<ProjectDecisions> GetAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
     {
@@ -20,8 +18,7 @@ internal sealed class ProjectDecisionsService(HasanaDbContext db, IProjectAccess
         Page<ProjectDecisionEntry> found = await ReadPagesAsync(query.Pages, count => reader.ReadAsync(query, count, cancellationToken));
         Page<ProjectDecisionEntry> superseded = await ReadPagesAsync(query.SupersededPages, count => reader.ReadSupersededAsync(query, count, cancellationToken));
         Page<RecordedDecisionSummary> withdrawn = await ReadPagesAsync(query.WithdrawnPages, count => reader.ReadWithdrawnAsync(query, count, cancellationToken));
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long?> askedDeciderIds = db.ProjectDecisionRounds(scope, query.ProjectId).Select(round => round.DeciderId);
+        IQueryable<long?> askedDeciderIds = db.ProjectDecisionRounds(query.ProjectId).Select(round => round.DeciderId);
         IQueryable<long> recordedDeciderIds = db.RecordedDecisionDeciders.Where(decider => decider.Decision.ProjectId == query.ProjectId).Select(decider => decider.PersonId);
         List<Person> deciders = await db.People.AsNoTracking()
             .Where(person => askedDeciderIds.Contains(person.Id) || recordedDeciderIds.Contains(person.Id))

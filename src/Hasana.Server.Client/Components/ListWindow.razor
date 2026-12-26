@@ -18,6 +18,9 @@
     /// <summary>How many items a long list shows before more are asked for.</summary>
     public const int SIZE = 100;
 
+    /// <summary>The most items a list adds at a time, so that no list outgrows the browser's memory at once.</summary>
+    public const int MOST_ADDED = 2000;
+
     private const int GROWTH = 2;
 
     private int _shownCount;
@@ -41,7 +44,7 @@
     [Parameter]
     public object? ItemsOf { get; set; }
 
-    /// <summary>The place of an item that shows, counted from 0, however far down the list it stands; null for none.</summary>
+    /// <summary>The place of an item to show, counted from 0, unless <see cref="MOST_ADDED" /> items more would not reach it; null for none.</summary>
     [Parameter]
     public int? KeptPlace { get; set; }
 
@@ -60,7 +63,12 @@
         : @<ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer[IsNewestLast ? "ShowEarlierLeft" : "ShowMoreLeft", _hiddenCount.ToString("N0", CultureInfo.CurrentCulture)]"
                          data-works-offline OnClick="ShowMore"/>;
 
-    /// <summary>Shows the item at <paramref name="place" />, counted from 0, when it does not show yet.</summary>
+    private int GrownCount => Math.Min(_shownCount * GROWTH, _shownCount + MOST_ADDED);
+
+    /// <summary>Whether the item at <paramref name="place" />, counted from 0, shows.</summary>
+    public bool IsShown(int place) => IsNewestLast ? place >= _hiddenCount : place < _shownCount;
+
+    /// <summary>Shows the item at <paramref name="place" />, counted from 0, unless it shows already or <see cref="MOST_ADDED" /> items more would not reach it.</summary>
     public void Show(int place)
     {
         if (TryWiden(place))
@@ -100,19 +108,19 @@
     {
         int count = Items!.Count;
         _placeToFocus = IsNewestLast ? 0 : _shownCount;
-        _shownCount = Math.Min(_shownCount * GROWTH, count);
+        _shownCount = Math.Min(GrownCount, count);
         _hiddenCount = count - _shownCount;
     }
 
-    /// <summary>Has the item at <paramref name="place" /> show, with at least as many added as <see cref="ShowMore" /> adds; false when it shows already.</summary>
+    /// <summary>Has the item at <paramref name="place" /> show, with at least as many added as <see cref="ShowMore" /> adds; false when it shows already or is too far.</summary>
     private bool TryWiden(int place)
     {
         int count = Items?.Count ?? 0;
         int needed = IsNewestLast ? count - place : place + 1;
-        if (needed <= _shownCount)
+        if (IsShown(place) || needed > _shownCount + MOST_ADDED)
             return false;
 
-        _shownCount = Math.Min(Math.Max(_shownCount * GROWTH, needed), count);
+        _shownCount = Math.Min(Math.Max(GrownCount, needed), count);
         _hiddenCount = count - _shownCount;
         return true;
     }

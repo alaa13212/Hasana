@@ -6,6 +6,8 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IChangeFeed" /> that records what a screen watches and lets the test say that an item changed.</summary>
 internal sealed class StubChangeFeed : IChangeFeed
 {
+    public event EventHandler? Heard;
+
     private readonly List<(LiveItem Item, Func<Task> Callback)> _watches = new();
 
     /// <summary>The items being watched now.</summary>
@@ -40,6 +42,7 @@ internal sealed class StubChangeFeed : IChangeFeed
     /// <summary>Runs the callbacks of everyone watching <paramref name="item" />, as a live update would.</summary>
     public async Task RaiseAsync(LiveItem item)
     {
+        Heard?.Invoke(this, EventArgs.Empty);
         foreach ((LiveItem Item, Func<Task> Callback) watch in _watches.Where(watch => watch.Item == item).ToList())
             await watch.Callback();
     }

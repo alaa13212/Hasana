@@ -27,7 +27,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     public async Task<int> CountSupersededAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await Rounds(scope, query).OfSupersededRequests().CountAsync(cancellationToken)
+        return await Rounds(query).OfSupersededRequests().CountAsync(cancellationToken)
                + await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null).Superseded().CountAsync(cancellationToken);
     }
 
@@ -53,7 +53,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     {
         (ProjectDecisionsQuery query, int count, bool isSuperseded) = read;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<DecisionRound> asked = await Rounds(scope, query)
+        List<DecisionRound> asked = await Rounds(query)
             .OfSupersededRequests(isSuperseded)
             .Include(round => round.Request).ThenInclude(request => request.Task)
             .Include(round => round.Request).ThenIncludeSuperseding()
@@ -92,9 +92,9 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         linkedTasks.ReadAsync(scope, decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray(), cancellationToken);
 
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
-    private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
+    private IQueryable<DecisionRound> Rounds(ProjectDecisionsQuery query)
     {
-        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(scope, query.ProjectId).AsNoTracking();
+        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(query.ProjectId).AsNoTracking();
         if (query.Origin == DecisionOrigin.Recorded)
             return rounds.Where(_ => false);
 
