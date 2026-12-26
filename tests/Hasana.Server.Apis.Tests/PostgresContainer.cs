@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using DotNet.Testcontainers.Containers;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
@@ -217,6 +218,18 @@ public sealed class PostgresContainer : IAsyncLifetime
             ClearPool(returned);
             _isolatedDatabases.Add(returned);
         });
+    }
+
+    /// <summary>Backs up a new migrated database, restores it into an empty one as docs/backups.md says, and returns what pg_restore complained about.</summary>
+    internal async Task<string> RestoreBackupAsync()
+    {
+        long number = Interlocked.Increment(ref _databaseCounter);
+        await CloneFromTemplateAsync($"hasana_backup_{number}", ISOLATED_POOL_SIZE);
+        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE hasana_restored_{number}");
+        string user = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()).Username!;
+        ExecResult restore = await _container.ExecAsync(
+            ["sh", "-c", $"pg_dump -U {user} -d hasana_backup_{number} -Fc | pg_restore -U {user} -d hasana_restored_{number} --clean --if-exists --no-owner"]);
+        return restore.Stderr;
     }
 
     private HasanaServer Track(HasanaServer server)
