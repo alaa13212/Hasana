@@ -223,7 +223,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         pane.Find("#verdict-5-RequestChanges").Click();
 
         Assert.Equal("**Darker**", Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Comment);
-        pane.WaitForAssertion(() => Assert.Empty(pane.Find("#verdict-comment-5").GetAttribute("value") ?? string.Empty));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#verdict-comment-5")));
         Assert.Empty(pane.FindAll("#verdict-draft-5"));
     }
 
