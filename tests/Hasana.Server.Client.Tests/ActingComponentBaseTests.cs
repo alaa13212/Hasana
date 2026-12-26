@@ -6,19 +6,24 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class ActingComponentBaseTests : BunitContext
 {
     private readonly StubChangeFeed _feed = new();
+    private readonly FakeTimeProvider _clock = new();
     private readonly Connection _connection = new(TimeProvider.System);
 
     public ActingComponentBaseTests()
     {
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IConnection>(_connection);
+        Services.AddSingleton<TimeProvider>(_clock);
     }
 
     [Fact]
@@ -296,6 +301,67 @@ public sealed class ActingComponentBaseTests : BunitContext
     }
 
     [Fact]
+    public async Task A_change_is_shown_while_other_items_are_still_being_asked_for()
+    {
+        int[] readCount = [0];
+        LiveItem first = new(LiveItemKind.Task, 1);
+        List<LiveItem> shown = [first];
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => Task.FromResult($"read {++readCount[0]}"))
+            .Add(component => component.ItemsToWatch, shown));
+        _feed.Held = new TaskCompletionSource();
+        shown.Add(new LiveItem(LiveItemKind.Task, 2));
+        await cut.InvokeAsync(cut.Instance.TriggerReloadAsync);
+
+        await cut.InvokeAsync(() => _feed.RaiseAsync(first));
+
+        Assert.Equal("read 3", cut.Instance.Value);
+        _feed.Held.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(2, _feed.Watching.Count()));
+    }
+
+    [Fact]
+    public async Task What_a_read_named_is_watched_with_when_that_read_began()
+    {
+        LiveItem known = new(LiveItemKind.Inbox, 1);
+        LiveItem named = new(LiveItemKind.Task, 1);
+        List<LiveItem> shown = [known];
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => Task.FromResult("first"))
+            .Add(component => component.ItemsToWatch, shown));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        long began = _clock.GetTimestamp();
+        cut.Render(parameters => parameters.Add(component => component.OnRead, _ =>
+        {
+            _clock.Advance(TimeSpan.FromSeconds(5));
+            shown.Add(named);
+            return Task.FromResult("second");
+        }));
+
+        await cut.InvokeAsync(cut.Instance.TriggerReloadAsync);
+
+        Assert.Equal(new ReadItem(named, began), _feed.Reads[^1]);
+        Assert.Equal([known, named], _feed.Watching);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_component_reads_and_leaves_while_its_live_updates_do_not_connect(bool isRefused)
+    {
+        await using ChangeFeed feed = FeedOver(new UnreachableHub(isRefused));
+        Services.AddSingleton<IChangeFeed>(feed);
+
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => Task.FromResult("read"))
+            .Add(component => component.ItemsToWatch, [LiveItem.ProjectList]));
+        await cut.InvokeAsync(cut.Instance.TriggerLoadAsync).WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal("read", cut.Instance.Value);
+        await cut.Instance.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Disposing_stops_watching()
     {
         Render<ProbeComponent>(parameters => parameters
@@ -457,6 +523,12 @@ public sealed class ActingComponentBaseTests : BunitContext
         return "copy";
     }
 
+    private ChangeFeed FeedOver(HttpMessageHandler network)
+    {
+        Uri hub = new("http://localhost/hubs/changes");
+        return new ChangeFeed(hub, () => new HubConnectionBuilder().WithUrl(hub, options => options.HttpMessageHandlerFactory = _ => network).Build(), () => { }, _clock, NullLogger<ChangeFeed>.Instance);
+    }
+
     private sealed class HoldingWatchFeed : IChangeFeed
     {
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -475,6 +547,12 @@ public sealed class ActingComponentBaseTests : BunitContext
             await _gate.Task;
             Interlocked.Increment(ref _activeWatches);
             return new WatchHandle(this);
+        }
+
+        public StartedWatch Start(ReadItem read, Func<Task> onChanged)
+        {
+            Task<IAsyncDisposable> watch = WatchAsync(read.Item, onChanged);
+            return new StartedWatch(watch, watch);
         }
 
         private sealed class WatchHandle(HoldingWatchFeed owner) : IAsyncDisposable
@@ -531,6 +609,18 @@ public sealed class ActingComponentBaseTests : BunitContext
             builder.OpenElement(0, "p");
             builder.AddContent(1, Value);
             builder.CloseElement();
+        }
+    }
+
+    /// <summary>A network that refuses every request to the hub, or never answers one.</summary>
+    private sealed class UnreachableHub(bool isRefused) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (!isRefused)
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
+
+            throw new HttpRequestException("The hub refused the connection.");
         }
     }
 }

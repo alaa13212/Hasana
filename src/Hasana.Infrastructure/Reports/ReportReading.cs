@@ -13,6 +13,7 @@ internal sealed record ReportReading(CycleTimeReading Tasks, IReadOnlyList<Revie
     /// <summary>What of it <paramref name="window" /> holds: the tasks completed and the reviews asked then.</summary>
     public CountedWork In(ReportWindow window) => new(Tasks.Times.Where(task => window.Holds(task.CompletedAt)).ToList(), Reviews.Where(ask => window.Holds(ask.Times.AskedAt)).ToList())
     {
+        CompletedIds = Tasks.Completed.Where(task => window.Holds(task.CompletedAt)).Select(task => task.Id).ToList(),
         Parts = Tasks.Parts.Where(task => window.Holds(task.CompletedAt)).ToList(),
     };
 }

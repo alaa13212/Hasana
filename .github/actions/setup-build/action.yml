@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   tools:
-    description: Whether to restore the tools of dotnet-tools.json. They are most of the package cache, so tests go without.
+    description: Whether to restore the tools of dotnet-tools.json. Tests need none, so they go without.
     default: 'true'
 
 outputs:

@@ -13,7 +13,7 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
 
     public ProviderSignInPageTests() =>
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, null, false, IsPasswordSignInOn: true, IsProviderConnected: true));
+            new SignInState(true, null, false, IsProviderConnected: true));
 
     [Theory]
     [InlineData("en", "Sign in with your organisation account")]

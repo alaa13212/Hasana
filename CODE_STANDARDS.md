@@ -4,8 +4,9 @@
 
 The build and the git hooks (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
-- [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
+- [`.editorconfig`](.editorconfig) sets naming, formatting, `var`, and unused and redundant code; the build checks them. [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) gives Rider the same rules.
 - [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics, listed in [`Descriptors.cs`](src/Hasana.Analyzers/Descriptors.cs).
+- [`scripts/unused-accessors.cs`](scripts/unused-accessors.cs) finds property accessors nothing calls, once the whole solution is built.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/check-glossary.sh`](scripts/check-glossary.sh) limits the length of a definition in `GLOSSARY.md`.
 
@@ -241,5 +242,6 @@ Every screen ships in English and Arabic and works at phone width from its first
 - Render text a person typed (task names, descriptions, comments, team, field and tag names) with `<UserText>`: inline for a name, `IsBlock` for a description or comment. Never look it up in `Strings`.
 - Isolate a typed name set among interface words, whose direction may differ from the name's. In markup, use `Localizer.WithUserText("SubtaskOf", name)`, and for several names `<UserTextList Texts="names"/>` or `new ListedText(names)` among the arguments of `WithUserText`. In plain text, such as an `aria-label`, a dialog title or an email, use `Localizer["EditNamed", name.Isolated()]`, `Localizer.ListOf(names)` for several, and `Localizer.OptionText` for an `<option>`, which must start with the name as typed for the keyboard to find it. HSN0024 misses names joined with `+`, interpolated outside the arguments of `Localizer[…]`, or set into an email with `string.Format`. Never store, search, send to an agent or put in an editor a text with isolates.
 - Style with Tailwind and daisyUI classes (ADR 0009). Use logical utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`); `scripts/check-logical-css.sh` fails CI and pre-commit on physical ones (`ml-`, `pr-`, `left-`, `text-right`, `rounded-l-`...) and on physical properties in `.razor` files and `Styles/`.
+- After `:has()`, end a selector in a class, or put `:has()` on the styled element itself: `.row > .name:has(~ .mark)`, not `.row:has(> .mark) > a`. Otherwise browsers restyle every such element on the page whenever one is added or removed. `scripts/check-has-css.sh` fails CI and pre-commit on the plain cases.
 - Format dates and numbers with the current culture. `Language` keeps the calendar Gregorian, digits Western, and numbers, percentages and currency written with a decimal point and a comma between thousands (`1,000.4`) for every language, because browsers and servers disagree on them.
 - Test each screen with bUnit through `LocalisedContextBase`, rendering it in every listed language.
