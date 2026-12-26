@@ -84,6 +84,8 @@
         await base.DisposeAsync();
     }
 
+    protected override bool ShouldShowRecent => true;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

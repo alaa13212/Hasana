@@ -70,8 +70,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEarlyAnswers>(provider => provider.GetRequiredService<EarlyAnswers>());
         services.AddScoped<IFirstReads, FirstReads>();
         services.AddScoped<ITaskPaneOpening, TaskPaneOpening>();
-        services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(),
-            provider.GetRequiredService<IDeviceCopies>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped<IRemoteServiceInvoker>(provider =>
+        {
+            TimeProvider clock = provider.GetRequiredService<TimeProvider>();
+            RecentAnswers recent = new(new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), clock), clock);
+            provider.GetRequiredService<IChangeFeed>().Heard += recent.ForgetAtChange;
+            return recent;
+        });
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();

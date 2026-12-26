@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Offline;
 
@@ -16,6 +17,9 @@ public sealed class CopyReading
 
     /// <summary>When the oldest copy read was made; null when Hasana answered everything.</summary>
     public DateTimeOffset? CopiedAt { get; private set; }
+
+    /// <summary>Whether a copy stands in at once for what Hasana has not answered, as the person waited for it before.</summary>
+    public bool IsOverdue { get; set; }
 
     /// <summary>Whether a copy stood in for an answer that may still come.</summary>
     public bool IsAnswerLate => _late.Count > 0;
@@ -52,14 +56,14 @@ public sealed class CopyReading
     public Task WhenAnsweredAsync() => Task.WhenAny(_late);
 
     /// <summary>The answer to <paramref name="read" /> asked for before, which may still be to come; null for none, or when there was no connection for it.</summary>
-    internal Task<TResult>? Find<TResult>(StoredRead read) =>
-        _answers.GetValueOrDefault(read.Key) is Task<TResult> { IsCanceled: false } answer && answer.Exception?.InnerException is not RefusedException { Reason: Refusal.NoConnection } ? answer : null;
+    internal Task<RemoteAnswer<TResult>>? Find<TResult>(StoredRead read) =>
+        _answers.GetValueOrDefault(read.Key) is Task<RemoteAnswer<TResult>> { IsCanceled: false } answer && answer.Exception?.InnerException is not RefusedException { Reason: Refusal.NoConnection } ? answer : null;
 
     /// <summary>Keeps <paramref name="answer" /> as the one to <paramref name="read" />.</summary>
     internal void Keep(StoredRead read, Task answer) => _answers[read.Key] = answer;
 
     /// <summary>The late answer of this type that came; null when it failed or is still to come.</summary>
-    internal Task<TResult>? FindLate<TResult>() => _late.OfType<Task<TResult>>().FirstOrDefault(answer => answer.IsCompletedSuccessfully);
+    internal Task<RemoteAnswer<TResult>>? FindLate<TResult>() => _late.OfType<Task<RemoteAnswer<TResult>>>().FirstOrDefault(answer => answer.IsCompletedSuccessfully);
 
     /// <summary>Notes that a copy stood in for <paramref name="answer" />.</summary>
     internal void NoteLate(Task answer) => _late.Add(answer);

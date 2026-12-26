@@ -32,6 +32,8 @@
     /// <summary>Reads it again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
+    protected override bool ShouldShowRecent => true;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
