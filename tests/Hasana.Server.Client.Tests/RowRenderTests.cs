@@ -339,12 +339,9 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
         private sealed class Counted(IRenderedComponent<ProjectPage> page, long taskId)
         {
-            private readonly int _before = FlagsOf(page, taskId).RenderCount;
+            private readonly int _before = RowMarks.Of(page, taskId).RenderCount;
 
-            public int Since() => FlagsOf(page, taskId).RenderCount - _before;
-
-            private static IRenderedComponent<TaskFlags> FlagsOf(IRenderedComponent<ProjectPage> page, long taskId) =>
-                page.FindComponents<TaskFlags>().First(flags => flags.Instance.Task.Id == taskId);
+            public int Since() => RowMarks.Of(page, taskId).RenderCount - _before;
         }
     }
 }

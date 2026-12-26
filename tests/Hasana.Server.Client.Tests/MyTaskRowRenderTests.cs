@@ -405,12 +405,9 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
     /// <summary>How often the rows of the two tasks rendered since this was made, counted by the marks after its name, which render with the row alone.</summary>
     private sealed class RowRenders(IRenderedComponent<MyTasksPage> page)
     {
-        private readonly int _changed = FlagsOf(page, CHANGED).RenderCount;
-        private readonly int _other = FlagsOf(page, OTHER).RenderCount;
+        private readonly int _changed = RowMarks.Of(page, CHANGED).RenderCount;
+        private readonly int _other = RowMarks.Of(page, OTHER).RenderCount;
 
-        public (int Changed, int Other) Since() => (FlagsOf(page, CHANGED).RenderCount - _changed, FlagsOf(page, OTHER).RenderCount - _other);
-
-        private static IRenderedComponent<TaskFlags> FlagsOf(IRenderedComponent<MyTasksPage> page, long taskId) =>
-            page.FindComponents<TaskFlags>().First(flags => flags.Instance.Task.Id == taskId);
+        public (int Changed, int Other) Since() => (RowMarks.Of(page, CHANGED).RenderCount - _changed, RowMarks.Of(page, OTHER).RenderCount - _other);
     }
 }
