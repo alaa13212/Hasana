@@ -186,6 +186,7 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         MyTaskRow waiting = Assert.Single((await MineAsync(_mona)).WaitingOnOthers);
 
         Assert.Equal([null, "Legal", "Rig", "Sara Nasser", "Tariq Mansour"], waiting.WaitsOn.Select(waited => waited.Name).Order());
+        Assert.Equal([new WaitedOn("Rig", open)], waiting.WaitsOn.Where(waited => waited.TaskId is not null));
     }
 
     [Fact]

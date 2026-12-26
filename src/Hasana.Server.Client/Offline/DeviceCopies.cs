@@ -12,8 +12,8 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
     /// <summary>How long copies stay readable without a connection.</summary>
     public static readonly TimeSpan READABLE_FOR = TimeSpan.FromDays(3);
 
-    /// <summary>How old a copy may get before it is read again.</summary>
-    public static readonly TimeSpan FRESH_FOR = TimeSpan.FromHours(1);
+    /// <summary>How old a copy may get before it is read again; less than an hour, which is how often a page left open stores anew.</summary>
+    public static readonly TimeSpan FRESH_FOR = TimeSpan.FromMinutes(55);
 
     /// <summary>How long the browser has to answer.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(2);
@@ -28,15 +28,17 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
 
     public Task<StoredCopy?> FindAsync(StoredRead read) => InTimeAsync(ReadCopyAsync(read), null);
 
-    public async Task<bool> IsFreshAsync(StoredRead read) => await FindAsync(read) is { } copy && clock.GetUtcNow() - copy.At < FRESH_FOR;
+    public async Task<bool> IsFreshAsync(StoredRead read) => (await ReadLabelsAsync([read]))[0] is { } label && label.IsFreshAt(clock.GetUtcNow());
 
-    public async Task KeepAsync(StoredRead read, string json)
+    public async Task KeepAsync(StoredRead read, StoredAnswer answer)
     {
-        StoredCopy copy = new(clock.GetUtcNow(), json, StoredCopy.CURRENT);
+        DateTimeOffset now = clock.GetUtcNow();
+        StoredCopy copy = new(now, answer.Json, StoredCopy.CURRENT);
+        CopyLabel label = new(now, StoredCopy.CURRENT, answer.Names);
         int clearCount = ClearCount;
         await _settling;
         if (await ReadOwnerAsync() is { } owner && clearCount == ClearCount)
-            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(copy), TextOf(owner)));
+            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(copy), JsonSerializer.Serialize(label), TextOf(owner)));
     }
 
     public Task ForgetAsync(StoredRead read) => InTimeAsync(browser.RemoveAsync([read.Key]));
@@ -51,16 +53,10 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
 
     public async Task<IReadOnlyList<LiveItem>> ListItemsAsync() => (await ListAsync()).Select(read => read.About).OfType<LiveItem>().Distinct().ToList();
 
-    public async Task<IReadOnlyList<StoredRead>> ListUncheckedAsync(DateTimeOffset time)
+    public async Task<IReadOnlyList<StoredList>> ListListsAsync()
     {
-        List<StoredRead> older = [];
-        foreach (StoredRead read in (await ListAsync()).Where(read => read.About is null))
-        {
-            if (await FindAsync(read) is not { } copy || copy.At < time)
-                older.Add(read);
-        }
-
-        return older;
+        List<StoredRead> lists = (await ListAsync()).Where(read => read.About is null).ToList();
+        return lists.Zip(await ReadLabelsAsync(lists), (read, label) => new StoredList(read, label)).ToList();
     }
 
     public async Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items)
@@ -104,6 +100,16 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
 
     private async Task<StoredCopy?> ReadCopyAsync(StoredRead read) =>
         await IsReadableAsync() && await browser.GetAsync(read.Key) is { } text ? StoredCopy.Read(text) : null;
+
+    /// <summary>The label of the copy of each of <paramref name="reads" />, in their order; null for one with no copy, and for each when the browser does not answer.</summary>
+    private async Task<IReadOnlyList<CopyLabel?>> ReadLabelsAsync(IReadOnlyList<StoredRead> reads)
+    {
+        IReadOnlyList<string?> texts = await InTimeAsync(ReadLabelTextsAsync(reads), []);
+        return reads.Select((_, index) => CopyLabel.Read(texts.ElementAtOrDefault(index))).ToList();
+    }
+
+    private async Task<IReadOnlyList<string?>> ReadLabelTextsAsync(IReadOnlyList<StoredRead> reads) =>
+        await IsReadableAsync() ? await browser.GetLabelsAsync(reads.Select(read => read.Key).ToList()) : [];
 
     private Task<IReadOnlyList<StoredRead>> ListAsync() => InTimeAsync(ReadListAsync(), []);
 

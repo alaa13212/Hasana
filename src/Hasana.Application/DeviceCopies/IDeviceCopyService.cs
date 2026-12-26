@@ -6,6 +6,6 @@ namespace Hasana.Application.DeviceCopies;
 [RemoteService]
 public interface IDeviceCopyService
 {
-    /// <summary>Which of the items copied on the device the caller may still read.</summary>
+    /// <summary>Which of the items copied on the device the caller may still read, and which of the teams they still triage for.</summary>
     Task<CopiedItems> GetReadableAsync(CopiedItems copied, CancellationToken cancellationToken);
 }

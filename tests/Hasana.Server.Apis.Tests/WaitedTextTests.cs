@@ -208,6 +208,28 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_device_with_many_copies_learns_of_every_one()
+    {
+        long last = await _writer.QuickAddAsync(_project, "Ink");
+        List<long> many = [_task, .. Enumerable.Range(1, 250).Select(number => TestWorkspace.UNKNOWN_ID + number), last];
+
+        CopiedItems readable = await _workspace.Server.Api<IDeviceCopyService>(_writer.Browser).GetReadableAsync(new CopiedItems { TaskIds = many }, Ct);
+
+        Assert.Equal([_task, last], readable.TaskIds);
+    }
+
+    [Fact]
+    public async Task A_device_learns_which_teams_the_person_still_triages_for()
+    {
+        long sales = await _workspace.CreateTeamAsync("Sales");
+        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (sales, TeamRole.Dispatcher));
+
+        CopiedItems readable = await _workspace.Server.Api<IDeviceCopyService>(omar.Browser).GetReadableAsync(new CopiedItems { TriagedTeamIds = [_art, sales, TestWorkspace.UNKNOWN_ID] }, Ct);
+
+        Assert.Equal([sales], readable.TriagedTeamIds);
+    }
+
+    [Fact]
     public async Task A_goals_description_that_waited_is_refused_too()
     {
         long goal = await Goals(_writer).CreateGoalAsync(new NewGoalForm { Name = "Double installs", TeamId = _art, Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Quarter, 1) }, Ct);
