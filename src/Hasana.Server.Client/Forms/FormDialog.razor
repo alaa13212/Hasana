@@ -91,7 +91,7 @@
     [Parameter]
     public bool IsOpenedElsewhere { get; set; }
 
-    /// <summary>What keeps the dialog from opening, which its dimmed button then says on hover; null while it opens.</summary>
+    /// <summary>What keeps the dialog from opening, which its dimmed button then says on hover and when pressed; null while it opens.</summary>
     [Parameter]
     public string? OffReason { get; set; }
 
@@ -144,7 +144,14 @@
     /// <summary>The element id of the button that opens the dialog with <paramref name="id" />.</summary>
     public static string OpenIdOf(string id) => $"{id}-open";
 
-    private Task OpeningAsync() => IsOff ? Task.CompletedTask : OnOpening.InvokeAsync();
+    private Task OpeningAsync()
+    {
+        if (OffReason is not { } reason)
+            return OnOpening.InvokeAsync();
+
+        Shortcuts.Say(reason);
+        return Task.CompletedTask;
+    }
 
     private async Task AcceptedAsync()
     {

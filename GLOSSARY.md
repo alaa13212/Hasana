@@ -94,7 +94,7 @@ The team a task is assigned to; its rules say who assigns the task, and until a 
 A team's queue of open tasks assigned to the team with no person yet; a task needing reassignment is listed apart from it.
 
 **Forward**:
-Moving an intake item to another team's intake, keeping its requester.
+Moving an intake item to another team's intake, keeping its requester; one without a requester gets whoever forwards it.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
 **Hand-off**:

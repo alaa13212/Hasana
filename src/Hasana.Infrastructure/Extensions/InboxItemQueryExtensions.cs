@@ -1,4 +1,6 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -49,8 +51,8 @@ internal static class InboxItemQueryExtensions
     {
         IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(reading.Scope, items.Select(item => item.RuleId), cancellationToken);
         long[] formIds = items.Select(item => item.FormId).OfType<long>().Distinct().ToArray();
-        ReadScope scope = reading.Hidden.IsEveryNameShown ? reading.Scope : ReadScope.ANYBODY;
-        List<long> forms = formIds.Length == 0 ? [] : await db.Forms.Where(form => formIds.Contains(form.Id) && db.Projects.Where(scope.Projects).Any(project => project.Id == form.ProjectId)).Select(form => form.Id).ToListAsync(cancellationToken);
+        Expression<Func<Form, bool>> isKnown = reading.Hidden.IsEveryNameShown ? Form.IsNamedTo(reading.Scope) : ReadScope.ANYBODY.Projects.Of((Form form) => form.Project);
+        List<long> forms = formIds.Length == 0 ? [] : await db.Forms.Where(isKnown).Where(form => formIds.Contains(form.Id)).Select(form => form.Id).ToListAsync(cancellationToken);
         return new KnownNames(rules.Except(reading.Hidden.RuleIds).ToHashSet(), forms.ToHashSet());
     }
 }

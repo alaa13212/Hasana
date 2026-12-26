@@ -12,6 +12,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -396,6 +397,13 @@ public sealed class IntakePageTests : LocalisedContextBase
         foreach (IElement button in new[] { page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open") })
             Assert.Equal(("true", null, nobody), (button.GetAttribute("aria-disabled"), button.GetAttribute("commandfor"), button.GetAttribute("title")));
 
+        List<string> said = [];
+        Services.GetRequiredService<IShortcuts>().Said += Hear;
+        page.Find("#intake-ask-21-open").Click();
+        pane.Find("#ask-requester-open").Click();
+        Services.GetRequiredService<IShortcuts>().Said -= Hear;
+        Assert.Equal([nobody, nobody], said);
+
         AssertFitsAPhone(page);
         AssertFitsAPhone(pane);
 
@@ -409,6 +417,8 @@ public sealed class IntakePageTests : LocalisedContextBase
         Assert.Equal(outside, pane.Find("#task-outside").TextContent);
         Assert.Empty(pane.FindAll("#outside-note"));
         Assert.All([page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open")], button => Assert.False(button.HasAttribute("aria-disabled")));
+
+        void Hear(object? sender, string words) => said.Add(words);
 
         void ShowRow(IntakeRow shown) => Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
             [DefaultServerAnswers.INTAKE_GROUPS[0] with { Tasks = [shown], Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)], MemberCapacity = 6 }]);

@@ -39,7 +39,7 @@ public interface IIntakeService
     Task MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Moves an Intake item to another team's Intake, keeping its Requester and Suggested assignee; refuses as
+    ///     Moves an Intake item to another team's Intake, keeping its Suggested assignee and its Requester, whom the caller becomes when it has none; refuses as
     ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> or <see cref="Refusal.AlreadyInThatIntake" />.
     /// </summary>
     Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken);
