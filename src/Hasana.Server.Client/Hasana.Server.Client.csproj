@@ -3,6 +3,8 @@
     <NeutralLanguage>en</NeutralLanguage>
     <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
     <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- The methods a publish with RunAOTCompilation compiles; scripts/record-home-profile.mjs writes it. -->
+    <WasmAotProfilePath>$(MSBuildProjectDirectory)/Build/home.aotprofile</WasmAotProfilePath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Humanizer.Core" />
