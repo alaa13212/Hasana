@@ -275,7 +275,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     private Task ReadForNewSourceAsync()
     {
-        if (LoadsFor is not { } source || source.IsSameAs(_readFor))
+        if (LoadsFor is not { } source || source.Equals(_readFor))
             return Task.CompletedTask;
 
         _readFor = source;

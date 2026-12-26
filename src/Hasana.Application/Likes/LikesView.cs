@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Hasana.Application.Likes;
 
-/// <summary>The Likes of one thing: the names of those who gave them, in order, and whether the reader is one of them.</summary>
+/// <summary>The Likes of one thing: the names of those who gave them, in order, and whether the reader is one of them. Two are equal when they hold the same names in the same order.</summary>
 public sealed record LikesView(IReadOnlyList<string> Names, bool IsLiked)
 {
     /// <summary>No Likes.</summary>
@@ -17,4 +17,8 @@ public sealed record LikesView(IReadOnlyList<string> Names, bool IsLiked)
         List<GivenLike> ordered = given.OrderBy(like => like.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(like => like.PersonId).ToList();
         return ordered.Count == 0 ? NONE : new LikesView(ordered.Select(like => like.Name).ToList(), ordered.Any(like => like.PersonId == readerId));
     }
+
+    public bool Equals(LikesView? other) => other is not null && IsLiked == other.IsLiked && Names.SequenceEqual(other.Names);
+
+    public override int GetHashCode() => HashCode.Combine(IsLiked, Names.Count);
 }
