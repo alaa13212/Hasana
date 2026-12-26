@@ -19,6 +19,15 @@ concurrency:
 permissions:
   contents: read
 
+# A build or a test run is too short to earn back what profiling its code costs, and optimises what it calls often at once,
+# not after a pause in new methods, which it hardly has. The builds take two thirds of the time with these.
+env:
+  DOTNET_TieredPGO: 0
+  DOTNET_TC_CallCountingDelayMs: 0
+  # Mapping each new method's memory twice, and threads that spin before they wait, are a sixteenth of a test run.
+  DOTNET_EnableWriteXorExecute: 0
+  DOTNET_ThreadPool_UnfairSemaphoreSpinLimit: 0
+
 jobs:
   scripts:
     runs-on: ubuntu-latest
@@ -52,6 +61,7 @@ jobs:
       - name: Whitespace
         run: dotnet format whitespace . --folder --verify-no-changes
 
+  # The analyzers, and every test but those of the API on the same build.
   lint-and-tests:
     runs-on: ubuntu-latest
     steps:
@@ -70,7 +80,6 @@ jobs:
       - name: Third-party notices are up to date
         if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
-      # Every test but those of the API, on the build that is there already.
       - name: Test
         if: ${{ !cancelled() && contains(steps.setup.outputs.projects, 'tests/') }}
         env:
@@ -80,10 +89,11 @@ jobs:
           for tests in $(echo "$PROJECTS" | grep '^tests/'); do
             name=$(basename "$tests" .csproj)
             [ "$name" != Hasana.Server.Apis.Tests ] || continue
-            "tests/$name/bin/Debug/net11.0/$name" -noColor || failed="$failed $name"
+            sh scripts/test-shard.sh "$name" 1/1 || failed="$failed $name"
           done
           [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 
+  # Few shares, because each builds the server and warms it up again before its first test.
   api-tests:
     runs-on: ubuntu-latest
     strategy:
