@@ -60,15 +60,14 @@ internal sealed class WidgetNumbersService(
     private Task<Dictionary<long, TeamTaskCounts>> CountTasksAsync(IReadOnlyList<long> teamIds, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         DateTimeOffset since = CompletedSince(calendar);
-        IQueryable<TaskItem> late = db.TasksLateOn(calendar.Today);
         IQueryable<TaskItem> inIntake = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
         return db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN)
             .Where(task => task.ClosedAt == null || task.ClosedAt >= since)
-            .Select(task => new
+            .SelectTested(db.IsLateOn(calendar.Today), (task, isLate) => new
             {
                 TeamId = task.AssigneeTeamId ?? task.Project.TeamId,
                 IsOpen = task.ClosedAt == null,
-                IsLate = late.Any(item => item.Id == task.Id),
+                IsLate = isLate,
                 IsInIntake = inIntake.Any(item => item.Id == task.Id),
                 IsUnderReview = task.Status == WorkStatus.InReview || task.Status == WorkStatus.AwaitingDecision,
             })

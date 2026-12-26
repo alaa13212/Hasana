@@ -14,6 +14,7 @@ public interface IPublicFormService
 {
     /// <summary>The Public form whose link has <paramref name="key" />.</summary>
     [AllowAnonymous]
+    [SecretAnswer]
     Task<PublicFormView> GetPublicFormAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>A sum to work out before <see cref="SendPublicFormAsync" />, for one sending; refuses with <see cref="Refusal.TooManyFromConnection" /> too many calls from one connection.</summary>

@@ -11,8 +11,14 @@ internal sealed class StubChangeFeed : IChangeFeed
     /// <summary>The items being watched now.</summary>
     public IEnumerable<LiveItem> Watching => _watches.Select(watch => watch.Item);
 
+    /// <summary>The items that components asked to watch, with when they were read, in the order asked.</summary>
+    public List<ReadItem> Reads { get; } = new();
+
     /// <summary>While set, a watch starts only once this completes.</summary>
     public TaskCompletionSource? Held { get; set; }
+
+    /// <summary>Whether components may read before their watch starts, as while there is no live connection.</summary>
+    public bool IsReadyAtOnce { get; set; }
 
     public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
     {
@@ -22,6 +28,13 @@ internal sealed class StubChangeFeed : IChangeFeed
         (LiveItem, Func<Task>) watch = (item, onChanged);
         _watches.Add(watch);
         return new StopWatching(() => _watches.Remove(watch));
+    }
+
+    public StartedWatch Start(ReadItem read, Func<Task> onChanged)
+    {
+        Reads.Add(read);
+        Task<IAsyncDisposable> watch = WatchAsync(read.Item, onChanged);
+        return new StartedWatch(watch, IsReadyAtOnce ? Task.CompletedTask : watch);
     }
 
     /// <summary>Runs the callbacks of everyone watching <paramref name="item" />, as a live update would.</summary>
