@@ -13,7 +13,7 @@ WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>(), () => services.GetRequiredService<IDeviceStore>().ClearAsync())
+builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(services.GetRequiredService<NavigationManager>(), services.GetRequiredService<IDeviceCopies>(), () => services.GetRequiredService<IDeviceStore>().ClearAsync())
 {
     InnerHandler = new PageLanguageHandler { InnerHandler = new KeptAliveSaveHandler { InnerHandler = new HttpClientHandler() } },
 })

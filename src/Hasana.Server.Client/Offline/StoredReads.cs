@@ -7,8 +7,10 @@ using Hasana.Application.Decisions;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Invites;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
@@ -25,11 +27,24 @@ internal static class StoredReads
     /// <summary>The route that tells who is signed in.</summary>
     public static readonly string STATE = RemoteRoutes.RouteOf(nameof(ISignInService), nameof(ISignInService.GetStateAsync));
 
+    /// <summary>The route that tells how the organisation presents itself.</summary>
+    public static readonly string BRANDING = RemoteRoutes.RouteOf(nameof(IOrganisationBrandingService), nameof(IOrganisationBrandingService.GetAsync));
+
+    /// <summary>The routes that may sign another person in.</summary>
+    public static readonly IReadOnlySet<string> SIGN_INS = new HashSet<string>
+    {
+        RemoteRoutes.RouteOf(nameof(ISignInService), nameof(ISignInService.SignInAsync)),
+        RemoteRoutes.RouteOf(nameof(ISignInService), nameof(ISignInService.FinishProviderSignInAsync)),
+        RemoteRoutes.RouteOf(nameof(ISignInService), nameof(ISignInService.SignInWithAdminSignInLinkAsync)),
+        RemoteRoutes.RouteOf(nameof(IInviteService), nameof(IInviteService.AcceptAsync)),
+        RemoteRoutes.RouteOf(nameof(IPasswordResetService), nameof(IPasswordResetService.ResetAsync)),
+    };
+
     /// <summary>What an answer is about, by the route of its read.</summary>
     public static readonly IReadOnlyDictionary<string, Func<JsonElement[], LiveItem?>> ABOUT = new Dictionary<string, Func<JsonElement[], LiveItem?>>
     {
         [STATE] = Nothing,
-        [RemoteRoutes.RouteOf(nameof(IOrganisationBrandingService), nameof(IOrganisationBrandingService.GetAsync))] = Nothing,
+        [BRANDING] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync))] = Nothing,

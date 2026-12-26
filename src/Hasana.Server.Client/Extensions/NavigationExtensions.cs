@@ -1,5 +1,6 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 
@@ -18,4 +19,11 @@ public static class NavigationExtensions
 
     /// <summary>Opens the sign-in page with a full reload.</summary>
     public static void GoToSignIn(this NavigationManager navigation) => navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+
+    /// <summary>Removes the copies on this device, whose person's session has ended, and opens the sign-in page with a full reload.</summary>
+    public static async Task LeaveEndedSessionAsync(this NavigationManager navigation, IDeviceCopies copies)
+    {
+        await copies.ClearAsync();
+        navigation.GoToSignIn();
+    }
 }
