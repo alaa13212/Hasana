@@ -96,15 +96,16 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     public async Task A_large_answer_over_HTTPS_is_compressed()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
-        IPrivateNoteService notes = workspace.Server.Api<IPrivateNoteService>(workspace.Admin.Browser);
+        TestWorkspace.Member mona = await workspace.AddPersonAsync("Mona Al-Saud");
+        IPrivateNoteService notes = workspace.Server.Api<IPrivateNoteService>(mona.Browser);
         long note = await notes.AddNoteAsync(TestContext.Current.CancellationToken);
         await notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = new string('a', 2000) }, TestContext.Current.CancellationToken);
-        using HttpClient admin = workspace.Server.CreateDefaultClient(new CookieContainerHandler(workspace.Admin.Browser));
-        admin.BaseAddress = TlsProxyHandler.ADDRESS;
-        admin.DefaultRequestHeaders.AcceptEncoding.ParseAdd("br");
+        using HttpClient browser = workspace.Server.CreateDefaultClient(new CookieContainerHandler(mona.Browser));
+        browser.BaseAddress = TlsProxyHandler.ADDRESS;
+        browser.DefaultRequestHeaders.AcceptEncoding.ParseAdd("br");
         using StringContent content = new($"[{note}]", Encoding.UTF8, "application/json");
 
-        using HttpResponseMessage answer = await admin.PostAsync($"/{RemoteRoutes.PREFIX}/PrivateNoteService/GetNote", content, TestContext.Current.CancellationToken);
+        using HttpResponseMessage answer = await browser.PostAsync($"/{RemoteRoutes.PREFIX}/PrivateNoteService/GetNote", content, TestContext.Current.CancellationToken);
 
         Assert.Equal("br", Assert.Single(answer.Content.Headers.ContentEncoding));
     }
