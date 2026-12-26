@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
+using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
+using Hasana.Application.Comments;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
@@ -95,6 +97,29 @@ public sealed class PageReadsTests : LocalisedContextBase
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK));
 
         AssertAsked<ITaskService>(service => service.GetTaskAsync(0, default));
+    }
+
+    [Fact]
+    public void Whom_and_which_teams_a_task_can_go_to_are_asked_for_at_once()
+    {
+        Server.Hold<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
+
+        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        AssertAsked<ITaskService>(service => service.GetAssignableAsync(0, default));
+        AssertAsked<ITaskService>(service => service.GetDestinationsAsync(0, default));
+    }
+
+    [Fact]
+    public void The_comments_and_the_changes_of_a_task_are_asked_for_at_once()
+    {
+        Server.Hold<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default));
+        Server.Hold<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default));
+
+        Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK));
+
+        AssertAsked<ICommentService>(service => service.GetCommentsAsync(0, default));
+        AssertAsked<ITaskActivityService>(service => service.GetActivityAsync(0, default));
     }
 
     [Fact]

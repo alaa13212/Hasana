@@ -4,7 +4,6 @@ using Bunit;
 using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -235,8 +234,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void Picking_a_section_beside_a_project_moves_the_task_there()
     {
         UseLanguage("en");
-        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, []), new SectionView(31, "Polish", [])] });
+        AnswerWithSections(new SectionView(31, "Polish", []));
         IRenderedComponent<TaskPane> pane = Show(21);
 
         Assert.Equal(["No section", "Polish"], pane.OptionsOf($"home-section-{DefaultServerAnswers.IDEAS}"));
@@ -250,8 +248,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     public void A_project_without_sections_offers_none_to_move_to()
     {
         UseLanguage("en");
-        Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [])] });
+        AnswerWithSections();
 
         Assert.Empty(Show(21).FindAll($"#home-section-{DefaultServerAnswers.IDEAS}"));
     }
@@ -741,6 +738,10 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.DoesNotContain("Unsaved description", pane.Markup);
         AssertFitsAPhone(pane);
     }
+
+    /// <summary>Has the task's project hold <paramref name="sections" />.</summary>
+    private void AnswerWithSections(params SectionView[] sections) => Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+        DefaultServerAnswers.SETUP_TASK_DETAIL with { Homes = [DefaultServerAnswers.SETUP_TASK_DETAIL.Homes[0] with { Sections = sections }] });
 
     private IRenderedComponent<TaskPane> Show(long taskId) =>
         WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, taskId)));

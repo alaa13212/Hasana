@@ -27,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IDeliverableKinds kinds, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, IPullRequests pulls, IDraftClearing drafts, IMentionFollowing following, IMarkdownText markdown, ICurrentSession session, TimeProvider clock) : IReviewService
+internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IDeliverableKinds kinds, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, IPullRequests pulls, IDraftClearing drafts, IMentionFollowing following, IMarkdownText markdown, ICurrentSession session, ISharedReads reads, TimeProvider clock) : IReviewService
 {
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
@@ -285,7 +285,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         }, cancellationToken);
     }
 
-    public async Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken)
+    public Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         if (!await tasks.CanChangeAsync(task, cancellationToken))
@@ -303,7 +303,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
         IReadOnlyList<DeliverableKindView> offeredKinds = (await kinds.ReadOfferedAsync(task, cancellationToken)).Select(DeliverableKindView.From).ToList();
         return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, offeredKinds);
-    }
+    });
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)
     {

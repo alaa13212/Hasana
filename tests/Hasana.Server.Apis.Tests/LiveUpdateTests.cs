@@ -13,7 +13,10 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -503,6 +506,51 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _omar.Followers.UnfollowTaskAsync(parent, Ct);
         await signal.WaitAsync();
+    }
+
+    [Theory]
+    [InlineData(LiveItemKind.Task)]
+    [InlineData(LiveItemKind.Project)]
+    [InlineData(LiveItemKind.ProjectFields)]
+    [InlineData(LiveItemKind.ProjectTags)]
+    public async Task What_a_member_can_no_longer_read_is_refused_on_the_connection_that_watched_it(LiveItemKind kind)
+    {
+        long hidden = await _mona.Projects.CreateProjectAsync(new NewProjectForm { Name = "Budget", TeamId = _art, Visibility = ItemVisibility.Private }, Ct);
+        LiveItem item = new(kind, kind == LiveItemKind.Task ? await _mona.QuickAddAsync(hidden, "Agree the budget") : hidden);
+        TestWorkspace.Member outsider = await _workspace.AddPersonAsync("Rami Khoury");
+        await using HubConnection connection = _workspace.Server.Connect(outsider.Browser);
+        await connection.StartAsync(Ct);
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, item, Ct));
+
+        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = hidden, PersonId = outsider.Id }, Ct);
+        await connection.InvokeAsync(LiveUpdateMessages.WATCH, item, Ct);
+        await _mona.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = hidden, PersonId = outsider.Id }, Ct);
+
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, item, Ct));
+    }
+
+    [Fact]
+    public async Task Several_items_are_asked_for_without_waiting_for_the_first_to_be_answered()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        ArtCast cast = await ArtCast.StartAsync(workspace);
+        long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
+        long first = await cast.Mona.QuickAddAsync(project, "Sketch the hero");
+        long second = await cast.Mona.QuickAddAsync(project, "Ink the hero");
+        BreakableNetwork network = new();
+        IChangeFeed feed = workspace.Server.ChangeFeedThrough(cast.Mona.Browser, network);
+        await using IAsyncDisposable open = await feed.WatchAsync(new LiveItem(LiveItemKind.Drafts, cast.Mona.Id), () => Task.CompletedTask);
+        await using HasanaDbContext db = workspace.OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"LOCK TABLE tasks IN ACCESS EXCLUSIVE MODE", Ct);
+
+        Task<IAsyncDisposable>[] watches = [.. new[] { first, second }.Select(taskId => feed.WatchAsync(new LiveItem(LiveItemKind.Task, taskId), () => Task.CompletedTask))];
+        await network.WaitForSentAsync($"\"id\":{first}", $"\"id\":{second}").WaitAsync(TimeSpan.FromSeconds(20), Ct);
+
+        Assert.DoesNotContain(watches, watch => watch.IsCompleted);
+        await held.CommitAsync(Ct);
+        foreach (IAsyncDisposable watch in await Task.WhenAll(watches))
+            await watch.DisposeAsync();
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace Hasana.Infrastructure.Changes;
 
-/// <summary>The facts that the steps of one change share, such as who the caller is, a team or a project, each read once for all of them.</summary>
+/// <summary>The facts that the steps of one change or one read share, such as who the caller is, a team or a project, each read once for all of them.</summary>
 internal interface ISharedReads
 {
     /// <summary>Runs <paramref name="steps" />, in which <see cref="OnceAsync{T}" /> keeps what it read. Within the steps of another it shares what those read.</summary>

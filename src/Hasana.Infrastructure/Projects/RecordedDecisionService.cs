@@ -39,6 +39,7 @@ internal sealed class RecordedDecisionService(
     ISupersededDecisions superseding,
     ISupersedingNotices supersedingNotices,
     ISupersededDecisionNames supersededNames,
+    ISharedReads reads,
     TimeProvider clock) : IRecordedDecisionService
 {
     public async Task<RecordedDecisionView> GetAsync(long recordedDecisionId, CancellationToken cancellationToken)
@@ -84,7 +85,7 @@ internal sealed class RecordedDecisionService(
         return await richText.RenderAsync(whyBefore, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<RecordedDecisionSummary>> GetForTaskAsync(long taskId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<RecordedDecisionSummary>> GetForTaskAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync<IReadOnlyList<RecordedDecisionSummary>>(async () =>
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -94,7 +95,7 @@ internal sealed class RecordedDecisionService(
             .OrderBy(decision => decision.WithdrawnAt != null).ThenByDescending(decision => decision.ListedAt).ThenByDescending(decision => decision.Id)
             .ToListAsync(cancellationToken);
         return linked.Select(RecordedDecisionSummary.From).ToList();
-    }
+    });
 
     public async Task<long> RecordAsync(RecordDecisionForm form, CancellationToken cancellationToken)
     {

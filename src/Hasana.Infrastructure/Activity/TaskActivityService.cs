@@ -7,6 +7,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
@@ -16,11 +17,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Activity;
 
-internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, ICurrentPerson currentPerson, IRichText richText) : ITaskActivityService
+internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks, IVisibility visibility, ICurrentSession session, ICurrentPerson currentPerson, IRichText richText, ISharedReads reads) : ITaskActivityService
 {
     private const int MAX_AGENT_ACTIONS = 100;
 
-    public async Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ActivityView>> GetActivityAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor).Include(activity => activity.Rule).Include(activity => activity.SetOffBy)
@@ -32,7 +33,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         return await ViewsOfAsync(new ActivityBatch(taskId, entries, scope), cancellationToken);
-    }
+    });
 
     public async Task<IReadOnlyList<AgentActionView>> GetByAgentsAsync(AgentActivityQuery query, CancellationToken cancellationToken)
     {

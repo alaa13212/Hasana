@@ -184,8 +184,18 @@
     {
         _assigneeReads.Follow(Detail);
         _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
-        _originals = Detail.Triage.CanTriage ? await Intake.GetOriginalsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]) : [];
-        _assignable = Detail.Triage.CanTriage ? await TaskService.GetAssignableAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]) : [];
+        if (Detail.Triage.CanTriage)
+        {
+            Task<IReadOnlyList<PersonSummary>> assignableRead = TaskService.GetAssignableAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
+            _originals = await Intake.GetOriginalsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
+            _assignable = await assignableRead;
+        }
+        else
+        {
+            _originals = [];
+            _assignable = [];
+        }
+
         _areAssignableRead = true;
         if (_assignable.Count > 0)
             _ = _assigneeReads.BeginLoadIfNeededAsync(Detail.Id);

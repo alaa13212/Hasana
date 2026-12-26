@@ -5,12 +5,14 @@ using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : ITaskReviewers
+internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights, ISharedReads reads) : ITaskReviewers
 {
     public async Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken)
     {
@@ -34,8 +36,8 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
     public async Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
     {
         IReadOnlyList<PersonSummary> eligible = await ReadEligibleAsync(task, cancellationToken);
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        WorkspaceStanding standing = await db.ReadStandingAsync(authorId, cancellationToken);
+        TeamTree tree = await reads.ReadTeamTreeAsync(db, cancellationToken);
+        WorkspaceStanding standing = await reads.ReadStandingAsync(db, authorId, cancellationToken);
 
         HashSet<long> ownTeams = tree.TeamIds
             .Where(teamId => (standing.Roles.TryGetValue(teamId, out TeamRole role) && role != TeamRole.Guest)
