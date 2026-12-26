@@ -17,7 +17,15 @@ internal sealed partial class OwnRows
     private static readonly AsyncLocal<IReadOnlySet<string>?> READ_ALONE = new();
 
     /// <summary>The tables read whole by every test: those with rows no context adds.</summary>
-    private static readonly HashSet<string> WHOLE_TABLES = ["admin_sign_in_links", "agent_authorization_codes", "data_protection_keys", "goal_values", "invites", "my_task_sections", "opened_reports"];
+    private static readonly HashSet<string> WHOLE_TABLES = ["admin_sign_in_links", "agent_authorization_codes", "data_protection_keys"];
+
+    /// <summary>The columns that tell whose the rows are of the tables to which statements add rows by themselves.</summary>
+    private static readonly Dictionary<string, OwnColumn> ADDED_ASIDE = new()
+    {
+        ["goal_values"] = new OwnColumn("goal_id", "goals", false),
+        ["my_task_sections"] = new OwnColumn("person_id", "people", false),
+        ["opened_reports"] = new OwnColumn("person_id", "people", false),
+    };
 
     /// <summary>The highest id any test noted in each table.</summary>
     private static readonly ConcurrentDictionary<string, long> NEWEST = new();
@@ -98,7 +106,10 @@ internal sealed partial class OwnRows
         }
     }
 
-    /// <summary>Narrows the statements of a flow that reads alone to the calling test's rows, and every statement on <paramref name="always" /> to those of <paramref name="only" />.</summary>
+    /// <summary>
+    ///     Narrows the statements of a flow that reads alone to the calling test's rows, and those of the code of <paramref name="only" /> to its rows: every change, and what it reads
+    ///     of <paramref name="always" />.
+    /// </summary>
     internal sealed partial class Narrowing(CallingTest? only = null, params string[] always) : DbCommandInterceptor
     {
         private static readonly ConcurrentDictionary<IModel, Dictionary<string, OwnColumn>> COLUMNS = new();
@@ -163,7 +174,8 @@ internal sealed partial class OwnRows
                 if (OwnInstall.Holds(table))
                     return OwnInstall.Condition(test.Rows, table, alias);
 
-                if (alone is null || isChange && !match.Groups["alias"].Success || alone.Count > 0 && !alone.Contains(table) || !columns.TryGetValue(table, out OwnColumn? own))
+                bool isAlone = isChange && only is not null || alone is not null && (alone.Count == 0 || alone.Contains(table));
+                if (!isAlone || isChange && !match.Groups["alias"].Success || !columns.TryGetValue(table, out OwnColumn? own))
                     return null;
 
                 own = own with { IsNewRead = isBatch && !own.IsGuid };
@@ -206,10 +218,10 @@ internal sealed partial class OwnRows
 
         private static Dictionary<string, OwnColumn> OwnColumns(IModel model)
         {
-            Dictionary<string, OwnColumn> columns = new();
+            Dictionary<string, OwnColumn> columns = new(ADDED_ASIDE);
             foreach (IEntityType type in model.GetEntityTypes().Where(type => !type.IsOwned()))
             {
-                if (type.GetTableName() is { } table && !WHOLE_TABLES.Contains(table) && OwnColumnOf(type) is { } own)
+                if (type.GetTableName() is { } table && !WHOLE_TABLES.Contains(table) && !ADDED_ASIDE.ContainsKey(table) && OwnColumnOf(type) is { } own)
                     columns[table] = own;
             }
 
