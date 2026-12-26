@@ -11,6 +11,9 @@ internal sealed class StubBrowserOffline : IBrowserOffline
     /// <summary>Why what needs a connection is off; null while it is on.</summary>
     public string? Reason { get; private set; }
 
+    /// <summary>Whether the page is in a tab behind another one.</summary>
+    public bool IsHidden { get; set; }
+
     public Task<IAsyncDisposable> WatchAsync(OfflineListener listener)
     {
         Listener = listener;
@@ -22,6 +25,8 @@ internal sealed class StubBrowserOffline : IBrowserOffline
         Reason = reason;
         return Task.CompletedTask;
     }
+
+    public Task<bool> IsHiddenAsync() => Task.FromResult(IsHidden);
 
     private sealed class Watch : IAsyncDisposable
     {

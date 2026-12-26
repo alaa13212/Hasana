@@ -52,6 +52,13 @@ internal sealed class DeviceStore(
 
     public Task RefreshAsync() => _refreshing.IsCompleted ? _refreshing = StoreAsync() : _refreshing;
 
+    public async Task FinishAsync()
+    {
+        await _refreshing;
+        if (myTasks.IsUnfinished)
+            await RefreshAsync();
+    }
+
     public async Task<bool> CheckAsync()
     {
         try

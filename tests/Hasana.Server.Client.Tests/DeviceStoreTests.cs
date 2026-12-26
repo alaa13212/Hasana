@@ -2,6 +2,7 @@ using Hasana.Application.DeviceCopies;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.PrivateNotes;
@@ -54,6 +55,8 @@ public sealed class DeviceStoreTests : LocalisedContextBase
     private IReadOnlyList<string> ListsRead => Server.Routes.Where(LISTS.Contains).ToList();
 
     private IReadOnlyList<long> NotesRead => Server.Sent<IPrivateNoteService, long>(service => service.GetNoteAsync(default, default));
+
+    private IReadOnlyList<long> TasksRead => Server.Sent<IDeviceCopyService, CopiedTasksQuery>(service => service.GetTasksAsync(default!, default)).SelectMany(query => query.TaskIds).ToList();
 
     public DeviceStoreTests()
     {
@@ -270,6 +273,25 @@ public sealed class DeviceStoreTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_hidden_page_reads_its_old_lists_again_but_its_tasks_only_once_it_is_seen()
+    {
+        await StoreAsync();
+        Offline.IsHidden = true;
+        _clock.Advance(DeviceCopies.FRESH_FOR);
+
+        await Device.RefreshAsync();
+        Assert.Equal(LIST_COUNT, ListsRead.Count);
+        Assert.Empty(TasksRead);
+
+        Offline.IsHidden = false;
+        await Device.FinishAsync();
+        Assert.Equal([TASK], TasksRead);
+
+        await Device.FinishAsync();
+        Assert.Single(TasksRead);
+    }
+
+    [Fact]
     public async Task What_signing_out_removed_is_stored_whole_for_the_next_person()
     {
         await StoreAsync();
@@ -293,6 +315,8 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         Assert.Equal(rows[^1].Task.Id, stored.Id);
         foreach (string route in new[] { "CommentService/GetComments", "TaskActivityService/GetActivity", "RecordedDecisionService/GetForTask" })
             Assert.Empty((await Copies.FindAsync(StoredRead.Find(route, [RemoteJson.ToElement(stored.Id)])!))!.ReadAnswer<object[]>()!);
+
+        Assert.All((await Copies.ListCopiesAsync()).Where(copy => copy.Read.About is { Kind: LiveItemKind.Task }), copy => Assert.NotNull(copy.Label!.Names));
     }
 
     [Fact]
