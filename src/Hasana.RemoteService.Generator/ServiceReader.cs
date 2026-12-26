@@ -10,6 +10,7 @@ internal static class ServiceReader
     public const string REMOTE_SERVICE_ATTRIBUTE = "Hasana.RemoteService.RemoteServiceAttribute";
     public const string MANIFEST_ATTRIBUTE = "Hasana.RemoteService.RemoteServiceManifestAttribute";
 
+    private const string SECRET_ANSWER_ATTRIBUTE = "Hasana.RemoteService.SecretAnswerAttribute";
     private const string AUTHORIZE_ATTRIBUTE = "Microsoft.AspNetCore.Authorization.AuthorizeAttribute";
     private const string ALLOW_ANONYMOUS_ATTRIBUTE = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
     private const string TASKS_NAMESPACE = "System.Threading.Tasks";
@@ -70,6 +71,7 @@ internal static class ServiceReader
                 returnType.TypeArguments.Length == 0 ? null : returnType.TypeArguments[0].ToDisplayString(FQN),
                 parameters,
                 methodAuth.HasAny ? methodAuth : serviceAuth,
+                HasSecretAnswer(method) || HasSecretAnswer(service),
                 $"{serviceRoute}/{TrimAsyncSuffix(method.Name)}"));
         }
 
@@ -110,6 +112,9 @@ internal static class ServiceReader
 
     private static bool HasAttribute(ISymbol symbol, INamedTypeSymbol attribute) =>
         symbol.GetAttributes().Any(data => SymbolEqualityComparer.Default.Equals(data.AttributeClass, attribute));
+
+    private static bool HasSecretAnswer(ISymbol symbol) =>
+        symbol.GetAttributes().Any(data => data.AttributeClass?.ToDisplayString() == SECRET_ANSWER_ATTRIBUTE);
 
     private static AuthModel ReadAuth(ISymbol symbol)
     {
