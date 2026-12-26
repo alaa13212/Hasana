@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Text.RegularExpressions;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -32,6 +33,9 @@ internal sealed class QueryCount : DbCommandInterceptor
 
     /// <summary>How many queries of the last <see cref="OfAsync" /> hold <paramref name="text" />.</summary>
     public int OfText(string text) => _sent.Count(query => query.ReplaceLineEndings("\n").Contains(text, StringComparison.Ordinal));
+
+    /// <summary>How many queries of the last <see cref="OfAsync" /> hold a match of <paramref name="pattern" />.</summary>
+    public int OfPattern(Regex pattern) => _sent.Count(pattern.IsMatch);
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {

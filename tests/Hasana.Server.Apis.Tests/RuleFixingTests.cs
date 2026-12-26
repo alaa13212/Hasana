@@ -285,6 +285,11 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         Assert.Equal([(handing, false)], await StoppingAsync(Cast.Sami, RuleUseQuery.Of(RuleThing.Project, archive)));
         Assert.Empty(await StoppingAsync(Cast.Sami, RuleUseQuery.Of(RuleThing.Project, Cast.ProjectId)));
         Assert.Equal([(relating, true)], await StoppingAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Task, campaign)));
+        long parent = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Season");
+        long child = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Teaser" }, Ct);
+        long naming = await Rules.MakeAsync(Cast.Mona, About(await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = child, Name = "Storyboard" }, Ct)));
+        Assert.Equal([(naming, true)], await StoppingAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Task, parent)));
+        Assert.Equal([(naming, true)], await StoppingAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Task, child, parent)));
         await TestWorkspace.AssertRefusedAsync(Refusal.ProjectDeleteNotAllowed, () => UsersOfAsync(Cast.Mona, RuleUseQuery.Of(RuleThing.Project, archive)));
     }
 

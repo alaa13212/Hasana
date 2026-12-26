@@ -139,6 +139,50 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_has_the_project_section_tag_and_field_of_the_task_above_it_as_far_as_the_reader_may_read_them()
+    {
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (await _workspace.CreateTeamAsync("Audio"), TeamRole.Member));
+        long section = await _lead.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Design" }, Ct);
+        long secretSection = await _lead.Projects.AddSectionAsync(new NewSectionForm { ProjectId = secret, Name = "Hidden" }, Ct);
+        long placed = await _mona.QuickAddAsync(new QuickAddForm { ProjectId = _project, SectionId = section, Name = "Placed" });
+        long part = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = placed, Name = "Part" }, Ct);
+        long loose = await _mona.QuickAddAsync(_project, "Loose");
+        long hidden = await _lead.QuickAddAsync(new QuickAddForm { ProjectId = secret, SectionId = secretSection, Name = "Hidden" });
+        long size = await DropdownAsync((_project, "Size"), "Large");
+        await SetOptionAsync(part, (_project, size, "Large"));
+        await SetOptionAsync(hidden, (secret, await DropdownAsync((secret, "Size"), "Large"), "Large"));
+        await _mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = part, Name = "Urgent" }, Ct);
+        await _lead.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = hidden, Name = "Hush" }, Ct);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            db.TaskFollowers.Add(new TaskFollower { TaskId = hidden, PersonId = outsider.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        long tag = Assert.Single((await Filters(outsider).GetChoicesAsync(null, Ct)).Tags).Id;
+        (FilterCondition Named, long[] Found, long[] FoundByLead)[] cases =
+        [
+            (Is(FilterField.Project, _project), [placed, part, loose], [placed, part, loose, hidden]),
+            (Is(FilterField.Section, section), [placed, part], [placed, part, hidden]),
+            (Is(FilterField.Tag, tag), [part], [part, hidden]),
+            (new FilterCondition { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = "Size", CustomKind = CustomFieldKind.Dropdown, Values = ["Large"] }, [part], [part, hidden]),
+        ];
+        long[] all = Sorted(placed, part, loose, hidden);
+
+        foreach ((FilterCondition named, long[] found, long[] foundByLead) in cases)
+        {
+            Assert.Equal(Sorted(found), await FindAsync(outsider, All(named)));
+            Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNot))));
+            Assert.Equal(Sorted(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNotEmpty))));
+            Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsEmpty))));
+            Assert.Equal(Sorted([.. found, hidden]), await FindAsync(outsider, Any(named.With(FilterOperator.IsNotEmpty), Says(FilterField.Name, "Hidden"))));
+            Assert.Equal(Sorted(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsNotEmpty))));
+            Assert.Equal(all.Except(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsEmpty))));
+        }
+    }
+
+    [Fact]
     public async Task One_value_that_is_gone_or_that_the_reader_may_not_read_makes_the_whole_condition_narrow_nothing()
     {
         long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
