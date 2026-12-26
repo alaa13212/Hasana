@@ -15,7 +15,7 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <TaskRowEditing @ref="_editing" Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" OnChanged="OnChanged">
+    <TaskRowEditing @ref="_editing" Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -88,6 +88,9 @@
 <RowHighlight @ref="Highlight" Place="Place" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
+    /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
+    public const int MAX_ROWS_SHOWN_AT_ONCE = 1000;
+
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
 
@@ -107,6 +110,11 @@
     private StoredNames _foldedDone = null!;
 
     private TaskRowEditing? _editing;
+
+    private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
+
+    /// <summary>Whether the rows wait to show with what the reader may change of them.</summary>
+    private bool IsAwaitingRights => _editing?.IsAwaitingRights == true;
 
     protected override bool CanMovePastSection => true;
 
@@ -199,7 +207,7 @@
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id">
+        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id" aria-busy="@(IsAwaitingRights ? "true" : null)">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))
@@ -214,6 +222,9 @@
 
     private RenderFragment Rows(IReadOnlyList<TaskRow> tasks, bool canDrag) => __builder =>
     {
+        if (IsAwaitingRights)
+            return;
+
         DateOnly? today = Calendar?.Today;
         @foreach (TaskRow task in tasks)
         {
