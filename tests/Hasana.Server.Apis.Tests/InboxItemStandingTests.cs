@@ -172,7 +172,7 @@ public sealed class InboxItemStandingTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task Reminders_sent_together_stay_one_item_and_advance_as_each_request_is_answered()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));

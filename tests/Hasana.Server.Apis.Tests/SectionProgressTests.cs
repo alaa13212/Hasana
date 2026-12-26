@@ -59,7 +59,7 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_task_is_late_from_the_day_after_its_date_in_the_organisations_time_zone_on_its_row_in_its_section_the_filter_and_a_Status_update()
     {
         await _workspace.DisposeAsync();
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.TimeZone, "Asia/Riyadh"), Ct);
         DateTimeOffset start = _workspace.Server.Clock.GetUtcNow();

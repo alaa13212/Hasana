@@ -21,20 +21,12 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
 {
     private const int MEGABYTE = 1024 * 1024;
 
-    private readonly FakeClamAv _clamAv = new();
-
     private HasanaSession Server => Cast.Workspace.Server;
-
-    public override async ValueTask DisposeAsync()
-    {
-        await base.DisposeAsync();
-        _clamAv.Dispose();
-    }
 
     [Fact]
     public async Task A_file_ends_on_the_task_added_by_Outside_and_is_given_out_once_scanned()
     {
-        _clamAv.IsDown = true;
+        Server.Scanner.IsDown = true;
         long id = await OpenToAnyoneAsync(AskForFiles);
         long task = (await SendWithAsync(id, await AddAsync(id, "hero.png"), new AnswerFile("The brief", Url: "https://example.com/brief"))).Single();
 
@@ -44,7 +36,7 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
         AttachmentCalls mona = new(Cast.Workspace, Cast.Mona);
         Assert.Equal(HttpStatusCode.NotFound, await mona.DownloadStatusAsync(files[0].Id));
 
-        _clamAv.IsDown = false;
+        Server.Scanner.IsDown = false;
         await UntilAsync(async () => (await FilesOfAsync(task))[0].Scan == ScanState.Ready);
         Assert.Equal(HttpStatusCode.OK, await mona.DownloadStatusAsync(files[0].Id));
     }
@@ -55,13 +47,13 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
     public async Task An_infected_file_shows_as_blocked_and_nobody_is_told(bool isScannedBeforeSending)
     {
         long id = await OpenToAnyoneAsync(AskForFiles);
-        _clamAv.IsDown = !isScannedBeforeSending;
+        Server.Scanner.IsDown = !isScannedBeforeSending;
         AnswerFile virus = await AddAsync(id, ("virus.png", Bytes(FakeClamAv.INFECTED)));
         if (isScannedBeforeSending)
             await UntilNothingIsStoredAsync();
 
         long task = (await SendWithAsync(id, virus)).Single();
-        _clamAv.IsDown = false;
+        Server.Scanner.IsDown = false;
         await UntilNothingIsStoredAsync();
 
         AttachmentView file = Assert.Single(await FilesOfAsync(task));
@@ -236,7 +228,7 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
         await AddAsync(id, "hero.png");
     }
 
-    private protected override Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartAsync(Postgres, builder => builder.UseSetting(FakeClamAv.SETTING, _clamAv.Address));
+    private protected override Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartWithScannerAsync(Postgres);
 
     private static void AskForFiles(FormContentForm content) => content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?"));
 

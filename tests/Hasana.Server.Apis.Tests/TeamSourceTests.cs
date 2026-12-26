@@ -36,7 +36,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _server = await HasanaServer.StartAsync(postgres);
+        _server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(_server);
         await SignInProviderTests.ConnectAsync(_server, admin);
         await _server.SignInThroughProviderAsync(admin, HUDA);
@@ -288,7 +288,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task The_providers_groups_cannot_be_the_source_while_no_provider_is_connected()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         ITeamSourceService source = server.Api<ITeamSourceService>(admin);
         await source.MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct);

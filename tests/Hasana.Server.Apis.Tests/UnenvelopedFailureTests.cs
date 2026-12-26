@@ -18,7 +18,7 @@ public sealed class UnenvelopedFailureTests(PostgresContainer postgres)
     public async Task A_call_that_fails_before_its_service_runs_names_the_cause()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, BreakGate);
-        HasanaServer other = workspace.AddServer(BreakGate);
+        HasanaSession other = workspace.AddServer(BreakGate);
 
         await AssertNamesCauseAsync(workspace.Admin.Projects);
         await AssertNamesCauseAsync(other.Api<IProjectService>(workspace.Admin.Browser));

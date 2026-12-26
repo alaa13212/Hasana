@@ -193,7 +193,7 @@ public sealed class GoalOwnerTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_lead_deactivated_as_they_make_a_goal_makes_none()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Farouk", (art, TeamRole.Lead));
         IGoalService goals = workspace.Server.Api<IGoalService>(lead.Browser);

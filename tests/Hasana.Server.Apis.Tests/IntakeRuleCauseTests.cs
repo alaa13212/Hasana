@@ -145,7 +145,7 @@ public sealed class IntakeRuleCauseTests(PostgresContainer postgres) : RuleActio
     /// <summary>Lands a task whose Rules break off at their first Tag, does <paramref name="meanwhile" /> with it, and lets Tags work again.</summary>
     private async Task<long> BreakOffAsync(Func<long, Task> meanwhile)
     {
-        await using FailingWrites failing = await FailingWrites.OfTagsAsync(Cast);
+        using FailingWrites failing = FailingWrites.OfTags(Cast);
         long task = await Rules.LandAsync("Sketch");
         await Rules.RunUntilFailedAsync(1);
         await meanwhile(task);

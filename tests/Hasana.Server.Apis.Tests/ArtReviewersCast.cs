@@ -22,7 +22,7 @@ internal sealed class ArtReviewersCast : IAsyncDisposable
 
     public static async Task<ArtReviewersCast> StartAsync(PostgresContainer postgres)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         return new ArtReviewersCast
