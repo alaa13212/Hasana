@@ -21,4 +21,11 @@ internal static class PropertyPicks
         rendered.Find($"#{id}").Click();
         rendered.Find($"#{id}-option-{index}").Click();
     }
+
+    /// <summary>Opens the picker <paramref name="id" /> and searches it for <paramref name="words" />.</summary>
+    public static void SearchFor<TComponent>(this IRenderedComponent<TComponent> rendered, string id, string words) where TComponent : IComponent
+    {
+        rendered.Find($"#{id}").Click();
+        rendered.Find($"#{id}-search").Input(words);
+    }
 }

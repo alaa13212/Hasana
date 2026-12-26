@@ -1,4 +1,5 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
+@using Hasana.Application.Search
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -9,19 +10,23 @@
 
 @if (IsAdding)
 {
+    <RefusalAlert Refusal="Refusal"/>
     @if (Detail.CanEdit)
     {
-        <FormDialog Id="add-dependency" Title="@Localizer["AddDependency"]" Model="_form" Send="SetAsync" OnAccepted="AddedAsync">
-            <ButtonContent>@Localizer["Dependency"]</ButtonContent>
-            <ChildContent>
-                <EnumField TEnum="DependencyDirection" Id="dependency-direction" Label="@Localizer["DependencyDirection"]" @bind-Value="_form.Direction"/>
-                <TaskPickerField Id="dependency-task" Label="@Localizer["DependencyTask"]" TaskId="Detail.Id" Value="_form.OtherTaskId" ValueChanged="Picked" ValueExpression="() => _form.OtherTaskId"/>
-                <EnumField TEnum="DependencyType" Id="dependency-type" Label="@Localizer["DependencyType"]" @bind-Value="_form.Type"/>
-            </ChildContent>
-        </FormDialog>
+        <TaskPicker Id="@ADD_ID" Label="@Localizer["AddDependency"]" Placeholder="@Localizer["FindTask"]" ButtonClass="btn btn-ghost btn-sm" Find="FindAsync" OnPick="Add">
+            <Face>@Localizer["Dependency"]</Face>
+            <Header>
+                <SegmentedTabs Class="picker-sides" role="group" aria-label="@Localizer["DependencyDirection"]">
+                    @foreach (DependencyDirection direction in DIRECTIONS)
+                    {
+                        <SegmentedTab @key="direction" Id="@($"{ADD_ID}-{direction}")" IsActive="direction == _direction" OnClick="() => _direction = direction">@Localizer.Name(direction)</SegmentedTab>
+                    }
+                </SegmentedTabs>
+            </Header>
+        </TaskPicker>
     }
 }
-else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
+else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0 || Refusal is not null)
 {
     <PageSection Id="task-dependencies-section" Heading="@Localizer["Dependencies"]" HeadingLevel="3" Class="task-property task-dependencies">
         <RefusalAlert Refusal="Refusal"/>
@@ -32,7 +37,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
                 @foreach (DependencyView view in group.Views)
                 {
                     <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
-                                   OnRetype="type => ChangeTypeAsync(group.Direction, view, type)" OnRemove="() => RemoveAsync(group.Direction, view)"/>
+                                   OnRetype="type => Retype(group.Direction, view, type)" OnRemove="() => Remove(group.Direction, view)"/>
                 }
             </div>
         }
@@ -40,11 +45,13 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
 }
 
 @code {
-    private DependencyForm _form = new();
+    /// <summary>The element id of the button that opens the tasks to depend on.</summary>
+    private const string ADD_ID = "add-dependency";
 
-    /// <summary>The task whose dependencies are shown.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    private static readonly IReadOnlyList<DependencyDirection> DIRECTIONS = [DependencyDirection.BlockedBy, DependencyDirection.Blocking];
+
+    /// <summary>The side the next dependency is added on.</summary>
+    private DependencyDirection _direction = DependencyDirection.BlockedBy;
 
     /// <summary>Runs with the id of the other task when the person opens it.</summary>
     [Parameter]
@@ -62,23 +69,33 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0)
         new(DependencyDirection.Blocking, "blocking", Links.BlockedTasks),
     ];
 
-    protected override void OnParametersSet() => _form.TaskId = Detail.Id;
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
+        Dependencies.FindLinkableAsync(new LinkableQuery { TaskId = Detail.Id, Text = text }, CancellationToken.None);
 
-    private Task SetAsync(DependencyForm form) => UndoableDependencies.SetAsync(Detail.Name, form);
-
-    private void Picked(long? taskId) => _form.OtherTaskId = taskId;
-
-    private async Task AddedAsync()
+    private void Add(SearchSuggestion other)
     {
-        _form = new DependencyForm { TaskId = Detail.Id };
-        await OnChanged.InvokeAsync();
+        DependencyView added = DependencyView.BeingAdded(other, DependencyType.FinishToStart);
+        ChangeSide(_direction, views => views.Append(added), () => SetAsync(_direction, added));
     }
 
-    private Task ChangeTypeAsync(DependencyDirection direction, DependencyView view, DependencyType type) =>
-        ActAsync(() => SetAsync(new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId, Direction = direction, Type = type }));
+    private void Retype(DependencyDirection direction, DependencyView view, DependencyType type)
+    {
+        DependencyView retyped = view.Retyped(type);
+        ChangeSide(direction, views => views.Select(other => other.TaskId == view.TaskId ? retyped : other), () => SetAsync(direction, retyped));
+    }
 
-    private Task RemoveAsync(DependencyDirection direction, DependencyView view) =>
-        ActAsync(() => Dependencies.RemoveDependencyAsync(new DependencyLinkForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction }, CancellationToken.None));
+    private void Remove(DependencyDirection direction, DependencyView view)
+    {
+        DependencyLinkForm form = new() { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction };
+        ChangeSide(direction, views => views.Where(other => other.TaskId != view.TaskId), () => Dependencies.RemoveDependencyAsync(form, CancellationToken.None));
+    }
+
+    private Task SetAsync(DependencyDirection direction, DependencyView view) =>
+        UndoableDependencies.SetAsync(Detail.Name, new DependencyForm { TaskId = Detail.Id, OtherTaskId = view.TaskId!.Value, Direction = direction, Type = view.Type });
+
+    /// <summary>Shows the dependencies on the side <paramref name="direction" /> as <paramref name="make" /> leaves them and runs <paramref name="send" />.</summary>
+    private void ChangeSide(DependencyDirection direction, Func<IEnumerable<DependencyView>, IEnumerable<DependencyView>> make, Func<Task> send) =>
+        Change(task => task.Depending(task.Dependencies.Changing(direction, make)), send);
 
     /// <summary>One side of the task's dependencies: the ids its rows start with and the dependencies.</summary>
     private sealed record DependencyGroup(DependencyDirection Direction, string IdPrefix, IReadOnlyList<DependencyView> Views);

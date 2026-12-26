@@ -55,6 +55,12 @@
     /// <summary>The element id of the box a task's name is typed in, for the section <paramref name="sectionId" /> or for no section.</summary>
     public static string InputIdOf(long? sectionId) => $"quick-add-{SectionKeys.Of(sectionId)}";
 
+    protected override string TypedName
+    {
+        get => _form.Name;
+        set => _form.Name = value;
+    }
+
     private string Key => SectionKeys.Of(SectionId);
 
     private string TemplateMenuLabel => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplateToNoSection"];
@@ -72,25 +78,7 @@
         }
 
         QuickAddForm sent = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Name = form.Name };
-        form.Name = string.Empty;
-        _ = AddAtOnceAsync(AddAtOnce, sent);
-    }
-
-    /// <summary>Adds the task <paramref name="sent" /> asks for while the person types on, and gives its name back when it is refused and nothing was typed since.</summary>
-    private async Task AddAtOnceAsync(Func<QuickAddForm, Task<bool>> add, QuickAddForm sent)
-    {
-        try
-        {
-            if (await add(sent) || _form.Name.Length > 0)
-                return;
-
-            _form.Name = sent.Name;
-            StateHasChanged();
-        }
-        catch (Exception exception)
-        {
-            await DispatchExceptionAsync(exception);
-        }
+        AddAside(() => AddAtOnce(sent));
     }
 
     private Task AcceptedAsync()

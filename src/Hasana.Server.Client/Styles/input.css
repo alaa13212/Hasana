@@ -4849,17 +4849,6 @@
         gap: 0.5rem;
     }
 
-    .template-link > .dependency-type,
-    .field-form .template-link > .select.dependency-type {
-        flex: none;
-        inline-size: auto;
-    }
-
-    .template-link > .dependency-type > select {
-        field-sizing: content;
-        inline-size: auto;
-    }
-
     /* What a template's task holds, for those who only read it. */
     .template-parts-view {
         display: flex;
@@ -6361,7 +6350,7 @@
     }
 
     /* In a dialog, open pickers float over the dialog's edge. */
-    .modal-box:has(.picker-menu) {
+    .modal-box:has(.picker-menu:not([popover])) {
         overflow: visible;
     }
 
@@ -6388,12 +6377,13 @@
         overscroll-behavior: contain;
     }
 
-    .dropdown-content.date-menu {
+    .dropdown-content:is(.date-menu, .picker-menu)[popover] {
         position: fixed;
         inset: auto;
+        margin: 0;
     }
 
-    .date-menu:not(:popover-open) {
+    .dropdown-content:is(.date-menu, .picker-menu)[popover]:not(:popover-open) {
         display: none;
     }
 
@@ -6414,7 +6404,7 @@
     }
 
     /* A menu opened near the bottom of the window grows upwards. */
-    .dropdown-content:is(.picker-menu, .question-menu, .template-menu).is-above {
+    .dropdown-content:is(.picker-menu:not([popover]), .question-menu, .template-menu).is-above {
         inset-block: auto 100%;
         margin-block: 0 0.25rem;
     }
@@ -9325,7 +9315,7 @@
             position: static;
         }
 
-        .selection-bar-line .dropdown-content:is(.date-menu, .picker-menu) {
+        .selection-bar-line .dropdown-content.date-menu {
             inset-inline: 0;
             margin-inline: auto;
         }
@@ -10429,12 +10419,6 @@
         box-shadow: inset 0 0 0 1px var(--color-primary);
     }
 
-    .board-column > .inline-add:not(:focus-within) .inline-add-submit {
-        position: absolute;
-        inset-inline-end: 0;
-        pointer-events: none;
-    }
-
     .board-add-section {
         flex: none;
         inline-size: 18rem;
@@ -10621,8 +10605,8 @@
         padding-inline-start: 0.8rem;
     }
 
-    #subtask-drag > .pasted-lines {
-        padding-inline-start: calc(var(--tick) + var(--tick-gap));
+    #subtask-drag .pasted-lines {
+        padding-inline-start: calc(var(--row-edge) + var(--tick) + var(--tick-gap));
     }
 
     .template-menu-list {
@@ -10678,14 +10662,9 @@
         border-block-end-color: transparent;
     }
 
+    /* Enter adds what is typed, so the button that the key presses never shows. */
     .inline-add-submit {
-        opacity: 0;
-        transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .inline-add:has(.input:not(:placeholder-shown)) .inline-add-submit,
-    .inline-add-submit:focus-visible {
-        opacity: 1;
+        display: none;
     }
 
     /* Intake: who has room, then each request as a card with its triage actions. */
@@ -13397,8 +13376,7 @@
     }
 
     /* Text in the pane saves when editing ends, so its Save buttons stay only for keyboards and screen readers. */
-    form.autosave > button[type=submit],
-    form.autosave .inline-add-submit {
+    form.autosave > button[type=submit] {
         position: absolute;
         inline-size: 1px;
         block-size: 1px;
@@ -14469,17 +14447,8 @@
         margin-inline-start: -0.5rem;
     }
 
-    .property-chips .dropdown {
-        position: static;
-    }
-
     .property-chips .dropdown > .btn > svg {
         display: none;
-    }
-
-    /* Menus open across the row, so they stay in the pane wherever their button stands. */
-    .property-chips .dropdown > .dropdown-content {
-        inset-inline-start: 0;
     }
 
     .property-chips .btn:not(:where(.date-menu, .picker-menu, dialog) *),
@@ -14675,21 +14644,6 @@
         }
     }
 
-    /* On a phone the assignee's list ends where its row does. */
-    @media (width < 40rem) {
-        .assignee-property {
-            position: relative;
-        }
-
-        .assignee-property > .property-picker {
-            position: static;
-        }
-
-        .assignee-property > .property-picker > .picker-menu {
-            inset-inline: auto 0;
-        }
-    }
-
     .picker-list {
         display: flex;
         flex-direction: column;
@@ -14872,8 +14826,8 @@
     }
 
     .assignee-field-picker > .picker-menu {
-        inline-size: 100%;
-        max-inline-size: 100%;
+        inline-size: max(16rem, var(--opener-size, 100%));
+        max-inline-size: calc(100vw - 1rem);
     }
 
     .picker-divider {
@@ -14903,28 +14857,136 @@
     .tag-chip[data-tone="6"] { --tag-hue: 55; }
     .tag-chip[data-tone="7"] { --tag-hue: 210; }
 
-    .task-property .badge-lg {
-        block-size: 1.75rem;
-        padding-inline: 0.6rem 0.2rem;
+    .task-tags {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.3rem;
+        min-block-size: var(--property-row);
+        padding-block: 0.3rem;
     }
 
-    .task-property #task-tags {
-        position: relative;
-        padding-block: 0.15rem;
+    .task-tags > .tag-chip {
+        gap: 0.2rem;
+        block-size: 1.5rem;
+        padding-inline: 0.6rem;
+        border: 0;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 500;
     }
 
-    .task-property #task-tags > .dropdown {
-        position: static;
+    .task-tags > .tag-chip > bdi {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
-    .task-property #task-tags > .dropdown > .btn-ghost {
-        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-        font-weight: 400;
+    .task-tags > .tag-chip:has(> .tag-remove) {
+        padding-inline-end: 0.25rem;
     }
 
-    /* The menu opens across the row of chips, so it stays on a narrow screen wherever its button wraps to. */
-    .task-property #task-tags > .dropdown > .dropdown-content {
-        inset-inline-start: 0;
+    .tag-remove {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: 1.1rem;
+        block-size: 1.1rem;
+        border-radius: 9999px;
+        opacity: 0.65;
+        cursor: pointer;
+    }
+
+    .tag-remove:is(:hover, :focus-visible) {
+        background: oklch(50% 0.08 var(--tag-hue) / 0.22);
+        opacity: 1;
+    }
+
+    .task-tags .tag-add {
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        min-block-size: 0;
+        padding: 0;
+        border-radius: 9999px;
+        color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+    }
+
+    /* A tag's colour before its name in a list. */
+    .tag-dot {
+        flex: none;
+        inline-size: 0.7rem;
+        block-size: 0.7rem;
+        margin-inline: 0.15rem;
+        border-radius: 9999px;
+        background: oklch(68% 0.13 var(--tag-hue));
+    }
+
+    /* The two or more sides a picker asks for one of, above what it lists or below it. */
+    .segments.picker-sides {
+        display: flex;
+        margin-block-end: 0.3rem;
+    }
+
+    .picker-sides > .btn {
+        flex: 1;
+    }
+
+    /* What a way to repeat still asks for, under the ways. */
+    .repeat-details {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-block-start: 0.25rem;
+        padding: 0.6rem 0.55rem 0.4rem;
+        border-block-start: 1px solid var(--color-base-300);
+        font-size: 0.875rem;
+    }
+
+    .repeat-every {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .repeat-every > .input {
+        inline-size: 4.5rem;
+    }
+
+    /* High enough for every way to repeat with the details of the one picked. */
+    .repeat-picker > .picker-menu {
+        max-block-size: min(28rem, 80dvh);
+    }
+
+    .repeat-days {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.2rem;
+    }
+
+    .repeat-day {
+        display: grid;
+        place-items: center;
+        block-size: 2rem;
+        white-space: nowrap;
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .repeat-day:hover:not(:disabled) {
+        background: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    }
+
+    .repeat-day[aria-pressed=true],
+    .repeat-day[aria-pressed=true]:hover:not(:disabled) {
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    .repeat-day:disabled {
+        cursor: default;
     }
 
     /* The task's dependencies: those it waits on and those waiting on it, each side a row of the details named by its side. */
@@ -15024,30 +15086,13 @@
         font-weight: 400;
     }
 
-    .dependency-row > .select.dependency-type {
-        block-size: 1.75rem;
-        padding-inline: 0.375rem 1.375rem;
-        border-color: transparent;
-        background-color: transparent;
-        background-position: calc(100% - 0.75rem) 55%, calc(100% - 0.5rem) 55%;
-        box-shadow: none;
-    }
-
-    [dir=rtl] .dependency-row > .select.dependency-type {
-        background-position: 0.75rem 55%, 0.5rem 55%;
-    }
-
-    .dependency-row > .select.dependency-type:hover {
-        background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-        color: var(--color-base-content);
-    }
-
-    .dependency-row > .dependency-type > select {
-        field-sizing: content;
-        inline-size: auto;
+    .dependency-type > .property-button {
+        gap: 0.2rem;
         margin: 0;
-        padding: 0;
-        background: none;
+        padding-inline: 0.375rem;
+        color: inherit;
+        font-size: inherit;
+        font-weight: 400;
     }
 
     .task-status-warning {
@@ -15279,16 +15324,32 @@
         margin-inline-start: var(--property-name);
     }
 
-    /* Ticks start where the heading does and names one step in; what is typed for a new subtask starts where the names do. */
+    /* Subtasks read as a project's list does: a row each between lines, lit under the pointer, with their dates and people in columns and the names lined up with what is typed for a new one. */
     #subtask-drag {
         --tick: 1.15rem;
-        --tick-gap: 0.5rem;
+        --tick-gap: 0.6rem;
+        --row-edge: 0.5rem;
+        --task-rule: color-mix(in oklab, var(--color-base-300) 80%, transparent);
+        margin-inline: calc(-1 * var(--row-edge));
     }
 
     #subtask-drag .list-row {
         display: flex;
+        align-items: center;
         gap: var(--tick-gap);
-        padding-inline: 0;
+        min-block-size: 2.4rem;
+        padding: 0;
+        padding-inline: var(--row-edge);
+        border-block-end: 1px solid var(--task-rule);
+        border-radius: 0;
+    }
+
+    #subtask-drag .list-row:is(:hover, :focus-within) {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    #subtask-drag > .subtask-rows:has(> li) {
+        border-block-start: 1px solid var(--task-rule);
     }
 
     #subtask-drag .list-row > :not(.subtask-name) {
@@ -15298,8 +15359,12 @@
     .subtask-name {
         flex: 1;
         display: flex;
+        align-self: stretch;
+        align-items: center;
         min-inline-size: 0;
+        text-align: start;
         white-space: nowrap;
+        cursor: pointer;
     }
 
     .subtask-name > bdi {
@@ -15308,34 +15373,66 @@
         text-overflow: ellipsis;
     }
 
+    #subtask-drag .cell-edit {
+        margin-inline: 0;
+    }
+
+    #subtask-drag .cell-button {
+        min-inline-size: 2rem;
+        max-inline-size: 11rem;
+        padding-inline: 0.35rem;
+        justify-content: center;
+    }
+
+    /* Whose a subtask is shows as a face at the end of the row; its name is its hint. */
+    #subtask-drag .cell-button > :is(.avatar-initials, .team-mark) + span {
+        display: none;
+    }
+
     .related-name {
         text-align: start;
     }
 
-    #subtask-drag > .inline-add {
-        position: relative;
-        padding-inline-start: calc(var(--tick) + var(--tick-gap));
+    #subtask-drag .inline-add {
+        align-items: center;
+        gap: var(--tick-gap);
+        min-block-size: 2.4rem;
+        padding-inline: var(--row-edge);
+        border-block-end: 1px solid transparent;
     }
 
-    #subtask-drag > .inline-add::before {
-        content: "+" / "";
-        position: absolute;
-        inset-block: 0;
-        inset-inline-start: 0;
-        display: grid;
-        place-items: center;
+    #subtask-drag .inline-add:focus-within {
+        border-block-end-color: var(--color-primary);
+    }
+
+    #subtask-drag .inline-add-icon {
+        display: block;
+        flex: none;
         inline-size: var(--tick);
-        color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
-        font-size: 1.125rem;
+        block-size: var(--tick);
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    #subtask-drag .inline-add:focus-within .inline-add-icon {
+        color: var(--color-primary);
+    }
+
+    #subtask-drag .inline-add .input {
+        block-size: 2.2rem;
+        inline-size: 100%;
+        padding-inline: 0;
+        border: 0;
+        background: transparent;
     }
 
     /* A section stands apart from the subtasks above it, its name over a line that runs across the pane. */
     .subtask-section {
-        padding-block-start: 1.25rem;
+        padding-block-start: 1rem;
     }
 
     .subtask-section > .section-heading {
         min-block-size: 2.25rem;
+        padding-inline: var(--row-edge);
         border-block-end: 1px solid var(--color-base-300);
     }
 
@@ -15345,7 +15442,7 @@
     }
 
     .subtask-section [data-drop-list] {
-        min-block-size: 2.25rem;
+        min-block-size: 0.5rem;
     }
 
     /* With a mouse the handle hangs in the margin; on a touch screen it ends the row. */
@@ -15566,14 +15663,6 @@
         gap: 0;
     }
 
-    /* Naming a task to relate looks like adding a subtask: words until they are used. */
-    #related-tasks-section .input:not(:focus-within, :focus) {
-        padding-inline-start: 0;
-        border-color: transparent;
-        background: transparent;
-        box-shadow: none;
-    }
-
     /* A finger takes 44px: the details, the tools of each section, the comment box and the verdicts grow to it. */
     @media (pointer: coarse), (width < 40rem) {
         .task-properties {
@@ -15584,8 +15673,7 @@
         .task-pane .verdict-form .form-buttons > .btn,
         .task-property .date-picker .input,
         .task-property .property-button,
-        .task-home-facts .property-button,
-        .dependency-row > .select.dependency-type {
+        .task-home-facts .property-button {
             min-block-size: 2.95rem;
         }
 
@@ -15595,24 +15683,18 @@
         }
 
         .task-pane .picker-option,
-        .task-pane .dependency-name,
-        .task-pane #add-tag-button,
-        .task-pane .inline-add-submit {
+        .task-pane .dependency-name {
             min-block-size: 2.95rem;
         }
 
-        .task-property #task-tags {
-            min-block-size: var(--property-row);
-        }
-
-        .task-pane .tag-chip .btn {
+        .task-pane :is(.tag-remove, .tag-add) {
             position: relative;
         }
 
-        .task-pane .tag-chip .btn::after {
+        .task-pane :is(.tag-remove, .tag-add)::after {
             content: "";
             position: absolute;
-            inset: -0.85rem;
+            inset: -0.75rem;
         }
 
         .task-pane .task-home-name {

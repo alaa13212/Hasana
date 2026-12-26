@@ -237,6 +237,7 @@ function placeOverPage(menu) {
 
     const opener = menu.parentElement.getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
+    menu.style.setProperty("--opener-size", `${opener.right - opener.left}px`);
     const { offsetWidth: width, offsetHeight: height } = menu;
     const isAbove = opener.bottom + GAP_PX + height > clientHeight - EDGE_PX && opener.top - GAP_PX - height >= EDGE_PX;
     const left = getComputedStyle(menu).direction === "rtl" ? opener.right - width : opener.left;

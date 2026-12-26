@@ -466,11 +466,11 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         page.Find("#record-decision-open").Click();
         page.WaitForElement("#record-decision-fields-date");
 
-        Assert.Equal(label, page.Find("#record-decision-fields-supersede-text").GetAttribute("aria-label"));
-        page.Find("#record-decision-fields-supersede-text").Input("ship");
-        page.WaitForElement("#record-decision-fields-supersede-pick-decision-5").Click();
-        page.Find("#record-decision-fields-supersede-text").Input("style");
-        page.WaitForElement("#record-decision-fields-supersede-pick-request-3").Click();
+        Assert.Equal(label, page.Find("#record-decision-fields-supersede").GetAttribute("aria-label"));
+        page.SearchFor("record-decision-fields-supersede", "ship");
+        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
+        page.SearchFor("record-decision-fields-supersede", "style");
+        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
         Assert.Equal(2, page.FindAll("#record-decision-fields-supersedes li").Count);
         page.Find("#record-decision-fields-what").Change("Ship in June");
         page.Find("#record-decision-form").Submit();

@@ -1,6 +1,7 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Likes
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Likes
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -82,6 +83,13 @@
     [Parameter]
     public Shortcut? Shortcut { get; set; }
 
+    /// <summary>Shows a change of the likes at once and sends it; null for likes that change once they are read again.</summary>
+    [Parameter]
+    public Func<Func<LikesView, LikesView>, Func<Task>, Task>? MakeAtOnce { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     private string NamesId => $"{Id}-names";
 
     private string ButtonClass => $"btn btn-ghost btn-sm like-button {(Likes.Count == 0 ? "btn-square" : null)} {(_areNamesHeld ? "is-held" : null)}";
@@ -127,7 +135,9 @@
         try
         {
             LikeForm form = new() { Kind = Kind, ItemId = ItemId, IsLiked = !Likes.IsLiked };
-            await ActAsync(() => LikeService.SetLikeAsync(form, CancellationToken.None), shouldReload: false);
+            await ActAsync(() => MakeAtOnce is null || Me is not { } reader ? SendAsync() : MakeAtOnce(likes => likes.Toggled(reader.Name), SendAsync), shouldReload: false);
+
+            Task SendAsync() => LikeService.SetLikeAsync(form, CancellationToken.None);
         }
         finally
         {

@@ -1086,6 +1086,9 @@
   <data name="SubtaskNameLabel" xml:space="preserve">
     <value>Add a subtask</value>
   </data>
+  <data name="SubtaskNameLabelIn" xml:space="preserve">
+    <value>Add a subtask to {0}</value>
+  </data>
   <data name="TaskNotFound" xml:space="preserve">
     <value>This task does not exist.</value>
   </data>
@@ -1554,9 +1557,6 @@
   <data name="TaskPickerNoMatch" xml:space="preserve">
     <value>No task matches “{0}”.</value>
   </data>
-  <data name="DependencyTask" xml:space="preserve">
-    <value>Other task</value>
-  </data>
   <data name="DependencyType" xml:space="preserve">
     <value>Type</value>
   </data>
@@ -1592,9 +1592,6 @@
   </data>
   <data name="FindTask" xml:space="preserve">
     <value>Search for a task</value>
-  </data>
-  <data name="ChosenTask" xml:space="preserve">
-    <value>Chosen:</value>
   </data>
   <data name="ActivityBlockingTaskAdded" xml:space="preserve">
     <value>made this task wait on “{0}”</value>
@@ -2072,6 +2069,15 @@
   </data>
   <data name="NewTag" xml:space="preserve">
     <value>New tag</value>
+  </data>
+  <data name="FindOrCreateTag" xml:space="preserve">
+    <value>Find or create a tag</value>
+  </data>
+  <data name="CreateTagNamed" xml:space="preserve">
+    <value>Create tag “{0}”</value>
+  </data>
+  <data name="NoTagsYet" xml:space="preserve">
+    <value>No tags yet. Type a name to create one.</value>
   </data>
   <data name="NoProjectTags" xml:space="preserve">
     <value>No tags in this project yet.</value>
@@ -4986,9 +4992,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>No start date</value>
   </data>
-  <data name="AddNew" xml:space="preserve">
-    <value>Add new</value>
-  </data>
   <data name="DeliverableType" xml:space="preserve">
     <value>Type</value>
   </data>
@@ -5196,14 +5199,8 @@
   <data name="RelatedTasksCompleted" xml:space="preserve">
     <value>{0} of {1} completed</value>
   </data>
-  <data name="NoRelatedTasks" xml:space="preserve">
-    <value>No related tasks yet.</value>
-  </data>
   <data name="AddRelatedTask" xml:space="preserve">
     <value>Add a related task</value>
-  </data>
-  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
-    <value>Add related task…</value>
   </data>
   <data name="RemoveRelatedTask" xml:space="preserve">
     <value>Stop relating “{0}”</value>
@@ -5246,9 +5243,6 @@
   </data>
   <data name="NoRepeat" xml:space="preserve">
     <value>Does not repeat</value>
-  </data>
-  <data name="RepeatPattern" xml:space="preserve">
-    <value>How often</value>
   </data>
   <data name="RepeatUnit" xml:space="preserve">
     <value>Unit</value>

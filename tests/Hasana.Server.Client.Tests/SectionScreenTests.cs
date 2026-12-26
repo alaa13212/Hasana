@@ -225,10 +225,11 @@ public sealed class SectionScreenTests : LocalisedContextBase
         Assert.Equal(["Skeleton", "Skin weights"], pane.FindAll("#subtasks-section .subtask-name").Select(name => name.TextContent.Trim()));
         Assert.Equal(["Rigging", "Checks"], pane.FindAll("#subtasks-section h4").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(["Skin weights"], pane.FindAll($"#subtasks-{RIGGING} .subtask-name").Select(name => name.TextContent.Trim()));
-        Assert.Equal(addSection, pane.Find("#new-subtask-section-open").TextContent.Trim());
+        Assert.Equal(addSection, pane.Find("#new-subtask-section").TextContent.Trim());
         Assert.Equal("Rigging", pane.Find($"#subtask-section-edit-{RIGGING}").TextContent.Trim());
         Assert.Equal(remove, pane.Find($"#subtask-section-remove-{RIGGING}").GetAttribute("aria-label"));
-        Assert.Equal(placeholder, Assert.Single(pane.FindAll("#subtasks-section .inline-add input")).GetAttribute("placeholder"));
+        Assert.All(pane.FindAll("#subtasks-section input[id^=subtask-name]"), box => Assert.Equal(placeholder, box.GetAttribute("placeholder")));
+        Assert.Equal(3, pane.FindAll("#subtasks-section input[id^=subtask-name]").Count);
         AssertFitsAPhone(pane);
     }
 
@@ -238,6 +239,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
+        pane.Find("#new-subtask-section").Click();
         pane.Find("#new-subtask-section-name").Change("Polish");
         pane.Find("#new-subtask-section-form").Submit();
         pane.Find($"#subtask-section-edit-{RIGGING}").Click();
@@ -248,7 +250,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
         await pane.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(CHECKS, null, 1, true)));
         pane.Find($"#subtask-section-remove-{CHECKS}").Click();
         pane.Find("#subtask-name").Change("Weight test");
-        pane.Find("#subtask-form").Submit();
+        pane.Find("#subtask-form-none").Submit();
 
         Assert.Equal((21L, "Polish"),
             Server.Sent<ISubtaskSectionService, NewSubtaskSectionForm>(service => service.AddSectionAsync(default!, default))
@@ -265,6 +267,38 @@ public sealed class SectionScreenTests : LocalisedContextBase
         Assert.Equal((21L, (long?)null, "Weight test"),
             Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default))
                 .Select(sent => (sent.ParentId, sent.SectionId, sent.Name)).Single());
+    }
+
+    [Fact]
+    public async Task A_subtask_shows_before_the_server_answers_and_goes_with_the_reason_when_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> answer = Server.HoldNext<ITaskService, long>(service => service.AddSubtaskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find($"#subtask-name-{RIGGING}").Change("Weight test");
+        pane.Find($"#subtask-form-{RIGGING}").Submit();
+
+        Assert.Equal(["Skin weights", "Weight test"], NamesUnder(pane, RIGGING));
+        Assert.True(string.IsNullOrEmpty(pane.Find($"#subtask-name-{RIGGING}").GetAttribute("value")));
+
+        await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.UnknownTask)));
+
+        pane.WaitForAssertion(() => Assert.Equal(["Skin weights"], NamesUnder(pane, RIGGING)));
+        Assert.NotEmpty(pane.FindAll("#subtasks-section [role=alert]"));
+    }
+
+    [Fact]
+    public void A_subtask_moved_to_another_section_shows_there_before_the_server_answers()
+    {
+        UseLanguage("en");
+        Server.Hold<ITaskService>(service => service.MoveSubtaskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#subtask-handle-42").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+
+        Assert.Empty(NamesUnder(pane, RIGGING));
+        Assert.Equal(["Skin weights"], NamesUnder(pane, CHECKS));
     }
 
     [Fact]
@@ -304,7 +338,7 @@ public sealed class SectionScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(["Rigging", "Checks"], pane.FindAll("#subtasks-section h4").Select(heading => heading.TextContent.Trim()));
-        Assert.Empty(pane.FindAll("#new-subtask-section-open, [id^=subtask-section-], [id^=subtask-name], [id^=subtask-handle]"));
+        Assert.Empty(pane.FindAll("#new-subtask-section, [id^=subtask-section-], [id^=subtask-name], [id^=subtask-handle]"));
         Assert.False(_dragging.IsDragging);
     }
 
@@ -373,6 +407,9 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, 21));
+
+    /// <summary>The names of the subtasks shown under the section <paramref name="sectionId" />, in order.</summary>
+    private static IEnumerable<string> NamesUnder(IRenderedComponent<TaskPane> pane, long sectionId) => pane.FindAll($"#subtasks-{sectionId} .subtask-name").Select(name => name.TextContent.Trim());
 
     /// <summary>The Launch project as a List, then as a Board, each rendered when the one before it has been checked.</summary>
     private IEnumerable<IRenderedComponent<TaskArrangementBase>> Arrangements()

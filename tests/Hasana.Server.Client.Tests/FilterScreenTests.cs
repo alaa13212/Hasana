@@ -10,6 +10,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -246,12 +247,12 @@ public sealed class FilterScreenTests : LocalisedContextBase
     {
         Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
         IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["7"] });
-        page.Find("#filter-0-tasks-picker-text").Input("cape");
-        Assert.Single(page.FindAll("#filter-0-tasks-picker-results"));
+        page.SearchFor("filter-0-tasks-picker", "cape");
+        Assert.Single(page.FindAll("#filter-0-tasks-picker-menu"));
 
-        page.Find("#filter-0-tasks-picker-pick-31").KeyDown("Escape");
+        page.Find("#filter-0-tasks-picker-option-0").KeyDown("Escape");
 
-        Assert.Empty(page.FindAll("#filter-0-tasks-picker-results"));
+        Assert.Empty(page.FindAll("#filter-0-tasks-picker-menu"));
         Assert.Single(page.FindAll("#filter-builder-panel"));
     }
 

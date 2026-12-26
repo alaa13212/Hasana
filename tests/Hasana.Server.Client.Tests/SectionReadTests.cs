@@ -154,7 +154,6 @@ public sealed class SectionReadTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         pane.EditDescription();
         pane.Pick("accept-assignee", 1);
-        pane.Find("#add-home-project").Change(DefaultServerAnswers.LAUNCH.ToString());
         pane.Find($"#route-review-target-{DELIVERABLE}").Change("1");
         pane.Find($"#route-decision-target-{DECISION}").Change("1");
         AssertPicksStand();
@@ -169,7 +168,6 @@ public sealed class SectionReadTests : LocalisedContextBase
         void AssertPicksStand()
         {
             Assert.Contains(DefaultServerAnswers.SARA.Name, pane.Find("#accept-assignee").TextContent);
-            Assert.NotEmpty(pane.FindAll("#add-home-section"));
             Assert.Equal("1", pane.Find($"#route-review-target-{DELIVERABLE}").GetAttribute("value"));
             Assert.Equal("1", pane.Find($"#route-decision-target-{DECISION}").GetAttribute("value"));
         }
@@ -226,8 +224,8 @@ public sealed class SectionReadTests : LocalisedContextBase
         await pane.InvokeAsync(() => late.SetResult(new TaskTagChoices([new TagSummary(99, "Stale", TagColour.Red)], null)));
         await pane.Find("#add-tag-button").ClickAsync();
 
-        Assert.NotEmpty(pane.FindAll("#add-tag-2"));
-        Assert.Empty(pane.FindAll("#add-tag-99"));
+        Assert.Contains("Hero art", pane.Find("#add-tag-button-options").TextContent);
+        Assert.DoesNotContain("Stale", pane.Find("#add-tag-button-options").TextContent);
     }
 
     [Fact]

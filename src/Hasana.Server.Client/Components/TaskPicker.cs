@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Search;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
@@ -12,8 +11,6 @@ public sealed class TaskPicker : SearchPickerBase<SearchSuggestion>
 {
     [Inject]
     private IStringLocalizer<Strings> Localizer { get; set; } = null!;
-
-    protected override string KeyOf(SearchSuggestion item) => item.Id.ToString(CultureInfo.InvariantCulture);
 
     protected override string NameOf(SearchSuggestion item) => item.Name;
 

@@ -1086,6 +1086,9 @@
   <data name="SubtaskNameLabel" xml:space="preserve">
     <value>إضافة مهمة فرعية</value>
   </data>
+  <data name="SubtaskNameLabelIn" xml:space="preserve">
+    <value>إضافة مهمة فرعية إلى {0}</value>
+  </data>
   <data name="TaskNotFound" xml:space="preserve">
     <value>هذه المهمة غير موجودة.</value>
   </data>
@@ -1554,9 +1557,6 @@
   <data name="TaskPickerNoMatch" xml:space="preserve">
     <value>لا توجد مهمة تطابق «{0}».</value>
   </data>
-  <data name="DependencyTask" xml:space="preserve">
-    <value>المهمة الأخرى</value>
-  </data>
   <data name="DependencyType" xml:space="preserve">
     <value>النوع</value>
   </data>
@@ -1592,9 +1592,6 @@
   </data>
   <data name="FindTask" xml:space="preserve">
     <value>ابحث عن مهمة</value>
-  </data>
-  <data name="ChosenTask" xml:space="preserve">
-    <value>المختارة:</value>
   </data>
   <data name="ActivityBlockingTaskAdded" xml:space="preserve">
     <value>جعل هذه المهمة تنتظر «{0}»</value>
@@ -2072,6 +2069,15 @@
   </data>
   <data name="NewTag" xml:space="preserve">
     <value>وسم جديد</value>
+  </data>
+  <data name="FindOrCreateTag" xml:space="preserve">
+    <value>ابحث عن وسم أو أنشئه</value>
+  </data>
+  <data name="CreateTagNamed" xml:space="preserve">
+    <value>إنشاء الوسم «{0}»</value>
+  </data>
+  <data name="NoTagsYet" xml:space="preserve">
+    <value>لا وسوم بعد. اكتب اسمًا لإنشاء وسم.</value>
   </data>
   <data name="NoProjectTags" xml:space="preserve">
     <value>لا وسوم في هذا المشروع بعد.</value>
@@ -4986,9 +4992,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>لا يوجد تاريخ بدء</value>
   </data>
-  <data name="AddNew" xml:space="preserve">
-    <value>إضافة جديد</value>
-  </data>
   <data name="DeliverableType" xml:space="preserve">
     <value>النوع</value>
   </data>
@@ -5196,14 +5199,8 @@
   <data name="RelatedTasksCompleted" xml:space="preserve">
     <value>{0} من {1} مكتملة</value>
   </data>
-  <data name="NoRelatedTasks" xml:space="preserve">
-    <value>لا توجد مهام مرتبطة بعد.</value>
-  </data>
   <data name="AddRelatedTask" xml:space="preserve">
     <value>إضافة مهمة مرتبطة</value>
-  </data>
-  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
-    <value>أضف مهمة مرتبطة…</value>
   </data>
   <data name="RemoveRelatedTask" xml:space="preserve">
     <value>إزالة ارتباط «{0}»</value>
@@ -5246,9 +5243,6 @@
   </data>
   <data name="NoRepeat" xml:space="preserve">
     <value>لا تتكرر</value>
-  </data>
-  <data name="RepeatPattern" xml:space="preserve">
-    <value>كم مرة</value>
   </data>
   <data name="RepeatUnit" xml:space="preserve">
     <value>الوحدة</value>

@@ -1,13 +1,14 @@
 using Bunit;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
-using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -132,7 +133,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find("#template-subtask-4").Change("Upload");
         page.Find("#template-subtask-4-details").Click();
         page.Find("#template-subtask-4-blockers").Change("3");
-        page.Find("#template-subtask-4-blocker-3-type").Change("2");
+        page.Pick("template-subtask-4-blocker-3-type", 2);
         page.Find("#template-subtask-1-details").Click();
         page.Find("#template-subtask-1-blockers").Change("2");
         Assert.Contains("Upload", page.Find("#template-subtask-1-blocked-by").TextContent, StringComparison.Ordinal);

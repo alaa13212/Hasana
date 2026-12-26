@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
@@ -15,15 +15,11 @@
     <Actions>
         @if (CanAdd)
         {
-            <FormDialog Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
-                <OptionField TValue="long?" Id="add-home-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText"
-                             Value="_form.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _form.ProjectId"/>
-                @if (_form.ProjectId is not null)
-                {
-                    <OptionField TValue="long?" Id="add-home-section" Label="@Localizer["MoveSection"]" Items="SectionIds" ItemText="SectionText"
-                                 @bind-Value="_form.SectionId"/>
-                }
-            </FormDialog>
+            <PropertyPicker TValue="ProjectSummary" Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Label="@Localizer["AddTaskToProject"]" ButtonClass="btn btn-ghost btn-sm btn-square" Items="Addable"
+                            ItemText="project => project.Name" SearchLabel="@Localizer["FindProjectToPick"]" IsSamePickTold="true" ValueChanged="Add">
+                <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
+                <Leading Context="project"><NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/></Leading>
+            </PropertyPicker>
         }
     </Actions>
     <ChildContent>
@@ -54,7 +50,7 @@
                                 {
                                     <PropertyPicker TValue="long?" Id="@($"home-section-{home.ProjectId}")" Label="@Localizer["MoveSection"]" Items="sections.Select(section => section.Id).ToList()"
                                                     ItemText="@(sectionId => sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"])"
-                                                    Value="home.SectionId" ValueChanged="sectionId => MoveAsync(home, sectionId)"/>
+                                                    Value="home.SectionId" ValueChanged="sectionId => Move(home, sectionId)"/>
                                 }
                                 else if (home.SectionName is { } section)
                                 {
@@ -68,12 +64,12 @@
                             @if (CanRemove(home))
                             {
                                 <ActionButton Id="@($"remove-home-{home.ProjectId}")" Class="btn-ghost btn-xs btn-square task-home-remove" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                              AriaLabel="@Localizer["RemoveFromProject", home.ProjectName.Isolated()]" OnClick="() => RemoveAsync(home)"/>
+                                              AriaLabel="@Localizer["RemoveFromProject", home.ProjectName.Isolated()]" OnClick="() => Remove(home)"/>
                             }
                         </div>
                         @if (isOpen)
                         {
-                            <TaskFields Detail="Detail" ProjectId="home.ProjectId" OnChanged="OnChanged"/>
+                            <TaskFields Detail="Detail" Changes="Changes" ProjectId="home.ProjectId" OnChanged="OnChanged"/>
                         }
                     </li>
                 }
@@ -87,30 +83,22 @@
 </PageSection>
 
 @code {
-    /// <summary>The element id of the dialog that adds the task to a project.</summary>
+    /// <summary>The element id of the button that opens the projects to add the task to.</summary>
     public const string ADD_ID = "add-home";
 
-    private readonly AddHomeForm _form = new();
     private readonly HashSet<long> _folded = [];
-    private IReadOnlyList<ProjectSummary> _candidates = [];
-    private IReadOnlyList<SectionView> _sections = [];
+    private IReadOnlyList<ProjectSummary> _projects = [];
 
-    /// <summary>The task whose projects are shown.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
-
-    protected override ReadSource LoadsFor => new(Detail);
+    protected override ReadSource LoadsFor => new(LastRead);
 
     /// <summary>Whether the person may add the task to a project and there is one to add it to.</summary>
-    private bool CanAdd => Detail.CanAddToProject && _candidates.Count > 0;
+    private bool CanAdd => Detail.CanAddToProject && Addable.Count > 0;
 
     /// <summary>How many projects the task lives in.</summary>
     private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
 
-    /// <summary>No project yet, then each project the task does not live in.</summary>
-    private IReadOnlyList<long?> ProjectIds => [null, .. _candidates.Select(project => (long?)project.Id)];
-
-    private IReadOnlyList<long?> SectionIds => _sections.Select(section => section.Id).ToList();
+    /// <summary>Each project the task does not live in.</summary>
+    private IReadOnlyList<ProjectSummary> Addable => _projects.Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList();
 
     /// <summary>Whether the person may take the task out of a project: one it was added to itself, and for a task that is no subtask, not its last.</summary>
     private bool CanRemove(TaskHomeView home) => home is { CanEdit: true, IsInherited: false } && (Detail.ParentId is not null || Detail.Homes.Count > 1);
@@ -118,7 +106,7 @@
     /// <summary>Whether the project of <paramref name="home" /> gives the task custom fields.</summary>
     private bool HasFields(TaskHomeView home) => Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
 
-    /// <summary>Opens the dialog that adds the task to a project once the projects are read; false when there is none to add it to.</summary>
+    /// <summary>Opens the projects to add the task to once they are read; false when there is none to add it to.</summary>
     public async Task<bool> OpenAsync()
     {
         await WhenReadAsync();
@@ -126,19 +114,11 @@
             return false;
 
         StateHasChanged();
-        await Elements.ShowDialogAsync(ADD_ID);
-        return true;
+        return await Elements.PressAsync(ADD_ID);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        _form.TaskId = Detail.Id;
-        _candidates = Detail.CanAddToProject
-            ? (await ProjectService.GetActiveProjectsAsync(cancellationToken).OrIfRefusedAsync([])).Where(project => Detail.Homes.All(home => home.ProjectId != project.Id)).ToList()
-            : [];
-        if (_form.ProjectId is { } picked && _candidates.All(project => project.Id != picked))
-            await PickProjectAsync(null);
-    }
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _projects = Detail.CanAddToProject ? await ProjectService.GetActiveProjectsAsync(cancellationToken).OrIfRefusedAsync([]) : [];
 
     /// <summary>
     ///     The sections the task may be moved between in <paramref name="home" />, no section first, and always the one it is in; null where the
@@ -160,30 +140,17 @@
             _folded.Add(projectId);
     }
 
-    private Task MoveAsync(TaskHomeView home, long? sectionId) =>
-        ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = Detail.Id, ProjectId = home.ProjectId, SectionId = sectionId }, CancellationToken.None));
+    private void Move(TaskHomeView home, long? sectionId) =>
+        Change(task => task.Living(task.Homes.Select(other => other.ProjectId == home.ProjectId ? other.MovedTo(sectionId) : other)),
+            () => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = Detail.Id, ProjectId = home.ProjectId, SectionId = sectionId }, CancellationToken.None));
 
-    private string ProjectText(long? projectId) =>
-        _candidates.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
-
-    private string SectionText(long? sectionId) =>
-        _sections.FirstOrDefault(section => section.Id == sectionId)?.Name ?? Localizer["NoSection"];
-
-    private async Task PickProjectAsync(long? projectId)
+    private void Add(ProjectSummary project)
     {
-        _form.ProjectId = projectId;
-        _form.SectionId = null;
-        _sections = projectId is { } picked ? await ProjectService.GetSectionChoicesAsync(picked, CancellationToken.None) : [];
+        TaskHomeView added = TaskHomeView.BeingAdded(ProjectChoice.From(project));
+        Change(task => task.Living([.. task.Homes, added]), () => HomeService.AddHomeAsync(new AddHomeForm { TaskId = Detail.Id, ProjectId = project.Id }, CancellationToken.None));
     }
 
-    private Task AddAsync(AddHomeForm form) => HomeService.AddHomeAsync(form, CancellationToken.None);
-
-    private async Task AddedAsync()
-    {
-        await PickProjectAsync(null);
-        await OnChanged.InvokeAsync();
-    }
-
-    private Task RemoveAsync(TaskHomeView home) =>
-        ActAsync(() => HomeService.RemoveHomeAsync(new RemoveHomeForm { TaskId = Detail.Id, ProjectId = home.ProjectId }, CancellationToken.None));
+    private void Remove(TaskHomeView home) =>
+        Change(task => task.Living(task.Homes.Where(other => other.ProjectId != home.ProjectId)),
+            () => HomeService.RemoveHomeAsync(new RemoveHomeForm { TaskId = Detail.Id, ProjectId = home.ProjectId }, CancellationToken.None));
 }

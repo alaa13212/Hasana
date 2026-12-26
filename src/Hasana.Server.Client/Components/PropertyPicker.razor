@@ -10,29 +10,31 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
-    <button @ref="_trigger" id="@Id" type="button" class="@(Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button")" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+    <button @ref="_trigger" id="@Id" type="button" class="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button"))" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
             aria-label="@(ButtonLabel ?? Label)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="ToggleAsync">
         @(Face ?? ValueFace)
     </button>
     @if (_isOpen)
     {
-        <MenuBackdrop OnClick="CloseAsync"/>
-        <div @ref="_menu" id="@MenuId" class="dropdown-content picker-menu z-20" data-more="@MoreId">
+        <MenuBackdrop IsOverPage="true" OnClick="CloseAsync"/>
+        <div @ref="_menu" id="@MenuId" popover="manual" data-closes-on-escape="true" class="dropdown-content picker-menu" data-more="@MoreId">
+            @Header
             @if (SearchLabel is not null)
             {
                 <label class="picker-search">
                     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
                     <input @ref="_searchBox" id="@($"{Id}-search")" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
-                           value="@_search" @oninput="Search"/>
+                           value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickFirstAsync"/>
                 </label>
             }
-            <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="picker-list">
+            <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" aria-multiselectable="@(IsPicked is null ? null : "true")" class="picker-list">
                 @{ PickerPlace above = default; }
                 @foreach ((int position, PickerPlace place) in Matches.Take(_drawn).Index())
                 {
                     int index = place.Index;
                     TValue item = Items[index];
-                    bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
+                    string text = ItemText(item);
+                    bool isCurrent = IsPicked?.Invoke(item) ?? EqualityComparer<TValue>.Default.Equals(item, Value);
                     @if (place.Group is { } named && (named != above.Group || place.IsRecent != above.IsRecent))
                     {
                         <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group">
@@ -44,14 +46,14 @@
                         </li>
                     }
                     above = place;
-                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")" aria-posinset="@(position + 1)" aria-setsize="@Matches.Count">
-                        <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
+                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")" aria-posinset="@(position + 1)" aria-setsize="@(Matches.Count + NewCount)">
+                        <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" title="@text" @onclick="() => PickAsync(item)">
                             @if (Leading is not null && !IsEmpty(item))
                             {
                                 @Leading(item)
                             }
-                            @Words(item)
-                            @if (place.Note is { } note)
+                            @Words(item, text)
+                            @if ((place.Note ?? ItemDetail?.Invoke(item)) is { } note)
                             {
                                 <UserText Text="@note" Class="picker-option-note"/>
                             }
@@ -75,6 +77,15 @@
                         </button>
                     </li>
                 }
+                @if (IsNewOffered)
+                {
+                    <li role="option" aria-selected="false" aria-posinset="@(Matches.Count + 1)" aria-setsize="@(Matches.Count + 1)">
+                        <button @ref="_newOption" id="@($"{Id}-new")" type="button" class="picker-option" @onclick="AddNewAsync">
+                            <Icon Name="IconName.Plus" Class="size-4 shrink-0"/>
+                            <span class="truncate">@NewText!(_search.Trim())</span>
+                        </button>
+                    </li>
+                }
             </ul>
             @if (Matches.Count > _drawn)
             {
@@ -82,18 +93,22 @@
                     @Localizer["PickerMore".PluralKey(Matches.Count - _drawn), (Matches.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]
                 </button>
             }
-            @if (IsReading)
+            @if (IsReading && (Items.Count == 0 || !OnSearch.HasDelegate))
             {
                 <Loading/>
             }
-            else if (Items.Count == 0 && EmptyText is not null)
+            else if (Matches.Count + NewCount == 0)
             {
-                <p id="@($"{Id}-empty")" class="picker-none text-muted" role="status">@EmptyText</p>
+                @if (EmptyText is not null && Items.Count == 0 && (!OnSearch.HasDelegate || _search.Trim().Length == 0))
+                {
+                    <p id="@($"{Id}-empty")" class="picker-none text-muted" role="status">@EmptyText</p>
+                }
+                else
+                {
+                    <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@(NothingFound?.Invoke(_search.Trim()) ?? Localizer.WithUserText("NoSearchResults", _search))</p>
+                }
             }
-            else if (Matches.Count == 0)
-            {
-                <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@Localizer.WithUserText("NoSearchResults", _search)</p>
-            }
+            @Footer
         </div>
     }
 </div>
@@ -112,6 +127,7 @@
     private ElementReference _trigger;
     private ElementReference _menu;
     private ElementReference _searchBox;
+    private ElementReference _newOption;
     private List<IAsyncDisposable> _listeners = [];
     private IReadOnlyList<OptionTexts>? _texts;
     private IReadOnlyList<PickerPlace>? _matches;
@@ -196,6 +212,54 @@
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>Classes of the button in place of its own; null for those.</summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
+
+    /// <summary>What the open list shows above the search and the options; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>What the open list shows below the options; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>Runs with the words searched for, first with none as the picker opens, where the caller finds the options; unset where the picker finds them among its items.</summary>
+    [Parameter]
+    public EventCallback<string> OnSearch { get; set; }
+
+    /// <summary>The most characters that may be searched for; null for any number.</summary>
+    [Parameter]
+    public int? MaxSearchLength { get; set; }
+
+    /// <summary>What the open list says when nothing matches the words searched for; null for the words of any search.</summary>
+    [Parameter]
+    public RenderFragment<string>? NothingFound { get; set; }
+
+    /// <summary>The words people wrote that follow an option's own, such as its project; null for none.</summary>
+    [Parameter]
+    public Func<TValue, string?>? ItemDetail { get; set; }
+
+    /// <summary>Whether an option is among those picked, where several may be and the list stays open for the next; null where one is.</summary>
+    [Parameter]
+    public Func<TValue, bool>? IsPicked { get; set; }
+
+    /// <summary>Whether the list stays open once an option is picked; null when it never does.</summary>
+    [Parameter]
+    public Func<TValue, bool>? KeepsOpen { get; set; }
+
+    /// <summary>The words of the option that makes a new item named by the words searched for; needed with <see cref="OnNew" />.</summary>
+    [Parameter]
+    public RenderFragment<string>? NewText { get; set; }
+
+    /// <summary>Runs with the name of the item to make, which no option has; unset where none can be made.</summary>
+    [Parameter]
+    public EventCallback<string> OnNew { get; set; }
+
+    /// <summary>Runs when the picker closes.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
     /// <summary>Whether picking what is picked already is told too.</summary>
     [Parameter]
     public bool IsSamePickTold { get; set; }
@@ -215,9 +279,14 @@
             {
                 <Icon Name="icon" Class="property-icon size-4"/>
             }
-            @Words(Value!)
+            @Words(Value!, ItemText(Value!))
             <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
         </text>;
+
+    /// <summary>Whether the open list offers to make an item named by the words searched for.</summary>
+    private bool IsNewOffered => OnNew.HasDelegate && _search.Trim() is { Length: > 0 } name && !Items.Any(item => string.Equals(ItemText(item), name, StringComparison.CurrentCultureIgnoreCase));
+
+    private int NewCount => IsNewOffered ? 1 : 0;
 
     /// <summary>The options the search leaves, in the order they are listed.</summary>
     private IReadOnlyList<PickerPlace> Matches => _matches ??= ListMatches();
@@ -245,6 +314,7 @@
             return;
 
         _isOpening = false;
+        await Elements.ShowMenuAsync(MenuId);
         _listeners.Add(await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]));
         if (SearchLabel is not null)
         {
@@ -254,9 +324,6 @@
         }
         else
             await ReachAsync(Math.Max(0, Items.ToList().IndexOf(Value!)));
-
-        if (Face is not null)
-            await Elements.ShowMenuAsync(MenuId);
 
         _listeners.Add(await Elements.WatchMoreAsync(MenuId, DrawMoreAsync));
     }
@@ -281,7 +348,7 @@
     private IReadOnlyList<PickerPlace> FindMatches()
     {
         string words = _search.Trim();
-        if (words.Length == 0)
+        if (words.Length == 0 || OnSearch.HasDelegate)
             return _shownRecents?.Arrange(Items, GroupText) ?? Items.Select((item, index) => new PickerPlace(index, GroupText?.Invoke(item))).ToList();
 
         Dictionary<string, bool> known = new();
@@ -304,28 +371,35 @@
     /// <summary>An option's words as one text.</summary>
     private string PlainWords(TValue item) => IsYou(item) ? Localizer.OptionText(new OptionWords("PersonYou", ItemText(item))) : ItemText(item);
 
-    /// <summary>An option's words as they show, on one line.</summary>
-    private RenderFragment Words(TValue item) => IsYou(item)
-        ? @<span class="picker-you truncate">@Localizer.WithUserText("PersonYou", ItemText(item))</span>
-        : @<UserText Text="@ItemText(item)" Class="@($"truncate {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
+    /// <summary>An option's words <paramref name="text" /> as they show, on one line.</summary>
+    private RenderFragment Words(TValue item, string text) => IsYou(item)
+        ? @<span class="picker-you truncate">@Localizer.WithUserText("PersonYou", text)</span>
+        : @<UserText Text="@text" Class="@($"truncate {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
 
-    private void Search(ChangeEventArgs change)
+    private Task SearchAsync(ChangeEventArgs change) => SearchAsync((string?)change.Value ?? string.Empty);
+
+    private Task SearchAsync(string words)
     {
-        _search = (string?)change.Value ?? string.Empty;
+        _search = words;
         StartList();
+        return OnSearch.InvokeAsync(words);
     }
 
-    private Task ToggleAsync()
+    private async Task ToggleAsync()
     {
         if (_isOpen)
-            return CloseAsync();
+        {
+            await CloseAsync();
+            return;
+        }
 
         _shownRecents = Recents;
         _search = string.Empty;
         StartList();
         _isOpen = true;
         _isOpening = true;
-        return OnOpening.HasDelegate ? OnOpening.InvokeAsync() : Task.CompletedTask;
+        await OnOpening.InvokeAsync();
+        await OnSearch.InvokeAsync(_search);
     }
 
     /// <summary>Lists the matches from the first again, with none of them reached.</summary>
@@ -347,6 +421,7 @@
         _isOpen = false;
         _options.Clear();
         await RemoveListenersAsync();
+        await OnClosed.InvokeAsync();
     }
 
     private async Task RemoveListenersAsync()
@@ -359,23 +434,65 @@
 
     private async Task PickAsync(TValue item)
     {
-        await CloseAsync();
-        await _trigger.FocusAsync();
-        if (!IsSamePickTold && EqualityComparer<TValue>.Default.Equals(item, Value))
+        bool isSame = IsPicked is null && EqualityComparer<TValue>.Default.Equals(item, Value);
+        await LeaveListAsync(KeepsOpen?.Invoke(item) == true);
+        if (isSame && !IsSamePickTold)
             return;
 
-        Value = item;
+        if (IsPicked is null)
+            Value = item;
+
         await ValueChanged.InvokeAsync(item);
+    }
+
+    private async Task AddNewAsync()
+    {
+        string name = _search.Trim();
+        await LeaveListAsync(false);
+        await OnNew.InvokeAsync(name);
+    }
+
+    /// <summary>Picks the first option left by the words searched for, or makes the item they name, when Enter is pressed in the search box.</summary>
+    private async Task PickFirstAsync(KeyboardEventArgs args)
+    {
+        if (args.Key != ENTER_KEY || _search.Trim().Length == 0 || (OnSearch.HasDelegate && IsReading))
+            return;
+
+        if (Matches.Count > 0)
+            await PickAsync(Items[Matches[0].Index]);
+        else if (IsNewOffered)
+            await AddNewAsync();
+    }
+
+    /// <summary>Closes the list after a pick, or readies it for the next where it stays open: always when several may be picked, else when <paramref name="isStaying" />.</summary>
+    private async Task LeaveListAsync(bool isStaying)
+    {
+        if (IsPicked is null && !isStaying)
+        {
+            await CloseAsync();
+            await _trigger.FocusAsync();
+        }
+        else if (_search.Length > 0)
+        {
+            await SearchAsync(string.Empty);
+            await _searchBox.FocusAsync();
+        }
     }
 
     /// <summary>Moves focus to the option at <paramref name="place" /> of those the search leaves, or to the nearest end.</summary>
     private async Task ReachAsync(int place)
     {
         IReadOnlyList<PickerPlace> matches = Matches;
-        if (matches.Count == 0)
+        if (matches.Count + NewCount == 0)
             return;
 
-        _reached = Math.Clamp(place, 0, matches.Count - 1);
+        _reached = Math.Clamp(place, 0, matches.Count + NewCount - 1);
+        if (_reached == matches.Count)
+        {
+            await _newOption.FocusAsync();
+            return;
+        }
+
         if (_reached >= _drawn)
         {
             _drawn = DrawnThrough(_reached);
@@ -410,8 +527,9 @@
                 _reached = NO_OPTION;
                 await _searchBox.FocusAsync();
                 break;
-            case ENTER_KEY when _reached == NO_OPTION && _search.Trim().Length > 0 && Matches.Count > 0:
-                await PickAsync(Items[Matches[0].Index]);
+            case { Length: 1 } when _reached != NO_OPTION && SearchLabel is not null && !string.IsNullOrWhiteSpace(args.Key):
+                _reached = NO_OPTION;
+                await _searchBox.FocusAsync();
                 break;
         }
     }

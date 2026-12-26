@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Reports;
 using Hasana.Domain.Reports;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -62,7 +63,7 @@ public sealed class ReportsPageTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("section"));
         Assert.NotNull(page.Find("#my-report"));
-        Assert.NotNull(page.Find("#find-report-text"));
+        Assert.NotNull(page.Find("#find-report"));
     }
 
     [Theory]
@@ -74,11 +75,11 @@ public sealed class ReportsPageTests : LocalisedContextBase
         Server.Answer<IReportListService, FindReportForm, IReadOnlyList<ReportLink>>(service => service.FindAsync(default!, default), form => form.Text == "إطلاق" ? [LAUNCHES] : []);
         IRenderedComponent<ReportsPage> page = Show();
 
-        page.Find("#find-report-text").Input("Launch");
+        page.SearchFor("find-report", "Launch");
         page.WaitForAssertion(() => Assert.Equal(none, Plain(page.Find("#find-report-none").TextContent)));
-        page.Find("#find-report-text").Input("إطلاق");
-        page.WaitForAssertion(() => Assert.Contains(detail, Plain(page.Find("#find-report-pick-portfolio-1").TextContent), StringComparison.Ordinal));
-        page.Find("#find-report-pick-portfolio-1").Click();
+        page.Find("#find-report-search").Input("إطلاق");
+        page.WaitForAssertion(() => Assert.Contains(detail, Plain(page.Find("#find-report-option-0").TextContent), StringComparison.Ordinal));
+        page.Find("#find-report-option-0").Click();
 
         Assert.EndsWith("/portfolios/1/report", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }

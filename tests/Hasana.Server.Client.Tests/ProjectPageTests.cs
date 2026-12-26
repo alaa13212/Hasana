@@ -929,7 +929,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         page.Find("#subtask-name").Change("Facial rig");
-        page.Find("#subtask-form").Submit();
+        page.Find("#subtask-form-none").Submit();
 
         NewSubtaskForm sent = Assert.Single(Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Facial rig"), (sent.ParentId, sent.Name));
