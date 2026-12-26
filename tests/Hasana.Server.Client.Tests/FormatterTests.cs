@@ -53,10 +53,11 @@ public sealed class FormatterTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", 0, "8 Dec")]
-    [InlineData("en", 30, "7 Jan 2027")]
+    [InlineData("en", 30, "7 Jan")]
+    [InlineData("en", 200, "26 Jun 2027")]
     [InlineData("ar", 0, "8 ديسمبر")]
-    [InlineData("ar", 30, "7 يناير 2027")]
-    public void A_moments_date_has_its_year_only_when_that_is_not_the_current_one(string code, int days, string date)
+    [InlineData("ar", 30, "7 يناير")]
+    public void A_moments_date_has_its_year_only_when_it_is_over_half_a_year_away(string code, int days, string date)
     {
         UseLanguage(code);
 

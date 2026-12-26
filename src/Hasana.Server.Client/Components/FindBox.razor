@@ -1,9 +1,15 @@
 @using Hasana.Domain.Names
 
-<input id="@Id" type="search" class="@($"input input-sm find-box {Class}".TrimEnd())" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Label" aria-label="@Label"
-       value="@Text" @oninput="args => TextChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="EnterAsync"/>
+@if (Count is null or > MOST_WITHOUT_SEARCH || Text.Length > 0)
+{
+    <input id="@Id" type="search" class="@($"input input-sm find-box {Class}".TrimEnd())" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Label" aria-label="@Label"
+           value="@Text" @oninput="args => TextChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="EnterAsync"/>
+}
 
 @code {
+    /// <summary>The most items a person finds their way in without a search.</summary>
+    private const int MOST_WITHOUT_SEARCH = 5;
+
     /// <summary>The box's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -19,6 +25,10 @@
     /// <summary>Runs with each letter typed.</summary>
     [Parameter]
     public EventCallback<string> TextChanged { get; set; }
+
+    /// <summary>How many items there are before the search, few enough showing no box; null for a box that always shows.</summary>
+    [Parameter]
+    public int? Count { get; set; }
 
     /// <summary>Runs when the person presses Enter, such as to open the first match.</summary>
     [Parameter]

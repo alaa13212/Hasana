@@ -13872,7 +13872,7 @@
   <data name="OtherPortfolios" xml:space="preserve">
     <value>Other portfolios</value>
   </data>
-  <data name="FindPortfolio" xml:space="preserve">
+  <data name="FindPortfolioOrTeam" xml:space="preserve">
     <value>Find a portfolio or team</value>
   </data>
   <data name="NoPortfolioFound" xml:space="preserve">
@@ -14246,5 +14246,38 @@
   </data>
   <data name="ReportsForYou" xml:space="preserve">
     <value>For you</value>
+  </data>
+  <data name="FindListedPerson" xml:space="preserve">
+    <value>Find a person, email or team</value>
+  </data>
+  <data name="NoPersonFound" xml:space="preserve">
+    <value>No person, email or team matches "{0}".</value>
+  </data>
+  <data name="WorkspaceAdminMark" xml:space="preserve">
+    <value>Admin</value>
+  </data>
+  <data name="NoLongerLate" xml:space="preserve">
+    <value>No longer late</value>
+  </data>
+  <data name="ArchiveSettled" xml:space="preserve">
+    <value>Archive them</value>
+  </data>
+  <data name="InboxSettledZero" xml:space="preserve">
+    <value>{0} items no longer wait for anything.</value>
+  </data>
+  <data name="InboxSettledOne" xml:space="preserve">
+    <value>One item no longer waits for anything.</value>
+  </data>
+  <data name="InboxSettledTwo" xml:space="preserve">
+    <value>{0} items no longer wait for anything.</value>
+  </data>
+  <data name="InboxSettledFew" xml:space="preserve">
+    <value>{0} items no longer wait for anything.</value>
+  </data>
+  <data name="InboxSettledMany" xml:space="preserve">
+    <value>{0} items no longer wait for anything.</value>
+  </data>
+  <data name="InboxSettledOther" xml:space="preserve">
+    <value>{0} items no longer wait for anything.</value>
   </data>
 </root>

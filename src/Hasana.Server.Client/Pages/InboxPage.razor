@@ -90,6 +90,14 @@
             @if (IsFeed)
             {
                 <PushOffer/>
+                @if (SettledRows is { Count: >= FEWEST_SETTLED_OFFERED } settled)
+                {
+                    <div id="settled-items" class="settled-offer">
+                        <Icon Name="IconName.Checks" Class="size-4"/>
+                        <span>@Localizer["InboxSettled".PluralKey(settled.Count), settled.Count]</span>
+                        <ActionButton Id="archive-settled" Class="btn-sm" Text="@Localizer["ArchiveSettled"]" OnClick="() => ArchiveAsync(settled)"/>
+                    </div>
+                }
             }
 
             @if (Shown == InboxView.Intake)
@@ -154,7 +162,7 @@
                                 {
                                     @if (row.Item.Standing.IsSettled)
                                     {
-                                        <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
+                                        <span class="item-settled">@Localizer[row.SettledKey]</span>
                                     }
                                     else if (row.Item.Standing.DueDate is { } due)
                                     {
@@ -221,6 +229,9 @@
 
     /// <summary>How many times the Inbox is read again to find an item.</summary>
     private const int MAX_READS_TO_OPEN = 2;
+
+    /// <summary>The fewest rows dealt with that are offered to be archived together.</summary>
+    private const int FEWEST_SETTLED_OFFERED = 2;
 
     private static readonly InboxView[] FEED_VIEWS =
         [InboxView.All, InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity];
@@ -326,6 +337,9 @@
     };
 
     private IReadOnlyList<InboxRow> SelectedRows => _rows.Where(row => Selection.Rows.Any(selected => selected.ElementId == row.ElementId)).ToList();
+
+    /// <summary>The rows listed whose every item is dealt with.</summary>
+    private IReadOnlyList<InboxRow> SettledRows => _folded.Where(row => row.IsSettled).ToList();
 
     /// <summary>Whether the items listed can be archived.</summary>
     private bool CanArchive => Shown != InboxView.Archived;
@@ -637,7 +651,7 @@
     }
 
     private string RowClass(InboxRow row) =>
-        $"inbox-row row-linked {(row.IsNew && IsFeed ? "is-new" : null)} {(row.IsWithin ? "is-within" : null)} {(!row.IsGroup && row.Has(Item) ? "task-row-open" : null)}";
+        $"inbox-row row-linked {(row.IsNew && IsFeed ? "is-new" : null)} {(row.IsWithin ? "is-within" : null)} {(IsFeed && row.IsSettled ? "is-settled" : null)} {(!row.IsGroup && row.Has(Item) ? "task-row-open" : null)}";
 
     /// <summary>
     ///     Opens what the address names beside the list, or nothing. An item is marked seen with the others its message stands for; one that is not listed is looked for by reading the

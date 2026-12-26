@@ -13872,7 +13872,7 @@
   <data name="OtherPortfolios" xml:space="preserve">
     <value>محافظ أخرى</value>
   </data>
-  <data name="FindPortfolio" xml:space="preserve">
+  <data name="FindPortfolioOrTeam" xml:space="preserve">
     <value>ابحث عن محفظة أو فريق</value>
   </data>
   <data name="NoPortfolioFound" xml:space="preserve">
@@ -14246,5 +14246,38 @@
   </data>
   <data name="ReportsForYou" xml:space="preserve">
     <value>لك</value>
+  </data>
+  <data name="FindListedPerson" xml:space="preserve">
+    <value>ابحث عن شخص أو بريد أو فريق</value>
+  </data>
+  <data name="NoPersonFound" xml:space="preserve">
+    <value>لا يطابق "{0}" أي شخص أو بريد أو فريق.</value>
+  </data>
+  <data name="WorkspaceAdminMark" xml:space="preserve">
+    <value>مسؤول</value>
+  </data>
+  <data name="NoLongerLate" xml:space="preserve">
+    <value>لم يعد متأخرًا</value>
+  </data>
+  <data name="ArchiveSettled" xml:space="preserve">
+    <value>أرشفتها</value>
+  </data>
+  <data name="InboxSettledZero" xml:space="preserve">
+    <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledOne" xml:space="preserve">
+    <value>عنصر واحد لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledTwo" xml:space="preserve">
+    <value>عنصران لم يعودا ينتظران شيئًا.</value>
+  </data>
+  <data name="InboxSettledFew" xml:space="preserve">
+    <value>{0} عناصر لم تعد تنتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledMany" xml:space="preserve">
+    <value>{0} عنصرًا لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledOther" xml:space="preserve">
+    <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
   </data>
 </root>

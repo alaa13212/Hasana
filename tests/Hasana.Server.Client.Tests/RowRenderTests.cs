@@ -34,8 +34,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private const long FILLER = 100_000;
 
     private static readonly DateOnly DUE = new(2026, 12, 10);
-    private static readonly DateOnly NEXT_YEAR = new(2027, 1, 5);
-    private static readonly DateTimeOffset IN_NEXT_YEAR = new(2027, 1, 2, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly NEXT_YEAR = new(2027, 7, 5);
+    private static readonly DateTimeOffset IN_JUNE = new(2027, 6, 5, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>A change of each property a task's row holds, by the property's name.</summary>
     private static readonly Dictionary<string, Func<TaskRow, TaskRow>> CHANGES = new()
@@ -168,18 +168,18 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
     [Theory]
     [MemberData(nameof(LAYOUTS))]
-    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_of_its_year_without_one(bool isBoard)
+    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_that_came_near_without_their_year(bool isBoard)
     {
         _change = task => task with { DueDate = NEXT_YEAR };
         IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
-        Assert.Contains("5 Jan 2027", page.Find($"#{RowId(isBoard)}").TextContent);
+        Assert.Contains("5 Jul 2027", page.Find($"#{RowId(isBoard)}").TextContent);
         RowRenders renders = new(page);
 
-        Clock.SetUtcNow(IN_NEXT_YEAR);
+        Clock.SetUtcNow(IN_JUNE);
         await ReadAgainAsync(page);
 
         Assert.Equal((1, 1), renders.Since());
-        Assert.Contains("5 Jan", page.Find($"#{RowId(isBoard)}").TextContent);
+        Assert.Contains("5 Jul", page.Find($"#{RowId(isBoard)}").TextContent);
         Assert.DoesNotContain("2027", page.Find($"#{RowId(isBoard)}").TextContent);
     }
 
@@ -189,7 +189,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     {
         _change = task => task with { DueDate = NEXT_YEAR };
         IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
-        FakeTimeProvider clock = new(IN_NEXT_YEAR);
+        FakeTimeProvider clock = new(IN_JUNE);
 
         await page.InvokeAsync(() => Services.GetRequiredService<IOrganisationCalendar>().Cascade
             .NotifyChangedAsync(new WorkingCalendar(new CalendarSettings([DayOfWeek.Sunday], "Asia/Riyadh"), clock)));

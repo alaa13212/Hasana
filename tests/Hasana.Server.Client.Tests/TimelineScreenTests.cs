@@ -360,7 +360,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [longRunning])] });
 
         Assert.Equal(["is-beyond"], States(page, 44));
-        Assert.Equal($"{start:d} – {Written(due)}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
+        Assert.Equal($"{start:d} – {due:d}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
     }
 
     [Theory]

@@ -98,7 +98,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         page.Find("#project-dates-toggle").Click();
         page.Find("#show-tasks-button").Click();
 
-        Assert.Contains("9 Dec", page.Find(TASK_DUE_ID).TextContent);
+        Assert.Contains("Today", page.Find(TASK_DUE_ID).TextContent);
         Assert.NotEmpty(page.FindAll("#project-start-date"));
         Assert.Equal(1, CalendarReads);
     }
@@ -145,7 +145,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll(TASK_DUE_ID));
         settings.SetResult(RIYADH);
 
-        pane.WaitForAssertion(() => Assert.Contains("9 Dec", pane.Find(TASK_DUE_ID).TextContent));
+        pane.WaitForAssertion(() => Assert.Contains("Today", pane.Find(TASK_DUE_ID).TextContent));
     }
 
     [Fact]
@@ -178,8 +178,8 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(team.FindComponents<ProjectWhen>());
         settings.SetResult(RIYADH);
 
-        search.WaitForAssertion(() => Assert.Contains("9 Dec", search.FindComponent<ProjectWhen>().Markup));
-        team.WaitForAssertion(() => Assert.Contains("9 Dec", team.FindComponent<ProjectWhen>().Markup));
+        search.WaitForAssertion(() => Assert.Contains("Today", search.FindComponent<ProjectWhen>().Markup));
+        team.WaitForAssertion(() => Assert.Contains("Today", team.FindComponent<ProjectWhen>().Markup));
     }
 
     [Fact]

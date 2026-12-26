@@ -53,6 +53,21 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_admins_list_names_each_persons_teams_but_retired_ones()
+    {
+        long build = await _workspace.CreateTeamAsync("Build");
+        long closed = await _workspace.CreateTeamAsync("Closed");
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = build, PersonId = _mona.Id, Role = TeamRole.Lead }, Ct);
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = closed, PersonId = _mona.Id, Role = TeamRole.Member }, Ct);
+        await _workspace.Server.Api<ITeamRemovalService>(_workspace.Admin.Browser).RetireAsync(closed, Ct);
+
+        IReadOnlyList<ListedPerson> people = await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).ListAsync(Ct);
+
+        Assert.Equal([(_art, "Art"), (build, "Build")], people.Single(person => person.Id == _mona.Id).Teams.Select(team => (team.Id, team.Name)));
+        Assert.Equal(["Art"], people.Single(person => person.Id == _huda.Id).Teams.Select(team => team.Name));
+    }
+
+    [Fact]
     public async Task A_deactivated_person_keeps_their_page_and_an_unknown_one_has_none()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Sketch");

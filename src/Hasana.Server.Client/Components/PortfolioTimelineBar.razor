@@ -18,7 +18,7 @@
     </span>
     @if (IsMoving)
     {
-        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="Bar.Dates"/></span></span>
+        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="Bar.Dates" IsExact="true"/></span></span>
     }
     <span class="timeline-label">
         <span class="timeline-task-name"><UserText Text="@Bar.Name"/></span>

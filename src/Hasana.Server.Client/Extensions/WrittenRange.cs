@@ -14,15 +14,22 @@ public readonly record struct WrittenRange(string? First, string Last)
     /// <summary>Both ends in one text.</summary>
     public string Text => First is null ? Last : First + MARK + Last;
 
-    /// <summary><paramref name="range" /> as read on <paramref name="today" />, each year left out when it is the current one; with every year while today is null.</summary>
+    /// <summary>
+    ///     <paramref name="range" /> as read on <paramref name="today" />, without years while both ends are near it and with the year once when they share it; with every
+    ///     year while today is null.
+    /// </summary>
     public static WrittenRange From(DateRange range, DateOnly? today)
     {
         if (range is not { Start: { } start, End: { } end } || start == end)
             return new WrittenRange(null, (range.End ?? range.Start) is { } day ? Write(day) : string.Empty);
 
-        bool isWithinAMonth = start.Year == end.Year && start.Month == end.Month;
-        return new WrittenRange(isWithinAMonth ? start.Day.ToString(CultureInfo.CurrentCulture) : Write(start), Write(end));
+        bool hasYear = today is not { } known || start.NeedsYear(known) || end.NeedsYear(known);
+        string last = hasYear ? end.ToWholeDate() : end.ToDayAndMonth();
+        if (start.Year != end.Year)
+            return new WrittenRange(hasYear ? start.ToWholeDate() : start.ToDayAndMonth(), last);
 
-        string Write(DateOnly date) => today is { } known ? date.ToDayAndMonth(known) : date.ToWholeDate();
+        return new WrittenRange(start.Month == end.Month ? start.Day.ToString(CultureInfo.CurrentCulture) : start.ToDayAndMonth(), last);
+
+        string Write(DateOnly date) => today is { } now ? date.ToDayAndMonth(now) : date.ToWholeDate();
     }
 }

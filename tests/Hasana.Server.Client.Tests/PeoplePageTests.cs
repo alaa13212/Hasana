@@ -153,6 +153,40 @@ public sealed class PeoplePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Admin", "Characters, Rigging", "Invite people", "No person, email or team matches \"\u2068nobody\u2069\".")]
+    [InlineData("ar", "مسؤول", "Characters، Rigging", "دعوة الأشخاص", "لا يطابق \"\u2068nobody\u2069\" أي شخص أو بريد أو فريق.")]
+    public void People_are_found_by_name_email_or_team_and_lead_to_their_pages(string code, string admin, string teams, string invite, string none)
+    {
+        UseLanguage(code);
+        Server.Answer<IPersonService, IReadOnlyList<ListedPerson>>(service => service.ListAsync(default),
+        [
+            new ListedPerson(6, "Adel Nasser", "gone@alnoor.example", false, true),
+            new ListedPerson(DefaultServerAnswers.ADMIN.Id, DefaultServerAnswers.ADMIN.Name, "huda@alnoor.example", true, false),
+            new ListedPerson(7, "سارة", "sara@alnoor.example", false, false) { Teams = [new PersonTeam(1, "Characters"), new PersonTeam(2, "Rigging")] },
+            .. Enumerable.Range(20, 3).Select(id => new ListedPerson(id, $"Person {id}", $"person{id}@alnoor.example", false, false)),
+        ]);
+
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        string huda = $"person-{DefaultServerAnswers.ADMIN.Id}";
+        Assert.Equal([huda, "person-7", .. IdsOf(20, 22), "person-6"], RowIdsOf(page));
+        Assert.Equal(admin, Assert.Single(page.FindAll(".person-admin")).TextContent);
+        Assert.Equal(teams, page.Find("#person-7 .person-teams").TextContent.Trim());
+        Assert.Equal(PersonLink.PathOf(7), page.Find("#person-7 .row-link").GetAttribute("href"));
+        Assert.Equal((InvitesPage.ROUTE, invite), (page.Find("#invite-people").GetAttribute("href"), page.Find("#invite-people").TextContent.Trim()));
+
+        page.Find("#find-person").Input(" rigg");
+        Assert.Equal(["person-7"], RowIdsOf(page));
+        page.Find("#find-person").Input("HUDA@");
+        Assert.Equal([huda], RowIdsOf(page));
+        page.Find("#find-person").Input("nobody");
+        Assert.Empty(RowIdsOf(page));
+        Assert.Contains(none, page.Markup.Replace("&quot;", "\"", StringComparison.Ordinal));
+        page.Find("#find-person").Input(string.Empty);
+        Assert.Equal(6, RowIdsOf(page).Count());
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void People_fit_a_phone(string code)
     {
