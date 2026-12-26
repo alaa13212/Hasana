@@ -10,35 +10,37 @@
 
 <SettingsLayout Heading="@Localizer["People"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
     <AdminOnly Refused="Refusal">
-        <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="_people" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")"
-                   ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
-            <ItemTemplate Context="person">
-                <span class="item-name">
-                    <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                    <span class="item-words font-medium" title="@person.Name"><UserText Text="@person.Name"/></span>
-                    @if (person.IsDeactivated)
-                    {
-                        <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
-                    }
-                </span>
-                <span class="item-cell person-email"><span class="truncate" title="@person.Email"><UserText Text="@person.Email"/></span></span>
-                <span class="item-cell">
-                    @if (!person.IsDeactivated && _capacities.GetValueOrDefault(person.Id) is { } capacities)
-                    {
-                        <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
-                    }
-                </span>
-                <span class="item-cell is-tool row-tools">
-                    @if (!person.IsDeactivated && person.Id != Person.Id)
-                    {
-                        <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
-                            <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
-                                          OnClick="() => DeactivateAsync(person)"/>
-                        </MoreActionsMenu>
-                    }
-                </span>
-            </ItemTemplate>
-        </ItemTable>
+        <ListWindow TItem="ListedPerson" ListId="people" Items="_people" Context="shown">
+            <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")"
+                       ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
+                <ItemTemplate Context="person">
+                    <span class="item-name">
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                        <span class="item-words font-medium" title="@person.Name"><UserText Text="@person.Name"/></span>
+                        @if (person.IsDeactivated)
+                        {
+                            <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                        }
+                    </span>
+                    <span class="item-cell person-email"><span class="truncate" title="@person.Email"><UserText Text="@person.Email"/></span></span>
+                    <span class="item-cell">
+                        @if (!person.IsDeactivated && _capacities.GetValueOrDefault(person.Id) is { } capacities)
+                        {
+                            <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
+                        }
+                    </span>
+                    <span class="item-cell is-tool row-tools">
+                        @if (!person.IsDeactivated && person.Id != Person.Id)
+                        {
+                            <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
+                                <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
+                                              OnClick="() => DeactivateAsync(person)"/>
+                            </MoreActionsMenu>
+                        }
+                    </span>
+                </ItemTemplate>
+            </ItemTable>
+        </ListWindow>
         <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
     </AdminOnly>
 </SettingsLayout>
