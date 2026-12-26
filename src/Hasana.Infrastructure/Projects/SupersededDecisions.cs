@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -117,7 +118,8 @@ internal sealed class SupersededDecisions(HasanaDbContext db, IVisibility visibi
             return [];
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> decidedIds = db.ProjectDecisionRounds(scope, projectId).Select(round => round.RequestId);
+        IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks);
+        IQueryable<long> decidedIds = db.ProjectDecisionRounds(projectId).Where(round => readable.Any(task => task.Id == round.Request.TaskId)).Select(round => round.RequestId);
         List<DecisionRequest> found = await db.DecisionRequests
             .Include(request => request.Rounds)
             .Include(request => request.Task)

@@ -10,14 +10,14 @@ namespace Hasana.Infrastructure.Extensions;
 internal static class DecisionQueryExtensions
 {
     /// <summary>
-    ///     The deciding rounds on the tasks the <paramref name="scope" /> may read that the project lists, and on their subtasks at any depth.
+    ///     The deciding rounds on the tasks that the project lists, and on their subtasks at any depth, all of which whoever may read the project may read.
     /// </summary>
-    public static IQueryable<DecisionRound> ProjectDecisionRounds(this HasanaDbContext db, ReadScope scope, long projectId)
+    public static IQueryable<DecisionRound> ProjectDecisionRounds(this HasanaDbContext db, long projectId)
     {
         IQueryable<long> listedIds = db.TaskListings().Where(listing => listing.ProjectId == projectId).Select(listing => listing.TaskId);
-        IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Where(task => listedIds.Contains(task.Id)).Select(task => task.Id);
+        IQueryable<long> standingIds = db.Tasks.Where(task => listedIds.Contains(task.Id)).Select(task => task.Id);
         return db.DecisionRounds.Where(round =>
-            round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && readableIds.Contains(round.Request.TaskId));
+            round.Outcome != null && DecisionRound.DECIDING_OUTCOMES.Contains(round.Outcome.Value) && standingIds.Contains(round.Request.TaskId));
     }
 
     /// <summary>The Recorded decisions on projects the <paramref name="scope" /> may read.</summary>
