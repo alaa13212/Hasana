@@ -26,7 +26,7 @@
     private RowSelection? _selection;
     private RowActions _actions = null!;
 
-    /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
+    /// <summary>The rows listed, in the order they stand on the page, drawn yet or not.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ShortcutTarget> Rows { get; set; } = [];
 
@@ -37,6 +37,10 @@
     /// <summary>What puts selected items of the Inbox away; null on a page of tasks.</summary>
     [Parameter]
     public ItemPutAway? PutAway { get; set; }
+
+    /// <summary>Draws the row with an element id when the page has not drawn it yet; null for a page that draws every row.</summary>
+    [Parameter]
+    public Action<string>? OnReach { get; set; }
 
     /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
     [Parameter]
@@ -106,6 +110,7 @@
         if ((beyond ?? onward.FirstOrDefault(row => row.IsSelectable)) is not { } next)
             return Task.CompletedTask;
 
+        OnReach?.Invoke(next.ElementId);
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
         return HighlightAsync(next.ElementId, true);
     }
@@ -182,6 +187,7 @@
         _elementId = elementId;
         _place = PlaceNow();
         _isShown = true;
+        OnReach?.Invoke(elementId);
         return Browser.HighlightAsync(elementId, shouldReach);
     }
 

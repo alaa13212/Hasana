@@ -90,99 +90,101 @@
             }
             else
             {
-                <ItemList TItem="InboxRow" Id="inbox-items" Items="_rows" EmptyText="@EmptyText" IsPlain="true" ItemKey="row => row.Key" ItemId="row => row.ElementId" ItemClass="RowClass" ItemHeading="row => _headings.GetValueOrDefault(row.Key)">
-                    <ItemTemplate Context="row">
-                        <span class="inbox-dot">
-                            @if (IsFeed && row.IsNew)
-                            {
-                                <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
-                            }
-                        </span>
-                        @if (!row.IsWithin)
-                        {
-                            @if (IconOf(row.Item.Kind) is { } icon)
-                            {
-                                <span class="avatar-initials avatar-initials-sm" aria-hidden="true"><Icon Name="icon" Class="size-3.5"/></span>
-                            }
-                            else
-                            {
-                                <ActorAvatar Actor="row.Item.Actor" IsSmall="true"/>
-                            }
-                        }
-                        <div class="inbox-words">
-                            @if (row.IsGroup)
-                            {
-                                <InboxGroupFold Row="row" IsOpen="IsUnfolded(row)" OnTurn="() => Turn(row)"/>
-                            }
-                            else
-                            {
-                                <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
-                                    @if (row.IsWithin && row.Item.Subject is { } name)
-                                    {
-                                        <span class="inbox-which"><UserText Text="@name"/></span>
-                                    }
-                                    else
-                                    {
-                                        <InboxSentence Row="row"/>
-                                    }
-                                </a>
-                                @if (row.IsWithin && row.Item.TaskProject is { } project)
+                <ListWindow TItem="InboxRow" @ref="_window" ListId="inbox-items" Items="_folded" ItemsOf="_itemsView" KeptPlace="KeptPlace" FocusIdOf="row => row.LinkId" Context="shown">
+                    <ItemList TItem="InboxRow" Id="inbox-items" Items="Unfold(shown!)" EmptyText="@EmptyText" IsPlain="true" ItemKey="row => row.Key" ItemId="row => row.ElementId" ItemClass="RowClass" ItemHeading="row => _headings.GetValueOrDefault(row.Key)">
+                        <ItemTemplate Context="row">
+                            <span class="inbox-dot">
+                                @if (IsFeed && row.IsNew)
                                 {
-                                    <span class="inbox-project text-muted" title="@project"><UserText Text="@project"/></span>
+                                    <span class="badge badge-primary new-dot" title="@Localizer["New"]"><span class="sr-only">@Localizer["New"]</span></span>
                                 }
-                                @if (!string.IsNullOrEmpty(row.Item.Asked))
-                                {
-                                    <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
-                                }
-                            }
-                        </div>
-                        <div class="inbox-facts text-muted">
-                            @if (!row.IsGroup)
+                            </span>
+                            @if (!row.IsWithin)
                             {
-                                @if (row.Item.Standing.IsSettled)
+                                @if (IconOf(row.Item.Kind) is { } icon)
                                 {
-                                    <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
-                                }
-                                else if (row.Item.Standing.DueDate is { } due)
-                                {
-                                    <DueWhen Day="due" IsRequested="row.Item.Standing.IsRequestedDate"/>
-                                }
-                                @if (row.Item.Standing.MoreCount > 0)
-                                {
-                                    <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(row.Item.Standing.MoreCount), row.Item.Standing.MoreCount]</span>
-                                }
-                            }
-                            @if (Shown == InboxView.Snoozed && row.Item.SnoozedUntil is { } until)
-                            {
-                                <span class="snoozed-until">@Localizer["SnoozedUntil"] <RelativeTime At="until"/></span>
-                            }
-                        </div>
-                        <div class="inbox-end">
-                            <span class="inbox-time"><RelativeTime At="row.Item.At"/></span>
-                            <div class="row-tools">
-                                @if (IsFeed)
-                                {
-                                    <SnoozeMenu Key="@row.Key" ItemText="@row.Text" OnPick="period => SnoozeAsync([row], period)"/>
+                                    <span class="avatar-initials avatar-initials-sm" aria-hidden="true"><Icon Name="icon" Class="size-3.5"/></span>
                                 }
                                 else
                                 {
-                                    <ActionButton Id="@($"restore-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", row.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
-                                                  OnClick="() => RestoreAsync([row])"/>
+                                    <ActorAvatar Actor="row.Item.Actor" IsSmall="true"/>
                                 }
-                                @if (CanArchive)
+                            }
+                            <div class="inbox-words">
+                                @if (row.IsGroup)
                                 {
-                                    <ActionButton Id="@($"archive-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", row.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
-                                                  OnClick="() => ArchiveAsync([row])"/>
+                                    <InboxGroupFold Row="row" IsOpen="IsUnfolded(row)" OnTurn="() => Turn(row)"/>
+                                }
+                                else
+                                {
+                                    <a id="@row.LinkId" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, row.Item.Id)" title="@row.Text" aria-current="@(row.Has(Item) ? "true" : null)">
+                                        @if (row.IsWithin && row.Item.Subject is { } name)
+                                        {
+                                            <span class="inbox-which"><UserText Text="@name"/></span>
+                                        }
+                                        else
+                                        {
+                                            <InboxSentence Row="row"/>
+                                        }
+                                    </a>
+                                    @if (row.IsWithin && row.Item.TaskProject is { } project)
+                                    {
+                                        <span class="inbox-project text-muted" title="@project"><UserText Text="@project"/></span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(row.Item.Asked))
+                                    {
+                                        <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
+                                    }
                                 }
                             </div>
-                        </div>
-                        @if (row.Item.AccessRequest is { } request)
-                        {
-                            <div class="inbox-answer"><AccessRequestAnswer Kind="row.Item.Kind" Request="request" OnChanged="ReloadAsync"/></div>
-                        }
-                    </ItemTemplate>
-                </ItemList>
-                <RowHighlight @key="_itemsView" Rows="Rows" PutAway="PutAway" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
+                            <div class="inbox-facts text-muted">
+                                @if (!row.IsGroup)
+                                {
+                                    @if (row.Item.Standing.IsSettled)
+                                    {
+                                        <span class="item-settled">@Localizer["NoLongerWaiting"]</span>
+                                    }
+                                    else if (row.Item.Standing.DueDate is { } due)
+                                    {
+                                        <DueWhen Day="due" IsRequested="row.Item.Standing.IsRequestedDate"/>
+                                    }
+                                    @if (row.Item.Standing.MoreCount > 0)
+                                    {
+                                        <span class="item-more whitespace-nowrap">@Localizer["InboxMoreWaiting".PluralKey(row.Item.Standing.MoreCount), row.Item.Standing.MoreCount]</span>
+                                    }
+                                }
+                                @if (Shown == InboxView.Snoozed && row.Item.SnoozedUntil is { } until)
+                                {
+                                    <span class="snoozed-until">@Localizer["SnoozedUntil"] <RelativeTime At="until"/></span>
+                                }
+                            </div>
+                            <div class="inbox-end">
+                                <span class="inbox-time"><RelativeTime At="row.Item.At"/></span>
+                                <div class="row-tools">
+                                    @if (IsFeed)
+                                    {
+                                        <SnoozeMenu Key="@row.Key" ItemText="@row.Text" OnPick="period => SnoozeAsync([row], period)"/>
+                                    }
+                                    else
+                                    {
+                                        <ActionButton Id="@($"restore-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", row.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
+                                                      OnClick="() => RestoreAsync([row])"/>
+                                    }
+                                    @if (CanArchive)
+                                    {
+                                        <ActionButton Id="@($"archive-{row.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", row.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
+                                                      OnClick="() => ArchiveAsync([row])"/>
+                                    }
+                                </div>
+                            </div>
+                            @if (row.Item.AccessRequest is { } request)
+                            {
+                                <div class="inbox-answer"><AccessRequestAnswer Kind="row.Item.Kind" Request="request" OnChanged="ReloadAsync"/></div>
+                            }
+                        </ItemTemplate>
+                    </ItemList>
+                </ListWindow>
+                <RowHighlight @key="_itemsView" Rows="Rows" PutAway="PutAway" OnReach="Reach" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
     </ChildContent>
@@ -246,6 +248,10 @@
     private IReadOnlyList<long> _openedAmong = [];
     private bool _isStepping;
     private string? _toFocus;
+    private ListWindow<InboxRow>? _window;
+
+    /// <summary>The element id of the row that the highlight or focus went to last; null for none.</summary>
+    private string? _reachedId;
 
     /// <summary>The view the address names; none for the first queue.</summary>
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.VIEW_QUERY)]
@@ -284,6 +290,16 @@
 
     /// <summary>The rows listed, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> Rows => _rows.Select(TargetOf).ToList();
+
+    /// <summary>The place among <see cref="_folded" /> of the last row that is open, selected or was reached; null for none.</summary>
+    private int? KeptPlace
+    {
+        get
+        {
+            HashSet<string?> kept = [_reachedId, .. Selection.Rows.Select(row => row.ElementId)];
+            return _rows.FindLast(row => row.Has(Item) || kept.Contains(row.ElementId)) is { } last ? PlaceOf(last) : null;
+        }
+    }
 
     /// <summary>What puts the selected rows away or back, as their own buttons do.</summary>
     private ItemPutAway PutAway => new()
@@ -442,6 +458,7 @@
         {
             _listedView = Shown;
             _listedAsNew.Clear();
+            _reachedId = null;
         }
 
         long? asked = NamedId;
@@ -490,7 +507,7 @@
     /// <summary>Lists the rows with those of unfolded groups below them, and what opens each day.</summary>
     private void ListRows()
     {
-        _rows = _folded.SelectMany(row => IsUnfolded(row) ? [row, .. row.Unfold()] : new[] { row }).ToList();
+        _rows = Unfold(_folded);
         _headings = [];
         if (!IsFeed || _calendar is not { } calendar)
             return;
@@ -504,6 +521,20 @@
 
             above = heading;
         }
+    }
+
+    /// <summary>The rows of <paramref name="folded" />, those of unfolded groups below them.</summary>
+    private List<InboxRow> Unfold(IReadOnlyList<InboxRow> folded) => folded.SelectMany(row => IsUnfolded(row) ? [row, .. row.Unfold()] : new[] { row }).ToList();
+
+    /// <summary>The place of <paramref name="row" />, or of the group it is in, among <see cref="_folded" />.</summary>
+    private int PlaceOf(InboxRow row) => _folded.FindIndex(folded => folded.Has(row.Item.Id));
+
+    /// <summary>Draws the row with <paramref name="elementId" /> when it is further down than those drawn.</summary>
+    private void Reach(string elementId)
+    {
+        _reachedId = elementId;
+        if (_rows.Find(row => row.ElementId == elementId) is { } reached)
+            _window?.Show(PlaceOf(reached));
     }
 
     private bool IsListedAsNew(InboxRow row) => row.Items.Any(item => _listedAsNew.Contains(item.Id));
@@ -595,6 +626,7 @@
 
         _unfolded.UnionWith(named.Items.Select(item => item.Id));
         ListRows();
+        _reachedId = named.ElementId;
         _toFocus = named.LinkId;
     }
 
@@ -675,6 +707,7 @@
         else if (isOpen)
             Close();
 
+        _reachedId = following?.ElementId;
         _toFocus = following?.LinkId ?? InboxTabs.IdOf(Shown);
         return;
 

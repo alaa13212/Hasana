@@ -58,6 +58,9 @@ public sealed class CopyReading
     /// <summary>Keeps <paramref name="answer" /> as the one to <paramref name="read" />.</summary>
     internal void Keep(StoredRead read, Task answer) => _answers[read.Key] = answer;
 
+    /// <summary>The late answer of this type that came; null when it failed or is still to come.</summary>
+    internal Task<TResult>? FindLate<TResult>() => _late.OfType<Task<TResult>>().FirstOrDefault(answer => answer.IsCompletedSuccessfully);
+
     /// <summary>Notes that a copy stood in for <paramref name="answer" />.</summary>
     internal void NoteLate(Task answer) => _late.Add(answer);
 }
