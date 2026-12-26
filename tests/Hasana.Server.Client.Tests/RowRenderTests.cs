@@ -260,12 +260,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         page.WaitForElement($"#task-{CHANGED}");
         Assert.Equal(LONG - 1, page.FindComponents<TaskFlags>().Count);
         Assert.Empty(page.FindAll($"[aria-busy='true'], #assignee-of-{CHANGED}"));
-        RowRenders renders = new(page);
 
-        await page.InvokeAsync(() => held.SetResult([_rights]));
-
-        page.WaitForElement($"#assignee-of-{CHANGED}");
-        Assert.Equal((1, 0), renders.Since());
+        await AssertRightsRenderTheirRowAsync(page, held);
     }
 
     [Fact]
@@ -279,12 +275,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         await WaitOutRightsAsync(page);
         page.WaitForElement($"#task-{CHANGED}");
         Assert.Empty(page.FindAll($"#assignee-of-{CHANGED}"));
-        RowRenders renders = new(page);
 
-        await page.InvokeAsync(() => held.SetResult([_rights]));
-
-        page.WaitForElement($"#assignee-of-{CHANGED}");
-        Assert.Equal((1, 0), renders.Since());
+        await AssertRightsRenderTheirRowAsync(page, held);
     }
 
     [Fact]
@@ -385,6 +377,17 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
     private TaskCompletionSource<IReadOnlyList<TaskRowRights>> HoldRights() =>
         Server.HoldNext<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default));
+
+    /// <summary>Answers <paramref name="held" /> with the rights to one task, whose row alone then renders with them.</summary>
+    private async Task AssertRightsRenderTheirRowAsync(IRenderedComponent<ProjectPage> page, TaskCompletionSource<IReadOnlyList<TaskRowRights>> held)
+    {
+        RowRenders renders = new(page);
+
+        await page.InvokeAsync(() => held.SetResult([_rights]));
+
+        page.WaitForElement($"#assignee-of-{CHANGED}");
+        Assert.Equal((1, 0), renders.Since());
+    }
 
     /// <summary>Lets the time pass that rows wait for the rights to them.</summary>
     private async Task WaitOutRightsAsync(IRenderedComponent<ProjectPage> page)
