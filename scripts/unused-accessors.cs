@@ -1,7 +1,7 @@
 // Fails on a property accessor that no code of the solution calls, and on a positional record property nothing reads:
-// inspectcode's UnusedAutoPropertyAccessor and NotAccessedPositionalProperty, which it finds only with its slow
-// solution-wide analysis. The same ReSharper comments switch a report off. It reads the built assemblies, tests included,
-// so build Hasana.slnx first. Run: dotnet run scripts/unused-accessors.cs
+// ReSharper's UnusedAutoPropertyAccessor and NotAccessedPositionalProperty, which analyzers cannot find because they see
+// one project at a time. ReSharper's comments switch a report off. It reads the built assemblies, tests included, so
+// build Hasana.slnx first. Run: dotnet run scripts/unused-accessors.cs
 
 #:property RunAnalyzers=false
 

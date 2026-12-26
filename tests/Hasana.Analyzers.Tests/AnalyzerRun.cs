@@ -27,6 +27,11 @@ internal static class AnalyzerRun
         new WorkChangeAnalyzer(),
         new ResultRecordFactoryAnalyzer(),
         new IsolatedNameAnalyzer(),
+        new HiddenNameAnalyzer(),
+        new RedundantArgumentAnalyzer(),
+        new DateCultureAnalyzer(),
+        new GenericStaticAnalyzer(),
+        new RazorUsingAnalyzer(),
     ];
 
     private static readonly MetadataReference[] REFERENCES = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

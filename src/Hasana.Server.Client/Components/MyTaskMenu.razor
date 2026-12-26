@@ -3,8 +3,8 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <MoreActionsMenu Id="@Id" Name="@Name" @bind-IsOpen="_isOpen">
-    <MoreActionsItem Id="@($"{Id}-up")" MenuId="@Id" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnStep.InvokeAsync(true)"/>
-    <MoreActionsItem Id="@($"{Id}-down")" MenuId="@Id" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnStep.InvokeAsync(false)"/>
+    <MoreActionsItem Id="@($"{Id}-up")" MenuId="@Id" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => MoveAsync(OnStep, true)"/>
+    <MoreActionsItem Id="@($"{Id}-down")" MenuId="@Id" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => MoveAsync(OnStep, false)"/>
     @if (Others.Count > 0)
     {
         <div class="menu-last" role="group" aria-labelledby="@($"{Id}-sections")">
@@ -12,7 +12,7 @@
             @foreach (MyTaskGroup group in Others)
             {
                 <MoreActionsItem @key="group.SectionId ?? 0" Id="@($"{Id}-to-{group.SectionId?.ToString(CultureInfo.InvariantCulture) ?? "recent"}")" MenuId="@Id" Text="@(group.Name ?? Localizer["RecentlyAssigned"])"
-                               OnClick="() => OnMoveTo.InvokeAsync(group.SectionId)">
+                               OnClick="() => MoveAsync(OnMoveTo, group.SectionId)">
                     @if (group.Name is { } name)
                     {
                         <UserText Text="@name"/>
@@ -57,4 +57,11 @@
     /// <summary>Runs with the section the person moves the task to, or null for Recently assigned.</summary>
     [Parameter]
     public EventCallback<long?> OnMoveTo { get; set; }
+
+    /// <summary>Has <paramref name="move" /> move the task to <paramref name="place" />, after which the menu is closed.</summary>
+    private async Task MoveAsync<TPlace>(EventCallback<TPlace> move, TPlace place)
+    {
+        await move.InvokeAsync(place);
+        _isOpen = false;
+    }
 }
