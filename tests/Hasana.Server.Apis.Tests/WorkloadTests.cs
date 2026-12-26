@@ -9,6 +9,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using ModelContextProtocol.Client;
@@ -188,6 +189,31 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Assert.Equal([new WorkloadTask(null, null, null, Cast.Week, Cast.Week.AddDays(7), WorkloadTaskKind.Private)], seenByMona.Tasks);
         Assert.Equal((0m, 0m, 1m), (seenByMona.Weeks[0].InView, seenByMona.Weeks[0].Other, seenByMona.Weeks[0].Private));
         Assert.Equal(("Hush", WorkloadTaskKind.Other), (seenBySara.Tasks[0].Name, seenBySara.Tasks[0].Kind));
+    }
+
+    [Fact]
+    public async Task Subtasks_and_Milestones_are_each_private_until_the_reader_follows_a_task_above_or_below()
+    {
+        long secret = await Cast.Dina.CreateProjectAsync("Secret", (Cast.DesignId, ItemVisibility.Private));
+        await Cast.Dina.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.DesignId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
+        long parent = await TaskOfAsync(Cast.Sara, new Work("Hush", Cast.Week, Project: secret, By: Cast.Dina));
+        long subtask = await Cast.Dina.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Part of it" }, Ct);
+        await Cast.Dina.AssignAsync(subtask, Cast.Sara.Id);
+        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(subtask, Cast.Week.AddDays(1)), Ct);
+        long milestone = await TaskOfAsync(Cast.Sara, new Work("Launch", Cast.Week.AddDays(2), Project: secret, By: Cast.Dina));
+        await Cast.Dina.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
+
+        IReadOnlyList<WorkloadTask> before = Member(await ReadAsync(Cast.Mona), Cast.Sara).Tasks;
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            db.TaskFollowers.Add(new TaskFollower { TaskId = subtask, PersonId = Cast.Mona.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        IReadOnlyList<WorkloadTask> after = Member(await ReadAsync(Cast.Mona), Cast.Sara).Tasks;
+
+        Assert.Equal(Enumerable.Repeat((WorkloadTaskKind.Private, (string?)null), 3), before.Select(task => (task.Kind, task.Name)));
+        Assert.Equal([(WorkloadTaskKind.Other, "Hush"), (WorkloadTaskKind.Other, "Part of it"), (WorkloadTaskKind.Private, null)], after.Select(task => (task.Kind, task.Name)));
     }
 
     [Fact]
