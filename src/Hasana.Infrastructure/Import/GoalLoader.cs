@@ -85,10 +85,9 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
     private void Measure(ImportedGoal arrival)
     {
         (_, Goal goal, AsanaGoalMeasure brought, ImportReport report) = arrival;
-        DateTimeOffset now = clock.GetUtcNow();
-        goal.MeasureBy(brought.Measure, now);
+        goal.MeasureBy(brought.Measure, goal.CreatedAt);
         if (goal.Measure.Kind.IsByHand() && brought.Value is { } number)
-            db.GoalValues.Add(new GoalValue { Goal = goal, Line = goal.Line, Kind = goal.Measure.Kind, Unit = goal.Measure.Unit, Number = number, At = now });
+            db.GoalValues.Add(new GoalValue { Goal = goal, Line = goal.Line, Kind = goal.Measure.Kind, Unit = goal.Measure.Unit, Number = number, At = goal.CreatedAt });
 
         if (brought.Loss is { } loss)
             report.Add(loss);
