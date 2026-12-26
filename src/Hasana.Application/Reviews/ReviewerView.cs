@@ -11,4 +11,10 @@ public sealed record ReviewerView(PersonSummary Person, Verdict? Standing = null
     public static ReviewerView From(Deliverable deliverable, ReviewReviewer reviewer) =>
         new(PersonSummary.From(reviewer.Person), deliverable.StandingOf(reviewer.PersonId),
             deliverable.IsFromEarlierRound(reviewer.PersonId), reviewer.IsRequired, deliverable.IsApprovedBeforeChange(reviewer.PersonId));
+
+    /// <summary>The view of <paramref name="person" />, who has not answered.</summary>
+    public static ReviewerView Asked(PersonSummary person) => new(person);
+
+    /// <summary>The reviewer with <paramref name="verdict" /> as what counts now; null for nothing yet.</summary>
+    public ReviewerView Answering(Verdict? verdict) => new(Person, verdict, IsRequired: IsRequired);
 }

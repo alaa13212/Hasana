@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
@@ -75,6 +76,10 @@ public static class MarkdownReadingExtensions
         HtmlEntityInline entity => entity.Transcoded.ToString(),
         _ => string.Empty,
     };
+
+    /// <summary>The words a reader sees in <paramref name="markdown" /> as one paragraph of HTML; empty when there are none.</summary>
+    public static string ToPlainHtml(this string markdown) =>
+        string.IsNullOrWhiteSpace(markdown) ? string.Empty : $"<p dir=\"auto\">{WebUtility.HtmlEncode(markdown.ParseMarkdown().PlainText(isMentionKept: true).Trim())}</p>";
 
     /// <summary>How many characters <paramref name="markdown" />, as a person sends it, has besides the names in its Mentions.</summary>
     public static int LengthWithoutNames(this string markdown) => PlainDocument.LengthWithoutNames(markdown);

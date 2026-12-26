@@ -42,4 +42,8 @@ public sealed record DecisionRequestView(
             decision.SupersededBy.Count > 0,
             SupersedingDecisionView.From(decision, reading.ReadableProjectIds));
     }
+
+    /// <summary>The view of what <paramref name="form" /> asks for the first time, before it has an id, with what <paramref name="asking" /> holds.</summary>
+    public static DecisionRequestView Asked(DecisionRequestForm form, UnsentDecisionRequest asking) =>
+        new(0, 0, form.IsRequired, IsWaiting: true, IsOpen: true, IsDecided: false, [DecisionRoundView.Asked(form, asking)]);
 }

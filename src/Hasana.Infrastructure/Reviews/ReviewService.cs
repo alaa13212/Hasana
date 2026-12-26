@@ -302,7 +302,9 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IEnumerable<long> defaults = offered.Select(type => type.ReviewerId).OfType<long>();
         List<PersonSummary> named = candidates.Concat(eligible.Where(person => defaults.Contains(person.Id))).DistinctBy(person => person.Id).ToList();
         IReadOnlyList<DeliverableKindView> offeredKinds = (await kinds.ReadOfferedAsync(task, cancellationToken)).Select(DeliverableKindView.From).ToList();
-        return new ReviewRequestOptions(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, offeredKinds);
+        long? suggestedId = await reviewers.FindSuggestedAsync(task, new ReviewAsking(personId, candidates), cancellationToken);
+        AskableReviewers askable = new(named, eligible.Where(person => required.Contains(person.Id)).ToList(), teams, offered, suggestedId);
+        return ReviewRequestOptions.From(askable, offeredKinds);
     });
 
     public async Task<IReadOnlyList<PersonSummary>> GetRouteCandidatesAsync(long taskId, long deliverableId, CancellationToken cancellationToken)

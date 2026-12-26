@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.WizardRounds;
 
@@ -25,6 +26,25 @@ public sealed record WizardRoundSummary(long AttachmentId, string Title)
 
     /// <summary>The summary of <paramref name="round" />, which <paramref name="file" /> holds.</summary>
     public static WizardRoundSummary Of(Attachment file, WizardRound round) => new(file.Id, round.Title) { Total = round.Questions.Count };
+
+    /// <summary>The summary with <paramref name="person" /> asked to answer when <paramref name="isAsked" />, else no longer asked.</summary>
+    public WizardRoundSummary Asking(PersonSummary person, bool isAsked)
+    {
+        WizardProgress progress = (People.FirstOrDefault(known => known.Person.Id == person.Id) ?? WizardProgress.NotBegun(person)).Asked(isAsked);
+        List<WizardProgress> others = People.Where(known => known.Person.Id != person.Id).ToList();
+        return this with
+        {
+            People =
+            [
+                .. others.Where(known => known.IsAsked).Concat(isAsked ? [progress] : []).OrderBy(known => known.Person.Name, StringComparer.CurrentCultureIgnoreCase),
+                .. others.Where(known => !known.IsAsked),
+                .. !isAsked && progress.HasBegun ? [progress] : Array.Empty<WizardProgress>(),
+            ],
+        };
+    }
+
+    /// <summary>The summary once someone closed the round, or reopened it.</summary>
+    public WizardRoundSummary Closed(bool isClosed) => this with { IsClosed = isClosed };
 
     /// <summary>The summary with what <paramref name="readout" /> read beside the file.</summary>
     public WizardRoundSummary With(WizardRoundReadout readout) => this with { IsClosed = readout.IsClosed, CanChange = readout.CanChange, People = readout.People };
