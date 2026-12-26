@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Dependencies;
@@ -27,6 +28,12 @@ internal interface IDependencyLinks
     /// <summary>Removes every dependency of the tasks for good, within an open change holding them.</summary>
     Task RemoveOfAsync(long[] taskIds, CancellationToken cancellationToken);
 
-    /// <summary>Gives <paramref name="toTaskId" /> the dependencies of <paramref name="fromTaskId" />, dropping those that would link a task to itself, repeat one it has, make a circle or pass the limit, within an open change holding both.</summary>
-    Task MoveAsync(long fromTaskId, long toTaskId, CancellationToken cancellationToken);
+    /// <summary>Gives the original of <paramref name="merge" /> the dependencies of the duplicate, noting both in it and dropping those that would link a task to itself, repeat one it has, make a circle or pass the limit, within an open change holding both.</summary>
+    Task MoveAsync(MergeChange merge, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Gives the duplicate of <paramref name="merge" /> the dependencies it had and takes those the original got away, within an open change holding every task involved;
+    ///     refuses with <see cref="Refusal.UndoChangedSince" /> when one may not be made any more.
+    /// </summary>
+    Task MoveBackAsync(MergeChange merge, CancellationToken cancellationToken);
 }

@@ -11,4 +11,7 @@ public sealed class MergeDuplicateForm
     /// <summary>The id of the task that stays; null until one is picked.</summary>
     [Chosen(Refusal.UnknownTask)]
     public long? OriginalId { get; set; }
+
+    /// <summary>Whether the notices wait until the person closes the offer to undo the merge.</summary>
+    public bool IsNoticeHeld { get; set; }
 }

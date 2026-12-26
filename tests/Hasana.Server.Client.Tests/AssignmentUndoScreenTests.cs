@@ -87,6 +87,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
+            .Add(component => component.Change, change => change.Send())
             .Add(component => component.LinkOf, id => $"/tasks/{id}"));
         triage.WaitForElement("#intake-assign-21");
 

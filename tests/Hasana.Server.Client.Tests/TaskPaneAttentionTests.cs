@@ -90,7 +90,7 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
 
         Assert.Equal(note, pane.Find("#triage-no-people").TextContent.Trim());
         Assert.Empty(pane.FindAll("#accept-task-open"));
-        Assert.Contains("btn-primary", pane.Find("#forward-task-open").ClassList);
+        Assert.Contains("btn-primary", pane.Find("#forward-task > .btn").ClassList);
         AssertFitsAPhone(pane);
     }
 

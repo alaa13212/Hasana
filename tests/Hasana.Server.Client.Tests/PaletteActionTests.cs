@@ -3,7 +3,6 @@ using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
-using Hasana.Application.Intake;
 using Hasana.Application.Likes;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Palette;
@@ -183,10 +182,10 @@ public sealed class PaletteActionTests : ShortcutContextBase
     [Theory]
     [InlineData("Accept", "accept-task-open")]
     [InlineData("Ask requester", "ask-requester-open")]
-    [InlineData("Forward", "forward-task-open")]
-    [InlineData("Merge", "merge-task-open")]
+    [InlineData("Forward", "forward-task")]
+    [InlineData("Merge", "merge-task-button")]
     [InlineData("Decline", "decline-task-open")]
-    public async Task Each_triage_choice_opens_its_dialog(string action, string button)
+    public async Task Each_triage_choice_opens_its_control(string action, string button)
     {
         Answer(TO_DO with { Triage = new TriageRights(CanTriage: true, CanClaim: true), Requester = DefaultServerAnswers.OMAR, Assignee = null });
         IRenderedComponent<TaskPane> pane = ShowPane();
@@ -272,19 +271,17 @@ public sealed class PaletteActionTests : ShortcutContextBase
     [Theory]
     [InlineData("Accept", "accept-task-open")]
     [InlineData("Ask requester", "ask-requester-open")]
-    [InlineData("Forward", "forward-task-open")]
-    [InlineData("Merge", "merge-task-open")]
+    [InlineData("Forward", "forward-task")]
+    [InlineData("Merge", "merge-task-button")]
     [InlineData("Decline", "decline-task-open")]
-    public async Task Each_triage_choice_of_a_highlighted_row_opens_its_dialog_once_its_people_are_read(string action, string button)
+    public async Task Each_triage_choice_of_a_highlighted_row_opens_its_control_once_its_people_are_read(string action, string button)
     {
         Answer(TO_DO with { Triage = new TriageRights(CanTriage: true, CanClaim: true), Requester = DefaultServerAnswers.OMAR, Assignee = null });
-        TaskCompletionSource<IReadOnlyList<OriginalChoice>> originals = Server.HoldNext<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default));
         IRenderedComponent<ProjectPage> page = await ShowRowAsync();
         await OpenAsync();
         await PickFirstAsync(action);
         page.WaitForElement("#task-triage");
         TaskCompletionSource<IReadOnlyList<PersonSummary>> people = Server.HoldNext<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
-        originals.SetResult([]);
 
         people.SetResult([MYSELF]);
 

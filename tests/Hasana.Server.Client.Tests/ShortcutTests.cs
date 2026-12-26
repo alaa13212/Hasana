@@ -53,7 +53,7 @@ public sealed class ShortcutTests : LocalisedContextBase
     [Fact]
     public void The_letters_and_signs_are_those_the_switch_stops_and_no_two_shortcuts_share_a_key()
     {
-        Assert.Equal(["/", "?", "Shift j", "Shift k", "ShiftShift", "a", "c", "d", "e", "f", "gh", "gi", "gm", "gp", "gt", "h", "j", "k", "l", "m", "n", "p", "q", "r", "s", "t", "u", "z"], ShortcutKey.ALL.Where(key => key.IsPlainCharacter).Select(key => (key.IsWithShift ? "Shift " : null) + key.After + key.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["/", "?", "Shift j", "Shift k", "ShiftShift", "a", "b", "c", "d", "e", "f", "gh", "gi", "gm", "gp", "gt", "h", "i", "j", "k", "l", "m", "n", "p", "q", "r", "s", "t", "u", "w", "x", "z"], ShortcutKey.ALL.Where(key => key.IsPlainCharacter).Select(key => (key.IsWithShift ? "Shift " : null) + key.After + key.Key).Order(StringComparer.Ordinal));
         Assert.Distinct(ShortcutKey.ALL.Select(key => (key.After, key.Key, key.IsWithControl, key.IsWithShift)));
     }
 
@@ -95,7 +95,7 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.False(_keyboard.HasLetters);
         Assert.False(shell.Find("a[href=my-tasks]").HasAttribute("title"));
         Assert.False(shell.Find("#search-box").HasAttribute("aria-keyshortcuts"));
-        Assert.Equal(["Shift then Shift", "Q", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "A", "M", "D", "R", "C", "S", "N", "T", "P", "F", "L", "H", "E", "Z", "U", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
+        Assert.Equal(["Shift then Shift", "Q", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "A", "M", "I", "W", "B", "X", "D", "R", "C", "S", "N", "T", "P", "F", "L", "H", "E", "Z", "U", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
         Assert.Equal("Shortcut: Ctrl+/", Plain(shell.Find("#account-shortcuts").GetAttribute("title")));
         Assert.Equal("Control+/", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
     }

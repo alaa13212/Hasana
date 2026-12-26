@@ -729,11 +729,11 @@ internal static class DefaultServerAnswers
 
         server.Answer<IIntakeService, IntakeQuery, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default),
             query => query.TeamId == ART ? INTAKE_GROUPS : throw new RefusedException(Refusal.UnknownTeam));
-        server.Answer<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), [new OriginalChoice(31, "Rig the hero")]);
+        server.Answer<IIntakeService, IReadOnlyList<SearchSuggestion>>(service => service.FindOriginalsAsync(default!, default), [new SearchSuggestion(31, "Rig the hero")]);
         server.Answer<IIntakeService>(service => service.AskRequesterAsync(default!, default));
         server.Answer<IIntakeService, StatusChangeResult>(service => service.DeclineAsync(default!, default), StatusChangeResult.NONE);
-        server.Answer<IIntakeService>(service => service.MergeAsync(default!, default));
-        server.Answer<IIntakeService>(service => service.ForwardAsync(default!, default));
+        server.Answer<IIntakeService, StatusChangeResult>(service => service.MergeAsync(default!, default), StatusChangeResult.NONE);
+        server.Answer<IIntakeService, AssignmentChangeResult>(service => service.ForwardAsync(default!, default), AssignmentChangeResult.NONE);
         server.Answer<IIntakeService>(service => service.ClaimAsync(0, default));
 
         AnswerInbox(server, INBOX_ITEMS);

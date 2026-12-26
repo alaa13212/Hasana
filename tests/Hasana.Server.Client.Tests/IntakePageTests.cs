@@ -12,6 +12,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -134,13 +135,79 @@ public sealed class IntakePageTests : LocalisedContextBase
         ]);
         IRenderedComponent<IntakePage> page = Show();
 
-        Assert.Equal("Assign member", page.Find("#intake-assign-21").TextContent.Trim());
+        Assert.Equal("Assign", page.Find("#intake-assign-21").TextContent.Trim());
         Assert.Equal(2, page.OptionsOf("intake-assign-21").Count);
         page.Pick("intake-assign-21", 0);
 
         AssignTaskForm sent = Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
         Assert.Equal((21L, (long?)7, (long?)1), (sent.TaskId, sent.PersonId, sent.TeamId));
         Assert.Equal("intake-tasks-1", _elements.Focused[^1]);
+    }
+
+    [Fact]
+    public void Triaging_the_open_request_opens_the_next_with_focus_in_the_pane()
+    {
+        UseLanguage("en");
+        AnswerTwoRequests();
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/teams/1/intake?task=21");
+        IRenderedComponent<IntakePage> page = Show();
+
+        page.Pick("intake-assign-21", 0);
+
+        Assert.Equal("/teams/1/intake?task=22", new Uri(navigation.Uri).PathAndQuery);
+        Assert.Equal(TaskPane.PANE_ID, _elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("assign")]
+    [InlineData("forward")]
+    [InlineData("merge")]
+    [InlineData("decline")]
+    public void A_triaged_request_leaves_before_the_server_answers_and_comes_back_when_it_is_refused(string way)
+    {
+        UseLanguage("en");
+        AnswerTwoRequests();
+        IRenderedComponent<IntakePage> page = Show();
+        Action<Exception> refuse = Hold(way);
+
+        Triage(page, way);
+
+        Assert.Equal(["intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
+        Assert.Equal("intake-open-22", _elements.Focused[^1]);
+
+        refuse(new RefusedException(Refusal.NotInIntake));
+
+        page.WaitForElement("#intake-task-21");
+        Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
+        Assert.Contains("The task no longer waits in an Intake.", page.Markup);
+    }
+
+    [Fact]
+    public async Task Undoing_an_assignment_puts_the_request_back_in_its_place()
+    {
+        UseLanguage("en");
+        AnswerTwoRequests();
+        List<UndoOffer> offers = [];
+        Services.GetRequiredService<IUndoOffers>().Offered += Collect;
+        Guid token = Guid.NewGuid();
+        Server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), AssignmentChangeResult.NONE with { UndoToken = token });
+        IRenderedComponent<IntakePage> page = Show();
+        Assert.Contains("4 open", page.Find("#member-load-1-7").TextContent);
+        TaskCompletionSource<IReadOnlyList<IntakeGroup>> reading = Server.HoldNext<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default));
+        Triage(page, "assign");
+        Assert.Contains("5 open", page.Find("#member-load-1-7").TextContent);
+
+        Task undoing = page.InvokeAsync(Assert.Single(offers).PutBack!);
+
+        Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
+        Assert.Contains("4 open", page.Find("#member-load-1-7").TextContent);
+        reading.SetResult([TwoRequests()]);
+        await undoing;
+        Assert.Equal(token, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default))));
+        return;
+
+        void Collect(object? sender, UndoOffer made) => offers.Add(made);
     }
 
     [Fact]
@@ -351,8 +418,7 @@ public sealed class IntakePageTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowTriaged(new TriageRights(CanTriage: true, CanClaim: true));
 
         Assert.Equal(title, pane.Find("#task-triage h3").TextContent.Trim());
-        pane.Find("#triage-more-button").Click();
-        Assert.Equal([accept, claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task").Select(button => button.TextContent.Trim()));
+        Assert.Equal([accept, claim, ask, forward, merge, decline], pane.FindAll("#task-triage button[id$=-open], #claim-task, #forward-task, #merge-task-button").Select(button => button.TextContent.Trim()));
         AssertFitsAPhone(pane);
     }
 
@@ -394,12 +460,12 @@ public sealed class IntakePageTests : LocalisedContextBase
         Assert.Equal(outside, page.Find("#intake-task-21 #intake-outside-21").TextContent);
         page.Find("#intake-actions-21-button").Click();
         Assert.Equal(note, pane.Find("#outside-note").TextContent);
-        foreach (IElement button in new[] { page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open") })
-            Assert.Equal(("true", null, nobody), (button.GetAttribute("aria-disabled"), button.GetAttribute("commandfor"), button.GetAttribute("title")));
+        IElement asking = pane.Find("#ask-requester-open");
+        Assert.Equal(("true", null, nobody), (asking.GetAttribute("aria-disabled"), asking.GetAttribute("commandfor"), asking.GetAttribute("title")));
 
         List<string> said = [];
         Services.GetRequiredService<IShortcuts>().Said += Hear;
-        page.Find("#intake-ask-21-open").Click();
+        page.Find("#intake-ask-21").Click();
         pane.Find("#ask-requester-open").Click();
         Services.GetRequiredService<IShortcuts>().Said -= Hear;
         Assert.Equal([nobody, nobody], said);
@@ -413,10 +479,9 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
 
         Assert.Single(page.FindAll("#intake-outside-21"));
-        page.Find("#intake-actions-21-button").Click();
         Assert.Equal(outside, pane.Find("#task-outside").TextContent);
         Assert.Empty(pane.FindAll("#outside-note"));
-        Assert.All([page.Find("#intake-ask-21-open"), pane.Find("#ask-requester-open")], button => Assert.False(button.HasAttribute("aria-disabled")));
+        Assert.False(pane.Find("#ask-requester-open").HasAttribute("aria-disabled"));
 
         void Hear(object? sender, string words) => said.Add(words);
 
@@ -435,11 +500,10 @@ public sealed class IntakePageTests : LocalisedContextBase
         pane.Find("#claim-task").Click();
         pane.Find("#ask-question").Change("Which hero?");
         pane.Find("#ask-requester-form").Submit();
-        pane.Find("#forward-team").Change("1");
-        pane.Find("#forward-task-form").Submit();
-        pane.Find("#triage-more-button").Click();
-        pane.Find("#merge-original").Change("1");
-        pane.Find("#merge-task-form").Submit();
+        pane.Pick("forward-task", 0);
+        pane.Find("#merge-task-button").Click();
+        pane.Find("#merge-task-original-text").Input("rig");
+        pane.WaitForElement("#merge-task-original-pick-31").Click();
         pane.Find("#decline-reason").Change("Out of scope");
         pane.Find("#decline-task-form").Submit();
 
@@ -494,6 +558,49 @@ public sealed class IntakePageTests : LocalisedContextBase
             DefaultServerAnswers.SETUP_TASK_DETAIL with { Triage = rights, Requester = new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example") });
         return Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
     }
+
+    private static IntakeGroup TwoRequests() => DefaultServerAnswers.INTAKE_GROUPS[0] with
+    {
+        Tasks = [DefaultServerAnswers.INTAKE_GROUPS[0].Tasks[0], new IntakeRow(22, "Light the set", WorkStatus.ToDo, null, null)],
+        Members = [new MemberLoad(new PersonSummary(7, "Huda Karim", "huda@alnoor.example"), 4, 2, 1, 3)],
+        MemberCapacity = 6,
+    };
+
+    private static void Triage(IRenderedComponent<IntakePage> page, string way)
+    {
+        switch (way)
+        {
+            case "assign" or "forward":
+                page.Pick($"intake-{way}-21", 0);
+                break;
+            case "merge":
+                page.Find("#intake-merge-21-button").Click();
+                page.Find("#intake-merge-21-original-text").Input("rig");
+                page.WaitForElement("#intake-merge-21-original-pick-31").Click();
+                break;
+            default:
+                page.Find("#intake-actions-21-button").Click();
+                page.Find("#intake-decline-21").Click();
+                page.Find("#intake-decline-reason").Change("Out of scope");
+                page.Find("#intake-decline-form").Submit();
+                break;
+        }
+    }
+
+    private void AnswerTwoRequests()
+    {
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [TwoRequests()]);
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), [new TeamChoice(5, "Engineering", [])]);
+    }
+
+    /// <summary>Holds what triages a request <paramref name="way" />, and gives what refuses it.</summary>
+    private Action<Exception> Hold(string way) => way switch
+    {
+        "assign" => Server.HoldNext<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default)).SetException,
+        "forward" => Server.HoldNext<IIntakeService, AssignmentChangeResult>(service => service.ForwardAsync(default!, default)).SetException,
+        "merge" => Server.HoldNext<IIntakeService, StatusChangeResult>(service => service.MergeAsync(default!, default)).SetException,
+        _ => Server.HoldNext<IIntakeService, StatusChangeResult>(service => service.DeclineAsync(default!, default)).SetException,
+    };
 
     private IRenderedComponent<IntakePage> Show() => Render<IntakePage>(parameters => parameters.Add(page => page.TeamId, 1));
 }

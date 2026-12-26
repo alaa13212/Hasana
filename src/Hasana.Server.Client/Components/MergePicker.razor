@@ -1,0 +1,62 @@
+@using Hasana.Application.Intake
+@using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Browser
+@inject IIntakeService Intake
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="@Id" ButtonText="@Label" ButtonContent="Face" ButtonClass="@ButtonClass" Shortcut="Shortcut.MergeTask" MenuClass="merge-menu" IsOpen="_isOpen" IsOpenChanged="Turn">
+    <p class="merge-menu-title">@Localizer["DuplicateOf"]</p>
+    <TaskPicker Id="@SearchIdOf(Id)" Label="@Localizer["DuplicateOf"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="PickAsync"/>
+</MoreActionsMenu>
+
+@code {
+    private bool _isOpen;
+    private bool _isFocusOwed;
+
+    /// <summary>What the element ids of the button, the menu and the search start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Intake item to merge.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>What the button shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Face { get; set; } = null!;
+
+    /// <summary>What the button does, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>Runs with the task picked, which stays.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<SearchSuggestion> OnPick { get; set; }
+
+    /// <summary>What the element ids of the search in the picker with <paramref name="id" /> start with.</summary>
+    public static string SearchIdOf(string id) => $"{id}-original";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusAsync($"{SearchIdOf(Id)}-text");
+    }
+
+    private void Turn(bool isOpen) => _isOpen = _isFocusOwed = isOpen;
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) => Intake.FindOriginalsAsync(new LinkableQuery { TaskId = TaskId, Text = text }, CancellationToken.None);
+
+    private Task PickAsync(SearchSuggestion original)
+    {
+        _isOpen = false;
+        return OnPick.InvokeAsync(original);
+    }
+}

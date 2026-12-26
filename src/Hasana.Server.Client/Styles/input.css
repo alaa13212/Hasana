@@ -2975,7 +2975,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, .home-table .row-link, .deadline-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, .home-table .row-link, .deadline-table .row-link, .intake-table .row-link, .reassign-table .row-link, .merge-menu .list-row > .btn > :first-child, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -13030,7 +13030,57 @@
         font-size: 0.8125rem;
     }
 
-    /* Taking a request on is the one thing its row asks for; the rest waits in its menu. */
+    .intake-actions .cell-button {
+        position: relative;
+        z-index: 1;
+        flex: none;
+        justify-content: center;
+        inline-size: 2rem;
+        block-size: 2rem;
+        margin: 0;
+        padding: 0;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .triage-picker > .cell-button {
+        margin: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    @media (width >= 40rem) {
+        .dropdown-content.action-menu.merge-menu {
+            inline-size: 24rem;
+            max-inline-size: none;
+            padding: 0.6rem;
+        }
+    }
+
+    /* What is found keeps to itself inside a row of a table. */
+    .merge-menu .search-picker.search-picker .list-row.list-row {
+        display: block;
+        padding: 0;
+        border: 0;
+    }
+
+    .merge-menu .search-picker .list-row > .btn {
+        min-block-size: 2.25rem;
+    }
+
+    .merge-menu .search-picker .list-row > .btn > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .merge-menu-title {
+        margin-block-end: 0.4rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    /* Taking a request on is what its row asks for first; the other ways out of the Intake stand beside it. */
     .item-cell.intake-actions {
         justify-content: space-between;
         gap: 0.25rem;
@@ -13050,14 +13100,14 @@
     }
 
     .intake-table { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem; }
-    .intake-table.can-triage { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem 13rem; }
+    .intake-table.can-triage { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem 14.5rem; }
     .reassign-table { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .load-table { --item-columns: minmax(0, 1fr) minmax(6rem, 14rem) 11rem 6.5rem 7.5rem 8rem; }
 
     @container item-table (width < 60rem) {
         .intake-table.can-triage > .item-table-head,
         .intake-table.can-triage .list-row {
-            --item-columns: minmax(0, 1fr) 11.5rem 6rem 4.75rem 11.5rem;
+            --item-columns: minmax(0, 1fr) 10rem 6rem 4.75rem 14.5rem;
         }
 
         .load-table .list-row {
@@ -13160,7 +13210,7 @@
         }
 
         .item-table.intake-table.can-triage .list-row {
-            --item-columns: auto auto minmax(0, 1fr) 11.5rem;
+            --item-columns: auto auto minmax(0, 1fr) 14.5rem;
             column-gap: 0.75rem;
             padding-block: 0.4rem;
         }
@@ -13218,9 +13268,21 @@
             --item-indent: 0rem;
         }
 
+        /* Whom the requester has in mind goes under a name it does not fit beside. */
+        .intake-table .item-name {
+            flex-wrap: wrap;
+            row-gap: 0;
+        }
+
         .item-table .list-row > .item-cell.intake-actions {
             flex: 1 0 100%;
+            justify-content: flex-start;
+            gap: 1rem;
             padding-block: 0.35rem 0.25rem;
+        }
+
+        .intake-actions > .sheet-menu-button {
+            margin-inline-start: auto;
         }
 
         .load-table .list-row > .load-cell {
