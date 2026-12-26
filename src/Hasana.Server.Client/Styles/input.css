@@ -763,6 +763,26 @@
 
     .wizard-number {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.25rem;
+    }
+
+    .wizard-slider {
+        flex: 1 1 14rem;
+        min-inline-size: 0;
+    }
+
+    .wizard-slider-ends {
+        display: flex;
+        justify-content: space-between;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .wizard-number-typed {
+        display: flex;
         align-items: center;
         gap: 0.5rem;
     }
@@ -1503,7 +1523,24 @@
     }
 
     .wizard-number .input {
-        inline-size: 9rem;
+        inline-size: 7rem;
+    }
+
+    .wizard-slider > .range {
+        inline-size: 100%;
+        touch-action: pan-y;
+    }
+
+    /* Nothing is answered yet, wherever the thumb stands. */
+    .wizard-slider > .range.is-unset {
+        --range-fill: 0;
+        color: color-mix(in oklab, var(--color-base-content) 35%, var(--color-base-100));
+    }
+
+    @media (pointer: coarse) {
+        .wizard-slider > .range {
+            --range-thumb-size: 2rem;
+        }
     }
 
     .viewer-tools .icon {

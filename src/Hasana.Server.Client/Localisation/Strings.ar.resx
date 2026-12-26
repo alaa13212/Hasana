@@ -13857,4 +13857,7 @@
   <data name="InboxArchivedOther" xml:space="preserve">
     <value>أُرشف {0} عنصر.</value>
   </data>
+  <data name="WizardFinishing" xml:space="preserve">
+    <value>جارٍ الإنهاء…</value>
+  </data>
 </root>

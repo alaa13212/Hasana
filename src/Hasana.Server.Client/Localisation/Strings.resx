@@ -13857,4 +13857,7 @@
   <data name="InboxArchivedOther" xml:space="preserve">
     <value>Archived {0} items.</value>
   </data>
+  <data name="WizardFinishing" xml:space="preserve">
+    <value>Finishing…</value>
+  </data>
 </root>
