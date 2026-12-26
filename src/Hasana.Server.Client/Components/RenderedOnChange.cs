@@ -9,13 +9,13 @@ public sealed class RenderedOnChange<TInputs> : IComponent where TInputs : class
     private RenderHandle _handle;
     private TInputs? _shown;
 
-    /// <summary>Every value that <see cref="ChildContent" /> reads and that can change while it shows.</summary>
+    /// <summary>Every value that the content reads and that can change while it shows.</summary>
     [Parameter, EditorRequired]
     public TInputs Inputs { get; set; } = null!;
 
-    /// <summary>What is shown.</summary>
+    /// <summary>What is shown of the inputs.</summary>
     [Parameter, EditorRequired]
-    public RenderFragment ChildContent { get; set; } = null!;
+    public RenderFragment<TInputs> ChildContent { get; set; } = null!;
 
     public void Attach(RenderHandle renderHandle) => _handle = renderHandle;
 
@@ -31,6 +31,6 @@ public sealed class RenderedOnChange<TInputs> : IComponent where TInputs : class
     private void Build(RenderTreeBuilder builder)
     {
         _shown = Inputs;
-        ChildContent(builder);
+        ChildContent(Inputs)(builder);
     }
 }

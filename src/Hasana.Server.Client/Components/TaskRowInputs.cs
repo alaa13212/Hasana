@@ -1,3 +1,4 @@
+// ReSharper disable NotAccessedPositionalProperty.Global, UnusedAutoPropertyAccessor.Global -- only the comparison reads the day and the rights here; the cells take them from the calendar and TaskRowEditing.
 using Hasana.Application.Tasks;
 
 namespace Hasana.Server.Client.Components;

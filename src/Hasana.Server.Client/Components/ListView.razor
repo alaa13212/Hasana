@@ -219,37 +219,37 @@
         {
             TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Detail, OpenTaskId) : null };
             <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
-                <RenderedOnChange Inputs="inputs">
+                <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">
                             <span class="task-lane" @onclick:stopPropagation>
                                 @if (canDrag)
                                 {
-                                    <DragHandle Id="@HandleIdOf(task)" Name="@task.Name" OnNudged="places => NudgeItemAsync(task, places)"/>
+                                    <DragHandle Id="@HandleIdOf(row.Task)" Name="@row.Task.Name" OnNudged="places => NudgeItemAsync(row.Task, places)"/>
                                 }
-                                @if (task.SubtaskCount > 0)
+                                @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <ExpandButton Id="@($"task-expand-{task.Id}")" IsExpanded="_expanded.Contains(task.Id)" AriaLabel="@Localizer["SubtasksOf", task.Name.Isolated()]" OnClick="() => Toggle(task)"/>
+                                    <ExpandButton Id="@($"task-expand-{row.Task.Id}")" IsExpanded="row.Subtasks is not null" AriaLabel="@Localizer["SubtasksOf", row.Task.Name.Isolated()]" OnClick="() => Toggle(row.Task)"/>
                                 }
                             </span>
-                            <CompletionCheck Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))"/>
+                            <CompletionCheck Task="row.Task" CanEdit="row.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((row.Task, CompletionCheck.StatusOf(isDone)))"/>
                             <div class="task-name-line">
-                                <button id="@($"task-name-{task.Id}")" type="button" class="task-name link" title="@task.Name" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
-                                    <UserText Text="@task.Name"/>
+                                <button id="@($"task-name-{row.Task.Id}")" type="button" class="task-name link" title="@row.Task.Name" @onclick="() => OnOpenName.InvokeAsync(row.Task.Id)" @onclick:stopPropagation>
+                                    <UserText Text="@row.Task.Name"/>
                                 </button>
-                                @if (task.SubtaskCount > 0)
+                                @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", task.SubtaskCount]</span>
+                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", row.Task.SubtaskCount]</span>
                                 }
-                                <TaskFlags Task="task"/>
-                                <TaskRowLikes Id="@($"task-like-{task.Id}")" Task="task" OnChanged="OnChanged"/>
+                                <TaskFlags Task="row.Task"/>
+                                <TaskRowLikes Id="@($"task-like-{row.Task.Id}")" Task="row.Task" OnChanged="OnChanged"/>
                             </div>
                         </div>
-                        <TaskRowCells Task="task"><Lead><TaskAssigneeCell Task="task"/></Lead></TaskRowCells>
+                        <TaskRowCells Task="row.Task"><Lead><TaskAssigneeCell Task="row.Task"/></Lead></TaskRowCells>
                     </div>
-                    @if (AreSubtasksShown(task))
+                    @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>
