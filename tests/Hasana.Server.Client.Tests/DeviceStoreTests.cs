@@ -71,8 +71,8 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         await OpenAsync();
         StoredRead filtered = StoredRead.Find(MY_TASKS, [RemoteJson.ToElement(new MyTasksQuery { Offset = 7 })])!;
         StoredRead snoozed = StoredRead.Find(SNOOZED, [])!;
-        await Copies.KeepAsync(filtered, new StoredAnswer("{}"));
-        await Copies.KeepAsync(snoozed, new StoredAnswer("[]"));
+        await Copies.KeepAsync(filtered, new StoredAnswer("{}"u8.ToArray()));
+        await Copies.KeepAsync(snoozed, new StoredAnswer("[]"u8.ToArray()));
         Server.Refuse<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), Refusal.UnknownProject);
         Server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), []);
         _clock.Advance(TimeSpan.FromMinutes(1));
@@ -88,7 +88,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
     {
         await OpenAsync();
         for (long projectId = 0; projectId <= MOST_READ_AGAIN; projectId++)
-            await Copies.KeepAsync(ReadOf(projectId), new StoredAnswer("{}"));
+            await Copies.KeepAsync(ReadOf(projectId), new StoredAnswer("{}"u8.ToArray()));
 
         _clock.Advance(TimeSpan.FromMinutes(1));
 

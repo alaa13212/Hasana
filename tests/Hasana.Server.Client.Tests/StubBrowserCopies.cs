@@ -7,7 +7,11 @@ internal sealed class StubBrowserCopies : IBrowserCopies
 {
     private readonly List<string> _order = [];
 
+    /// <summary>The marked texts, by their key.</summary>
     public Dictionary<string, string> Texts { get; } = new();
+
+    /// <summary>The answer of each copy, by its key.</summary>
+    public Dictionary<string, byte[]> Answers { get; } = new();
 
     /// <summary>The label of each copy, by its key.</summary>
     public Dictionary<string, string> Labels { get; } = new();
@@ -19,6 +23,12 @@ internal sealed class StubBrowserCopies : IBrowserCopies
     {
         await Answering;
         return Texts.GetValueOrDefault(key);
+    }
+
+    public async Task<KeptCopy?> GetCopyAsync(string key)
+    {
+        await Answering;
+        return Answers.TryGetValue(key, out byte[]? answer) ? new KeptCopy(Labels.GetValueOrDefault(key), answer) : null;
     }
 
     public async Task<IReadOnlyList<string?>> GetLabelsAsync(IReadOnlyList<string> keys)
@@ -33,7 +43,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
         if (Texts.GetValueOrDefault(IBrowserCopies.OWNER) != copy.Owner)
             return;
 
-        Texts[copy.Key] = copy.Text;
+        Answers[copy.Key] = copy.Answer;
         Labels[copy.Key] = copy.Label;
         _order.Remove(copy.Key);
         _order.Insert(0, copy.Key);
@@ -56,7 +66,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
         await Answering;
         foreach (string key in keys)
         {
-            Texts.Remove(key);
+            Answers.Remove(key);
             Labels.Remove(key);
             _order.Remove(key);
         }
@@ -66,6 +76,7 @@ internal sealed class StubBrowserCopies : IBrowserCopies
     {
         await Answering;
         Texts.Clear();
+        Answers.Clear();
         Labels.Clear();
         _order.Clear();
     }

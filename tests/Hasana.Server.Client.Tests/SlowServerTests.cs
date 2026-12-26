@@ -187,7 +187,7 @@ public sealed class SlowServerTests : BunitContext
     private async Task<IRenderedComponent<Page>> OpenAsync(params string[] routes)
     {
         await _copies.BelongToAsync(1);
-        await _copies.KeepAsync(StoredRead.Find(routes[0], Page.ARGUMENTS)!, new StoredAnswer(JsonSerializer.Serialize("copy")));
+        await _copies.KeepAsync(StoredRead.Find(routes[0], Page.ARGUMENTS)!, new StoredAnswer(JsonSerializer.SerializeToUtf8Bytes("copy")));
         return Render<Page>(parameters => parameters.Add(page => page.Routes, routes));
     }
 

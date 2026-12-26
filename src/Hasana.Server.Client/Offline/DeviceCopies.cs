@@ -33,12 +33,11 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
     public async Task KeepAsync(StoredRead read, StoredAnswer answer)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        StoredCopy copy = new(now, answer.Json, StoredCopy.CURRENT);
         CopyLabel label = new(now, StoredCopy.CURRENT, answer.Names);
         int clearCount = ClearCount;
         await _settling;
         if (await ReadOwnerAsync() is { } owner && clearCount == ClearCount)
-            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(copy), JsonSerializer.Serialize(label), TextOf(owner)));
+            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(label), answer.Json, TextOf(owner)));
     }
 
     public Task ForgetAsync(StoredRead read) => InTimeAsync(browser.RemoveAsync([read.Key]));
@@ -99,7 +98,7 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
     }
 
     private async Task<StoredCopy?> ReadCopyAsync(StoredRead read) =>
-        await IsReadableAsync() && await browser.GetAsync(read.Key) is { } text ? StoredCopy.Read(text) : null;
+        await IsReadableAsync() && await browser.GetCopyAsync(read.Key) is { } kept ? StoredCopy.Read(kept) : null;
 
     /// <summary>The label of the copy of each of <paramref name="reads" />, in their order; null for one with no copy, and for each when the browser does not answer.</summary>
     private async Task<IReadOnlyList<CopyLabel?>> ReadLabelsAsync(IReadOnlyList<StoredRead> reads)

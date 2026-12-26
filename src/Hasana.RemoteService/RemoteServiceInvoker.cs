@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 
 namespace Hasana.RemoteService;
@@ -8,22 +9,36 @@ public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExc
 {
     private readonly IRemoteExceptionConverter[] _converters = converters.ToArray();
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+        (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
+
+    public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
-        RemoteEnvelope envelope = await SendAsync(route, arguments, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(route, arguments, cancellationToken);
+        if (IsUtf8(response.Content) && RemoteAnswerReader.Read<TResult>(await response.Content.ReadAsByteArrayAsync(cancellationToken)) is { } answer)
+            return answer;
+
+        RemoteEnvelope envelope = await ReadSuccessAsync(route, response, cancellationToken);
         if (envelope.Result is not { } result)
             throw new RemoteServiceException($"Remote call '{route}' returned no result.", (int)HttpStatusCode.OK);
 
-        return result.Deserialize<TResult>(RemoteJson.OPTIONS)!;
+        return new RemoteAnswer<TResult>(result.Deserialize<TResult>(RemoteJson.OPTIONS)!, null);
     }
 
-    public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        SendAsync(route, arguments, cancellationToken);
-
-    private async Task<RemoteEnvelope> SendAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    public async Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await http.PostAsJsonAsync($"{RemoteRoutes.PREFIX}/{route}", arguments,
-            RemoteJson.OPTIONS, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(route, arguments, cancellationToken);
+        await ReadSuccessAsync(route, response, cancellationToken);
+    }
+
+    private static bool IsUtf8(HttpContent content) => content.Headers.ContentType?.CharSet is not { } charset || charset.Trim('"').Equals(Encoding.UTF8.WebName, StringComparison.OrdinalIgnoreCase);
+
+    private Task<HttpResponseMessage> SendAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+        http.PostAsJsonAsync($"{RemoteRoutes.PREFIX}/{route}", arguments, RemoteJson.OPTIONS, cancellationToken);
+
+    /// <summary>The envelope in <paramref name="response" />, whose refusal or fault is thrown.</summary>
+    private async Task<RemoteEnvelope> ReadSuccessAsync(string route, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         RemoteEnvelope envelope = await ReadEnvelopeAsync(route, response, cancellationToken);
         ThrowIfFailed(envelope, (int)response.StatusCode);
         return envelope;
