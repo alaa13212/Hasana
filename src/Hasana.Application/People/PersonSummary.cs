@@ -1,3 +1,4 @@
+using Hasana.Application.SignIn;
 using System.Linq.Expressions;
 using Hasana.Application.Teams;
 using Hasana.Domain;
@@ -12,6 +13,9 @@ public sealed record PersonSummary(long Id, string Name, string Email) : INamed
     public static readonly Expression<Func<Person?, PersonSummary?>> FROM_PERSON_OR_NONE = person => person == null ? null : new PersonSummary(person.Id, person.Name, person.Email);
 
     private static readonly Func<Person?, PersonSummary?> SUMMARY_OF = FROM_PERSON_OR_NONE.Compile();
+
+    /// <summary>The person signed in, whose email is left out.</summary>
+    public static PersonSummary From(SignedInPerson person) => new(person.Id, person.Name, string.Empty);
 
     /// <summary>The summary of a person.</summary>
     public static PersonSummary From(Person person) => SUMMARY_OF(person)!;

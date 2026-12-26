@@ -44,6 +44,36 @@ public sealed record GoalDetail(
     /// <summary>The goal's Goal members, by name.</summary>
     public IReadOnlyList<PersonSummary> Members { get; init; } = [];
 
+    /// <summary>Whether the caller may make a goal under this one.</summary>
+    public bool CanAddSubgoals { get; init; }
+
+    /// <summary>The page once <paramref name="edit" /> is made to the goal.</summary>
+    public GoalDetail With(GoalEditBase edit) => edit switch
+    {
+        GoalEditBase.ToName named => this with { Name = named.Name },
+        GoalEditBase.ToOwner named => this with { Owner = named.Owner },
+        GoalEditBase.ToPeriod moved => this with { Period = moved.Period, IsOverdue = !IsClosed && moved.Period.IsPastOn(moved.Today) },
+        GoalEditBase.ToStatus said => this with { Status = said.Status },
+        GoalEditBase.ToCadence owed => this with { StatusCadence = owed.Cadence },
+        GoalEditBase.ToVisibility made => this with { Visibility = made.Visibility },
+        _ => this,
+    };
+
+    /// <summary>The page once the goal is closed with <paramref name="result" />, or reopened for null.</summary>
+    public GoalDetail Closed(GoalStatus? result) => this with
+    {
+        Status = result,
+        IsClosed = result is not null,
+        IsOverdue = result is null && Period.IsPastOn(Calendar.Today),
+        CanAddSubgoals = CanAddSubgoals && result is null,
+    };
+
+    /// <summary>The page once <paramref name="person" /> is a Goal member.</summary>
+    public GoalDetail WithMember(PersonSummary person) => this with { Members = [.. Members.Where(member => member.Id != person.Id), person] };
+
+    /// <summary>The page once the person with <paramref name="personId" /> is no Goal member.</summary>
+    public GoalDetail WithoutMember(long personId) => this with { Members = Members.Where(member => member.Id != personId).ToList() };
+
     /// <summary>The page of <paramref name="goal" />, whose team, owner and members with their people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalDetail From(Goal goal, GoalReadout readout) =>
         new(goal.Id, goal.Name, goal.TeamId, goal.Team?.Name, goal.Owner is null ? null : PersonSummary.From(goal.Owner), goal.Period, !goal.IsClosed && goal.Period.IsPastOn(readout.Calendar.Today),
@@ -51,6 +81,7 @@ public sealed record GoalDetail(
         {
             DescriptionVersion = goal.DescriptionVersion,
             CanDelete = readout.CanDelete,
+            CanAddSubgoals = readout.CanAddSubgoals,
             Visibility = goal.Visibility,
             Status = readout.Status,
             IsClosed = goal.IsClosed,
@@ -68,4 +99,8 @@ public sealed record GoalReadout(
     IReadOnlyList<GoalActivityView> LatestActivity,
     bool HasMoreActivity,
     GoalCalendar Calendar,
-    GoalStatus? Status);
+    GoalStatus? Status)
+{
+    /// <summary>Whether the caller may make a goal under it.</summary>
+    public bool CanAddSubgoals { get; init; }
+}
