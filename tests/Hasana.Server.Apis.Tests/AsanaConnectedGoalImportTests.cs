@@ -10,7 +10,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What the goals of the crawl arrive connected to, how far that makes them and what the Import report says of the rest.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaConnectedGoalImportTests(PostgresContainer postgres) : AsanaGoalImportTestsBase(postgres)
 {
     private const string BY_SUBGOALS = """{"unit":"percentage","progress_source":"subgoal_progress","current_number_value":0.62,"current_display_value":"62%"}""";

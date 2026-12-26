@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Which imported tasks a project's Report and its Activity grid count.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaReportImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     [Fact]

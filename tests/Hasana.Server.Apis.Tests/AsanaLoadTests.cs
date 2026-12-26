@@ -18,7 +18,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The load of the Raw crawl into Hasana: a trial that can be removed and the one bulk import.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

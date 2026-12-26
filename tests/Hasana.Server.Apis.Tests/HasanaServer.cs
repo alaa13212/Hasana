@@ -343,7 +343,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
-            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new Connections(null)));
+            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new OwnNames(null), new Connections(null)));
             ServiceDescriptor settings = services.Last(descriptor => descriptor.ServiceType == typeof(IConfiguration));
             services.AddSingleton<IConfiguration>(provider => new CallingTestConfiguration((IConfiguration)(settings.ImplementationInstance ?? settings.ImplementationFactory!(provider))));
             services.AddHttpContextAccessor();

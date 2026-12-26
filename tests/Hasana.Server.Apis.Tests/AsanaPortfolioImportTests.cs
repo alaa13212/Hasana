@@ -16,7 +16,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The portfolios of the crawl: the team each goes to, and how a trial and the bulk import bring them in.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : AsanaTeamRowImportTestsBase(postgres)
 {
     [Fact]

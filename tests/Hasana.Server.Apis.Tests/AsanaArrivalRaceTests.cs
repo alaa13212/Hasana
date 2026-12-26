@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>An admin's choice of how an Asana user arrives, made while a crawl finishes.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaArrivalRaceTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string USERS_SAVED = "UPDATE asana_users";

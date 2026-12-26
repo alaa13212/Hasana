@@ -122,6 +122,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
         await ExecuteAsync(templateConnection, NUMBER_APART);
+        await ExecuteAsync(templateConnection, OwnNames.Schema);
 
         NpgsqlConnection.ClearAllPools();
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);

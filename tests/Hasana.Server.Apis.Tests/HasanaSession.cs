@@ -93,7 +93,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         Clock = new FakeTimeProvider(start);
         _test = new CallingTest(new OutsideWorld(Clock), reading, rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new Connections(_test));
+        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new OwnNames(_test), new Connections(_test));
         _database = options.Options;
     }
 

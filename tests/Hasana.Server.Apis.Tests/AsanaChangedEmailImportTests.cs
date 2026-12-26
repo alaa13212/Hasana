@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Which person an Asana user is to an import once that person's email changed in Hasana.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaChangedEmailImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     private const string EARLIER = "noura@alnoor.example";

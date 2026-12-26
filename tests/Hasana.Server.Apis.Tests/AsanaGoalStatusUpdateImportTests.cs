@@ -14,7 +14,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Status updates the goals of the crawl arrive with, how closed ones arrive, and when open ones remind their owner.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres) : AsanaGoalImportTestsBase(postgres)
 {
     private const string LINA = "\"author\":{\"gid\":\"600\",\"name\":\"Lina Haddad\"}";

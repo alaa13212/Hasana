@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What follows the bulk import: a project crawled later is imported on its own, and the admin closes the import.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaCloseAndLaterImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string SHARED_TASKS = """

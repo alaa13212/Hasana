@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The small copies of pictures that come from Asana.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaPictureImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     [Fact]

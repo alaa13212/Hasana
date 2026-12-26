@@ -20,7 +20,6 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The status updates an imported Delivery project arrives with, the Status cadence they give it and what the Import report says of them.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string UPDATES = "status_updates/1001";

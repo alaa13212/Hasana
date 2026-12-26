@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What an import makes of subtasks that moved in Asana between two fetches of the crawl, whose lists then disagree on where they belong.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaMovedSubtaskImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     /// <summary>How long a load may take before its test fails and breaks it off.</summary>

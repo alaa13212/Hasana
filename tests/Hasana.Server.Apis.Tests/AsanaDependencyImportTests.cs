@@ -12,7 +12,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The dependencies between Asana tasks, as a load makes them or drops them into its Import report.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaDependencyImportTests(PostgresContainer postgres) : AsanaImportTestsBase(postgres)
 {
     [Fact]

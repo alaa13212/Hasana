@@ -15,7 +15,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The dates, completion, archiving and owner an imported project arrives with, and what a Backlog drops into the Import report.</summary>
-[Collection<OrganisationTests>]
 public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string NO_RECORDS = """{"data":[]}""";
