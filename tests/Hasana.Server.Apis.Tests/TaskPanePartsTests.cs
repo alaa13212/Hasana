@@ -16,7 +16,7 @@ public sealed class TaskPanePartsTests(PostgresContainer postgres)
     [Fact]
     public async Task Each_part_is_what_its_own_call_answers()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         TestWorkspace.Member mona = cast.Mona;
         long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", cast.ArtId), "Draw the hero");

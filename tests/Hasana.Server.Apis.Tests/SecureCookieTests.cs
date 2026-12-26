@@ -21,8 +21,7 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
     public async Task Behind_a_proxy_that_ends_TLS_every_cookie_is_Secure_once_the_address_set_is_https(string setting)
     {
         await using TestWorkspace workspace = await StartAsync(setting, "https://hasana.alnoor.example");
-        CookieContainer browser = workspace.Admin.Browser;
-        await StartProviderSignInAsync(workspace, browser);
+        CookieContainer browser = await StartProviderSignInAsync(workspace);
         using FakePushDevice phone = new();
         await workspace.Server.Api<IPushDeviceService>(browser).TurnOnAsync(phone.Form, Ct);
 
@@ -35,8 +34,7 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
     public async Task On_plain_http_without_an_https_address_set_the_cookies_are_not_Secure_and_the_session_goes_on(string address)
     {
         await using TestWorkspace workspace = await StartAsync(ConfiguredAddress.PUBLIC_URL_KEY, address);
-        CookieContainer browser = workspace.Admin.Browser;
-        await StartProviderSignInAsync(workspace, browser);
+        CookieContainer browser = await StartProviderSignInAsync(workspace);
 
         Assert.Equal([(PROVIDER_COOKIE, false), (SESSION_COOKIE, false)], CookiesOf(browser));
         Assert.NotNull((await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
@@ -58,17 +56,21 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
         Assert.Equal([(PROVIDER_COOKIE, true), (SESSION_COOKIE, true)], CookiesOf(browser));
     }
 
-    private Task<TestWorkspace> StartAsync(string setting, string address) => TestWorkspace.StartIsolatedAsync(postgres, builder =>
+    private Task<TestWorkspace> StartAsync(string setting, string address) => TestWorkspace.StartAloneAsync(postgres, builder =>
     {
         HasanaServer.WebOnly(builder);
         builder.UseSetting(setting, address);
     });
 
-    /// <summary>Connects the provider as the workspace admin and starts a sign-in through it in <paramref name="browser" />.</summary>
-    private static async Task StartProviderSignInAsync(TestWorkspace workspace, CookieContainer browser)
+    /// <summary>Connects the provider and starts a sign-in through it in a browser signed in as the workspace admin.</summary>
+    private static async Task<CookieContainer> StartProviderSignInAsync(TestWorkspace workspace)
     {
         await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
-        await HasanaServer.StartProviderSignInAsync(workspace.Server.Api<ISignInService>(browser));
+        CookieContainer browser = new();
+        ISignInService signIn = workspace.Server.Api<ISignInService>(browser);
+        await signIn.SignInAsync(new PasswordSignIn { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD }, Ct);
+        await HasanaServer.StartProviderSignInAsync(signIn);
+        return browser;
     }
 
     /// <summary>The name of each cookie <paramref name="browser" /> holds and whether it is Secure.</summary>

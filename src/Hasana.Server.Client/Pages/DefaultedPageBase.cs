@@ -25,6 +25,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>The first read of a default, with the page it is for; null once it is taken.</summary>
     private (SavedViewTarget Page, Task<PageDefault?> Read)? _firstRead;
 
+    /// <summary>What the page asked for alongside its default, with what it asked by then; null when it did not or once it has read.</summary>
+    private (object Asked, AskedRead Read)? _askedAlongside;
+
     /// <summary>What the last load of the page asked by; null before the first and after one that failed.</summary>
     private object? _loaded;
 
@@ -67,6 +70,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     protected ISavedViewService Views { get; set; } = null!;
 
     [Inject]
+    private IEarlyAnswers Early { get; set; } = null!;
+
+    [Inject]
     private TimeProvider Clock { get; set; } = null!;
 
     public override async ValueTask DisposeAsync()
@@ -101,11 +107,15 @@ public abstract class DefaultedPageBase : ActingComponentBase
         bool shouldShow = _addressAfterRender is var (_, _, named) && !HasMovedOn(named);
         _addressAfterRender = null;
         await base.OnParametersSetAsync();
+        AskAlongsideDefault();
         if (!await TryShowSavedAsync(shouldShow))
             return;
 
         if (!Equals(_loaded, Asked))
+        {
+            OfferAskedAlongside();
             _loading = LoadAsync();
+        }
 
         Task loading = _loading;
         await loading;
@@ -117,6 +127,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
     protected sealed override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _loaded = Asked;
+        _askedAlongside = null;
         CancellationToken pageLeft = _pageLeft.Token;
         using CancellationTokenSource dropped = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, pageLeft);
         try
@@ -135,6 +146,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     /// <summary>Reads what the page shows from the server.</summary>
     protected abstract Task ReadPageAsync(CancellationToken cancellationToken);
+
+    /// <summary>Asks through <paramref name="early" /> for the read the page waits for longest, as its next load makes it; null when that is not known.</summary>
+    protected virtual AskedRead? AskEarly(IEarlyAnswers early) => null;
 
     /// <summary>Forgets what the page kept of the page it showed before the address named another.</summary>
     protected virtual void ShowAfresh()
@@ -255,8 +269,26 @@ public abstract class DefaultedPageBase : ActingComponentBase
         return read;
     }
 
+    /// <summary>Asks for what the page shows without a default while its first default is still being read, unless the address names something.</summary>
+    private void AskAlongsideDefault()
+    {
+        if (_firstRead is not var (page, read) || page != Target || read.IsCompleted || IsAddressNaming || _askedAlongside is not null)
+            return;
+
+        if (AskEarly(Early) is { } asked)
+            _askedAlongside = (Asked, asked);
+    }
+
+    /// <summary>Lets the load about to start take what was asked alongside the default, when it asks by the same.</summary>
+    private void OfferAskedAlongside()
+    {
+        if (_askedAlongside is var (askedBy, read) && Equals(askedBy, Asked))
+            Early.Offer(read);
+    }
+
     private void LeavePage()
     {
+        _askedAlongside = null;
         _shownPage = Target;
         _loaded = null;
         _addressAfterRender = null;

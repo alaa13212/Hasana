@@ -37,7 +37,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
@@ -72,23 +72,11 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     {
         long other = await _mona.CreateProjectAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            CREATE FUNCTION refuse_removal() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
-            CREATE TRIGGER refuse_removal BEFORE DELETE ON task_homes FOR EACH ROW EXECUTE FUNCTION refuse_removal();
-            """, Ct);
+        using FailingWrites failing = FailingWrites.Of(_workspace.Server, "DELETE FROM task_homes");
 
-        try
-        {
-            await Assert.ThrowsAnyAsync<Exception>(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct));
+        await Assert.ThrowsAnyAsync<Exception>(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct));
 
-            Assert.Equal(_project, (await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId);
-        }
-        finally
-        {
-            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION refuse_removal CASCADE", Ct);
-        }
+        Assert.Equal(_project, (await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId);
     }
 
     [Fact]

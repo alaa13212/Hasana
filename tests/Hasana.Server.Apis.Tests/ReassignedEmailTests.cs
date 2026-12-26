@@ -8,7 +8,6 @@ using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -24,18 +23,18 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly Outbox _outbox = new();
-    private readonly ServerLog _log = new(LogLevel.Warning);
     private TestWorkspace _workspace = null!;
     private long _sara;
 
     private HasanaSession Server => _workspace.Server;
 
+    private Outbox Outbox => Server.Outbox;
+
     private IInviteService Admin => Server.Api<IInviteService>(_workspace.Admin.Browser);
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Email(_outbox, _log));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebWithEmail);
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         _sara = await SignInAsync(SARA);
     }
@@ -52,11 +51,11 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(NEW, await EmailOfSaraAsync());
         await TestWorkspace.AssertRefusedAsync(Refusal.WrongEmailOrPassword, () => SignInWithPasswordAsync(OLD));
         await SignInWithPasswordAsync(NEW);
-        int sentBefore = _outbox.Sent.Count;
+        int sentBefore = Outbox.Sent.Count;
         await RequestResetAsync(OLD);
-        Assert.Equal(sentBefore, _outbox.Sent.Count);
+        Assert.Equal(sentBefore, Outbox.Sent.Count);
         await RequestResetAsync(NEW);
-        Assert.Single(_outbox.SentTo(NEW));
+        Assert.Single(Outbox.SentTo(NEW));
     }
 
     [Fact]
@@ -102,7 +101,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(OLD, await EmailOfSaraAsync());
         await SignInWithPasswordAsync(OLD);
-        Assert.True(_log.Has($"left the email of PersonId={_sara} as it was, HolderId={holder} already has"));
+        Assert.True(Server.Log.Has($"left the email of PersonId={_sara} as it was, HolderId={holder} already has"));
     }
 
     [Fact]
@@ -170,11 +169,11 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_reset_requested_for_the_old_email_while_it_changes_sends_nothing()
     {
         await AddPasswordAsync();
-        int sentBefore = _outbox.Sent.Count;
+        int sentBefore = Outbox.Sent.Count;
 
         await Moving().GoFirstAsync(Server, () => RequestResetAsync(OLD));
 
-        Assert.Equal(sentBefore, _outbox.Sent.Count);
+        Assert.Equal(sentBefore, Outbox.Sent.Count);
         await using HasanaDbContext db = Server.OpenDatabase();
         Assert.False(await db.PasswordResets.AnyAsync(Ct));
     }
@@ -186,7 +185,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.Equal(new PersonSummary(_sara, "Sara Al-Qahtani", OLD), refused.Holder);
         Assert.Empty(await Admin.ListAsync(Ct));
-        Assert.Empty(_outbox.Sent);
+        Assert.Empty(Outbox.Sent);
     }
 
     [Fact]
@@ -195,7 +194,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         SentInvite sent = await Admin.InviteAsync(FormFor(_sara), Ct);
 
         Assert.Equal("Sara Al-Qahtani", (await Server.Api<IInviteService>().OpenAsync(sent.Token, Ct)).Name);
-        Assert.Single(_outbox.SentTo(OLD));
+        Assert.Single(Outbox.SentTo(OLD));
     }
 
     [Fact]
@@ -204,7 +203,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         await TestWorkspace.AssertRefusedAsync(Refusal.InvitedPersonChanged, () => Admin.InviteAsync(FormFor(_workspace.Admin.Id), Ct));
 
         Assert.Empty(await Admin.ListAsync(Ct));
-        Assert.Empty(_outbox.Sent);
+        Assert.Empty(Outbox.Sent);
     }
 
     [Theory]
@@ -217,7 +216,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.InviteAsync(FormFor(isConfirmed ? _sara : null), Ct));
 
         Assert.Empty(await Admin.ListAsync(Ct));
-        Assert.Empty(_outbox.Sent);
+        Assert.Empty(Outbox.Sent);
     }
 
     [Fact]
@@ -228,7 +227,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         await TestWorkspace.AssertRefusedAsync(Refusal.PersonDeactivated, () => Admin.ResendAsync(sent.Id, Ct));
 
-        Assert.Single(_outbox.Sent);
+        Assert.Single(Outbox.Sent);
     }
 
     [Fact]
@@ -240,7 +239,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         await holdingBoth.GoFirstAsync(Server, () => Admin.InviteAsync(FormFor(_sara), Ct));
 
-        Assert.Single(_outbox.SentTo(OLD));
+        Assert.Single(Outbox.SentTo(OLD));
     }
 
     [Fact]
@@ -251,7 +250,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         await Moving().GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => Admin.InviteAsync(FormFor(_sara), Ct)));
 
         Assert.Equal(Refusal.InvitedPersonChanged, outcome);
-        Assert.Empty(_outbox.Sent);
+        Assert.Empty(Outbox.Sent);
         await using HasanaDbContext db = Server.OpenDatabase();
         Assert.False(await db.People.AnyAsync(person => person.Email == OLD, Ct));
     }
@@ -266,7 +265,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         await removing.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => Admin.ResendAsync(sent.Id, Ct)));
 
         Assert.Equal(Refusal.UnknownInvite, outcome);
-        Assert.Single(_outbox.Sent);
+        Assert.Single(Outbox.Sent);
     }
 
     private static InviteForm FormFor(long? confirmedPersonId) => new() { Name = "Salem Nasser", Email = OLD, ConfirmedPersonId = confirmedPersonId };
@@ -307,7 +306,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     private Task RequestResetAsync(string email) => Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
 
     /// <summary>A new password for the last link sent to the old email.</summary>
-    private PasswordResetForm ResetForm() => new() { Token = _outbox.LastTokenTo(OLD), Password = InviteTests.INVITED_PASSWORD };
+    private PasswordResetForm ResetForm() => new() { Token = Outbox.LastTokenTo(OLD), Password = InviteTests.INVITED_PASSWORD };
 
     private async Task<string> EmailOfSaraAsync() =>
         (await Server.Api<IPersonService>(_workspace.Admin.Browser).ListAsync(Ct)).Single(person => person.Id == _sara).Email;

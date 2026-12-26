@@ -87,10 +87,14 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
 
     public async Task<TaskDependencies> ReadDependenciesAsync(long taskId, bool canChange, CancellationToken cancellationToken)
     {
+        IQueryable<Dependency> dependencies = db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockedTaskId == taskId || dependency.BlockingTaskId == taskId);
+        if (!await dependencies.AnyAsync(cancellationToken))
+            return TaskDependencies.None;
+
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> readable = db.Tasks.Where(scope.Tasks);
         IQueryable<TaskItem> held = db.Tasks.Where(scope.HeldTasks);
-        List<DependencyEntry> entries = await db.Dependencies.AsNoTracking().Where(dependency => dependency.BlockedTaskId == taskId || dependency.BlockingTaskId == taskId)
+        List<DependencyEntry> entries = await dependencies
             .Select(dependency => new
             {
                 IsBlocking = dependency.BlockedTaskId == taskId,

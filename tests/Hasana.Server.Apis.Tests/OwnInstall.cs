@@ -1,0 +1,114 @@
+using System.Data.Common;
+using System.Text.RegularExpressions;
+using Hasana.Infrastructure.Filtering;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>
+///     Gives each test an install of its own in the database that all share: its settings, which an install has one row of, its locks, and the names it has once, such as the project of an
+///     Asana id. A column of these tables names the test that made the row.
+/// </summary>
+/// <param name="test">The test whose rows are added; the calling test when it is null.</param>
+internal sealed partial class OwnInstall(CallingTest? test) : DbCommandInterceptor
+{
+    private const string ORGANISATIONS = "organisations";
+    private const string PEOPLE = "people";
+
+    /// <summary>The parameter that names the test in a condition.</summary>
+    private const string TEST = "own_test";
+
+    /// <summary>The tables of which every test finds only its own rows.</summary>
+    private static readonly HashSet<string> SETTINGS = ["git_hub_connections", "group_mappings", ORGANISATIONS, PEOPLE, "seen_groups", "sign_in_providers", "slack_connections", "tags", "turnstile_keys", "used_sums", "weekly_capacity_defaults", "wrong_password_counts"];
+
+    /// <summary>The tables of which each test may use the names another uses.</summary>
+    private static readonly string[] NAMED = [.. SETTINGS, "asana_goal_teams", "asana_goals", "asana_portfolios", "asana_projects", "asana_users", "raw_items", "slack_links"];
+
+    /// <summary>Adds the test that made a row to it and to what is unique in its table, but for generated ids.</summary>
+    public static string Schema { get; } =
+        $"""
+         DO $$
+         DECLARE
+             named record;
+         BEGIN
+             FOR named IN SELECT unnest(ARRAY['{string.Join("', '", NAMED)}']) AS name LOOP
+                 EXECUTE format('ALTER TABLE %I ADD COLUMN test text NOT NULL DEFAULT coalesce(current_setting(''hasana.test'', true), '''')', named.name);
+                 EXECUTE format('CREATE INDEX ON %I (test)', named.name);
+             END LOOP;
+             FOR named IN SELECT indrelid::regclass AS table_name, indexrelid::regclass AS name, indisprimary AS is_key, pg_get_indexdef(indexrelid) AS definition FROM pg_index
+                          WHERE indrelid::regclass::text IN ('{string.Join("', '", NAMED)}') AND indisunique
+                            AND NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = indrelid AND attnum = ANY(indkey) AND attidentity <> '') LOOP
+                 EXECUTE format(CASE WHEN named.is_key THEN 'ALTER TABLE %s DROP CONSTRAINT %s' ELSE 'DROP INDEX %2$s' END, named.table_name, named.name);
+                 EXECUTE regexp_replace(named.definition, '\)( NULLS NOT DISTINCT)?$', ', test)\1');
+             END LOOP;
+             EXECUTE replace(pg_get_functiondef('{CalendarFunctions.WORKING_DAYS_NAME}'::regproc), 'FROM {ORGANISATIONS} AS', 'FROM (SELECT * FROM {ORGANISATIONS} WHERE test = (SELECT max(test) FROM {ORGANISATIONS} WHERE test IN ('''', current_setting(''hasana.test'', true)))) AS');
+         END $$;
+         """;
+
+    /// <summary>Whether <paramref name="statement" /> may name a table of which every test finds only its own rows.</summary>
+    public static bool IsNamedIn(string statement) => SETTINGS.Any(table => statement.Contains(table, StringComparison.Ordinal));
+
+    /// <summary>Whether every test finds only its own rows of <paramref name="table" />.</summary>
+    public static bool Holds(string table) => SETTINGS.Contains(table);
+
+    /// <summary>That the row <paramref name="read" /> names is of the test whose rows are <paramref name="rows" />, which has the organisation of all until it changes it.</summary>
+    public static string Condition(OwnRows rows, (string Table, string Alias) read) => read.Table switch
+    {
+        ORGANISATIONS when rows.IsSetUp => $"{read.Alias}.test = (SELECT max(test) FROM {ORGANISATIONS} WHERE test IN ('', @{TEST}))",
+        PEOPLE when rows.HasSharedAdmin => $"{read.Alias}.test IN ('', @{TEST})",
+        _ => $"{read.Alias}.test = @{TEST}",
+    };
+
+    /// <summary>The parameter of <see cref="Condition" />.</summary>
+    public static NpgsqlParameter Parameter(OwnRows rows) => new NpgsqlParameter<string>(TEST, rows.Key);
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        await PrepareAsync(command, cancellationToken);
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        await PrepareAsync(command, cancellationToken);
+        return result;
+    }
+
+    private async Task PrepareAsync(DbCommand command, CancellationToken cancellationToken)
+    {
+        OwnRows? rows = (test ?? CallingTest.Current)?.Rows;
+        if (rows is not null)
+            command.CommandText = InstallLock().Replace(command.CommandText, $"$1(({rows.Key}::bigint << 40) + $2)");
+
+        bool isAdding = NAMED.Any(table => command.CommandText.Contains($"INSERT INTO {table} ", StringComparison.Ordinal));
+        if (isAdding || command.CommandText.Contains(CalendarFunctions.WORKING_DAYS_NAME, StringComparison.Ordinal))
+        {
+            command.CommandText = NamedConflict().Replace(command.CommandText, "ON CONFLICT ($1, test)");
+            await RunAsync(command, ("SELECT set_config('hasana.test', $1, false)", rows?.Key ?? string.Empty), cancellationToken);
+        }
+
+        if (rows is { IsSetUp: true } && OrganisationHeld().IsMatch(command.CommandText))
+            await RunAsync(command, ($"INSERT INTO {ORGANISATIONS} SELECT (jsonb_populate_record(shared, jsonb_build_object('test', $1))).* FROM {ORGANISATIONS} AS shared WHERE test = '' ON CONFLICT DO NOTHING", rows.Key), cancellationToken);
+    }
+
+    /// <summary>Runs the statement of <paramref name="setup" /> with its key just before <paramref name="command" />.</summary>
+    private static async Task RunAsync(DbCommand command, (string Statement, string Key) setup, CancellationToken cancellationToken)
+    {
+        await using NpgsqlCommand first = new(setup.Statement, (NpgsqlConnection)command.Connection!, (NpgsqlTransaction?)command.Transaction);
+        first.Parameters.Add(new NpgsqlParameter<string> { TypedValue = setup.Key });
+        await first.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>What an added row does where another has its name.</summary>
+    [GeneratedRegex(@"\bON CONFLICT \((name|email_hash)\)")]
+    private static partial Regex NamedConflict();
+
+    /// <summary>The taking of a lock on the whole install.</summary>
+    [GeneratedRegex(@"\b(pg_advisory_xact_lock(?:_shared)?)\((@\w+)\)")]
+    private static partial Regex InstallLock();
+
+    /// <summary>A statement that changes the organisation or keeps others from changing it.</summary>
+    [GeneratedRegex(@"\bUPDATE organisations\b|\bFROM organisations FOR ")]
+    private static partial Regex OrganisationHeld();
+}

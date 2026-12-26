@@ -109,6 +109,40 @@ public sealed class EarlyAnswersTests
         Assert.Equal(Refusal.UnknownTask, refused.Reason);
     }
 
+    [Fact]
+    public async Task What_was_asked_for_ahead_answers_one_call_once_it_is_offered()
+    {
+        AskedRead asked = _early.Ask<TaskDetail>(ReadOf(TASK));
+        _early.Offer(asked);
+
+        await ReadNameAsync(TASK);
+        Assert.Single(_server.Routes);
+
+        await ReadNameAsync(TASK);
+        Assert.Equal(2, _server.Routes.Count);
+    }
+
+    [Fact]
+    public async Task What_was_asked_for_before_answers_were_forgotten_is_not_offered()
+    {
+        AskedRead asked = _early.Ask<TaskDetail>(ReadOf(TASK));
+        _early.Forget();
+        _early.Offer(asked);
+
+        await ReadNameAsync(TASK);
+
+        Assert.Equal(2, _server.Routes.Count);
+    }
+
+    [Fact]
+    public async Task What_was_asked_for_ahead_and_failed_is_asked_for_anew()
+    {
+        _server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default)).SetException(new HttpRequestException());
+        _early.Offer(_early.Ask<TaskDetail>(ReadOf(TASK)));
+
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
     private static EarlyRead ReadOf(long taskId) => new(READ_TASK, RemoteJson.ToElement(taskId));
 
     private void Offer(long taskId) =>

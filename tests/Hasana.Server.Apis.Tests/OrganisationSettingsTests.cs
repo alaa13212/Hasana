@@ -290,33 +290,25 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     /// </summary>
     private async Task<Install> SetUpAsync(int? uploadCeilingMegabytes = null)
     {
-        HasanaSession server;
-        IsolatedDatabase? isolatedDatabase = null;
-        if (uploadCeilingMegabytes is { } ceiling)
-        {
-            isolatedDatabase = await postgres.TakeIsolatedDatabaseAsync();
-            HasanaServer custom = new(isolatedDatabase.ConnectionString, builder =>
+        HasanaSession server = HasanaServer.Start(postgres, uploadCeilingMegabytes is { } ceiling
+            ? builder =>
             {
                 HasanaServer.WebOnly(builder);
                 builder.UseSetting(UploadCeiling.KEY, ceiling.ToInvariantString());
-            });
-            server = new HasanaSession(custom, custom.Clock, () => custom.DisposeAsync());
-        }
-        else
-            server = await HasanaServer.StartAsync(postgres);
-
+            }
+        : null);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
-        await AddMemberAsync(server.Database);
+        await AddMemberAsync(server);
         CookieContainer memberBrowser = new();
         await server.Api<ISignInService>(memberBrowser).SignInAsync(new PasswordSignIn { Email = MEMBER_EMAIL, Password = SetupTests.PASSWORD }, Ct);
-        return new Install(server, isolatedDatabase, adminBrowser, server.Api<IOrganisationSettingsService>(adminBrowser), server.Api<IOrganisationSettingsService>(memberBrowser));
+        return new Install(server, adminBrowser, server.Api<IOrganisationSettingsService>(adminBrowser), server.Api<IOrganisationSettingsService>(memberBrowser));
     }
 
     /// <summary>Adds a person with a password account who is not a workspace admin, as an accepted invite would.</summary>
-    private static async Task AddMemberAsync(string database)
+    private static async Task AddMemberAsync(HasanaSession server)
     {
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Person member = new() { Name = "Sara Al-Qahtani", Email = MEMBER_EMAIL, CreatedAt = HasanaServer.START };
         member.PasswordHash = new PasswordHasher<Person>(Options.Create(new PasswordHasherOptions { IterationCount = 1 })).HashPassword(member, SetupTests.PASSWORD);
         db.People.Add(member);
@@ -324,14 +316,9 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     }
 
     /// <summary>A set-up server and the settings API as its workspace admin and as a member call it.</summary>
-    private sealed record Install(HasanaSession Server, IsolatedDatabase? Database, CookieContainer AdminBrowser, IOrganisationSettingsService Admin, IOrganisationSettingsService Member) : IAsyncDisposable
+    private sealed record Install(HasanaSession Server, CookieContainer AdminBrowser, IOrganisationSettingsService Admin, IOrganisationSettingsService Member) : IAsyncDisposable
     {
-        public async ValueTask DisposeAsync()
-        {
-            await Server.DisposeAsync();
-            if (Database is not null)
-                await Database.DisposeAsync();
-        }
+        public ValueTask DisposeAsync() => Server.DisposeAsync();
 
         /// <summary>The workspace admin adds an authenticator code, so requiring codes does not hold them back.</summary>
         public async Task AdminAddsACodeAsync()

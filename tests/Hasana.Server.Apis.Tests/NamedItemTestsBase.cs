@@ -1,9 +1,6 @@
 using Hasana.Application.Portfolios;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -30,11 +27,8 @@ public abstract class NamedItemTestsBase(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(Queries)));
-        });
+        Workspace = await TestWorkspace.StartAloneAsync(postgres);
+        Workspace.Server.Intercept(Queries);
         Engineering = await Workspace.CreateTeamAsync("Engineering");
         Omar = await Workspace.AddPersonToAsync("Omar Haddad", (Engineering, TeamRole.Member));
         Art = await Workspace.CreateTeamAsync("Art");

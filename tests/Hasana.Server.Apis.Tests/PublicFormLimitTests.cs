@@ -236,7 +236,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
         PublicFormSubmission filled = await FillAsync(await OpenKeyAsync());
         filled.Sum = await SolveAsync();
         await Outside.SendPublicFormAsync(filled, Ct);
-        HasanaServer behind = Cast.Workspace.AddServer();
+        HasanaSession behind = Cast.Workspace.AddServer();
         behind.Clock.Advance(Server.Clock.GetUtcNow() - behind.Clock.GetUtcNow());
 
         Server.Clock.Advance(SUM_LIFETIME + UsedSum.KEPT_PAST_EXPIRY - TimeSpan.FromMinutes(1));
@@ -259,7 +259,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
     {
         PublicFormSubmission filled = await FillAsync(await OpenKeyAsync());
         using ServerLog log = new(LogLevel.Trace);
-        HasanaServer server = Cast.Workspace.AddServer(TrustingAndLogging(trusted, log));
+        HasanaSession server = Cast.Workspace.AddServer(TrustingAndLogging(trusted, log));
         server.VisitorAddress = IPAddress.Parse(from);
         using HttpClient visitor = server.CreateClient();
         visitor.DefaultRequestHeaders.Add(FORWARDED_HEADER, forwarded);

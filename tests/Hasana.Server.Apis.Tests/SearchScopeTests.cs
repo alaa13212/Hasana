@@ -28,7 +28,7 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _sub = await _workspace.CreateTeamAsync("Concept art", _art);
         _engineering = await _workspace.CreateTeamAsync("Engineering");

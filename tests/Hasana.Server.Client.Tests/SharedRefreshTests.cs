@@ -106,6 +106,10 @@ public sealed class SharedRefreshTests
     {
         public Task UnderWay { get; set; } = Task.CompletedTask;
 
+        public AskedRead Ask<TResult>(EarlyRead read) => throw new NotSupportedException();
+
+        public void Offer(AskedRead asked) => throw new NotSupportedException();
+
         public EarlyBatch Start() => throw new NotSupportedException();
 
         public void Forget() => throw new NotSupportedException();

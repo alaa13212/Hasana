@@ -26,7 +26,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         long engineering = await _workspace.CreateTeamAsync("Engineering");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
@@ -95,7 +95,7 @@ public sealed class RecordedDecisionSearchTests(PostgresContainer postgres) : IA
 
         Assert.Equal([(standing, RecordedDecisionState.Standing), (superseded, RecordedDecisionState.Superseded), (withdrawn, RecordedDecisionState.Withdrawn)],
             found.RecordedDecisions.Items.Select(result => (result.Decision.Id, result.Decision.State)));
-        Assert.Equal(new SupersedingDecisionView(standing, "Launch in June"), found.RecordedDecisions.Items[1].Decision.SupersededBy);
+        Assert.Equal(new SupersedingDecisionView(standing, "Launch in June") { ProjectId = _public }, found.RecordedDecisions.Items[1].Decision.SupersededBy);
     }
 
     [Fact]

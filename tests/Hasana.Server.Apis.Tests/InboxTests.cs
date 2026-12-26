@@ -223,7 +223,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Live_updates_tell_the_recipient_when_a_snooze_ends()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
         IInboxService inbox = workspace.Server.Api<IInboxService>(huda.Browser);
@@ -507,8 +507,8 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Every_notice_is_produced_once_and_handed_to_every_channel_for_each_recipient_with_their_language()
     {
-        RecordingNoticeChannel channel = new();
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Notices(channel));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        RecordingNoticeChannel channel = workspace.Server.Notices;
         long team = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (team, TeamRole.Member));
         TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (team, TeamRole.Member));

@@ -83,7 +83,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [Fact]
     public async Task An_admin_link_signs_in_while_password_sign_in_is_off_and_the_provider_is_down()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         await SignInProviderTests.TurnPasswordSignInOffAsync(server, admin);
@@ -103,7 +103,7 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
     [InlineData("sara@alnoor.example")]
     public async Task The_admin_link_command_fails_for_an_email_no_workspace_admin_has(string email)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
         await SignInProviderTests.ConnectAsync(server, admin);
         await server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara", "sara@alnoor.example"));

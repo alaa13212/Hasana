@@ -20,7 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Deleting goals, bringing them back and removing them for good.</summary>
-public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUpdateTestsBase(postgres, isIsolated: true)
+public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUpdateTestsBase(postgres, hasOwnAdmin: true)
 {
     private static readonly GoalPeriod PERIOD = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1);
 
