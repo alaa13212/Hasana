@@ -12,7 +12,7 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Since when an open task has stood as it does for the Rules that wait for days counted from its dates.</summary>
 internal sealed class RuleDayStanding
 {
-    private static readonly ActivityKind[] MOVES = Enum.GetValues<RuleDate>().SelectMany(date => date.Moves()).ToArray();
+    private static readonly ActivityKind[] MOVES = RuleDateExtensions.OF_TASK.SelectMany(date => date.Moves()).ToArray();
 
     private static readonly ActivityKind[] KINDS = [.. MOVES, ActivityKind.HomeAdded, ActivityKind.TaskRestored, ActivityKind.ImportedFromAsana];
 

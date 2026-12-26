@@ -22,10 +22,10 @@ internal static class RuleUses
         Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
             .ToDictionary(named => named.Key, named => named.Contains(true));
 
-    /// <summary>The Custom fields that conditions of <paramref name="rule" /> ask for by name; none unless it is of an Intake.</summary>
-    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => rule.Holder.IsIntake && RuleFilter.Read(rule.ConditionsText) is { } conditions ? FieldNamesOf(conditions) : [];
+    /// <summary>The Custom fields that conditions of <paramref name="rule" /> ask for by name; none for one of a project.</summary>
+    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => !rule.Holder.IsProject && RuleFilter.Read(rule.ConditionsText) is { } conditions ? FieldNamesOf(conditions) : [];
 
-    /// <summary>The Custom fields that <paramref name="conditions" /> of a Rule of an Intake ask for by name.</summary>
+    /// <summary>The Custom fields that <paramref name="conditions" /> of a Rule of an Intake or a person ask for by name.</summary>
     public static IReadOnlyCollection<NamedField> FieldNamesOf(FilterGroup conditions) =>
         conditions.AllConditions().Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null, CustomKind: not null })
             .Select(condition => new NamedField(condition.CustomName!, condition.CustomKind!.Value)).ToHashSet();
@@ -58,7 +58,7 @@ internal static class RuleUses
                 : [];
         }
 
-        if (holder.IsIntake)
+        if (!holder.IsProject)
             return any.Each(RuleThing.Field, [0]).Select(use => use with { WrittenName = condition.CustomName, WrittenKind = condition.CustomKind });
 
         IEnumerable<RuleUse> field = any.Each(RuleThing.Field, [condition.FieldId ?? 0]).Select(use => use with { WrittenName = condition.CustomName });
@@ -76,7 +76,9 @@ internal static class RuleUses
         return
         [
             .. any.Each(RuleThing.Project, [effect.ProjectId]),
-            .. any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.Holder.ProjectId }),
+            .. rule.Holder.IsPerson
+                ? any.Each(RuleThing.MyTaskSection, [effect.SectionId])
+                : any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.Holder.ProjectId }),
             .. any.Each(RuleThing.Field, [effect.FieldId]),
             .. any.Each(RuleThing.Option, [effect.Value?.OptionId]).Select(use => use with { WithinId = effect.FieldId }),
             .. any.Each(RuleThing.Tag, [effect.TagId]),

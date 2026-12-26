@@ -23,7 +23,7 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
     [Complete(Refusal.IncompleteRule)]
     public bool HasCompleteConditions => Conditions is null || !RuleFilter.IsValid(Conditions) || RuleFilter.IsComplete(Conditions);
 
-    /// <summary>Whether the Rule runs on subtasks too: those of the project's tasks, or those that land in the Intake.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of the project's tasks, those that land in the Intake, or those on the person's My Tasks.</summary>
     public bool CanRunOnSubtasks { get; set; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>
@@ -36,9 +36,10 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
     [Complete(Refusal.IncompleteRule)]
     public bool IsAddingToOtherProjects => Actions.All(action => action.Kind != RuleActionKind.AddToProject || action.ProjectId is null || action.ProjectId != Holder.ProjectId);
 
-    /// <summary>Whether what the Rule belongs to can have its trigger and its actions, those still to choose left out.</summary>
+    /// <summary>Whether what the Rule belongs to can have its trigger and its actions, those still to choose left out; the Rule of a person has no second action.</summary>
     [Complete(Refusal.RuleStepNotAllowed)]
-    public bool HasOnlyOwnSteps => (Trigger.ToTrigger() is not { } trigger || Holder.CanStartOn(trigger)) && Actions.All(action => action.ToEffect() is not { } effect || Holder.CanDo(effect));
+    public bool HasOnlyOwnSteps => (Trigger.ToTrigger() is not { } trigger || Holder.CanStartOn(trigger)) && Actions.All(action => action.ToEffect() is not { } effect || Holder.CanDo(effect))
+                                                                                                                      && (!Holder.IsPerson || Actions.Count <= 1);
 
     /// <summary>What the Rule does, in order.</summary>
     [MaxCount(Refusal.TooManyRuleActions, Rule.MAX_ACTIONS)]

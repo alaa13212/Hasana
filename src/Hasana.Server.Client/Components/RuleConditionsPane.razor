@@ -14,7 +14,7 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (_choices is { } choices)
             {
-                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: !Home.Holder.IsIntake, HasReader: false) { Roles = Offered.Roles }" OnChanged="TellAsync"/>
+                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: Home.Holder.IsProject, HasReader: false) { Roles = Offered.Roles }" OnChanged="TellAsync"/>
                 @if (!Home.IsTemplate)
                 {
                     <RuleMatchCount Content="Content"/>

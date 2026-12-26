@@ -140,9 +140,9 @@ public static class RuleText
     internal static object PersonName(long? personId, RuleChoices choices) =>
         choices.FaultWith(RuleThing.Person, personId) is { Reason: RuleFaultReason.LeftTeam or RuleFaultReason.Retired } ? AssigneeName(personId, choices.WithFaults([])) : AssigneeName(personId, choices);
 
-    /// <summary>The words for a section of the Rules' own project; null for one nobody knows the name of any more.</summary>
+    /// <summary>The words for a section of the Rules' own project or person; null for one nobody knows the name of any more.</summary>
     internal static object? SectionName(long? sectionId, RuleChoices choices) =>
-        choices.FaultWith(RuleThing.Section, sectionId) is { Name: not null } fault ? fault.Told() : choices.Sections.NameOf(sectionId);
+        choices.FaultWith(choices.IsOfPerson ? RuleThing.MyTaskSection : RuleThing.Section, sectionId) is { Name: not null } fault ? fault.Told() : choices.Sections.NameOf(sectionId);
 
     /// <summary>The words for the team with <paramref name="teamId" />, or that it was removed or is private.</summary>
     internal static RulePhrase TeamName(long? teamId, RuleChoices choices) => NameOf(new NamedPart("RuleTheTeam", RuleThing.Team, teamId, choices.Teams.NameOf(teamId)), choices);
@@ -150,10 +150,10 @@ public static class RuleText
     /// <summary>The words for whoever fills the Template role with <paramref name="roleId" />, or that nobody does or it was removed.</summary>
     internal static RulePhrase RoleName(long roleId, RuleChoices choices) => NameOf(new NamedPart("RuleTheRole", RuleThing.Role, roleId, choices.Roles.NameOf(roleId)), choices);
 
-    /// <summary>The words for the Tag with <paramref name="tagId" />: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it or, in an Intake, that it is private.</summary>
+    /// <summary>The words for the Tag with <paramref name="tagId" />: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it or, outside a project, that it is private.</summary>
     internal static RulePhrase TagName(long? tagId, RuleChoices choices) =>
         choices.FaultWith(RuleThing.Tag, tagId) is null && choices.Tags.NameOf(tagId) is null
-            ? new RulePhrase(choices.IsOfIntake ? "RuleSomethingPrivate" : "RuleTagOffList")
+            ? new RulePhrase(choices.IsOfProject ? "RuleTagOffList" : "RuleSomethingPrivate")
             : NameOf(new NamedPart("RuleTheTag", RuleThing.Tag, tagId, choices.Tags.NameOf(tagId)), choices);
 
     /// <summary>The words for the Form with <paramref name="formId" />, or that it was removed or is private.</summary>

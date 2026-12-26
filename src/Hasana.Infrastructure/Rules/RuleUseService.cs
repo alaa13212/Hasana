@@ -34,12 +34,14 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
             RuleThing.Team => await OfTeamAsync(query.Ids, cancellationToken),
             _ => throw new RefusedException(Refusal.UnknownOption),
         };
+        long? personId = session.IsAgent ? null : session.PersonId;
+        IQueryable<Rule> known = found.Rules.Where(rule => rule.PersonId == null || rule.PersonId == personId);
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
-        IQueryable<Rule> readable = found.Rules.Where(rule => rule.TeamId != null || readableProjects.Any(project => project.Id == rule.ProjectId));
+        IQueryable<Rule> readable = known.Where(rule => rule.ProjectId == null || readableProjects.Any(project => project.Id == rule.ProjectId));
         int readableCount = await readable.CountAsync(cancellationToken);
-        int hiddenCount = await found.Rules.CountAsync(cancellationToken) - readableCount;
-        List<Rule> named = await readable.OrderBy(rule => rule.Project != null ? rule.Project.Name : rule.Team!.Name).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesInUse.MAX_NAMED)
-            .AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Team).ToListAsync(cancellationToken);
+        int hiddenCount = await known.CountAsync(cancellationToken) - readableCount;
+        List<Rule> named = await readable.OrderBy(rule => rule.Project != null ? rule.Project.Name : rule.Team != null ? rule.Team.Name : null).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesInUse.MAX_NAMED)
+            .AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Team).Include(rule => rule.Person).ToListAsync(cancellationToken);
         long[] namedIds = named.Select(rule => rule.Id).ToArray();
         List<long> stoppingIds = found.Stopping is { } stopping ? await stopping.Where(rule => namedIds.Contains(rule.Id)).Select(rule => rule.Id).ToListAsync(cancellationToken) : [];
         return RulesInUse.From(named.Select(rule => RuleInUse.From(rule, stoppingIds.Contains(rule.Id))).ToList(), (readableCount, Math.Max(0, hiddenCount)));
@@ -54,34 +56,34 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         return Naming(new NamedThings(RuleThing.Section, sectionIds));
     }
 
-    /// <summary>The Rules of a project that name its own Custom fields or Tags, and those of Intakes that name one no other project offers them.</summary>
+    /// <summary>The Rules of a project that name its own Custom fields or Tags, and those of Intakes and people that name one no other project offers them.</summary>
     private async Task<RuleSearch> OnListsAsync(RuleUseQuery query, CancellationToken cancellationToken)
     {
         Project project = await projects.RequireWorkOnProjectAsync(query.ProjectId ?? 0, cancellationToken);
         RuleSearch anywhere = Naming(new NamedThings(query.Thing, query.Ids));
-        RuleSearch ofIntakes = query.Thing == RuleThing.Tag
-            ? await OfIntakesOnTagsAsync(project.Id, query.Ids, cancellationToken)
-            : OfIntakesOnFields(project.Id, query.Ids);
-        return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId == project.Id) }).With(ofIntakes);
+        RuleSearch elsewhere = query.Thing == RuleThing.Tag
+            ? await OutsideProjectsOnTagsAsync(project.Id, query.Ids, cancellationToken)
+            : OutsideProjectsOnFields(project.Id, query.Ids);
+        return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId == project.Id) }).With(elsewhere);
     }
 
-    /// <summary>The Rules of Intakes that name one of the Tags with <paramref name="tagIds" /> that no project but the one with <paramref name="projectId" /> lists.</summary>
-    private async Task<RuleSearch> OfIntakesOnTagsAsync(long projectId, IReadOnlyList<long> tagIds, CancellationToken cancellationToken)
+    /// <summary>The Rules of Intakes and people that name one of the Tags with <paramref name="tagIds" /> that no project but the one with <paramref name="projectId" /> lists.</summary>
+    private async Task<RuleSearch> OutsideProjectsOnTagsAsync(long projectId, IReadOnlyList<long> tagIds, CancellationToken cancellationToken)
     {
         IQueryable<ProjectTag> others = db.ProjectTags.Where(listing => listing.ProjectId != projectId && db.Projects.Any(project => project.Id == listing.ProjectId));
         long[] lostIds = await db.Tags.Where(tag => tagIds.Contains(tag.Id) && !others.Any(listing => listing.TagId == tag.Id)).Select(tag => tag.Id).ToArrayAsync(cancellationToken);
         RuleSearch anywhere = Naming(new NamedThings(RuleThing.Tag, lostIds));
-        return anywhere with { Rules = anywhere.Rules.Where(rule => rule.TeamId != null) };
+        return anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId == null) };
     }
 
-    /// <summary>The Rules of Intakes that name one of the Custom fields with <paramref name="fieldIds" /> of a project, or ask for one by a name no other project has for one of its kind.</summary>
-    private RuleSearch OfIntakesOnFields(long projectId, IReadOnlyList<long> fieldIds)
+    /// <summary>The Rules of Intakes and people that name one of the Custom fields with <paramref name="fieldIds" /> of a project, or ask for one by a name no other project has for one of its kind.</summary>
+    private RuleSearch OutsideProjectsOnFields(long projectId, IReadOnlyList<long> fieldIds)
     {
         IQueryable<CustomField> going = db.CustomFields.Where(field => field.ProjectId == projectId && fieldIds.Contains(field.Id));
         IQueryable<CustomField> others = db.OfferedFields().Where(field => field.ProjectId != projectId || !fieldIds.Contains(field.Id));
         IQueryable<Rule> asking = db.Rules.AskingByName(going.Where(field => !others.Any(other => other.Kind == field.Kind && other.Name.ToLower() == field.Name.ToLower())));
         RuleSearch anywhere = Naming(new NamedThings(RuleThing.Field, fieldIds));
-        return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.TeamId != null) }).With(new RuleSearch(asking, asking));
+        return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId == null) }).With(new RuleSearch(asking, asking));
     }
 
     private async Task<RuleSearch> OfPeopleAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
@@ -115,7 +117,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
                                                                                                                  && (seat.TeamId == null || seat.TeamId == membership.TeamId || (rule.TeamId ?? rule.Project!.TeamId) == membership.TeamId)))), null);
     }
 
-    /// <summary>The Rules of other projects and of Intakes that name the one project with an id in <paramref name="projectIds" /> or a Form of it, and those of Intakes that use a Custom field or Tag only it offers.</summary>
+    /// <summary>The Rules of other projects and of Intakes that name the one project with an id in <paramref name="projectIds" /> or a Form of it, and those of Intakes and people that use a Custom field or Tag only it offers.</summary>
     private async Task<RuleSearch> OfProjectAsync(IReadOnlyList<long> projectIds, CancellationToken cancellationToken)
     {
         if (projectIds.Count > 1)
@@ -130,8 +132,8 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         long[] fieldIds = await db.CustomFields.Where(field => field.ProjectId == project.Id && !field.IsOffList).Select(field => field.Id).ToArrayAsync(cancellationToken);
         long[] tagIds = await db.ProjectTags.Where(listing => listing.ProjectId == project.Id).Select(listing => listing.TagId).ToArrayAsync(cancellationToken);
         return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId != project.Id) })
-            .With(OfIntakesOnFields(project.Id, fieldIds))
-            .With(await OfIntakesOnTagsAsync(project.Id, tagIds, cancellationToken));
+            .With(OutsideProjectsOnFields(project.Id, fieldIds))
+            .With(await OutsideProjectsOnTagsAsync(project.Id, tagIds, cancellationToken));
     }
 
     /// <summary>The Rules that name one of the tasks with <paramref name="taskIds" /> in <paramref name="scope" />, or a subtask of one.</summary>

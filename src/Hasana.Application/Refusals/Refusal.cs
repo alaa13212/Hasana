@@ -1294,7 +1294,7 @@ public enum Refusal
     /// <summary>The Home page was changed after the reset that is to be undone.</summary>
     HomePageChangedSince,
 
-    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
+    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change, or it is of another person's My Tasks, which no agent of that person's reads either.</summary>
     UnknownRule,
 
     /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, only the team's lead and Dispatchers and those above do so with its Intake's, and no agent does.</summary>
@@ -1306,10 +1306,10 @@ public enum Refusal
     /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
-    /// <summary>The project or Intake has as many Rules as one may.</summary>
+    /// <summary>The project, Intake or person has as many Rules as one may.</summary>
     TooManyRules,
 
-    /// <summary>What the Rule belongs to, a project or an Intake, can have no Rule with this trigger or action.</summary>
+    /// <summary>What the Rule belongs to, a project, an Intake or a person, can have no Rule with this trigger or action.</summary>
     RuleStepNotAllowed,
 
     /// <summary>The Rule has more actions than a Rule may.</summary>

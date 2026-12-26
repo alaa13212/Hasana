@@ -160,6 +160,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         NoticeKind kind = rule.Health == RuleHealth.Stops ? NoticeKind.RuleStopped : NoticeKind.RuleSkipsAction;
         Notice notice = new() { Kind = kind, ActorId = null, ProjectId = rule.ProjectId, TeamId = rule.TeamId, RuleId = rule.Id, At = clock.GetUtcNow() };
+        if (rule.PersonId is { } personId)
+        {
+            await ProduceForAsync(notice, personId, cancellationToken);
+            return;
+        }
+
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(rule.OwningTeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 

@@ -1,9 +1,10 @@
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
 /// <summary>What one action of a <see cref="Rule" /> does to the task that started it. What it names may have been removed since.</summary>
-/// <param name="SectionId">The section to move to, or to put the task in that is added or made; null for none and for another kind.</param>
+/// <param name="SectionId">The section of a project, or of a person for their own Rule, to move to, or to put the task in that is added or made; null for none and for another kind.</param>
 /// <param name="Status">The status to set; null for another kind.</param>
 public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, WorkStatus? Status)
 {
@@ -64,7 +65,7 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     /// <summary>Whether the effect names what its kind needs and nothing else.</summary>
     public bool IsComplete => Kind switch
     {
-        RuleActionKind.MoveToSection => SectionId is not null && this == Of(Kind) with { SectionId = SectionId },
+        RuleActionKind.MoveToSection or RuleActionKind.MoveToMySection => SectionId is not null && this == Of(Kind) with { SectionId = SectionId },
         RuleActionKind.SetStatus => Status is { } status && RuleStatuses.Settable.Contains(status) && this == Of(Kind) with { Status = status },
         RuleActionKind.Assign => new[] { PersonId, TeamId, RoleId }.Count(id => id is not null) == 1 && this == Of(Kind) with { PersonId = PersonId, TeamId = TeamId, RoleId = RoleId },
         RuleActionKind.AddComment => !string.IsNullOrWhiteSpace(Comment) && HasOnly(MENTIONED_ROLES) && this == Of(Kind) with { Comment = Comment, Roles = Roles },
@@ -74,9 +75,9 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
         RuleActionKind.ClearField => FieldId is not null && this == Of(Kind) with { FieldId = FieldId },
         RuleActionKind.AddTag or RuleActionKind.RemoveTag => TagId is not null && this == Of(Kind) with { TagId = TagId },
         RuleActionKind.SetDate => HasDayToSet && this == Of(Kind) with { Date = Date, CountedFrom = CountedFrom, Day = Day },
-        RuleActionKind.ClearDate => Date is { } date && Enum.IsDefined(date) && this == Of(Kind) with { Date = date },
+        RuleActionKind.ClearDate => Date is { } date && RuleDateExtensions.OF_TASK.Contains(date) && this == Of(Kind) with { Date = date },
         RuleActionKind.AddToProject => ProjectId is not null && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId },
-        RuleActionKind.RemoveFromProject => this == Of(Kind),
+        RuleActionKind.RemoveFromProject or RuleActionKind.MoveToRecent => this == Of(Kind),
         RuleActionKind.AddSubtasks => NewTasks is { IsComplete: true } && this == Of(Kind) with { NewTasks = NewTasks },
         RuleActionKind.Forward => TeamId is not null && this == Of(Kind) with { TeamId = TeamId },
         RuleActionKind.AskRequester => !string.IsNullOrWhiteSpace(Comment) && this == Of(Kind) with { Comment = Comment },
@@ -90,7 +91,7 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
         (RolePeople?.Ids ?? []).Select(id => (long?)id).Concat(NewTasks?.Tasks.Select(task => task.RoleId) ?? []).Prepend(RoleId).OfType<long>().Distinct().ToList();
 
     /// <summary>Whether a date and a day for it are named, and that day is not the date itself.</summary>
-    private bool HasDayToSet => Date is { } date && Enum.IsDefined(date) && (CountedFrom is not { } from || Enum.IsDefined(from))
+    private bool HasDayToSet => Date is { } date && RuleDateExtensions.OF_TASK.Contains(date) && (CountedFrom is not { } from || RuleDateExtensions.OF_TASK.Contains(from))
                                 && Day is { IsValid: true } day && (CountedFrom != Date || day.Offset != 0);
 
     /// <summary>An effect of <paramref name="kind" /> that names nothing yet.</summary>

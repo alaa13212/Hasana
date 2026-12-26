@@ -16,6 +16,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Views;
+using Hasana.Infrastructure.MyWork;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +29,7 @@ internal sealed class RuleConditions(
     ISearchNamer namer,
     IVisibility visibility,
     IWorkingCalendarService calendars,
+    IMyTaskListing listing,
     TimeProvider clock,
     ILogger<RuleConditions> logger) : IRuleConditions
 {
@@ -83,7 +85,7 @@ internal sealed class RuleConditions(
         if (conditions?.AllConditions().Any(condition => RuleFilter.IsGone(condition, holder)) == true)
             return null;
 
-        IQueryable<TaskItem> open = OpenTasksOf(wanted).Where(scope.Tasks);
+        IQueryable<TaskItem> open = (await OpenTasksOfAsync(wanted, cancellationToken)).Where(scope.Tasks);
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions?.WithoutRoles(), scope, holder.ProjectId) { IsMarked = true }, cancellationToken);
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
@@ -93,12 +95,12 @@ internal sealed class RuleConditions(
         if (wanted.Conditions is not { } conditions)
             return;
 
-        if (wanted.Holder.IsIntake)
+        if (!wanted.Holder.IsProject)
             await db.HoldFieldsNamedAsync(RuleUses.FieldNamesOf(conditions), cancellationToken);
 
         await FollowAsync(conditions, wanted.Holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        if (wanted.Holder.IsIntake)
+        if (!wanted.Holder.IsProject)
             await stale.MarkAsync(conditions, new ThingBounds(scope, null), cancellationToken);
 
         RequireKnown(new HeldConditions(wanted.Holder, conditions), await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken));
@@ -160,25 +162,28 @@ internal sealed class RuleConditions(
         return false;
     }
 
-    /// <summary>The open tasks a Rule of <paramref name="wanted" /> is about: those its project lists, or those that wait in its Intake.</summary>
-    private IQueryable<TaskItem> OpenTasksOf(ConditionsWanted wanted)
+    /// <summary>The open tasks a Rule of <paramref name="wanted" /> is about: those its project lists, those that wait in its Intake, or those on its person's My Tasks.</summary>
+    private async Task<IQueryable<TaskItem>> OpenTasksOfAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
-        ((long? projectId, long? teamId), _, bool canRunOnSubtasks) = wanted;
+        ((long? projectId, long? teamId, long? personId), _, bool canRunOnSubtasks) = wanted;
         if (teamId is { } intakeTeamId)
             return db.Tasks.WaitingIn(intakeTeamId, canRunOnSubtasks);
+
+        if (personId is { } keeperId)
+            return (await listing.QueryAsync(keeperId, cancellationToken)).Where(task => task.ClosedAt == null && (canRunOnSubtasks || task.ParentId == null));
 
         IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
         return db.Tasks.Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
     }
 
-    /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name, and none for an Intake.</summary>
+    /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name, and none for an Intake or a person.</summary>
     private async Task KeepIdsAsync(FilterGroup? conditions, RuleHolder holder, CancellationToken cancellationToken)
     {
         List<FilterCondition> named = conditions?.AllConditions().Where(condition => condition.Field == FilterField.CustomField).ToList() ?? [];
         if (named.Count == 0)
             return;
 
-        if (holder.IsIntake)
+        if (!holder.IsProject)
         {
             named.ForEach(condition => (condition.FieldId, condition.OptionIds) = (null, null));
             return;

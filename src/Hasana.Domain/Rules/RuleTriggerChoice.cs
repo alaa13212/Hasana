@@ -21,7 +21,7 @@ public enum RuleTriggerChoice
     /// <summary>A value taken away.</summary>
     Cleared,
 
-    /// <summary>An assignment to the team, or anything else no other way of landing in an Intake covers.</summary>
+    /// <summary>An assignment to the Rule's person, or to the team of its Intake, which stands for any way of landing there that no other choice covers.</summary>
     Assigned,
 
     /// <summary>A Form that was sent.</summary>
@@ -35,4 +35,7 @@ public enum RuleTriggerChoice
 
     /// <summary>A return, by its assignee or on an approval.</summary>
     Returned,
+
+    /// <summary>A review, decision or Wizard round asked of the Rule's person.</summary>
+    Asked,
 }

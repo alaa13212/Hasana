@@ -9,7 +9,7 @@ internal sealed class RuleNamingConfiguration : IEntityTypeConfiguration<RuleNam
 {
     public void Configure(EntityTypeBuilder<RuleNaming> builder)
     {
-        builder.HasQueryFilter(naming => naming.Rule.TeamId != null || naming.Rule.Project != null);
+        builder.HasQueryFilter(naming => naming.Rule.TeamId != null || naming.Rule.PersonId != null || naming.Rule.Project != null);
         builder.Property(naming => naming.Thing).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
         builder.Property(naming => naming.Fault).HasConversion<string>().HasMaxLength(RuleConfiguration.MAX_CHOICE_LENGTH);
     }

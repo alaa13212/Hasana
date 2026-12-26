@@ -1,3 +1,5 @@
+using Hasana.Application.MyWork;
+
 namespace Hasana.Infrastructure.MyWork;
 
 /// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, with everyone they are asked of.</summary>
@@ -5,10 +7,18 @@ internal sealed class WaitingAnswer
 {
     public required long TaskId { get; init; }
 
+    public required OwedKind Kind { get; init; }
+
+    /// <summary>The id of the deliverable, Decision request or Wizard round.</summary>
+    public required long ItemId { get; init; }
+
     public required long AuthorId { get; init; }
 
     /// <summary>The team that waits to route it; null for none.</summary>
     public required long? TeamId { get; init; }
+
+    /// <summary>The date it is wanted by; null for none.</summary>
+    public required DateOnly? DueDate { get; init; }
 
     public required DateTimeOffset AskedAt { get; init; }
 
@@ -19,6 +29,12 @@ internal sealed class WaitingAnswer
     public long? AnswererId { get; init; }
 
     /// <summary>Whether the person with <paramref name="personId" /> owes it, with <paramref name="routers" /> being the people asked to act for each team.</summary>
-    public bool IsOwedBy(long personId, IReadOnlyDictionary<long, long[]> routers) =>
-        AnswererId == personId || ReviewerIds.Contains(personId) || (TeamId is { } teamId && AuthorId != personId && routers[teamId].Contains(personId));
+    public bool IsOwedBy(long personId, IReadOnlyDictionary<long, long[]> routers) => OwersIn(routers).Contains(personId);
+
+    /// <summary>The ids of the people who owe it, with <paramref name="routers" /> being the people asked to act for each team.</summary>
+    public IEnumerable<long> OwersIn(IReadOnlyDictionary<long, long[]> routers)
+    {
+        IEnumerable<long> asked = AnswererId is { } answererId ? ReviewerIds.Append(answererId) : ReviewerIds;
+        return TeamId is { } teamId ? asked.Concat(routers[teamId].Where(personId => personId != AuthorId)) : asked;
+    }
 }

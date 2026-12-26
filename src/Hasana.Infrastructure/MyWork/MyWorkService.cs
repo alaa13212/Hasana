@@ -19,6 +19,9 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.People;
+using Hasana.Domain.Rules;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.MyWork;
@@ -32,6 +35,7 @@ internal sealed class MyWorkService(
     IMyTaskPlaces places,
     IMyTaskWaits waits,
     ICurrentSession session,
+    IChangeActor actor,
     ITaskFiltering filtering,
     IStatusOwings owings,
     IJobQueue jobs,
@@ -100,7 +104,7 @@ internal sealed class MyWorkService(
 
     public async Task<IReadOnlyList<long>> MoveTogetherAsync(MyTasksMove move, CancellationToken cancellationToken)
     {
-        long personId = session.RequirePersonId();
+        long personId = actor.RequirePersonId();
         List<long> missing = [];
         await db.ChangeHoldingPersonAsync(personId, async () =>
         {
@@ -118,7 +122,7 @@ internal sealed class MyWorkService(
             List<long> moving = move.TaskIds.Where(taskId => !move.ShouldLeaveThoseIn || board.SectionOf.GetValueOrDefault(taskId) != toSectionId).ToList();
             List<long> placed = moving.Where(taskId => board.YourMove.Contains(taskId) || board.Waiting.Contains(taskId)).ToList();
             if (placed.Count > 0)
-                await places.ArrangeAsync(new Arrangement(personId, board.OrderAfter(placed, move.Place), board.Back.Except(placed).ToHashSet()), cancellationToken);
+                await places.ArrangeAsync(new Arrangement(personId, board.OrderAfter(placed, move.Place), board.Back.Except(move.ShouldKeepBack ? [] : placed).ToHashSet()), cancellationToken);
 
             foreach (long taskId in moving.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) != toSectionId))
                 await places.PutInAsync(new MyTaskPlace { PersonId = personId, TaskId = taskId, SectionId = toSectionId }, cancellationToken);
@@ -154,10 +158,10 @@ internal sealed class MyWorkService(
     public Task MoveSectionAsync(MoveMyTaskSectionForm form, CancellationToken cancellationToken) =>
         ChangeSectionsAsync(sections => sections.Move(sections.Require(form.SectionId), form.Places), cancellationToken);
 
-    public Task RemoveSectionAsync(long sectionId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> RemoveSectionAsync(long sectionId, CancellationToken cancellationToken)
     {
         long personId = session.RequirePersonId();
-        return db.ChangeHoldingPersonAsync(personId, async () =>
+        await db.ChangeHoldingPersonAsync(personId, async () =>
         {
             List<MyTaskSection> sections = await KeptSections(personId).ToListAsync(cancellationToken);
             MyTaskSection section = sections.Require(sectionId);
@@ -167,6 +171,11 @@ internal sealed class MyWorkService(
             await jobs.EnqueueAtAsync(new MyTaskSectionExpiry(sectionId), now + MyTaskSection.UNDO_LIFETIME, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
+        if (session.IsAgent)
+            return [];
+
+        return await db.Rules.Of(RuleHolder.OfPerson(personId)).Naming(new NamedThings(RuleThing.MyTaskSection, [sectionId])).OrderBy(rule => rule.Position).ThenBy(rule => rule.Id)
+            .Select(rule => rule.Name).ToListAsync(cancellationToken);
     }
 
     public Task RestoreSectionAsync(long sectionId, CancellationToken cancellationToken)

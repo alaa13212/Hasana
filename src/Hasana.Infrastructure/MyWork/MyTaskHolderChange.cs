@@ -1,3 +1,4 @@
+using Hasana.Application.MyWork;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
@@ -27,6 +28,12 @@ internal sealed class MyTaskHolderChange
     /// <summary>The people and teams the saves ask for an answer asked of others before.</summary>
     public HashSet<AskedAnew> Asked { get; } = [];
 
+    /// <summary>The answers the saves ask for, of whomever.</summary>
+    public List<NewAsk> NewAsks { get; } = [];
+
+    /// <summary>The tasks whose last change the saves undo.</summary>
+    public HashSet<long> UndoneTaskIds { get; } = [];
+
     /// <summary>The teams the saves give another Dispatcher.</summary>
     public HashSet<long> RedispatchedTeamIds { get; } = [];
 
@@ -51,10 +58,15 @@ internal sealed class MyTaskHolderChange
     public void Add(ChangeTracker tracker)
     {
         foreach (EntityEntry entry in tracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
             Add(entry);
+            AddNewAsk(entry);
+        }
 
-        foreach (EntityEntry<UndoableChangeBase> entry in tracker.Entries<UndoableChangeBase>().Where(entry => entry.State != EntityState.Deleted))
-            UndoTokens[entry.Entity.TaskId] = entry.Entity.Token;
+        ILookup<bool, UndoableChangeBase> undoable = tracker.Entries<UndoableChangeBase>().ToLookup(entry => entry.State == EntityState.Deleted, entry => entry.Entity);
+        UndoneTaskIds.UnionWith(undoable[true].Select(change => change.TaskId));
+        foreach (UndoableChangeBase change in undoable[false])
+            UndoTokens[change.TaskId] = change.Token;
     }
 
     /// <summary>The id of the task <paramref name="asked" /> is an answer on; null when it is unknown.</summary>
@@ -103,17 +115,46 @@ internal sealed class MyTaskHolderChange
         }
     }
 
+    /// <summary>Notes the answer that <paramref name="entry" /> asks for, if it asks for one.</summary>
+    private void AddNewAsk(EntityEntry entry)
+    {
+        bool isAdded = entry.State == EntityState.Added;
+        switch (entry.Entity)
+        {
+            case ReviewRound round when isAdded:
+                AddDeliverable(round.DeliverableId, round.Deliverable);
+                NewAsks.Add(new NewAsk(OwedKind.Review, () => round.DeliverableId, null));
+                break;
+            case ReviewReviewer { IsAwaited: true } reviewer when isAdded || HasModified(entry, nameof(ReviewReviewer.IsAwaited)):
+                NewAsks.Add(new NewAsk(OwedKind.Review, () => reviewer.DeliverableId, reviewer.PersonId));
+                break;
+            case Deliverable { TeamId: not null } deliverable when HasModified(entry, nameof(Deliverable.TeamId)):
+                NewAsks.Add(new NewAsk(OwedKind.Review, () => deliverable.Id, null));
+                break;
+            case DecisionRound round when isAdded || HasModified(entry, nameof(DecisionRound.DeciderId), nameof(DecisionRound.TeamId)):
+                NewAsks.Add(new NewAsk(OwedKind.Decision, () => round.RequestId, null));
+                break;
+            case WizardAsk { IsTold: true } ask when isAdded || HasModified(entry, nameof(WizardAsk.IsTold), nameof(WizardAsk.AskedAt)):
+                AddTask(ask.TaskId);
+                NewAsks.Add(new NewAsk(OwedKind.WizardRound, () => ask.RoundId, ask.PersonId));
+                break;
+        }
+    }
+
+    /// <summary>Notes the task of the deliverable with <paramref name="id" />, or of <paramref name="deliverable" /> while it has none yet.</summary>
+    private void AddDeliverable(long id, Deliverable? deliverable)
+    {
+        if (id == 0)
+            AddTask(deliverable is { Review: { } review } ? review.TaskId : null);
+        else
+            TaskOfDeliverable.TryAdd(id, null);
+    }
+
     private void AddReviewer(ReviewReviewer reviewer, EntityState state)
     {
         PersonIds.Add(reviewer.PersonId);
-        if (reviewer.DeliverableId == 0)
-        {
-            AddTask(reviewer.Deliverable is { Review: { } review } ? review.TaskId : null);
-            return;
-        }
-
-        TaskOfDeliverable.TryAdd(reviewer.DeliverableId, null);
-        if (state == EntityState.Added)
+        AddDeliverable(reviewer.DeliverableId, reviewer.Deliverable);
+        if (reviewer.DeliverableId != 0 && state == EntityState.Added)
             Asked.Add(new AskedAnew(reviewer.DeliverableId, IsDecision: false) { PersonId = reviewer.PersonId });
     }
 

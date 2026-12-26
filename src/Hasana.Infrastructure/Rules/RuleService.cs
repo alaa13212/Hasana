@@ -42,9 +42,13 @@ internal sealed class RuleService(
 
     public Task<ProjectRules> GetIntakeRulesAsync(long teamId, CancellationToken cancellationToken) => ReadRulesAsync(RuleHolder.OfIntake(teamId), cancellationToken);
 
+    public Task<ProjectRules> GetMyRulesAsync(CancellationToken cancellationToken) => ReadRulesAsync(RuleHolder.OfPerson(session.RequirePersonId()), cancellationToken);
+
     public Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken) => OfferChoicesAsync(RuleHolder.OfProject(projectId), ruleId, cancellationToken);
 
     public Task<RuleChoices> GetIntakeRuleChoicesAsync(long teamId, long? ruleId, CancellationToken cancellationToken) => OfferChoicesAsync(RuleHolder.OfIntake(teamId), ruleId, cancellationToken);
+
+    public Task<RuleChoices> GetMyRuleChoicesAsync(long? ruleId, CancellationToken cancellationToken) => OfferChoicesAsync(RuleHolder.OfPerson(session.RequirePersonId()), ruleId, cancellationToken);
 
     public async Task<SavedRule> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken)
     {
@@ -290,7 +294,7 @@ internal sealed class RuleService(
 
     /// <summary>What the standing Rule with <paramref name="ruleId" /> belongs to; refuses with <see cref="Refusal.UnknownRule" />.</summary>
     private async Task<RuleHolder> RequireHolderOfAsync(long ruleId, CancellationToken cancellationToken) =>
-        await db.Rules.Standing().Where(rule => rule.Id == ruleId).Select(rule => (RuleHolder?)new RuleHolder(rule.ProjectId, rule.TeamId)).SingleOrDefaultAsync(cancellationToken)
+        await db.Rules.Standing().Where(rule => rule.Id == ruleId).Select(rule => (RuleHolder?)new RuleHolder(rule.ProjectId, rule.TeamId, rule.PersonId)).SingleOrDefaultAsync(cancellationToken)
         ?? throw new RefusedException(Refusal.UnknownRule);
 
     private async Task<RuleChoices> ReadChoicesAsync(ChoicesWanted wanted, CancellationToken cancellationToken)
@@ -304,13 +308,13 @@ internal sealed class RuleService(
         long[] formIds = triggers.Select(trigger => trigger.FormId).OfType<long>().ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<Project> readable = db.Projects.Where(scope.Projects);
-        IQueryable<Project> own = holder.IsIntake ? readable : db.Projects.Where(project => project.Id == holder.ProjectId);
-        IQueryable<Project> offered = holder.IsIntake ? readable.Where(Project.IsActive) : own;
+        IQueryable<Project> own = !holder.IsProject ? readable : db.Projects.Where(project => project.Id == holder.ProjectId);
+        IQueryable<Project> offered = !holder.IsProject ? readable.Where(Project.IsActive) : own;
 
-        List<RuleSection> sections = await db.Sections.Where(section => section.ProjectId == holder.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
-            .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
-        List<Person> people = await db.People.AsNoTracking().Where(person => (personIds.Contains(person.Id) || shouldOffer) && person.DeactivatedAt == null || personIds.Contains(person.Id) && !isNew).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await (isNew ? db.Teams.InUse() : db.Teams).Where(team => shouldOffer || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
+        List<RuleSection> sections = await ReadSectionsAsync(holder, cancellationToken);
+        bool shouldOfferPeople = shouldOffer && !holder.IsPerson;
+        List<Person> people = await db.People.AsNoTracking().Where(person => (personIds.Contains(person.Id) || shouldOfferPeople) && person.DeactivatedAt == null || personIds.Contains(person.Id) && !isNew).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await (isNew ? db.Teams.InUse() : db.Teams).Where(team => shouldOfferPeople || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
             .Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
             .Where(field => fieldIds.Contains(field.Id) && (!isNew || !field.IsOffList) && own.Any(project => project.Id == field.ProjectId)
@@ -320,11 +324,9 @@ internal sealed class RuleService(
             .Where(tag => tag.Listings.Any(listing => shouldOffer && offered.Any(project => project.Id == listing.ProjectId) || isNew && tagIds.Contains(tag.Id) && own.Any(project => project.Id == listing.ProjectId)
                                                     || !isNew && tagIds.Contains(tag.Id) && readable.Any(project => project.Id == listing.ProjectId)))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
-        long owningTeamId = holder.TeamId ?? await db.Projects.Where(project => project.Id == holder.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         List<FilterChoice> forms = await db.Forms.Where(form => form.ProjectId == holder.ProjectId && (shouldOffer || formIds.Contains(form.Id))).OrderBy(form => form.Name).ThenBy(form => form.Id)
             .Select(FilterChoice.FromItem<Form>()).ToListAsync(cancellationToken);
         RuleChoices named = await parts.ReadNamesAsync(wanted.Effects, cancellationToken);
-        long[]? personsToPlace = shouldOffer ? null : wanted.Effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
         return RuleChoices.From(new RuleChoicesReadout(
             sections,
             PersonSummary.ByName(people),
@@ -332,19 +334,41 @@ internal sealed class RuleService(
             fields.Select(CustomFieldSummary.From).ToList(),
             tags,
             forms,
-            shouldOffer ? await parts.ReadProjectsAsync(owningTeamId, cancellationToken) : [],
-            holder.IsIntake ? await parts.ReadMembersAsync(owningTeamId, personsToPlace, cancellationToken) : await parts.ReadAssigneesAsync(owningTeamId, personsToPlace, cancellationToken),
-            holder.IsIntake,
-            holder.IsIntake
+            shouldOfferPeople ? await parts.ReadProjectsAsync(await ReadOwningTeamIdAsync(holder, cancellationToken), cancellationToken) : [],
+            await ReadAssigneesAsync(wanted, cancellationToken),
+            holder,
+            !holder.IsProject
                 ? await NameProjectsAsync(fields.Select(field => field.Id).Union(named.Fields.Select(field => field.Id)).ToArray(), cancellationToken)
                 : new Dictionary<long, string>())).With(named);
+    }
+
+    /// <summary>The sections a Rule of <paramref name="holder" /> may name, in their order; none for an Intake.</summary>
+    private Task<List<RuleSection>> ReadSectionsAsync(RuleHolder holder, CancellationToken cancellationToken) => holder.IsPerson
+        ? db.MyTaskSections.Where(section => section.PersonId == holder.PersonId && section.RemovedAt == null).OrderBy(section => section.Position).ThenBy(section => section.Id)
+            .Select(RuleSection.FROM_MY_SECTION).ToListAsync(cancellationToken)
+        : db.Sections.Where(section => section.ProjectId == holder.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
+            .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
+
+    /// <summary>The id of the team that looks after the Rules of <paramref name="holder" />, a project or an Intake.</summary>
+    private async Task<long> ReadOwningTeamIdAsync(RuleHolder holder, CancellationToken cancellationToken) =>
+        holder.TeamId ?? await db.Projects.Where(project => project.Id == holder.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+
+    /// <summary>Whom the Rules of <paramref name="wanted" /> assign tasks to, or everyone they may; nobody for a person's Rules.</summary>
+    private async Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(ChoicesWanted wanted, CancellationToken cancellationToken)
+    {
+        if (wanted.Holder.IsPerson)
+            return [];
+
+        long owningTeamId = await ReadOwningTeamIdAsync(wanted.Holder, cancellationToken);
+        long[]? personsToPlace = wanted.ShouldOffer ? null : wanted.Effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
+        return wanted.Holder.IsIntake ? await parts.ReadMembersAsync(owningTeamId, personsToPlace, cancellationToken) : await parts.ReadAssigneesAsync(owningTeamId, personsToPlace, cancellationToken);
     }
 
     /// <summary>The names of the projects of the Custom fields with <paramref name="fieldIds" />, by the id of the field.</summary>
     private async Task<IReadOnlyDictionary<long, string>> NameProjectsAsync(long[] fieldIds, CancellationToken cancellationToken) =>
         await db.CustomFields.Where(field => fieldIds.Contains(field.Id)).Select(field => new { field.Id, field.Project.Name }).ToDictionaryAsync(field => field.Id, field => field.Name, cancellationToken);
 
-    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section or Form it names is one of the project, a Custom field is on its list or for an Intake on one the caller may read, and a person is active.</summary>
+    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section or Form it names is one of the project, a Custom field is on its list or for an Intake or a person on one the caller may read, and a person is active.</summary>
     private async Task RequireKnownAsync(RuleHolder holder, RuleTrigger trigger, CancellationToken cancellationToken)
     {
         if ((await ReadChoicesAsync(new ChoicesWanted(holder, [trigger]) { IsNew = true }, cancellationToken)).FaultOf(trigger) is { } fault)
@@ -354,12 +378,12 @@ internal sealed class RuleService(
     /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="effects" /> move to is one of <paramref name="holder" />.</summary>
     private async Task RequireSectionsAsync(RuleHolder holder, IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
     {
-        long[] named = effects.Where(action => action.Kind == RuleActionKind.MoveToSection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
-        if (await db.Sections.CountAsync(section => section.ProjectId == holder.ProjectId && named.Contains(section.Id), cancellationToken) != named.Length)
+        long[] named = effects.Where(action => action.Kind is RuleActionKind.MoveToSection or RuleActionKind.MoveToMySection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
+        if (named.Length > 0 && named.Except((await ReadSectionsAsync(holder, cancellationToken)).Select(section => section.Id)).Any())
             throw new RefusedException(Refusal.UnknownSection);
     }
 
-    /// <summary>What to read for the Rules of a project or an Intake: what <paramref name="Triggers" /> and <see cref="Effects" /> name and the caller may see.</summary>
+    /// <summary>What to read for the Rules of a project, an Intake or a person: what <paramref name="Triggers" /> and <see cref="Effects" /> name and the caller may see.</summary>
     private readonly record struct ChoicesWanted(RuleHolder Holder, IReadOnlyCollection<RuleTrigger> Triggers)
     {
         /// <summary>The actions whose parts are named too.</summary>

@@ -11,4 +11,7 @@ public enum RuleDate
 
     /// <summary>The date the Requester needs the task delivered.</summary>
     Requested,
+
+    /// <summary>The date a review or decision on the task is wanted from the Rule's person by. The task itself has none.</summary>
+    ReviewDue,
 }

@@ -1,0 +1,35 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@inherits RuleActionPaneBase
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="rule-pane" IsSheet="true" Label="@Localizer["RuleActionTitle"]" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <h2 class="font-semibold">@Localizer["RuleActionTitle"]</h2>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+            <div id="rule-my-sections" class="rule-choices" role="group" aria-label="@Localizer["RuleMoveToMine"]">
+                <h3 class="section-hint">@Localizer["RuleMoveToMine"]</h3>
+                <button id="rule-my-section-recent" type="button" class="rule-choice" aria-pressed="@PressedWhen(Action.Kind == RuleActionKind.MoveToRecent)" @onclick="() => PickAsync(null)">@Localizer["RecentlyAssigned"]</button>
+                @foreach (RuleSection section in Offered.Sections)
+                {
+                    <button @key="section.Id" id="@($"rule-my-section-{section.Id}")" type="button" class="rule-choice" aria-pressed="@PressedWhen(Action.SectionId == section.Id)" @onclick="() => PickAsync(section.Id)"><UserText Text="@section.Name"/></button>
+                }
+            </div>
+            <p class="field-hint">@Localizer[Offered.Sections.Count == 0 ? "RuleNoMySections" : "RuleMoveToMineHint"]</p>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    private static string PressedWhen(bool isPicked) => isPicked ? "true" : "false";
+
+    /// <summary>Has the action move tasks to the section with <paramref name="sectionId" />, or to Recently assigned for null.</summary>
+    private Task PickAsync(long? sectionId)
+    {
+        Action.Become(sectionId is null ? RuleActionKind.MoveToRecent : RuleActionKind.MoveToMySection);
+        Action.SectionId = sectionId;
+        return TellAsync();
+    }
+}

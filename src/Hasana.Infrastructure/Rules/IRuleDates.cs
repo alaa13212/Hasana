@@ -17,7 +17,7 @@ internal interface IRuleDates
 
     /// <summary>
     ///     Starts every Rule whose day for the task with <paramref name="taskId" /> is one of <paramref name="days" />. A day before today counts only when, by its end, the
-    ///     Rule ran and the task was open, listed by its project and had the date.
+    ///     Rule ran and the task was open, listed by its project or on its person's My Tasks, and had the date.
     /// </summary>
     Task StartAsync(long taskId, DaysToStart days, CancellationToken cancellationToken);
 

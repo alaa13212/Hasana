@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225221315_TakenSaves";
+    public override string LastMigrationId => "20261226014822_MyTasksRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6407,6 +6407,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<long?>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
                 b.Property<int>("Position")
                     .HasColumnType("integer")
                     .HasColumnName("position");
@@ -6508,6 +6512,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SavedById")
                     .HasDatabaseName("ix_rules_saved_by_id");
 
+                b.HasIndex("PersonId", "Position")
+                    .HasDatabaseName("ix_rules_person_id_position");
+
                 b.HasIndex("ProjectId", "Position")
                     .HasDatabaseName("ix_rules_project_id_position");
 
@@ -6516,7 +6523,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("rules", t =>
                     {
-                        t.HasCheckConstraint("ck_rules_one_holder", "num_nonnulls(project_id, team_id) = 1");
+                        t.HasCheckConstraint("ck_rules_one_holder", "num_nonnulls(project_id, team_id, person_id) = 1");
                     });
             });
 
@@ -12118,6 +12125,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_rules_people_person_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -12136,6 +12149,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_rules_teams_team_id");
+
+                b.Navigation("Person");
 
                 b.Navigation("Project");
 

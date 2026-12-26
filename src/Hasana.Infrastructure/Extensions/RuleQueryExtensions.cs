@@ -13,14 +13,15 @@ internal static class RuleQueryExtensions
     /// <summary>The Rules nobody deleted.</summary>
     public static IQueryable<Rule> Standing(this IQueryable<Rule> rules) => rules.Where(rule => rule.RemovedAt == null);
 
-    /// <summary>The Rules that run: switched on, in an Intake or in a project that is not completed.</summary>
-    public static IQueryable<Rule> Running(this IQueryable<Rule> rules) => rules.Standing().Where(rule => rule.IsOn && (rule.TeamId != null || rule.Project!.CompletedAt == null));
+    /// <summary>The Rules that run: switched on, and neither in a completed project nor of a deactivated person.</summary>
+    public static IQueryable<Rule> Running(this IQueryable<Rule> rules) =>
+        rules.Standing().Where(rule => rule.IsOn && (rule.ProjectId == null || rule.Project!.CompletedAt == null) && (rule.PersonId == null || rule.Person!.DeactivatedAt == null));
 
     /// <summary>The Rules nobody deleted that belong to <paramref name="holder" />.</summary>
     public static IQueryable<Rule> Of(this IQueryable<Rule> rules, RuleHolder holder)
     {
-        (long? projectId, long? teamId) = holder;
-        return rules.Standing().Where(rule => rule.ProjectId == projectId && rule.TeamId == teamId);
+        (long? projectId, long? teamId, long? personId) = holder;
+        return rules.Standing().Where(rule => rule.ProjectId == projectId && rule.TeamId == teamId && rule.PersonId == personId);
     }
 
     /// <summary>The Rules nobody deleted that name any of <paramref name="things" />.</summary>
@@ -42,11 +43,11 @@ internal static class RuleQueryExtensions
         return rules.Standing().Where(rule => rule.Namings.Any(naming => naming.Thing == thing && naming.IsNeededToRun && ids.Contains(naming.ThingId)));
     }
 
-    /// <summary>The Rules of Intakes nobody deleted whose conditions ask by name for any of <paramref name="fields" />.</summary>
+    /// <summary>The Rules of Intakes and people nobody deleted whose conditions ask by name for any of <paramref name="fields" />.</summary>
     public static IQueryable<Rule> AskingByName(this IQueryable<Rule> rules, IQueryable<CustomField> fields) =>
         rules.Standing().Where(rule => rule.FieldNamings.Any(naming => fields.Any(field => field.Kind == naming.Kind && field.Name.ToLower() == naming.Name)));
 
-    /// <summary>The Rules of Intakes nobody deleted whose conditions ask for a Custom field of <paramref name="kind" /> by one of <paramref name="names" />, lower-cased.</summary>
+    /// <summary>The Rules of Intakes and people nobody deleted whose conditions ask for a Custom field of <paramref name="kind" /> by one of <paramref name="names" />, lower-cased.</summary>
     public static IQueryable<Rule> AskingByName(this IQueryable<Rule> rules, CustomFieldKind kind, IEnumerable<string> names)
     {
         string[] meant = names.Distinct().ToArray();
@@ -99,7 +100,7 @@ internal static class RuleQueryExtensions
         return rule => listings.Any(listing => listing.ProjectId == rule.ProjectId && listing.CanRunOnSubtasks == rule.CanRunOnSubtasks);
     }
 
-    /// <summary>Those of the Rules with <paramref name="ruleIds" /> of an Intake, or of a project the reader with <paramref name="scope" /> may read, deleted Rules too.</summary>
+    /// <summary>Those of the Rules with <paramref name="ruleIds" /> of an Intake, of a project the reader with <paramref name="scope" /> may read or of the reader themselves, deleted Rules too.</summary>
     public static async Task<IReadOnlySet<long>> ReadKnownRulesAsync(this HasanaDbContext db, ReadScope scope, IEnumerable<long?> ruleIds, CancellationToken cancellationToken)
     {
         long[] ids = ruleIds.OfType<long>().Distinct().ToArray();
@@ -107,6 +108,6 @@ internal static class RuleQueryExtensions
             return new HashSet<long>();
 
         IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return (await db.Rules.Where(rule => ids.Contains(rule.Id) && (rule.TeamId != null || readable.Contains(rule.ProjectId!.Value))).Select(rule => rule.Id).ToListAsync(cancellationToken)).ToHashSet();
+        return (await db.Rules.Where(rule => ids.Contains(rule.Id) && (rule.TeamId != null || rule.PersonId == scope.PersonId || rule.ProjectId != null && readable.Contains(rule.ProjectId!.Value))).Select(rule => rule.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 }

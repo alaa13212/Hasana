@@ -30,11 +30,19 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     public static LiveItem ImportMapping => new(LiveItemKind.ImportMapping, 0);
 
     /// <summary>What names a change to the Rules of <paramref name="holder" />.</summary>
-    public static LiveItem RulesOf(RuleHolder holder) => holder.TeamId is { } teamId ? new LiveItem(LiveItemKind.IntakeRules, teamId) : new LiveItem(LiveItemKind.Project, holder.ProjectId!.Value);
+    public static LiveItem RulesOf(RuleHolder holder) => RulesOf(holder, LiveItemKind.Project);
 
     /// <summary>What names a change to the runs of the Rules of <paramref name="holder" />.</summary>
-    public static LiveItem RuleRunsOf(RuleHolder holder) => holder.TeamId is { } teamId ? new LiveItem(LiveItemKind.IntakeRules, teamId) : new LiveItem(LiveItemKind.RuleRuns, holder.ProjectId!.Value);
+    public static LiveItem RuleRunsOf(RuleHolder holder) => RulesOf(holder, LiveItemKind.RuleRuns);
 
     /// <summary>The name of the group of connections watching this item.</summary>
     public string ToGroupName() => $"{Kind}:{Id}";
+
+    /// <summary>What names a change to the Rules of <paramref name="holder" />, for a project by <paramref name="ofProject" />.</summary>
+    private static LiveItem RulesOf(RuleHolder holder, LiveItemKind ofProject) => holder switch
+    {
+        { TeamId: { } teamId } => new LiveItem(LiveItemKind.IntakeRules, teamId),
+        { PersonId: { } personId } => new LiveItem(LiveItemKind.MyRules, personId),
+        _ => new LiveItem(ofProject, holder.ProjectId!.Value),
+    };
 }

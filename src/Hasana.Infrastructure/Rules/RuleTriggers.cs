@@ -6,11 +6,12 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.MyWork;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIntakeCauses intakeCauses, IChangeActor actor) : IRuleTriggers
+internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIntakeCauses intakeCauses, IOwedAnswers owedAnswers, IChangeActor actor) : IRuleTriggers
 {
     /// <summary>What the saves begun and not yet queued for did: one save, and those another interceptor makes once it is written.</summary>
     private List<NotedHappening> _noted = new();
@@ -43,6 +44,12 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
             _noted.AddRange(SavedHappenings.Read(db.ChangeTracker));
     }
 
+    public void NoteAsked(IReadOnlyCollection<NewlyAsked> asked)
+    {
+        if (!_isStartingNone)
+            _noted.AddRange(asked.Select(item => new NotedHappening(() => item.TaskId, new TaskHappening(RuleTriggerKind.NewlyMine) { PersonId = item.PersonId, Change = RuleTriggerChoice.Asked })));
+    }
+
     public async Task QueueAsync(CancellationToken cancellationToken)
     {
         if (_noted.Count == 0)
@@ -58,7 +65,7 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
             .ToListAsync(cancellationToken);
         IntakePlace[] landings = events.Where(item => item.Happening is { Kind: RuleTriggerKind.LandedInIntake, TeamId: not null }).Select(item => new IntakePlace(item.TaskId, item.Happening.TeamId!.Value)).Distinct().ToArray();
         await intakeCauses.KeepAsync(landings, actor.Rule is null ? [] : CauseOf(actor).Led, cancellationToken);
-        List<RuleStart> starts = await ReadIntakeStartsAsync(events, cancellationToken);
+        List<RuleStart> starts = [.. await ReadIntakeStartsAsync(events, cancellationToken), .. await ReadPersonStartsAsync(events, cancellationToken)];
         if (rules.Count == 0)
         {
             await queue.AddAsync(starts, CauseOf(actor), cancellationToken);
@@ -108,6 +115,29 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
             .ToList();
     }
 
+    /// <summary>The Rules of the people on whose My Tasks the tasks of <paramref name="events" /> are now that the events start, each with its task.</summary>
+    private async Task<List<RuleStart>> ReadPersonStartsAsync(List<TaskEvent> events, CancellationToken cancellationToken)
+    {
+        RuleTriggerKind[] kinds = events.Select(item => item.Happening.Kind).Distinct().ToArray();
+        IQueryable<Rule> meant = Startable.Where(rule => rule.PersonId != null && kinds.Contains(rule.TriggerKind));
+        if (!await meant.AnyAsync(cancellationToken))
+            return [];
+
+        ILookup<long, TaskHappening> happenings = events.ToLookup(item => item.TaskId, item => item.Happening);
+        long[] taskIds = happenings.Select(task => task.Key).ToArray();
+        WaitingAnswers owed = await owedAnswers.ReadOwedAsync(taskIds, cancellationToken);
+        var tasks = await db.Tasks.Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, task.AssigneeId, IsSubtask = task.ParentId != null }).ToListAsync(cancellationToken);
+        ILookup<long, long> keepers = tasks.SelectMany(task => owed.OwersOn(task.Id).Append(task.AssigneeId ?? 0).Distinct(), (task, personId) => (task.Id, PersonId: personId))
+            .ToLookup(kept => kept.Id, kept => kept.PersonId);
+        long[] personIds = keepers.SelectMany(kept => kept).Distinct().ToArray();
+        ILookup<long, Rule> rules = (await meant.Where(rule => personIds.Contains(rule.PersonId!.Value)).ToListAsync(cancellationToken)).ToLookup(rule => rule.PersonId!.Value);
+        return tasks
+            .SelectMany(task => keepers[task.Id].SelectMany(personId => rules[personId])
+                .Where(rule => (rule.CanRunOnSubtasks || !task.IsSubtask) && happenings[task.Id].Any(happening => IsStartedOnMyTasksBy(rule, happening)))
+                .Select(rule => new RuleStart(task.Id, rule)))
+            .ToList();
+    }
+
     /// <summary>Whether the open change is the one that brought the tasks of <see cref="_landed" /> to their Intake.</summary>
     private bool IsInLandingChange() => db.ChangeId() == _landed.ChangeId;
 
@@ -151,6 +181,9 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
 
     private static bool IsStartedInIntakeBy(Rule rule, TaskHappening happening) =>
         (happening.Kind != RuleTriggerKind.LandedInIntake || happening.TeamId == rule.TeamId) && rule.Trigger.IsMetBy(happening);
+
+    private static bool IsStartedOnMyTasksBy(Rule rule, TaskHappening happening) =>
+        (happening.Kind is not (RuleTriggerKind.NewlyMine or RuleTriggerKind.BackToMe) || happening.PersonId == rule.PersonId) && rule.Trigger.IsMetBy(happening);
 
     /// <summary>A project a task is in by its own home or by the home of a task above it.</summary>
     private sealed class HomeInReach

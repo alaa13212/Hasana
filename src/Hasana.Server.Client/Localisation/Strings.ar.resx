@@ -9897,6 +9897,9 @@
   <data name="RuleMissingSection" xml:space="preserve">
     <value>القسم {0}</value>
   </data>
+  <data name="RuleMissingMyTaskSection" xml:space="preserve">
+    <value>القسم {0}</value>
+  </data>
   <data name="RuleMissingPerson" xml:space="preserve">
     <value>{0}</value>
   </data>
@@ -9990,6 +9993,9 @@
   <data name="RuleDateRequested" xml:space="preserve">
     <value>التاريخ المطلوب</value>
   </data>
+  <data name="RuleDateReviewDue" xml:space="preserve">
+    <value>موعد المراجعة</value>
+  </data>
   <data name="RuleDateDueInPhrase" xml:space="preserve">
     <value>تاريخ الاستحقاق</value>
   </data>
@@ -9998,6 +10004,9 @@
   </data>
   <data name="RuleDateRequestedInPhrase" xml:space="preserve">
     <value>التاريخ المطلوب</value>
+  </data>
+  <data name="RuleDateReviewDueInPhrase" xml:space="preserve">
+    <value>موعد المراجعة</value>
   </data>
   <data name="RuleDayUnitDays" xml:space="preserve">
     <value>أيام</value>
@@ -11008,7 +11017,7 @@
     <value>المشروع لا يضم هذه المهمة مباشرة.</value>
   </data>
   <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
-    <value>تغيّر التاريخ أو أُوقف مؤقتًا، أو أُغلقت المهمة أو خرجت من المشروع، قبل هذا الإجراء.</value>
+    <value>تغيّر التاريخ أو أُوقف مؤقتًا، أو أُغلقت المهمة أو نُقلت، قبل هذا الإجراء.</value>
   </data>
   <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
     <value>أُوقفت القاعدة قبل هذا الإجراء.</value>
@@ -11538,8 +11547,14 @@
   <data name="IntakeRulesOrder" xml:space="preserve">
     <value>تعمل القواعد تلقائيًا على المهام المنتظرة في طلبات هذا الفريق، من الأعلى إلى الأسفل. ومتى أسندت قاعدة مهمة أو حوّلتها، تركت القواعد التي تحتها تلك المهمة. يغيّرها قائد الفريق والموزّعون.</value>
   </data>
+  <data name="MyTasksRulesOrder" xml:space="preserve">
+    <value>لا يرى هذه القواعد أحد غيرك. تنقل مهامك بين أقسامك من الأعلى إلى الأسفل، وإذا نقلت قاعدتان المهمة نفسها فالغلبة للأخيرة.</value>
+  </data>
   <data name="NoIntakeRules" xml:space="preserve">
     <value>لا قواعد بعد. يمكن للقاعدة أن تُسند المهمة المنتظرة هنا أو تحوّلها أو تسأل عنها، دون أن يفتحها أحد.</value>
+  </data>
+  <data name="NoMyTasksRules" xml:space="preserve">
+    <value>لا قواعد بعد. يمكن للقاعدة أن تنقل العمل إلى القسم المناسب فور وصوله إليك.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>لا شيء</value>
@@ -11595,6 +11610,24 @@
   <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
     <value>تجاوزت هدف الفرز</value>
   </data>
+  <data name="RuleTriggerKindNewlyMineAny" xml:space="preserve">
+    <value>تصل إليك مهمة أو مراجعة جديدة</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAssigned" xml:space="preserve">
+    <value>تصل إليك مهمة جديدة</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAsked" xml:space="preserve">
+    <value>تصل إليك مراجعة جديدة</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineCause" xml:space="preserve">
+    <value>وصلت إليك حديثًا</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeAny" xml:space="preserve">
+    <value>تعود إليك مهمة</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeCause" xml:space="preserve">
+    <value>عادت إليك</value>
+  </data>
   <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
     <value>يتغير التاريخ المطلوب لمهمة</value>
   </data>
@@ -11609,6 +11642,21 @@
   </data>
   <data name="RuleActionKindAskRequester" xml:space="preserve">
     <value>اسأل طالب المهمة سؤالًا تكتبه</value>
+  </data>
+  <data name="RuleActionKindMoveToMySection" xml:space="preserve">
+    <value>انقل المهمة إلى قسم تختاره</value>
+  </data>
+  <data name="RuleActionKindMoveToRecent" xml:space="preserve">
+    <value>انقل المهمة إلى المسندة حديثًا</value>
+  </data>
+  <data name="RuleMoveToMine" xml:space="preserve">
+    <value>انقل المهمة إلى</value>
+  </data>
+  <data name="RuleMoveToMineHint" xml:space="preserve">
+    <value>توضع في أعلى القسم. لا يتغير في المهمة شيء آخر، ولا يرى النقل أحد غيرك.</value>
+  </data>
+  <data name="RuleNoMySections" xml:space="preserve">
+    <value>ليست لديك أقسام خاصة بك بعد. أضف قسمًا في مهامي لتختاره هنا.</value>
   </data>
   <data name="RuleActionForwardTo" xml:space="preserve">
     <value>حوّل المهمة إلى {0}</value>
@@ -11633,6 +11681,12 @@
   </data>
   <data name="RuleByRulesIntakeHint" xml:space="preserve">
     <value>مثل قاعدة مشروع ترسل مهمة إلى هنا. ما دام هذا الخيار متوقفًا، تترك القاعدة تلك المهمة. ولا تعمل مرة أخرى بسبب تغييرها هي.</value>
+  </data>
+  <data name="RuleOnSubtasksMineHint" xml:space="preserve">
+    <value>المهام الفرعية المسندة إليك أو المطلوب منك مراجعتها. ما دام هذا الخيار متوقفًا، تتركها القاعدة.</value>
+  </data>
+  <data name="RuleByRulesMineHint" xml:space="preserve">
+    <value>مثل قاعدة مشروع تُسند إليك مهمة. ما دام هذا الخيار متوقفًا، تترك القاعدة تلك المهمة. ولا تشغّل قواعد مهامي بعضها بعضًا.</value>
   </data>
   <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
     <value>تترك المهام الفرعية التي تصل إلى هنا.</value>
@@ -11666,6 +11720,15 @@
   </data>
   <data name="RuleExampleLongWait" xml:space="preserve">
     <value>لا شيء ينتظر طويلًا</value>
+  </data>
+  <data name="RuleExampleNewReview" xml:space="preserve">
+    <value>المراجعات تذهب إلى قسم واحد</value>
+  </data>
+  <data name="RuleExampleDueToday" xml:space="preserve">
+    <value>ما يُستحق اليوم ينتقل إلى قسم واحد</value>
+  </data>
+  <data name="RuleExampleNoDate" xml:space="preserve">
+    <value>المهام الجديدة بلا تاريخ استحقاق تذهب إلى قسم واحد</value>
   </data>
   <data name="RuleExampleQuestion" xml:space="preserve">
     <value>متى تحتاج إلى هذا؟</value>

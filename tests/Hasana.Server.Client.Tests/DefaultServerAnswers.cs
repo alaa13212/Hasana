@@ -612,7 +612,7 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService>(service => service.SetFoldAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
-        server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
+        server.Answer<IMyWorkService, IReadOnlyList<string>>(service => service.RemoveSectionAsync(default, default), []);
         server.Answer<IMyWorkService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.RestoreSectionAsync(default, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch

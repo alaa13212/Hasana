@@ -53,4 +53,10 @@ public enum RuleActionKind
 
     /// <summary>Asks the task's Requester a question.</summary>
     AskRequester,
+
+    /// <summary>Moves the task to one of the sections of the Rule's person on their My Tasks.</summary>
+    MoveToMySection,
+
+    /// <summary>Moves the task to Recently assigned on the My Tasks of the Rule's person.</summary>
+    MoveToRecent,
 }

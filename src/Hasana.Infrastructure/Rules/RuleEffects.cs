@@ -10,6 +10,8 @@ using Hasana.Infrastructure.Comments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.MyWork;
+using Hasana.Application.MyWork;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
@@ -28,7 +30,8 @@ internal sealed class RuleEffects(
     IIntakeService intake,
     ITaskAccess access,
     ITaskFollowing following,
-    ICommentWriter comments) : IRuleEffects
+    ICommentWriter comments,
+    IMyTaskMoves moves) : IRuleEffects
 {
     public async Task ApplyAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
@@ -89,9 +92,20 @@ internal sealed class RuleEffects(
                 await RequirePlaceAsync(deed, cancellationToken);
                 await maker.CreateAsync(deed, cancellationToken);
                 break;
+            case { Kind: RuleActionKind.MoveToMySection or RuleActionKind.MoveToRecent }:
+                await MoveOnMyTasksAsync(deed, cancellationToken);
+                break;
             default:
                 throw new InvalidOperationException($"Rule {rule.Id} has an action of kind {effect.Kind} with nothing to do.");
         }
+    }
+
+    /// <summary>Puts the task on top of the section <paramref name="deed" /> names on the My Tasks of the Rule's person, or of Recently assigned; refuses with <see cref="Refusal.UnknownTask" /> one that is not there.</summary>
+    private async Task MoveOnMyTasksAsync(RuleDeed deed, CancellationToken cancellationToken)
+    {
+        MoveMyTaskForm place = new() { TaskId = deed.TaskId, SectionId = deed.Effect.SectionId, IsOnTop = true };
+        if ((await moves.MoveTogetherAsync(new MyTasksMove([deed.TaskId], place) { ShouldKeepBack = true }, cancellationToken)).Count > 0)
+            throw new RefusedException(Refusal.UnknownTask);
     }
 
     /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, and with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team that looks after the Rule owns it.</summary>

@@ -8,4 +8,7 @@ internal sealed record MyTasksMove(IReadOnlyList<long> TaskIds, MoveMyTaskForm P
 {
     /// <summary>Whether a task that is in the section already keeps its place in it.</summary>
     public bool ShouldLeaveThoseIn { get; init; }
+
+    /// <summary>Whether a task marked as back to the person keeps the mark.</summary>
+    public bool ShouldKeepBack { get; init; }
 }

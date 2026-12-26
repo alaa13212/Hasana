@@ -11,9 +11,9 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>What the Rules of a project or an Intake name and the reader may see, or everything one of them may name.</summary>
-/// <param name="Sections">The project's sections, in their order; none for an Intake.</param>
-/// <param name="Fields">The project's Custom fields, in their order; for an Intake those of every project the reader may read.</param>
+/// <summary>What the Rules of a project, an Intake or a person name and the reader may see, or everything one of them may name.</summary>
+/// <param name="Sections">The sections of the project or the person, in their order; none for an Intake.</param>
+/// <param name="Fields">The project's Custom fields, in their order; for an Intake or a person those of every project the reader may read.</param>
 public sealed record RuleChoices(
     IReadOnlyList<RuleSection> Sections,
     IReadOnlyList<PersonSummary> People,
@@ -36,11 +36,18 @@ public sealed record RuleChoices(
     /// <summary>The Template roles of the project template the Rule belongs to, in their order; empty for a Rule of a project.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
 
-    /// <summary>The names of the projects of <see cref="Fields" /> for an Intake, by the id of the field; empty for a project.</summary>
+    /// <summary>The names of the projects of <see cref="Fields" /> for an Intake or a person, by the id of the field; empty for a project.</summary>
     public IReadOnlyDictionary<long, string> FieldProjects { get; init; } = new Dictionary<long, string>();
 
     /// <summary>Whether the Rules belong to an Intake.</summary>
     public bool IsOfIntake { get; init; }
+
+    /// <summary>Whether the Rules belong to a person.</summary>
+    public bool IsOfPerson { get; init; }
+
+    /// <summary>Whether the Rules belong to one project, whose Custom fields and Tags are all they name.</summary>
+    [JsonIgnore]
+    public bool IsOfProject => !IsOfIntake && !IsOfPerson;
 
     /// <summary>The start of each comment the Rules add.</summary>
     public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];
@@ -66,14 +73,15 @@ public sealed record RuleChoices(
         };
     }
 
-    /// <summary>What the Rules of a project or an Intake can choose from or name.</summary>
+    /// <summary>What the Rules of a project, an Intake or a person can choose from or name.</summary>
     public static RuleChoices From(RuleChoicesReadout readout) =>
         new(readout.Sections, readout.People, readout.Teams, readout.Fields, readout.Tags)
         {
             Forms = readout.Forms,
             Projects = readout.Projects,
             Assignees = readout.Assignees,
-            IsOfIntake = readout.IsOfIntake,
+            IsOfIntake = readout.Holder.IsIntake,
+            IsOfPerson = readout.Holder.IsPerson,
             FieldProjects = readout.FieldProjects,
         };
 
@@ -143,8 +151,8 @@ public sealed record RuleChoices(
 }
 
 /// <summary>
-///     What the triggers of Rules name, or everything they may name, the project's sections, none for an Intake, whom their actions can assign tasks to, and
-///     the names of the projects of an Intake's fields, by the id of the field; empty for a project.
+///     What the triggers of Rules name, or everything they may name, the sections of the project or the person, none for an Intake, whom their actions can assign tasks to, and
+///     the names of the projects of the fields for an Intake or a person, by the id of the field; empty for a project.
 /// </summary>
 public readonly record struct RuleChoicesReadout(
     IReadOnlyList<RuleSection> Sections,
@@ -155,7 +163,7 @@ public readonly record struct RuleChoicesReadout(
     IReadOnlyList<FilterChoice> Forms,
     IReadOnlyList<RuleProject> Projects,
     IReadOnlyList<RuleAssignee> Assignees,
-    bool IsOfIntake,
+    RuleHolder Holder,
     IReadOnlyDictionary<long, string> FieldProjects);
 
 /// <summary>The Custom fields of a project template, and whom its Rules can assign tasks to.</summary>

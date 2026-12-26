@@ -223,7 +223,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers).Where(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH).CanStartOn)];
-        Assert.Equal(Enum.GetValues<RuleTriggerKind>().Except([RuleTriggerKind.TriageTargetPassed]), complete.Select(trigger => trigger.Kind).Distinct());
+        Assert.Equal(Enum.GetValues<RuleTriggerKind>().Except([RuleTriggerKind.TriageTargetPassed, RuleTriggerKind.NewlyMine, RuleTriggerKind.BackToMe]), complete.Select(trigger => trigger.Kind).Distinct());
         IRenderedComponent<RulePage> page = OpenTrigger();
         foreach (IGrouping<string, RuleTrigger> offered in complete.GroupBy(OfferOf))
         {

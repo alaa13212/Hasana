@@ -32,10 +32,10 @@ public interface IMyWorkService
     Task MoveSectionAsync(MoveMyTaskSectionForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Removes one of the caller's own sections; its tasks go to Recently assigned. <see cref="RestoreSectionAsync" /> undoes it for
+    ///     Removes one of the caller's own sections, whose tasks go to Recently assigned, and returns the names of their Rules that now need fixing. <see cref="RestoreSectionAsync" /> undoes it for
     ///     5 minutes. Refuses with <see cref="Refusal.UnknownSection" />.
     /// </summary>
-    Task RemoveSectionAsync(long sectionId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> RemoveSectionAsync(long sectionId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Puts a section the caller removed back in its place with its folds and its tasks, apart from those they moved to another group since. Refuses with
