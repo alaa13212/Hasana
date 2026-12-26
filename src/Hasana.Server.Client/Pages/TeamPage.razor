@@ -8,7 +8,6 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Calendar
@@ -22,9 +21,9 @@
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_list is null)
+@if (Teams is null)
 {
-    <Loading Shape="LoadingShape.Rows" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+    <Loading Shape="LoadingShape.Rows" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
 }
 else if (Team is not { } team)
 {
@@ -34,9 +33,9 @@ else
 {
     <PaneLayout @key="TeamId">
         <ChildContent>
-            <TeamHead Team="team" Teams="_list.Teams">
+            <TeamHead Team="team" Teams="Teams" Place="@(team.Rights.Has(TeamRight.Move) ? PlacePicker : null)">
                 <Menu>
-                    <RequestWorkMenu TeamId="TeamId" PageRead="_list"/>
+                    <RequestWorkMenu TeamId="TeamId" PageRead="_teams.Read!"/>
                     <MoreActionsMenu Id="team-actions" @bind-IsOpen="_isMenuOpen">
                         <ActionButton Id="team-policies-button" Class="btn-ghost btn-sm justify-start" Text="@Localizer["TeamPolicies"]" OnClick="OpenPolicies">
                             <Icon Name="IconName.Settings" Class="size-4"/>
@@ -44,11 +43,6 @@ else
                         </ActionButton>
                         @if (team.Rights.Has(TeamRight.Move))
                         {
-                            <FormDialog Id="move-team" Title="@Localizer["MoveTeam"]" ButtonIcon="IconName.Exchange" ButtonClass="btn-ghost btn-sm justify-start" Model="_move" Send="MoveAsync"
-                                        OnAccepted="MovedAsync">
-                                <NamedField TValue="long?" Id="place-under" Kind="NamedKind.Team" IsNoneOffered="true" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
-                                             @bind-Value="_move.ParentId"/>
-                            </FormDialog>
                             @if (team.IsRetired)
                             {
                                 <ActionButton Id="bring-back-team" Class="btn-ghost btn-sm justify-start" Text="@Localizer["BringBackTeam"]" OnClick="BringBackAsync">
@@ -74,69 +68,56 @@ else
 
             <RefusalAlert Refusal="Refusal"/>
 
-            @if (CanManage)
-            {
-                <div class="view-toolbar">
-                    <FormDialog Id="add-member" Title="@Localizer["AddPerson"]" SubmitText="@Localizer["AddToTeam"]" ButtonClass="btn-primary btn-sm" Model="_membership" Send="SetMemberAsync"
-                                OnAccepted="ReloadAsync">
-                        <NamedField TValue="long?" Id="new-member" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText"
-                                     @bind-Value="_membership.PersonId"/>
-                        <EnumField TEnum="TeamRole" Id="new-member-role" Label="@Localizer["Role"]" @bind-Value="_membership.Role"/>
-                    </FormDialog>
-                </div>
-            }
-
-            <div class="team-columns">
-                <section class="min-w-0">
-                    <h2 class="sr-only">@Localizer["Members"]</h2>
-                    <ItemTable TItem="TeamMember" Id="members" Class="@($"member-table {(CanSetCapacity ? "has-capacity" : null)} {(CanManage ? "has-tools" : null)}")" Columns="MemberColumns" Items="_members"
-                               ItemKey="member => member.PersonId" ItemClass="@(_ => null)" EmptyText="@Localizer["NoMembers"]">
-                        <ItemTemplate Context="member">
-                            <span class="item-name">
-                                <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
-                                <span class="item-words font-medium" title="@member.Name"><UserText Text="@member.Name"/></span>
-                            </span>
-                            <span class="item-cell">
-                                @if (CanManage)
-                                {
-                                    <OptionPicker TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["RoleOf", member.Name.Isolated()]" IsLabelHidden="true" Items="ROLES"
-                                                  ItemText="Localizer.Name" Value="member.Role" ValueChanged="role => SetRoleAsync(member, role)" Class="select-sm select-quiet"/>
-                                }
-                                else
-                                {
-                                    <span class="member-role">@Localizer.Name(member.Role)</span>
-                                }
-                            </span>
-                            @if (CanSetCapacity)
+            <div id="team" class="overview team-overview">
+                <div class="overview-main">
+                    <PageSection Id="team-members" Heading="@Localizer["Members"]" Class="is-tabled widget">
+                        <Actions>
+                            @if (CanManage)
                             {
-                                <span class="item-cell">
-                                    @if (_capacities.GetValueOrDefault(member.PersonId) is { } capacities)
+                                <PersonAdder Id="add-member" Text="@Localizer["AddPerson"]" AddedIds="Members.Select(member => member.PersonId)" OnAdd="AddMemberAsync"/>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            <ItemTable TItem="TeamMember" Id="members" Class="@($"member-table {(CanSetCapacity ? "has-capacity" : null)} {(CanManage ? "has-tools" : null)}")" Columns="MemberColumns" Items="Members"
+                                       ItemKey="member => member.PersonId" ItemClass="@(member => member.PersonId == _leavingId ? "is-leaving" : null)" EmptyText="@Localizer["NoMembers"]">
+                                <ItemTemplate Context="member">
+                                    <span class="item-name">
+                                        <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
+                                        <a class="item-words font-medium link link-hover" href="@PersonLink.PathOf(member.PersonId)"><UserText Text="@member.Name"/></a>
+                                    </span>
+                                    <span class="item-cell">
+                                        <PlainField TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["RoleOf", member.Name.Isolated()]" Items="ROLES" ItemText="Localizer.Name" Value="member.Role"
+                                                    CanEdit="CanManage" ValueChanged="role => SetRoleAsync(member, role)"/>
+                                    </span>
+                                    @if (CanSetCapacity)
                                     {
-                                        <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
+                                        <span class="item-cell">
+                                            @if (_capacities.GetValueOrDefault(member.PersonId) is { } capacities)
+                                            {
+                                                <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
+                                            }
+                                        </span>
                                     }
-                                </span>
+                                    @if (CanManage)
+                                    {
+                                        <span class="item-cell is-tool row-tools">
+                                            <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                                                          AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]" OnClick="() => RemoveAsync(member)"/>
+                                        </span>
+                                    }
+                                </ItemTemplate>
+                            </ItemTable>
+                            @if (IsProviderSource)
+                            {
+                                <p id="memberships-follow-provider" class="empty-line text-muted">@Localizer["MembershipsFollowProvider"]</p>
                             }
                             @if (CanManage)
                             {
-                                <span class="item-cell is-tool row-tools">
-                                    <ActionButton Id="@($"remove-{member.PersonId}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                                                  AriaLabel="@Localizer["RemoveMember", member.Name.Isolated()]" OnClick="() => RemoveAsync(member)"/>
-                                </span>
+                                <RuleUseGuard @ref="_uses" Id="member-rules" ConfirmText="@Localizer["Remove"]"/>
                             }
-                        </ItemTemplate>
-                    </ItemTable>
-                    @if (IsProviderSource)
-                    {
-                        <p id="memberships-follow-provider" class="empty-line text-muted">@Localizer["MembershipsFollowProvider"]</p>
-                    }
-                    @if (CanManage)
-                    {
-                        <RuleUseGuard @ref="_uses" Id="member-rules" ConfirmText="@Localizer["Remove"]"/>
-                    }
-                </section>
-
-                <div class="flex min-w-0 flex-col gap-6">
-                    <PageSection Heading="@Localizer["Projects"]" Class="is-tabled">
+                        </ChildContent>
+                    </PageSection>
+                    <PageSection Heading="@Localizer["Projects"]" Class="is-tabled widget">
                         <ItemTable TItem="ProjectSummary" Id="team-projects" Class="team-project-table is-headless" Columns="[]" Items="_projects" ItemKey="project => project.Id" EmptyText="@Localizer["NoTeamProjects"]">
                             <ItemTemplate Context="project">
                                 <span class="item-name">
@@ -149,30 +130,25 @@ else
                             </ItemTemplate>
                         </ItemTable>
                     </PageSection>
-
-                    <TeamTemplates TeamId="TeamId" CanMake="!team.IsRetired && team.Rights.Has(TeamRight.WorkOnProjects)"/>
-
-                    @if (CanCreateSubTeam || _list.Teams.Any(other => other.ParentId == TeamId))
+                </div>
+                <div class="overview-side">
+                    <TeamGoalsCard TeamId="TeamId" Class="widget"/>
+                    @if (CanCreateSubTeam || Teams.Any(other => other.ParentId == TeamId))
                     {
-                        <PageSection Heading="@Localizer["SubTeams"]" Class="is-tabled">
-                            <Actions>
-                                @if (CanCreateSubTeam)
-                                {
-                                    <FormDialog Id="create-sub-team" Title="@Localizer["CreateSubTeam"]" Model="_subTeam" Send="CreateSubTeamAsync" OnAccepted="ReloadAsync">
-                                        <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
-                                                   @bind-Value="_subTeam.Name"/>
-                                    </FormDialog>
-                                }
-                            </Actions>
-                            <ChildContent>
-                                <TeamTreeMenu Id="sub-teams" Teams="_list.Teams" ParentId="TeamId" EmptyText="@Localizer["NoSubTeams"]"/>
-                            </ChildContent>
+                        <PageSection Heading="@Localizer["SubTeams"]" Class="is-tabled widget">
+                            <TeamTreeMenu Id="sub-teams" Teams="Teams" ParentId="TeamId" EmptyText="@Localizer["NoSubTeams"]"/>
+                            @if (CanCreateSubTeam)
+                            {
+                                <InlineAdd Id="add-sub-team" Text="@Localizer["AddSubTeamPlaceholder"]" Add="AddSubTeamAsync"/>
+                            }
                         </PageSection>
                     }
+                    <TeamTemplates TeamId="TeamId" CanMake="!team.IsRetired && team.Rights.Has(TeamRight.WorkOnProjects)" Class="widget"/>
+                </div>
+                <div class="overview-more">
+                    <ActivityGrid Subject="new ActivityGridSubject(ActivityGridSubjectKind.Team, TeamId)" Class="widget"/>
                 </div>
             </div>
-
-            <ActivityGrid Subject="new ActivityGridSubject(ActivityGridSubjectKind.Team, TeamId)"/>
         </ChildContent>
         <Pane>
             @if (_isPoliciesOpen)
@@ -189,25 +165,34 @@ else
 
     private static readonly IReadOnlyList<TeamRole> ROLES = Enum.GetValues<TeamRole>();
 
-    private readonly NewTeamForm _subTeam = new();
-    private readonly MembershipForm _membership = new();
-    private readonly MoveTeamForm _move = new();
-    private TeamList? _list;
-    private IReadOnlyList<TeamMember> _members = [];
-    private IReadOnlyList<PersonSummary> _people = [];
+    private readonly ShownWithChanges<TeamList> _teams;
+    private readonly ShownWithChanges<IReadOnlyList<TeamMember>> _members;
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
     private IReadOnlyList<ProjectSummary> _projects = [];
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
     private RuleUseGuard _uses = null!;
 
+    /// <summary>The id of the member being removed, while the Rules that name them are looked for; null for none.</summary>
+    private long? _leavingId;
+
+    /// <summary>The id of the sub-team shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
+
+    /// <summary>The id of the team whose members are held.</summary>
+    private long _shownId;
+
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
     public long TeamId { get; set; }
 
-    private TeamSummary? Team => _list?.Teams.FirstOrDefault(team => team.Id == TeamId);
+    private IReadOnlyList<TeamSummary>? Teams => _teams.Shown?.Teams;
 
-    private bool IsProviderSource => _list?.Source == TeamSource.ProviderGroups;
+    private IReadOnlyList<TeamMember> Members => _members.Shown ?? [];
+
+    private TeamSummary? Team => Teams?.FirstOrDefault(team => team.Id == TeamId);
+
+    private bool IsProviderSource => _teams.Shown?.Source == TeamSource.ProviderGroups;
 
     private bool CanSetCapacity => Team is { } team && WeeklyCapacityOverride.MayBeSetBy(team.Rights);
 
@@ -215,7 +200,7 @@ else
 
     private bool CanCreateSubTeam => Team is { IsRetired: false } team && team.Rights.Has(TeamRight.CreateSubTeam);
 
-    private TeamTree Tree => new(_list!.Teams.Select(team => team.ToNode()));
+    private TeamTree Tree => new(Teams!.Select(team => team.ToNode()));
 
     private IReadOnlyList<ItemColumn> MemberColumns =>
     [
@@ -225,64 +210,107 @@ else
         .. CanManage ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>(),
     ];
 
-    /// <summary>No one yet, then every person not in the team.</summary>
-    private IReadOnlyList<long?> Candidates =>
-        [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
-
     /// <summary>The top of the tree, then every team in use this one may go under, and the one it is under.</summary>
     private IReadOnlyList<long?> Parents
     {
         get
         {
             TeamTree tree = Tree;
-            return [null, .. _list!.Teams.Where(team => (!team.IsRetired || team.Id == Team?.ParentId) && !tree.IsSameOrBelow(team.Id, TeamId)).Select(team => (long?)team.Id)];
+            return [null, .. Teams!.Where(team => (!team.IsRetired || team.Id == Team?.ParentId) && !tree.IsSameOrBelow(team.Id, TeamId)).Select(team => (long?)team.Id)];
         }
+    }
+
+    private RenderFragment PlacePicker => @<span class="cell-edit team-place">
+        <PropertyPicker TValue="long?" Id="team-place" Label="@Localizer["PlaceUnder"]" ButtonLabel="@Localizer["FilterFieldValue", Localizer["PlaceUnder"].Value.Isolated(), ParentText(Team!.ParentId).Isolated()]" Items="Parents" ItemText="ParentText"
+                        SearchLabel="@Localizer["FindTeam"]" Value="Team!.ParentId" ValueChanged="MoveAsync">
+            <Face>
+                @if (Team!.ParentId is null)
+                {
+                    @Localizer["TopOfTree"]
+                }
+                else
+                {
+                    @Localizer["TeamUnder", ParentText(Team!.ParentId).Isolated()]
+                }
+            </Face>
+        </PropertyPicker>
+    </span>;
+
+    public TeamPage()
+    {
+        _teams = new ShownWithChanges<TeamList>(StateHasChanged);
+        _members = new ShownWithChanges<IReadOnlyList<TeamMember>>(StateHasChanged);
     }
 
     /// <summary>The page of the team with <paramref name="teamId" />.</summary>
     public static string RouteOf(long teamId) => $"{TeamsPage.ROUTE}/{teamId}";
 
+    protected override void OnParametersSet()
+    {
+        if (_shownId == TeamId)
+            return;
+
+        _shownId = TeamId;
+        _members.Clear();
+    }
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         Task calendar = OrganisationCalendar.ReadAsync(cancellationToken);
-        _list = await TeamService.GetTeamsAsync(cancellationToken);
-        if (Team is not { } team)
+        await _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+        if (Team is null)
             return;
 
-        Task<IReadOnlyList<TeamMember>> members = TeamService.GetMembersAsync(TeamId, cancellationToken);
+        Task members = _members.ReadAsync(() => TeamService.GetMembersAsync(TeamId, cancellationToken));
         Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetActiveProjectsAsync(cancellationToken);
         Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = CanSetCapacity ? CapacityService.GetForTeamAsync(TeamId, cancellationToken) : Task.FromResult<IReadOnlyList<MemberWeeklyCapacities>>([]);
-        Task<IReadOnlyList<PersonSummary>> people = CanManage ? TeamService.GetPeopleAsync(cancellationToken) : Task.FromResult<IReadOnlyList<PersonSummary>>([]);
-        await Task.WhenAll(members, projects, capacities, people, calendar);
-        _members = await members;
+        await Task.WhenAll(members, projects, capacities, calendar);
         _projects = (await projects).Where(project => project.TeamId == TeamId).ToList();
         _capacities = (await capacities).ToDictionary(own => own.PersonId);
-        _people = await people;
-        _subTeam.Name = string.Empty;
-        _subTeam.ParentId = TeamId;
-        _membership.TeamId = TeamId;
-        _membership.PersonId = null;
-        _move.TeamId = TeamId;
-        _move.ParentId = team.ParentId;
     }
 
-    private string PersonText(long? personId) =>
-        Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
-
     private string ParentText(long? teamId) =>
-        _list!.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];
+        Teams!.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];
 
-    private Task SetMemberAsync(MembershipForm form) => TeamService.SetMemberAsync(form, CancellationToken.None);
+    /// <summary>Adds a sub-team, showing it at once; whether it was accepted.</summary>
+    private async Task<bool> AddSubTeamAsync(string name)
+    {
+        NewTeamForm form = new() { Name = name, ParentId = TeamId };
+        TeamSummary team = TeamSummary.From(form, --_unsavedId);
+        await ActAsync(() => _teams.MakeAsync(teams => teams.With(team), () => TeamService.CreateTeamAsync(form, CancellationToken.None)));
+        return Refusal is null;
+    }
 
-    private Task CreateSubTeamAsync(NewTeamForm form) => TeamService.CreateTeamAsync(form, CancellationToken.None);
+    private Task MoveAsync(long? parentId)
+    {
+        MoveTeamForm form = new() { TeamId = TeamId, ParentId = parentId };
+        return ActAsync(() => _teams.MakeAsync(teams => teams.With(form), () => TeamService.MoveTeamAsync(form, CancellationToken.None)));
+    }
 
-    private Task MoveAsync(MoveTeamForm form) => TeamService.MoveTeamAsync(form, CancellationToken.None);
+    private Task AddMemberAsync(PersonSummary person) =>
+        ActAsync(() => _members.MakeAsync(members => [.. members, TeamMember.From(person, TeamRole.Member)], () => SendMemberAsync(person.Id, TeamRole.Member)));
 
     private Task SetRoleAsync(TeamMember member, TeamRole role) =>
-        ActAsync(() => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = member.PersonId, Role = role }, CancellationToken.None));
+        ActAsync(() => _members.MakeAsync(members => members.Select(other => other.PersonId == member.PersonId ? other.With(role) : other).ToList(), () => SendMemberAsync(member.PersonId, role)));
 
-    private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
-        () => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))));
+    private Task SendMemberAsync(long personId, TeamRole role) => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = personId, Role = role }, CancellationToken.None);
+
+    /// <summary>Removes a member, once the person agrees where a Rule names them; the member's row fades meanwhile.</summary>
+    private async Task RemoveAsync(TeamMember member)
+    {
+        _leavingId = member.PersonId;
+        try
+        {
+            await _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name, () => SendRemovalAsync(member)));
+        }
+        finally
+        {
+            _leavingId = null;
+        }
+    }
+
+    private Task SendRemovalAsync(TeamMember member) =>
+        ActAsync(() => _members.MakeAsync(members => members.Where(other => other.PersonId != member.PersonId).ToList(), () => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None)));
 
     private Task RetireAsync()
     {
@@ -302,12 +330,6 @@ else
         await ActAsync(() => Removals.DeleteAsync(TeamId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(TeamsPage.ROUTE);
-    }
-
-    private Task MovedAsync()
-    {
-        _isMenuOpen = false;
-        return ReloadAsync();
     }
 
     private void OpenPolicies()

@@ -14,6 +14,9 @@ public sealed class NewGoalForm : SharedItemFormBase
     /// <summary>The id of the team the goal belongs to; null for an Organisation goal.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>The id of the goal it is made under; null for none.</summary>
+    public long? ParentId { get; set; }
+
     [ValidGoalPeriod]
     public GoalPeriod? Period { get; set; }
 }

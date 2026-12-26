@@ -1,5 +1,4 @@
 using Hasana.Application.Projects;
-using Hasana.Application.Refusals;
 using Hasana.Domain.Calendar;
 using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.Extensions;
@@ -10,19 +9,7 @@ namespace Hasana.Server.Client.ProjectEdits;
 
 internal sealed class ProjectEditor(IProjectService projects, IStatusUpdateService updates, IOrganisationCalendar calendar, TimeProvider clock, IStringLocalizer<Strings> localizer) : IProjectEditor
 {
-    /// <summary>Sends <paramref name="edit" />; a refusal that needs no answer from the server waits until the edit was shown, so that taking it back shows too.</summary>
-    public async Task SendAsync(ProjectEditBase edit)
-    {
-        try
-        {
-            await AskAsync(edit);
-        }
-        catch (RefusedException)
-        {
-            await Task.Yield();
-            throw;
-        }
-    }
+    public Task SendAsync(ProjectEditBase edit) => RefusalTiming.AskOnceShownAsync(() => AskAsync(edit));
 
     private Task AskAsync(ProjectEditBase edit) => edit switch
     {

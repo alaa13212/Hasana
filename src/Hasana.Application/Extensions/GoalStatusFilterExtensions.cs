@@ -18,6 +18,9 @@ public static class GoalStatusFilterExtensions
         _ => null,
     };
 
+    /// <summary>The filter that leaves the goals with <paramref name="status" />, null for those without one.</summary>
+    public static GoalStatusFilter ToFilter(this GoalStatus? status) => status is null ? GoalStatusFilter.NoStatus : Enum.GetValues<GoalStatusFilter>().First(filter => filter.ToStatus() == status);
+
     /// <summary>Whether the filter leaves only closed goals.</summary>
     public static bool IsOfClosed(this GoalStatusFilter filter) => filter.ToStatus() is { } status && !GoalStatusUpdate.OPEN_VALUES.Contains(status);
 }

@@ -46,7 +46,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DOWNWARDS);
 
-        Assert.EndsWith("20 SAR", Words(page.Find("#goal-current")), StringComparison.Ordinal);
+        Assert.Equal(("20", "SAR"), (page.Find("#goal-value").GetAttribute("value"), page.Find(".goal-value-unit").TextContent));
         Assert.Equal([start, target], page.FindAll(".goal-standing-ends > span").Select(Words));
         Assert.Equal(("100", "100"), (page.Find("#goal-progress progress").GetAttribute("value"), page.Find("#goal-progress progress").GetAttribute("max")));
         Assert.Equal(figure, Words(page.Find(".progress-figure .sr-only")));
@@ -81,18 +81,15 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(HALFWAY);
 
-        page.Find("#set-goal-value-open").Click();
         Assert.Equal(("50", "text", "decimal"), (page.Find("#goal-value").GetAttribute("value"), page.Find("#goal-value").GetAttribute("type"), page.Find("#goal-value").GetAttribute("inputmode")));
         foreach (string typed in new[] { "many", "1,5", "١,٥", "١،٥", "1,500" })
         {
             page.Find("#goal-value").Change(typed);
-            page.Find("#set-goal-value-form").Submit();
             Assert.Empty(Values());
-            Assert.NotEmpty(page.Find("#goal-value-refusal").TextContent.Trim());
+            Assert.NotEmpty(page.Find("#goal-progress [role=alert]").TextContent.Trim());
         }
 
         page.Find("#goal-value").Change("٦٥٫٥");
-        page.Find("#set-goal-value-form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal([(DefaultServerAnswers.GROWTH, HALFWAY.Line, (decimal?)65.5m)], Values().Select(form => (form.GoalId, form.Line, form.Number))));
     }
@@ -104,7 +101,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.NO_PROGRESS);
-        Assert.Empty(page.FindAll("#goal-current, #goal-line, #set-goal-value-open"));
+        Assert.Empty(page.FindAll("#goal-current, #goal-line, #goal-value"));
 
         page.Find("#goal-unmeasured .dialog-link").Click();
         Assert.Equal(("0", "100"), (page.Find("#goal-start").GetAttribute("value"), page.Find("#goal-target").GetAttribute("value")));
@@ -172,13 +169,12 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     {
         Server.Refuse<IGoalProgressService>(service => service.SetValueAsync(default!, default), Refusal.GoalMeasureChanged);
         IRenderedComponent<GoalPage> page = Show(HALFWAY);
-        page.Find("#set-goal-value-open").Click();
-        page.Find("#goal-value").Change("60");
         Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), DOWNWARDS with { Line = HALFWAY.Line + 1 });
-        page.Find("#set-goal-value-form").Submit();
+        page.Find("#goal-value").Change("60");
 
-        page.WaitForAssertion(() => Assert.Equal(("20", "Current value (SAR)"), (page.Find("#goal-value").GetAttribute("value"), Words(page.Find("label[for=goal-value]")))));
-        page.Find("#set-goal-value-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal(("20", "SAR"), (page.Find("#goal-value").GetAttribute("value"), page.Find(".goal-value-unit").TextContent)));
+        Assert.NotEmpty(page.FindAll("#goal-progress [role=alert]"));
+        page.Find("#goal-value").Change("30");
         page.WaitForAssertion(() => Assert.Equal([HALFWAY.Line, HALFWAY.Line + 1], Values().Select(form => form.Line)));
     }
 
@@ -205,12 +201,12 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     public void An_owner_who_may_not_change_the_goal_sets_its_value_and_any_other_reader_only_looks()
     {
         IRenderedComponent<GoalPage> owner = Show(DOWNWARDS, canEdit: false);
-        Assert.Single(owner.FindAll("#set-goal-value-open"));
+        Assert.Single(owner.FindAll("#goal-value"));
         Assert.Empty(owner.FindAll("#change-goal-measure-open"));
 
         IRenderedComponent<GoalPage> reader = Show(DOWNWARDS with { CanSetValue = false }, canEdit: false);
         Assert.Single(reader.FindAll("#goal-line"));
-        Assert.Empty(reader.FindAll("#set-goal-value-open, #goal-values button"));
+        Assert.Empty(reader.FindAll("#goal-value, #goal-values button"));
 
         Assert.Empty(Show(DefaultServerAnswers.NO_PROGRESS, canEdit: false).FindAll("#goal-progress"));
     }
@@ -267,7 +263,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Assert.StartsWith(latest, points[2], StringComparison.Ordinal);
         IReadOnlyList<string> styles = page.FindAll("#goal-line li.is-sliced").Select(point => point.GetAttribute("style")!).ToList();
         Assert.Equal(styles.SkipLast(1).Select(style => PartOf(style, "--to")), styles.Skip(1).Select(style => PartOf(style, "--from")));
-        Assert.Empty(page.FindAll("#set-goal-value-open, .goal-standing-ends, #goal-values button"));
+        Assert.Empty(page.FindAll("#goal-value, .goal-standing-ends, #goal-values button"));
         AssertFitsAPhone(page);
     }
 
@@ -280,7 +276,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(ProgressOf(measure, 40) with { Values = [new GoalValueRow(1, measure.AmountOf(40), null, BEGAN.AddDays(5)) { IsImported = true }] });
 
-        Assert.EndsWith("40", Words(page.Find("#goal-current")), StringComparison.Ordinal);
+        Assert.Equal(("40", string.Empty), (page.Find("#goal-value").GetAttribute("value"), page.Find(".goal-value-unit").TextContent));
         Assert.Equal(from, Words(page.Find("#goal-value-1 .goal-value-by")));
         Assert.StartsWith(point, Words(page.FindAll("#goal-line li > .sr-only")[1]), StringComparison.Ordinal);
         Assert.Empty(page.FindAll("#goal-values button"));

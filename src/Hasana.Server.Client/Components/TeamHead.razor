@@ -13,6 +13,11 @@
             <span aria-hidden="true">·</span>
         }
         <span>@Localizer["MemberCount", Team.MemberCount]</span>
+        @if (Place is not null)
+        {
+            <span aria-hidden="true">·</span>
+            @Place
+        }
         <RetiredBadge Team="Team"/>
     </Facts>
 </PageHeading>
@@ -52,6 +57,10 @@
     /// <summary>The menus beside the team's name, such as what is rarely done to the team; null for none.</summary>
     [Parameter]
     public RenderFragment? Menu { get; set; }
+
+    /// <summary>Where the team stands in the tree and what moves it, among the facts; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Place { get; set; }
 
     /// <summary>What changes how the view shows, at the end of the tabs' line; null for nothing.</summary>
     [Parameter]

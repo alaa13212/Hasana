@@ -93,7 +93,7 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
         UseLanguage(code);
         AnswerCheck(new TeamRemovalCheck([], NO_USES));
         IRenderedComponent<TeamPage> page = Show();
-        Assert.NotNull(page.Find("#create-sub-team"));
+        Assert.NotNull(page.Find("#add-sub-team"));
 
         Open(page, "retire-team");
         AnswerRetired(DefaultServerAnswers.CHARACTERS);
@@ -101,7 +101,7 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
 
         Assert.Single(Server.CallsTo<ITeamRemovalService>(service => service.RetireAsync(0, default)));
         Assert.Equal(retired, page.Find(".badge").TextContent);
-        Assert.Empty(page.FindAll("#create-sub-team"));
+        Assert.Empty(page.FindAll("#add-sub-team"));
         AssertFitsAPhone(page);
 
         page.Find("#team-actions-button").Click();
@@ -127,9 +127,7 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
         AnswerRetired(DefaultServerAnswers.ENGINEERING);
         IRenderedComponent<TeamPage> page = Show();
 
-        page.Find("#team-actions-button").Click();
-
-        Assert.Equal(["Top of the tree", "Art"], page.OptionsOf("place-under"));
+        Assert.Equal(["Top of the tree", "Art"], page.OptionsOf("team-place"));
     }
 
     [Theory]

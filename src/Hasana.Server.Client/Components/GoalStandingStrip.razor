@@ -1,0 +1,55 @@
+@using System.Globalization
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (List.Total > 0)
+{
+    <div id="goals-standing" class="portfolio-standing goals-standing" role="group" aria-label="@Localizer["GoalsAtAGlance"]">
+        <div class="standing-statuses">
+            <span class="status-mix" aria-hidden="true">
+                @foreach (GoalStatusCount part in Parts)
+                {
+                    <i @key="part.Status" class="status-mix-part" data-standing="@part.Status" style="@($"--count: {part.Count.ToInvariantString()}")"></i>
+                }
+            </span>
+            <div class="standing-keys">
+                @foreach (GoalStatusFilter status in Parts.Select(part => part.Status).Union(Picked).Where(status => status != GoalStatusFilter.Overdue).Order())
+                {
+                    @KeyOf(status)
+                }
+            </div>
+        </div>
+        <div class="standing-facts">
+            <span class="standing-fact"><span class="number-value">@List.Total.ToString(CultureInfo.CurrentCulture)</span><span class="number-name">@Localizer["Goals"]</span></span>
+            @if (List.CountOf(GoalStatusFilter.Overdue) > 0 || Picked.Contains(GoalStatusFilter.Overdue))
+            {
+                @KeyOf(GoalStatusFilter.Overdue)
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The list whose goals are summed up.</summary>
+    [Parameter, EditorRequired]
+    public GoalList List { get; set; } = null!;
+
+    /// <summary>The statuses the list is narrowed to; none for all.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalStatusFilter> Picked { get; set; } = [];
+
+    /// <summary>Runs with a status whose goals the person wants to see, or no longer alone.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<GoalStatusFilter> OnPick { get; set; }
+
+    private IEnumerable<GoalStatusCount> Parts => List.Counts.Where(count => count.Status != GoalStatusFilter.Overdue);
+
+    private RenderFragment KeyOf(GoalStatusFilter status) =>
+        @<button id="@($"goals-standing-{status}")" type="button" class="standing-key" data-standing="@status" aria-pressed="@(Picked.Contains(status) ? "true" : "false")" title="@Localizer["ShowOnlyTheseGoals"]"
+                 @onclick="() => OnPick.InvokeAsync(status)">
+            <span class="standing-count">@List.CountOf(status).ToString(CultureInfo.CurrentCulture)</span>
+            <span>@Localizer.FilterName(status)</span>
+        </button>;
+}

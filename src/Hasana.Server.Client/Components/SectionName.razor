@@ -9,12 +9,12 @@
 }
 else if (IsRenaming)
 {
-    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@Localizer["SectionName"]" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done"
+    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@(BoxLabel ?? Localizer["SectionName"])" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done"
            @bind="_typed" @bind:event="oninput" @onkeydown="EndOnKeyAsync" @onkeydown:stopPropagation @onblur="SaveAsync"/>
 }
 else
 {
-    <button id="@Id" type="button" class="section-name-button" title="@Localizer["RenameSection"]" @onclick="BeginAsync"><UserText Text="@Name"/></button>
+    <button id="@Id" type="button" class="section-name-button" title="@(RenameLabel ?? Localizer["RenameSection"])" @onclick="BeginAsync"><UserText Text="@Name"/></button>
 }
 
 @code {
@@ -40,6 +40,14 @@ else
     /// <summary>Runs with whether the name is being changed, as the person begins or ends it.</summary>
     [Parameter]
     public EventCallback<bool> IsRenamingChanged { get; set; }
+
+    /// <summary>What the box is called; null for the name of a section.</summary>
+    [Parameter]
+    public string? BoxLabel { get; set; }
+
+    /// <summary>What pressing the name does; null for renaming a section.</summary>
+    [Parameter]
+    public string? RenameLabel { get; set; }
 
     private string BoxId => $"{Id}-name";
 

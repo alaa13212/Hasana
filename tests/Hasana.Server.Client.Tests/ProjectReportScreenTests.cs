@@ -65,6 +65,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Report", "Completed tasks left out: 4. Hasana does not know when they started: they were never assigned, or came from Asana already assigned.", new[]
     {
+        "Completed tasks|12|2 more than the 10 before",
         "Typical cycle time|3 days|One in ten took more than 11 days|1 day less than the 4 days before",
         "Waiting for reviews|25%|Working time Review wait|5 points more than the 20% before",
         "Late reviews|20%|3 of 15|5 points less than the 25% before",
@@ -72,12 +73,13 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
     })]
     [InlineData("ar", "التقرير", "مهام مكتملة مستبعدة: 4. لا يعرف Hasana متى بدأت: لم تُسند لأحد، أو جاءت من Asana مُسندة.", new[]
     {
+        "المهام المكتملة|12|أكثر بمقدار 2 عن 10 سابقًا",
         "زمن الإنجاز المعتاد|3 أيام|واحدة من كل عشر استغرقت أكثر من 11 يومًا|أقل بمقدار يوم واحد عن 4 أيام سابقًا",
         "بانتظار المراجعة|25%|وقت العمل انتظار المراجعة|أكثر بمقدار 5 نقاط عن 20% سابقًا",
         "مراجعات متأخرة|20%|3 من 15|أقل بمقدار 5 نقاط عن 25% سابقًا",
         "الانتظار المعتاد في طلبات الفريق|6 ساعات|ليس جزءًا من زمن الإنجاز|كالفترة السابقة",
     })]
-    public void The_last_tab_shows_four_figures_with_their_changes_and_how_many_tasks_are_left_out(string code, string tab, string leftOut, string[] figures)
+    public void The_last_tab_shows_five_figures_with_their_changes_and_how_many_tasks_are_left_out(string code, string tab, string leftOut, string[] figures)
     {
         UseLanguage(code);
 
@@ -163,7 +165,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
         Answer(DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Points = REPORT.Points });
         IRenderedComponent<ProjectPage> none = Show();
 
-        Assert.Equal((message, 4), (some.Find("#report-empty").TextContent, some.FindAll(".report-figure").Count));
+        Assert.Equal((message, 5), (some.Find("#report-empty").TextContent, some.FindAll(".report-figure").Count));
         Assert.Equal((message, 0, 0), (none.Find("#report-empty").TextContent, none.FindAll(".report-figure").Count, none.FindAll(".chart").Count));
         Assert.Empty(none.FindAll("#report-left-out"));
     }
@@ -193,7 +195,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#report-period").Change("0");
+        page.Find("#report-period-FourWeeks").Change(true);
 
         string address = Services.GetRequiredService<NavigationManager>().Uri;
         Assert.EndsWith("?view=report&period=4w", address);
@@ -208,7 +210,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal("view-report", page.FindAll("#view-tabs [role=tab]")[^1].Id);
-        Assert.Equal(4, page.FindAll(".report-figure").Count);
+        Assert.Equal(5, page.FindAll(".report-figure").Count);
     }
 
     [Theory]

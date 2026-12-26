@@ -150,9 +150,6 @@
   <data name="TeamName" xml:space="preserve">
     <value>Team name</value>
   </data>
-  <data name="CreateTeam" xml:space="preserve">
-    <value>Create team</value>
-  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>No teams yet.</value>
   </data>
@@ -291,12 +288,6 @@
   <data name="NoSubTeams" xml:space="preserve">
     <value>No sub-teams yet.</value>
   </data>
-  <data name="SubTeamName" xml:space="preserve">
-    <value>Sub-team name</value>
-  </data>
-  <data name="CreateSubTeam" xml:space="preserve">
-    <value>Create sub-team</value>
-  </data>
   <data name="Members" xml:space="preserve">
     <value>Members</value>
   </data>
@@ -317,9 +308,6 @@
   </data>
   <data name="Role" xml:space="preserve">
     <value>Role</value>
-  </data>
-  <data name="AddToTeam" xml:space="preserve">
-    <value>Add to team</value>
   </data>
   <data name="RemoveMember" xml:space="preserve">
     <value>Remove {0}</value>
@@ -677,9 +665,6 @@
   </data>
   <data name="TopOfTree" xml:space="preserve">
     <value>Top of the tree</value>
-  </data>
-  <data name="MoveTeam" xml:space="preserve">
-    <value>Move team</value>
   </data>
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>Enter the team's name.</value>
@@ -1793,9 +1778,6 @@
   </data>
   <data name="RestoreItem" xml:space="preserve">
     <value>Move back to the Inbox: {0}</value>
-  </data>
-  <data name="LedBy" xml:space="preserve">
-    <value>Led by</value>
   </data>
   <data name="ListSeparator" xml:space="preserve">
     <value>, </value>
@@ -4209,9 +4191,6 @@
   <data name="FilterBuilder" xml:space="preserve">
     <value>Filter</value>
   </data>
-  <data name="FilterBuilderCount" xml:space="preserve">
-    <value>Filters: {0}</value>
-  </data>
   <data name="FilterClear" xml:space="preserve">
     <value>Clear filter</value>
   </data>
@@ -5716,10 +5695,7 @@
     <value>All decisions</value>
   </data>
   <data name="DecisionsSearchText" xml:space="preserve">
-    <value>Search what and why</value>
-  </data>
-  <data name="DecisionsAnyDecider" xml:space="preserve">
-    <value>Any decider</value>
+    <value>Search decisions and their tasks</value>
   </data>
   <data name="DecisionsSource" xml:space="preserve">
     <value>Source task</value>
@@ -7791,9 +7767,6 @@
   <data name="OrganisationGoal" xml:space="preserve">
     <value>Organisation goal</value>
   </data>
-  <data name="GoalOfTeam" xml:space="preserve">
-    <value>Goal of {0}</value>
-  </data>
   <data name="GoalOwner" xml:space="preserve">
     <value>Goal owner</value>
   </data>
@@ -7856,15 +7829,6 @@
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>You own no goals yet.</value>
-  </data>
-  <data name="GoalsAnyPeriod" xml:space="preserve">
-    <value>Any period</value>
-  </data>
-  <data name="GoalsAnyStatus" xml:space="preserve">
-    <value>Any status</value>
-  </data>
-  <data name="GoalsAnyOwner" xml:space="preserve">
-    <value>Any owner</value>
   </data>
   <data name="GoalsUnknownOwner" xml:space="preserve">
     <value>Unknown person</value>
@@ -8021,9 +7985,6 @@
   </data>
   <data name="NoGoalMembers" xml:space="preserve">
     <value>No Goal members yet.</value>
-  </data>
-  <data name="AddToGoal" xml:space="preserve">
-    <value>Add to goal</value>
   </data>
   <data name="RelatedWork" xml:space="preserve">
     <value>Related work</value>
@@ -8216,9 +8177,6 @@
   </data>
   <data name="GoalMeasureEnding" xml:space="preserve">
     <value>The current value, the progress bar and the line go. The values so far stay under Earlier values.</value>
-  </data>
-  <data name="SetGoalValue" xml:space="preserve">
-    <value>Set current value</value>
   </data>
   <data name="GoalValueLegend" xml:space="preserve">
     <value>Value</value>
@@ -8505,12 +8463,6 @@
   <data name="ReportPeriodOwnDates" xml:space="preserve">
     <value>Custom dates</value>
   </data>
-  <data name="ReportFrom" xml:space="preserve">
-    <value>From</value>
-  </data>
-  <data name="ReportTo" xml:space="preserve">
-    <value>To</value>
-  </data>
   <data name="ReportDates" xml:space="preserve">
     <value>{0}, compared with {1}</value>
   </data>
@@ -8750,9 +8702,6 @@
   </data>
   <data name="ReportMyTeamsPortfolios" xml:space="preserve">
     <value>Portfolios of my teams</value>
-  </data>
-  <data name="ReportOpenedLately" xml:space="preserve">
-    <value>Opened lately</value>
   </data>
   <data name="FindReport" xml:space="preserve">
     <value>Find a report</value>
@@ -14222,5 +14171,80 @@
   </data>
   <data name="QuickFilterStaleApprovals" xml:space="preserve">
     <value>Stale approvals</value>
+  </data>
+  <data name="RefusalUnknownDecisionOrigin" xml:space="preserve">
+    <value>Decisions come from a Decision request or were recorded.</value>
+  </data>
+  <data name="FilterValuesMore" xml:space="preserve">
+    <value>{0} +{1}</value>
+  </data>
+  <data name="OwnedByMe" xml:space="preserve">
+    <value>Owned by me</value>
+  </data>
+  <data name="ThisQuarter" xml:space="preserve">
+    <value>This quarter</value>
+  </data>
+  <data name="ThisYear" xml:space="preserve">
+    <value>This year</value>
+  </data>
+  <data name="GoalsOfTeam" xml:space="preserve">
+    <value>Goals of {0}</value>
+  </data>
+  <data name="AddGoalPlaceholder" xml:space="preserve">
+    <value>Add a goal…</value>
+  </data>
+  <data name="AddSubgoalPlaceholder" xml:space="preserve">
+    <value>Add a sub-goal…</value>
+  </data>
+  <data name="GoalOwnerOf" xml:space="preserve">
+    <value>Goal owner of {0}: {1}</value>
+  </data>
+  <data name="GoalStatusOf" xml:space="preserve">
+    <value>Status of {0}: {1}</value>
+  </data>
+  <data name="SetGoalStatus" xml:space="preserve">
+    <value>Set the status</value>
+  </data>
+  <data name="GoalPeriodOf" xml:space="preserve">
+    <value>Goal period of {0}: {1}</value>
+  </data>
+  <data name="FindGoalPeriod" xml:space="preserve">
+    <value>Find a period</value>
+  </data>
+  <data name="GoalsAtAGlance" xml:space="preserve">
+    <value>The goals at a glance</value>
+  </data>
+  <data name="ShowOnlyTheseGoals" xml:space="preserve">
+    <value>Show only these goals</value>
+  </data>
+  <data name="NobodyToAdd" xml:space="preserve">
+    <value>Everyone is in already</value>
+  </data>
+  <data name="DecidedByMe" xml:space="preserve">
+    <value>Decided by me</value>
+  </data>
+  <data name="DecisionOriginLabel" xml:space="preserve">
+    <value>Where from</value>
+  </data>
+  <data name="DecisionOriginRequest" xml:space="preserve">
+    <value>Asked on a task</value>
+  </data>
+  <data name="DecisionOriginRecorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="AddTeamPlaceholder" xml:space="preserve">
+    <value>Add a team…</value>
+  </data>
+  <data name="AddSubTeamPlaceholder" xml:space="preserve">
+    <value>Add a sub-team…</value>
+  </data>
+  <data name="NoTeamsFound" xml:space="preserve">
+    <value>No team matches.</value>
+  </data>
+  <data name="TeamUnder" xml:space="preserve">
+    <value>Under {0}</value>
+  </data>
+  <data name="ReportsForYou" xml:space="preserve">
+    <value>For you</value>
   </data>
 </root>

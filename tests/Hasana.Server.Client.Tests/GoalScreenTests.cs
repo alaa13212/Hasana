@@ -123,7 +123,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
             UseLanguage(code);
             Assert.Equal(expected, ShowList("organisation").Find("#goals .goal-period").TextContent);
             IRenderedComponent<GoalPage> page = Show();
-            Assert.Equal(expected, page.Find("#goal-period").TextContent);
+            Assert.Equal(expected, page.Find("#goal-period-dates").TextContent.Trim());
             Assert.EndsWith(expected, page.Find("#goal-activity .activity-text").TextContent.Trim(), StringComparison.Ordinal);
         }
     }
@@ -294,8 +294,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Equal("النمو في الخليج", page.Find("h1").TextContent.Trim());
         Assert.Equal(of, page.Find("#goal-of").TextContent);
         Assert.Equal(overdue, page.Find("#goal-overdue").TextContent);
-        Assert.Equal(period, page.Find("#goal-period").TextContent);
-        Assert.Equal(months, page.Find("#goal-months").TextContent);
+        Assert.Equal(period, page.Find("#goal-period").TextContent.Trim());
+        Assert.Equal(months, page.Find(".overview-fact:has(#goal-period)").GetAttribute("title"));
         Assert.Equal("Dubai", page.Find("#goal-description-text em").TextContent);
         Assert.Equal($"{DefaultServerAnswers.HUDA.Name} {made}", Flat(page.Find("#goal-activity .activity-text").TextContent).Trim());
         AssertFitsAPhone(page);
@@ -308,7 +308,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
         IRenderedComponent<GoalPage> page = Show();
 
-        Assert.Empty(page.FindAll("#rename-goal-open, #goal-owner-card button, #goal-period-card button, #edit-goal-description"));
+        Assert.Empty(page.FindAll("h1 button, .overview-strip button, #edit-goal-description, #add-subgoal"));
         Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find("#goal-owner").TextContent);
     }
 
@@ -329,19 +329,19 @@ public sealed class GoalScreenTests : LocalisedContextBase
         AnswerGoal(monthly);
         IRenderedComponent<GoalPage> page = Show();
 
-        Assert.Equal(heading, page.Find("#goal-cadence-section h2").TextContent);
-        Assert.Equal(cadences, page.FindAll("#goal-cadence option").Select(option => option.TextContent.Trim()));
-        Assert.Equal("2", page.Find("#goal-cadence").GetAttribute("value"));
+        Assert.Equal(heading, page.Find(".overview-fact:has(#goal-cadence) .fact-name").TextContent);
+        Assert.Equal(cadences, page.OptionsOf("goal-cadence"));
+        Assert.Equal(cadences[2], page.Find("#goal-cadence").TextContent.Trim());
         Assert.Contains(change, Flat(page.Find("#goal-activity .activity-text").TextContent), StringComparison.Ordinal);
-        page.Find("#goal-cadence").Change("3");
+        page.Pick("goal-cadence", 3);
 
         GoalCadenceForm sent = Assert.Single(Server.Sent<IGoalService, GoalCadenceForm>(service => service.SetCadenceAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.GROWTH, StatusCadence.Quarterly), (sent.GoalId, sent.Cadence));
 
         AnswerGoal(monthly with { CanEdit = false });
         page = Show();
-        Assert.Empty(page.FindAll("#goal-cadence, #goal-cadence-note"));
-        Assert.Equal(cadences[2], page.Find("#goal-cadence-text").TextContent);
+        Assert.Empty(page.FindAll("button#goal-cadence"));
+        Assert.Equal(cadences[2], page.Find("#goal-cadence").TextContent);
     }
 
     [Theory]
@@ -351,14 +351,11 @@ public sealed class GoalScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show();
 
-        page.Find("#rename-goal-open").Click();
-        page.Find("#goal-new-name").Change("Grow");
-        page.Find("#rename-goal-form").Submit();
-        page.Find("#goal-owner").Click();
-        page.Find("#goal-owner-option-0").Click();
-        page.Find("#change-goal-period-open").Click();
-        page.Find("#goal-new-period-kind-Year").Change(true);
-        page.Find("#change-goal-period-form").Submit();
+        page.Find("#goal-name").Click();
+        page.Find("#goal-name-name").Input("Grow");
+        page.Find("#goal-name-name").KeyDown("Enter");
+        page.Pick("goal-owner", 0);
+        page.Pick("goal-period", 0);
         page.Find("#edit-goal-description").Click();
         page.Find("#goal-description").Input("Open in Doha");
         await page.LeaveTextAsync(_textArea, "goal-description");
@@ -369,6 +366,45 @@ public sealed class GoalScreenTests : LocalisedContextBase
             Assert.Single(Server.Sent<IGoalService, GoalPeriodForm>(service => service.SetPeriodAsync(default!, default))).Period);
         GoalDescriptionForm described = Assert.Single(Server.Sent<IGoalService, GoalDescriptionForm>(service => service.DescribeAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.GROWTH, "Open in Doha", true), (described.GoalId, described.Description, described.IsLeaving));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_change_to_the_goal_shows_before_the_server_answers_and_goes_back_when_refused(string code)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<object?> renamed = Server.Hold<IGoalService>(service => service.RenameAsync(default!, default));
+        TaskCompletionSource<object?> disowned = Server.Hold<IGoalService>(service => service.SetOwnerAsync(default!, default));
+        IRenderedComponent<GoalPage> page = Show();
+        string name = page.Find("h1").TextContent.Trim();
+
+        page.Find("#goal-name").Click();
+        page.Find("#goal-name-name").Input("Grow");
+        page.Find("#goal-name-name").KeyDown("Enter");
+        page.Pick("goal-owner", 0);
+        Assert.Equal("Grow", page.Find("h1").TextContent.Trim());
+        Assert.DoesNotContain(DefaultServerAnswers.HUDA.Name, page.Find(".overview-strip").TextContent, StringComparison.Ordinal);
+
+        await page.InvokeAsync(() => renamed.SetException(new RefusedException(Refusal.GoalChangeNotAllowed)));
+        await page.InvokeAsync(() => disowned.SetException(new RefusedException(Refusal.GoalChangeNotAllowed)));
+        page.WaitForAssertion(() => Assert.Equal(name, page.Find("h1").TextContent.Trim()));
+        page.WaitForAssertion(() => Assert.Contains(DefaultServerAnswers.HUDA.Name, page.Find(".overview-strip").TextContent, StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public void A_sub_goal_is_added_by_its_name_alone_under_the_goal_and_shows_at_once()
+    {
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanAddSubgoals = true });
+        Server.Hold<IGoalService, long>(service => service.CreateGoalAsync(default!, default));
+        IRenderedComponent<GoalPage> page = Show();
+
+        page.Find("#add-subgoal").Input("Open in Doha");
+        page.Find("#add-subgoal").KeyDown("Enter");
+
+        Assert.Contains("Open in Doha", page.Find("#sub-goals").TextContent, StringComparison.Ordinal);
+        NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
+        Assert.Equal(("Open in Doha", (long?)DefaultServerAnswers.GROWTH, DefaultServerAnswers.THIRD_QUARTER), (sent.Name, sent.ParentId, sent.Period));
     }
 
     [Fact]
@@ -622,22 +658,21 @@ public sealed class GoalScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show();
-        Assert.Equal(visibility, page.Find("#goal-visibility-section h2").TextContent);
-        Assert.Empty(page.FindAll("#goal-members-section, h1 ~ * .badge-ghost"));
+        Assert.Equal(visibility, page.Find(".overview-fact:has(#goal-visibility) .fact-name").TextContent);
+        Assert.Empty(page.FindAll("#goal-members-section"));
 
-        page.Find("#goal-visibility").Change("1");
+        page.Pick("goal-visibility", 1);
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { Visibility = ItemVisibility.Private });
         page = Show();
 
         Assert.Equal(ItemVisibility.Private, Assert.Single(Server.Sent<IGoalService, GoalVisibilityForm>(service => service.SetVisibilityAsync(default!, default))).Visibility);
-        Assert.Contains(restricted, page.FindAll(".badge").Select(badge => badge.TextContent));
+        Assert.Equal(restricted, page.Find("#goal-visibility").TextContent.Trim());
         Assert.Equal(members, page.Find("#goal-members-section h2").TextContent);
         Assert.Contains(none, page.Find("#goal-members-section").TextContent, StringComparison.Ordinal);
-        page.Pick("new-goal-member", 0);
-        page.Find("#add-goal-member-form").Submit();
+        page.Pick("add-goal-member", 0);
         GoalMemberForm added = Assert.Single(Server.Sent<IGoalService, GoalMemberForm>(service => service.AddMemberAsync(default!, default)));
         Assert.Equal(DefaultServerAnswers.GROWTH, added.GoalId);
-        Assert.NotNull(added.PersonId);
+        Assert.NotEqual(0, added.PersonId);
 
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { Visibility = ItemVisibility.Private, Members = [DefaultServerAnswers.SAAD] });
         page = Show();
@@ -657,7 +692,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         IRenderedComponent<GoalPage> page = Show();
 
         Assert.Single(page.FindAll("#goal-members li"));
-        Assert.Empty(page.FindAll("#goal-visibility, #add-goal-member-open, [id^=remove-goal-member]"));
+        Assert.Empty(page.FindAll("button#goal-visibility, #add-goal-member, [id^=remove-goal-member]"));
     }
 
     [Theory]

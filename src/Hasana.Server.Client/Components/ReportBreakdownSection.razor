@@ -1,10 +1,12 @@
 @using Hasana.Application.Reports
+@using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Reports
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="report-breakdown" Heading="@Localizer["ReportBreakdown"]" Hint="@Localizer["ReportBreakdownHint"]">
+<PageSection Id="report-breakdown" Heading="@Localizer["ReportBreakdown"]" Hint="@Localizer["ReportBreakdownHint"]" Class="widget" Actions="Grouping">
     @if (Breakdown.Rows.Count == 0)
     {
         <EmptyLine Id="report-breakdown-empty" Text="@Localizer["ReportBreakdownEmpty"]"/>
@@ -55,6 +57,12 @@
         Counted = Counted,
     };
 
+    /// <summary>What the figures are grouped by, picked at once.</summary>
+    private RenderFragment Grouping => @<PropertyPicker TValue="ReportGroupBy" Id="report-group" Class="goal-item-picker" Label="@Localizer["ReportGroupBy"]" Items="Breakdown.Groupings" ItemText="Localizer.GroupingName" Value="Breakdown.By"
+                                            ButtonLabel="@Localizer["FilterFieldValue", Localizer["ReportGroupBy"].Value.Isolated(), Localizer.GroupingName(Breakdown.By).Isolated()]" ValueChanged="PickGrouping">
+        <Face><span>@Localizer["FilterFieldValue", Localizer["ReportGroupBy"], Localizer.GroupingName(Breakdown.By).Isolated()]</span><Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/></Face>
+    </PropertyPicker>;
+
     private static RenderFragment SplitOf(BreakdownFigures figures) => @<text>
         @if (figures.Tasks.ReviewShare is { } share)
         {
@@ -72,11 +80,21 @@
         {
             Key = row.Key,
             Name = name,
-            Heading = @<UserText Text="@name"/>,
+            Heading = PathOf(row.Key) is { } path ? @<a class="link" href="@path"><UserText Text="@name"/></a> : @<UserText Text="@name"/>,
             Figures = new BreakdownFigures(row.Tasks, row.Reviews),
             Counted = Counted with { Row = row.Key },
         };
     }
+
+    /// <summary>The page of the team or the Report of the project a row stands for; null for any other row.</summary>
+    private string? PathOf(ReportRowKey key) => (Breakdown.By.Grouping, key.Id) switch
+    {
+        (ReportGrouping.Team, { } teamId) => TeamPage.RouteOf(teamId),
+        (ReportGrouping.Project, { } projectId) => ProjectLink.ReportPathOf(projectId),
+        _ => null,
+    };
+
+    private void PickGrouping(ReportGroupBy by) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ReportAddress.GROUP_QUERY, ReportAddress.WriteGrouping(by)));
 
     private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : ReportText.NO_FIGURE;
 }

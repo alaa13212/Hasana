@@ -2620,6 +2620,16 @@
         min-inline-size: 0;
     }
 
+    /* In a narrow card what a section offers goes under a long heading, not into it. */
+    .overview .widget .section-head {
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .overview .widget .section-head > :is(.section-name, h2) {
+        flex: 1 1 auto;
+    }
+
     .widget .section-head > .drag-handle {
         flex: none;
         inline-size: 1.25rem;
@@ -3075,6 +3085,11 @@
         min-inline-size: 0;
     }
 
+    /* A team with nothing beside its members gives them the whole width. */
+    .team-overview > .overview-side:not(:has(> *)) {
+        display: none;
+    }
+
     .overview-strip {
         display: flex;
         flex-wrap: wrap;
@@ -3143,8 +3158,68 @@
     /* The figures of a Report side by side, and under each other on a phone. */
     .report-figures {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-        border-block: 1px solid var(--color-base-300);
+        grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+        gap: 0 1.25rem;
+        padding: 0.25rem 1.25rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    main:has(.report-sheet) {
+        background: var(--color-base-200);
+    }
+
+    .report-sheet {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        transition: opacity 160ms ease-out;
+    }
+
+    /* The figures of the period picked before stay until the next ones come. */
+    .report-sheet.is-reading {
+        opacity: 0.5;
+    }
+
+    .reviewer-tables {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 46rem), 1fr));
+        align-items: start;
+        gap: 1rem;
+    }
+
+    .report-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+        gap: 0.75rem;
+    }
+
+    .report-card {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .report-card-words {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .report-find {
+        max-inline-size: 36rem;
+    }
+
+    .report-find .property-button {
+        margin-inline-start: 0;
+    }
+
+    .figure-table tbody th .link:not(:hover) {
+        text-decoration-line: none;
     }
 
     .report-figure {
@@ -3435,9 +3510,8 @@
 
     .report-charts {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 2rem;
-        padding-block: 0.5rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+        gap: 1rem;
     }
 
     /* A chart over time: marks up the side, one column for each week or month, and what a column tells when pointed at. */
@@ -3634,10 +3708,6 @@
         vertical-align: bottom;
     }
 
-    .report > :is(section, .report-note) + section {
-        margin-block-start: 1rem;
-    }
-
     .figure-table td .report-split {
         min-inline-size: 4rem;
         max-inline-size: 7rem;
@@ -3697,23 +3767,17 @@
         color: var(--color-error);
     }
 
-    .report-day {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
     @media (width < 40rem) {
         .report-figures {
-            grid-template-columns: 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .report-figure + .report-figure {
+        .report-figure:nth-child(n + 3) {
             border-block-start: 1px solid var(--color-base-300);
         }
 
-        .report-charts {
-            grid-template-columns: minmax(0, 1fr);
+        .report-figure:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
         }
 
         /* Each reviewer is a card with its figures named; the headings stay above them to sort by. */
@@ -3967,9 +4031,40 @@
     }
 
     .goal-current {
+        position: relative;
+        display: flex;
+        align-items: baseline;
+        gap: 0.4rem;
         font-size: 1.5rem;
         font-weight: 600;
         overflow-wrap: anywhere;
+    }
+
+    .goal-current:has(.goal-value-box) {
+        margin-inline-start: -0.5rem;
+    }
+
+    /* The current value is typed over where it stands. */
+    input.goal-value-box {
+        field-sizing: content;
+        min-inline-size: 3ch;
+        max-inline-size: 14ch;
+        padding-inline: 0.5rem;
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent);
+        border-radius: var(--radius-field);
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+    }
+
+    input.goal-value-box:focus {
+        border-color: var(--color-primary);
+        outline: none;
+    }
+
+    .goal-value-unit {
+        flex: none;
+        font-size: 1rem;
+        font-weight: 500;
     }
 
     .goal-line {
@@ -4081,6 +4176,10 @@
             align-items: start;
         }
 
+        .team-overview:not(:has(> .overview-side > *)) {
+            grid-template: "strip" auto "main" auto "more" auto / minmax(0, 1fr);
+        }
+
         .overview-strip { grid-area: strip; }
         .overview-main { grid-area: main; }
         .overview-side { grid-area: side; }
@@ -4092,6 +4191,10 @@
         .overview {
             grid-template: "strip strip strip" auto "main more side" auto / minmax(0, 1fr) minmax(0, 1fr) 22rem;
             max-inline-size: 110rem;
+        }
+
+        .team-overview:not(:has(> .overview-side > *)) {
+            grid-template: "strip strip" auto "main more" auto / repeat(2, minmax(0, 1fr));
         }
     }
 
@@ -4728,6 +4831,102 @@
 
     .form-heading {
         margin-block-start: 0.75rem;
+    }
+
+    /* A Form stands on a card in the middle of the page, its fields no wider than reads well. */
+    main:has(.form-page) {
+        background: var(--color-base-200);
+    }
+
+    .form-page {
+        inline-size: 100%;
+        max-inline-size: 50rem;
+        margin-inline: auto;
+    }
+
+    .form-card {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        padding: 1.5rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    /* An answer to pick is a box as wide as the question, marked once picked. */
+    .form-question .choice-row {
+        align-self: stretch;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+    }
+
+    .form-question .choice-row:hover {
+        border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+    }
+
+    .form-question .choice-row:has(:checked) {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+    }
+
+    .form-sent:focus-visible {
+        outline: none;
+    }
+
+    .form-sent-mark {
+        display: inline-grid;
+        place-items: center;
+        inline-size: 2.75rem;
+        block-size: 2.75rem;
+        margin-block-end: 0.75rem;
+        border-radius: 50%;
+        background: var(--color-hasana);
+        color: var(--color-hasana-content);
+    }
+
+    /* The Offered forms: a card for each team, as many beside each other as fit. */
+    .offered-teams {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+        align-items: start;
+        gap: 1rem;
+    }
+
+    .offered-team {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        padding: 0.9rem 0.5rem 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+    }
+
+    .offered-team > .section-title {
+        padding-inline: 0.5rem;
+        overflow-wrap: anywhere;
+    }
+
+    .offered-form {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .offered-form-about {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: 0.875rem;
+    }
+
+    @media (width < 40rem) {
+        .form-card {
+            padding: 1rem;
+        }
     }
 
     .form-heading h2 {
@@ -8146,6 +8345,10 @@
     [data-standing=AtRisk] { --standing: var(--color-warning); }
     [data-standing=OffTrack] { --standing: var(--color-error); }
     [data-standing=OnHold] { --standing: var(--color-info); }
+    [data-standing=Achieved] { --standing: var(--color-hasana); }
+    [data-standing=PartlyAchieved] { --standing: var(--color-info); }
+    [data-standing=Missed] { --standing: color-mix(in oklab, var(--color-error) 55%, var(--color-base-100)); }
+    [data-standing=Dropped] { --standing: color-mix(in oklab, var(--color-base-content) 45%, var(--color-base-100)); }
     [data-standing=Ended] { --standing: var(--color-hasana); }
 
     /* How a portfolio's projects stand: the bar over its key, whose parts pick the rows, then what else sums them up. */
@@ -8839,16 +9042,89 @@
         transform: scaleX(-1);
     }
 
-    .team-columns {
-        display: grid;
-        gap: 1.5rem 2rem;
+    .team-table .item-name .item-words {
+        overflow: visible;
+        overflow-wrap: anywhere;
+        white-space: normal;
     }
 
-    @media (width >= 64rem) {
-        .team-columns {
-            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-            align-items: start;
+    .team-table .team-lead {
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        padding-block: 0.35rem;
+    }
+
+    .team-lead-name {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* On a phone a sub-team's whole card starts further in, not its name alone. */
+    @media (width < 40rem) {
+        .team-tree .item-row {
+            margin-inline-start: calc(var(--team-depth) * 1.75rem);
         }
+
+        .team-tree .item-name {
+            padding-inline-start: 0;
+        }
+
+        .item-table.team-table .team-lead {
+            gap: 0.25rem 0.75rem;
+            padding-block: 0;
+        }
+    }
+
+    /* On a narrow screen a goal's cards stand in one column by what matters first: how it is said to go, how far it is, what it holds. */
+    @media (width < 64rem) {
+        .goal-overview > :is(.overview-main, .overview-side, .overview-more) {
+            display: contents;
+        }
+    }
+
+    /* What a goal can be connected to goes under the section's name when both do not fit beside it. */
+    @media (width < 40rem) {
+        .widget .section-head:has(> .goal-connects > :nth-child(2)) {
+            flex-wrap: wrap;
+        }
+
+        .goal-connects:has(> :nth-child(2)) {
+            flex-basis: 100%;
+            margin-inline-start: -0.3rem;
+        }
+
+        .view-toolbar > .find-box {
+            flex: 1 1 12rem;
+        }
+
+        .portfolio-standing.goals-standing {
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-items: stretch;
+        }
+
+        .goals-standing > .standing-statuses {
+            flex: none;
+        }
+
+        .goals-standing > .standing-facts {
+            order: -1;
+        }
+
+        .goals-standing .standing-fact {
+            flex-direction: row;
+            align-items: baseline;
+            gap: 0.4rem;
+        }
+    }
+
+    /* A row on its way out while Hasana looks for what still names it. */
+    .is-leaving {
+        opacity: 0.45;
+        pointer-events: none;
     }
 
     .badge:not(.badge-neutral, .badge-ghost, .badge-primary, .badge-error) {
@@ -8934,7 +9210,7 @@
         text-decoration: underline;
     }
 
-    .decision-table { --item-columns: minmax(0, 1fr) 11rem 7.5rem minmax(0, 14rem) 8rem; --item-indent: 0rem; }
+    .decision-table { --item-columns: minmax(0, 1fr) minmax(11rem, 0.2fr) minmax(7.5rem, 0.13fr) minmax(0, max(14rem, 24%)) minmax(8rem, 0.12fr); --item-indent: 0rem; }
 
     .decision-table .decision-what {
         padding-block: 0.6rem;
@@ -8951,40 +9227,6 @@
 
     .decision-table .item-cell > .truncate {
         min-inline-size: 0;
-    }
-
-    .filter-fold {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-        margin-inline-start: auto;
-    }
-
-    .filter-fold .input {
-        inline-size: 13rem;
-    }
-
-    .filter-fold .select {
-        inline-size: auto;
-    }
-
-    @media (width < 40rem) {
-        .view-toolbar:has(> .filter-fold) {
-            flex-wrap: wrap;
-        }
-
-        .filter-fold {
-            flex-basis: 100%;
-        }
-
-        .filter-fold:not(.is-open) {
-            display: none;
-        }
-
-        .filter-fold :is(.input, .select) {
-            inline-size: 100%;
-        }
     }
 
     /* The mark of something new, whose word only screen readers get. */
@@ -10563,15 +10805,14 @@
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 13rem 13rem 6rem 7rem; }
     .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
-    .goal-list { --item-columns: minmax(0, 1fr) 13.5rem 11rem var(--team,) 9rem 11rem; --item-indent: 0rem; }
-    .goal-list.has-team { --team: 9rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) minmax(12rem, 0.18fr) minmax(13rem, 0.2fr) var(--team,) minmax(10rem, 0.15fr) minmax(11rem, 0.2fr); --item-indent: 0rem; }
+    .goal-list.has-team { --team: minmax(9rem, 0.18fr); }
     .found-goal-table { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
-    .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
     .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
     .goal-item-table.has-weights { --weight: 5rem; }
     .goal-item-table.has-tools { --tool: 2.75rem; }
-    .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
+    .team-table { --item-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(8rem, 0.2fr) minmax(9rem, 0.2fr); }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
     .member-table.has-capacity { --item-columns: minmax(0, 1fr) 8.5rem 9rem; }
@@ -10637,8 +10878,19 @@
         display: none;
     }
 
+    /* A long name goes on under itself. */
+    :is(.goal-list, .goal-item-table, .side-table) .item-name > :is(.row-link, .item-words) {
+        overflow: visible;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    :is(.goal-list, .goal-item-table, .side-table) .item-name {
+        padding-block: 0.4rem;
+    }
+
     /* A long name is cut at its own end, whichever way it reads. */
-    :is(.goal-list, .found-goal-table) .row-link > bdi,
+    .found-goal-table .row-link > bdi,
     .portfolio-goals-cell a > bdi {
         display: block;
         overflow: hidden;
@@ -10648,7 +10900,7 @@
     @container item-table (width < 78rem) {
         .goal-list.has-team > .item-table-head,
         .goal-list.has-team .list-row {
-            --item-columns: minmax(0, 1fr) 13.5rem 11rem 9rem 11rem;
+            --item-columns: minmax(0, 1fr) 12rem 13rem 10rem 11rem;
         }
 
         .goal-list .goal-team {
@@ -10659,7 +10911,7 @@
     @container item-table (width < 62rem) {
         .goal-list.goal-list > .item-table-head,
         .goal-list.goal-list .list-row {
-            --item-columns: minmax(0, 1fr) 8rem 9rem 7rem 9.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 10rem 7.5rem 8.5rem;
         }
     }
 
@@ -11410,6 +11662,55 @@
 
     .inline-add-icon {
         display: none;
+    }
+
+    /* The row under a list that adds an item by its name. */
+    .name-add {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-block-size: 2.75rem;
+        padding-inline: 0.35rem;
+        border-radius: var(--radius-field);
+    }
+
+    .name-add:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .name-add:focus-within {
+        background: var(--color-base-100);
+        box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    .name-add > input {
+        flex: 1;
+        min-inline-size: 0;
+        block-size: 2.75rem;
+        background: transparent;
+        font-size: 0.9375rem;
+        outline: none;
+    }
+
+    :is(.goal-list, .page-content > .team-table) + .name-add {
+        margin-block-start: -1rem;
+    }
+
+    .decision-deciders {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .name-add-icon {
+        flex: none;
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    .name-add:focus-within > .name-add-icon {
+        color: var(--color-primary);
     }
 
     .inline-add > .dropdown {
@@ -14518,7 +14819,7 @@
     }
 
     /* An empty box shows its hint from the side the page starts on, before there is text to follow. */
-    [dir=rtl] .task-pane :is(input, textarea)[dir=auto]:placeholder-shown {
+    [dir=rtl] :is(.task-pane, .name-add) :is(input, textarea)[dir=auto]:placeholder-shown {
         direction: rtl;
     }
 

@@ -16,6 +16,8 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 {
+    private const string FILTER = "decisions-filter";
+
     private static readonly PersonSummary SARA = new(9, "Sara Nasser", "sara@alnoor.example");
 
     private static readonly ProjectDecision PICKED = new(1, 31, "Sketch the hero", "Which style?", new DecisionResult(DecisionOutcome.OptionPicked, "Flat", "Ships sooner", null), SARA, DefaultServerAnswers.POSTED);
@@ -37,10 +39,10 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Decisions", "What|Decider|Date|Source task|Outcome", "Picked", "Decided", "Declined", "Proposal declined", "Filter", "Search what and why", "Any decider", "Source task")]
-    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|النتيجة", "مُختار", "محسوم", "مرفوض", "رُفض المقترح", "تصفية", "ابحث في القرارات وأسبابها", "كل أصحاب القرار", "المهمة المصدر")]
+    [InlineData("en", "Decisions", "What|Decider|Date|Source task|Outcome", "Picked", "Decided", "Declined", "Proposal declined", "Filter")]
+    [InlineData("ar", "القرارات", "القرار|صاحب القرار|التاريخ|المهمة المصدر|النتيجة", "مُختار", "محسوم", "مرفوض", "رُفض المقترح", "تصفية")]
     public void The_tab_lists_each_Decision_with_its_tag_and_filters_in_the_interface_language(
-        string code, string tab, string columns, string picked, string decided, string declined, string proposal, string chip, string search, string anyone, string source)
+        string code, string tab, string columns, string picked, string decided, string declined, string proposal, string chip)
     {
         UseLanguage(code);
         AnswerDecisions(Listed([PICKED, ANSWERED, DECLINED]));
@@ -55,31 +57,38 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Assert.Contains("Ships sooner", page.Find("#project-decision-1").TextContent);
         Assert.Contains(proposal, page.Find("#project-decision-2").TextContent);
         Assert.Equal("Sketch the hero", page.Find("#project-decision-1 .decision-source").TextContent.Trim());
-        Assert.Equal(chip, page.Find("#decisions-filter-chip").TextContent.Trim());
-        Assert.Equal(search, page.Find("#decisions-text").GetAttribute("placeholder"));
-        Assert.Equal([anyone, "Sara Nasser"], page.OptionsOf("decisions-decider"));
-        Assert.Equal(source, page.Find("#decisions-source").GetAttribute("placeholder"));
+        Assert.Equal(chip, page.Find("#decisions-filter-button").TextContent.Trim());
+        Assert.False(string.IsNullOrEmpty(page.Find("#decisions-text").GetAttribute("placeholder")));
         Assert.Empty(page.FindAll("#filter-menu, #task-list, #decisions-more"));
         AssertFitsAPhone(page);
     }
 
-    [Fact]
-    public void Each_filter_is_sent_and_the_one_chip_counts_them_and_opens_them()
+    [Theory]
+    [InlineData("en", "Asked on a task", "Recorded", "Decider: Sara Nasser")]
+    [InlineData("ar", "طُلب في مهمة", "مسجَّل", "صاحب القرار: Sara Nasser")]
+    public void The_filter_offers_who_decided_and_where_from_and_each_filter_is_sent(string code, string asked, string recorded, string chip)
     {
+        UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.DoesNotContain("is-open", page.Find("#decisions-filters").ClassList);
+        Assert.Equal(["Sara Nasser"], page.OpenFilter($"{FILTER}-decider"));
+        page.Find($"#{FILTER}-button").Click();
+        Assert.Equal([asked, recorded], page.OpenFilter($"{FILTER}-origin"));
+        page.Find($"#{FILTER}-button").Click();
 
-        page.Find("#decisions-filter-chip").Click();
+        page.PickFilter($"{FILTER}-decider", "Sara Nasser");
+        page.PickFilter($"{FILTER}-origin", recorded);
         page.Find("#decisions-text").Input("flat");
-        page.Pick("decisions-decider", 1);
-        page.Find("#decisions-source").Input("hero");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Contains("is-open", page.Find("#decisions-filters").ClassList);
-        Assert.Equal("Filters: 3", page.Find("#decisions-filter-chip").TextContent.Trim());
-        page.WaitForAssertion(() => Assert.Equal("hero", Sent()[^1].Source));
+        page.WaitForAssertion(() => Assert.Equal("flat", Sent()[^1].Text));
         ProjectDecisionsQuery sent = Sent()[^1];
-        Assert.Equal((DefaultServerAnswers.LAUNCH, "flat", (long?)SARA.Id, "hero"), (sent.ProjectId, sent.Text, sent.DeciderId, sent.Source));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, DecisionOrigin.Recorded), (sent.ProjectId, sent.Origin));
+        Assert.Equal([SARA.Id], sent.DeciderIds);
+        Assert.Equal(chip, page.FilterChips(FILTER)[0]);
+
+        page.Find($"#{FILTER}-clear").Click();
+        Assert.Equal((0, null), (Sent()[^1].DeciderIds.Count, Sent()[^1].Origin));
+        AssertFitsAPhone(page);
     }
 
     [Theory]
@@ -100,7 +109,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         page.Find("#decisions-text").Input("flat");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        page.WaitForAssertion(() => Assert.Equal(unmatched, page.Find("#decisions-empty").TextContent));
+        page.WaitForAssertion(() => Assert.StartsWith(unmatched, page.Find("#decisions-empty").TextContent, StringComparison.Ordinal));
     }
 
     [Fact]

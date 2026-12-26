@@ -7,4 +7,10 @@ public sealed record TeamList(bool CanCreateTopTeam, IReadOnlyList<TeamSummary> 
 {
     /// <summary>The teams that take work.</summary>
     public IReadOnlyList<TeamSummary> ListInUse() => Teams.Where(team => !team.IsRetired).ToList();
+
+    /// <summary>The list with <paramref name="team" /> among the others by its name.</summary>
+    public TeamList With(TeamSummary team) => this with { Teams = Teams.Append(team).OrderBy(other => other.Name, StringComparer.CurrentCultureIgnoreCase).ToList() };
+
+    /// <summary>The list with a team placed under another parent.</summary>
+    public TeamList With(MoveTeamForm move) => this with { Teams = Teams.Select(team => team.Id == move.TeamId ? team.Under(move.ParentId) : team).ToList() };
 }

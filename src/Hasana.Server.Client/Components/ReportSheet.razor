@@ -8,28 +8,22 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="view-toolbar report-tools">
-    <OptionPicker TValue="ReportPeriod" Id="report-period" Label="@Localizer["ReportPeriod"]" Items="ReportAddress.PERIODS" ItemText="PeriodText" Value="Picked.Period"
-                  ValueChanged="PickPeriod"/>
+    <ChoiceChips TValue="ReportPeriod" Id="report-period" Label="@Localizer["ReportPeriod"]" Items="ReportAddress.PERIODS" ItemText="PeriodText" IsPicked="period => period == Picked.Period" ValueChanged="PickPeriod"/>
     @if (Picked.Period == ReportPeriod.OwnDates)
     {
-        <div class="report-day">
-            <DatePicker Id="report-from" Label="@Localizer["ReportFrom"]" Value="Picked.From" ValueChanged="day => PickDates(new DateRange(day, Picked.To))"/>
-        </div>
-        <div class="report-day">
-            <DatePicker Id="report-to" Label="@Localizer["ReportTo"]" Value="Picked.To" ValueChanged="day => PickDates(new DateRange(Picked.From, day))"/>
-        </div>
+        <DatePicker Id="report-days" Label="@Localizer["ReportPeriodOwnDates"]" IsLabelHidden="true" HasStart="true" Start="Picked.From" Value="Picked.To" IsIconShown="true" TriggerClass="btn btn-sm" RangeChanged="PickDates"/>
     }
-    @if (Breakdown is { } breakdown)
+    @if (Dates is { } shown)
     {
-        <OptionPicker TValue="ReportGroupBy" Id="report-group" Label="@Localizer["ReportGroupBy"]" Items="breakdown.Groupings" ItemText="Localizer.GroupingName" Value="breakdown.By"
-                      ValueChanged="PickGrouping"/>
+        <p id="report-dates" class="text-muted text-sm">@Localizer["ReportDates", Localizer.ShortDates(shown, Calendar).Isolated(), Localizer.ShortDates(shown.Before(), Calendar).Isolated()]</p>
     }
 </div>
 <RefusalAlert Refusal="Refusal"/>
-@if (Dates is { } dates)
+@if (Dates is not null)
 {
-    <p id="report-dates" class="text-muted">@Localizer["ReportDates", Localizer.ShortDates(dates, Calendar).Isolated(), Localizer.ShortDates(dates.Before(), Calendar).Isolated()]</p>
-    @ChildContent
+    <div id="report-sheet" class="@($"report-sheet {(IsReading ? "is-reading" : null)}".TrimEnd())" aria-busy="@(IsReading ? "true" : "false")">
+        @ChildContent
+    </div>
 }
 else if (Refusal is null)
 {
@@ -45,9 +39,9 @@ else if (Refusal is null)
     [Parameter, EditorRequired]
     public ReportDates? Dates { get; set; }
 
-    /// <summary>The table of the Report shown, whose grouping is picked here; null while there is none.</summary>
-    [Parameter, EditorRequired]
-    public ReportBreakdown? Breakdown { get; set; }
+    /// <summary>Whether the Report of another period or grouping is being read, which leaves the one shown behind.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
 
     /// <summary>What the Report was refused for; null when it was not.</summary>
     [Parameter]
@@ -63,8 +57,6 @@ else if (Refusal is null)
 
     /// <summary>Opens the Report on <paramref name="period" />; the reader's own dates start as those shown.</summary>
     private void PickPeriod(ReportPeriod period) => Open(period, period == ReportPeriod.OwnDates ? new DateRange(Dates?.From, Dates?.To) : default);
-
-    private void PickGrouping(ReportGroupBy by) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ReportAddress.GROUP_QUERY, ReportAddress.WriteGrouping(by)));
 
     private void PickDates(DateRange dates) => Open(ReportPeriod.OwnDates, dates);
 

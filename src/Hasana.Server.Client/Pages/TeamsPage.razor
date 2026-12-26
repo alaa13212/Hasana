@@ -1,6 +1,7 @@
 @attribute [Route(TeamsPage.ROUTE)]
+@inherits ActingComponentBase
 @using Hasana.Application.Teams
-@using Hasana.Domain.Names
+@using Hasana.Domain.Teams
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -8,21 +9,28 @@
     <ChildContent>
         <PageHeading Text="@Localizer["Teams"]"/>
 
-        @if (_list is null)
+        @if (_list.Shown is not { } list)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+            <Loading Shape="LoadingShape.Rows" RowCount="8" HasToolbar="true"/>
         }
         else
         {
-            @if (_list.CanCreateTopTeam)
+            @if (list.Teams.Count > 0)
             {
                 <div class="view-toolbar">
-                    <FormDialog Id="create-team" Title="@Localizer["CreateTeam"]" Model="_newTeam" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="LoadAsync">
-                        <TextField Id="team-name" Label="@Localizer["TeamName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTeam.Name"/>
-                    </FormDialog>
+                    <FindBox Id="find-team" Label="@Localizer["FindTeam"]" @bind-Text="_text"/>
+                    @if (list.Teams.Any(IsMine))
+                    {
+                        <QuickFilterButton Key="my-teams" Text="@Localizer["MyTeams"]" IsOn="_isMineOnly" OnClick="() => _isMineOnly = !_isMineOnly"/>
+                    }
                 </div>
             }
-            <TeamTreeMenu Teams="_list.Teams" EmptyText="@Localizer["NoTeams"]" EmptyAction="@(_list.CanCreateTopTeam ? CreateLink : null)"/>
+            <RefusalAlert Refusal="Refusal"/>
+            <TeamTreeMenu Id="teams" Teams="Found(list)" EmptyText="@Localizer[list.Teams.Count == 0 ? "NoTeams" : "NoTeamsFound"]"/>
+            @if (list.CanCreateTopTeam)
+            {
+                <InlineAdd Id="add-team" Text="@Localizer["AddTeamPlaceholder"]" Add="AddAsync"/>
+            }
         }
     </ChildContent>
 </PaneLayout>
@@ -31,18 +39,41 @@
     /// <summary>Where the team tree lives.</summary>
     public const string ROUTE = "/teams";
 
-    private readonly NewTeamForm _newTeam = new();
-    private TeamList? _list;
+    private readonly ShownWithChanges<TeamList> _list;
+    private string _text = string.Empty;
+    private bool _isMineOnly;
 
-    private RenderFragment CreateLink => @<DialogLink DialogId="create-team" Text="@Localizer["CreateTeam"]"/>;
+    /// <summary>The id of the team shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
+
+    public TeamsPage() => _list = new ShownWithChanges<TeamList>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task CreateAsync(NewTeamForm form)
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _list.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+
+    private static bool IsMine(TeamSummary team) => team.Rights.Role is not null;
+
+    /// <summary>The teams whose name, or the name of who leads them, holds what is typed, with the teams above each.</summary>
+    private IReadOnlyList<TeamSummary> Found(TeamList list)
     {
-        await TeamService.CreateTeamAsync(form, CancellationToken.None);
-        form.Name = string.Empty;
+        string text = _text.Trim();
+        if (text.Length == 0 && !_isMineOnly)
+            return list.Teams;
+
+        TeamTree tree = new(list.Teams.Select(team => team.ToNode()));
+        HashSet<long> ids = list.Teams.Where(team => (!_isMineOnly || IsMine(team)) && (Holds(team.Name, text) || (team.Leads ?? []).Any(lead => Holds(lead.Name, text)))).SelectMany(team => tree.SelfAndAbove(team.Id)).ToHashSet();
+        return list.Teams.Where(team => ids.Contains(team.Id)).ToList();
     }
 
-    private async Task LoadAsync() => _list = await TeamService.GetTeamsAsync(CancellationToken.None);
+    private static bool Holds(string name, string text) => name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+
+    /// <summary>Adds a team at the top of the tree, showing it at once; whether it was accepted.</summary>
+    private async Task<bool> AddAsync(string name)
+    {
+        NewTeamForm form = new() { Name = name };
+        TeamSummary team = TeamSummary.From(form, --_unsavedId);
+        await ActAsync(() => _list.MakeAsync(list => list.With(team), () => TeamService.CreateTeamAsync(form, CancellationToken.None)));
+        return Refusal is null;
+    }
 }

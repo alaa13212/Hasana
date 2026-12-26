@@ -15,12 +15,16 @@ public sealed class ProjectDecisionsQuery
 
     public long ProjectId { get; set; }
 
-    /// <summary>Words the question, context, decision or decider's comment, or a Recorded decision's what or why, must have; empty for any.</summary>
+    /// <summary>Words the question, context, decision or decider's comment, a Recorded decision's what or why, or else the name of a task <see cref="Source" /> looks at, must have; empty for any.</summary>
     [MaxTextLength(Refusal.SearchTooLong, SearchForm.MAX_TEXT_LENGTH)]
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>The id of the person who decided; null for anyone.</summary>
-    public long? DeciderId { get; set; }
+    /// <summary>The ids of the people who decided, any of them; empty for anyone.</summary>
+    public IReadOnlyList<long> DeciderIds { get; set; } = [];
+
+    /// <summary>Where the Decisions came from; null for anywhere.</summary>
+    [DefinedValue(Refusal.UnknownDecisionOrigin)]
+    public DecisionOrigin? Origin { get; set; }
 
     /// <summary>Words the name of the source task, or of a task a Recorded decision links, must have; empty for any.</summary>
     [MaxTextLength(Refusal.SearchTooLong, SearchForm.MAX_TEXT_LENGTH)]
