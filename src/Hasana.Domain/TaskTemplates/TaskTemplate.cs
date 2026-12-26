@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Templates;
@@ -41,6 +42,9 @@ public sealed class TaskTemplate : TemplateBase, IWorkRecord
 
     /// <summary>The task the template makes and its subtasks, each after the one it is under, by <see cref="TaskTemplateTask.Position" />.</summary>
     public List<TaskTemplateTask> Tasks { get; set; } = new();
+
+    /// <summary>The files and links on its tasks, its Text pictures and the uploads for it that no save took yet.</summary>
+    public List<Attachment> Attachments { get; set; } = new();
 
     /// <summary>Whether <paramref name="depths" /> are those of one task followed by its subtasks, none deeper than one step under the one before it.</summary>
     public static bool IsOutline(IReadOnlyList<int> depths) =>

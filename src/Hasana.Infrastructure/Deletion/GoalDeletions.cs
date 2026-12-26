@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted goals.</summary>
-internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IGoalActivityLog activity, TimeProvider clock) : IDeletedKindHandler
+internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, ITaskRemoval removal, IGoalActivityLog activity, TimeProvider clock) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Goal;
 
@@ -44,8 +44,11 @@ internal sealed class GoalDeletions(HasanaDbContext db, IWorkChanges changes, IG
         {
             IQueryable<Goal> rows = Deleted.Where(goal => goal.Id == target.Id && (target.OlderThan == null || goal.DeletedAt <= target.OlderThan));
             isPurged = await rows.AnyAsync(cancellationToken);
-            if (isPurged)
-                await changes.DeleteInBulkAsync(rows, [LiveItem.GoalList, new LiveItem(LiveItemKind.Goal, target.Id)], cancellationToken);
+            if (!isPurged)
+                return;
+
+            await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(picture => picture.GoalId == target.Id).Select(picture => picture.StorageKey!).ToArrayAsync(cancellationToken), cancellationToken);
+            await changes.DeleteInBulkAsync(rows, [LiveItem.GoalList, new LiveItem(LiveItemKind.Goal, target.Id)], cancellationToken);
         });
         return isPurged;
     }

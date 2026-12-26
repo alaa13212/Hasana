@@ -10,6 +10,7 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -34,6 +35,7 @@ internal sealed class TemplateProjects(
     INoticeProducer notices,
     IPastTargetFinishes pastTargetFinishes,
     IProjectActivityLog activity,
+    ITextPictures pictures,
     IMarkdownText markdownText,
     TimeProvider clock) : ITemplateProjects
 {
@@ -99,9 +101,10 @@ internal sealed class TemplateProjects(
         if (template.Kind == ProjectKind.Delivery)
             project.StatusCadence = template.StatusCadence;
 
-        project.Describe(StoredText.Of(template.Description, markdownText, cancellationToken));
         project.Plan(form.StartDate, form.TargetFinish);
         await changes.AddProjectAsync(project, cancellationToken);
+        string description = await pictures.CopyAsync(new TextCopy(TextOwner.ProjectTemplate(template.Id), TextOwner.Project(project.Id), template.Description), cancellationToken);
+        project.Describe(StoredText.Of(description, markdownText, cancellationToken));
         activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
         return project;
     }

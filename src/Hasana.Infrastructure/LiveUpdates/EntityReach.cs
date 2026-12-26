@@ -478,6 +478,11 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Task, taskId);
         else if (file is { PrivateNoteId: not null, AddedById: { } keeperId })
             reach.Add(LiveItemKind.PrivateNotes, keeperId);
+        else if (file.GoalId is { } goalId)
+            reach.Add(LiveItemKind.Goal, goalId);
+
+        if (file is { IsTextPicture: true, AddedById: { } writerId })
+            reach.Add(LiveItemKind.Drafts, writerId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

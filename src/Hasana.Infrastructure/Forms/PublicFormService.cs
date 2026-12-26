@@ -37,7 +37,7 @@ internal sealed class PublicFormService(
             await limits.RequireNotFullAsync(form.Id, cancellationToken);
 
         CalendarSettings settings = await calendar.GetCalendarSettingsAsync(cancellationToken);
-        return PublicFormView.From(new PublicFormReadout(form, await richText.RenderForOutsideAsync(form.Introduction, cancellationToken), settings)
+        return PublicFormView.From(new PublicFormReadout(form, await richText.RenderForOutsideAsync(form, cancellationToken), settings)
         {
             FileSizeLimit = await files.FindSizeLimitAsync(cancellationToken),
             TurnstileSiteKey = await robots.FindSiteKeyAsync(cancellationToken),

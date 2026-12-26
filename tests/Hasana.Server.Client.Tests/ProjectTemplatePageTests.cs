@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Changes;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
@@ -11,6 +12,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -21,11 +23,13 @@ namespace Hasana.Server.Client.Tests;
 public sealed class ProjectTemplatePageTests : LocalisedContextBase
 {
     private readonly StubBrowserTextArea _textArea = new();
+    private readonly StubChangeFeed _changes = new();
     private ProjectTemplateDetail _template = TemplateAnswers.Release();
 
     public ProjectTemplatePageTests()
     {
         Services.AddSingleton<IBrowserTextArea>(_textArea);
+        Services.AddSingleton<IChangeFeed>(_changes);
         TemplateAnswers.LetWorkOnProjects(Server);
         TemplateAnswers.AnswerParts(Server, TemplateAnswers.PARTS);
         Server.Answer<IProjectTemplateService, ProjectTemplateDetail>(service => service.GetTemplateAsync(0, default), () => _template);
@@ -100,6 +104,21 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.StartsWith(change, page.Find("#last-change").TextContent, StringComparison.Ordinal);
         Assert.Empty(Server.CallsTo<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task A_picture_shows_once_its_scan_ended_and_the_answers_typed_stay()
+    {
+        IRenderedComponent<ProjectTemplatePage> page = Render<ProjectTemplatePage>(parameters => parameters
+            .Add(template => template.TemplateId, TemplateAnswers.RELEASE)
+            .AddCascadingValue(new SignedInPerson(70, "Yusuf", false, true)));
+        page.Find("#template-name").Change("Typed");
+        _template = _template with { DescriptionHtml = "<p><img src=\"/api/v1/attachments/5\" alt=\"hero.png\"></p>" };
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, 70)));
+
+        Assert.Single(page.FindAll("#template-description-text img"));
+        Assert.Equal("Typed", page.Find("#template-name").GetAttribute("value"));
     }
 
     [Fact]

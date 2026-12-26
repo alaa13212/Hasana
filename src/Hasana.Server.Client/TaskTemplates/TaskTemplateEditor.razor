@@ -41,7 +41,7 @@
     <SectionOutlet @key="rowId" SectionName="@TemplateFilesField.SectionOf(rowId)"/>
 }
 
-<TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTaskTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="OnSaved"/>
+<TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTaskTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="StartAgainAsync"/>
 
 @code {
     private const string FORM_ID = "task-template-form";

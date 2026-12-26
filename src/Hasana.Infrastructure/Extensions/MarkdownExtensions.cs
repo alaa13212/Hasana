@@ -56,11 +56,10 @@ internal static class MarkdownExtensions
     }
 
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>
-    public static long[] AttachmentIds(this MarkdownDocument document) => document.Descendants<LinkInline>()
-        .Select(link => MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment ? target.Id : 0)
-        .Where(id => id > 0)
-        .Distinct()
-        .ToArray();
+    public static long[] AttachmentIds(this MarkdownDocument document) => document.Descendants<LinkInline>().AttachmentIds();
+
+    /// <summary>The ids of the attachments the document shows as pictures, each once.</summary>
+    public static long[] PictureIds(this MarkdownDocument document) => document.Descendants<LinkInline>().Where(link => link.IsImage).AttachmentIds();
 
     /// <summary>The code blocks of the document that name their language.</summary>
     public static IReadOnlyList<FencedCodeBlock> CodeWithLanguage(this MarkdownDocument document) =>
@@ -185,6 +184,12 @@ internal static class MarkdownExtensions
 
     /// <summary>What the link shows of an item in <paramref name="items" />; a private item when it shows none.</summary>
     public static LinkedItem ItemOf(this LinkInline link, MentionKind kind, IReadOnlyDictionary<MentionLink, LinkedItem> items) => new Mentioned(items).Show(kind, link);
+
+    private static long[] AttachmentIds(this IEnumerable<LinkInline> links) => links
+        .Select(link => MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment ? target.Id : 0)
+        .Where(id => id > 0)
+        .Distinct()
+        .ToArray();
 
     private static string AddressOf(MentionKind kind, LinkInline link) => AddressOf(TargetOf(kind, link), link);
 

@@ -1,3 +1,6 @@
+using Hasana.Application.Forms;
+using Hasana.Domain.Forms;
+using Hasana.Infrastructure.Attachments;
 using System.Diagnostics;
 using System.Globalization;
 using System.Resources;
@@ -56,11 +59,15 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Select(document => document.ToHtml(items, cancellationToken)).ToList();
     }
 
-    public async Task<string> RenderForOutsideAsync(string markdown, CancellationToken cancellationToken)
+    public async Task<string> RenderForOutsideAsync(Form form, CancellationToken cancellationToken)
     {
-        MarkdownDocument[] documents = ReadText.ReadAll([markdown], _slowReads, cancellationToken).Select(text => text.Document).ToArray();
+        MarkdownDocument[] documents = ReadText.ReadAll([form.Introduction], _slowReads, cancellationToken).Select(text => text.Document).ToArray();
         await ColourAsync(documents, cancellationToken);
-        return documents[0].ToHtml(new Dictionary<MentionLink, LinkedItem>(), cancellationToken);
+        long[] ids = LinkedItems.Of(documents).AttachmentIds;
+        List<Attachment> pictures = ids.Length == 0 ? [] : await db.Attachments.AsNoTracking().Where(TextOwner.Form(form.Id).HasPicture).Where(picture => ids.Contains(picture.Id)).ToListAsync(cancellationToken);
+        Dictionary<MentionLink, LinkedItem> shown = pictures.ToDictionary(picture => new MentionLink(MentionKind.Attachment, picture.Id),
+            picture => new LinkedItem(picture.Name, PublicFormRoutes.PicturePathOf(new PublicFormPicture(form.LinkKey, picture.Id)), File: AttachmentDisplay.Image, Scan: picture.Scan));
+        return documents[0].ToHtml(shown, cancellationToken);
     }
 
     public async Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken)

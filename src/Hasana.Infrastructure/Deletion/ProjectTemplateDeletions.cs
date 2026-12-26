@@ -31,5 +31,5 @@ internal sealed class ProjectTemplateDeletions(HasanaDbContext db, IWorkChanges 
         return Task.CompletedTask;
     }
 
-    protected override Expression<Func<Attachment, bool>> IsFileOf(long id) => file => file.TaskTemplate!.ProjectTemplateId == id;
+    protected override Expression<Func<Attachment, bool>> IsFileOf(long id) => file => file.ProjectTemplateId == id || file.TaskTemplate!.ProjectTemplateId == id;
 }

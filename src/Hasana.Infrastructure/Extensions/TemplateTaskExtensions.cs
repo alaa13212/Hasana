@@ -25,10 +25,10 @@ internal static class TemplateTaskExtensions
         .Include(task => task.BlockedBy)
         .AsSplitQuery();
 
-    /// <summary>The Task templates of <paramref name="templates" />, by name, their project and their tasks with their parts, not tracked.</summary>
+    /// <summary>The Task templates of <paramref name="templates" />, by name, their project, their Text pictures and their tasks with their parts, not tracked.</summary>
     public static async Task<List<TaskTemplate>> ReadWithPartsAsync(this HasanaDbContext db, IQueryable<TaskTemplate> templates, CancellationToken cancellationToken)
     {
-        List<TaskTemplate> found = await templates.AsNoTracking().Include(template => template.Project).OrderBy(template => template.Name.ToLower()).ThenBy(template => template.Id).ToListAsync(cancellationToken);
+        List<TaskTemplate> found = await templates.AsNoTracking().Include(template => template.Project).Include(template => template.Attachments.Where(file => file.IsTextPicture)).OrderBy(template => template.Name.ToLower()).ThenBy(template => template.Id).ToListAsync(cancellationToken);
         long[] ids = found.Select(template => template.Id).ToArray();
         ILookup<long, TaskTemplateTask> tasks = (await db.TaskTemplateTasks.AsNoTracking().WithParts().Where(task => ids.Contains(task.TaskTemplateId)).ToListAsync(cancellationToken))
             .ToLookup(task => task.TaskTemplateId);

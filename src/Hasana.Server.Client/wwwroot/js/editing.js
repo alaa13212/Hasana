@@ -207,7 +207,8 @@ class Editing {
     /** Lets the person choose files, which then go into the text at the cursor. */
     pickFiles() {
         const input = document.createElement("input");
-        Object.assign(input, { type: "file", multiple: true, hidden: true });
+        const { isForPicturesOnly, pictureEndings } = this.#settings;
+        Object.assign(input, { type: "file", multiple: true, hidden: true, accept: isForPicturesOnly ? pictureEndings.join() : "" });
         input.addEventListener("cancel", () => input.remove());
         input.addEventListener("change", () => {
             input.remove();
@@ -239,6 +240,7 @@ class Editing {
      * nowhere when the person took its place away.
      */
     putFile(key, markdown) {
+        forget(key);
         const wasPlaced = this.#placed.delete(key);
         if (this.isShown) {
             if (!this.#editor.fill(key, markdown) && markdown && !wasPlaced)

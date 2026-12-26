@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Saving;
@@ -231,7 +232,15 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     public async Task AppendLateAsync(string markdown)
     {
         await _saving;
-        await _store.Append!(markdown);
+        if (_store.Append is { } append)
+        {
+            await append(markdown);
+            return;
+        }
+
+        Text = (IsUnsaved ? Text : Shown.Description).AppendWord(markdown);
+        _over ??= CurrentOver();
+        await SendAsync(Text, true);
     }
 
     /// <summary>Sends what changed, after <paramref name="previous" />; it never fails.</summary>

@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.People;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
@@ -44,6 +45,9 @@ public sealed record TemplateChoices
 
     /// <summary>Whether a task may be marked as a Milestone, which only a Delivery project owns.</summary>
     public bool CanHoldMilestones => Template.Project.Kind == ProjectKind.Delivery;
+
+    /// <summary>Where the pictures of the descriptions go.</summary>
+    public AttachmentPlace PicturePlace => new() { TaskTemplateId = Template.Id, IsInText = true };
 
     private IEnumerable<TemplateProject> KnownProjects => Projects.Concat(Template.Tasks.SelectMany(saved => saved.Projects));
 

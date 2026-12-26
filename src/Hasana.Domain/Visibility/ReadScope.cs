@@ -1,3 +1,4 @@
+using Hasana.Domain.Forms;
 using System.Linq.Expressions;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
@@ -42,6 +43,9 @@ public sealed class ReadScope
     /// <summary>The project templates the person may read and use: the Public ones and those of the teams whose projects they work on, for a workspace admin too.</summary>
     public Expression<Func<ProjectTemplate, bool>> ProjectTemplates { get; }
 
+    /// <summary>The Forms of the projects of teams the person leads or dispatches, whose introduction they may read even while nobody may send the Form.</summary>
+    public Expression<Func<Form, bool>> DispatchedForms { get; }
+
     /// <summary>The tasks the person may read, among them the tasks above a task they follow and the subtasks of one.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
 
@@ -74,6 +78,7 @@ public sealed class ReadScope
         ProjectTemplates = template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
         TasksThroughProjects = ThroughProjects(Projects);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
+        DispatchedForms = form => dispatchedTeamIds.Contains(form.Project.TeamId);
         IReadOnlyCollection<long> heldTaskIds = reach.HeldTaskIds;
         HeldTasks = WithSubtasks(task => task.AssigneeId == personId || heldTaskIds.Contains(task.Id)
                                          || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));

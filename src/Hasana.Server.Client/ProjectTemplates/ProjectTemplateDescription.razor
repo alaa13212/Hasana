@@ -1,3 +1,4 @@
+@using Hasana.Application.Attachments
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Descriptions
 @using Hasana.Server.Client.Offline
@@ -5,7 +6,8 @@
 @inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
-<SelfSavingDescription Id="template-description" IsInSection="true" Store="_store" Saved="Saved" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]"/>
+<SelfSavingDescription Id="template-description" IsInSection="true" Store="_store" Saved="Saved" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]"
+                       FilePlace="@(new AttachmentPlace { ProjectTemplateId = TemplateId })"/>
 
 @code {
     private DescriptionStore _store = null!;

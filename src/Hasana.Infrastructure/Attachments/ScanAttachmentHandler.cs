@@ -56,7 +56,10 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
                 return false;
 
             ScanState state = await ScanAsync(job, cancellationToken);
-            await changes.ChangeHoldersAsync(await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken), () => RecordAsync(rows, state, cancellationToken), cancellationToken);
+            await changes.ChangeEachHolderAsync(rows, heldRows => RecordAsync(heldRows, state, cancellationToken), cancellationToken);
+            if (await rows.AnyAsync(attachment => attachment.Scan == ScanState.Scanning, cancellationToken))
+                return false;
+
             isInfected = state == ScanState.Infected;
         }
 

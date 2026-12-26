@@ -6,6 +6,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -33,7 +34,17 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
     private async Task<IReadOnlyList<SavedTaskTemplate>> CopyAsync(IReadOnlyList<TaskTemplate> templates, Destination destination, CancellationToken cancellationToken)
     {
         CopyRoom room = new(destination, await offers.ReadAsync(TemplatePartIds.Of(templates.SelectMany(template => template.Tasks).ToList()), destination.Setup, cancellationToken));
-        List<MadeCopy> copies = templates.Select(template => Copy(template, room)).ToList();
+        List<MadeCopy> copies = templates.Select(template => Copy(template, room, cancellationToken)).ToList();
+        await changes.SaveSoFarAsync(cancellationToken);
+        foreach ((TaskTemplate original, MadeCopy copy) in templates.Zip(copies))
+        {
+            foreach (Attachment picture in copy.Files.CopyPictures(original, original.Tasks, cancellationToken))
+            {
+                TextOwner.TaskTemplate(copy.Made.Id).Take(picture);
+                db.Attachments.Add(picture);
+            }
+        }
+
         await changes.SaveSoFarAsync(cancellationToken);
         foreach (MadeCopy copy in copies)
         {
@@ -44,8 +55,8 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
         return copies.Select(copy => new SavedTaskTemplate(copy.Made.Id, copy.LeftOut.ToLeftOut())).ToList();
     }
 
-    /// <summary>Adds a copy of <paramref name="template" />, its descriptions still to write.</summary>
-    private MadeCopy Copy(TaskTemplate template, CopyRoom room)
+    /// <summary>Adds a copy of <paramref name="template" />, its descriptions and their pictures still to come.</summary>
+    private MadeCopy Copy(TaskTemplate template, CopyRoom room, CancellationToken cancellationToken)
     {
         (Destination destination, TemplateOffer offer) = room;
         TaskTemplate made = destination.NewTemplate();

@@ -63,7 +63,7 @@
     {
         <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
     }
-    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" OnSent="PutFileAsync"/>
+    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" OnSent="PutFileAsync" OnScanned="RefreshFilesAsync"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
@@ -110,7 +110,7 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
-    /// <summary>Where files pasted, dropped or chosen while writing go; null for a text that takes none.</summary>
+    /// <summary>Where files pasted, dropped or chosen while writing go, which takes pictures only when they become Text pictures; null for a text that takes none.</summary>
     [Parameter]
     public AttachmentPlace? FilePlace { get; set; }
 
@@ -151,6 +151,8 @@
 
     /// <summary>Whether the text holds Mentions or files of Hasana, rather than formatting only.</summary>
     private bool CanName => CanMention || FilePlace is not null;
+
+    private bool IsForPicturesOnly => FilePlace is { IsTextPicture: true };
 
     private string LabelId => $"{Id}-label";
 
@@ -237,7 +239,7 @@
         EditorTool link = ToolOf("Link", IconName.Link, OpenLinkAsync) with { Format = "link" };
         _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
         _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync) with { IsOnlineOnly = true };
-        _fileTool = ToolOf("PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea)) with { IsOnlineOnly = true };
+        _fileTool = ToolOf(IsForPicturesOnly ? "TextPicture" : "PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea)) with { IsOnlineOnly = true };
         _undoTool = ToolOf("Undo", IconName.ArrowBackUp, () => ChangeWithAsync(TextArea.UndoAsync(_textArea)));
     }
 
@@ -315,6 +317,7 @@
         PictureEndings = AttachmentMedia.PictureExtensions,
         AudioEndings = AttachmentMedia.AudioExtensions,
         CanTakeFiles = FilePlace is not null,
+        IsForPicturesOnly = IsForPicturesOnly,
         PictureSizes = MentionLink.SizeNames,
         DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
         MentionKinds = MentionLink.KindNames,
