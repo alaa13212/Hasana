@@ -494,9 +494,9 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("", 0)]
-    [InlineData(" .timeline-task-name", 1)]
-    public void A_task_opens_and_its_name_opens_it_with_the_name_selected(string target, int selections)
+    [InlineData("")]
+    [InlineData(" .timeline-task-name")]
+    public void A_task_and_its_name_open_it_without_selecting_the_name(string target)
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowCalendar();
@@ -504,7 +504,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         page.Find($"#{THIS_WEEK}-task-21{target}").Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal(selections, Elements.Selections);
+        Assert.Equal(0, Elements.Selections);
         Assert.Equal("true", page.Find($"#{THIS_WEEK}-task-21").GetAttribute("aria-current"));
     }
 

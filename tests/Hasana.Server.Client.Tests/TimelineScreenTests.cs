@@ -298,10 +298,10 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("#timeline-task-21", 0)]
-    [InlineData("#timeline-task-21 .timeline-task-name", 1)]
-    [InlineData("#timeline-grid-task-21 button", 1)]
-    public void A_bar_opens_its_task_and_a_name_opens_it_with_the_name_selected(string target, int selections)
+    [InlineData("#timeline-task-21")]
+    [InlineData("#timeline-task-21 .timeline-task-name")]
+    [InlineData("#timeline-grid-task-21 button")]
+    public void A_bar_and_a_name_open_their_task_without_selecting_its_name(string target)
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowTimeline();
@@ -309,7 +309,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         page.Find(target).Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal(selections, Elements.Selections);
+        Assert.Equal(0, Elements.Selections);
         Assert.Equal("true", page.Find("#timeline-task-21").GetAttribute("aria-current"));
     }
 

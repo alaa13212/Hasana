@@ -437,7 +437,6 @@
     private StatusGuard _guard = null!;
     private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
-    private bool _isNamePending;
     private bool _isEnterSubmitting;
     private bool _isRelating;
     private string? _toFocus;
@@ -454,10 +453,6 @@
     /// <summary>The id of the project the pane was opened from; null when it was not opened from a project.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
-
-    /// <summary>Whether to select the name, ready to retype, once the task shows.</summary>
-    [Parameter]
-    public bool SelectName { get; set; }
 
     /// <summary>Runs when the person closes the pane.</summary>
     [Parameter]
@@ -517,7 +512,6 @@
         if (Shortcuts.TakeAwaited(TaskId) is { } awaited)
             _awaited.Add(awaited);
 
-        _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await WatchAsync();
         BeginOpening();
@@ -559,12 +553,6 @@
             _isEnterSubmitting = true;
             await Elements.SubmitOnEnterAsync(NAME_ID);
         }
-
-        if (!_isNamePending)
-            return;
-
-        _isNamePending = false;
-        await Elements.SelectTextAsync(NAME_ID);
     }
 
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>

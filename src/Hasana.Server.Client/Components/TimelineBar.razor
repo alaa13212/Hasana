@@ -24,7 +24,7 @@
         <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="moved.Dates"/></span></span>
     }
     <span class="timeline-label">
-        <span class="timeline-task-name" @onclick="() => OnOpenName.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
+        <span class="timeline-task-name" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
         <span class="@(IsBeyond ? "text-muted" : "sr-only")"><WrittenDates Range="Task.Dates"/></span>
         @if (Task.Row.Assignee is { } assignee)
         {
@@ -95,10 +95,6 @@
     /// <summary>Runs with the task's id when its bar is clicked.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
-
-    /// <summary>Runs with the task's id when its name is clicked.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
 
     /// <summary>Runs with the task's subtasks to expand or fold.</summary>
     [Parameter]

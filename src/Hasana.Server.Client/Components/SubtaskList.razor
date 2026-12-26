@@ -30,7 +30,7 @@
                     long sectionId = section.Id!.Value;
                     <section @key="sectionId" class="subtask-section" data-drag-id="@sectionId">
                         <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Level="4"
-                                        Rename="RenameSectionAsync" OnRenamed="OnChanged" OnRemove="() => RemoveSectionAsync(sectionId)"
+                                        Rename="RenameSectionAsync" OnRemove="() => RemoveSectionAsync(sectionId)"
                                         OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
                         @Subtasks($"subtasks-{sectionId}", section)
                     </section>

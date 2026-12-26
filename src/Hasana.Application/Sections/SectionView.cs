@@ -17,6 +17,12 @@ public sealed record SectionView(long? Id, string? Name, IReadOnlyList<TaskRow> 
     /// <summary>The section the task sits in in <paramref name="home" />, without its tasks.</summary>
     public static SectionView From(TaskHomeView home) => new(home.SectionId, home.SectionName, []);
 
+    /// <summary>This section with <paramref name="tasks" /> in place of its own.</summary>
+    public SectionView Holding(IReadOnlyList<TaskRow> tasks) => this with { Tasks = tasks };
+
+    /// <summary>This section under another <paramref name="name" />.</summary>
+    public SectionView Renamed(string name) => this with { Name = name };
+
     /// <summary>This section with only its open tasks.</summary>
     public SectionView OpenOnly() => this with { Tasks = Tasks.Where(task => !task.Status.IsClosed()).ToList() };
 

@@ -1,6 +1,5 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -14,7 +13,7 @@
               ItemId="@(subtask => $"task-{subtask.Id}")" ItemKey="subtask => subtask.Id" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
             <div class="task-cell-name">
-                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
+                <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
                 <div class="task-name-line">
                     <button type="button" class="task-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
                         <UserText Text="@subtask.Name"/>
@@ -36,9 +35,13 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    /// <summary>The project view the rows sit in, with which they are read again.</summary>
+    /// <summary>The read of the project the rows sit in, with which they are read again.</summary>
     [Parameter, EditorRequired]
-    public ProjectDetail Project { get; set; } = null!;
+    public object Source { get; set; } = null!;
+
+    /// <summary>Whether the reader edits the project the rows sit in.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
 
     /// <summary>The id of the task open beside the list; null for none.</summary>
     [Parameter]
@@ -58,7 +61,7 @@
 
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
 
-    protected override ReadSource LoadsFor => new(Project, TaskId);
+    protected override ReadSource LoadsFor => new(Source, TaskId);
 
     [CascadingParameter]
     private TaskRowEditing? Editing { get; set; }

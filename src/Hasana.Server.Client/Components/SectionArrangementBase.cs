@@ -68,7 +68,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected Task MoveSectionAsync(long sectionId, int places) =>
         ActAsync(() => Calls.Move(new MoveSectionForm { OwnerId = OwnerId, SectionId = sectionId, Places = places }, CancellationToken.None));
 
-    protected Task RenameSectionAsync(RenameSectionForm form) => Calls.Rename(form, CancellationToken.None);
+    protected Task RenameSectionAsync(RenameSectionForm form) => ActAsync(() => Calls.Rename(form, CancellationToken.None));
 
     protected Task RemoveSectionAsync(long sectionId) =>
         ActAsync(() => Calls.Remove(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None));

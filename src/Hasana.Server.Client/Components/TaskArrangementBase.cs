@@ -28,9 +28,16 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The element id of the dialog that names the Rules a section is used by.</summary>
     protected const string SECTION_USES_ID = "section-rules";
 
+    /// <summary>The id told to the last task added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
+
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>What shows the changes made here at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<ProjectDetail> Changes { get; set; } = null!;
 
     /// <summary>Whether the closed tasks sit in one Done group instead of their sections.</summary>
     [Parameter]
@@ -47,10 +54,6 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Runs with a task's id when the person opens it from its row or card.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
-
-    /// <summary>Runs with a task's id when the person opens it from its name.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
 
     /// <summary>Runs with a task and the status the person moves it to from its row or card.</summary>
     [Parameter]
@@ -88,6 +91,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     private ITaskHomeService HomeService { get; set; } = null!;
 
     [Inject]
+    private ITaskService TaskService { get; set; } = null!;
+
+    [Inject]
     private ISelection Selection { get; set; } = null!;
 
     [Inject]
@@ -108,7 +114,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     protected override long OwnerId => Detail.Id;
 
-    protected override SectionCalls Calls => new(ProjectService.RenameSectionAsync, ProjectService.MoveSectionAsync, ProjectService.RemoveSectionAsync);
+    protected override SectionCalls Calls => new(
+        (form, cancellationToken) => Changes.MakeAsync(detail => detail.WithSectionRenamed(form), () => ProjectService.RenameSectionAsync(form, cancellationToken)),
+        (form, cancellationToken) => Changes.MakeAsync(detail => detail.WithSectionMoved(form), () => ProjectService.MoveSectionAsync(form, cancellationToken)),
+        ProjectService.RemoveSectionAsync);
 
     /// <summary>Puts the cursor in the add-task row of the first section shown.</summary>
     public async Task BeginAddAsync()
@@ -120,12 +129,26 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
+    /// <summary>Shows the task <paramref name="form" /> adds at the end of its section at once and adds it; whether it was accepted.</summary>
+    protected async Task<bool> AddTaskAsync(QuickAddForm form)
+    {
+        TaskRow added = TaskRow.BeingAdded(--_lastAddingId, form.Name.Trim());
+        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(form.SectionId, added), () => TaskService.QuickAddAsync(form, CancellationToken.None)));
+        return Refusal is null;
+    }
+
+    /// <summary>Adds a section named <paramref name="name" /> after the last one.</summary>
+    protected Task AddSectionAsync(string name) => ProjectService.AddSectionAsync(new NewSectionForm { ProjectId = Detail.Id, Name = name }, CancellationToken.None);
+
     /// <summary>Removes the section with <paramref name="sectionId" /> and <paramref name="name" />, once the person confirms it when Rules use it.</summary>
     protected Task AskToRemoveSectionAsync(long sectionId, string name) =>
         SectionUses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Section, sectionId).In(Detail.Id), name, () => RemoveSectionAsync(sectionId)));
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
+
+    /// <summary>Opens <paramref name="task" /> beside the layout, once it was added.</summary>
+    protected Task OpenAsync(TaskRow task) => task.IsBeingAdded ? Task.CompletedTask : OnOpen.InvokeAsync(task.Id);
 
     /// <summary>What the row or card of <paramref name="task" /> holds on the day <paramref name="today" />.</summary>
     protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today);
@@ -200,14 +223,18 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         if (taskIds.Count == 1)
             return MoveItemAsync(drop, neighbour);
 
-        return Highlight.ChangeSelectionAsync(() => Selections.MoveAsync(MoveOf(new TasksDrop(taskIds, drop), neighbour), CancellationToken.None));
+        SelectionMoveForm form = MoveOf(new TasksDrop(taskIds, drop), neighbour);
+        return Highlight.ChangeSelectionAsync(() => Changes.MakeAsync(detail => detail.WithTasksMoved(form.TaskIds, form), () => Selections.MoveAsync(form, CancellationToken.None)));
     }
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
     {
         MoveTaskForm form = new() { TaskId = drop.ItemId, ProjectId = Detail.Id, SectionId = drop.SectionId, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
-        return ActAsync(() => HomeService.MoveTaskAsync(form, CancellationToken.None));
+        return ActAsync(() => Changes.MakeAsync(detail => detail.WithTasksMoved([form.TaskId], form), () => HomeService.MoveTaskAsync(form, CancellationToken.None)));
     }
+
+    /// <summary>Shows <paramref name="change" /> at once and runs <paramref name="send" />.</summary>
+    protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithRow(change), send);
 
     /// <summary>The move of the tasks of <paramref name="tasks" /> together beside <paramref name="neighbour" />.</summary>
     private SelectionMoveForm MoveOf(TasksDrop tasks, Neighbour neighbour) =>

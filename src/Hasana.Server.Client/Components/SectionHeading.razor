@@ -13,17 +13,16 @@
     }
     @if (Level == 4)
     {
-        <h4 id="@HeadingId" class="section-title"><UserText Text="@Name"/></h4>
+        <h4 id="@HeadingId" class="section-title">@NameShown</h4>
     }
     else
     {
-        <h2 id="@HeadingId" class="@(Mark is null ? "section-title" : "section-title truncate")" title="@(Mark is null ? null : Name)"><UserText Text="@Name"/></h2>
+        <h2 id="@HeadingId" class="@($"section-title {(Mark is null ? null : CanEdit ? "is-cut" : "truncate")}".TrimEnd())" title="@(Mark is null || CanEdit ? null : Name)">@NameShown</h2>
     }
     @Mark
     @if (CanEdit)
     {
         <span class="section-tools">
-            <RenameSectionDialog Id="@($"{IdPrefix}edit-{SectionId}")" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
                           AriaLabel="@Localizer["RemoveSection", Name.Isolated()]" OnClick="OnRemove"/>
             @Tools
@@ -36,6 +35,8 @@
 </div>
 
 @code {
+    private bool _isRenaming;
+
     /// <summary>What the section's element ids start with, apart from those of another kind of section.</summary>
     [Parameter, EditorRequired]
     public string IdPrefix { get; set; } = string.Empty;
@@ -77,13 +78,9 @@
     [Parameter]
     public EventCallback OnFold { get; set; }
 
-    /// <summary>Sends a new name to the server.</summary>
+    /// <summary>Gives the section a new name.</summary>
     [Parameter, EditorRequired]
     public Func<RenameSectionForm, Task> Rename { get; set; } = null!;
-
-    /// <summary>Runs once the server accepted a new name.</summary>
-    [Parameter]
-    public EventCallback OnRenamed { get; set; }
 
     /// <summary>Runs when the person removes the section.</summary>
     [Parameter]
@@ -96,9 +93,7 @@
     /// <summary>The element id of a section's handle.</summary>
     public static string HandleIdOf(string idPrefix, long sectionId) => $"{idPrefix}handle-{sectionId}";
 
-    private Task RenameAsync(RenameSectionForm form)
-    {
-        form.OwnerId = OwnerId;
-        return Rename(form);
-    }
+    private RenderFragment NameShown => @<SectionName Id="@($"{IdPrefix}edit-{SectionId}")" Name="@Name" Rename="@(CanEdit ? RenameAsync : null)" @bind-IsRenaming="_isRenaming"/>;
+
+    private Task RenameAsync(string name) => Rename(new RenameSectionForm { OwnerId = OwnerId, SectionId = SectionId, Name = name });
 }

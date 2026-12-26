@@ -71,5 +71,5 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
     protected long? CalendarProjectOf(long? taskId) => Source?.Tasks.FirstOrDefault(task => task.Row.Id == taskId)?.ProjectId;
 
     /// <summary>Moves a task to a status by its check.</summary>
-    protected Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+    protected virtual Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
 }

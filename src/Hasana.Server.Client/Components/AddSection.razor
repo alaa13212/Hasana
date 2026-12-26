@@ -1,12 +1,11 @@
 @using Hasana.Application.Projects
 @using Hasana.Domain.Names
-@inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="add-section-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="OnAdded" IsInline="true">
+<RefusalForm Id="@FormId" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddSection"]" OnAccepted="OnAdded" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
-        <TextField Id="section-name" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
+        <TextField Id="@BoxId" Label="@Localizer["SectionName"]" IsLabelHidden="true" Placeholder="@Localizer["AddSectionPlaceholder"]"
                    InputClass="font-semibold" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
@@ -14,9 +13,17 @@
 @code {
     private readonly NewSectionForm _form = new();
 
-    /// <summary>The id of the project the section goes in, after its last one.</summary>
+    /// <summary>The form's element id.</summary>
+    [Parameter]
+    public string FormId { get; set; } = "add-section-form";
+
+    /// <summary>The element id of the box the section's name is typed in.</summary>
+    [Parameter]
+    public string BoxId { get; set; } = "section-name";
+
+    /// <summary>Adds a section with the name typed, after the last one.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public Func<string, Task> Add { get; set; } = null!;
 
     /// <summary>Runs once a section was added.</summary>
     [Parameter]
@@ -24,8 +31,7 @@
 
     private async Task AddAsync(NewSectionForm form)
     {
-        form.ProjectId = ProjectId;
-        await ProjectService.AddSectionAsync(form, CancellationToken.None);
+        await Add(form.Name);
         form.Name = string.Empty;
     }
 }

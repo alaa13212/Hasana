@@ -18,7 +18,7 @@
                 {
                     <div @key="row.Key" id="@($"timeline-grid-task-{task.Id}")" class="@($"{row.Class} {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@row.Place">
                         <span role="cell" class="timeline-grid-name">
-                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpenName.InvokeAsync(task.Id)">
+                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                                 <UserText Text="@task.Name"/>
                                 @if (row.Task.ParentName is { } parentName)
                                 {
@@ -61,7 +61,7 @@
 
     /// <summary>Runs with the id of the task whose name is clicked.</summary>
     [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
+    public EventCallback<long> OnOpen { get; set; }
 
     /// <summary>Runs with the subtasks to expand or fold.</summary>
     [Parameter]

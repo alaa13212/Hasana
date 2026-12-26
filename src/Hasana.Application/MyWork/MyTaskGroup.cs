@@ -29,6 +29,16 @@ public sealed record MyTaskGroup(
     /// <summary>Whether the person left the fold of <paramref name="kind" /> open.</summary>
     public bool IsLeftOpen(MyTaskFoldKind kind) => kind == MyTaskFoldKind.WholeGroup ? !IsFolded : OpenFolds.Contains(kind);
 
+    /// <summary>The group under another <paramref name="name" />.</summary>
+    public MyTaskGroup Renamed(string name) => this with { Name = name };
+
+    /// <summary>The group with <paramref name="yourMove" /> and <paramref name="waitingOnOthers" /> in place of those it holds.</summary>
+    public MyTaskGroup Holding(IReadOnlyList<MyTaskRow> yourMove, IReadOnlyList<MyTaskRow> waitingOnOthers) => this with { YourMove = yourMove, WaitingOnOthers = waitingOnOthers };
+
+    /// <summary>The group with <paramref name="change" /> made to each of its rows.</summary>
+    public MyTaskGroup Changing(Func<MyTaskRow, MyTaskRow> change) =>
+        this with { YourMove = YourMove.Select(change).ToList(), WaitingOnOthers = WaitingOnOthers.Select(change).ToList(), CompletedThisWeek = CompletedThisWeek.Select(change).ToList() };
+
     /// <summary>The group with each of its parts in order of Due date, tasks without one last and those of one day as they stood.</summary>
     public MyTaskGroup ByDueDate() => this with { YourMove = Sorted(YourMove), WaitingOnOthers = Sorted(WaitingOnOthers), CompletedThisWeek = Sorted(CompletedThisWeek) };
 

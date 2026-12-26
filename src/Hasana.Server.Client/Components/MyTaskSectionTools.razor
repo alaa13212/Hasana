@@ -1,14 +1,8 @@
-@using Hasana.Application.MyWork
-@using Hasana.Application.Sections
-@inject IMyWorkService MyWork
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="section-tools">
     <MoreActionsMenu Id="@MenuId" Name="@Name" @bind-IsOpen="_isOpen">
-        <button id="@($"my-section-rename-{SectionId}")" type="button" class="btn btn-ghost" commandfor="@DialogId" command="show-modal">
-            <Icon Name="IconName.Pencil" Class="size-4"/>
-            @Localizer["RenameSection"]
-        </button>
+        <MoreActionsItem Id="@($"my-section-rename-{SectionId}")" MenuId="@MenuId" Text="@Localizer["RenameSection"]" Icon="IconName.Pencil" OnClick="OnRename"/>
         @if (HasTasks)
         {
             <SelectTasksItem MenuId="@MenuId" Group="@Group"/>
@@ -17,7 +11,6 @@
         <MoreActionsItem Id="@($"my-section-down-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnMove.InvokeAsync(1)"/>
         <MoreActionsItem Id="@($"my-section-remove-{SectionId}")" MenuId="@MenuId" Class="menu-danger" Text="@Localizer["Remove"]" Icon="IconName.Trash" OnClick="OnRemove"/>
     </MoreActionsMenu>
-    <RenameSectionDialog Id="@DialogId" IsOpenedElsewhere="true" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
 </span>
 
 @code {
@@ -54,17 +47,12 @@
     [Parameter, EditorRequired]
     public EventCallback OnRemove { get; set; }
 
-    /// <summary>Runs once the section was renamed.</summary>
-    [Parameter]
-    public EventCallback OnRenamed { get; set; }
+    /// <summary>Runs when the person goes to change the section's name.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnRename { get; set; }
 
     private string MenuId => MenuIdOf(SectionId);
 
-    private string DialogId => $"my-section-edit-{SectionId}";
-
     /// <summary>The id of the menu of the section with <paramref name="sectionId" />.</summary>
     public static string MenuIdOf(long sectionId) => $"my-section-actions-{sectionId}";
-
-    private Task RenameAsync(RenameSectionForm form) =>
-        MyWork.RenameSectionAsync(new RenameMyTaskSectionForm { SectionId = form.SectionId, Name = form.Name }, CancellationToken.None);
 }

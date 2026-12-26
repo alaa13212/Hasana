@@ -21,6 +21,9 @@ public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, b
     public static MyTaskRow From(TaskRow task, MyTaskReadout readout) =>
         new(task, readout.ProjectId, task.Assignee?.Id == readout.PersonId, readout.IsBack) { Owed = readout.Owed, ProjectName = readout.ProjectName, WaitsOn = readout.WaitsOn };
 
+    /// <summary>The row with <paramref name="task" /> as its task now stands.</summary>
+    public MyTaskRow With(TaskRow task) => this with { Task = task };
+
     public bool Equals(MyTaskRow? other) => other is not null && Task == other.Task && (ProjectId, ProjectName, IsAssigned, IsBack) == (other.ProjectId, other.ProjectName, other.IsAssigned, other.IsBack)
                                             && Owed.SequenceEqual(other.Owed) && WaitsOn.SequenceEqual(other.WaitsOn);
 

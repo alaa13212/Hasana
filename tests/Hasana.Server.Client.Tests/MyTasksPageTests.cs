@@ -418,11 +418,12 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         OpenMenu(page, "my-section-actions-5");
         Assert.Equal(actions, page.FindAll("#my-section-actions-5-menu button").Select(button => button.TextContent.Trim()));
         Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));
-        Assert.Equal("my-section-edit-5", page.Find("#my-section-rename-5").GetAttribute("commandfor"));
 
         page.Find("#my-section-down-5").Click();
-        page.Find("#my-section-edit-5-name").Change("Soon");
-        page.Find("#my-section-edit-5-form").Submit();
+        OpenMenu(page, "my-section-actions-5");
+        page.Find("#my-section-rename-5").Click();
+        page.Find(".section-name-box").Input("Soon");
+        page.Find(".section-name-box").KeyDown("Enter");
 
         Assert.Equal([(5L, 1)], SectionMoves());
         Assert.Equal([(5L, "Soon")], Server.Sent<IMyWorkService, RenameMyTaskSectionForm>(service => service.RenameSectionAsync(default!, default)).Select(form => (form.SectionId, form.Name)));

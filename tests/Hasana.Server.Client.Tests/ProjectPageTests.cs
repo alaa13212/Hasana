@@ -406,6 +406,38 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_quick_added_task_shows_and_its_box_is_empty_before_the_server_answers()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        TaskCompletionSource<long> held = Server.HoldNext<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+
+        page.Find("#quick-add-31").Change("Grade the reel");
+        Task adding = page.Find("#quick-add-form-31").SubmitAsync();
+
+        Assert.Contains("Grade the reel", page.Find(".is-being-added").TextContent);
+        Assert.Equal(string.Empty, page.Find("#quick-add-31").GetAttribute("value"));
+        await page.InvokeAsync(() => held.SetResult(77));
+        await adding;
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".is-being-added")));
+    }
+
+    [Fact]
+    public void A_refused_quick_add_takes_the_task_away_and_gives_its_name_back()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Server.Refuse<ITaskService, long>(service => service.QuickAddAsync(default!, default), Refusal.UnknownSection);
+
+        page.Find("#quick-add-31").Change("Grade the reel");
+        page.Find("#quick-add-form-31").Submit();
+
+        Assert.Empty(page.FindAll(".is-being-added"));
+        Assert.Equal("Grade the reel", page.Find("#quick-add-31").GetAttribute("value"));
+        Assert.Contains("This section no longer exists.", page.Markup);
+    }
+
+    [Fact]
     public void Quick_add_in_the_group_with_no_section_sends_no_section()
     {
         UseLanguage("en");
@@ -465,7 +497,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Clicking_a_tasks_name_opens_the_pane_with_the_name_selected()
+    public void Clicking_a_tasks_name_opens_the_pane_without_selecting_the_name()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -473,7 +505,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-21").Click();
 
         Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
-        Assert.Equal(1, _elements.Selections);
+        Assert.Equal(0, _elements.Selections);
     }
 
     [Fact]

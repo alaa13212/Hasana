@@ -7,7 +7,7 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AddedAsync" OnTyped="CloseOffer" IsInline="true">
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AcceptedAsync" OnTyped="CloseOffer" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
         <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
@@ -44,6 +44,10 @@
     [Parameter]
     public DateOnly? OwnDueDate { get; set; }
 
+    /// <summary>Shows a task at once and adds it, answering whether it was accepted; null for a list that shows it once it is read again.</summary>
+    [Parameter]
+    public Func<QuickAddForm, Task<bool>>? AddAtOnce { get; set; }
+
     /// <summary>Runs with the id of a task made from a template, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
@@ -60,8 +64,42 @@
     private async Task AddAsync(QuickAddForm form)
     {
         Place();
-        await TaskService.QuickAddAsync(form, CancellationToken.None);
+        if (AddAtOnce is null)
+        {
+            await TaskService.QuickAddAsync(form, CancellationToken.None);
+            form.Name = string.Empty;
+            return;
+        }
+
+        QuickAddForm sent = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Name = form.Name };
         form.Name = string.Empty;
+        _ = AddAtOnceAsync(AddAtOnce, sent);
+    }
+
+    /// <summary>Adds the task <paramref name="sent" /> asks for while the person types on, and gives its name back when it is refused and nothing was typed since.</summary>
+    private async Task AddAtOnceAsync(Func<QuickAddForm, Task<bool>> add, QuickAddForm sent)
+    {
+        try
+        {
+            if (await add(sent) || _form.Name.Length > 0)
+                return;
+
+            _form.Name = sent.Name;
+            StateHasChanged();
+        }
+        catch (Exception exception)
+        {
+            await DispatchExceptionAsync(exception);
+        }
+    }
+
+    private Task AcceptedAsync()
+    {
+        if (AddAtOnce is null)
+            return AddedAsync();
+
+        CloseOffer();
+        return Task.CompletedTask;
     }
 
     private async Task AddManyAsync(QuickAddManyForm form)

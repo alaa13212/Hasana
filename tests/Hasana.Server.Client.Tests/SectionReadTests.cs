@@ -237,7 +237,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         {
             Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", WorkStatus.ToDo, 2)])],
         };
-        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, project));
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Showing(project));
         list.Find($"#task-expand-{DefaultServerAnswers.SETUP_TASK}").Click();
         Assert.Equal((1, 2), Reads());
 

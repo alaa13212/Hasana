@@ -8884,6 +8884,10 @@
         border-block-end: 1px solid var(--task-rule);
     }
 
+    .task-section + .task-section > .section-heading {
+        margin-block-start: 1.25rem;
+    }
+
     .task-section > .section-heading > .expand-button {
         flex: none;
         margin-inline: -0.2rem calc(var(--task-check-lane) - 1.3rem);
@@ -8904,34 +8908,26 @@
         font-size: 0.875rem;
     }
 
-    /* The row whose task is open beside the list, marked down its start edge too. */
+    /* The row whose task is open beside the list. */
     .list-row.task-row-open,
     .task-row-open > .list-row {
         position: relative;
         background: color-mix(in oklab, var(--color-primary) 15%, transparent);
     }
 
-    .list-row.task-row-open::before,
-    .task-row-open > .list-row::before {
-        content: "";
-        position: absolute;
-        inset-block: 0;
-        inset-inline-start: 0;
-        inline-size: 3px;
-        background: var(--color-primary);
-    }
-
-    /* A row whose name starts at its very edge takes its mark out in the page's margin. */
+    /* A row whose name starts at its very edge takes its colour out into the page's margin. */
     .list-row.task-row-open:not(.task-table *) {
         isolation: isolate;
         background: transparent;
     }
 
     .list-row.task-row-open:not(.task-table *)::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
         inset-inline: -0.75rem 0;
         z-index: -1;
-        inline-size: auto;
-        border-inline-start: 3px solid var(--color-primary);
+        border-radius: var(--radius-field);
         background: color-mix(in oklab, var(--color-primary) 15%, transparent);
     }
 
@@ -9724,8 +9720,8 @@
         }
     }
 
-    .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 13.5rem 2.75rem; }
-    .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 13.5rem 2.75rem; }
+    .find-box { inline-size: 17rem; }
+    .project-table { --item-columns: minmax(0, 1fr) 9rem 11rem 9.5rem 8rem 12.5rem 2.75rem; }
     .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .deadline-table { --item-columns: minmax(0, 1fr) 11rem 11rem 7rem; }
     .widget-project-table { --item-columns: minmax(0, 1fr) 14.5rem 9rem 11rem 9rem 2.75rem; --item-indent: 0rem; }
@@ -9756,7 +9752,7 @@
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
         .project-table .list-row {
-            --item-columns: minmax(0, 1fr) 8rem 8rem 11.5rem 2.75rem;
+            --item-columns: minmax(0, 1fr) 7rem 8rem 7.5rem 11.5rem 2.75rem;
         }
 
         .found-task-table > .item-table-head,
@@ -10054,6 +10050,54 @@
     .section-tools {
         display: flex;
         margin-inline-start: auto;
+    }
+
+    /* A section's name as the button that changes it in place, and the box that takes its place. */
+    .section-name-button,
+    .section-name-box {
+        max-inline-size: calc(100% + 0.4rem);
+        margin-inline-start: -0.4rem;
+        padding: 0.1rem 0.4rem;
+        border: 1px solid transparent;
+        border-radius: var(--radius-field);
+        font: inherit;
+        color: inherit;
+        text-align: start;
+    }
+
+    .section-name-button {
+        cursor: text;
+        overflow-wrap: inherit;
+    }
+
+    .section-title.is-cut {
+        min-inline-size: 0;
+        white-space: nowrap;
+    }
+
+    .section-title.is-cut > .section-name-button {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @media (hover: hover) {
+        .section-name-button:hover {
+            border-color: var(--color-base-300);
+        }
+    }
+
+    .section-name-box {
+        inline-size: 18rem;
+        border-color: var(--color-primary);
+        background: var(--color-base-100);
+        outline: none;
+    }
+
+    /* A task whose adding the server has not confirmed yet. */
+    .is-being-added {
+        opacity: 0.6;
+        pointer-events: none;
     }
 
     @media (hover: hover) {
@@ -10580,7 +10624,7 @@
         transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .inline-add:focus-within .inline-add-submit,
+    .inline-add:has(.input:not(:placeholder-shown)) .inline-add-submit,
     .inline-add-submit:focus-visible {
         opacity: 1;
     }

@@ -91,7 +91,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
     [Fact]
     public void Every_property_of_a_tasks_row_has_a_change_to_test() =>
-        Assert.Equal(typeof(TaskRow).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).Where(name => name != nameof(TaskRow.Id)).Order(), CHANGES.Keys.Order());
+        Assert.Equal(typeof(TaskRow).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).Where(name => name is not (nameof(TaskRow.Id) or nameof(TaskRow.IsBeingAdded))).Order(), CHANGES.Keys.Order());
 
     [Theory]
     [MemberData(nameof(TASK_CHANGES))]

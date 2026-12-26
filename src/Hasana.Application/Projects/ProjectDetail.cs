@@ -52,4 +52,7 @@ public sealed record ProjectDetail(
             FoldedSectionIds = facts.FoldedSectionIds,
             Dependencies = facts.Dependencies,
         };
+
+    /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
+    public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };
 }

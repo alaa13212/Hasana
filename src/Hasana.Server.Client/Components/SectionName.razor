@@ -1,0 +1,86 @@
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Rename is null)
+{
+    <UserText Text="@Name"/>
+}
+else if (IsRenaming)
+{
+    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@Localizer["SectionName"]" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done"
+           @bind="_typed" @bind:event="oninput" @onkeydown="EndOnKeyAsync" @onkeydown:stopPropagation @onblur="SaveAsync"/>
+}
+else
+{
+    <button id="@Id" type="button" class="section-name-button" title="@Localizer["RenameSection"]" @onclick="BeginAsync"><UserText Text="@Name"/></button>
+}
+
+@code {
+    private string _typed = string.Empty;
+    private bool _isBoxDue;
+
+    /// <summary>The element id of the name; the box it is changed in adds <c>-name</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The section's name now.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gives the section a new name; null for a reader who may not.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task>? Rename { get; set; }
+
+    /// <summary>Whether the name is being changed in place.</summary>
+    [Parameter]
+    public bool IsRenaming { get; set; }
+
+    /// <summary>Runs with whether the name is being changed, as the person begins or ends it.</summary>
+    [Parameter]
+    public EventCallback<bool> IsRenamingChanged { get; set; }
+
+    private string BoxId => $"{Id}-name";
+
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        if (!IsRenaming && parameters.TryGetValue(nameof(IsRenaming), out bool isRenaming) && isRenaming)
+        {
+            _typed = parameters.GetValueOrDefault(nameof(Name), Name);
+            _isBoxDue = true;
+        }
+
+        return base.SetParametersAsync(parameters);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isBoxDue)
+            return;
+
+        _isBoxDue = false;
+        await Elements.SelectTextAsync(BoxId);
+    }
+
+    private Task BeginAsync() => IsRenamingChanged.InvokeAsync(true);
+
+    private Task EndOnKeyAsync(KeyboardEventArgs args) => args.Key switch
+    {
+        "Enter" => SaveAsync(),
+        "Escape" => IsRenamingChanged.InvokeAsync(false),
+        _ => Task.CompletedTask,
+    };
+
+    /// <summary>Leaves the box and gives the section the name typed, unless that is empty or the one it has.</summary>
+    private async Task SaveAsync()
+    {
+        if (!IsRenaming)
+            return;
+
+        string typed = _typed.Trim();
+        await IsRenamingChanged.InvokeAsync(false);
+        if (typed.Length > 0 && typed != Name)
+            await Rename!(typed);
+    }
+}

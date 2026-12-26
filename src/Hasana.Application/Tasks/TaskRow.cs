@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -27,8 +28,14 @@ public sealed record TaskRow(
     bool IsInIntake = false,
     string? AssigneeTeamName = null)
 {
+    /// <summary>Whether the task is still being added.</summary>
+    public bool IsBeingAdded => Id < 0;
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
+
+    /// <summary>The row of a task that is still being added under <paramref name="name" />, told from the others by <paramref name="id" />, which is below zero.</summary>
+    public static TaskRow BeingAdded(long id, string name) => new(id, name, WorkStatus.ToDo, 0);
 
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)
@@ -49,6 +56,15 @@ public sealed record TaskRow(
 
     /// <summary>The row with <paramref name="count" /> as how many subtasks it has.</summary>
     public TaskRow Counting(int count) => count == SubtaskCount ? this : this with { SubtaskCount = count };
+
+    /// <summary>The row moved to <paramref name="status" />.</summary>
+    public TaskRow MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, IsLate = IsLate && !status.IsClosed() };
+
+    /// <summary>The row from <paramref name="start" /> to <paramref name="due" />, in place of its own dates.</summary>
+    public TaskRow Dated(DateOnly? start, DateOnly? due) => this with { StartDate = start, DueDate = due, IsLate = IsLate && due == DueDate };
+
+    /// <summary>The row assigned to <paramref name="person" />, or to the team named <paramref name="teamName" /> alone.</summary>
+    public TaskRow AssignedTo(PersonSummary? person, string? teamName) => this with { Assignee = person, AssigneeTeamName = teamName ?? AssigneeTeamName, IsToReassign = false };
 
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
