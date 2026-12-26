@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   tools:
-    description: Whether to restore the tools of dotnet-tools.json. Tests need none, so they go without.
+    description: Whether to restore the tools of dotnet-tools.json. Only the notices need them.
     default: 'true'
 
 outputs:
@@ -36,10 +36,12 @@ runs:
         global-json-file: global.json
     - name: Cache the NuGet packages
       if: steps.affected.outputs.projects
+      id: packages
       uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+        restore-keys: nuget-linux-x64-
+        key: nuget-linux-x64-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
     - uses: actions/setup-node@v6
       if: steps.affected.outputs.projects
       with:
@@ -54,7 +56,17 @@ runs:
           src/Hasana.Server.Client/Tools
           src/Hasana.Server.Client/Styles/daisyui*.mjs
         key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
-    # In every build that takes them, so that whichever saves its package cache saves the tools with it.
+    # What a build on this machine never reads is over half of the packages, and every job waits for them to be unpacked.
+    - name: Fill the package cache with what builds need
+      if: steps.affected.outputs.projects && steps.packages.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        dotnet restore Hasana.slnx
+        dotnet tool restore
+        cd ~/.nuget/packages
+        find . \( -name '*.nupkg' -o -name '*.pdb' \) -delete
+        find . -type d -path '*/runtimes/*' -regextype posix-extended \
+          -regex '.*/(win|osx|maccatalyst|ios|tvos|android|linux-(musl|bionic|arm|loongarch|riscv))[^/]*' -prune -exec rm -rf {} +
     - shell: sh
       if: steps.affected.outputs.projects && inputs.tools == 'true'
       run: dotnet tool restore
