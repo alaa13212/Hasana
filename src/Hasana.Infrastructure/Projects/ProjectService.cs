@@ -29,7 +29,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, ISectionProgressReader sectionProgress, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -60,57 +60,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         return id;
     }
 
-    public async Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
-    {
-        Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
-        RefusalRules.Enforce(query);
-        if (query.IsHeaderOnly)
-            return await HeaderOfAsync(project, query, cancellationToken);
-
-        ReadScope readScope = await visibility.GetScopeAsync(cancellationToken);
-        ProjectListHomes listed = await listHomes.ReadAsync(new ProjectListRequest(project, query, readScope), cancellationToken);
-        TaskFilter filter = listed.Filter;
-        int windowDays = listed.WindowDays;
-        IQueryable<TaskHome> homes = listed.Homes;
-
-        IOrderedQueryable<TaskHome> ordered = new TaskSortKeys<TaskHome, int>(home => home.Task, home => home.Position, home => home.TaskId).Order(homes, new TaskSortOrder(query.Sort, query.IsSortDescending));
-
-        List<TaskRowsSection> sections = await db.Sections.AsNoTracking()
-            .Where(section => section.ProjectId == project.Id)
-            .OrderBy(section => section.Position)
-            .ThenBy(section => section.Id)
-            .Select(section => new TaskRowsSection(section.Id, section.Name))
-            .ToListAsync(cancellationToken);
-        DateOnly today = await TodayAsync(cancellationToken);
-        TaskRowsReader reader = new(readScope, today);
-        List<SectionView> views = await taskRows.ReadAsync(new TaskRowsSource<TaskHome>(reader, ordered, home => home.Task, home => home.SectionId), sections, cancellationToken);
-        bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
-        bool isOpenOnly = filter == TaskFilter.Incomplete;
-        List<TaskRow> listedRows = views.SelectMany(section => section.Tasks).ToList();
-        SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader)
-        {
-            ListedIds = listedRows.Select(task => task.Id).ToHashSet(),
-            OwnExpandedIds = canWork ? [] : query.ExpandedTaskIds,
-            OwnFoldedIds = canWork ? [] : query.FoldedTaskIds,
-        };
-        IReadOnlyList<ParentTask> parents = query.ShouldReadSubtasks ? await subtasks.ReadAsync(expanding, cancellationToken) : [];
-        List<TaskRow> expanded = parents.SelectMany(parent => parent.Subtasks).ToList();
-        DependencyLinesRequest lines = new(project.Id, [.. listedRows, .. expanded], isOpenOnly, reader);
-        ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
-        IQueryable<TaskItem> shown = db.Tasks.Where(readScope.Tasks).Where(task => homes.Any(home => home.TaskId == task.Id));
-        if (query.ShouldReadSubtasks)
-            shown = shown.Union(subtasks.ExpandedOf(expanding));
-
-        return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
-        {
-            CanAddOwn = canWork && query.Layout == ViewLayout.Calendar && await hands.MayAssignSelfAsync(project.TeamId, cancellationToken),
-            DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
-            Parents = parents,
-            ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
-            Progress = query.Layout == ViewLayout.Calendar ? [] : await sectionProgress.ReadAsync(project, cancellationToken),
-            FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
-        });
-    }
+    public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(() => ReadProjectAsync(query, cancellationToken));
 
     public async Task<ProjectSettings> GetProjectSettingsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -378,6 +328,55 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long callerId = session.RequirePersonId();
         if (await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken) > 0)
             RecordPin(projectId);
+    }
+
+    private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
+    {
+        Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
+        RefusalRules.Enforce(query);
+        if (query.IsHeaderOnly)
+            return await HeaderOfAsync(project, query, cancellationToken);
+
+        ReadScope readScope = await visibility.GetScopeAsync(cancellationToken);
+        ProjectListHomes listed = await listHomes.ReadAsync(new ProjectListRequest(project, query, readScope), cancellationToken);
+        TaskFilter filter = listed.Filter;
+        int windowDays = listed.WindowDays;
+        IQueryable<TaskHome> homes = listed.Homes;
+
+        DateOnly today = await TodayAsync(cancellationToken);
+        TaskRowsReader reader = new(readScope, today);
+        ProjectListSource source = new(project, homes, new TaskSortOrder(query.Sort, query.IsSortDescending), today) { ShouldReadProgress = query.Layout != ViewLayout.Calendar };
+        bool isSameForAll = project.Kind == ProjectKind.Delivery && query.Where is null && filter is (TaskFilter.All or TaskFilter.Incomplete);
+        bool isOpenOnly = filter == TaskFilter.Incomplete;
+        ProjectListRows list = isSameForAll
+            ? await sharedLists.ReadAsync(new ProjectListKey(project.Id, isOpenOnly, source.Order, today) { ShouldReadProgress = source.ShouldReadProgress }, project, cancellationToken)
+            : await lists.ReadAsync(source, cancellationToken);
+        List<SectionView> views = await taskRows.LikeAsync(list.Rows, list.Sections, cancellationToken);
+        bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);
+        List<TaskRow> listedRows = views.SelectMany(section => section.Tasks).ToList();
+        SubtasksRequest expanding = new(project.Id, homes, isOpenOnly, reader)
+        {
+            ListedIds = listedRows.Select(task => task.Id).ToHashSet(),
+            OwnExpandedIds = canWork ? [] : query.ExpandedTaskIds,
+            OwnFoldedIds = canWork ? [] : query.FoldedTaskIds,
+        };
+        IReadOnlyList<ParentTask> parents = query.ShouldReadSubtasks ? await subtasks.ReadAsync(expanding, cancellationToken) : [];
+        List<TaskRow> expanded = parents.SelectMany(parent => parent.Subtasks).ToList();
+        DependencyLinesRequest lines = new(project.Id, [.. listedRows, .. expanded], isOpenOnly, reader);
+        ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
+        IQueryable<TaskItem> shown = db.Tasks.Where(task => homes.Any(home => home.TaskId == task.Id));
+        if (query.ShouldReadSubtasks)
+            shown = shown.Union(subtasks.ExpandedOf(expanding));
+
+        return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
+        {
+            CanAddOwn = canWork && query.Layout == ViewLayout.Calendar && await hands.MayAssignSelfAsync(project.TeamId, cancellationToken),
+            DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
+            Parents = parents,
+            ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
+            Progress = list.Progress,
+            FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
+        });
     }
 
     private IQueryable<SectionFold> FoldedByCallerIn(long projectId)

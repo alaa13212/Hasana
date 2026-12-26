@@ -21,12 +21,17 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
             .ThenBy(section => section.Id)
             .Select(section => new SectionHeading(section.Id, section.Name))
             .ToListAsync(cancellationToken);
+        return sections.Count == 0 ? [] : await ReadOnAsync(new SectionProgressRequest(project, sections, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SectionProgress>> ReadOnAsync(SectionProgressRequest request, CancellationToken cancellationToken)
+    {
+        (Project project, IReadOnlyList<SectionHeading> sections, DateOnly today) = request;
         if (sections.Count == 0)
             return [];
 
         int? windowDays = project.Kind == ProjectKind.Backlog ? await db.ReadBacklogWindowDaysAsync(cancellationToken) : null;
         DateTimeOffset? since = windowDays is { } days ? clock.GetUtcNow().DaysBefore(days) : null;
-        DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
         List<SectionTally> tallies = await db.TaskHomes.AsNoTracking()
             .Where(home => home.ProjectId == project.Id && home.SectionId != null)
             .SelectTested(db.IsLateOn(today).Of((TaskHome home) => home.Task), PartOf(since))
