@@ -1,16 +1,23 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -77,6 +84,60 @@ public sealed class MyTasksRuleStartTests(PostgresContainer postgres) : MyTasksR
         Assert.Equal("Sized", await PlaceAsync(Cast.Mona, mine));
         await Cast.Sami.Tags.AddTagAsync(new AddTagForm { TaskId = mine, TagId = rush }, Ct);
         Assert.Equal("Rushed", await PlaceAsync(Cast.Mona, mine));
+    }
+
+    [Theory]
+    [InlineData(RuleTriggerKind.FieldChanged, false)]
+    [InlineData(RuleTriggerKind.TagAdded, false)]
+    [InlineData(RuleTriggerKind.TagRemoved, false)]
+    [InlineData(RuleTriggerKind.FieldChanged, true)]
+    [InlineData(RuleTriggerKind.TagAdded, true)]
+    public async Task A_field_or_Tag_starts_a_rule_only_while_a_project_the_person_reads_shows_it(RuleTriggerKind kind, bool isStillRead)
+    {
+        long today = await AddSectionAsync(Cast.Mona, "Today");
+        long project = await Cast.Lina.CreateProjectAsync("Private plans", Cast.StudioId);
+        await Cast.Lina.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = project, Visibility = ItemVisibility.Private }, Ct);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        ProjectMemberForm monas = new() { ProjectId = project, PersonId = Cast.Mona.Id };
+        await Cast.Lina.Projects.AddMemberAsync(monas, Ct);
+        long field = await Cast.Lina.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = "Size", Kind = CustomFieldKind.Text }, Ct);
+        await Cast.Lina.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = project, Name = "Rush" }, Ct);
+        long rush = await db.Tags.Where(tag => tag.Name == "Rush").Select(tag => tag.Id).SingleAsync(Ct);
+        long task = await Cast.Lina.QuickAddAsync(project, "Sketch");
+        await Cast.Lina.AssignAsync(task, Cast.Mona.Id);
+        if (kind == RuleTriggerKind.TagRemoved)
+            await Cast.Lina.Tags.AddTagAsync(new AddTagForm { TaskId = task, TagId = rush }, Ct);
+
+        long rule = await MakeAsync((Cast.Mona, "Mine", new RuleTriggerForm { Kind = kind, FieldId = kind == RuleTriggerKind.FieldChanged ? field : null }), To(today));
+        if (!isStillRead)
+            await Cast.Lina.Projects.RemoveMemberAsync(monas, Ct);
+
+        if (kind == RuleTriggerKind.FieldChanged)
+            await Cast.Lina.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = field, Text = "Large" }, Ct);
+        else if (kind == RuleTriggerKind.TagAdded)
+            await Cast.Lina.Tags.AddTagAsync(new AddTagForm { TaskId = task, TagId = rush }, Ct);
+        else
+            await Cast.Lina.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = task, TagId = rush }, Ct);
+
+        Assert.Equal(isStillRead ? "Today" : string.Empty, await PlaceAsync(Cast.Mona, task));
+        Assert.Equal(isStillRead ? 1 : 0, (await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = rule }, Ct)).Runs.Count);
+    }
+
+    [Fact]
+    public async Task A_team_asked_to_route_a_review_newly_asks_its_routers_and_not_a_reviewer_waited_for_already()
+    {
+        long monas = await AddSectionAsync(Cast.Mona, "Today");
+        long linas = await AddSectionAsync(Cast.Lina, "Today");
+        long task = await Cast.Sami.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
+        await Cast.Sami.RequestApprovalAsync(task, Cast.Mona);
+        await MakeAsync((Cast.Mona, "New", NewlyMine), To(monas));
+        await MakeAsync((Cast.Lina, "New", NewlyMine), To(linas));
+
+        RequestApprovalForm request = await RequestAsync(task, Cast.Mona);
+        request.Deliverables[0].TeamId = Cast.StudioId;
+        await Cast.Sami.Reviews.ChangeRequestAsync(request, Ct);
+
+        Assert.Equal((string.Empty, "Today"), (await PlaceAsync(Cast.Mona, task), await PlaceAsync(Cast.Lina, task)));
     }
 
     [Fact]
@@ -178,6 +239,34 @@ public sealed class MyTasksRuleStartTests(PostgresContainer postgres) : MyTasksR
     }
 
     [Fact]
+    public async Task A_Review_due_date_of_a_routed_review_waits_only_for_the_rules_of_the_routers_who_did_not_ask()
+    {
+        DateOnly due = new(2026, 12, 10);
+        RuleTriggerForm comes = RuleCast.Comes(RuleDate.ReviewDue, RuleDay.ON_THE_DATE);
+        long task = await Cast.Sami.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
+        long studios = await Cast.Sami.QuickAddOwnAsync(Cast.ProjectId, "Studio's");
+        foreach ((long asked, long teamId) in new[] { (task, Cast.ArtId), (studios, Cast.StudioId) })
+            await Cast.Sami.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = asked, Deliverables = [new DeliverableForm { TeamId = teamId, DueDate = due }] }, Ct);
+
+        await MakeAsync((Cast.Sami, "Author", comes), ToRecent);
+        await MakeAsync((Cast.Lina, "Routes the other", comes), ToRecent);
+
+        Assert.Equal([studios], await WaitingAsync());
+
+        await MakeAsync((Cast.Dina, "Router", comes), ToRecent);
+        Assert.Equal([task, studios], (await WaitingAsync()).Order());
+        Assert.Equal(["Router", "Routes the other"], (await CheckAsync(10)).Order());
+        Assert.Empty(await WaitingAsync());
+
+        async Task<List<long>> WaitingAsync()
+        {
+            await using AsyncServiceScope scope = Cast.Workspace.Server.Services.CreateAsyncScope();
+            WorkingCalendar calendar = await scope.ServiceProvider.GetRequiredService<IWorkingCalendarService>().ReadCalendarAsync(Cast.Workspace.Server.Clock, Ct);
+            return await (await scope.ServiceProvider.GetRequiredService<IRuleDates>().QueryTasksWaitingAsync(new RuleTiming(RuleDate.ReviewDue, RuleDay.ON_THE_DATE), new DaysToStart(new DaySpan(due, due), calendar), Ct)).ToListAsync(Ct);
+        }
+    }
+
+    [Fact]
     public async Task A_day_that_passed_before_the_task_was_the_persons_starts_nothing()
     {
         await MakeAsync((Cast.Mona, "Due", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)), ToRecent);
@@ -205,6 +294,26 @@ public sealed class MyTasksRuleStartTests(PostgresContainer postgres) : MyTasksR
         await SetAsync(Cast.Sami, (task, WorkStatus.ToDo));
         await Rules.RunAsync();
         Assert.Equal(today, (await db.MyTaskPlaces.SingleAsync(place => place.TaskId == task, Ct)).SectionId);
+    }
+
+    [Fact]
+    public async Task A_rule_whose_person_is_deactivated_in_the_middle_of_its_run_does_nothing_more()
+    {
+        long today = await AddSectionAsync(Cast.Mona, "Today");
+        long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
+        long rule = await MakeAsync((Cast.Mona, "Doing", RuleCast.Gets(null)), To(today));
+        await using (await FailingWrites.OfMyTasksAsync(Cast))
+        {
+            await SetAsync(Cast.Sami, (task, WorkStatus.InProgress));
+            await Rules.RunUntilFailedAsync(1);
+        }
+
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Mona.Id, Ct);
+        await Rules.RunAsync();
+
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.False(await db.MyTaskPlaces.AnyAsync(place => place.TaskId == task && place.SectionId == today, Ct));
+        Assert.Equal(nameof(Refusal.RulePersonDeactivated), await db.RuleRuns.Where(run => run.RuleId == rule).SelectMany(run => run.Actions).Select(action => action.SkippedFor).SingleAsync(Ct));
     }
 
     /// <summary>Has Mona make a Rule that moves to a new section of the same name.</summary>

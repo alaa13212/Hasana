@@ -134,7 +134,7 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
         return tasks
             .SelectMany(task => keepers[task.Id].SelectMany(personId => rules[personId])
                 .Where(rule => (rule.CanRunOnSubtasks || !task.IsSubtask) && happenings[task.Id].Any(happening => IsStartedOnMyTasksBy(rule, happening)))
-                .Select(rule => new RuleStart(task.Id, rule)))
+                .Select(rule => new RuleStart(task.Id, rule) { Subjects = SubjectsOf(rule, happenings[task.Id]) }))
             .ToList();
     }
 
@@ -184,6 +184,16 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
 
     private static bool IsStartedOnMyTasksBy(Rule rule, TaskHappening happening) =>
         (happening.Kind is not (RuleTriggerKind.NewlyMine or RuleTriggerKind.BackToMe) || happening.PersonId == rule.PersonId) && rule.Trigger.IsMetBy(happening);
+
+    /// <summary>The Custom fields and Tags that those of <paramref name="happenings" /> that start <paramref name="rule" />, one of a person, changed.</summary>
+    private static IReadOnlyList<RuleSubject> SubjectsOf(Rule rule, IEnumerable<TaskHappening> happenings) => happenings.Where(happening => IsStartedOnMyTasksBy(rule, happening))
+        .Select(happening => happening switch
+        {
+            { FieldId: { } fieldId } => new RuleSubject(rule.Id, RuleThing.Field, fieldId),
+            { TagId: { } tagId } => new RuleSubject(rule.Id, RuleThing.Tag, tagId),
+            _ => (RuleSubject?)null,
+        })
+        .OfType<RuleSubject>().Distinct().ToList();
 
     /// <summary>A project a task is in by its own home or by the home of a task above it.</summary>
     private sealed class HomeInReach

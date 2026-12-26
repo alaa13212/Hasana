@@ -11028,6 +11028,9 @@
   <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
     <value>اكتمل المشروع قبل هذا الإجراء.</value>
   </data>
+  <data name="RuleSkippedRulePersonDeactivated" xml:space="preserve">
+    <value>عُطّل حسابك قبل هذا الإجراء.</value>
+  </data>
   <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
     <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
@@ -11126,6 +11129,9 @@
   </data>
   <data name="RefusalRuleProjectCompleted" xml:space="preserve">
     <value>اكتمل المشروع أثناء عمل هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRulePersonDeactivated" xml:space="preserve">
+    <value>عُطّل حسابك أثناء عمل هذه القاعدة.</value>
   </data>
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>لم تصل القاعدة إلى هذا الإجراء.</value>

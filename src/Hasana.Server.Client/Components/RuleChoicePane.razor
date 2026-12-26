@@ -20,9 +20,13 @@
                     @foreach (TChoice choice in group)
                     {
                         <button id="@($"rule-choice-{KeyOf(choice)}")" type="button" class="rule-choice" aria-pressed="@(Equals(choice, Picked) ? "true" : "false")"
-                                @onclick="() => PickAsync(choice)">@Localizer[KeyOf(choice)]</button>
+                                @onclick="() => PickAsync(choice)">@if (ChoiceTemplate is null) { @Localizer[KeyOf(choice)] } else { @ChoiceTemplate(choice) }</button>
                     }
                 </div>
+            }
+            @if (Hint is not null)
+            {
+                <p class="field-hint">@Hint</p>
             }
         </div>
     </ChildContent>
@@ -49,7 +53,15 @@
     [Parameter]
     public TChoice? Picked { get; set; }
 
-    /// <summary>The key of the words that offer a choice, which its element id ends with.</summary>
+    /// <summary>What a choice reads; the words of its key when null.</summary>
+    [Parameter]
+    public RenderFragment<TChoice>? ChoiceTemplate { get; set; }
+
+    /// <summary>The words below the choices; null for none.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>The key of a choice, which its element id ends with and, without a template, the words that offer it have.</summary>
     [Parameter, EditorRequired]
     public Func<TChoice, string> KeyOf { get; set; } = null!;
 

@@ -35,6 +35,11 @@ internal sealed class WaitingAnswer
     public IEnumerable<long> OwersIn(IReadOnlyDictionary<long, long[]> routers)
     {
         IEnumerable<long> asked = AnswererId is { } answererId ? ReviewerIds.Append(answererId) : ReviewerIds;
-        return TeamId is { } teamId ? asked.Concat(routers[teamId].Where(personId => personId != AuthorId)) : asked;
+        return asked.Concat(RoutersIn(routers));
     }
+
+    /// <summary>The ids of the people who owe it only by being asked to act for its team, with <paramref name="routers" /> being those people for each team.</summary>
+    public IEnumerable<long> OnlyRoutingIn(IReadOnlyDictionary<long, long[]> routers) => RoutersIn(routers).Except(ReviewerIds);
+
+    private IEnumerable<long> RoutersIn(IReadOnlyDictionary<long, long[]> routers) => TeamId is { } teamId ? routers[teamId].Where(personId => personId != AuthorId) : [];
 }

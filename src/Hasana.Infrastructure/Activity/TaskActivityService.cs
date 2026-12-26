@@ -194,9 +194,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
     private async Task<HashSet<long>> ShownTagIdsAsync(long taskId, ReadScope scope, CancellationToken cancellationToken)
     {
-        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        List<long> homes = await db.HomesOf(taskId).Where(home => readableProjects.Contains(home.ProjectId))
-            .Select(home => home.ProjectId).ToListAsync(cancellationToken);
+        List<long> homes = await db.ReadableHomeIdsOf(scope, taskId).ToListAsync(cancellationToken);
         return (await db.TagsListedBy(homes).Select(tag => tag.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 

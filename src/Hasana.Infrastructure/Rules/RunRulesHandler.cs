@@ -3,11 +3,13 @@ using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -35,6 +37,7 @@ internal sealed class RunRulesHandler(
     IRuleEffects effects,
     IMyTaskListing listing,
     IOwedAnswers owedAnswers,
+    IVisibility visibility,
     TimeProvider clock,
     ILogger<RunRulesHandler> logger) : IJobHandler<RunRules>
 {
@@ -150,7 +153,7 @@ internal sealed class RunRulesHandler(
     {
         (long ruleId, long taskId) = (turn.Rule.Id, turn.Job.TaskId);
         Rule? rule = await db.Rules.Running().AsNoTracking().Include(item => item.Actions).Include(item => item.Seats).SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken);
-        if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await IsThereAsync(rule, taskId, cancellationToken))
+        if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await IsThereAsync(rule, taskId, cancellationToken) || !await IsSubjectShownAsync(turn, cancellationToken))
             return null;
 
         RuleHealth health = (await faults.FindAsync(rule, cancellationToken)).Health;
@@ -183,6 +186,20 @@ internal sealed class RunRulesHandler(
         IQueryable<TaskItem> listed = await listing.QueryAsync(personId, cancellationToken);
         return await listed.AnyAsync(task => task.Id == taskId && (canRunOnSubtasks || task.ParentId == null), cancellationToken)
                && (rule.CanBeSetOffByRules || !await IsGivenByRuleAsync(personId, taskId, cancellationToken));
+    }
+
+    /// <summary>Whether a project that lists the task, and that the Rule's person may read, lists a Custom field or Tag whose change started the Rule. Always true for a Rule nothing of the kind started.</summary>
+    private async Task<bool> IsSubjectShownAsync(RuleTurn turn, CancellationToken cancellationToken)
+    {
+        ILookup<RuleThing, long> subjects = turn.Job.Subjects.Where(subject => subject.RuleId == turn.Rule.Id).ToLookup(subject => subject.Thing, subject => subject.ThingId);
+        if (subjects.Count == 0 || turn.Rule.PersonId is not { } personId)
+            return true;
+
+        ReadScope scope = await visibility.GetScopeOfAsync(personId, cancellationToken);
+        List<long> projectIds = await db.ReadableHomeIdsOf(scope, turn.Job.TaskId).ToListAsync(cancellationToken);
+        (long[] fieldIds, long[] tagIds) = (subjects[RuleThing.Field].ToArray(), subjects[RuleThing.Tag].ToArray());
+        return await db.FieldsListedBy(projectIds).AnyAsync(field => fieldIds.Contains(field.Id), cancellationToken)
+               || await db.TagsListedBy(projectIds).AnyAsync(tag => tagIds.Contains(tag.Id), cancellationToken);
     }
 
     /// <summary>Whether the task with <paramref name="taskId" /> is assigned to the person with <paramref name="personId" /> and a Rule gave it to them last.</summary>
@@ -286,12 +303,13 @@ internal sealed class RunRulesHandler(
     private async Task<Refusal?> ReasonToStopAsync(RuleStep step, CancellationToken cancellationToken)
     {
         long ruleId = step.Turn.Rule.Id;
-        Rule? now = await db.Rules.Standing().AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Actions).Include(rule => rule.Seats).SingleOrDefaultAsync(rule => rule.Id == ruleId, cancellationToken);
+        Rule? now = await db.Rules.Standing().AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Person).Include(rule => rule.Actions).Include(rule => rule.Seats).SingleOrDefaultAsync(rule => rule.Id == ruleId, cancellationToken);
         return now switch
         {
             null => Refusal.UnknownRule,
             { IsOn: false } => Refusal.RuleSwitchedOff,
             { Project.CompletedAt: not null } => Refusal.RuleProjectCompleted,
+            { Person.DeactivatedAt: not null } => Refusal.RulePersonDeactivated,
             { Version: var version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
             { TeamId: not null } when !await IsStillInReachAsync(step, now, cancellationToken) => Refusal.NotInIntake,
             _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? await FindFaultAsync(now, step.Action.Position, cancellationToken) : Refusal.RuleDateMoved,

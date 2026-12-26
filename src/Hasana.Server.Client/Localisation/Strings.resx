@@ -11028,6 +11028,9 @@
   <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed before this action.</value>
   </data>
+  <data name="RuleSkippedRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated before this action.</value>
+  </data>
   <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
   </data>
@@ -11126,6 +11129,9 @@
   </data>
   <data name="RefusalRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed while this rule ran.</value>
+  </data>
+  <data name="RefusalRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated while this rule ran.</value>
   </data>
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
@@ -11656,7 +11662,7 @@
     <value>It goes on top of the section. Nothing else about the task changes, and nobody else sees the move.</value>
   </data>
   <data name="RuleNoMySections" xml:space="preserve">
-    <value>You have no sections of your own yet. Add one on My tasks to choose it here.</value>
+    <value>You have no sections of your own yet. Add one on My Tasks to choose it here.</value>
   </data>
   <data name="RuleActionForwardTo" xml:space="preserve">
     <value>Forward the task to {0}</value>
@@ -11686,7 +11692,7 @@
     <value>Subtasks assigned to you, or whose review is asked of you. While this is off, the rule leaves them alone.</value>
   </data>
   <data name="RuleByRulesMineHint" xml:space="preserve">
-    <value>Such as a project’s rule that gives you a task. While this is off, the rule leaves such a task alone. Rules of My tasks never set each other off.</value>
+    <value>Such as a project’s rule that gives you a task. While this is off, the rule leaves such a task alone. Rules of My Tasks never set each other off.</value>
   </data>
   <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
     <value>It leaves subtasks that land here alone.</value>

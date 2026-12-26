@@ -3,7 +3,6 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -22,12 +21,12 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
         .Select(timing => new RuleTiming(timing.TriggerDate!.Value, new RuleDay(timing.TriggerDayOffset!.Value, timing.TriggerDayUnit!.Value)))
         .ToList();
 
-    public IQueryable<long> TasksWaiting(RuleTiming timing, DaysToStart days)
+    public async Task<IQueryable<long>> QueryTasksWaitingAsync(RuleTiming timing, DaysToStart days, CancellationToken cancellationToken)
     {
         IQueryable<RuleListing> listings = db.RuleListings();
         ((RuleDate date, (int offset, RuleDayUnit unit)), (DateOnly first, DateOnly last)) = (timing, timing.Day.DatesReaching(days.Days, days.Calendar));
         if (date == RuleDate.ReviewDue)
-            return ReviewsWaiting(timing, new DaySpan(first, last));
+            return await QueryReviewsWaitingAsync(timing, new DaySpan(first, last), cancellationToken);
 
         return from task in db.Tasks.AsNoTracking()
                let counted = date == RuleDate.Due ? task.DueDate : date == RuleDate.Start ? task.StartDate : task.RequestedDate
@@ -104,23 +103,34 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
     private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
 
     /// <summary>The ids of the open tasks on which a verdict or decision is wanted by one of <paramref name="dates" />, for whose people a Rule of <paramref name="timing" /> has not started yet.</summary>
-    private IQueryable<long> ReviewsWaiting(RuleTiming timing, DaySpan dates)
+    private async Task<IQueryable<long>> QueryReviewsWaitingAsync(RuleTiming timing, DaySpan dates, CancellationToken cancellationToken)
     {
         ((RuleDate date, (int offset, RuleDayUnit unit)), (DateOnly first, DateOnly last)) = (timing, dates);
-        IQueryable<TeamMembership> routers = db.TeamMemberships.Where(seat => TeamRoutingExtensions.ADDRESSED_ROLES.Contains(seat.Role));
-        IQueryable<ReviewRound> reviews = db.WaitingReviewRounds();
-        var asked = reviews.SelectMany(round => round.Deliverable.Reviewers.Where(reviewer => reviewer.IsAwaited), (round, reviewer) => new { round.Deliverable.Review.TaskId, On = round.DueDate, PersonId = (long?)reviewer.PersonId })
-            .Concat(reviews.Where(round => round.Deliverable.TeamId != null).Select(round => new { round.Deliverable.Review.TaskId, On = round.DueDate, PersonId = (long?)null }))
-            .Concat(db.WaitingDecisionRounds().Select(round => new { round.Request.TaskId, On = round.AnswerBy, PersonId = round.DeciderId }));
+        IQueryable<ReviewRound> reviews = db.WaitingReviewRounds().Where(round => round.DueDate >= first && round.DueDate <= last);
+        IQueryable<DecisionRound> decisions = db.WaitingDecisionRounds().Where(round => round.AnswerBy >= first && round.AnswerBy <= last);
+        long[] teamIds = await reviews.Select(round => round.Deliverable.TeamId).Union(decisions.Select(round => round.TeamId)).Where(teamId => teamId != null).Select(teamId => teamId!.Value).ToArrayAsync(cancellationToken);
+        IQueryable<TeamRouter> routers = QueryRouters(await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken));
+        var asked = reviews.SelectMany(round => round.Deliverable.Reviewers.Where(reviewer => reviewer.IsAwaited),
+                (round, reviewer) => new { round.Deliverable.Review.TaskId, On = round.DueDate, PersonId = (long?)reviewer.PersonId, TeamId = (long?)null, round.AuthorId })
+            .Concat(reviews.Where(round => round.Deliverable.TeamId != null).Select(round => new { round.Deliverable.Review.TaskId, On = round.DueDate, PersonId = (long?)null, round.Deliverable.TeamId, round.AuthorId }))
+            .Concat(decisions.Select(round => new { round.Request.TaskId, On = round.AnswerBy, PersonId = round.DeciderId, round.TeamId, round.AuthorId }));
         return from task in db.Tasks.AsNoTracking()
                where task.ClosedAt == null
-                     && asked.Any(ask => ask.TaskId == task.Id && ask.On >= first && ask.On <= last
+                     && asked.Any(ask => ask.TaskId == task.Id
                                          && Waiting.Any(rule => rule.PersonId != null && rule.TriggerDate == date && rule.TriggerDayOffset == offset && rule.TriggerDayUnit == unit
-                                                                && (ask.PersonId == rule.PersonId || ask.PersonId == null && routers.Any(seat => seat.PersonId == rule.PersonId))
+                                                                && (ask.PersonId == rule.PersonId || ask.AuthorId != rule.PersonId && routers.Any(router => router.TeamId == ask.TeamId && router.PersonId == rule.PersonId))
                                                                 && (rule.CanRunOnSubtasks || task.ParentId == null)
                                                                 && !db.RuleDateRuns.Any(run => run.RuleId == rule.Id && run.TaskId == task.Id && run.Date == date && run.On == ask.On
                                                                                                && run.Offset == offset && run.Unit == unit)))
                select task.Id;
+    }
+
+    /// <summary>A query of <paramref name="routers" />, the people asked to act for each team.</summary>
+    private IQueryable<TeamRouter> QueryRouters(Dictionary<long, long[]> routers)
+    {
+        TeamRouter[] all = routers.SelectMany(team => team.Value, (team, personId) => new TeamRouter(team.Key, personId)).ToArray();
+        (long[] teamIds, long[] personIds) = (all.Select(router => router.TeamId).ToArray(), all.Select(router => router.PersonId).ToArray());
+        return db.Database.SqlQuery<TeamRouter>($"SELECT team_id, person_id FROM unnest({teamIds}, {personIds}) AS router(team_id, person_id)");
     }
 
     /// <summary>An open task with the answers waited for on it, and the days to start the Rules of the people for whom it is on My Tasks.</summary>
@@ -143,4 +153,7 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
                    select day with { HeldSince = asked.Min() };
         }
     }
+
+    /// <summary>A person asked to act for a team.</summary>
+    private sealed record TeamRouter(long TeamId, long PersonId);
 }

@@ -104,11 +104,11 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
         page.Find("#rule-choice-RuleTriggerKindNewlyMineAny").Click();
 
         page.Find("#rule-action-0").Click();
-        Assert.Equal([Words["RecentlyAssigned"], "Today", "Later"], page.FindAll("#rule-my-sections .rule-choice").Select(choice => choice.TextContent.Trim()));
-        page.Find("#rule-my-section-recent").Click();
+        Assert.Equal([Words["RecentlyAssigned"], "Today", "Later"], page.FindAll(".rule-choice").Select(choice => choice.TextContent.Trim()));
+        page.Find("#rule-choice-recent").Click();
         Assert.Contains(Words["RuleActionKindMoveToRecent"], page.Find("#rule-action-0").TextContent);
-        page.Find($"#rule-my-section-{TODAY}").Click();
-        Assert.Equal([$"rule-my-section-{TODAY}"], page.FindAll("#rule-my-sections [aria-pressed=true]").Select(choice => choice.Id));
+        page.Find($"#rule-choice-my-section-{TODAY}").Click();
+        Assert.Equal([$"rule-choice-my-section-{TODAY}"], page.FindAll(".rule-choices [aria-pressed=true]").Select(choice => choice.Id));
         AssertFitsAPhone(page);
         page.Find("#rule-builder").Submit();
 
@@ -126,7 +126,7 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
 
         page.Find("#rule-action-0").Click();
 
-        Assert.Equal(["rule-my-section-recent"], page.FindAll(".rule-choice").Select(choice => choice.Id));
+        Assert.Equal(["rule-choice-recent"], page.FindAll(".rule-choice").Select(choice => choice.Id));
         Assert.Contains(Words["RuleNoMySections"], page.Find("#rule-pane").TextContent);
     }
 
@@ -185,8 +185,10 @@ public sealed class MyTasksRuleScreenTests : RuleScreenContextBase
         Assert.Contains("Today", page.Find("#rule-action-0 .rule-fault").TextContent);
 
         page.Find("#rule-action-0").Click();
-        Assert.Empty(page.FindAll("#rule-my-sections [aria-pressed=true]"));
-        page.Find($"#rule-my-section-{LATER}").Click();
+        Assert.Equal(missing, Plain(page.Find("#rule-my-section-gone").TextContent));
+        Assert.Empty(page.FindAll(".rule-choices [aria-pressed=true]"));
+        page.Find($"#rule-choice-my-section-{LATER}").Click();
+        Assert.Empty(page.FindAll("#rule-my-section-gone"));
         page.Find("#rule-builder").Submit();
 
         Assert.Equal(LATER, Assert.Single(Saved().Actions).SectionId);

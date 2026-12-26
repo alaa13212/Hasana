@@ -1417,6 +1417,9 @@ public enum Refusal
     /// <summary>The Rule's project was completed while the Rule ran.</summary>
     RuleProjectCompleted,
 
+    /// <summary>The person whose My Tasks the Rule is of was deactivated while the Rule ran.</summary>
+    RulePersonDeactivated,
+
     /// <summary>The run did not come to the action, or not yet.</summary>
     RuleActionNotReached,
 

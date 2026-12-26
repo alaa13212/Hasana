@@ -1,35 +1,41 @@
 @using Hasana.Application.Rules
 @using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
 @inherits RuleActionPaneBase
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="rule-pane" IsSheet="true" Label="@Localizer["RuleActionTitle"]" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
-    <Bar>
-        <h2 class="font-semibold">@Localizer["RuleActionTitle"]</h2>
-    </Bar>
-    <ChildContent>
-        <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-            <div id="rule-my-sections" class="rule-choices" role="group" aria-label="@Localizer["RuleMoveToMine"]">
-                <h3 class="section-hint">@Localizer["RuleMoveToMine"]</h3>
-                <button id="rule-my-section-recent" type="button" class="rule-choice" aria-pressed="@PressedWhen(Action.Kind == RuleActionKind.MoveToRecent)" @onclick="() => PickAsync(null)">@Localizer["RecentlyAssigned"]</button>
-                @foreach (RuleSection section in Offered.Sections)
-                {
-                    <button @key="section.Id" id="@($"rule-my-section-{section.Id}")" type="button" class="rule-choice" aria-pressed="@PressedWhen(Action.SectionId == section.Id)" @onclick="() => PickAsync(section.Id)"><UserText Text="@section.Name"/></button>
-                }
-            </div>
-            <p class="field-hint">@Localizer[Offered.Sections.Count == 0 ? "RuleNoMySections" : "RuleMoveToMineHint"]</p>
-        </div>
-    </ChildContent>
-</SidePane>
+<RuleChoicePane TChoice="Place?" Title="@Localizer["RuleActionTitle"]" Choices="[RECENT, .. Offered.Sections.Select(section => new Place(section.Id, section.Name))]" Picked="Picked" KeyOf="@(place => place == RECENT ? "recent" : $"my-section-{place!.Value.SectionId}")"
+                GroupOf="@(_ => Localizer["RuleMoveToMine"])" Hint="@Localizer[Offered.Sections.Count == 0 ? "RuleNoMySections" : "RuleMoveToMineHint"]" OnPicked="PickAsync" OnClose="OnClose" Details="Details">
+    <ChoiceTemplate Context="place">
+        @if (place == RECENT)
+        {
+            @Localizer["RecentlyAssigned"]
+        }
+        else
+        {
+            <UserText Text="@place!.Value.Name"/>
+        }
+    </ChoiceTemplate>
+</RuleChoicePane>
 
 @code {
-    private static string PressedWhen(bool isPicked) => isPicked ? "true" : "false";
+    /// <summary>Recently assigned, offered before the person's own sections.</summary>
+    private static readonly Place RECENT = new(null, string.Empty);
 
-    /// <summary>Has the action move tasks to the section with <paramref name="sectionId" />, or to Recently assigned for null.</summary>
-    private Task PickAsync(long? sectionId)
+    private Place? Picked => Action.Kind == RuleActionKind.MoveToRecent ? RECENT : Offered.Sections.Where(section => section.Id == Action.SectionId).Select(section => (Place?)new Place(section.Id, section.Name)).FirstOrDefault();
+
+    /// <summary>That the section the Rule moves tasks to is gone; null while it is there.</summary>
+    private RenderFragment? Details => Offered.FaultWith(RuleThing.MyTaskSection, Action.SectionId) is { } fault
+        ? @<p id="rule-my-section-gone">@Localizer.WithUserText("RuleMissingMyTaskSection", fault.Told().Shown(Localizer))</p>
+        : null;
+
+    private Task PickAsync(Place? place)
     {
-        Action.Become(sectionId is null ? RuleActionKind.MoveToRecent : RuleActionKind.MoveToMySection);
-        Action.SectionId = sectionId;
+        Action.Become(place == RECENT ? RuleActionKind.MoveToRecent : RuleActionKind.MoveToMySection);
+        Action.SectionId = place?.SectionId;
         return TellAsync();
     }
+
+    /// <summary>Where on My Tasks the action can move a task: the person's section with <paramref name="SectionId" />, or Recently assigned for null.</summary>
+    private readonly record struct Place(long? SectionId, string Name);
 }

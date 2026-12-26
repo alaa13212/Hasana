@@ -16,7 +16,7 @@ internal sealed class WaitingAnswers(IEnumerable<WaitingAnswer> answers, IReadOn
         let itemId = ask.ItemId()
         from answer in All
         where answer.Kind == ask.Kind && answer.ItemId == itemId
-        from personId in answer.OwersIn(routers)
+        from personId in ask.IsOfRouters ? answer.OnlyRoutingIn(routers) : answer.OwersIn(routers)
         where ask.PersonId is null || ask.PersonId == personId
         select new NewlyAsked(personId, answer.TaskId);
 

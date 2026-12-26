@@ -31,6 +31,7 @@ internal sealed class MyWorkService(
     IVisibility visibility,
     ITaskRows rows,
     IOwedAnswers owedAnswers,
+    IMyTaskListing listing,
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
     IMyTaskWaits waits,
@@ -47,19 +48,15 @@ internal sealed class MyWorkService(
         IQueryable<OwedAnswer> owedQuery = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
         List<MyTaskSection> sections = await SectionsAsync(scope.PersonId, cancellationToken);
         Board board = (await ReadBoardAsync(scope, owedQuery, cancellationToken)).InGroups(sections);
-        DateTimeOffset since = CompletedSince();
         Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
-        IQueryable<TaskItem> passing = db.Tasks.Where(scope.Tasks);
+        IQueryable<TaskItem> shown = (await listing.QueryAsync(scope.PersonId, cancellationToken)).Where(scope.Tasks);
         if (passes is not null)
-            passing = passing.Where(passes);
+            shown = shown.Where(passes);
 
-        List<long> completed = await passing.Where(task => task.AssigneeId == scope.PersonId && task.ClosedAt >= since)
+        List<long> completed = await shown.Where(task => task.ClosedAt != null)
             .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
             .Select(task => task.Id)
             .ToListAsync(cancellationToken);
-        IQueryable<TaskItem> shown = passing
-            .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
-                           || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
         HashSet<long> eligible = (await shown.Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         long[] pageIds = board.YourMove.Concat(board.Waiting).Concat(completed.OrderBy(board.GroupOf)).Where(eligible.Contains)
             .Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
@@ -161,21 +158,24 @@ internal sealed class MyWorkService(
     public async Task<IReadOnlyList<string>> RemoveSectionAsync(long sectionId, CancellationToken cancellationToken)
     {
         long personId = session.RequirePersonId();
+        List<string> ruleNames = [];
         await db.ChangeHoldingPersonAsync(personId, async () =>
         {
             List<MyTaskSection> sections = await KeptSections(personId).ToListAsync(cancellationToken);
             MyTaskSection section = sections.Require(sectionId);
+            if (!session.IsAgent)
+            {
+                ruleNames = await db.Rules.Of(RuleHolder.OfPerson(personId)).Naming(new NamedThings(RuleThing.MyTaskSection, [sectionId])).OrderBy(rule => rule.Position).ThenBy(rule => rule.Id)
+                    .Select(rule => rule.Name).ToListAsync(cancellationToken);
+            }
+
             DateTimeOffset now = clock.GetUtcNow();
             section.RemovedAt = now;
             PositionedList.Number(sections.Where(kept => kept != section));
             await jobs.EnqueueAtAsync(new MyTaskSectionExpiry(sectionId), now + MyTaskSection.UNDO_LIFETIME, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         });
-        if (session.IsAgent)
-            return [];
-
-        return await db.Rules.Of(RuleHolder.OfPerson(personId)).Naming(new NamedThings(RuleThing.MyTaskSection, [sectionId])).OrderBy(rule => rule.Position).ThenBy(rule => rule.Id)
-            .Select(rule => rule.Name).ToListAsync(cancellationToken);
+        return ruleNames;
     }
 
     public Task RestoreSectionAsync(long sectionId, CancellationToken cancellationToken)

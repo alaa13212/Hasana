@@ -129,7 +129,7 @@ internal sealed class MyTaskHolderChange
                 NewAsks.Add(new NewAsk(OwedKind.Review, () => reviewer.DeliverableId, reviewer.PersonId));
                 break;
             case Deliverable { TeamId: not null } deliverable when HasModified(entry, nameof(Deliverable.TeamId)):
-                NewAsks.Add(new NewAsk(OwedKind.Review, () => deliverable.Id, null));
+                NewAsks.Add(new NewAsk(OwedKind.Review, () => deliverable.Id, null) { IsOfRouters = true });
                 break;
             case DecisionRound round when isAdded || HasModified(entry, nameof(DecisionRound.DeciderId), nameof(DecisionRound.TeamId)):
                 NewAsks.Add(new NewAsk(OwedKind.Decision, () => round.RequestId, null));

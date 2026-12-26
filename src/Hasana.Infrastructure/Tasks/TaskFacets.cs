@@ -5,6 +5,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,8 +36,7 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
     public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)
     {
         List<long> projectIds = homes.Select(home => home.ProjectId).ToList();
-        List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id))
-            .Where(field => !field.IsOffList && projectIds.Contains(field.ProjectId))
+        List<CustomField> fields = await db.FieldsListedBy(projectIds).AsNoTracking().Include(field => field.Options.OrderBy(option => option.Position).ThenBy(option => option.Id))
             .OrderBy(field => field.Position).ThenBy(field => field.Id)
             .ToListAsync(cancellationToken);
         Dictionary<long, TaskFieldValue> values = await db.TaskFieldValues.AsNoTracking()

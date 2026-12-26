@@ -24,7 +24,12 @@ internal sealed class RuleQueue(HasanaDbContext db, IJobQueue jobs) : IRuleQueue
             RuleDateRun[] dateRuns = task.Select(start => start.DateRun).OfType<RuleDateRun>().ToArray();
             RuleProgress progress = new() { Id = Guid.NewGuid() };
             db.RuleProgress.Add(progress);
-            RunRules job = new(task.Key, rules.Select(rule => rule.Id).ToArray(), cause with { Id = cause.Id ?? db.ChangeId() ?? progress.Id }, progress.Id) { Triggers = rules.Select(rule => rule.Trigger).ToArray(), DateRuns = dateRuns };
+            RunRules job = new(task.Key, rules.Select(rule => rule.Id).ToArray(), cause with { Id = cause.Id ?? db.ChangeId() ?? progress.Id }, progress.Id)
+            {
+                Triggers = rules.Select(rule => rule.Trigger).ToArray(),
+                DateRuns = dateRuns,
+                Subjects = task.SelectMany(start => start.Subjects ?? []).ToArray(),
+            };
             await jobs.EnqueueAsync(job, cancellationToken);
         }
     }

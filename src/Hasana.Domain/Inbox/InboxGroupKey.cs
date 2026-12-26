@@ -4,7 +4,7 @@ using Hasana.Domain.Rules;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project or Intake and for the queue Team intake the Intake's team.</summary>
+/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project or Intake, unless it is of the recipient's own My Tasks, and for the queue Team intake the Intake's team.</summary>
 public readonly record struct InboxGroupKey
 {
     public const int MAX_LENGTH = 160;
