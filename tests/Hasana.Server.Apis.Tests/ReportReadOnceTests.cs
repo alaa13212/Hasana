@@ -41,7 +41,7 @@ public sealed class ReportReadOnceTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartAsync(postgres, builder =>
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
         {
             HasanaServer.WebOnly(builder);
             builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_queries, _grouping)));
