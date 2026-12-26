@@ -21,6 +21,7 @@ public sealed class TaskPanePartsTests(PostgresContainer postgres)
         TestWorkspace.Member mona = cast.Mona;
         long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", cast.ArtId), "Draw the hero");
         long subtask = await mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Ink the hero" }, Ct);
+        long below = await mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtask, Name = "Mix the ink" }, Ct);
         await mona.AssignAsync(subtask, mona.Id);
         await mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = subtask, Name = "Hero" }, Ct);
         await workspace.Server.Api<ICommentService>(mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = subtask, Body = "Ready" }, Ct);
@@ -29,6 +30,7 @@ public sealed class TaskPanePartsTests(PostgresContainer postgres)
 
         AssertSame(await mona.Tasks.GetTaskAsync(subtask, Ct), pane.Task);
         AssertSame(await mona.Tasks.GetTaskAsync(task, Ct), pane.Parent);
+        AssertSame(await mona.Tasks.GetRowRightsAsync(new TaskRowRightsQuery { TaskIds = [below] }, Ct), pane.SubtaskRights);
         AssertSame(await mona.Tasks.GetAssignableAsync(subtask, Ct), pane.Assignable);
         AssertSame(await mona.Tasks.GetDestinationsAsync(subtask, Ct), pane.Destinations);
         AssertSame(await mona.Tasks.GetRecentAssigneesAsync(subtask, false, Ct), pane.RecentAssignees);

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 
@@ -10,6 +11,13 @@ public sealed record SectionView(long? Id, string? Name, IReadOnlyList<TaskRow> 
 {
     /// <summary>No section, without its tasks.</summary>
     public static SectionView None { get; } = new(null, null, []);
+
+    /// <summary>Whether the section is still being added.</summary>
+    [JsonIgnore]
+    public bool IsBeingAdded => Id < 0;
+
+    /// <summary>A section that is still being added under <paramref name="name" />, told from the others by <paramref name="id" />, which is below zero.</summary>
+    public static SectionView BeingAdded(long id, string name) => new(id, name, []);
 
     /// <summary>The section <paramref name="heading" /> heads, or no section when null, with <paramref name="tasks" />.</summary>
     public static SectionView From(SectionHeading? heading, IReadOnlyList<TaskRow> tasks) => new(heading?.Id, heading?.Name, tasks);

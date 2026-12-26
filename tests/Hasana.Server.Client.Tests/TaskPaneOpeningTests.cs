@@ -236,6 +236,7 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     {
         Task = task,
         Parent = parent,
+        SubtaskRights = [],
         Assignable = [],
         Destinations = [],
         RecentAssignees = [],

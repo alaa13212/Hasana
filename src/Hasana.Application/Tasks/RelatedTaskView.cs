@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Search;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -21,6 +22,9 @@ public sealed record RelatedTaskView(
 {
     /// <summary>Whether the reader may not read the task.</summary>
     public bool IsPrivate => Name is null;
+
+    /// <summary>The task <paramref name="other" /> being related, by a link told from the others by <paramref name="linkId" />, which is below zero.</summary>
+    public static RelatedTaskView BeingAdded(long linkId, SearchSuggestion other) => new(linkId, other.Id, other.Name, WorkStatus.ToDo);
 
     /// <summary>The task <paramref name="task" />, which needs its assignee loaded, related through <paramref name="link" />.</summary>
     public static RelatedTaskView From(TaskItem task, RelatedTaskLink link) =>
