@@ -32,11 +32,13 @@ internal sealed class RuleDayStanding
     public static async Task<RuleDayStanding> ReadAsync(HasanaDbContext db, TaskItem task, CancellationToken cancellationToken)
     {
         long taskId = task.Id;
-        List<TaskMoment> moments = await db.TaskActivities
-            .Where(entry => entry.Kind == ActivityKind.HomeAdded && db.TaskAncestors.Any(above => above.TaskId == taskId && above.AncestorId == entry.TaskId)
-                                                                 && !db.TaskHomes.Any(home => home.TaskId == taskId && home.ProjectId == entry.TargetId)
-                            || entry.TaskId == taskId && (KINDS.Contains(entry.Kind)
-                                                       || entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) && !WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!)))
+        IQueryable<TaskActivity> own = db.TaskActivities
+            .Where(entry => entry.TaskId == taskId && (KINDS.Contains(entry.Kind)
+                                                       || entry.Kind == ActivityKind.StatusChanged && WorkStatusExtensions.CLOSED_NAMES.Contains(entry.From!) && !WorkStatusExtensions.CLOSED_NAMES.Contains(entry.To!)));
+        IQueryable<TaskActivity> addedAbove = db.TaskAncestors.Where(above => above.TaskId == taskId)
+            .Join(db.TaskActivities, above => above.AncestorId, entry => entry.TaskId, (_, entry) => entry)
+            .Where(entry => entry.Kind == ActivityKind.HomeAdded && !db.TaskHomes.Any(home => home.TaskId == taskId && home.ProjectId == entry.TargetId));
+        List<TaskMoment> moments = await own.Concat(addedAbove)
             .GroupBy(entry => new { entry.Kind, entry.TargetId })
             .Select(entries => new TaskMoment(entries.Key.Kind, entries.Key.TargetId, entries.Max(entry => entry.At))).ToListAsync(cancellationToken);
         DateTimeOffset? resumedAt = await db.DueDatePauses.Where(pause => pause.TaskId == taskId).MaxAsync(pause => pause.ResumedAt, cancellationToken);
