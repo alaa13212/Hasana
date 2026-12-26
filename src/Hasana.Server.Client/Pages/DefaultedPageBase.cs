@@ -25,6 +25,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>The first read of a default, with the page it is for; null once it is taken.</summary>
     private (SavedViewTarget Page, Task<PageDefault?> Read)? _firstRead;
 
+    /// <summary>Whether the first default came from what this browser read lately, as what the page shows then does too.</summary>
+    private bool _isDefaultRecent;
+
     /// <summary>What the page asked for alongside its default, with what it asked by then; null when it did not or once it has read.</summary>
     private (object Asked, AskedRead Read)? _askedAlongside;
 
@@ -245,7 +248,8 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         RecentReading recent = new(Clock.GetTimestamp()) { CanShowOlder = true };
         PageDefault? read = await recent.RunAsync(() => Views.TryGetDefaultAsync(page), newer => TakeNewer(page, newer));
-        if (recent.IsRenewing)
+        _isDefaultRecent = recent.IsRenewing;
+        if (_isDefaultRecent)
             await Task.Delay(OPENING_DRAWN_IN, Clock);
 
         return read;
@@ -272,7 +276,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>Asks for what the page shows without a default while its first default is still being read, unless the address names something.</summary>
     private void AskAlongsideDefault()
     {
-        if (_firstRead is not var (page, read) || page != Target || read.IsCompleted || IsAddressNaming || _askedAlongside is not null)
+        if (_firstRead is not var (page, read) || page != Target || read.IsCompleted || _isDefaultRecent || IsAddressNaming || _askedAlongside is not null)
             return;
 
         if (AskEarly(Early) is { } asked)
