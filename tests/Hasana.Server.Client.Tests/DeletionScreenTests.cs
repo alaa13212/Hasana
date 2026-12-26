@@ -70,6 +70,27 @@ public sealed class DeletionScreenTests : LocalisedContextBase
         Assert.Contains(organisation, page.Find("#deleted-Goal-5").TextContent, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("en", DeletedKind.Form, "Form")]
+    [InlineData("ar", DeletedKind.Form, "نموذج")]
+    [InlineData("en", DeletedKind.ProjectTemplate, "Project template")]
+    [InlineData("ar", DeletedKind.ProjectTemplate, "قالب مشروع")]
+    [InlineData("en", DeletedKind.TaskTemplate, "Task template")]
+    [InlineData("ar", DeletedKind.TaskTemplate, "قالب مهمة")]
+    public void A_deleted_form_or_template_is_listed_as_what_it_is_and_restored(string code, DeletedKind kind, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default), [new DeletedItem(kind, 4, "Banner request", "Launch", MONA, DELETED, DELETED.AddDays(30), null)]);
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        Assert.Equal(words, page.Find($"#deleted-{kind}-4 .badge").TextContent);
+        AssertFitsAPhone(page);
+        page.Find($"#restore-{kind}-4").Click();
+
+        DeletedItemForm sent = Assert.Single(Server.Sent<IDeletionService, DeletedItemForm>(service => service.RestoreAsync(default!, default)));
+        Assert.Equal((kind, 4L), (sent.Kind, sent.Id));
+    }
+
     [Fact]
     public void Purging_asks_first_and_then_removes_the_item_for_good()
     {
@@ -95,6 +116,9 @@ public sealed class DeletionScreenTests : LocalisedContextBase
     [InlineData("ar", DeletedKind.Comment, DeletedKind.Task, "Set up the rig", "مهمته Set up the rig محذوفة أيضًا. استعدها أولًا.")]
     [InlineData("en", DeletedKind.Attachment, DeletedKind.Comment, "Looks good", "Its comment Looks good is deleted too. Restore that first.")]
     [InlineData("ar", DeletedKind.Attachment, DeletedKind.Comment, "Looks good", "تعليقه Looks good محذوف أيضًا. استعده أولًا.")]
+    [InlineData("en", DeletedKind.Form, DeletedKind.Project, "Launch", "Its project Launch is deleted too. Restore that first.")]
+    [InlineData("en", DeletedKind.TaskTemplate, DeletedKind.ProjectTemplate, "Campaign", "Its project template Campaign is deleted too. Restore that first.")]
+    [InlineData("ar", DeletedKind.TaskTemplate, DeletedKind.ProjectTemplate, "Campaign", "قالب المشروع Campaign الذي ينتمي إليه محذوف أيضًا. استعده أولًا.")]
     public void An_item_says_which_deleted_item_has_to_come_back_first_and_cannot_be_restored_yet(string code, DeletedKind kind, DeletedKind container, string name, string note)
     {
         UseLanguage(code);

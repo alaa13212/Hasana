@@ -24,7 +24,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         db.InboxItems.Where(item => item.RecipientId == scope.PersonId
                                     && (item.Comment == null || item.Comment.DeletedAt == null)
                                     && (item.StatusUpdateComment == null || item.StatusUpdateComment.DeletedAt == null)
-                                    && (item.Kind != NoticeKind.FormFullToday || item.FormId != null)
+                                    && (item.Kind != NoticeKind.FormFullToday || item.Form != null)
                                     && (item.TaskId == null || db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId))
                                     && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId))
                                     && (item.PortfolioId == null || db.Portfolios.Where(scope.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))

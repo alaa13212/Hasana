@@ -107,6 +107,44 @@ public sealed class RuleFormTests(PostgresContainer postgres) : RuleFixingTestsB
     }
 
     [Fact]
+    public async Task Deleting_a_form_names_the_rules_that_stop_first_and_restoring_it_repairs_them()
+    {
+        long banner = await Forms.OfferAsync("Banner request");
+        long rule = await Rules.MakeAsync(("Thank", Chosen(banner)), RuleCast.Say("Thanks"));
+        RuleUseQuery query = RuleUseQuery.Of(RuleThing.Form, banner);
+        Assert.Equal([(rule, true)], await StoppingAsync(Cast.Dina, query));
+        foreach (TestWorkspace.Member other in new[] { Cast.Mona, Cast.Omar })
+            await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => UsersOfAsync(other, query));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManySelected, () => UsersOfAsync(Cast.Dina, RuleUseQuery.Of(RuleThing.Form, banner, rule)));
+        await Forms.Of(Cast.Dina).DeleteFormAsync(banner, Ct);
+
+        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
+        RuleView read = await ReadAsync(rule);
+        Assert.Equal((RuleHealth.Stops, "Banner request"), (read.Health, Assert.Single(read.Faults).Name));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => UsersOfAsync(Cast.Dina, query));
+
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = banner }, Ct);
+
+        Assert.Empty((await ReadAsync(rule)).Faults);
+        await Forms.SendAsync((Cast.Omar, banner, "Mural"));
+        await Rules.RunAsync();
+        Assert.Equal(1, await RunsAsync(rule));
+    }
+
+    [Fact]
+    public async Task A_purged_form_keeps_its_name_in_the_rules_that_name_it()
+    {
+        long banner = await Forms.OfferAsync("Banner request");
+        long rule = await Rules.MakeAsync(("Thank", Chosen(banner)), RuleCast.Say("Thanks"));
+        await Forms.Of(Cast.Dina).DeleteFormAsync(banner, Ct);
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = banner }, Ct);
+        await Rules.RunAsync();
+
+        Assert.Equal("Banner request", Assert.Single((await ReadAsync(rule)).Faults).Name);
+    }
+
+    [Fact]
     public async Task A_form_that_went_with_its_purged_project_keeps_its_name_for_those_who_could_read_it()
     {
         long campaign = await Cast.Mona.CreateProjectAsync("Secret campaign", (Cast.ArtId, ItemVisibility.Private));

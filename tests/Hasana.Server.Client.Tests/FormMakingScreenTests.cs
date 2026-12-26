@@ -2,8 +2,10 @@ using Bunit;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -77,6 +79,32 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
 
         Assert.Equal([(BANNER, FormAudience.Organisation), (VIDEO, FormAudience.Nobody)], Server.Sent<IFormService, FormAudienceForm>(service => service.SetAudienceAsync(default!, default)).Select(form => (form.FormId, form.Audience)));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Delete", "The form Banner request is deleted and its link takes no more answers.", "A workspace admin can restore it for 30 days.")]
+    [InlineData("ar", "حذف", "يُحذف النموذج Banner request ولا يعود رابطه يستقبل إجابات.", "يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.")]
+    public void Deleting_a_form_asks_first_and_names_the_rules_that_use_it(string code, string delete, string told, string restorable)
+    {
+        UseLanguage(code);
+        Server.AnswerOneRuleUse();
+        Server.Answer<IFormService>(service => service.DeleteFormAsync(0, default));
+        IRenderedComponent<ProjectFormsPage> page = ShowForms();
+        page.Find($"#form-actions-{BANNER}-button").Click();
+        Assert.Equal(delete, page.Find($"#form-delete-{BANNER}").TextContent.Trim());
+
+        page.Find($"#form-delete-{BANNER}").Click();
+
+        string words = Flat(page.Find($"#form-delete-{BANNER}-dialog").TextContent);
+        Assert.Contains(told, words, StringComparison.Ordinal);
+        Assert.Contains(restorable, words, StringComparison.Ordinal);
+        page.AssertNamesRuleUse(Server, ($"form-delete-uses-{BANNER}-rules", RuleThing.Form, [BANNER]));
+        Assert.Empty(Server.CallsTo<IFormService>(service => service.DeleteFormAsync(0, default)));
+        AssertFitsAPhone(page);
+        page.Find($"#form-delete-{BANNER}-confirm").Click();
+
+        Assert.Equal([BANNER], Server.Sent<IFormService, long>(service => service.DeleteFormAsync(0, default)));
+        Assert.Empty(page.FindAll($"#form-delete-{BANNER}"));
     }
 
     [Theory]
@@ -344,7 +372,7 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Only the lead and Dispatchers of the owning team")]
-    [InlineData("ar", "لا ينشئ نماذج الفريق المالك ولا يغيّرها إلا قائده")]
+    [InlineData("ar", "لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده")]
     public void Whoever_may_not_change_the_form_is_told_so(string code, string told)
     {
         UseLanguage(code);

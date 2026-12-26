@@ -1,6 +1,8 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
+using Hasana.Application.Forms;
+using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
@@ -292,6 +294,34 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.True(await db.Attachments.AnyAsync(row => row.Id == attachment && row.DeletedAt == null, Ct));
+    }
+
+    [Fact]
+    public async Task A_form_restored_while_it_is_being_purged_is_never_purged()
+    {
+        IFormService forms = _workspace.Server.Api<IFormService>(_lina.Browser);
+        long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = _a, Name = "Banner request" }, Ct);
+        await forms.DeleteFormAsync(form, Ct);
+
+        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Form, Id = form }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_a} FOR UPDATE", Ct),
+            db => db.Database.ExecuteSqlAsync($"UPDATE forms SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {form}", Ct)));
+
+        Assert.Equal(form, Assert.Single((await forms.GetFormsAsync(_a, Ct)).Forms).Id);
+    }
+
+    [Fact]
+    public async Task A_project_template_restored_while_it_is_being_purged_is_never_purged()
+    {
+        IProjectTemplateService templates = _workspace.Server.Api<IProjectTemplateService>(_mona.Browser);
+        long template = await templates.CreateTemplateAsync(new NewProjectTemplateForm { Name = "Campaign", TeamId = _art }, Ct);
+        await templates.DeleteTemplateAsync(template, Ct);
+
+        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.ProjectTemplate, Id = template },
+            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_templates WHERE id = {template} FOR UPDATE", Ct),
+            db => db.Database.ExecuteSqlAsync($"UPDATE project_templates SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {template}", Ct)));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.True(await db.ProjectTemplates.AnyAsync(item => item.Id == template, Ct));
     }
 
     [Fact]

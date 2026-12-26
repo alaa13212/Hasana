@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 /// <inheritdoc />
-internal partial class _20261226023752_KeepArrivalsOfDeletedForms : Migration
+internal partial class KeepArrivalsOfDeletedForms : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

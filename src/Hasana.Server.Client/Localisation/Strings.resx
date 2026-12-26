@@ -219,6 +219,9 @@
   <data name="TeamHindranceKindDeletedGoals" xml:space="preserve">
     <value>Deleted goals that can still be restored</value>
   </data>
+  <data name="TeamHindranceKindDeletedProjectTemplates" xml:space="preserve">
+    <value>Deleted project templates that can still be restored</value>
+  </data>
   <data name="TeamHindranceKindDeletedTasks" xml:space="preserve">
     <value>Deleted tasks that can still be restored</value>
   </data>
@@ -3058,7 +3061,7 @@
     <value>That item is not on the deleted list.</value>
   </data>
   <data name="RefusalDeletedWithin" xml:space="preserve">
-    <value>A comment, task or project it belongs to is deleted too. Restore that first.</value>
+    <value>A comment, task, project or project template it belongs to is deleted too. Restore that first.</value>
   </data>
   <data name="DeleteTask" xml:space="preserve">
     <value>Delete task</value>
@@ -3117,6 +3120,15 @@
   <data name="DeletedKindGoal" xml:space="preserve">
     <value>Goal</value>
   </data>
+  <data name="DeletedKindForm" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="DeletedKindProjectTemplate" xml:space="preserve">
+    <value>Project template</value>
+  </data>
+  <data name="DeletedKindTaskTemplate" xml:space="preserve">
+    <value>Task template</value>
+  </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>Attachment</value>
   </data>
@@ -3140,6 +3152,9 @@
   </data>
   <data name="DeletedWithinProject" xml:space="preserve">
     <value>Its project {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinProjectTemplate" xml:space="preserve">
+    <value>Its project template {0} is deleted too. Restore that first.</value>
   </data>
   <data name="MoreActions" xml:space="preserve">
     <value>More actions</value>
@@ -7141,7 +7156,7 @@
     <value>Delete template</value>
   </data>
   <data name="DeleteTemplateIntro" xml:space="preserve">
-    <value>The template {0} is deleted for good. The projects made from it stay as they are.</value>
+    <value>The template {0} is deleted. The projects made from it stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="TemplateSections" xml:space="preserve">
     <value>Sections</value>
@@ -7582,7 +7597,13 @@
     <value>This form does not exist.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make and change its forms. An agent cannot.</value>
+    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms. An agent cannot.</value>
+  </data>
+  <data name="DeleteForm" xml:space="preserve">
+    <value>Delete form</value>
+  </data>
+  <data name="DeleteFormIntro" xml:space="preserve">
+    <value>The form {0} is deleted and its link takes no more answers. Answers people have not sent yet are lost for good. The tasks it made stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="RefusalFormNotOfferable" xml:space="preserve">
     <value>A team can offer only a form that sends to its own Intake.</value>
@@ -9067,7 +9088,7 @@
     <value>Tasks already made from it stay as they are.</value>
   </data>
   <data name="DeleteTaskTemplateIntro" xml:space="preserve">
-    <value>The template {0} is deleted for good. The tasks made from it stay as they are.</value>
+    <value>The template {0} is deleted. The tasks made from it stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
     <value>Give the template a name.</value>
@@ -12023,6 +12044,12 @@
   </data>
   <data name="ProjectActivityFormLinkReplaced" xml:space="preserve">
     <value>replaced the link of the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormDeleted" xml:space="preserve">
+    <value>deleted the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormRestored" xml:space="preserve">
+    <value>restored the form “{0}”</value>
   </data>
   <data name="OrganisationSettingPublicForms" xml:space="preserve">
     <value>Forms open to anyone</value>

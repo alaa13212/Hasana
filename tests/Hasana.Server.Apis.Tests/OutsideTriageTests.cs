@@ -205,13 +205,18 @@ public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormT
         long form = await OpenToAnyoneAsync();
         await SendAsync(form);
         await SendAsync(form);
-        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-            await db.Forms.Where(gone => gone.Id == form).ExecuteDeleteAsync(Ct);
+        await Forms.Of(Cast.Dina).DeleteFormAsync(form, Ct);
+        await AssertGroupedAsync();
 
-        IReadOnlyList<InboxItemView> items = await Cast.Workspace.Server.Api<IInboxService>(Cast.Dina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
+        await Deletion(Cast.Workspace.Admin).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = form }, Ct);
+        await AssertGroupedAsync();
 
-        InboxGroupView group = Assert.Single(items.Select(item => item.Group).Distinct())!;
-        Assert.Equal((2, "Outside sent 2 tasks to \u2068Art\u2069's Intake", null), (group.Count, group.Text, group.Subject));
+        async Task AssertGroupedAsync()
+        {
+            IReadOnlyList<InboxItemView> items = await Cast.Workspace.Server.Api<IInboxService>(Cast.Dina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
+            InboxGroupView group = Assert.Single(items.Select(item => item.Group).Distinct())!;
+            Assert.Equal((2, "Outside sent 2 tasks to \u2068Art\u2069's Intake", null), (group.Count, group.Text, group.Subject));
+        }
     }
 
     private protected override Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartAsync(Postgres, TODAY);

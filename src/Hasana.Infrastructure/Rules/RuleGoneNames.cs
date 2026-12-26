@@ -1,3 +1,4 @@
+using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -31,6 +32,10 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
             .Select(task => new RuleGoneName { Thing = RuleThing.Task, ThingId = task.Id, ProjectId = task.ProjectId, Name = task.Name }).ToListAsync(cancellationToken));
     }
 
+    public async Task KeepFormsAsync(IQueryable<Form> forms, CancellationToken cancellationToken) =>
+        db.RuleGoneNames.AddRange(await forms.Where(form => Namings.Any(naming => naming.Thing == RuleThing.Form && naming.ThingId == form.Id))
+            .Select(form => new RuleGoneName { Thing = RuleThing.Form, ThingId = form.Id, ProjectId = form.ProjectId, Name = form.Name }).ToListAsync(cancellationToken));
+
     public Task TraceFieldsAsync(long[] fieldIds, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(
             $"""
@@ -46,8 +51,7 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
     {
         await db.RuleGoneNames.Where(name => name.ProjectId == projectId
                                                    && (name.Thing == RuleThing.Role || !Namings.Any(naming => naming.Thing == name.Thing && naming.ThingId == name.ThingId))).ExecuteDeleteAsync(cancellationToken);
-        db.RuleGoneNames.AddRange(await db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId && Namings.Any(naming => naming.Thing == RuleThing.Form && naming.ThingId == form.Id))
-            .Select(form => new RuleGoneName { Thing = RuleThing.Form, ThingId = form.Id, ProjectId = projectId, Name = form.Name }).ToListAsync(cancellationToken));
+        await KeepFormsAsync(db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId), cancellationToken);
         IQueryable<CustomField> fields = db.CustomFields.Where(field => field.ProjectId == projectId);
         await TraceFieldsAsync(await fields.Select(field => field.Id).ToArrayAsync(cancellationToken), cancellationToken);
         db.RuleGoneNames.AddRange(await fields.Where(field => db.RuleFieldNamings.Any(naming => naming.FieldIds.Contains(field.Id)) || Namings.Any(naming => naming.Thing == RuleThing.Field && naming.ThingId == field.Id))

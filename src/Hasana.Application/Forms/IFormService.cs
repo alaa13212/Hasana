@@ -52,7 +52,12 @@ public interface IFormService
     /// <summary>Gives a Form a new link and has the one before lead nowhere; answers the key of the new one.</summary>
     Task<Guid> ReplaceLinkAsync(long formId, CancellationToken cancellationToken);
 
-    /// <summary>The open Form whose link has <paramref name="key" />, as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers.</summary>
+    /// <summary>
+    ///     Deletes a Form with everyone's Drafts of it, which do not come back with it, leaving the tasks it made or was filled in on; its link says it takes no answers.
+    /// </summary>
+    Task DeleteFormAsync(long formId, CancellationToken cancellationToken);
+
+    /// <summary>The open Form whose link has <paramref name="key" />, as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers or is deleted.</summary>
     Task<OpenFormView> GetOpenFormAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>

@@ -45,7 +45,7 @@ else
                   EmptyText="@Localizer[forms.CanChange ? "NoForms" : "NoOpenForms"]">
             <ItemTemplate Context="form">
                 <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" OnToggled="() => SetOpenAsync(form)" OnDuplicated="() => DuplicateAsync(form)"
-                         OnCopiedElsewhere="() => _copying!.ShowAsync(form)"/>
+                         OnCopiedElsewhere="() => _copying!.ShowAsync(form)" OnDeleted="() => DeleteAsync(form)"/>
             </ItemTemplate>
         </ItemList>
         <CopyFormDialog @ref="_copying" ProjectId="ProjectId"/>
@@ -103,6 +103,12 @@ else
     private async Task SetOpenAsync(FormSummary form)
     {
         await ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = form.Id, Audience = form.IsOpen ? FormAudience.Nobody : FormAudience.Organisation }, CancellationToken.None));
+        _ = Offered.LoadAsync();
+    }
+
+    private async Task DeleteAsync(FormSummary form)
+    {
+        await ActAsync(() => FormService.DeleteFormAsync(form.Id, CancellationToken.None));
         _ = Offered.LoadAsync();
     }
 }

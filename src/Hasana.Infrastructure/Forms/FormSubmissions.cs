@@ -53,7 +53,7 @@ internal sealed class FormSubmissions(
     {
         TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
         long projectId = await db.Forms.Where(form => form.LinkKey == submission.Key).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken)
-                         ?? throw new RefusedException(sender.UnknownLink);
+                         ?? throw new RefusedException(await db.Forms.WhyNoneAsync(submission.Key, cancellationToken) == Refusal.FormClosed ? Refusal.FormClosed : sender.UnknownLink);
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
         FormContent? read = null;
         if (sender.IsOutside)

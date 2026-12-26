@@ -157,7 +157,7 @@ public sealed class InboxItem
 
     public Project? Project { get; set; }
 
-    /// <summary>The Form the notice names, whose deletion leaves the item without it.</summary>
+    /// <summary>The Form the notice names, whose purge leaves the item without it.</summary>
     [DeleteBehavior(DeleteBehavior.SetNull)]
     public Form? Form { get; set; }
 

@@ -14,7 +14,7 @@ namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
 [Migration("20261226023752_KeepArrivalsOfDeletedForms")]
-partial class _20261226023752_KeepArrivalsOfDeletedForms
+partial class KeepArrivalsOfDeletedForms
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

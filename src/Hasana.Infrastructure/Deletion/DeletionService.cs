@@ -103,14 +103,23 @@ internal sealed class DeletionService(
 
     public async Task RestoreAsync(DeletedItemForm form, CancellationToken cancellationToken)
     {
-        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await RequireAdminAsync(cancellationToken);
         await kinds.Of(form.Kind).RestoreAsync(form.Id, cancellationToken);
     }
 
     public async Task PurgeAsync(DeletedItemForm form, CancellationToken cancellationToken)
     {
-        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await RequireAdminAsync(cancellationToken);
         await purges.PurgeAsync(form, cancellationToken);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.NotWorkspaceAdmin" /> anyone but a workspace admin, and every Agent.</summary>
+    private async Task RequireAdminAsync(CancellationToken cancellationToken)
+    {
+        if (session.IsAgent)
+            throw new RefusedException(Refusal.NotWorkspaceAdmin);
+
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
     }
 
     /// <summary>Marks the project's homes of the tasks it owns as the owner's, unless another project's home of the task already is, so that the first owner gets the task back last.</summary>

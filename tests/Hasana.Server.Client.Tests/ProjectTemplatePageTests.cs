@@ -350,10 +350,14 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.Equal("Mine", page.Find("#template-name").GetAttribute("value"));
     }
 
-    [Fact]
-    public void Deleting_asks_first_and_goes_to_the_team()
+    [Theory]
+    [InlineData("en", "The projects made from it stay as they are. A workspace admin can restore it for 30 days. Nobody is told.")]
+    [InlineData("ar", "وتبقى المشاريع المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا. ولا يُبلَّغ أحد.")]
+    public void Deleting_asks_first_and_goes_to_the_team(string code, string words)
     {
+        UseLanguage(code);
         IRenderedComponent<ProjectTemplatePage> page = Show();
+        Assert.EndsWith(words, page.Find("#delete-template-dialog p").TextContent.Trim(), StringComparison.Ordinal);
         Assert.Empty(Server.CallsTo<IProjectTemplateService>(service => service.DeleteTemplateAsync(0, default)));
 
         page.Find("#delete-template-confirm").Click();

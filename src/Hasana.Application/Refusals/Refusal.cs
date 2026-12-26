@@ -645,7 +645,7 @@ public enum Refusal
     /// <summary>No deleted item has this kind and id.</summary>
     UnknownDeletedItem,
 
-    /// <summary>The comment, task or project the item belongs to is deleted too and has to be restored first.</summary>
+    /// <summary>The comment, task, project or project template the item belongs to is deleted too and has to be restored first.</summary>
     DeletedWithin,
 
     /// <summary>The search text is longer than a search takes.</summary>
@@ -1090,13 +1090,13 @@ public enum Refusal
     /// <summary>No Form has this id, or the caller may not read the project of the Form they would change.</summary>
     UnknownForm,
 
-    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close and offer its Forms, and no agent does.</summary>
+    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close, offer and delete its Forms, and no agent does.</summary>
     FormChangeNotAllowed,
 
     /// <summary>The Form sends to another team's Intake or to nobody, so its team cannot offer it.</summary>
     FormNotOfferable,
 
-    /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
+    /// <summary>The Form is closed or deleted, or its project is completed, archived or deleted, so it takes no answers.</summary>
     FormClosed,
 
     /// <summary>The Form was changed after the answers were given to it.</summary>

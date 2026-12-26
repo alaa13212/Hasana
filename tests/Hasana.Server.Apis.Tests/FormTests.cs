@@ -84,7 +84,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
     }
 
     [Fact]
-    public async Task An_agent_makes_changes_opens_closes_and_offers_no_form_even_for_a_lead()
+    public async Task An_agent_makes_changes_opens_closes_offers_and_deletes_no_form_even_for_a_lead()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(Postgres);
         long team = await workspace.CreateTeamAsync("Print");
@@ -102,6 +102,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_offer_form", new Dictionary<string, object?> { ["formId"] = form }));
         await forms.SetAudienceAsync(new FormAudienceForm { FormId = form, Audience = FormAudience.Organisation }, Ct);
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_delete_form", new Dictionary<string, object?> { ["formId"] = form }));
 
         Assert.Equal([("Poster", true)], (await forms.GetFormsAsync(project, Ct)).Forms.Select(item => (item.Name, item.IsOpen)));
     }

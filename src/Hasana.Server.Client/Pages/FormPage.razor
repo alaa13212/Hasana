@@ -142,11 +142,11 @@ else
         await kept.Keeper.SaveWhenHiddenAsync(Document);
     }
 
-    /// <summary>Shows what another tab or device did to the draft.</summary>
+    /// <summary>Shows what was done to the draft elsewhere, and reads the Form again when the draft is gone, which it is once the Form is deleted.</summary>
     private async Task FollowDraftAsync()
     {
-        if (_kept is { } kept && _sent is null)
-            await kept.Keeper.FollowAsync();
+        if (_kept is { } kept && _sent is null && await kept.Keeper.FollowAsync())
+            await StartAgainAsync();
     }
 
     private Task DiscardWaitingAsync() => ActAsync(async () =>

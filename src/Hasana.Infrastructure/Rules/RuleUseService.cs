@@ -30,6 +30,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
             RuleThing.Person when query.TeamId is { } teamId => await OfLeavingAsync(teamId, query.Ids, cancellationToken),
             RuleThing.Person => await OfPeopleAsync(query.Ids, cancellationToken),
             RuleThing.Project => await OfProjectAsync(query.Ids, cancellationToken),
+            RuleThing.Form => await OfFormAsync(query.Ids, cancellationToken),
             RuleThing.Task => await OfTasksAsync(query.Ids, scope, cancellationToken),
             RuleThing.Team => await OfTeamAsync(query.Ids, cancellationToken),
             _ => throw new RefusedException(Refusal.UnknownOption),
@@ -132,6 +133,21 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         return (anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId != project.Id) })
             .With(OfIntakesOnFields(project.Id, fieldIds))
             .With(await OfIntakesOnTagsAsync(project.Id, tagIds, cancellationToken));
+    }
+
+    /// <summary>The Rules that name the one Form with an id in <paramref name="formIds" />.</summary>
+    private async Task<RuleSearch> OfFormAsync(IReadOnlyList<long> formIds, CancellationToken cancellationToken)
+    {
+        if (formIds.Count > 1)
+            throw new RefusedException(Refusal.TooManySelected);
+
+        long projectId = await db.Forms.Where(form => formIds.Contains(form.Id)).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
+        Task<Project> read = projects.RequireReadAsync(projectId, cancellationToken);
+        await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
+        if (session.IsAgent || !await projects.CanDispatchAsync((await read).TeamId, cancellationToken))
+            throw new RefusedException(Refusal.FormChangeNotAllowed);
+
+        return Naming(new NamedThings(RuleThing.Form, formIds));
     }
 
     /// <summary>The Rules that name one of the tasks with <paramref name="taskIds" /> in <paramref name="scope" />, or a subtask of one.</summary>

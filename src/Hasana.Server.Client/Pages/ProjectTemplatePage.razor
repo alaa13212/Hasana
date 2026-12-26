@@ -1,6 +1,7 @@
 @attribute [Route(ProjectTemplatePage.ROUTE)]
 @inherits TemplatePageBase<ProjectTemplateDetail>
 @using Hasana.Application.ProjectTemplates
+@using Hasana.Domain.Deletion
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
 @inject IProjectTemplateService Templates
@@ -35,7 +36,7 @@
         <ProjectTemplateEditor @ref="_editor" Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
         <TemplatePartSections Template="template" OnChanged="NoteChange"/>
         <ReviewRulesSection TemplateId="template.Id" TeamName="@template.TeamName" OnChanged="NoteChange"/>
-        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</DeleteTemplateSection>
+        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name, DeletionRetention.DAYS)</DeleteTemplateSection>
     }
     else
     {

@@ -36,7 +36,7 @@ internal sealed class TeamUseReader(
         IQueryable<TaskTemplate> assigning = db.TaskTemplates.Where(template => template.Tasks.Any(task => task.AssigneeTeamId == teamId));
         IQueryable<Form> forms = db.Forms.Where(form => form.IntakeTeamId == teamId);
         IQueryable<ProjectTemplate> templates = db.ProjectTemplates.Where(scope.ProjectTemplates);
-        IQueryable<ProjectTemplatePart> templateForms = db.TemplateFormsSendingTo(teamId);
+        IQueryable<ProjectTemplatePart> templateForms = db.TemplateFormsSendingTo(teamId).Where(part => db.ProjectTemplates.Any(template => template.Id == part.ProjectTemplateId));
         List<TeamUse> uses =
         [
             .. await assigning.Where(template => projects.Any(project => project.Id == template.ProjectId) || templates.Any(own => own.Id == template.ProjectTemplateId))

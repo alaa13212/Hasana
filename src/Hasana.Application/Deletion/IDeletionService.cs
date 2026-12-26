@@ -24,11 +24,12 @@ public interface IDeletionService
     Task<IReadOnlyList<DeletedItem>> GetDeletedAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Brings a deleted item back as it was, with what went with it, apart from a goal's connection that would now close a circle and its owner if they may no longer own it; workspace admins only. Refuses with <see cref="Refusal.UnknownDeletedItem" />
-    ///     and, while the comment, task or project it belongs to is deleted, <see cref="Refusal.DeletedWithin" />.
+    ///     Brings a deleted item back as it was, with what went with it; workspace admins only, and none of their Agents. These do not come back: a goal's connection that would now close
+    ///     a circle and its owner if they may no longer own it, the Drafts of a Form deleted by itself, and that such a Form was open if its team was retired since. Refuses with
+    ///     <see cref="Refusal.UnknownDeletedItem" /> and, while the comment, task, project or project template it belongs to is deleted, <see cref="Refusal.DeletedWithin" />.
     /// </summary>
     Task RestoreAsync(DeletedItemForm form, CancellationToken cancellationToken);
 
-    /// <summary>Removes a deleted item for good, with what went with it; workspace admins only. Refuses with <see cref="Refusal.UnknownDeletedItem" />.</summary>
+    /// <summary>Removes a deleted item for good, with what went with it; workspace admins only, and none of their Agents. Refuses with <see cref="Refusal.UnknownDeletedItem" />.</summary>
     Task PurgeAsync(DeletedItemForm form, CancellationToken cancellationToken);
 }

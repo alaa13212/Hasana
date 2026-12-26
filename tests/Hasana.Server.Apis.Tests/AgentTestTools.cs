@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.ProjectTemplates;
@@ -24,7 +25,7 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 [McpServerToolType]
 internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections, IGoalProgressService goalProgress, IGoalStatusUpdateService goalUpdates,
-    ITaskTemplateService taskTemplates, IRuleService rules, IProjectTemplatePartService templateParts)
+    ITaskTemplateService taskTemplates, IRuleService rules, IProjectTemplatePartService templateParts, IProjectTemplateService projectTemplates, IDeletionService deletions)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -156,6 +157,19 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Renames a goal.")]
     public Task RenameGoalAsync(long goalId, string name, CancellationToken cancellationToken) =>
         goals.RenameAsync(new GoalNameForm { GoalId = goalId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_delete_form", ReadOnly = false)]
+    [Description("Deletes a Form.")]
+    public Task DeleteFormAsync(long formId, CancellationToken cancellationToken) => forms.DeleteFormAsync(formId, cancellationToken);
+
+    [McpServerTool(Name = "test_delete_project_template", ReadOnly = false)]
+    [Description("Deletes a project template.")]
+    public Task DeleteProjectTemplateAsync(long templateId, CancellationToken cancellationToken) => projectTemplates.DeleteTemplateAsync(templateId, cancellationToken);
+
+    [McpServerTool(Name = "test_restore_deleted_item", ReadOnly = false)]
+    [Description("Restores a deleted item.")]
+    public Task RestoreDeletedItemAsync(DeletedKind kind, long id, CancellationToken cancellationToken) =>
+        deletions.RestoreAsync(new DeletedItemForm { Kind = kind, Id = id }, cancellationToken);
 
     [McpServerTool(Name = "test_delete_goal", ReadOnly = false)]
     [Description("Deletes a goal.")]

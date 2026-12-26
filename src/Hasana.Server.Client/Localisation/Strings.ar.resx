@@ -219,6 +219,9 @@
   <data name="TeamHindranceKindDeletedGoals" xml:space="preserve">
     <value>الأهداف المحذوفة التي ما زالت استعادتها ممكنة</value>
   </data>
+  <data name="TeamHindranceKindDeletedProjectTemplates" xml:space="preserve">
+    <value>قوالب المشاريع المحذوفة التي ما زالت استعادتها ممكنة</value>
+  </data>
   <data name="TeamHindranceKindDeletedTasks" xml:space="preserve">
     <value>المهام المحذوفة التي ما زالت استعادتها ممكنة</value>
   </data>
@@ -3058,7 +3061,7 @@
     <value>هذا العنصر ليس في قائمة المحذوفات.</value>
   </data>
   <data name="RefusalDeletedWithin" xml:space="preserve">
-    <value>تعليقه أو مهمته أو مشروعه محذوف أيضًا. استعده أولًا.</value>
+    <value>تعليقه أو مهمته أو مشروعه أو قالب مشروعه محذوف أيضًا. استعده أولًا.</value>
   </data>
   <data name="DeleteTask" xml:space="preserve">
     <value>حذف المهمة</value>
@@ -3117,6 +3120,15 @@
   <data name="DeletedKindGoal" xml:space="preserve">
     <value>هدف</value>
   </data>
+  <data name="DeletedKindForm" xml:space="preserve">
+    <value>نموذج</value>
+  </data>
+  <data name="DeletedKindProjectTemplate" xml:space="preserve">
+    <value>قالب مشروع</value>
+  </data>
+  <data name="DeletedKindTaskTemplate" xml:space="preserve">
+    <value>قالب مهمة</value>
+  </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>مرفق</value>
   </data>
@@ -3140,6 +3152,9 @@
   </data>
   <data name="DeletedWithinProject" xml:space="preserve">
     <value>مشروعه {0} محذوف أيضًا. استعده أولًا.</value>
+  </data>
+  <data name="DeletedWithinProjectTemplate" xml:space="preserve">
+    <value>قالب المشروع {0} الذي ينتمي إليه محذوف أيضًا. استعده أولًا.</value>
   </data>
   <data name="MoreActions" xml:space="preserve">
     <value>مزيد من الإجراءات</value>
@@ -7141,7 +7156,7 @@
     <value>حذف القالب</value>
   </data>
   <data name="DeleteTemplateIntro" xml:space="preserve">
-    <value>يُحذف القالب {0} نهائيًا. وتبقى المشاريع المُنشأة منه كما هي.</value>
+    <value>يُحذف القالب {0}. وتبقى المشاريع المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="TemplateSections" xml:space="preserve">
     <value>الأقسام</value>
@@ -7582,7 +7597,13 @@
     <value>هذا النموذج غير موجود.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها ولا يحذفها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+  </data>
+  <data name="DeleteForm" xml:space="preserve">
+    <value>حذف النموذج</value>
+  </data>
+  <data name="DeleteFormIntro" xml:space="preserve">
+    <value>يُحذف النموذج {0} ولا يعود رابطه يستقبل إجابات. وتضيع نهائيًا الإجابات التي لم تُرسل بعد. وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="RefusalFormNotOfferable" xml:space="preserve">
     <value>لا يعرض الفريق إلا نموذجًا يُرسل إلى طلباته.</value>
@@ -9067,7 +9088,7 @@
     <value>تبقى المهام المُنشأة منه كما هي.</value>
   </data>
   <data name="DeleteTaskTemplateIntro" xml:space="preserve">
-    <value>يُحذف القالب {0} نهائيًا. وتبقى المهام المُنشأة منه كما هي.</value>
+    <value>يُحذف القالب {0}. وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد.</value>
   </data>
   <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
     <value>أعطِ القالب اسمًا.</value>
@@ -12023,6 +12044,12 @@
   </data>
   <data name="ProjectActivityFormLinkReplaced" xml:space="preserve">
     <value>استبدل رابط النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormDeleted" xml:space="preserve">
+    <value>حذف النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormRestored" xml:space="preserve">
+    <value>استعاد النموذج «{0}»</value>
   </data>
   <data name="OrganisationSettingPublicForms" xml:space="preserve">
     <value>النماذج المفتوحة للجميع</value>

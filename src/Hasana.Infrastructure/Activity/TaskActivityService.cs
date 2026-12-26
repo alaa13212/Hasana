@@ -188,7 +188,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             return [];
 
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return (await db.Forms.Where(form => formIds.Contains(form.Id) && readableProjects.Contains(form.ProjectId))
+        return (await db.Forms.IgnoreQueryFilters().Where(form => formIds.Contains(form.Id) && form.Project.DeletedAt == null && readableProjects.Contains(form.ProjectId))
             .Select(form => form.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 

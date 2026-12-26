@@ -23,7 +23,7 @@ internal static class FormWritingExtensions
 
     /// <summary>The Form of <paramref name="forms" /> with <paramref name="formId" />, its project and its questions, not tracked; refuses unless it takes answers.</summary>
     public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken) =>
-        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken));
+        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(await forms.WhyNoneAsync(formId, cancellationToken)));
 
     /// <summary>Those of <paramref name="forms" /> that the team with <paramref name="teamId" /> offers and that take answers.</summary>
     public static IQueryable<Form> OfferedBy(this IQueryable<Form> forms, long teamId) => forms.Where(Form.IS_OFFERED_AND_OPEN).Where(form => form.Project.TeamId == teamId);
@@ -38,7 +38,15 @@ internal static class FormWritingExtensions
 
     /// <summary>The Form of <paramref name="forms" /> whose link has <paramref name="key" />, as <see cref="FindOpenAsync(IQueryable{Form}, long, CancellationToken)" /> reads it.</summary>
     public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
-        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken));
+        RequireOpen(await forms.ForAnswers().SingleOrDefaultAsync(form => form.LinkKey == key, cancellationToken) ?? throw new RefusedException(await forms.WhyNoneAsync(key, cancellationToken)));
+
+    /// <summary>What a link with <paramref name="key" /> that none of <paramref name="forms" /> has is refused with: <see cref="Refusal.FormClosed" /> for that of a Form deleted itself or with its project.</summary>
+    public static async Task<Refusal> WhyNoneAsync(this IQueryable<Form> forms, Guid key, CancellationToken cancellationToken) =>
+        await forms.IgnoreQueryFilters().AnyAsync(form => form.LinkKey == key, cancellationToken) ? Refusal.FormClosed : Refusal.UnknownForm;
+
+    /// <summary>What asking for the Form with <paramref name="formId" /> that <paramref name="forms" /> do not have is refused with, as for a link.</summary>
+    public static async Task<Refusal> WhyNoneAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken) =>
+        await forms.IgnoreQueryFilters().AnyAsync(form => form.Id == formId, cancellationToken) ? Refusal.FormClosed : Refusal.UnknownForm;
 
     /// <summary>The Public form whose link has <paramref name="key" />, read as an open one; refuses as <see cref="IPublicFormService" /> says.</summary>
     public static async Task<Form> FindPublicFormAsync(this HasanaDbContext db, Guid key, CancellationToken cancellationToken)
@@ -119,13 +127,7 @@ internal static class FormWritingExtensions
 
     private static IQueryable<Form> ForAnswers(this IQueryable<Form> forms) => forms.AsNoTracking().WithQuestions().Include(form => form.Project);
 
-    private static Form RequireOpen(Form? form)
-    {
-        if (form is null)
-            throw new RefusedException(Refusal.UnknownForm);
-
-        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
-    }
+    private static Form RequireOpen(Form form) => form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
 
     private static void Write(this FormQuestion question, FormQuestionForm content)
     {

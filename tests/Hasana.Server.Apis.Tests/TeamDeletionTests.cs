@@ -94,6 +94,37 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
     }
 
     [Fact]
+    public async Task A_deleted_project_template_of_the_team_is_in_the_way_until_it_is_purged()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long template = await Api<IProjectTemplateService>(film.Huda).CreateTemplateAsync(new NewProjectTemplateForm { Name = "Shoot", TeamId = film.Id }, Ct);
+        await Api<IProjectTemplateService>(film.Huda).DeleteTemplateAsync(template, Ct);
+
+        Assert.Equal([(TeamHindranceKind.DeletedProjectTemplates, 1, "Shoot")], await HindrancesAsync(Refusal.TeamNotEmpty, () => Removals.DeleteAsync(film.Id, Ct)));
+
+        await Api<IDeletionService>(Workspace.Admin).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.ProjectTemplate, Id = template }, Ct);
+        await Removals.DeleteAsync(film.Id, Ct);
+    }
+
+    [Fact]
+    public async Task Deleted_forms_and_templates_that_assign_to_the_team_go_untold_and_return_telling_of_it()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long template = await Templates.CreateOfAsync(new TemplateTaskForm { Name = "Launch", Assignee = TemplateAssignee.Team(film.Id) });
+        long form = await Forms.OpenAsync(content => content.Target = new FormTarget(film.Id));
+        await Templates.Of(Cast.Mona).DeleteTemplateAsync(template, Ct);
+        await Forms.Of(Cast.Dina).DeleteFormAsync(form, Ct);
+        Assert.Empty((await Removals.CheckAsync(film.Id, TeamRemoval.Delete, Ct)).Uses.Assigning);
+
+        await Removals.DeleteAsync(film.Id, Ct);
+        await Api<IDeletionService>(Workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.TaskTemplate, Id = template }, Ct);
+        await Api<IDeletionService>(Workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = form }, Ct);
+
+        Assert.Equal(TemplateAssignee.NOBODY with { DeletedTeamId = film.Id }, Assert.Single((await Templates.Of(Cast.Mona).GetTemplateAsync(template, Ct)).Tasks).Assignee);
+        Assert.Equal(FormTarget.InPlaceOf(film.Id), (await Forms.Of(Cast.Dina).GetFormAsync(form, Ct)).Target);
+    }
+
+    [Fact]
     public async Task A_review_or_decision_once_asked_of_the_team_is_in_the_way_even_when_it_is_over()
     {
         FilmTeam film = await AddFilmAsync();

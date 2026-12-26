@@ -279,7 +279,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         await _forms.Of(_cast.Omar).SendAsync(sent, Ct);
 
         await _cast.Workspace.Server.Api<IDeletionService>(_cast.Sami.Browser).DeleteProjectAsync(_cast.ProjectId, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
 
         async Task AssertClosedAsync()
         {

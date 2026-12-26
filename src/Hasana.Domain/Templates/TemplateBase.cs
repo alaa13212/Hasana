@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 
 namespace Hasana.Domain.Templates;
 
 /// <summary>What every template has: a name, who made it and when, and who changed it last and when.</summary>
-public abstract class TemplateBase : INamed
+public abstract class TemplateBase : DeletableBase, INamed
 {
     // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long Id { get; set; }
