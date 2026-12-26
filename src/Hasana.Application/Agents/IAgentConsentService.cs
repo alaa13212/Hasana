@@ -4,6 +4,7 @@ using Hasana.RemoteService;
 namespace Hasana.Application.Agents;
 
 [RemoteService]
+[SecretAnswer]
 public interface IAgentConsentService
 {
     /// <summary>

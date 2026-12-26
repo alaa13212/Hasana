@@ -84,4 +84,31 @@ public sealed class ReadScopeTests
         Assert.Equal([joined], new[] { joined, other }.AsQueryable().Where(ART_WORKER.Projects));
         Assert.Equal([joined], new[] { joined, other }.Select(project => new TaskItem { Project = project }).AsQueryable().Where(ART_WORKER.Tasks).Select(task => task.Project));
     }
+
+    [Fact]
+    public void A_task_of_an_unreadable_project_is_read_when_a_readable_one_lists_it_or_owns_or_lists_a_task_above_it()
+    {
+        Project secret = new() { Id = 1, Visibility = ItemVisibility.Private, TeamId = ENGINEERING };
+        Project other = new() { Id = 2, Visibility = ItemVisibility.Private, TeamId = ENGINEERING };
+        Project open = new() { Id = 3, TeamId = ENGINEERING };
+        TaskItem hidden = TaskOf(secret, secret, other);
+        TaskItem listed = TaskOf(secret, secret, open);
+        TaskItem owned = TaskOf(open, open);
+
+        Assert.Equal([listed], Read(hidden, listed));
+        Assert.Empty(Read(Below(secret, hidden), Below(other, hidden)));
+        Assert.Equal(4, Read(Below(secret, listed), Below(other, listed), Below(secret, owned), Below(other, hidden, owned)).Count);
+    }
+
+    private static TaskItem TaskOf(Project owner, params Project[] homes) =>
+        new() { ProjectId = owner.Id, Project = owner, Homes = homes.Select(home => new TaskHome { ProjectId = home.Id, Project = home }).ToList() };
+
+    private static TaskItem Below(Project owner, params TaskItem[] above)
+    {
+        TaskItem task = TaskOf(owner);
+        task.Ancestors = above.Select(ancestor => new TaskAncestor { Ancestor = ancestor }).ToList();
+        return task;
+    }
+
+    private static List<TaskItem> Read(params TaskItem[] tasks) => tasks.AsQueryable().Where(ART_WORKER.Tasks).ToList();
 }

@@ -140,7 +140,7 @@ People without an account can add files to a form only on an install with [malwa
 1. [Back up](backups.md) the database, then the files.
 2. `docker compose pull && docker compose up -d`.
 
-Migrations run when the container starts. Of several containers that start together, one migrates under a PostgreSQL lock while the others wait.
+Migrations run when the container starts. Of several containers that start together, one migrates under a PostgreSQL lock while the others wait. The same step turns PostgreSQL's JIT compilation off for Hasana's role in Hasana's database, because it slows large workspaces down. Behind a connection pooler this takes effect as the pooler opens new connections, so reconnect the pooler once after the first start. To keep JIT on, run `ALTER ROLE <role> IN DATABASE <database> SET jit = on`; Hasana leaves a saved setting alone.
 
 To migrate on your own schedule, set `Hasana__MigrateOnStart=false` and run `docker compose run --rm hasana migrate` before the upgrade; it applies pending migrations and exits. With automatic migration off, a container still refuses to start on a schema newer than it knows.
 

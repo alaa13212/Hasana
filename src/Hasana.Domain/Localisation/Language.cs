@@ -26,6 +26,8 @@ public sealed class Language
     /// <summary>The language of the current UI culture.</summary>
     public static Language Current => FromTag(CultureInfo.CurrentUICulture.Name) ?? WORKSPACE_DEFAULT;
 
+    private readonly Lazy<CultureInfo> _culture;
+
     /// <summary>The two-letter ISO code, such as ar.</summary>
     public string Code { get; }
 
@@ -37,7 +39,11 @@ public sealed class Language
     /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
     public string HtmlDirection => Direction.ToHtmlDirection();
 
-    private Language(string code) => Code = code;
+    private Language(string code)
+    {
+        Code = code;
+        _culture = new Lazy<CultureInfo>(() => BuildCulture(code));
+    }
 
     /// <summary>The listed language with this code, or null.</summary>
     public static Language? Find(string? code) => LISTED.FirstOrDefault(language => language.Code == code);
@@ -50,11 +56,25 @@ public sealed class Language
 
     /// <summary>
     /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a hyphen before a negative number, a point for
-    /// decimals, a comma between thousands and % right after the number. Platforms' culture data disagree on these, so they are set here.
+    /// decimals, a comma between thousands and % right after the number. Platforms' culture data disagree on these, so they are set here. Every call answers the same read-only culture.
     /// </summary>
-    public CultureInfo CreateCulture()
+    public CultureInfo CreateCulture() => _culture.Value;
+
+    /// <summary>Makes this language the culture of the running app.</summary>
+    public void Apply()
     {
-        CultureInfo culture = new(Code);
+        CultureInfo culture = CreateCulture();
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+    }
+
+    public override string ToString() => Code;
+
+    private static CultureInfo BuildCulture(string code)
+    {
+        CultureInfo culture = new(code);
         culture.DateTimeFormat.Calendar = new GregorianCalendar();
         culture.NumberFormat.NativeDigits = CultureInfo.InvariantCulture.NumberFormat.NativeDigits;
         culture.NumberFormat.DigitSubstitution = DigitShapes.None;
@@ -69,18 +89,8 @@ public sealed class Language
         culture.NumberFormat.CurrencyDecimalSeparator = ".";
         culture.NumberFormat.CurrencyGroupSeparator = ",";
         culture.DateTimeFormat.ShortDatePattern = SHORT_DATE_PATTERN;
-        return culture;
+        culture.NumberFormat = NumberFormatInfo.ReadOnly(culture.NumberFormat);
+        culture.DateTimeFormat = DateTimeFormatInfo.ReadOnly(culture.DateTimeFormat);
+        return CultureInfo.ReadOnly(culture);
     }
-
-    /// <summary>Makes this language the culture of the running app.</summary>
-    public void Apply()
-    {
-        CultureInfo culture = CreateCulture();
-        CultureInfo.DefaultThreadCurrentCulture = culture;
-        CultureInfo.DefaultThreadCurrentUICulture = culture;
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
-    }
-
-    public override string ToString() => Code;
 }
