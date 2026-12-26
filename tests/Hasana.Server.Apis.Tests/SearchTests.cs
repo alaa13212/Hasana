@@ -2,6 +2,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -155,6 +156,68 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await TaskIdsAsync(_omar, "classified"));
         Assert.Equal(0, (await SearchAsync(_omar, "classified 77")).Tasks.Total);
         Assert.Equal([task], await TaskIdsAsync(_mona, "classified"));
+    }
+
+    [Fact]
+    public async Task A_custom_field_value_counts_while_the_field_is_listed_and_its_project_lists_the_task_or_one_above_it()
+    {
+        long other = await _mona.CreateProjectAsync("Ideas", _art);
+        long parent = await _mona.QuickAddAsync(_public, "Quarterly numbers");
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = parent, ProjectId = other }, Ct);
+        long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Second quarter" }, Ct);
+        long field = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _public, Name = "Client" }, Ct);
+        foreach (long task in new[] { parent, child })
+            await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = task, FieldId = field, Text = "Zebra Ltd" }, Ct);
+
+        Assert.Equal([child, parent], await TaskIdsAsync(_omar, "zebra"));
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = field }, Ct);
+        Assert.Empty(await TaskIdsAsync(_omar, "zebra"));
+        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = field, IsListed = true }, Ct);
+        Assert.Equal([child, parent], await TaskIdsAsync(_omar, "zebra"));
+        await _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = parent, ProjectId = _public }, Ct);
+        Assert.Empty(await TaskIdsAsync(_omar, "zebra"));
+    }
+
+    [Fact]
+    public async Task An_attachment_counts_only_on_a_task_the_searcher_may_read_and_one_of_a_Private_note_or_a_project_never_does()
+    {
+        long hidden = await _mona.QuickAddAsync(_private, "Plain task");
+        await UploadAsync(hidden, "moonshot-task.pdf");
+        long note = await _workspace.Server.Api<IPrivateNoteService>(_mona.Browser).AddNoteAsync(Ct);
+        await Files(_mona).UploadAsync(new AttachmentPlace { PrivateNoteId = note }, "moonshot-note.pdf");
+        await Files(_mona).UploadAsync(new AttachmentPlace { ProjectId = _public }, "moonshot-project.pdf");
+
+        Assert.Equal(0, (await SearchAsync(_omar, "moonshot")).Tasks.Total);
+        Assert.Equal([hidden], await TaskIdsAsync(_mona, "moonshot"));
+        await AssignToOmarAsync(hidden);
+        Assert.Equal([hidden], await TaskIdsAsync(_omar, "moonshot"));
+    }
+
+    [Fact]
+    public async Task A_word_found_in_very_many_places_gives_the_same_tasks_order_pages_and_count_as_a_rare_one()
+    {
+        long named = await _mona.QuickAddAsync(_public, "Walnut shelf");
+        long commented = await _mona.QuickAddAsync(_public, "Shelf brackets");
+        await CommentAsync(commented, "Try walnut");
+        await _mona.QuickAddAsync(_private, "Walnut shelf surprise");
+
+        await AssertFoundAsync();
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.Database.ExecuteSqlAsync($"INSERT INTO comments (task_id, author_id, author_kind, body, created_at, search_text) SELECT task_id, author_id, author_kind, body, created_at, search_text FROM comments, generate_series(1, 1001) WHERE task_id = {commented}", Ct);
+        await AssertFoundAsync();
+        return;
+
+        async Task AssertFoundAsync()
+        {
+            foreach (string words in new[] { "walnut", "walnut shelf" })
+            {
+                Assert.Equal([named, commented], await TaskIdsAsync(_omar, words));
+                SearchGroup<TaskResult> second = (await SearchAsync(_omar, new SearchForm { Text = words, Kind = SearchKind.Task, Offset = 1, Count = 1 })).Tasks;
+                Assert.Equal((commented, 2), (Assert.Single(second.Items).Id, second.Total));
+                SearchGroup<TaskResult> past = (await SearchAsync(_omar, new SearchForm { Text = words, Kind = SearchKind.Task, Offset = 5 })).Tasks;
+                Assert.Equal((0, 2), (past.Items.Count, past.Total));
+            }
+        }
     }
 
     [Fact]
