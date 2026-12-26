@@ -38,17 +38,19 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
     /// <summary>The part a task is in on <paramref name="today" />, in a project whose completed work counts from <paramref name="since" />, or all of it when null.</summary>
     private Expression<Func<TaskHome, SectionedPart>> PartOf(DateTimeOffset? since, DateOnly today)
     {
-        IQueryable<long> late = db.TasksLateOn(today).Select(task => task.Id);
         IReadOnlyList<WorkStatus> inReview = OverviewCounts.ReviewStatuses;
-        return home => new SectionedPart
+        Expression<Func<TaskHome, bool, SectionedPart>> partOf = (home, isLate) => new SectionedPart
         {
             SectionId = home.SectionId!.Value,
             Part = home.Task.ClosedAt != null ? (since == null || home.Task.ClosedAt >= since ? SectionPart.Completed : null)
-                : late.Contains(home.TaskId) ? SectionPart.Late
+                : isLate ? SectionPart.Late
                 : home.Task.Status == WorkStatus.AwaitingDecision ? SectionPart.AwaitingDecision
                 : inReview.Contains(home.Task.Status) ? SectionPart.InReview
                 : SectionPart.OtherOpen,
         };
+        ParameterExpression row = Expression.Parameter(typeof(TaskHome), "row");
+        Expression isRowLate = Expression.Invoke(db.IsLateOn(today), Expression.Property(row, nameof(TaskHome.Task)));
+        return Expression.Lambda<Func<TaskHome, SectionedPart>>(Expression.Invoke(partOf, row, isRowLate), row);
     }
 
     private sealed class SectionedPart
