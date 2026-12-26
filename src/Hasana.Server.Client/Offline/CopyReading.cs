@@ -18,6 +18,9 @@ public sealed class CopyReading
     /// <summary>When the oldest copy read was made; null when Hasana answered everything.</summary>
     public DateTimeOffset? CopiedAt { get; private set; }
 
+    /// <summary>Whether a copy stands in at once for what Hasana has not answered, as the person waited for it before.</summary>
+    public bool IsOverdue { get; set; }
+
     /// <summary>Whether a copy stood in for an answer that may still come.</summary>
     public bool IsAnswerLate => _late.Count > 0;
 

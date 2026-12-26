@@ -4,7 +4,7 @@ using Hasana.RemoteService;
 namespace Hasana.Server.Client.Reading;
 
 /// <summary>Tells the calls that only read from those that may change something.</summary>
-internal static class ReadRoutes
+public static class ReadRoutes
 {
     /// <summary>What the names of calls that change nothing start with.</summary>
     private static readonly string[] PREFIXES = ["Get", "Has", "Find", "List", "Search", "Suggest"];

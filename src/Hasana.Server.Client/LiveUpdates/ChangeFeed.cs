@@ -22,6 +22,8 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     /// <summary>The wait before each attempt to ask again for the lists the hub failed to take in, the last one repeated.</summary>
     private static readonly TimeSpan[] RETRY_DELAYS = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
 
+    public event EventHandler? Heard;
+
     private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
     /// <summary>The items that somebody began to watch, with when they were read, or that nobody watches any more, since the hub was last told.</summary>
     private readonly Dictionary<LiveItem, long?> _due = new();
@@ -150,7 +152,11 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     }
 
     /// <summary>Tells everyone watching <paramref name="item" />, without holding up the updates after it.</summary>
-    private void Changed(LiveItem item) => _ = RunAsync(Hear(item), item);
+    private void Changed(LiveItem item)
+    {
+        Heard?.Invoke(this, EventArgs.Empty);
+        _ = RunAsync(Hear(item), item);
+    }
 
     /// <summary>
     ///     Opens the connection again after it broke, trying until it opens, the session has ended or nobody here watches anything,
@@ -176,6 +182,7 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             return;
 
         _returnedAt = clock.GetTimestamp();
+        Heard?.Invoke(this, EventArgs.Empty);
         await RunAsync(AllCallbacks(), item: null);
     }
 

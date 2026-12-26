@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
+using Hasana.Server.Client.Offline;
 
 namespace Hasana.Server.Client.Reading;
 
@@ -25,6 +26,9 @@ public sealed class RecentReading(long newSince)
     /// <summary>Whether an answer asked for before <see cref="NewSince" /> is taken too, and asked for anew.</summary>
     public bool CanShowOlder { get; init; }
 
+    /// <summary>Whether an answer that Hasana took too long for has been waited for already.</summary>
+    public bool IsOverdue { get; private set; }
+
     /// <summary>What Hasana is asked after.</summary>
     public Task WhenReady { get; init; } = Task.CompletedTask;
 
@@ -43,18 +47,22 @@ public sealed class RecentReading(long newSince)
         async Task ShowNewerAsync()
         {
             if (await HasNewerAsync())
-                showNewer(await new RecentReading(NewSince).RunAsync(read));
+                showNewer(await Again().RunAsync(read));
         }
     }
+
+    /// <summary>A reading of the same after <see cref="HasNewerAsync" />, which takes nothing older and does not wait again for what took too long.</summary>
+    public RecentReading Again() => new(newSince) { IsOverdue = IsOverdue };
 
     /// <summary>Has later calls belong to no reading.</summary>
     public void End() => _isOver = true;
 
-    /// <summary>Asks anew for everything taken from before, once what was read had its turn to show; whether any of it is answered otherwise now or could not be read.</summary>
+    /// <summary>Asks anew for everything taken from before, once what was read had its turn to show; whether any of it is answered otherwise now, not in time or not at all.</summary>
     public async Task<bool> HasNewerAsync()
     {
         await Task.Yield();
         await WhenReady;
+        CopyReading asked = CopyReading.Start();
         try
         {
             return (await Task.WhenAll(_renewals.Select(renewal => renewal()))).Contains(false);
@@ -62,6 +70,11 @@ public sealed class RecentReading(long newSince)
         catch (Exception failure) when (failure is RefusedException or RemoteServiceException)
         {
             return true;
+        }
+        finally
+        {
+            asked.End();
+            IsOverdue = asked.IsAnswerLate;
         }
     }
 

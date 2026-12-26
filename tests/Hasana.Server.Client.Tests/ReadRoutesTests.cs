@@ -1,0 +1,42 @@
+using System.Reflection;
+using Hasana.Application.MyWork;
+using Hasana.RemoteService;
+using Hasana.Server.Client.Reading;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Which calls count as reads, after which what was read before may still be shown.</summary>
+public sealed class ReadRoutesTests
+{
+    /// <summary>The calls named otherwise than Get or Has that only read. Add one here only when it changes nothing.</summary>
+    private static readonly string[] OTHER_READS =
+    [
+        "DependencyService/FindLinkable",
+        "InviteService/List",
+        "MentionService/Find",
+        "MentionService/Suggest",
+        "PaletteService/Find",
+        "PersonService/List",
+        "RelatedTaskService/FindRelatable",
+        "ReportListService/Find",
+        "RuleUseService/FindRulesUsing",
+        "SearchService/Name",
+        "SearchService/Search",
+        "SearchService/Suggest",
+    ];
+
+    [Fact]
+    public void A_call_not_named_Get_or_Has_counts_as_a_read_only_when_it_is_known_to_change_nothing() =>
+        Assert.Equal(OTHER_READS, ReadsOf(method => !IsNamedAsRead(method)));
+
+    [Fact]
+    public void Every_call_that_counts_as_a_read_answers_something() =>
+        Assert.Empty(ReadsOf(method => !method.ReturnType.IsGenericType));
+
+    private static bool IsNamedAsRead(MethodInfo method) => method.Name.StartsWith("Get", StringComparison.Ordinal) || method.Name.StartsWith("Has", StringComparison.Ordinal);
+
+    /// <summary>The routes that count as reads of the service methods that <paramref name="isMeant" /> picks, sorted.</summary>
+    private static IReadOnlyList<string> ReadsOf(Func<MethodInfo, bool> isMeant) =>
+        typeof(IMyWorkService).Assembly.GetTypes().Where(type => type.GetCustomAttribute<RemoteServiceAttribute>() is not null).SelectMany(type => type.GetMethods()).Where(isMeant)
+            .Select(method => RemoteRoutes.RouteOf(method.DeclaringType!.Name, method.Name)).Where(ReadRoutes.IsRead).Order(StringComparer.Ordinal).ToList();
+}

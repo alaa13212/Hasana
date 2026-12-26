@@ -65,10 +65,13 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
 
     /// <summary>
     ///     How long to wait for the answer to <paramref name="read" />, asked for at <paramref name="askedAt" />: what is left of
-    ///     <see cref="FIRST_PATIENCE" /> until Hasana has answered this page, except for who is signed in when nobody takes a late answer to that.
+    ///     <see cref="FIRST_PATIENCE" /> until Hasana has answered this page, except for who is signed in when nobody takes a late answer to that; no time for a reading that is overdue.
     /// </summary>
     private TimeSpan PatienceFor(StoredRead read, DateTimeOffset askedAt)
     {
+        if (CopyReading.Current is { IsOverdue: true })
+            return TimeSpan.Zero;
+
         DateTimeOffset firstAskedAt = _firstAskedAt ??= askedAt;
         if (connection.AnsweredAt is not null || connection.IsOffline || (read.Route == StoredReads.STATE && CopyReading.Current is null))
             return PATIENCE;

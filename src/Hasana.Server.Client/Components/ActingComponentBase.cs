@@ -356,6 +356,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private async Task ExecuteReadAsync(long version, RecentReading recent, CancellationToken cancellationToken)
     {
         CopyReading reading = StartReading();
+        reading.IsOverdue = recent.IsOverdue;
         RecentReading.Current = ShouldShowRecent ? recent : null;
         try
         {
@@ -412,7 +413,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             return;
         }
 
-        await RunLoadAsync(new RecentReading(recent.NewSince));
+        await RunLoadAsync(recent.Again());
         if (!_isDisposed)
             StateHasChanged();
     }

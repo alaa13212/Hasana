@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Components;
@@ -16,21 +17,30 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>What a screen opened again shows before Hasana answers it.</summary>
 public sealed class RecentAnswersTests : BunitContext
 {
-    private const string READ = "ProjectService/GetProject";
+    private const string READ = "TaskService/GetTask";
+    private const string LIST = "TagService/GetTags";
     private const string CHANGE = "TaskService/SetStatus";
     private const string OLD = "old";
     private const string NEW = "new";
 
+    private static readonly JsonElement[] ARGUMENTS = [RemoteJson.ToElement(11L)];
+
     private readonly TextServer _server = new();
     private readonly FakeTimeProvider _clock = new();
+    private readonly StubChangeFeed _feed = new();
+    private readonly Connection _connection;
+    private readonly DeviceCopies _copies;
     private readonly RecentAnswers _recent;
 
     public RecentAnswersTests()
     {
-        _recent = new RecentAnswers(_server, _clock);
+        _connection = new Connection(_clock);
+        _copies = new DeviceCopies(new StubBrowserCopies(), _clock);
+        _recent = new RecentAnswers(new CopiedReads(_server, _connection, _copies, _clock), _clock);
         Services.AddSingleton<IRemoteServiceInvoker>(_recent);
-        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Services.AddSingleton<IConnection>(new Connection(_clock));
+        _feed.Heard += _recent.ForgetAtChange;
+        Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IConnection>(_connection);
         Services.AddSingleton<TimeProvider>(_clock);
     }
 
@@ -138,6 +148,54 @@ public sealed class RecentAnswersTests : BunitContext
         Assert.Empty(Open(shouldShowRecent: false).Markup);
     }
 
+    [Fact]
+    public async Task A_live_update_has_the_next_screen_wait_for_Hasana()
+    {
+        Visit(OLD);
+        await _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 11));
+
+        _server.Hold();
+
+        Assert.Empty(Open().Markup);
+    }
+
+    [Fact]
+    public async Task A_screen_opened_again_is_noted_as_a_copy_as_soon_as_Hasana_takes_too_long_and_no_later()
+    {
+        await _copies.BelongToAsync(DefaultServerAnswers.ADMIN.Id);
+        Visit(OLD);
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        again.WaitForState(() => _server.ReadCount == 2);
+        _clock.Advance(CopiedReads.PATIENCE - TimeSpan.FromSeconds(1));
+        Assert.Equal(OLD, again.Markup);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        again.WaitForAssertion(() => Assert.Equal($"{OLD} (copy)", again.Markup));
+
+        answer.SetResult(NEW);
+        again.WaitForAssertion(() => Assert.Equal(NEW, again.Markup));
+    }
+
+    [Fact]
+    public async Task What_a_screen_does_to_its_answer_does_not_show_on_the_next_one()
+    {
+        List<string> first = await ReadListAsync();
+        List<string> second = await ReadListAsync();
+        second.Clear();
+        first.Clear();
+
+        Assert.Equal([OLD], await ReadListAsync());
+        Assert.Equal(1, _server.ReadCount);
+    }
+
+    /// <summary>Reads a list as a screen that takes what was read before.</summary>
+    private Task<List<string>> ReadListAsync()
+    {
+        _server.Text = OLD;
+        return new RecentReading(0) { CanShowOlder = true }.RunAsync(() => _recent.InvokeAsync<List<string>>(LIST, [], CancellationToken.None), _ => { });
+    }
+
     private IRenderedComponent<Screen> Visit(string text)
     {
         _server.Text = text;
@@ -165,9 +223,9 @@ public sealed class RecentAnswersTests : BunitContext
 
         protected override Task OnInitializedAsync() => LoadAsync();
 
-        protected override async Task ReadAsync(CancellationToken cancellationToken) => _text = await Server.InvokeAsync<string>(READ, [], cancellationToken);
+        protected override async Task ReadAsync(CancellationToken cancellationToken) => _text = await Server.InvokeAsync<string>(READ, ARGUMENTS, cancellationToken);
 
-        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Refusal?.ToString() ?? _text);
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Refusal?.ToString() ?? (CopiedAt is null ? _text : $"{_text} (copy)"));
     }
 
     /// <summary>A server that answers every read with one text, as Hasana would send it.</summary>
@@ -188,7 +246,8 @@ public sealed class RecentAnswersTests : BunitContext
         public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
         {
             ReadCount++;
-            byte[] json = JsonSerializer.SerializeToUtf8Bytes(_held is { } held ? await held.Task : Text);
+            string text = _held is { } held ? await held.Task : Text;
+            byte[] json = route == LIST ? JsonSerializer.SerializeToUtf8Bytes<string[]>([text]) : JsonSerializer.SerializeToUtf8Bytes(text);
             return new RemoteAnswer<TResult>(JsonSerializer.Deserialize<TResult>(json)!, json);
         }
 
