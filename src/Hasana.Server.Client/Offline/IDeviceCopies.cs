@@ -29,8 +29,8 @@ public interface IDeviceCopies
     /// <summary>The projects and tasks with a copy, the one read last first.</summary>
     Task<IReadOnlyList<LiveItem>> ListItemsAsync();
 
-    /// <summary>The copies about neither a project nor a task, the one read last first.</summary>
-    Task<IReadOnlyList<StoredList>> ListListsAsync();
+    /// <summary>Every copy with its label, the one read last first.</summary>
+    Task<IReadOnlyList<LabelledRead>> ListCopiesAsync();
 
     /// <summary>Removes the copies about <paramref name="items" />.</summary>
     Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items);

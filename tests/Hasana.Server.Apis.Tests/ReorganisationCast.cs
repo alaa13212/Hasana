@@ -41,7 +41,7 @@ internal sealed class ReorganisationCast : IAsyncDisposable
     public static async Task<ReorganisationCast> StartAsync(PostgresContainer postgres, TeamRole? hudaRole = TeamRole.Member) => await FillAsync(await TestWorkspace.StartAsync(postgres), hudaRole);
 
     /// <summary>As <see cref="StartAsync" /> with Huda a Member of Art, on a database of its own, for tests that wait for its locks.</summary>
-    public static async Task<ReorganisationCast> StartIsolatedAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres), TeamRole.Member);
+    public static async Task<ReorganisationCast> StartAloneAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartAloneAsync(postgres), TeamRole.Member);
 
     /// <summary>A deliverable named <paramref name="name" /> asked of Engineering, for Tariq to route to Omar, and of <paramref name="alsoAsked" /> directly.</summary>
     public DeliverableForm ThroughTariqToOmar(string name, params TestWorkspace.Member[] alsoAsked) =>

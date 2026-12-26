@@ -29,7 +29,7 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
     public async Task The_hub_ends_up_with_exactly_what_is_still_watched_after_components_came_and_went(int seed)
     {
         HubTrouble hub = new();
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, hub.Configure);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, hub.Configure);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         List<LiveItem> items = [new(LiveItemKind.Project, project), new(LiveItemKind.ProjectFields, project), LiveItem.ProjectList, new(LiveItemKind.Drafts, cast.Mona.Id)];

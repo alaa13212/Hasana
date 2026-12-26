@@ -24,6 +24,9 @@ internal sealed class TaskRows(HasanaDbContext db, IGivenLikes likes) : ITaskRow
 
     public async Task<ILookup<long?, TaskRow>> ReadGroupedAsync<TItem>(TaskRowsSource<TItem> source, CancellationToken cancellationToken)
     {
+        if (!await source.Items.AnyAsync(cancellationToken))
+            return Enumerable.Empty<GroupedTaskRow>().ToLookup(row => row.GroupId, row => row.Row);
+
         List<GroupedTaskRow> rows = await source.Items
             .WherePart(source.Task, source.Reader.Scope.Tasks)
             .Select(GroupedRowOf(source))

@@ -26,7 +26,7 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));

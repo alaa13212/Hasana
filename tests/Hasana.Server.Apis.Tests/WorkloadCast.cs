@@ -34,7 +34,7 @@ internal sealed class WorkloadCast : IAsyncDisposable
 
     public static async Task<WorkloadCast> StartAsync(PostgresContainer postgres)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await workspace.CreateTeamAsync("Art");
         long characters = await workspace.CreateTeamAsync("Characters", art);
         long design = await workspace.CreateTeamAsync("Design");

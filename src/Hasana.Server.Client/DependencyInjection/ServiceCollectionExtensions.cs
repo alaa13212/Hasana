@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeviceStore, DeviceStore>();
         services.AddScoped(provider => new EarlyAnswers(ActivatorUtilities.CreateInstance<RemoteServiceInvoker>(provider), provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<IEarlyAnswers>(provider => provider.GetRequiredService<EarlyAnswers>());
+        services.AddScoped<IFirstReads, FirstReads>();
         services.AddScoped<ITaskPaneOpening, TaskPaneOpening>();
         services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(),
             provider.GetRequiredService<IDeviceCopies>(), provider.GetRequiredService<TimeProvider>()));
@@ -87,7 +88,7 @@ public static class ServiceCollectionExtensions
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();
             IDeviceCopies copies = provider.GetRequiredService<IDeviceCopies>();
             Uri hubUrl = navigation.ToAbsoluteUri(LiveUpdateMessages.PATH);
-            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), () => _ = navigation.LeaveEndedSessionAsync(copies), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
         });
         return services;
     }

@@ -35,12 +35,18 @@ internal sealed class DeviceStore(
     /// <summary>How many of the copies whose access cannot be checked are read again at each refresh; the others go.</summary>
     public const int MOST_READ_AGAIN = 20;
 
+    /// <summary>How many of the projects and tasks whose copies named something out of reach are read again at each refresh.</summary>
+    public const int MOST_RESTORED = 20;
+
     private static readonly string NOTE_ROUTE = RemoteRoutes.RouteOf(nameof(IPrivateNoteService), nameof(IPrivateNoteService.GetNoteAsync));
     private static readonly StoredRead MY_TASKS = ReadOf(RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync)), RemoteJson.ToElement(new MyTasksQuery()));
     private static readonly StoredRead QUEUES = ReadOf(RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync)));
     private static readonly StoredRead PROJECTS = ReadOf(RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync)));
     private static readonly StoredRead ARRANGEMENT = ReadOf(RemoteRoutes.RouteOf(nameof(IHomePageService), nameof(IHomePageService.GetArrangementAsync)));
     private static readonly StoredRead CALENDAR = ReadOf(RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync)));
+
+    /// <summary>The reads whose copies went for naming something out of reach, though the person may still read what they are about.</summary>
+    private readonly HashSet<StoredRead> _dropped = [];
 
     private Task _refreshing = Task.CompletedTask;
 
@@ -89,6 +95,7 @@ internal sealed class DeviceStore(
             branding.ReloadAsync,
             () => StoreNotesAsync(current),
             () => RenewUncheckedAsync(since, current),
+            RestoreDroppedAsync,
             () => myTasks.RefreshAsync(listed),
         ];
         try
@@ -118,12 +125,12 @@ internal sealed class DeviceStore(
         }
     }
 
-    /// <summary>Removes the copies of projects and tasks the person may no longer read, and tells which stored lists may stay as they are.</summary>
+    /// <summary>Removes the copies of projects and tasks the person may no longer read or that name one of those, and tells which stored lists may stay as they are.</summary>
     private async Task<CheckedLists> RemoveUnreadableAsync()
     {
-        IReadOnlyList<LiveItem> stored = await copies.ListItemsAsync();
-        List<StoredList> named = (await copies.ListListsAsync()).Where(list => list.Label?.Names is not null).ToList();
-        List<CopiedItems> names = named.Select(list => list.Label!.Names!).ToList();
+        IReadOnlyList<LabelledRead> copied = await copies.ListCopiesAsync();
+        List<LiveItem> stored = copied.Select(copy => copy.Read.About).OfType<LiveItem>().Distinct().ToList();
+        List<CopiedItems> names = copied.Select(copy => copy.Label?.Names).OfType<CopiedItems>().ToList();
         CheckedIds taskIds = new(stored.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).Concat(names.SelectMany(items => items.TaskIds)));
         CheckedIds projectIds = new(stored.Where(item => item.Kind == LiveItemKind.Project).Select(item => item.Id).Concat(names.SelectMany(items => items.ProjectIds)));
         CheckedIds teamIds = new(names.SelectMany(items => items.TriagedTeamIds));
@@ -136,11 +143,24 @@ internal sealed class DeviceStore(
             teamIds.Lost.ExceptWith(left.TriagedTeamIds);
         }
 
-        await copies.ForgetAboutAsync(stored.Where(item => (item.Kind == LiveItemKind.Task ? taskIds : projectIds).Lost.Contains(item.Id)).ToList());
-        List<StoredList> standing = named.Where(list => list.Label!.Names is { } items
-                                                        && !taskIds.Lost.Overlaps(items.TaskIds) && !projectIds.Lost.Overlaps(items.ProjectIds) && !teamIds.Lost.Overlaps(items.TriagedTeamIds)).ToList();
+        HashSet<LiveItem> lost = stored.Where(item => (item.Kind == LiveItemKind.Task ? taskIds : projectIds).Lost.Contains(item.Id)).ToHashSet();
+        ILookup<bool, LabelledRead> byLoss = copied.Where(copy => copy.Label?.Names is not null).ToLookup(copy => copy.Label!.Names is { } items
+            && (taskIds.Lost.Overlaps(items.TaskIds) || projectIds.Lost.Overlaps(items.ProjectIds) || teamIds.Lost.Overlaps(items.TriagedTeamIds)));
+        HashSet<LiveItem> dropped = byLoss[true].Select(copy => copy.Read.About).OfType<LiveItem>().Where(item => !lost.Contains(item)).ToHashSet();
+        _dropped.UnionWith(copied.Select(copy => copy.Read).Where(read => read.About is { } about && dropped.Contains(about)));
+        await copies.ForgetAboutAsync([.. lost, .. dropped]);
         DateTimeOffset now = clock.GetUtcNow();
-        return new CheckedLists(standing.Where(list => list.Label!.IsFreshAt(now)).Select(list => list.Read).ToList(), standing.Count < named.Count);
+        return new CheckedLists(byLoss[false].Where(copy => copy.Read.About is null && copy.Label!.IsFreshAt(now)).Select(list => list.Read).ToList(),
+            dropped.Count > 0 || byLoss[true].Any(copy => copy.Read.About is null));
+    }
+
+    /// <summary>Reads again what the copies removed for naming something out of reach were about, for the ones read last.</summary>
+    private async Task RestoreDroppedAsync()
+    {
+        foreach (StoredRead read in _dropped.GroupBy(read => read.About).Take(MOST_RESTORED).SelectMany(reads => reads).ToList())
+            await TryAsync(() => ReadAgainAsync(read));
+
+        _dropped.Clear();
     }
 
     /// <summary>Asks for <paramref name="list" /> unless its copy is among <paramref name="current" />.</summary>
@@ -176,7 +196,7 @@ internal sealed class DeviceStore(
     private async Task RenewUncheckedAsync(DateTimeOffset since, HashSet<StoredRead> current)
     {
         int count = 0;
-        IReadOnlyList<StoredList> lists = await copies.ListListsAsync();
+        IEnumerable<LabelledRead> lists = (await copies.ListCopiesAsync()).Where(copy => copy.Read.About is null);
         DateTimeOffset now = clock.GetUtcNow();
         foreach (StoredRead read in lists.Where(list => !(list.Label is { } label && label.At >= since && label.At <= now)).Select(list => list.Read).Where(read => !current.Contains(read)))
         {
@@ -208,6 +228,6 @@ internal sealed class DeviceStore(
 
     /// <summary>What checking the stored lists found.</summary>
     /// <param name="Current">The lists that name nothing the person may no longer read and were stored lately.</param>
-    /// <param name="HasLoss">Whether a list names something the person may no longer read.</param>
+    /// <param name="HasLoss">Whether a list, or a copy about something the person may still read, names something they may no longer read.</param>
     private sealed record CheckedLists(IReadOnlyList<StoredRead> Current, bool HasLoss);
 }

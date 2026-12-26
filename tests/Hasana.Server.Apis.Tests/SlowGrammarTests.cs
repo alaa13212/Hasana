@@ -18,7 +18,7 @@ public sealed class SlowGrammarTests(PostgresContainer postgres)
     [InlineData(".js", "app.js", "const a = 1;\n")]
     public async Task A_language_that_loads_slowly_costs_an_opened_file_no_colours(string slowLanguage, string name, string content)
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<Func<ICodeHighlighter>>(() => new SlowHighlighter(slowLanguage))));
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));

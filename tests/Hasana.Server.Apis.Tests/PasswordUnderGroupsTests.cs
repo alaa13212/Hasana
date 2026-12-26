@@ -26,7 +26,6 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly Outbox _outbox = new();
 
     /// <summary>The browser of Huda, the workspace admin, signed in with her password.</summary>
     private readonly CookieContainer _huda = new();
@@ -34,18 +33,17 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     /// <summary>The browser of Mona, no workspace admin, signed in with the password of her invite.</summary>
     private readonly CookieContainer _mona = new();
 
-    private IsolatedDatabase _database = null!;
     private HasanaSession _server = null!;
     private int _askedBefore;
+
+    private Outbox Outbox => _server.Outbox;
 
     /// <summary>How many requests the provider got since the Team source switched.</summary>
     private int AskedCount => _server.Provider.RequestCount - _askedBefore;
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.TakeIsolatedDatabaseAsync();
-        HasanaServer host = new(_database.ConnectionString, HasanaServer.Email(_outbox));
-        _server = new HasanaSession(host, host.Clock, () => host.DisposeAsync());
+        _server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
         await _server.Api<ISetupService>(_huda).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _huda);
         await _server.Api<ITeamSourceService>(_huda).MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);
@@ -56,7 +54,6 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     public async ValueTask DisposeAsync()
     {
         await _server.DisposeAsync();
-        await _database.DisposeAsync();
     }
 
     [Theory]
@@ -411,7 +408,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     {
         IPasswordResetService resets = _server.Api<IPasswordResetService>(browser);
         await resets.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
-        return await resets.ResetAsync(new PasswordResetForm { Token = _outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
+        return await resets.ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
     }
 
     private async Task TakeAdminAwayAsync()

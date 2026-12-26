@@ -526,7 +526,7 @@ public sealed class ActingComponentBaseTests : BunitContext
     private ChangeFeed FeedOver(HttpMessageHandler network)
     {
         Uri hub = new("http://localhost/hubs/changes");
-        return new ChangeFeed(hub, () => new HubConnectionBuilder().WithUrl(hub, options => options.HttpMessageHandlerFactory = _ => network).Build(), () => { }, _clock, NullLogger<ChangeFeed>.Instance);
+        return new ChangeFeed(hub, () => new HubConnectionBuilder().WithUrl(hub, options => options.HttpMessageHandlerFactory = _ => network).Build(), () => { }, new Connection(_clock), _clock, NullLogger<ChangeFeed>.Instance);
     }
 
     private sealed class HoldingWatchFeed : IChangeFeed

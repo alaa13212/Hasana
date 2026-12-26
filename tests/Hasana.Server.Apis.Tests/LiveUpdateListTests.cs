@@ -147,7 +147,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
     [Fact]
     public async Task A_list_is_answered_with_what_changed_since_it_was_read_among_what_the_person_may_read()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.WebOnly);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         long secret = await cast.Mona.CreateProjectAsync("Budget", (cast.ArtId, ItemVisibility.Private));
@@ -180,7 +180,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
     [InlineData(3)]
     public async Task A_change_made_between_the_read_and_the_watch_is_heard_of(int count)
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.WebOnly);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         IChangeFeed feed = workspace.Server.ChangeFeed(cast.Mona.Browser);
@@ -209,7 +209,7 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
     [Fact]
     public async Task A_page_asks_for_all_its_items_in_one_message_again_after_its_connection_broke_and_leaves_them_in_one()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.WebOnly);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         List<long> tasks = new();

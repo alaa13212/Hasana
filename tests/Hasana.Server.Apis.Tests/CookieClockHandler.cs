@@ -25,7 +25,7 @@ internal sealed class CookieClockHandler(Func<FakeTimeProvider> fallback) : Dele
     private DateTimeOffset TimeOf(HttpRequestMessage request) =>
         request.Headers.TryGetValues(ScopedTimeProvider.HEADER, out IEnumerable<string>? values)
             ? ScopedTimeProvider.Parse(values.Single())
-            : fallback().GetUtcNow();
+            : (CallingTest.Of(request)?.World.Clock ?? fallback()).GetUtcNow();
 
     private static string Move(string value, TimeSpan by)
     {

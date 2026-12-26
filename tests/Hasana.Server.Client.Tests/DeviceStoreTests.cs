@@ -2,6 +2,7 @@ using Hasana.Application.DeviceCopies;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.PrivateNotes;
@@ -55,7 +56,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
     private IReadOnlyList<long> NotesRead => Server.Sent<IPrivateNoteService, long>(service => service.GetNoteAsync(default, default));
 
-    private IReadOnlyList<long> TasksRead => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(default, default));
+    private IReadOnlyList<long> TasksRead => Server.Sent<IDeviceCopyService, CopiedTasksQuery>(service => service.GetTasksAsync(default!, default)).SelectMany(query => query.TaskIds).ToList();
 
     public DeviceStoreTests()
     {
@@ -63,7 +64,6 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         Services.AddSingleton<IBrowserCopies>(_browser);
         DefaultServerAnswers.AnswerInbox(Server, [NoticeOf(NoticeKind.MilestoneLate) with { TaskId = TASK, ProjectId = NOTICE_PROJECT, TaskProjectId = PAGE_PROJECT, Subject = "Hero" }]);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [new ProjectSummary(PROJECT, "Launch", ProjectKind.Delivery, ItemVisibility.Private, 1, "Art")]);
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
         Services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(Server, provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), _clock));
     }
 
@@ -300,7 +300,37 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
         await StoreAsync();
 
-        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+        Assert.Equal(LIST_COUNT, (await Copies.ListCopiesAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+    }
+
+    [Fact]
+    public async Task Many_listed_tasks_are_stored_some_at_a_time_as_the_task_pane_reads_them()
+    {
+        MyTaskRow[] rows = Enumerable.Range(1, CopiedTasksQuery.MAX_COUNT + 1).Select(id => new MyTaskRow(new TaskRow(id, "Hero", WorkStatus.ToDo, 0), null, true)).ToArray();
+        await StoreAsync(new MyTasks([new MyTaskGroup(null, null, rows, [], [], [])]));
+        Services.GetRequiredService<IConnection>().Lose();
+
+        TaskDetail stored = await Services.GetRequiredService<ITaskService>().GetTaskAsync(rows[^1].Task.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(rows[^1].Task.Id, stored.Id);
+        foreach (string route in new[] { "CommentService/GetComments", "TaskActivityService/GetActivity", "RecordedDecisionService/GetForTask" })
+            Assert.Empty((await Copies.FindAsync(StoredRead.Find(route, [RemoteJson.ToElement(stored.Id)])!))!.ReadAnswer<object[]>()!);
+
+        Assert.All((await Copies.ListCopiesAsync()).Where(copy => copy.Read.About is { Kind: LiveItemKind.Task }), copy => Assert.NotNull(copy.Label!.Names));
+    }
+
+    [Fact]
+    public async Task A_listed_task_that_went_out_of_reach_leaves_no_copy()
+    {
+        StoredRead task = StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(TASK)])!;
+        await StoreAsync();
+        Assert.NotNull(await Copies.FindAsync(task));
+        Server.Answer<IDeviceCopyService, IReadOnlyList<CopiedTask>>(service => service.GetTasksAsync(default!, default), []);
+        _clock.Advance(DeviceCopies.FRESH_FOR);
+
+        await Device.RefreshAsync();
+
+        Assert.Null(await Copies.FindAsync(task));
     }
 
     /// <summary>Stores everything once, with <paramref name="listed" /> as My Tasks, and forgets the calls for it.</summary>
@@ -309,7 +339,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         await OpenAsync();
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), listed ?? LISTED);
         await Device.RefreshAsync();
-        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+        Assert.Equal(LIST_COUNT, (await Copies.ListCopiesAsync()).Count(list => LISTS.Contains(list.Read.Route)));
         Server.ClearCalls();
     }
 

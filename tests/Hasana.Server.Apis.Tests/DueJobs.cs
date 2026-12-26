@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Runs the due jobs of <paramref name="types" /> on the server with <paramref name="services" />, without moving its clock.</summary>
-internal sealed class DueJobs(IServiceProvider services, params string[] types) : IDisposable
+/// <summary>Runs the due jobs of <paramref name="types" /> on the server with <paramref name="server" />, without moving its clock.</summary>
+internal sealed class DueJobs(HasanaSession server, params string[] types) : IDisposable
 {
     /// <summary>The longest a job takes to end, run here or by the server's own worker.</summary>
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromMinutes(2);
@@ -15,7 +15,7 @@ internal sealed class DueJobs(IServiceProvider services, params string[] types) 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly JobLane _lane = new(types, false);
-    private readonly JobWorker _worker = ActivatorUtilities.CreateInstance<JobWorker>(services);
+    private readonly JobWorker _worker = ActivatorUtilities.CreateInstance<JobWorker>(server.Services);
 
     /// <summary>Runs due jobs until <paramref name="isDone" /> holds; fails with <paramref name="failure" /> when no job is left and it still does not.</summary>
     /// <remarks>Reads the condition again once no job is left, because the server's own worker may have ended the last one meanwhile.</remarks>
@@ -31,11 +31,12 @@ internal sealed class DueJobs(IServiceProvider services, params string[] types) 
     /// <summary>Runs the next due job, or waits for one the server's own worker claimed to end; false when there is neither.</summary>
     public async Task<bool> TryRunNextAsync()
     {
-        if (await _worker.TryRunNextAsync(_lane, Ct).WaitAsync(JOB_TIMEOUT, TimeProvider.System, Ct))
+        bool hasRun = false;
+        await server.RunAsync(async () => hasRun = await _worker.TryRunNextAsync(_lane, Ct)).WaitAsync(JOB_TIMEOUT, TimeProvider.System, Ct);
+        if (hasRun)
             return true;
 
-        await using AsyncServiceScope scope = services.CreateAsyncScope();
-        HasanaDbContext db = scope.ServiceProvider.GetRequiredService<HasanaDbContext>();
+        await using HasanaDbContext db = server.OpenDatabase();
         IQueryable<Job> running = db.Jobs.AsNoTracking().Where(job => types.Contains(job.Type) && job.FailedAt == null && job.LeasedUntil != null);
         if (await running.FirstOrDefaultAsync(Ct) is not { } claimed)
             return false;

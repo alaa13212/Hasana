@@ -58,22 +58,22 @@ public sealed class BacklogHealthTests(PostgresContainer postgres) : IAsyncLifet
     [Fact]
     public async Task A_changed_Backlog_completion_window_decides_which_completed_tasks_count()
     {
-        await using TestWorkspace isolated = await TestWorkspace.StartIsolatedAsync(postgres);
-        IOrganisationSettingsService settings = isolated.Server.Api<IOrganisationSettingsService>(isolated.Admin.Browser);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
+        IOrganisationSettingsService settings = workspace.Server.Api<IOrganisationSettingsService>(workspace.Admin.Browser);
         OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
         form.BacklogCompletionWindowDays = 30;
         await settings.ChangeAsync(form, Ct);
-        long team = await isolated.CreateTeamAsync("Art");
-        TestWorkspace.Member sara = await isolated.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));
+        long team = await workspace.CreateTeamAsync("Art");
+        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));
         long backlog = await sara.CreateBacklogAsync("Chores", team);
         await sara.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = await sara.QuickAddAsync(backlog, "Done"), Status = WorkStatus.Done }, Ct);
-        isolated.Server.Clock.Advance(TimeSpan.FromDays(30));
+        workspace.Server.Clock.Advance(TimeSpan.FromDays(30));
 
-        Assert.Equal(new BacklogHealth(0, null, 1, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
+        Assert.Equal(new BacklogHealth(0, null, 1, 30), (await workspace.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
 
-        isolated.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Equal(new BacklogHealth(0, null, 0, 30), (await isolated.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
+        Assert.Equal(new BacklogHealth(0, null, 0, 30), (await workspace.Server.Api<IProjectOverviewService>(sara.Browser).GetOverviewAsync(backlog, Ct)).Headline?.Backlog);
     }
 
     [Fact]

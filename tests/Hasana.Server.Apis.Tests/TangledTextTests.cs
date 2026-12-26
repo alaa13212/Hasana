@@ -32,7 +32,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
         _project = await _mona.CreateProjectAsync("Spring release", _art);

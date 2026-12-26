@@ -49,7 +49,7 @@ internal sealed class AccountBrowsers(TestWorkspace workspace, TestWorkspace.Mem
     public async Task<CookieContainer> SignInThroughProviderAsync(params string[]? groups)
     {
         CookieContainer browser = new();
-        Assert.Equal(person.Id, (await Server.SignInThroughProviderAsync(browser, new ProviderAccount("huda-at-provider", person.Email, Groups: groups)))?.Id);
+        Assert.Equal(person.Id, (await Server.SignInThroughProviderAsync(browser, new ProviderAccount($"{person.Id}-at-provider", person.Email, Groups: groups)))?.Id);
         return browser;
     }
 

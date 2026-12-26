@@ -65,7 +65,7 @@ public sealed class RuleStopTests(PostgresContainer postgres) : RuleFinishedTest
     /// <summary>Adds a task whose Rules break off at their first move, does <paramref name="meanwhile" />, and lets moves work again.</summary>
     private async Task<long> BreakOffAsync(Func<Task> meanwhile)
     {
-        await using FailingWrites failing = await FailingWrites.OfMovesAsync(Cast);
+        using FailingWrites failing = FailingWrites.OfMoves(Cast);
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
         await Rules.RunUntilFailedAsync(1);
         await meanwhile();
