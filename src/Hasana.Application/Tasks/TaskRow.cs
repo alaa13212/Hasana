@@ -35,18 +35,16 @@ public sealed record TaskRow(
     {
         IQueryable<TaskItem> tasks = queries.Tasks;
         IQueryable<TaskItem> toReassign = queries.ToReassign;
-        IQueryable<TaskItem> late = queries.Late;
         IQueryable<DueDatePause> openPauses = queries.OpenPauses;
         IQueryable<Dependency> holding = queries.Holding;
-        Expression<Func<TaskItem, PersonSummary?, bool, TaskRow>> rowOf = (task, assignee, isInIntake) => new TaskRow(task.Id, task.Name, task.Status, tasks.Count(subtask => subtask.ParentId == task.Id),
+        Expression<Func<TaskItem, PersonSummary?, bool, bool, TaskRow>> rowOf = (task, assignee, isLate, isInIntake) => new TaskRow(task.Id, task.Name, task.Status, tasks.Count(subtask => subtask.ParentId == task.Id),
             assignee, task.Review != null,
             toReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
-            late.Any(item => item.Id == task.Id),
-            task.ClosedAt == null && openPauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
+            isLate, task.ClosedAt == null && openPauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
             holding.Count(dependency => dependency.BlockedTaskId == task.Id), task.IsMilestone, isInIntake, task.AssigneeTeam!.Name);
         ParameterExpression row = Expression.Parameter(typeof(TaskItem), "row");
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
-        return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
+        return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(queries.IsLate, row), Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
     }
 
     /// <summary>The row with <paramref name="count" /> as how many subtasks it has.</summary>

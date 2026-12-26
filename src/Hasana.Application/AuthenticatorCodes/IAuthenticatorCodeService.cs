@@ -21,6 +21,7 @@ public interface IAuthenticatorCodeService
     ///     <see cref="AddAsync" /> it; refuses with <see cref="Refusal.NoPasswordAccount" /> without a password account.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
+    [SecretAnswer]
     Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken);
 
     /// <summary>

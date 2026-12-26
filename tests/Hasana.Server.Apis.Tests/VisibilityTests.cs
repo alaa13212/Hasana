@@ -1,9 +1,13 @@
+using System.Data.Common;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -204,6 +208,20 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains("Reorganisation", html);
     }
 
+    [Fact]
+    public async Task Whether_another_project_lists_a_task_is_asked_of_that_task_alone_not_worked_out_for_the_whole_workspace()
+    {
+        ReadScope scope = new(_omar.Id, new ReadReach(false, false, [_characters], []));
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL enable_indexscan = off; SET LOCAL enable_indexonlyscan = off; SET LOCAL enable_bitmapscan = off", Ct);
+
+        List<string> plan = await ExplainAsync(db.Tasks.Where(scope.Tasks));
+
+        Assert.Contains(plan, line => line.Contains(" on task_homes ", StringComparison.Ordinal));
+        Assert.DoesNotContain(WorkedOutForAll(plan), line => line.Contains(" on task_homes ", StringComparison.Ordinal));
+    }
+
     private static async Task<long[]> VisibleAmongAsync(TestWorkspace.Member member, params long[] projectIds)
     {
         HashSet<long> wanted = [.. projectIds];
@@ -213,4 +231,23 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
             .Order()
             .ToArray();
     }
+
+    private static async Task<List<string>> ExplainAsync(IQueryable<TaskItem> tasks)
+    {
+        await using DbCommand command = tasks.CreateDbCommand();
+        command.CommandText = $"EXPLAIN {command.CommandText}";
+        await using DbDataReader reader = await command.ExecuteReaderAsync(Ct);
+        List<string> plan = new();
+        while (await reader.ReadAsync(Ct))
+            plan.Add(reader.GetString(0));
+
+        return plan;
+    }
+
+    /// <summary>The lines of <paramref name="plan" /> below the conditions PostgreSQL works out once for every row.</summary>
+    private static IEnumerable<string> WorkedOutForAll(IReadOnlyList<string> plan) =>
+        plan.Index().Where(line => line.Item.Trim().StartsWith("SubPlan ", StringComparison.Ordinal) && plan.Any(other => other.Contains($"(hashed {line.Item.Trim()})", StringComparison.Ordinal)))
+            .SelectMany(line => plan.Skip(line.Index + 1).TakeWhile(below => IndentOf(below) > IndentOf(line.Item)));
+
+    private static int IndentOf(string line) => line.Length - line.TrimStart().Length;
 }

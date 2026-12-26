@@ -14,6 +14,7 @@ public interface ISlackLinkService
     ///     Starts signing in with Slack. Refuses with <see cref="Refusal.SlackNotConnected" />, <see cref="Refusal.SlackTurnedOff" />, <see cref="Refusal.SlackNotWorking" />
     ///     or <see cref="Refusal.SlackNeedsHttps" />.
     /// </summary>
+    [SecretAnswer]
     Task<SlackSignIn> StartAsync(CancellationToken cancellationToken);
 
     /// <summary>

@@ -21,7 +21,7 @@ namespace Hasana.Server.Apis.LiveUpdates;
 ///     The hub a signed-in browser joins to hear that items it shows changed; it names the item and nothing more. A connection
 ///     closes before its session is due a re-check, and the browser returns with a new one.
 /// </summary>
-internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rights, IProjectService projects, IIntakeService intake, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, ITeamService teams, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session, TimeProvider clock) : Hub
+internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rights, IProjectService projects, IIntakeService intake, IAsanaImportService import, IAsanaMappingService mapping, IWorkloadService workload, ITeamService teams, IPortfolioService portfolios, IGoalService goals, IRuleService rules, ICurrentSession session, IRecentChanges recent, TimeProvider clock) : Hub
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
@@ -50,9 +50,46 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IWatchRights rig
         await Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName());
     }
 
+    /// <summary>As <see cref="WatchAsync" />; whether <paramref name="item" /> may have changed since the browser began to read it <paramref name="readAgo" /> ago.</summary>
+    [HubMethodName(LiveUpdateMessages.WATCH_READ)]
+    public async Task<bool> WatchReadAsync(LiveItem item, TimeSpan readAgo)
+    {
+        await WatchAsync(item);
+        return recent.NamedWithin(readAgo, [item]).Count > 0;
+    }
+
     /// <summary>Stops sending this connection messages about <paramref name="item" />.</summary>
     [HubMethodName(LiveUpdateMessages.UNWATCH)]
     public Task UnwatchAsync(LiveItem item) => Groups.RemoveFromGroupAsync(Context.ConnectionId, item.ToGroupName());
+
+    /// <summary>
+    ///     As <see cref="WatchAsync" /> for each item of <paramref name="list" />: starts sending messages about those the person can
+    ///     read and answers with the others, and with those that may have changed since the browser read them.
+    /// </summary>
+    [HubMethodName(LiveUpdateMessages.WATCH_ALL)]
+    public async Task<WatchAnswer> WatchAllAsync(WatchList list)
+    {
+        RequireList(list.Items);
+        accessor.HttpContext = Context.GetHttpContext();
+        IReadOnlySet<LiveItem> watchable = await rights.WatchableAmongAsync(list.Items, Context.ConnectionAborted);
+        await Task.WhenAll(watchable.Select(item => Groups.AddToGroupAsync(Context.ConnectionId, item.ToGroupName())));
+        return new WatchAnswer(list.Items.Where(item => !watchable.Contains(item)).ToList(), list.ReadAgo is { } readAgo ? recent.NamedWithin(readAgo, watchable) : []);
+    }
+
+    /// <summary>Stops sending this connection messages about each of <paramref name="items" />.</summary>
+    [HubMethodName(LiveUpdateMessages.UNWATCH_ALL)]
+    public Task UnwatchAllAsync(IReadOnlyList<LiveItem> items)
+    {
+        RequireList(items);
+        return Task.WhenAll(items.Select(UnwatchAsync));
+    }
+
+    /// <summary>Refuses more than <see cref="LiveUpdateMessages.MAX_ITEMS" /> items and any that is not <see cref="LiveItem.IsWatchedInLists" />.</summary>
+    private static void RequireList(IReadOnlyList<LiveItem> items)
+    {
+        if (items.Count > LiveUpdateMessages.MAX_ITEMS || items.Any(item => !item.IsWatchedInLists()))
+            throw new HubException(WATCH_REFUSED);
+    }
 
     /// <summary>How long a connection stays open whose session is due a re-check in <paramref name="untilRecheck" />.</summary>
     private static TimeSpan LifeOf(TimeSpan untilRecheck)

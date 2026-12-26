@@ -68,5 +68,5 @@ internal sealed class TaskRows(HasanaDbContext db, IGivenLikes likes) : ITaskRow
     }
 
     private Expression<Func<TaskItem, TaskRow>> RowOf(DateOnly today) =>
-        TaskRow.ReadWith(new TaskRowQueries(db.Tasks, db.TasksToReassign, db.TasksLateOn(today), db.OpenDueDatePauses, db.Dependencies.Where(Dependency.IS_HOLDING)));
+        TaskRow.ReadWith(new TaskRowQueries(db.Tasks, db.TasksToReassign, db.IsLateOn(today), db.OpenDueDatePauses, db.Dependencies.Where(Dependency.IS_HOLDING)));
 }
