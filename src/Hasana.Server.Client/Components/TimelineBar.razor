@@ -21,7 +21,7 @@
     </span>
     @if (Moved is { } moved)
     {
-        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="moved.Dates"/></span></span>
+        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="moved.Dates" IsExact="true"/></span></span>
     }
     <span class="timeline-label">
         <span class="timeline-task-name" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>

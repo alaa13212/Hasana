@@ -29,6 +29,14 @@ public static class NearDayText
         };
     }
 
+    /// <summary><paramref name="day" /> by its name on <paramref name="today" />: "Yesterday", "Today", "Tomorrow" or the day of the week, such as "Thursday", of the days after; null when it is further away.</summary>
+    public static string? DayName(this IStringLocalizer<Strings> localizer, DateOnly day, DateOnly today) => (day.DayNumber - today.DayNumber) switch
+    {
+        >= -1 and <= 1 => localizer.NearDay(day, today),
+        > 1 and < NEAR_DAYS => day.ToWeekday(),
+        _ => null,
+    };
+
     /// <summary>The day <paramref name="date" /> counts from today, such as "in 3 days" or "10 days ago".</summary>
     public static string CountedDay(this IStringLocalizer<Strings> localizer, FilterDate date) => localizer.DaysAway(date.Kind == RelativeDay.DaysAgo ? -date.Count : date.Count);
 
@@ -63,7 +71,7 @@ public static class NearDayText
     public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar? calendar) => localizer.ShortDates(new DateRange(null, day), calendar);
 
     /// <summary>
-    ///     The days of <paramref name="range" /> on one line as read today by <paramref name="calendar" />, such as "24 Dec", "5 Jan 2027" or "24 – 29 Dec"; empty for
+    ///     The days of <paramref name="range" /> on one line as read today by <paramref name="calendar" />, such as "24 Dec", "5 Jan 2028" or "24 – 29 Dec"; empty for
     ///     none, and whole while the calendar is null, still being read.
     /// </summary>
     public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => WrittenRange.From(range, calendar?.Today).Text;

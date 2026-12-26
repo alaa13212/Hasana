@@ -70,8 +70,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Start date", "1 Jun", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
-    [InlineData("ar", "تاريخ البدء", "1 يونيو", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
+    [InlineData("en", "Start date", "1 Jun 2026", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
+    [InlineData("ar", "تاريخ البدء", "1 يونيو 2026", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
     public void The_optional_columns_show_the_start_date_the_next_milestone_and_the_tasks_in_Intake(string code, string start, string startDate, string next, string intake, string count)
     {
         UseLanguage(code);

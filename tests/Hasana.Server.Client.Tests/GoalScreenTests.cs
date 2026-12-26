@@ -50,7 +50,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         { new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9), "8 – 9 Dec", "8 – 9 ديسمبر" },
         { new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 9), "9 Dec", "9 ديسمبر" },
         { new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 29), "1 Oct – 29 Dec", "1 أكتوبر – 29 ديسمبر" },
-        { new DateOnly(2026, 12, 20), new DateOnly(2027, 4, 10), "20 Dec – 10 Apr 2027", "20 ديسمبر – 10 أبريل 2027" },
+        { new DateOnly(2026, 12, 20), new DateOnly(2027, 4, 10), "20 Dec – 10 Apr", "20 ديسمبر – 10 أبريل" },
         { new DateOnly(2028, 3, 5), new DateOnly(2028, 3, 9), "5 – 9 Mar 2028", "5 – 9 مارس 2028" },
     };
 

@@ -521,8 +521,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name", "Assignee", "Due date", "Status", "9 Dec")]
-    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "9 ديسمبر")]
+    [InlineData("en", "Name", "Assignee", "Due date", "Status", "Tomorrow")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "غدًا")]
     public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string date)
     {
         UseLanguage(code);
