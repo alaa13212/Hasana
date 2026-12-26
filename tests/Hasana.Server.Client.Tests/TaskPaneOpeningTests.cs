@@ -216,7 +216,7 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         Services.GetRequiredService<ITaskPaneOpening>().Begin(new TaskPaneQuery { TaskId = TASK });
         await Services.GetRequiredService<ITaskService>().GetTaskAsync(TASK, Xunit.TestContext.Current.CancellationToken);
 
-        pane.WaitForAssertion(() => Assert.Contains(_copies.Texts.Keys, key => key.Contains(READ_TASK, StringComparison.Ordinal)));
+        pane.WaitForAssertion(() => Assert.Contains(_copies.Answers.Keys, key => key.Contains(READ_TASK, StringComparison.Ordinal)));
         Assert.DoesNotContain(READ_TASK, Server.Routes);
     }
 

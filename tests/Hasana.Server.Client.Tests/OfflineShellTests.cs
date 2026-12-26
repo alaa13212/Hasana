@@ -165,13 +165,13 @@ public sealed class OfflineShellTests : LocalisedContextBase
         await copies.BelongToAsync(DefaultServerAnswers.ADMIN.Id);
         await copies.ConfirmAsync();
         foreach (long id in new long[] { 12, 13 })
-            await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(id)])!, new StoredAnswer("{}"));
+            await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(id)])!, new StoredAnswer("{}"u8.ToArray()));
 
         Server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), asked => new CopiedItems { TaskIds = asked.TaskIds.Where(id => id != 13).ToList() });
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LetFirstStoringEndAsync(shell);
-        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"));
+        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"u8.ToArray()));
         await ReturnAsync(shell);
 
         await shell.WaitForAssertionAsync(async () => Assert.Equal([new LiveItem(LiveItemKind.Task, 12)], await copies.ListItemsAsync()));
@@ -233,7 +233,7 @@ public sealed class OfflineShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LetFirstStoringEndAsync(shell);
 
-        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"));
+        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"u8.ToArray()));
 
         await ReturnAsync(shell);
         _clock.Advance(OfflineKeeper.RETURN_SPREAD);

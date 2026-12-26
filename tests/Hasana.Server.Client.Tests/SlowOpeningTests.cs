@@ -170,7 +170,7 @@ public sealed class SlowOpeningTests : LocalisedContextBase
     {
         DeviceCopies copies = new(_browser, _clock);
         await copies.BelongToAsync(DefaultServerAnswers.ADMIN.Id);
-        await copies.KeepAsync(read, new StoredAnswer(JsonSerializer.Serialize(answer, RemoteJson.OPTIONS)));
+        await copies.KeepAsync(read, new StoredAnswer(JsonSerializer.SerializeToUtf8Bytes(answer, RemoteJson.OPTIONS)));
     }
 
     private async Task<IRenderedComponent<SignInGate>> OpenWithCopiesAsync()

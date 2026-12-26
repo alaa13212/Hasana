@@ -115,7 +115,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     [Fact]
     public async Task Member_loads_go_from_an_Intake_the_person_no_longer_triages()
     {
-        await AssertGoneAsync(new Stored("\\u0022members\\u0022:[{", [INTAKE]), () => _cast.Lina.Teams.SetMemberAsync(new MembershipForm { TeamId = _cast.EngineeringId, PersonId = _cast.Omar.Id, Role = TeamRole.Member }, Ct));
+        await AssertGoneAsync(new Stored("\"members\":[{", [INTAKE]), () => _cast.Lina.Teams.SetMemberAsync(new MembershipForm { TeamId = _cast.EngineeringId, PersonId = _cast.Omar.Id, Role = TeamRole.Member }, Ct));
     }
 
     [Fact]

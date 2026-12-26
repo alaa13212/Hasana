@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Mime;
+using System.Text;
 using Hasana.Application.Branding;
 using Hasana.Application.Invites;
 using Hasana.Application.LiveUpdates;
@@ -10,6 +13,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Reading;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -105,6 +109,7 @@ public sealed class CopiedReadsTests
 
         await AssertNoConnectionAsync(ReadAssignableAsync);
         Assert.Empty(_browser.Texts);
+        Assert.Empty(_browser.Answers);
     }
 
     [Fact]
@@ -144,6 +149,7 @@ public sealed class CopiedReadsTests
         await ReadAssignableAsync();
 
         Assert.Empty(_browser.Texts);
+        Assert.Empty(_browser.Answers);
     }
 
     [Fact]
@@ -249,24 +255,40 @@ public sealed class CopiedReadsTests
     }
 
     [Theory]
-    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\",\"Json\":\"[]\",\"Version\":\"older\"}")]
-    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\",\"Json\":\"[]\"}")]
+    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\",\"Version\":\"older\"}")]
+    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\"}")]
     [InlineData("not JSON")]
-    public async Task A_copy_of_another_version_or_that_cannot_be_read_counts_as_none(string stored)
+    public async Task A_copy_of_another_version_or_that_cannot_be_read_counts_as_none(string label)
     {
         await SignInAsync();
         await ReadAssignableAsync();
-        _browser.Texts[Assert.Single(await _browser.ListAsync(), key => key.StartsWith(ASSIGNABLE, StringComparison.Ordinal))] = stored;
+        _browser.Labels[Assert.Single(await _browser.ListAsync(), key => key.StartsWith(ASSIGNABLE, StringComparison.Ordinal))] = label;
         Disconnect();
 
         await AssertNoConnectionAsync(ReadAssignableAsync);
     }
 
     [Fact]
+    public async Task The_text_Hasana_sent_is_what_is_stored_and_read_again()
+    {
+        const string sent = """[{"id":5,"name":"هدى Nasser","email":"huda@example.com","isSentByALaterServer":true}]""";
+        using HttpClient http = new(new FixedAnswer($$"""{"status":"Ok","result":{{sent}}}"""));
+        http.BaseAddress = new Uri("https://hasana.example/");
+        await _copies.BelongToAsync(1);
+        _reads = new CopiedReads(new EarlyAnswers(new RemoteServiceInvoker(http, []), _clock), _connection, _copies, _clock);
+        await ReadAssignableAsync();
+
+        Assert.Equal(sent, Encoding.UTF8.GetString(Assert.Single(_browser.Answers).Value));
+        Disconnect();
+        _reads = Open();
+        Assert.Equal("هدى Nasser", Assert.Single(await ReadAssignableAsync()).Name);
+    }
+
+    [Fact]
     public async Task A_copy_whose_answer_has_another_form_counts_as_none()
     {
         await SignInAsync();
-        await _copies.KeepAsync(StoredRead.Find(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)])!, new StoredAnswer("{}"));
+        await _copies.KeepAsync(StoredRead.Find(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)])!, new StoredAnswer("{}"u8.ToArray()));
         Disconnect();
 
         await AssertNoConnectionAsync(ReadAssignableAsync);
@@ -446,4 +468,11 @@ public sealed class CopiedReadsTests
 
     private static Task<IReadOnlyList<PersonSummary>> ReadAssignableAsync(CopiedReads reads) =>
         reads.InvokeAsync<IReadOnlyList<PersonSummary>>(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)], TestContext.Current.CancellationToken);
+
+    /// <summary>Answers every request with <paramref name="json" />.</summary>
+    private sealed class FixedAnswer(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, MediaTypeNames.Application.Json) });
+    }
 }

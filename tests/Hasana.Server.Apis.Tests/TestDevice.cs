@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Hasana.Application.DependencyInjection;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.DependencyInjection;
@@ -39,7 +40,7 @@ internal sealed class TestDevice : IAsyncDisposable
 
     /// <summary>The routes of the stored lists that hold <paramref name="text" />, in order.</summary>
     public IReadOnlyList<string> ListsHolding(string text) =>
-        _copies.Texts.Where(copy => copy.Value.Contains(text, StringComparison.Ordinal)).Select(copy => StoredRead.Parse(copy.Key)).OfType<StoredRead>()
+        _copies.Answers.Where(copy => Encoding.UTF8.GetString(copy.Value).Contains(text, StringComparison.Ordinal)).Select(copy => StoredRead.Parse(copy.Key)).OfType<StoredRead>()
             .Where(read => read.About is null).Select(read => read.Route).Distinct().Order(StringComparer.Ordinal).ToList();
 
     public async ValueTask DisposeAsync()
