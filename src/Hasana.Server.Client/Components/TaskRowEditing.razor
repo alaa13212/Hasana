@@ -41,6 +41,8 @@
     /// <summary>Whether the rows wait for the reader's rights now.</summary>
     public bool IsAwaitingRights { get; private set; }
 
+    protected override bool ShouldShowRecent => true;
+
     protected override ReadSource LoadsFor => new(Source);
 
     public override ValueTask DisposeAsync()

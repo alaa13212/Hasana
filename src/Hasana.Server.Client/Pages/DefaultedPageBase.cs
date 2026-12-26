@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Views;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Pages;
@@ -12,6 +13,9 @@ namespace Hasana.Server.Client.Pages;
 /// </summary>
 public abstract class DefaultedPageBase : ActingComponentBase
 {
+    /// <summary>How long the browser has to draw that a page opens before the page itself is drawn from what was read lately.</summary>
+    private static readonly TimeSpan OPENING_DRAWN_IN = TimeSpan.FromMilliseconds(20);
+
     /// <summary>The page the address showed at the last parameters.</summary>
     private SavedViewTarget? _shownPage;
 
@@ -51,6 +55,8 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>What the address names, whose saved views a read keeps only while it still names it.</summary>
     protected virtual object Named => Target;
 
+    protected override bool ShouldShowRecent => true;
+
     /// <summary>Whether the page shows a default or a view that its address does not hold yet.</summary>
     protected bool IsAddressBehind => _addressAfterRender is not null;
 
@@ -59,6 +65,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     [Inject]
     protected ISavedViewService Views { get; set; } = null!;
+
+    [Inject]
+    private TimeProvider Clock { get; set; } = null!;
 
     public override async ValueTask DisposeAsync()
     {
@@ -70,7 +79,8 @@ public abstract class DefaultedPageBase : ActingComponentBase
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _firstRead = (Target, Views.TryGetDefaultAsync(Target));
+        SavedViewTarget page = Target;
+        _firstRead = (page, ReadFirstDefaultAsync(page));
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -214,6 +224,27 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         if (Default?.View is { } view && !IsAddressNaming)
             ShowAndNavigate(view.Settings);
+    }
+
+    /// <summary>The default of <paramref name="page" /> as this browser read it lately, or else as Hasana answers it.</summary>
+    private async Task<PageDefault?> ReadFirstDefaultAsync(SavedViewTarget page)
+    {
+        RecentReading recent = new(Clock.GetTimestamp()) { CanShowOlder = true };
+        PageDefault? read = await recent.RunAsync(() => Views.TryGetDefaultAsync(page), newer => TakeNewer(page, newer));
+        if (recent.IsRenewing)
+            await Task.Delay(OPENING_DRAWN_IN, Clock);
+
+        return read;
+    }
+
+    /// <summary>Has the page know <paramref name="newer" /> as its default, unless it left <paramref name="page" />; what it shows stays.</summary>
+    private void TakeNewer(SavedViewTarget page, PageDefault? newer)
+    {
+        if (_defaultReadFor != page)
+            return;
+
+        Default = newer;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     /// <summary>The first read of a default when it is for <paramref name="page" /> and not taken yet; null otherwise.</summary>

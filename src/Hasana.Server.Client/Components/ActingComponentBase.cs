@@ -2,6 +2,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
@@ -49,6 +50,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>What the data is read for: it is read once for each new source the parent hands down; null for a component that says itself when to read.</summary>
     protected virtual ReadSource? LoadsFor => null;
 
+    /// <summary>Whether something it shows for the first time is shown at once as this browser read it lately, until Hasana answers.</summary>
+    protected virtual bool ShouldShowRecent => false;
+
     [Inject]
     private IChangeFeed Feed { get; set; } = null!;
 
@@ -80,7 +84,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         Task read = ReadForNewSourceAsync();
         _watchesOfParameters = Task.WhenAll(_watchesOfParameters, SyncWatchesAsync());
-        await _watchesOfParameters;
+        if (!ShouldShowRecent)
+            await _watchesOfParameters;
+
         await read;
     }
 
@@ -104,7 +110,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         Refusal = null;
         _isLoadRefusal = false;
         IsMissing = false;
-        return RunLoadAsync();
+        return RunFirstLoadAsync();
     }
 
     /// <summary>Reads the component's data again, coalescing reloads that arrive while a change or another load is running.</summary>
@@ -279,7 +285,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             return Task.CompletedTask;
 
         _readFor = source;
-        return RunLoadAsync();
+        return RunFirstLoadAsync();
     }
 
     private async Task QueueReloadAfterInFlightAsync(long requestedVersion)
@@ -309,21 +315,27 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             StateHasChanged();
     }
 
-    private async Task RunLoadAsync()
+    /// <summary>Reads what is not shown yet.</summary>
+    private Task RunFirstLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()) { CanShowOlder = ShouldShowRecent, WhenReady = _watchesOfParameters });
+
+    private Task RunLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()));
+
+    /// <summary>Reads anew, taking what <paramref name="recent" /> allows from what was read lately when the component shows such.</summary>
+    private async Task RunLoadAsync(RecentReading recent)
     {
         if (_isDisposed)
             return;
 
         _isReloadOwed = false;
         if (_answered is null)
-            _readAt = Clock.GetTimestamp();
+            _readAt = recent.NewSince;
 
         long version = ++_loadVersion;
         CancelInFlightLoad();
         CancellationTokenSource cancellation = new();
         _loadCancellation = cancellation;
 
-        Task load = ExecuteReadAsync(version, cancellation.Token);
+        Task load = ExecuteReadAsync(version, recent, cancellation.Token);
         _inFlightLoad = load;
         try
         {
@@ -341,17 +353,21 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
-    private async Task ExecuteReadAsync(long version, CancellationToken cancellationToken)
+    private async Task ExecuteReadAsync(long version, RecentReading recent, CancellationToken cancellationToken)
     {
         CopyReading reading = StartReading();
+        RecentReading.Current = ShouldShowRecent ? recent : null;
         try
         {
             await ReadAsync(cancellationToken);
+            recent.End();
             if (version != _loadVersion || _isDisposed)
                 return;
 
             CopiedAt = reading.CopiedAt;
             AwaitNewer(reading);
+            if (recent.IsRenewing)
+                _ = InvokeAsync(() => ShowNewerAsync(version, recent));
 
             IsMissing = false;
             if (_isLoadRefusal)
@@ -382,6 +398,23 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
 
         _ = SyncWatchesAsync();
+    }
+
+    /// <summary>Once Hasana has answered what <paramref name="recent" /> showed from memory, reads again when it answered something else, unless something else read again before.</summary>
+    private async Task ShowNewerAsync(long version, RecentReading recent)
+    {
+        if (!await recent.HasNewerAsync() || _isDisposed || version != _loadVersion)
+            return;
+
+        if (_actingFinished is not null)
+        {
+            await ReloadAsync();
+            return;
+        }
+
+        await RunLoadAsync(new RecentReading(recent.NewSince));
+        if (!_isDisposed)
+            StateHasChanged();
     }
 
     private void ReloadOnReturn(object? sender, EventArgs args)

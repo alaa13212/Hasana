@@ -32,6 +32,8 @@ public abstract class DeadlinesComponentBase : ActingComponentBase
     /// <summary>Whether it lists what is past instead of what is coming.</summary>
     protected virtual bool IsPast => false;
 
+    protected override bool ShouldShowRecent => true;
+
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
 
     /// <summary>Reads the deadlines again after a task was changed on the page.</summary>

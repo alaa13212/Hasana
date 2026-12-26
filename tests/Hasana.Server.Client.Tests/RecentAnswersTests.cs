@@ -1,0 +1,197 @@
+using System.Text.Json;
+using Bunit;
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Reading;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>What a screen opened again shows before Hasana answers it.</summary>
+public sealed class RecentAnswersTests : BunitContext
+{
+    private const string READ = "ProjectService/GetProject";
+    private const string CHANGE = "TaskService/SetStatus";
+    private const string OLD = "old";
+    private const string NEW = "new";
+
+    private readonly TextServer _server = new();
+    private readonly FakeTimeProvider _clock = new();
+    private readonly RecentAnswers _recent;
+
+    public RecentAnswersTests()
+    {
+        _recent = new RecentAnswers(_server, _clock);
+        Services.AddSingleton<IRemoteServiceInvoker>(_recent);
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Services.AddSingleton<IConnection>(new Connection(_clock));
+        Services.AddSingleton<TimeProvider>(_clock);
+    }
+
+    [Fact]
+    public void A_screen_opened_again_shows_what_was_read_before_Hasana_answers()
+    {
+        Visit(OLD);
+
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        again.WaitForAssertion(() => Assert.Equal(OLD, again.Markup));
+
+        answer.SetResult(NEW);
+
+        again.WaitForAssertion(() => Assert.Equal(NEW, again.Markup));
+        Assert.Equal(2, _server.ReadCount);
+    }
+
+    [Fact]
+    public async Task The_same_answer_again_draws_nothing_anew()
+    {
+        Visit(OLD);
+
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        again.WaitForState(() => _server.ReadCount == 2);
+        int renderCount = again.RenderCount;
+        answer.SetResult(OLD);
+        await again.InvokeAsync(async () => await Task.Yield());
+
+        Assert.Equal(OLD, again.Markup);
+        Assert.Equal(renderCount, again.RenderCount);
+    }
+
+    [Fact]
+    public async Task A_change_made_here_has_the_next_screen_wait_for_Hasana()
+    {
+        Visit(OLD);
+        await _recent.InvokeAsync(CHANGE, [], CancellationToken.None);
+
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        Assert.Empty(again.Markup);
+
+        answer.SetResult(NEW);
+        again.WaitForAssertion(() => Assert.Equal(NEW, again.Markup));
+    }
+
+    [Fact]
+    public async Task A_read_that_a_change_overtook_is_not_shown_again()
+    {
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> first = Open();
+        await _recent.InvokeAsync(CHANGE, [], CancellationToken.None);
+        answer.SetResult(OLD);
+        first.WaitForAssertion(() => Assert.Equal(OLD, first.Markup));
+
+        _server.Hold();
+
+        Assert.Empty(Open().Markup);
+    }
+
+    [Fact]
+    public void What_was_read_long_ago_is_not_shown()
+    {
+        Visit(OLD);
+        _clock.Advance(RecentAnswers.LIFETIME + TimeSpan.FromSeconds(1));
+
+        _server.Hold();
+
+        Assert.Empty(Open().Markup);
+    }
+
+    [Fact]
+    public void What_the_person_may_no_longer_read_goes_once_Hasana_says_so()
+    {
+        Visit(OLD);
+
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        answer.SetException(new RefusedException(Refusal.UnknownProject));
+
+        again.WaitForAssertion(() => Assert.Equal(nameof(Refusal.UnknownProject), again.Markup));
+    }
+
+    [Fact]
+    public async Task Reading_again_on_the_same_screen_always_waits_for_Hasana()
+    {
+        IRenderedComponent<Screen> shown = Visit(OLD);
+
+        _server.Text = NEW;
+        await shown.InvokeAsync(shown.Instance.RefreshAsync);
+
+        Assert.Equal(NEW, shown.Markup);
+        Assert.Equal(2, _server.ReadCount);
+    }
+
+    [Fact]
+    public void A_screen_that_does_not_ask_for_it_waits_for_Hasana()
+    {
+        Visit(OLD);
+
+        _server.Hold();
+
+        Assert.Empty(Open(shouldShowRecent: false).Markup);
+    }
+
+    private IRenderedComponent<Screen> Visit(string text)
+    {
+        _server.Text = text;
+        IRenderedComponent<Screen> screen = Open();
+        Assert.Equal(text, screen.Markup);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        return screen;
+    }
+
+    private IRenderedComponent<Screen> Open(bool shouldShowRecent = true) => Render<Screen>(parameters => parameters.Add(screen => screen.IsRecentShown, shouldShowRecent));
+
+    private sealed class Screen : ActingComponentBase
+    {
+        private string? _text;
+
+        [Parameter]
+        public bool IsRecentShown { get; set; }
+
+        [Inject]
+        private IRemoteServiceInvoker Server { get; set; } = null!;
+
+        protected override bool ShouldShowRecent => IsRecentShown;
+
+        public Task RefreshAsync() => ReloadAsync();
+
+        protected override Task OnInitializedAsync() => LoadAsync();
+
+        protected override async Task ReadAsync(CancellationToken cancellationToken) => _text = await Server.InvokeAsync<string>(READ, [], cancellationToken);
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, Refusal?.ToString() ?? _text);
+    }
+
+    /// <summary>A server that answers every read with one text, as Hasana would send it.</summary>
+    private sealed class TextServer : IRemoteServiceInvoker
+    {
+        private TaskCompletionSource<string>? _held;
+
+        public string Text { get; set; } = string.Empty;
+
+        public int ReadCount { get; private set; }
+
+        /// <summary>Holds the next read until the returned source completes, which then answers every later one too.</summary>
+        public TaskCompletionSource<string> Hold() => _held = new TaskCompletionSource<string>();
+
+        public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+            (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
+
+        public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+        {
+            ReadCount++;
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(_held is { } held ? await held.Task : Text);
+            return new RemoteAnswer<TResult>(JsonSerializer.Deserialize<TResult>(json)!, json);
+        }
+
+        public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

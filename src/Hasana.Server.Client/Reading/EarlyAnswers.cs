@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Hasana.Application.Refusals;
-using Hasana.Application.Search;
 using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Reading;
@@ -8,11 +7,6 @@ namespace Hasana.Server.Client.Reading;
 /// <summary>Sends calls through <paramref name="server" />, but answers a read with the early answer to it while there is one. A call that may change something forgets them all.</summary>
 public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider clock) : IRemoteServiceInvoker, IEarlyAnswers
 {
-    /// <summary>What the names of calls that change nothing start with.</summary>
-    private static readonly string[] READ_PREFIXES = ["Get", "Has"];
-
-    private static readonly string NAME = RemoteRoutes.RouteOf(nameof(ISearchService), nameof(ISearchService.NameAsync));
-
     /// <summary>How long a call waits for its early answer before it asks for itself.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(5);
 
@@ -34,7 +28,7 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
 
     public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
-        if (!IsRead(route))
+        if (!ReadRoutes.IsRead(route))
             return await ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
 
         return await FindAsync(new EarlyRead(route, arguments), cancellationToken) is TResult early
@@ -48,10 +42,6 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
             await server.InvokeAsync(route, arguments, cancellationToken);
             return true;
         });
-
-    /// <summary>Whether calling <paramref name="route" /> changes nothing, as its name says.</summary>
-    private static bool IsRead(string route) =>
-        route == NAME || READ_PREFIXES.Any(prefix => route[(route.IndexOf('/') + 1)..].StartsWith(prefix, StringComparison.Ordinal));
 
     private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
     {
