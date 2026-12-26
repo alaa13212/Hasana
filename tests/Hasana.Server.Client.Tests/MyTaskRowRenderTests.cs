@@ -91,18 +91,6 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LAYOUTS))]
-    public async Task Reading_the_same_tasks_again_renders_no_row(bool isBoard)
-    {
-        IRenderedComponent<MyTasksPage> page = ShowRows(isBoard);
-        RowRenders renders = new(page);
-
-        await ReadAgainAsync(page);
-
-        Assert.Equal((0, 0), renders.Since());
-    }
-
-    [Theory]
-    [MemberData(nameof(LAYOUTS))]
     public void Opening_and_closing_a_task_renders_its_row_alone(bool isBoard)
     {
         IRenderedComponent<MyTasksPage> page = ShowRows(isBoard);
@@ -249,6 +237,18 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
         Assert.Equal((1, 0), renders.Since());
         Assert.Empty(page.FindAll($"#due-of-{CHANGED}"));
         Assert.NotEmpty(page.FindAll($"#due-of-{OTHER}"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LAYOUTS))]
+    public async Task Reading_the_same_tasks_again_renders_no_row(bool isBoard)
+    {
+        IRenderedComponent<MyTasksPage> page = ShowRows(isBoard);
+        RowRenders renders = new(page);
+
+        await ReadAgainAsync(page);
+
+        Assert.Equal((0, 0), renders.Since());
     }
 
     [Fact]
