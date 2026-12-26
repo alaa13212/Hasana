@@ -8,6 +8,8 @@ Stored answers can be read for 3 days after the server last answered, and are de
 
 A read that takes more than 10 seconds shows the stored answer, which the late one replaces when it comes. Until Hasana has first answered an opened page, its reads share one wait of 2 seconds instead, counted from the first of them, so a connection that dies silently doesn't hold them up one after another. A late answer that nobody or somebody else is signed in removes the stored answers and opens the page anew. The stored answers also go when a call is refused because the session has ended, and when somebody signs in. The connection counts as lost once nothing was answered for 30 seconds. Answers stored by another version of Hasana are not read, while typed texts stay readable in every version.
 
+The device also notes, among the copies and gone with them, what each page asked as it opened: which reads with which arguments. When that page opens again, a script asks the same while .NET still starts, first who is signed in and the rest only if that is the owner of the copies. The app takes each answer once, within 15 seconds, and none after it changed something or its live updates connected. The live updates already tell a page of changes from up to 30 seconds before its read, so an early answer hides none. Pages without the shell, such as sign-in and invites, are not noted, because their addresses may hold secrets.
+
 Browsers allow a service worker only on an `https` address, or on `localhost`. On plain `http` Hasana works as before, but doesn't open without a connection.
 
 ## Considered Options
