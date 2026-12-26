@@ -17,7 +17,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     {
         IQueryable<long> readable = await ReadableAsync(work.Work, cancellationToken);
         IQueryable<TaskListing> listings = db.TaskListings();
-        IQueryable<long> taskIds = work.TaskIds;
+        long[] taskIds = work.TaskIds;
         List<string> names = await db.CustomFields
             .Where(field => field.Kind == CustomFieldKind.Dropdown && !field.IsOffList && readable.Contains(field.ProjectId)
                             && listings.Any(listing => taskIds.Contains(listing.TaskId) && listing.ProjectId == field.ProjectId))
@@ -57,7 +57,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     private async Task<IReadOnlyList<ReportGroup>> GroupByTeamAsync(GroupedWork work, CancellationToken cancellationToken)
     {
         CountedWork counted = work.Counted;
-        IQueryable<long> askIds = work.Asks.Select(ask => ask.Id);
+        long[] askIds = work.AskIds;
         List<NamedFinding> held = await db.HeldAsks().Where(ask => askIds.Contains(ask.Ask.Id))
             .Join(db.Teams, ask => ask.TeamId, team => team.Id, (ask, team) => new NamedFinding(ask.Ask.Id, team.Id, team.Name, true)).ToListAsync(cancellationToken);
         long[] teamIds = counted.Parts.Select(part => part.TeamId).OfType<long>().Distinct().ToArray();
@@ -69,13 +69,14 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     private async Task<IReadOnlyList<ReportGroup>> GroupByReviewAsync(GroupedWork work, CancellationToken cancellationToken)
     {
         CountedWork counted = work.Counted;
-        IQueryable<long> taskIds = work.CompletedIds;
+        long[] taskIds = work.CompletedIds;
         List<ReviewFinding> onTasks = await db.Deliverables.Where(deliverable => taskIds.Contains(deliverable.Review.TaskId))
             .Select(deliverable => new ReviewFinding(deliverable.Review.TaskId, ReviewKind.WorkReview, deliverable.TypeName,
                 deliverable.Kind!.Name, deliverable.Kind!.Carries)).ToListAsync(cancellationToken);
         onTasks.AddRange(await db.DecisionRequests.Where(request => taskIds.Contains(request.TaskId))
             .Select(request => new ReviewFinding(request.TaskId, ReviewKind.DecisionRequest, request.TypeName, null, null)).ToListAsync(cancellationToken));
-        List<ReviewFinding> asked = await work.Asks
+        long[] askIds = work.AskIds;
+        List<ReviewFinding> asked = await db.RoundAsks.Where(ask => askIds.Contains(ask.Id))
             .Select(ask => new ReviewFinding(ask.Id, ask.DecisionRoundId != null ? ReviewKind.DecisionRequest : ReviewKind.WorkReview,
                 ask.DecisionRoundId != null ? ask.DecisionRound!.Request.TypeName : ask.ReviewRound!.Deliverable.TypeName,
                 ask.ReviewRound!.Deliverable.Kind!.Name, ask.ReviewRound.Deliverable.Kind!.Carries)).ToListAsync(cancellationToken);
@@ -87,7 +88,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     private async Task<IReadOnlyList<ReportGroup>> GroupByTaskAsync(GroupedWork work, ReportGroupBy by, CancellationToken cancellationToken)
     {
         IQueryable<long> readable = await ReadableAsync(work.Work, cancellationToken);
-        IQueryable<long> taskIds = work.TaskIds;
+        long[] taskIds = work.TaskIds;
         HashSet<long> counted = work.Counted.TaskIds.ToHashSet();
         IQueryable<TaskListing> listings = db.TaskListings();
         List<long> readableIds = await listings.Where(listing => taskIds.Contains(listing.TaskId) && readable.Contains(listing.ProjectId)).Select(listing => listing.TaskId).Distinct().ToListAsync(cancellationToken);
@@ -104,7 +105,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
         return Group(new Placed<CycleTime>(work.Counted.Tasks, task => task.TaskId, places), new Placed<CountedAsk>(work.Counted.Reviews, ask => ask.TaskId, places));
     }
 
-    private IQueryable<NamedFinding> ProjectsOf(IQueryable<long> taskIds, IQueryable<long> readable)
+    private IQueryable<NamedFinding> ProjectsOf(long[] taskIds, IQueryable<long> readable)
     {
         IQueryable<TaskListing> listings = db.TaskListings();
         return from listing in listings
@@ -114,7 +115,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     }
 
     /// <summary>The Tags the tasks show, each through a project that lists both.</summary>
-    private IQueryable<NamedFinding> TagsOf(IQueryable<long> taskIds, IQueryable<long> readable)
+    private IQueryable<NamedFinding> TagsOf(long[] taskIds, IQueryable<long> readable)
     {
         IQueryable<TaskListing> listings = db.TaskListings();
         return from tagged in db.TaskTags
@@ -125,7 +126,7 @@ internal sealed class ReportGrouper(HasanaDbContext db, IVisibility visibility) 
     }
 
     /// <summary>The options the tasks have in the dropdown fields <paramref name="field" /> names, of the projects that list them.</summary>
-    private IQueryable<NamedFinding> ValuesOf(IQueryable<long> taskIds, ReadField field)
+    private IQueryable<NamedFinding> ValuesOf(long[] taskIds, ReadField field)
     {
         (string fieldName, IQueryable<long> readable) = field;
         IQueryable<TaskListing> listings = db.TaskListings();

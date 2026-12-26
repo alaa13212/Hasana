@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Logical CSS only
         run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
+      - name: No costly :has() in CSS
+        run: sh scripts/check-has-css.sh && sh scripts/check-has-css.test.sh
       - name: No ponytail comments
         run: sh scripts/no-ponytail.sh
       - name: Glossary entries

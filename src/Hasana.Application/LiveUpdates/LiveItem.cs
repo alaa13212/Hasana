@@ -35,6 +35,12 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
     /// <summary>What names a change to the runs of the Rules of <paramref name="holder" />.</summary>
     public static LiveItem RuleRunsOf(RuleHolder holder) => RulesOf(holder, LiveItemKind.RuleRuns);
 
+    /// <summary>Whether it is a task, a project, or a project's Custom fields or tags, which <see cref="LiveUpdateMessages.WATCH_ALL" /> takes.</summary>
+    public bool IsWatchedInLists() => Kind == LiveItemKind.Task || IsOfProject();
+
+    /// <summary>Whether it is a project, its Custom fields or its tags, which whoever may read the project may watch.</summary>
+    public bool IsOfProject() => Kind is LiveItemKind.Project or LiveItemKind.ProjectFields or LiveItemKind.ProjectTags;
+
     /// <summary>The name of the group of connections watching this item.</summary>
     public string ToGroupName() => $"{Kind}:{Id}";
 

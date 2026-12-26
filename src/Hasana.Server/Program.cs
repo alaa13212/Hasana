@@ -24,6 +24,7 @@ if (role.ShouldServePages)
     app.UseTrustedProxies(app.Configuration);
     app.UseFramingProtection();
     app.UseCookiePolicy();
+    app.UseResponseCompression();
     app.MapStaticAssets();
     app.UseAuthentication();
     app.UseAuthorization();

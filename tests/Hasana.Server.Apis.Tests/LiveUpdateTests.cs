@@ -15,6 +15,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -365,6 +366,33 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
         HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
 
         await (await ChangeWatchedOnAsync(workspace, second)).WaitAsync();
+    }
+
+    [Fact]
+    public async Task With_a_Redis_address_a_page_that_joined_by_list_hears_of_a_change_on_another_container_before_and_after_its_join()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
+        HasanaServer second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        ArtCast cast = await ArtCast.StartAsync(workspace);
+        long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
+        List<LiveItem> shown = new();
+        for (int number = 0; number < 3; number++)
+            shown.Add(new LiveItem(LiveItemKind.Task, await cast.Mona.QuickAddAsync(project, $"Frame {number}")));
+
+        BreakableNetwork network = new();
+        IChangeFeed feed = second.ChangeFeedThrough(cast.Mona.Browser, network);
+        await using IAsyncDisposable open = await feed.WatchAsync(new LiveItem(LiveItemKind.Drafts, cast.Mona.Id), () => Task.CompletedTask);
+        ChangeSignal signal = new();
+        long readAt = second.Clock.GetTimestamp();
+
+        await cast.Mona.RenameAsync(shown[1].Id, "Last frame");
+        IAsyncDisposable[] watches = await Dispatcher.CreateDefault().InvokeAsync(() => Task.WhenAll(shown.Select(task => feed.Start(new ReadItem(task, readAt), signal.SignalAsync).Watch)));
+
+        Assert.Equal(1, network.CountSent($"\"target\":\"{LiveUpdateMessages.WATCH_ALL}\""));
+        await signal.WaitAsync();
+        await signal.HearAsync(() => cast.Mona.RenameAsync(shown[2].Id, "First frame"));
+        foreach (IAsyncDisposable watch in watches)
+            await watch.DisposeAsync();
     }
 
     [Fact]

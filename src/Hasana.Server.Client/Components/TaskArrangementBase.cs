@@ -3,6 +3,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -79,6 +80,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
     protected abstract bool CanMovePastSection { get; }
 
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    protected WorkingCalendar? Calendar { get; set; }
+
     [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
 
@@ -121,6 +126,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
+
+    /// <summary>What the row or card of <paramref name="task" /> holds on the day <paramref name="today" />.</summary>
+    protected TaskRowInputs InputsOf(TaskRow task, DateOnly? today) => new(task, Detail.CanEdit, today);
 
     /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
     protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsTask = true, IsOpen = task.Id == OpenTaskId };

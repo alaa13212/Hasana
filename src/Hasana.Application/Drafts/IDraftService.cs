@@ -20,5 +20,6 @@ public interface IDraftService
     Task DiscardDraftAsync(DraftPlace place, CancellationToken cancellationToken);
 
     /// <summary>The caller's drafts on what they may read, most recently saved first.</summary>
+    [SecretAnswer]
     Task<IReadOnlyList<DraftSummary>> GetMyDraftsAsync(CancellationToken cancellationToken);
 }

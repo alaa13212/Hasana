@@ -5,10 +5,23 @@ using Hasana.Server.Client.Extensions;
 namespace Hasana.Server.Client.Components;
 
 /// <summary>Whom a task can go to: the people of its team, led by its assignee when they are not among them, and every team with its people.</summary>
-public sealed record AssigneeCandidates(IReadOnlyList<PersonSummary> People, IReadOnlyList<TeamChoice> Destinations)
+public sealed class AssigneeCandidates(IReadOnlyList<PersonSummary> people, IReadOnlyList<TeamChoice> destinations)
 {
     /// <summary>Nobody to offer.</summary>
     public static readonly AssigneeCandidates NONE = new([], []);
+
+    private readonly Lazy<HashSet<long>> _inTeam = new(() => people.Select(person => person.Id).ToHashSet());
+
+    private readonly Lazy<Dictionary<long, string>> _names =
+        new(() => people.Concat(destinations.SelectMany(team => team.People)).DistinctBy(person => person.Id).ToDictionary(person => person.Id, person => person.Name));
+
+    private readonly Lazy<Dictionary<long, string>> _teamNames = new(() => destinations.DistinctBy(team => team.Id).ToDictionary(team => team.Id, team => team.Name));
+
+    /// <summary>The people of the task's team.</summary>
+    public IReadOnlyList<PersonSummary> People { get; } = people;
+
+    /// <summary>Every team with its people.</summary>
+    public IReadOnlyList<TeamChoice> Destinations { get; } = destinations;
 
     /// <summary>Reads whom <paramref name="task" /> can go to; nobody of its team when the caller may not assign it, and nobody without a connection.</summary>
     public static async Task<AssigneeCandidates> ReadAsync(ITaskService tasks, TaskDetail task)
@@ -34,14 +47,11 @@ public sealed record AssigneeCandidates(IReadOnlyList<PersonSummary> People, IRe
     ];
 
     /// <summary>Whether the person is offered as one of the task's own team.</summary>
-    public bool IsInTeam(long personId) => People.Any(person => person.Id == personId);
+    public bool IsInTeam(long personId) => _inTeam.Value.Contains(personId);
 
     /// <summary>The name of the person <paramref name="choice" /> names; empty for one not offered.</summary>
-    public string NameOf(AssigneeChoice choice) =>
-        People.FirstOrDefault(person => person.Id == choice.PersonId)?.Name
-        ?? Destinations.SelectMany(team => team.People).FirstOrDefault(person => person.Id == choice.PersonId)?.Name
-        ?? string.Empty;
+    public string NameOf(AssigneeChoice choice) => _names.Value.GetValueOrDefault(choice.PersonId, string.Empty);
 
     /// <summary>The name of the team with <paramref name="teamId" />; null for none and for one not offered.</summary>
-    public string? TeamNameOf(long? teamId) => Destinations.FirstOrDefault(team => team.Id == teamId)?.Name;
+    public string? TeamNameOf(long? teamId) => teamId is { } id ? _teamNames.Value.GetValueOrDefault(id) : null;
 }
