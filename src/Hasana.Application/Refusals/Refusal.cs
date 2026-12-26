@@ -1093,7 +1093,7 @@ public enum Refusal
     /// <summary>The Form sends to another team's Intake or to nobody, so its team cannot offer it.</summary>
     FormNotOfferable,
 
-    /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
+    /// <summary>The Form is closed or deleted, or its project is completed, archived or deleted, so it takes no answers.</summary>
     FormClosed,
 
     /// <summary>The Form was changed after the answers were given to it.</summary>

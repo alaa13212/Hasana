@@ -279,6 +279,22 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "This form is closed and takes no answers now.")]
+    [InlineData("ar", "هذا النموذج مغلق ولا يستقبل إجابات الآن.")]
+    public async Task A_form_deleted_while_a_draft_of_it_shows_says_that_it_is_closed(string code, string closed)
+    {
+        UseLanguage(code);
+        Keep("A banner");
+        IRenderedComponent<FormPage> page = Show(ONE_PAGE);
+        Server.Refuse<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), Refusal.FormClosed);
+
+        await EmptyAsync(page, isElsewhere: true);
+
+        page.WaitForAssertion(() => Assert.Equal(closed, page.Find("h1").TextContent.Trim()));
+        Assert.Empty(page.FindAll("#fill-form"));
+    }
+
+    [Theory]
     [InlineData("en", "Your saved draft could not be loaded")]
     [InlineData("ar", "تعذّر تحميل مسودتك المحفوظة")]
     public void A_draft_that_could_not_be_read_is_told_and_nothing_is_kept(string code, string told)

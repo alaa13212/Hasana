@@ -15,7 +15,7 @@ internal interface IProjectTemplateAccess
     /// <summary>Whether the caller may change what the templates of the team with <paramref name="teamId" /> hold beside their settings, which no agent may.</summary>
     Task<bool> CanChangePartsAsync(long teamId, CancellationToken cancellationToken);
 
-    /// <summary>Runs <paramref name="decide" /> while holding the row of the template with <paramref name="templateId" />, deleted or not, then saves; for a decision that checks the caller's rights.</summary>
+    /// <summary>Runs <paramref name="decide" /> while holding the row of the template with <paramref name="templateId" />, deleted or not, then saves; it checks no rights.</summary>
     Task HoldAsync(long templateId, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>
