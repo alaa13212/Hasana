@@ -279,7 +279,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
         await StoreAsync();
 
-        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+        Assert.Equal(LIST_COUNT, (await Copies.ListCopiesAsync()).Count(list => LISTS.Contains(list.Read.Route)));
     }
 
     /// <summary>Stores everything once, with <paramref name="listed" /> as My Tasks, and forgets the calls for it.</summary>
@@ -288,7 +288,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         await OpenAsync();
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), listed ?? LISTED);
         await Device.RefreshAsync();
-        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+        Assert.Equal(LIST_COUNT, (await Copies.ListCopiesAsync()).Count(list => LISTS.Contains(list.Read.Route)));
         Server.ClearCalls();
     }
 
