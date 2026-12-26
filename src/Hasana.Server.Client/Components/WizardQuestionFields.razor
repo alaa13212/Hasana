@@ -81,7 +81,7 @@
         }
         @if (Question.Range is { } range)
         {
-            <WizardNumberBox Id="@($"{Id}-number")" Range="range" LabelledBy="@TitleId" Value="Reply.Number" OnTyped="TypeNumberAsync"/>
+            <WizardNumberBox Id="@($"{Id}-number")" Range="range" LabelledBy="@TitleId" Value="Reply.Number" OnTyped="TypeNumberAsync" OnEntered="OnPicked"/>
             @if (Question.RecommendedNumber is { } wanted)
             {
                 <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="@(() => AnswerAsync(Blank with { Number = wanted }, $"{Id}-number"))"/>

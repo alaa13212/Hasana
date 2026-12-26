@@ -1,0 +1,85 @@
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="long?" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" Shortcut="Shortcut" Items="Choices" ItemText="NameOf" GroupText="_ => TeamName" SearchLabel="@Localizer["FindPerson"]" EmptyIcon="IconName.Person" Class="@Class"
+                ItemNote="@(id => id == SuggestedId ? Localizer["SuggestedPick"].Value : null)" IsReader="id => id == Me?.Id" Value="Value" ValueChanged="ValueChanged" Recents="Recents" OnOpening="OnOpening">
+    <Leading Context="personId">
+        <PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/>
+    </Leading>
+    <Trailing Context="personId">
+        <AssigneeLoadBadge Loads="Loads" PersonId="personId!.Value"/>
+    </Trailing>
+</PropertyPicker>
+
+@code {
+    /// <summary>The element id of the picker's button.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What the button is called for a screen reader; the label when null.</summary>
+    [Parameter]
+    public string? ButtonLabel { get; set; }
+
+    /// <summary>What the button says while nobody is picked.</summary>
+    [Parameter, EditorRequired]
+    public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>The people of the team that can be picked.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The name of their team, which stands above them; null for none.</summary>
+    [Parameter]
+    public string? TeamName { get; set; }
+
+    /// <summary>The open task counts to show beside each; null while they are read.</summary>
+    [Parameter]
+    public AssigneeLoads? Loads { get; set; }
+
+    /// <summary>The people the signed-in person last assigned tasks to, latest first; null while they are read.</summary>
+    [Parameter]
+    public IReadOnlyList<RecentAssignee>? Recent { get; set; }
+
+    /// <summary>The id of the Suggested assignee, who is listed first; null for none.</summary>
+    [Parameter]
+    public long? SuggestedId { get; set; }
+
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>Runs when the picker opens.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The ids of the people: the Suggested assignee, the signed-in person, then the others by name.</summary>
+    private IReadOnlyList<long?> Choices => People.OrderBy(person => person.Id != SuggestedId).ThenBy(person => person.Id != Me?.Id).Select(person => (long?)person.Id).ToList();
+
+    private PickerRecents<long?>? Recents => Recent is not { } recent
+        ? null
+        : new PickerRecents<long?>
+        {
+            Picks = recent.Select(pick => (long?)pick.PersonId).Where(id => id != SuggestedId).ToList(),
+            Heading = Localizer["RecentAssignees"],
+            DuplicateKeyOf = personId => personId,
+            IsLeading = personId => personId == Me?.Id || personId == SuggestedId,
+        };
+
+    private string NameOf(long? personId) => People.FirstOrDefault(person => person.Id == personId)?.Name ?? Placeholder;
+}

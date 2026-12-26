@@ -40,6 +40,9 @@ internal sealed class TaskStatuses(
         if (change.DeclineReason is not null && record is not { IsNoticeHeld: true })
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
 
+        if (change.IsMerge && record is not { IsNoticeHeld: true })
+            await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
+
         if (record is null)
             return StatusChangeResult.NONE;
 
@@ -65,6 +68,7 @@ internal sealed class TaskStatuses(
         record.ExpiresAt = ticket.ExpiresAt;
         record.IsNoticeHeld = ticket.IsNoticeHeld;
         record.IsDecline = change.DeclineReason is not null;
+        record.IsMerge = change.IsMerge;
         db.StatusChanges.Add(record);
         return record;
     }

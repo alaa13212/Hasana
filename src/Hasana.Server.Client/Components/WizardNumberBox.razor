@@ -5,14 +5,24 @@
 
 <div class="wizard-field">
     <div class="wizard-number">
-        <input id="@Id" type="text" inputmode="decimal" dir="ltr" class="input typed-number" autocomplete="off" aria-labelledby="@LabelledBy" aria-describedby="@($"{Id}-hint")" aria-invalid="@(_isWrong ? "true" : null)"
-               value="@_text" @oninput="TypeAsync"/>
-        @if (Range.Unit is { } unit)
-        {
-            <UserText Text="@unit"/>
-        }
+        <div class="wizard-slider">
+            <input id="@($"{Id}-slider")" type="range" class="@($"range range-primary range-sm {(Value is null ? "is-unset" : null)}".TrimEnd())" min="@Range.Min.ToInvariantString()" max="@Range.Max.ToInvariantString()" step="@Range.Step.ToInvariantString()"
+                   aria-labelledby="@LabelledBy" aria-describedby="@($"{Id}-hint")" aria-valuetext="@Spoken" value="@Shown.ToInvariantString()" @oninput="TypeAsync" @onclick="SettleAsync" @onkeydown="SlideKeyAsync"/>
+            <div class="wizard-slider-ends" aria-hidden="true">
+                <span>@Written(Range.Min)</span>
+                <span>@Written(Range.Max)</span>
+            </div>
+        </div>
+        <span class="wizard-number-typed">
+            <input id="@Id" type="text" inputmode="decimal" dir="ltr" class="input typed-number" autocomplete="off" aria-labelledby="@LabelledBy" aria-describedby="@($"{Id}-hint")" aria-invalid="@(_isWrong ? "true" : null)"
+                   placeholder="–" value="@_text" @oninput="TypeAsync" @onkeydown="KeyAsync"/>
+            @if (Range.Unit is { } unit)
+            {
+                <UserText Text="@unit"/>
+            }
+        </span>
     </div>
-    <p id="@($"{Id}-hint")" class="@(_isWrong ? "field-hint wizard-wrong" : "field-hint")" role="@(_isWrong ? "alert" : null)">
+    <p id="@($"{Id}-hint")" class="@(_isWrong ? "field-hint wizard-wrong" : Range.Step == 1 ? "sr-only" : "field-hint")" role="@(_isWrong ? "alert" : null)">
         @Localizer[Range.Step == 1 ? "WizardRange" : "WizardRangeStep", Written(Range.Min).Isolated(), Written(Range.Max).Isolated(), Written(Range.Step).Isolated()]
     </p>
 </div>
@@ -41,6 +51,16 @@
     [Parameter]
     public EventCallback<decimal?> OnTyped { get; set; }
 
+    /// <summary>Called when the person presses Enter on a number the question takes.</summary>
+    [Parameter]
+    public EventCallback OnEntered { get; set; }
+
+    /// <summary>The number the slider stands at: the first one taken while there is none.</summary>
+    private decimal Shown => Value ?? Range.Min;
+
+    /// <summary>What a screen reader says of where the slider stands.</summary>
+    private string Spoken => Value is { } number ? $"{Written(number)} {Range.Unit}".Trim() : Localizer["WizardMarkOpen"];
+
     protected override void OnParametersSet()
     {
         if (Value == _told)
@@ -53,9 +73,18 @@
 
     private static string Written(decimal number) => number.ToGroupedString(CultureInfo.CurrentCulture);
 
-    private async Task TypeAsync(ChangeEventArgs args)
+    private Task TypeAsync(ChangeEventArgs args) => TakeAsync(args.Value as string ?? string.Empty);
+
+    /// <summary>Takes the number the slider stands at when there is none yet.</summary>
+    private Task SettleAsync() => Value is null ? TakeAsync(Shown.ToInvariantString()) : Task.CompletedTask;
+
+    private Task SlideKeyAsync(KeyboardEventArgs args) => (Value, args.Key) is (null, "Enter" or " ") ? SettleAsync() : KeyAsync(args);
+
+    private Task KeyAsync(KeyboardEventArgs args) => args.Key == "Enter" && Value is not null && !_isWrong ? OnEntered.InvokeAsync() : Task.CompletedTask;
+
+    private async Task TakeAsync(string text)
     {
-        _text = args.Value as string ?? string.Empty;
+        _text = text;
         decimal? typed = _text.ReadTyped<decimal>();
         decimal? number = typed is { } read && Range.Takes(read) ? read : null;
         _isWrong = number is null && !string.IsNullOrWhiteSpace(_text);

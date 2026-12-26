@@ -203,6 +203,11 @@ class Editing {
         return this.flush();
     }
 
+    /** The HTML that a page shows for the text. */
+    html() {
+        return this.#editor.html();
+    }
+
     /** Asks again for each file that did not show. */
     refreshFiles() {
         for (const file of this.#box.querySelectorAll(".editor-file.is-missing"))

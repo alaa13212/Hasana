@@ -15,6 +15,7 @@ using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Reading;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Triage;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.Viewing;
 using Microsoft.AspNetCore.Components;
@@ -86,6 +87,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUndoableDates, UndoableDates>();
         services.AddScoped<IProjectEditor, ProjectEditor>();
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
+        services.AddScoped<ITriage, IntakeTriaging>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();

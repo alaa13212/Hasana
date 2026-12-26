@@ -2184,9 +2184,6 @@
   <data name="DuplicateOf" xml:space="preserve">
     <value>مكررة من المهمة</value>
   </data>
-  <data name="PickTask" xml:space="preserve">
-    <value>اختر مهمة</value>
-  </data>
   <data name="Forward" xml:space="preserve">
     <value>تحويل إلى فريق آخر</value>
   </data>
@@ -5042,9 +5039,6 @@
   </data>
   <data name="PersonRoomFor" xml:space="preserve">
     <value>{0} (متسع لـ {1})</value>
-  </data>
-  <data name="MergeOrForward" xml:space="preserve">
-    <value>دمج أو تحويل</value>
   </data>
   <data name="InIntake" xml:space="preserve">
     <value>في الوارد</value>
@@ -13929,12 +13923,6 @@
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>كل النتائج عن «{0}»</value>
   </data>
-  <data name="ArchiveSeen" xml:space="preserve">
-    <value>أرشفة المقروء</value>
-  </data>
-  <data name="ArchiveSeenHint" xml:space="preserve">
-    <value>أرشفة كل ما قرأته ولا ينتظر ردًّا</value>
-  </data>
   <data name="InboxArchivedZero" xml:space="preserve">
     <value>أُرشف {0} عنصر.</value>
   </data>
@@ -13952,5 +13940,86 @@
   </data>
   <data name="InboxArchivedOther" xml:space="preserve">
     <value>أُرشف {0} عنصر.</value>
+  </data>
+  <data name="ArchiveAll" xml:space="preserve">
+    <value>أرشفة الكل</value>
+  </data>
+  <data name="ArchiveAllHint" xml:space="preserve">
+    <value>أرشفة كل ما في هذه القائمة عدا ما ينتظر ردّك</value>
+  </data>
+  <data name="AssignShort" xml:space="preserve">
+    <value>إسناد</value>
+  </data>
+  <data name="AssignMemberTo" xml:space="preserve">
+    <value>إسناد {0} إلى عضو</value>
+  </data>
+  <data name="MergeNamed" xml:space="preserve">
+    <value>دمج {0} كمهمة مكررة</value>
+  </data>
+  <data name="ForwardNamed" xml:space="preserve">
+    <value>تحويل {0} إلى فريق آخر</value>
+  </data>
+  <data name="NoOtherTeam" xml:space="preserve">
+    <value>لا يوجد فريق آخر</value>
+  </data>
+  <data name="SuggestedPick" xml:space="preserve">
+    <value>مقترح</value>
+  </data>
+  <data name="QuestionSent" xml:space="preserve">
+    <value>أُرسل السؤال إلى {0}</value>
+  </data>
+  <data name="TaskMergedInto" xml:space="preserve">
+    <value>دُمجت في {0}</value>
+  </data>
+  <data name="ShortcutAskRequester" xml:space="preserve">
+    <value>سؤال مقدّم الطلب</value>
+  </data>
+  <data name="ShortcutForwardTask" xml:space="preserve">
+    <value>تحويل إلى فريق آخر</value>
+  </data>
+  <data name="ShortcutMergeTask" xml:space="preserve">
+    <value>دمج كمهمة مكررة</value>
+  </data>
+  <data name="ShortcutDeclineTask" xml:space="preserve">
+    <value>رفض الطلب</value>
+  </data>
+  <data name="InboxSnoozedZero" xml:space="preserve">
+    <value>أُجّل {0} عنصر.</value>
+  </data>
+  <data name="InboxSnoozedOne" xml:space="preserve">
+    <value>أُجّل عنصر واحد.</value>
+  </data>
+  <data name="InboxSnoozedTwo" xml:space="preserve">
+    <value>أُجّل عنصران.</value>
+  </data>
+  <data name="InboxSnoozedFew" xml:space="preserve">
+    <value>أُجّلت {0} عناصر.</value>
+  </data>
+  <data name="InboxSnoozedMany" xml:space="preserve">
+    <value>أُجّل {0} عنصرًا.</value>
+  </data>
+  <data name="InboxSnoozedOther" xml:space="preserve">
+    <value>أُجّل {0} عنصر.</value>
+  </data>
+  <data name="InboxStayingZero" xml:space="preserve">
+    <value>بقي {0} عنصر ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingOne" xml:space="preserve">
+    <value>بقي عنصر واحد ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingTwo" xml:space="preserve">
+    <value>بقي عنصران ينتظران ردّك.</value>
+  </data>
+  <data name="InboxStayingFew" xml:space="preserve">
+    <value>بقيت {0} عناصر تنتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingMany" xml:space="preserve">
+    <value>بقي {0} عنصرًا ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingOther" xml:space="preserve">
+    <value>بقي {0} عنصر ينتظر ردّك.</value>
+  </data>
+  <data name="WizardFinishing" xml:space="preserve">
+    <value>جارٍ الإنهاء…</value>
   </data>
 </root>

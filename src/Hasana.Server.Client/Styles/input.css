@@ -830,6 +830,26 @@
 
     .wizard-number {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.25rem;
+    }
+
+    .wizard-slider {
+        flex: 1 1 14rem;
+        min-inline-size: 0;
+    }
+
+    .wizard-slider-ends {
+        display: flex;
+        justify-content: space-between;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .wizard-number-typed {
+        display: flex;
         align-items: center;
         gap: 0.5rem;
     }
@@ -1563,7 +1583,24 @@
     }
 
     .wizard-number .input {
-        inline-size: 9rem;
+        inline-size: 7rem;
+    }
+
+    .wizard-slider > .range {
+        inline-size: 100%;
+        touch-action: pan-y;
+    }
+
+    /* Nothing is answered yet, wherever the thumb stands. */
+    .wizard-slider > .range.is-unset {
+        --range-fill: 0;
+        color: color-mix(in oklab, var(--color-base-content) 35%, var(--color-base-100));
+    }
+
+    @media (pointer: coarse) {
+        .wizard-slider > .range {
+            --range-thumb-size: 2rem;
+        }
     }
 
     .viewer-tools .icon {
@@ -2998,7 +3035,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, .home-table .row-link, .deadline-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words, .home-table .row-link, .deadline-table .row-link, .intake-table .row-link, .reassign-table .row-link, .project-name > .row-link, .project-update-title, .project-milestone-name) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -13378,7 +13415,33 @@
         font-size: 0.8125rem;
     }
 
-    /* Taking a request on is the one thing its row asks for; the rest waits in its menu. */
+    .intake-actions .cell-button {
+        position: relative;
+        z-index: 1;
+        flex: none;
+        justify-content: center;
+        inline-size: 2rem;
+        block-size: 2rem;
+        margin: 0;
+        padding: 0;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    }
+
+    .triage-picker > .cell-button {
+        margin: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .picker-title {
+        flex-shrink: 0;
+        padding: 0.5rem 0.75rem 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    /* Taking a request on is what its row asks for first; the other ways out of the Intake stand beside it. */
     .item-cell.intake-actions {
         justify-content: space-between;
         gap: 0.25rem;
@@ -13398,14 +13461,14 @@
     }
 
     .intake-table { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem; }
-    .intake-table.can-triage { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem 13rem; }
+    .intake-table.can-triage { --item-columns: minmax(0, 1fr) 12rem 8.5rem 7rem 14.5rem; }
     .reassign-table { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .load-table { --item-columns: minmax(0, 1fr) minmax(6rem, 14rem) 11rem 6.5rem 7.5rem 8rem; }
 
     @container item-table (width < 60rem) {
         .intake-table.can-triage > .item-table-head,
         .intake-table.can-triage .list-row {
-            --item-columns: minmax(0, 1fr) 11.5rem 6rem 4.75rem 11.5rem;
+            --item-columns: minmax(0, 1fr) 10rem 6rem 4.75rem 14.5rem;
         }
 
         .load-table .list-row {
@@ -13508,7 +13571,7 @@
         }
 
         .item-table.intake-table.can-triage .list-row {
-            --item-columns: auto auto minmax(0, 1fr) 11.5rem;
+            --item-columns: auto auto minmax(0, 1fr) 14.5rem;
             column-gap: 0.75rem;
             padding-block: 0.4rem;
         }
@@ -13566,9 +13629,21 @@
             --item-indent: 0rem;
         }
 
+        /* Whom the requester has in mind goes under a name it does not fit beside. */
+        .intake-table .item-name {
+            flex-wrap: wrap;
+            row-gap: 0;
+        }
+
         .item-table .list-row > .item-cell.intake-actions {
             flex: 1 0 100%;
+            justify-content: flex-start;
+            gap: 1rem;
             padding-block: 0.35rem 0.25rem;
+        }
+
+        .intake-actions > .sheet-menu-button {
+            margin-inline-start: auto;
         }
 
         .load-table .list-row > .load-cell {

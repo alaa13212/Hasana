@@ -96,6 +96,42 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Assert.Equal([new WizardReply("hero") { Choice = "Blue" }, new WizardReply("shade") { Choice = "Dark" }], Sent());
     }
 
+    [Theory]
+    [InlineData("en", "Open", "4,500 GB")]
+    [InlineData("ar", "بلا إجابة", "4,500 GB")]
+    public async Task A_slider_stands_unanswered_until_it_is_moved_or_settled_and_keeps_the_typed_number_with_it(string code, string open, string spoken)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Equal(("1", "9000", "1", "1", open), ReadSlider());
+        Assert.Contains("is-unset", viewer.Find("#wizard-question-number-slider").ClassList);
+
+        viewer.Find("#wizard-question-number-slider").Input("4500");
+        await PauseAsync(viewer);
+
+        Assert.Equal([new WizardReply("size") { Number = 4500 }], Sent());
+        Assert.Equal("4500", viewer.Find("#wizard-question-number").GetAttribute("value"));
+        Assert.Equal(("1", "9000", "1", "4500", spoken), ReadSlider());
+        Assert.DoesNotContain("is-unset", viewer.Find("#wizard-question-number-slider").ClassList);
+
+        viewer.Find("#wizard-question-clear").Click();
+        viewer.Find("#wizard-question-number-slider").KeyDown(" ");
+        await PauseAsync(viewer);
+        Assert.Equal(1, Sent()[^1].Number);
+
+        viewer.Find("#wizard-question-number").Input("7");
+        viewer.Find("#wizard-question-number").KeyDown("Enter");
+        Assert.Equal("step", viewer.Find("#wizard-go-3").GetAttribute("aria-current"));
+        return;
+
+        (string?, string?, string?, string?, string?) ReadSlider()
+        {
+            IElement slider = viewer.Find("#wizard-question-number-slider");
+            return (slider.GetAttribute("min"), slider.GetAttribute("max"), slider.GetAttribute("step"), slider.GetAttribute("value"), slider.GetAttribute("aria-valuetext"));
+        }
+    }
+
     [Fact]
     public async Task A_number_is_read_in_Arabic_digits_and_one_out_of_range_is_not_sent()
     {

@@ -6,6 +6,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Sections;
@@ -31,7 +32,6 @@ public sealed class SectionReadTests : LocalisedContextBase
     private static readonly string[] SECTION_READS =
     [
         "DecisionRequestService/GetRouteCandidates",
-        "IntakeService/GetOriginals",
         "ProjectService/GetActiveProjects",
         "RecordedDecisionService/GetForTask",
         "ReviewService/GetHandCandidates",
@@ -134,15 +134,13 @@ public sealed class SectionReadTests : LocalisedContextBase
         Server.Refuse<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), Refusal.UnknownTask);
         Server.Refuse<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetHandCandidatesAsync(0, 0, default), Refusal.UnknownTask);
         Server.Refuse<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), Refusal.UnknownTask);
-        Server.Refuse<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), Refusal.UnknownTask);
+        Server.Refuse<IIntakeService, IReadOnlyList<SearchSuggestion>>(service => service.FindOriginalsAsync(default!, default), Refusal.UnknownTask);
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         Assert.Single(pane.FindAll($"#route-review-target-{DELIVERABLE} option"));
         Assert.Single(pane.FindAll($"#hand-review-target-{DELIVERABLE} option"));
         Assert.Single(pane.FindAll($"#route-decision-target-{DECISION} option"));
-        pane.Find("#triage-more-button").Click();
-        Assert.Single(pane.FindAll("#merge-original option"));
         Assert.Empty(pane.FindAll("#add-home-open, #add-tag-button, .task-pane-body [role=alert]"));
         Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, pane.Find("#task-name").GetAttribute("value"));
     }

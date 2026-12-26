@@ -1,0 +1,52 @@
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="long?" Id="@Id" Label="@Localizer["ForwardTo"]" ButtonLabel="@(ButtonLabel ?? Localizer["Forward"])" Shortcut="Shortcut.ForwardTask" Items="Others" ItemText="TeamText" SearchLabel="@Localizer["FindTeam"]"
+                IsReading="Teams is null" EmptyText="@(Teams is null ? null : Localizer["NoOtherTeam"].Value)" Face="@(IsNamed ? NamedFace : FACE)" Class="@Class" Value="null" ValueChanged="PickAsync" OnOpening="OnOpening"/>
+
+@code {
+    private static readonly RenderFragment FACE = @<Icon Name="IconName.Exchange" Class="size-4"/>;
+
+    /// <summary>The element id of the picker's button.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the button is called for a screen reader; "Forward" when null.</summary>
+    [Parameter]
+    public string? ButtonLabel { get; set; }
+
+    /// <summary>The teams of the workspace that take work; null while they are read.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamChoice>? Teams { get; set; }
+
+    /// <summary>The id of the team whose Intake the item waits in, which it can't be forwarded to.</summary>
+    [Parameter, EditorRequired]
+    public long? FromTeamId { get; set; }
+
+    /// <summary>Runs with the id of the team picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnPick { get; set; }
+
+    /// <summary>Runs when the picker opens.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether the button says "Forward" beside its icon.</summary>
+    [Parameter]
+    public bool IsNamed { get; set; }
+
+    /// <summary>Whether forwarding is the first thing to do, which the named button then shows.</summary>
+    [Parameter]
+    public bool IsPrimary { get; set; }
+
+    private RenderFragment NamedFace => @<span class="@($"btn btn-sm {(IsPrimary ? "btn-primary" : "btn-soft")}")">@FACE<span>@Localizer["Forward"]</span></span>;
+
+    private IReadOnlyList<long?> Others => (Teams ?? []).Where(team => team.Id != FromTeamId).Select(team => (long?)team.Id).ToList();
+
+    private string TeamText(long? teamId) => Teams?.FirstOrDefault(team => team.Id == teamId)?.Name ?? string.Empty;
+
+    private Task PickAsync(long? teamId) => teamId is { } picked ? OnPick.InvokeAsync(picked) : Task.CompletedTask;
+}

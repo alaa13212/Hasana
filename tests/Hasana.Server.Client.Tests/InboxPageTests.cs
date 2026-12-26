@@ -340,6 +340,44 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_archived_item_leaves_before_the_server_answers_and_comes_back_when_it_is_refused()
+    {
+        UseLanguage("en");
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        TaskCompletionSource<object?> archiving = Server.Hold<IInboxService>(service => service.ArchiveRowsAsync(default!, default));
+
+        page.Find("#archive-1").Click();
+
+        Assert.Empty(page.FindAll("#inbox-item-1"));
+        Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
+        Assert.Equal("inbox-open-3", _elements.Focused[^1]);
+
+        archiving.SetException(new RefusedException(Refusal.InboxItemChangedSince));
+
+        page.WaitForElement("#inbox-item-1");
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+        Assert.Equal(["2"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
+    }
+
+    [Fact]
+    public void Another_tab_shows_none_of_the_rows_of_the_one_before_while_it_is_read()
+    {
+        UseLanguage("en");
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        TaskCompletionSource<IReadOnlyList<InboxItemView>> reading = Server.HoldNext<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetArchivedAsync(default));
+
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(InboxLink.PathOf(InboxView.Archived));
+
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#inbox-Archived").GetAttribute("aria-selected")));
+        Assert.Empty(page.FindAll("#inbox-items"));
+
+        reading.SetResult([DefaultServerAnswers.INBOX_ITEMS[1]]);
+
+        page.WaitForElement("#inbox-item-2");
+        Assert.Single(page.FindAll("#inbox-items > li[id]"));
+    }
+
+    [Fact]
     public void Archiving_an_item_sends_it_and_removes_its_row_and_badge()
     {
         UseLanguage("en");
@@ -354,27 +392,28 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Archive seen", "Archived one item.")]
-    [InlineData("ar", "أرشفة المقروء", "أُرشف عنصر واحد.")]
-    public async Task Archiving_the_seen_leaves_what_is_new_or_waits_for_an_answer_and_can_be_undone(string code, string archiveSeen, string archived)
+    [InlineData("en", "Archive all", "Archived 2 items. One still waits for your answer.")]
+    [InlineData("ar", "أرشفة الكل", "أُرشف عنصران. بقي عنصر واحد ينتظر ردّك.")]
+    public async Task Archiving_all_leaves_only_what_waits_for_an_answer_and_can_be_undone(string code, string archiveAll, string archived)
     {
         UseLanguage(code);
         List<UndoOffer> offers = [];
         Services.GetRequiredService<IUndoOffers>().Offered += Collect;
-        Server.Answer<IInboxService>(service => service.RestoreRowsAsync(default!, default));
-        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0], DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2] with { IsNew = false });
+        InboxItemView asked = DefaultServerAnswers.INBOX_ITEMS[1] with { Kind = NoticeKind.ReviewRequested };
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0], asked, DefaultServerAnswers.INBOX_ITEMS[2]);
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
-        Assert.Equal(archiveSeen, page.Find("#archive-seen").TextContent.Trim());
+        Assert.Equal(archiveAll, page.Find("#archive-all").TextContent.Trim());
 
-        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0], DefaultServerAnswers.INBOX_ITEMS[1]);
-        page.Find("#archive-seen").Click();
+        AnswerInbox(asked);
+        page.Find("#archive-all").Click();
 
-        Assert.Equal([new InboxRowPick(3, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
-        Assert.True(page.Find("#archive-seen").HasAttribute("disabled"));
+        Assert.Equal([new InboxRowPick(1, false), new InboxRowPick(3, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
+        Assert.Equal(["inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
+        Assert.True(page.Find("#archive-all").HasAttribute("disabled"));
         UndoOffer offer = Assert.Single(offers);
         Assert.Equal(archived, offer.Words);
-        await offer.PutBack!();
-        Assert.Equal([new InboxRowPick(3, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
+        await page.InvokeAsync(offer.PutBack!);
+        Assert.Equal([new InboxRowPick(1, false), new InboxRowPick(3, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
         AssertFitsAPhone(page);
         return;
 

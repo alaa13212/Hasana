@@ -17,6 +17,15 @@ public sealed record IntakeGroup(
 
     /// <summary>This part without the waiting tasks with <paramref name="taskIds" />.</summary>
     public IntakeGroup Without(IReadOnlySet<long> taskIds) => this with { Tasks = Tasks.Where(task => !taskIds.Contains(task.Id)).ToList() };
+
+    /// <summary>This part with <paramref name="task" /> waiting at <paramref name="place" />, counted from 0, or last when fewer wait.</summary>
+    public IntakeGroup With(IntakeRow task, int place) => this with { Tasks = [.. Tasks.Take(place), task, .. Tasks.Skip(place)] };
+
+    /// <summary>This part with <paramref name="added" /> more open tasks counted for the member with <paramref name="personId" />, fewer when below 0.</summary>
+    public IntakeGroup WithOpenTasks(long? personId, int added) => this with
+    {
+        Members = Members?.Select(load => load.Member.Id == personId ? load with { OpenTasks = load.OpenTasks + added } : load).ToList(),
+    };
 }
 
 /// <summary>What is read beside a team for its part of an Intake page; no members and no capacity for a reader who does not triage there.</summary>

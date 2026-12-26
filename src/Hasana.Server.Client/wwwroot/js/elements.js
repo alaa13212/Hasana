@@ -44,6 +44,17 @@ export function submitOnEnter(elementId) {
     });
 }
 
+/** Ctrl+Enter, or Cmd+Enter, in a text box of a dialog sends its form with what was typed, as it posts a comment. */
+globalThis.document?.body?.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing || !event.target.matches("dialog[open] form textarea"))
+        return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.target.dispatchEvent(new Event("change", { bubbles: true }));
+    event.target.form.requestSubmit();
+});
+
 /** Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, so text saves when editing ends. */
 export function autoSave(elementId) {
     const root = document.getElementById(elementId);

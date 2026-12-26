@@ -69,6 +69,14 @@ public enum Shortcut
 
     HandOffTask,
 
+    AskRequester,
+
+    ForwardTask,
+
+    MergeTask,
+
+    DeclineTask,
+
     ArchiveItem,
 
     SnoozeItem,

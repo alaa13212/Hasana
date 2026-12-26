@@ -21,8 +21,8 @@ public sealed record InboxRow
     /// <summary>Whether something in the row is new.</summary>
     public bool IsNew => Items.Any(item => item.IsNew);
 
-    /// <summary>Whether everything in the row is seen and waits for no answer of the reader or their team.</summary>
-    public bool IsDealtWith => Items.All(item => !item.IsNew && item.AccessRequest is null && (item.Standing.IsSettled || NoticeFacts.Of(item.Kind).Answerer is InboxAnswerer.Nobody or InboxAnswerer.Others));
+    /// <summary>Whether something in the row waits for an answer of the reader or their team, beyond a task to do.</summary>
+    public bool IsWaiting => Items.Any(item => item.AccessRequest is not null || (!item.Standing.IsSettled && NoticeFacts.Of(item.Kind) is { Answerer: InboxAnswerer.Reader or InboxAnswerer.Team, Subject: not InboxSubject.Assignment }));
 
     /// <summary>The words of the row.</summary>
     public string Text => IsGroup ? Item.Group!.Text : Item.Text;

@@ -21,14 +21,19 @@ internal sealed class GivenLikes(HasanaDbContext db, ICurrentSession session) : 
     public Task<LikesView> ReadOfGoalStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) =>
         ReadOfOneAsync(statusUpdateId, db.GoalStatusUpdateLikes.Where(like => like.StatusUpdateId == statusUpdateId).Select(like => new GivenLike(like.StatusUpdateId, like.PersonId, like.Person.Name)), cancellationToken);
 
-    public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
+    public async Task MergeAsync(MergeChange merge, CancellationToken cancellationToken)
     {
+        (long duplicateId, long originalId) = (merge.TaskId, merge.OriginalId);
         List<long> passedOn = await db.TaskLikes
             .Where(like => like.TaskId == duplicateId && !db.TaskLikes.Any(own => own.TaskId == originalId && own.PersonId == like.PersonId))
             .Select(like => like.PersonId)
             .ToListAsync(cancellationToken);
         db.TaskLikes.AddRange(passedOn.Select(personId => new TaskLike { TaskId = originalId, PersonId = personId }));
+        merge.AddedLikePersonIds = [.. passedOn];
     }
+
+    public async Task UndoMergeAsync(MergeChange merge, CancellationToken cancellationToken) =>
+        db.TaskLikes.RemoveRange(await db.TaskLikes.Where(like => like.TaskId == merge.OriginalId && merge.AddedLikePersonIds.Contains(like.PersonId)).ToListAsync(cancellationToken));
 
     private async Task<LikesView> ReadOfOneAsync(long itemId, IQueryable<GivenLike> given, CancellationToken cancellationToken) => (await ReadAsync([itemId], given, cancellationToken))[itemId];
 

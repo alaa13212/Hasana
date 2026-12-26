@@ -2184,9 +2184,6 @@
   <data name="DuplicateOf" xml:space="preserve">
     <value>Duplicate of</value>
   </data>
-  <data name="PickTask" xml:space="preserve">
-    <value>Pick a task</value>
-  </data>
   <data name="Forward" xml:space="preserve">
     <value>Forward</value>
   </data>
@@ -5042,9 +5039,6 @@
   </data>
   <data name="PersonRoomFor" xml:space="preserve">
     <value>{0} (room for {1})</value>
-  </data>
-  <data name="MergeOrForward" xml:space="preserve">
-    <value>Merge or forward</value>
   </data>
   <data name="InIntake" xml:space="preserve">
     <value>In intake</value>
@@ -13929,12 +13923,6 @@
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>All results for “{0}”</value>
   </data>
-  <data name="ArchiveSeen" xml:space="preserve">
-    <value>Archive seen</value>
-  </data>
-  <data name="ArchiveSeenHint" xml:space="preserve">
-    <value>Archive everything you have seen that waits for no answer</value>
-  </data>
   <data name="InboxArchivedZero" xml:space="preserve">
     <value>Archived {0} items.</value>
   </data>
@@ -13952,5 +13940,86 @@
   </data>
   <data name="InboxArchivedOther" xml:space="preserve">
     <value>Archived {0} items.</value>
+  </data>
+  <data name="ArchiveAll" xml:space="preserve">
+    <value>Archive all</value>
+  </data>
+  <data name="ArchiveAllHint" xml:space="preserve">
+    <value>Archive everything listed here except what waits for your answer</value>
+  </data>
+  <data name="AssignShort" xml:space="preserve">
+    <value>Assign</value>
+  </data>
+  <data name="AssignMemberTo" xml:space="preserve">
+    <value>Assign a member to {0}</value>
+  </data>
+  <data name="MergeNamed" xml:space="preserve">
+    <value>Merge {0} as a duplicate</value>
+  </data>
+  <data name="ForwardNamed" xml:space="preserve">
+    <value>Forward {0}</value>
+  </data>
+  <data name="NoOtherTeam" xml:space="preserve">
+    <value>There is no other team</value>
+  </data>
+  <data name="SuggestedPick" xml:space="preserve">
+    <value>Suggested</value>
+  </data>
+  <data name="QuestionSent" xml:space="preserve">
+    <value>Question sent to {0}</value>
+  </data>
+  <data name="TaskMergedInto" xml:space="preserve">
+    <value>Merged into {0}</value>
+  </data>
+  <data name="ShortcutAskRequester" xml:space="preserve">
+    <value>Ask the requester</value>
+  </data>
+  <data name="ShortcutForwardTask" xml:space="preserve">
+    <value>Forward to another team</value>
+  </data>
+  <data name="ShortcutMergeTask" xml:space="preserve">
+    <value>Merge as duplicate</value>
+  </data>
+  <data name="ShortcutDeclineTask" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="InboxSnoozedZero" xml:space="preserve">
+    <value>Snoozed {0} items.</value>
+  </data>
+  <data name="InboxSnoozedOne" xml:space="preserve">
+    <value>Snoozed one item.</value>
+  </data>
+  <data name="InboxSnoozedTwo" xml:space="preserve">
+    <value>Snoozed {0} items.</value>
+  </data>
+  <data name="InboxSnoozedFew" xml:space="preserve">
+    <value>Snoozed {0} items.</value>
+  </data>
+  <data name="InboxSnoozedMany" xml:space="preserve">
+    <value>Snoozed {0} items.</value>
+  </data>
+  <data name="InboxSnoozedOther" xml:space="preserve">
+    <value>Snoozed {0} items.</value>
+  </data>
+  <data name="InboxStayingZero" xml:space="preserve">
+    <value>{0} still wait for your answer.</value>
+  </data>
+  <data name="InboxStayingOne" xml:space="preserve">
+    <value>One still waits for your answer.</value>
+  </data>
+  <data name="InboxStayingTwo" xml:space="preserve">
+    <value>{0} still wait for your answer.</value>
+  </data>
+  <data name="InboxStayingFew" xml:space="preserve">
+    <value>{0} still wait for your answer.</value>
+  </data>
+  <data name="InboxStayingMany" xml:space="preserve">
+    <value>{0} still wait for your answer.</value>
+  </data>
+  <data name="InboxStayingOther" xml:space="preserve">
+    <value>{0} still wait for your answer.</value>
+  </data>
+  <data name="WizardFinishing" xml:space="preserve">
+    <value>Finishing…</value>
   </data>
 </root>

@@ -14,6 +14,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
+@using Hasana.Server.Client.Triage
 @using Hasana.Server.Client.Undo
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -38,25 +39,25 @@
         <PageHeading Text="@Localizer["Inbox"]"/>
         <CopyNote At="CopiedAt"/>
 
-        @if (_queues is null || _items is null)
+        @if (_contents.Shown is not { } contents)
         {
             <Loading Shape="LoadingShape.Rows" RowCount="8"/>
         }
         else
         {
             <div class="view-bar">
-                <InboxTabs Queues="_queues" Selected="Shown" IntakeCount="IntakeCount"/>
+                <InboxTabs Queues="contents.Queues" Selected="Shown" IntakeCount="IntakeCount"/>
                 <div class="view-tools">
                     @if (IsFeed)
                     {
                         <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="TryReadDefaultAsync"/>
-                        <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="_items.All(item => !item.IsNew)" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
+                        <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="NewIn(Shown) == 0" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
                             <Icon Name="IconName.Checks" Class="size-4"/>
                             <span>@Localizer["MarkQueueSeen"]</span>
                         </ActionButton>
-                        <ActionButton Id="archive-seen" Class="btn-ghost btn-sm" IsDisabled="!_folded.Any(row => row.IsDealtWith)" Text="@Localizer["ArchiveSeen"]" title="@Localizer["ArchiveSeenHint"]" OnClick="ArchiveSeenAsync">
+                        <ActionButton Id="archive-all" Class="btn-ghost btn-sm" IsDisabled="_folded.All(row => row.IsWaiting)" Text="@Localizer["ArchiveAll"]" title="@Localizer["ArchiveAllHint"]" OnClick="ArchiveAllAsync">
                             <Icon Name="IconName.Archive" Class="size-4"/>
-                            <span>@Localizer["ArchiveSeen"]</span>
+                            <span>@Localizer["ArchiveAll"]</span>
                         </ActionButton>
                         <DropdownMenu @bind-IsOpen="_isQueueMenuOpen" ButtonId="inbox-queue" ContentId="inbox-queues" ButtonIcon="IconName.Filter" IsTextShown="true"
                                       ButtonText="@QueueButtonText" ButtonClass="@(Shown == InboxView.All ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@QueueButtonText"
@@ -93,11 +94,15 @@
 
             @if (Shown == InboxView.Intake)
             {
-                <IntakeTriage Groups="_intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+                <IntakeTriage Groups="contents.Intake ?? []" LinkOf="IntakeTaskPath" OpenTaskId="_openTaskId" IsTeamNamed="true" AreQuietTeamsNamedOnly="true" Change="ChangeIntakeAsync" OnOpenNext="OpenNextRequest" EmptyText="@Localizer["NoIntakeTasks"]" OnChanged="ReloadAsync"/>
+            }
+            else if (contents.ListOf(Shown) is null)
+            {
+                <Loading Shape="LoadingShape.Rows" RowCount="8"/>
             }
             else
             {
-                <ListWindow TItem="InboxRow" @ref="_window" ListId="inbox-items" Items="_folded" ItemsOf="_itemsView" KeptPlace="KeptPlace" FocusIdOf="row => row.LinkId" Context="shown">
+                <ListWindow TItem="InboxRow" @ref="_window" ListId="inbox-items" Items="_folded" ItemsOf="_listedView" KeptPlace="KeptPlace" FocusIdOf="row => row.LinkId" Context="shown">
                     <ItemList TItem="InboxRow" Id="inbox-items" Items="Unfold(shown!)" EmptyText="@EmptyText" IsPlain="true" ItemKey="row => row.Key" ItemId="row => row.ElementId" ItemClass="RowClass" ItemHeading="row => _headings.GetValueOrDefault(row.Key)">
                         <ItemTemplate Context="row">
                             <span class="inbox-dot">
@@ -191,7 +196,7 @@
                         </ItemTemplate>
                     </ItemList>
                 </ListWindow>
-                <RowHighlight @key="_itemsView" Rows="Rows" PutAway="PutAway" OnReach="Reach" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
+                <RowHighlight @key="_listedView" Rows="Rows" PutAway="PutAway" OnReach="Reach" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
     </ChildContent>
@@ -224,8 +229,7 @@
 
     /// <summary>The ids of the items whose Inbox group shows them.</summary>
     private readonly HashSet<long> _unfolded = [];
-    private IReadOnlyList<InboxQueueSummary>? _queues;
-    private IReadOnlyList<InboxItemView>? _items;
+    private readonly ShownWithChanges<InboxContents> _contents;
 
     /// <summary>The items as rows, an Inbox group in one.</summary>
     private List<InboxRow> _folded = [];
@@ -235,21 +239,26 @@
 
     /// <summary>What opens the groups of days, by the key of the row it stands above.</summary>
     private Dictionary<string, string> _headings = [];
-    private InboxView? _listedView;
 
-    /// <summary>The view whose items show; null until they are read.</summary>
-    private InboxView? _itemsView;
+    /// <summary>The view whose items are listed; null before the first.</summary>
+    private InboxView? _listedView;
 
     /// <summary>The item <see cref="NamedId" /> named when the items shown were read; null for none.</summary>
     private long? _itemsReadFor;
-    private long? _openItemId;
+
+    /// <summary>The view the address showed when what it opens was last opened, and the id of that; null before the first.</summary>
+    private (InboxView View, long? Id)? _opened;
+
+    /// <summary>The address of the page that the item opened leads to; null for one that opens here, and once it is gone to.</summary>
+    private string? _leavingFor;
+
+    /// <summary>The opening of what the address names last.</summary>
+    private Task _opening = Task.CompletedTask;
 
     /// <summary>The first item the address named when its Inbox group was last unfolded; null for none.</summary>
     private long? _unfoldedFor;
     private long? _openTaskId;
     private long? _openProjectId;
-    private IReadOnlyList<IntakeGroup>? _intake;
-    private long? _shownIntakeTask;
     private bool _isQueueMenuOpen;
     private WorkingCalendar? _calendar;
     private IReadOnlyList<long> _openedAmong = [];
@@ -288,11 +297,11 @@
     private bool IsFeed => Shown == InboxView.All || Queue is not null;
 
     /// <summary>How many requests wait in the Intakes the person triages; null when they triage none.</summary>
-    private int? IntakeCount => _intake is null ? null : _intake.Sum(group => group.Tasks.Count);
+    private int? IntakeCount => _contents.Shown?.Intake?.Sum(group => group.Tasks.Count);
 
     /// <summary>What the view lists that opens beside it, in order: the requests of the Intake view, else the items about a task.</summary>
     private IReadOnlyList<long> StepIds => Shown == InboxView.Intake
-        ? (_intake ?? []).SelectMany(group => group.Tasks).Select(row => row.Id).ToList()
+        ? (_contents.Shown?.Intake ?? []).SelectMany(group => group.Tasks).Select(row => row.Id).ToList()
         : _folded.SelectMany(row => row.Items).Where(item => item.TaskId is not null).Select(item => item.Id).ToList();
 
     /// <summary>The rows listed, as Shortcuts act on them.</summary>
@@ -321,6 +330,9 @@
     /// <summary>Whether the items listed can be archived.</summary>
     private bool CanArchive => Shown != InboxView.Archived;
 
+    /// <summary>The items of the view shown; none until they are read.</summary>
+    private IReadOnlyList<InboxItemView> Listed => _contents.Shown?.ListOf(Shown) ?? [];
+
     /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
     private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;
 
@@ -330,7 +342,7 @@
     /// <summary>Whether what the opened item asks of the person is done, by them or another.</summary>
     private bool IsOpenedSettled => Shown == InboxView.Intake
         ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
-        : _items!.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
+        : Listed.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
 
     /// <summary>The item the address opens or whose Inbox group it unfolds; null for none.</summary>
     private long? NamedId => Item ?? GroupId;
@@ -339,7 +351,7 @@
     private long? GroupId => Group is [_, ..] ? Group[0] : null;
 
     /// <summary>Whether the address names an item that is not listed and that the list was not read for.</summary>
-    private bool IsReadOwed => NamedId is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);
+    private bool IsReadOwed => NamedId is { } asked && _itemsReadFor != asked && Listed.All(item => item.Id != asked);
 
     private string StepFocusId => NextId is null ? TaskPane.CLOSE_ID : NEXT_ID;
 
@@ -363,6 +375,8 @@
         InboxView.All => Localizer["InboxEmpty"],
         _ => Localizer["NoInboxItems"],
     };
+
+    public InboxPage() => _contents = new ShownWithChanges<InboxContents>(TakeUpChange);
 
     /// <summary>The address of the Intake view with a task open beside it.</summary>
     public static string IntakeTaskPath(long taskId) => $"{InboxLink.PathOf(InboxView.Intake)}&{TASK_QUERY}={taskId}";
@@ -400,8 +414,8 @@
     }
 
     private int NewIn(InboxView view) =>
-        view == InboxView.All ? _queues!.Sum(summary => summary.NewCount)
-        : QueueOf(view) is { } queue ? _queues!.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
+        view == InboxView.All ? _contents.Shown!.Queues.Sum(summary => summary.NewCount)
+        : QueueOf(view) is { } queue ? _contents.Shown!.Queues.FirstOrDefault(summary => summary.Queue == queue)?.NewCount ?? 0
         : 0;
 
     /// <summary>The icon a notice shows in place of its actor's avatar; null to show the avatar.</summary>
@@ -421,24 +435,30 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
-        : [new(LiveItemKind.Inbox, Me.Id), .. (_items ?? []).Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
-            .. (_intake ?? []).Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId))];
+        : [new(LiveItemKind.Inbox, Me.Id), .. Listed.Select(item => item.TaskId).OfType<long>().Distinct().Select(id => new LiveItem(LiveItemKind.Task, id)),
+            .. (_contents.Shown?.Intake ?? []).Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId))];
+
+    protected override void TakeUpAddress()
+    {
+        TurnToView();
+        if (_opened != (Shown, OpenedId) && (Shown == InboxView.Intake || Item is null || Listed.Any(item => item.Id == Item)))
+            _opening = OpenAsync();
+    }
 
     protected override async Task OnLoadedAsync()
     {
-        if (_openItemId != Item)
-            await OpenAsync();
+        if (_opened != (Shown, OpenedId))
+            _opening = OpenAsync();
 
+        if (_leavingFor is { } page)
+        {
+            _leavingFor = null;
+            Navigation.NavigateTo(page);
+        }
+
+        await _opening;
         if (_unfoldedFor != GroupId)
             await UnfoldAsync();
-
-        if (Shown == InboxView.Intake && _shownIntakeTask != IntakeTask)
-        {
-            _shownIntakeTask = IntakeTask;
-            _openTaskId = IntakeTask;
-            _openProjectId = null;
-            FollowOpening();
-        }
     }
 
     protected override async Task OnInitializedAsync()
@@ -461,24 +481,48 @@
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        if (_listedView != Shown)
-        {
-            _listedView = Shown;
-            _listedAsNew.Clear();
-            _reachedId = null;
-        }
-
+        TurnToView();
         long? asked = NamedId;
-        Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
+        InboxView view = Shown;
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
-        Task<IReadOnlyList<InboxItemView>> items = ReadItemsAsync(cancellationToken);
-        await Task.WhenAll(queues, intake, items);
-        _queues = await queues;
-        _intake = await intake;
-        _items = await items;
+        Task lists = _contents.ReadAsync(async () =>
+        {
+            Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
+            Task<IReadOnlyList<InboxItemView>> items = ReadItemsAsync(cancellationToken);
+            await Task.WhenAll(queues, items);
+            InboxContents? known = _contents.Shown;
+            return new InboxContents(await queues, known is null ? await intake : known.Intake, known?.Lists ?? new Dictionary<InboxView, IReadOnlyList<InboxItemView>>()).With(view, await items);
+        });
+        Task requests = _contents.ReadAsync(async () =>
+        {
+            IReadOnlyList<IntakeGroup>? groups = await intake;
+            await lists;
+            return _contents.Read! with { Intake = groups };
+        });
+        await lists;
+        TakeUpChange();
+        await requests;
         Fold();
-        _itemsView = _listedView;
         _itemsReadFor = asked;
+    }
+
+    /// <summary>Lists what is known of the view the address names, once it names another.</summary>
+    private void TurnToView()
+    {
+        if (_listedView == Shown)
+            return;
+
+        _listedView = Shown;
+        _listedAsNew.Clear();
+        _reachedId = null;
+        Fold();
+    }
+
+    /// <summary>Lists the items again after a change of them.</summary>
+    private void TakeUpChange()
+    {
+        Fold();
+        StateHasChanged();
     }
 
     /// <summary>The items of the view shown; none for the Intakes.</summary>
@@ -501,10 +545,10 @@
     /// <summary>Puts the items read in rows: in a feed those with something new since the view was opened first, then the latest.</summary>
     private void Fold()
     {
-        _folded = InboxRow.ListOf(_items!);
+        _folded = InboxRow.ListOf(Listed);
         if (IsFeed)
         {
-            _listedAsNew.UnionWith(_items!.Where(item => item.IsNew).Select(item => item.Id));
+            _listedAsNew.UnionWith(Listed.Where(item => item.IsNew).Select(item => item.Id));
             _folded = _folded.OrderByDescending(IsListedAsNew).ThenByDescending(row => row.Item.At).ToList();
         }
 
@@ -593,19 +637,23 @@
     }
 
     private string RowClass(InboxRow row) =>
-        $"inbox-row row-linked {(row.IsNew && IsFeed ? "is-new" : null)} {(row.IsWithin ? "is-within" : null)} {(!row.IsGroup && row.Has(_openItemId) ? "task-row-open" : null)}";
+        $"inbox-row row-linked {(row.IsNew && IsFeed ? "is-new" : null)} {(row.IsWithin ? "is-within" : null)} {(!row.IsGroup && row.Has(Item) ? "task-row-open" : null)}";
 
-    /// <summary>Opens the task of the item the address names beside the list and marks the item seen, with the others its message stands for, reading the Inbox again for one that is not listed; one not listed then opens nothing.</summary>
+    /// <summary>
+    ///     Opens what the address names beside the list, or nothing. An item is marked seen with the others its message stands for; one that is not listed is looked for by reading the
+    ///     Inbox again, and opens nothing when it is still missing.
+    /// </summary>
     private async Task OpenAsync()
     {
-        long? asked = Item;
-        _openItemId = asked;
-        await ReadOwedAsync();
-        if (Item != asked)
+        (InboxView View, long? Id) asked = (Shown, OpenedId);
+        _opened = asked;
+        if (asked.View != InboxView.Intake && Item is not null)
+            await ReadOwedAsync();
+        if ((Shown, OpenedId) != asked)
             return;
 
-        InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
-        _openTaskId = opened?.TaskId;
+        InboxItemView? opened = asked.View == InboxView.Intake ? null : Listed.FirstOrDefault(item => item.Id == Item);
+        _openTaskId = asked.View == InboxView.Intake ? asked.Id : opened?.TaskId;
         _openProjectId = opened?.ProjectId;
         if (opened is not null)
         {
@@ -614,12 +662,40 @@
         }
 
         FollowOpening();
-        if (asked is { } itemId && With is { Length: > 0 } others)
-            await ActAsync(() => Inbox.MarkItemsSeenAsync([itemId, .. others], CancellationToken.None));
-        else if (opened is { IsNew: true } && IsFeed)
-            await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
-        if (opened is { TaskId: null } && PageOf(opened) is { } page)
-            Navigation.NavigateTo(page);
+        _leavingFor = opened is { TaskId: null } ? PageOf(opened) : null;
+        await MarkOpenedSeenAsync(opened);
+    }
+
+    /// <summary>Marks the item the address names seen with the others its message stands for, or <paramref name="opened" /> alone in a feed.</summary>
+    private Task MarkOpenedSeenAsync(InboxItemView? opened)
+    {
+        if (Shown != InboxView.Intake && Item is { } itemId && With is { Length: > 0 } others)
+        {
+            long[] itemIds = [itemId, .. others];
+            return ChangeAsync(contents => contents.WithSeen(itemIds.ToHashSet()), () => Inbox.MarkItemsSeenAsync(itemIds, CancellationToken.None));
+        }
+
+        return opened is { IsNew: true } && IsFeed
+            ? ChangeAsync(contents => contents.WithSeen(new HashSet<long> { opened.Id }), () => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None))
+            : Task.CompletedTask;
+    }
+
+    /// <summary>Shows <paramref name="make" /> at once and sends it, taking it back and saying why when it is refused.</summary>
+    private Task ChangeAsync(Func<InboxContents, InboxContents> make, Func<Task> send) => ActAsync(() => _contents.MakeAsync(make, send));
+
+    private Task ChangeIntakeAsync(IntakeChange change) => _contents.MakeAsync(contents => contents with { Intake = contents.Intake is { } groups ? change.Make(groups) : null }, change.Send);
+
+    /// <summary>Opens the request with <paramref name="taskId" /> in place of the one triaged, or closes the pane when there is none.</summary>
+    private void OpenNextRequest(long? taskId)
+    {
+        if (taskId is not { } next)
+        {
+            Navigation.NavigateTo(InboxLink.PathOf(InboxView.Intake));
+            return;
+        }
+
+        _isStepping = true;
+        Navigation.NavigateTo(IntakeTaskPath(next));
     }
 
     /// <summary>Unfolds the Inbox group of the first item the address names that is listed and moves focus to its row, marking nothing seen; an item left alone is focused itself.</summary>
@@ -674,12 +750,11 @@
     }
 
     /// <summary>Marks the queue shown seen, or every queue with something new when all show.</summary>
-    private Task MarkSeenAsync() => ActAsync(async () =>
+    private Task MarkSeenAsync()
     {
-        IEnumerable<InboxQueue> queues = Queue is { } queue ? [queue] : _queues!.Where(summary => summary.NewCount > 0).Select(summary => summary.Queue);
-        foreach (InboxQueue each in queues)
-            await Inbox.MarkQueueSeenAsync(each, CancellationToken.None);
-    });
+        IReadOnlyList<InboxQueue> queues = Queue is { } queue ? [queue] : _contents.Shown!.Queues.Where(summary => summary.NewCount > 0).Select(summary => summary.Queue).ToList();
+        return ChangeAsync(contents => contents.WithSeen(queues), () => Task.WhenAll(queues.Select(each => Inbox.MarkQueueSeenAsync(each, CancellationToken.None))));
+    }
 
     /// <summary>What Shortcuts do to <paramref name="row" /> itself: each presses the button it shows.</summary>
     private IReadOnlyList<RowAction> ActionsOf(InboxRow row) =>
@@ -690,51 +765,89 @@
     ];
 
     private Task SnoozeAsync(IReadOnlyList<InboxRow> rows, SnoozePeriod period) =>
-        PutAwayAsync(rows, picks => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = picks, Period = period }, CancellationToken.None));
-
-    /// <summary>Archives <paramref name="rows" />, as many at a time as one form takes, and offers to put them back.</summary>
-    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, async picks =>
-    {
-        List<List<InboxRowPick>> parts = picks.Chunk(SelectionLimits.MAX_COUNT).Select(part => part.ToList()).ToList();
-        foreach (List<InboxRowPick> part in parts)
-            await Inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = part }, CancellationToken.None);
-
-        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["InboxArchived".PluralKey(picks.Count), picks.Count], async () =>
+        PutAwayAsync(rows, new InboxMove([InboxView.Snoozed], picks => Inbox.SnoozeRowsAsync(new SnoozeInboxRowsForm { Rows = picks, Period = period }, CancellationToken.None))
         {
-            foreach (List<InboxRowPick> part in parts)
-                await Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = part }, CancellationToken.None);
+            Words = Localizer["InboxSnoozed".PluralKey(rows.Count), rows.Count],
+        });
 
-            await InvokeAsync(ReloadAsync);
-        }));
-    });
+    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows) => ArchiveAsync(rows, 0);
 
-    /// <summary>Archives every row of the feed that is seen and waits for nothing more.</summary>
-    private Task ArchiveSeenAsync() => ArchiveAsync(_folded.Where(row => row.IsDealtWith).ToList());
+    /// <summary>Archives <paramref name="rows" />, as many at a time as one form takes, and offers to put them back, saying that <paramref name="stayingCount" /> stay.</summary>
+    private Task ArchiveAsync(IReadOnlyList<InboxRow> rows, int stayingCount)
+    {
+        string archived = Localizer["InboxArchived".PluralKey(rows.Count), rows.Count];
+        return PutAwayAsync(rows, new InboxMove([InboxView.Archived], picks => InPartsAsync(picks, form => Inbox.ArchiveRowsAsync(form, CancellationToken.None)))
+        {
+            Words = stayingCount == 0 ? archived : $"{archived} {Localizer["InboxStaying".PluralKey(stayingCount), stayingCount]}",
+        });
+    }
 
-    private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None));
+    /// <summary>Archives every row of the feed that waits for no answer.</summary>
+    private Task ArchiveAllAsync() => ArchiveAsync(_folded.Where(row => !row.IsWaiting).ToList(), _folded.Count(row => row.IsWaiting));
 
-    /// <summary>Runs <paramref name="change" />, which takes <paramref name="rows" /> off the list, then opens the next item when they held the open one and moves focus to the row that took their place, else to the tab.</summary>
-    private async Task PutAwayAsync(IReadOnlyList<InboxRow> rows, Func<List<InboxRowPick>, Task> change)
+    private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, new InboxMove([InboxView.All, .. FEED_VIEWS], picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None)));
+
+    /// <summary>Puts what <paramref name="put" /> holds back in its queues, and at once in the view it was put away from when that is a feed.</summary>
+    private async Task PutBackAsync(PutAwayItems put)
+    {
+        bool wasInFeed = put.View == InboxView.All || QueueOf(put.View) is not null;
+        await _contents.MakeAsync(contents => wasInFeed ? contents.WithBack(put.View, put.Items) : contents, () => InPartsAsync(put.Picks, form => Inbox.RestoreRowsAsync(form, CancellationToken.None)));
+        await InvokeAsync(ReloadAsync);
+    }
+
+    /// <summary>Sends <paramref name="picks" />, as many at a time as one form takes.</summary>
+    private static async Task InPartsAsync(IReadOnlyList<InboxRowPick> picks, Func<InboxRowsForm, Task> send)
+    {
+        foreach (InboxRowPick[] part in picks.Chunk(SelectionLimits.MAX_COUNT))
+            await send(new InboxRowsForm { Rows = [.. part] });
+    }
+
+    /// <summary>Takes <paramref name="rows" /> off the list at once as <paramref name="move" /> sends them, opens the next item when they held the open one and moves focus to the row that took their place, else to the tab. A refused move opens that item again unless the person has gone on.</summary>
+    private async Task PutAwayAsync(IReadOnlyList<InboxRow> rows, InboxMove move)
     {
         List<InboxItemView> leaving = rows.SelectMany(row => row.Items).ToList();
         HashSet<long> leavingIds = leaving.Select(item => item.Id).ToHashSet();
+        List<InboxRowPick> picks = rows.Select(row => new InboxRowPick(row.Item.Id, row.IsGroup)).ToList();
         int place = _rows.FindLastIndex(listed => rows.Any(row => row.Key == listed.Key));
         InboxRow? following = _rows.Skip(place + 1).FirstOrDefault(IsStaying) ?? _rows.Take(place).LastOrDefault(IsStaying);
-        long? nextId = NextBeside(leaving);
-        bool isOpen = rows.Any(row => row.Has(Item));
-        await ActAsync(() => change(rows.Select(row => new InboxRowPick(row.Item.Id, row.IsGroup)).ToList()));
-        if (Refusal is not null)
-            return;
-
-        if (isOpen && nextId is { } opening)
-            Navigation.NavigateTo(StepPath(opening));
-        else if (isOpen)
-            Close();
+        InboxView from = Shown;
+        long? wasOpenId = rows.Any(row => row.Has(Item)) ? Item : null;
+        if (wasOpenId is not null)
+        {
+            if (NextBeside(leaving) is { } opening)
+                Navigation.NavigateTo(StepPath(opening));
+            else
+                Close();
+        }
 
         _reachedId = following?.ElementId;
         _toFocus = following?.LinkId ?? InboxTabs.IdOf(Shown);
+        Task sending = ChangeAsync(contents => contents.Without(leavingIds, move.Places), () => SendAsync(move, new PutAwayItems(from, leaving, picks)));
+        (InboxView View, long? Id) movedOnTo = (Shown, OpenedId);
+        await sending;
+        if (Refusal is not null && wasOpenId is { } reopened && movedOnTo == (Shown, OpenedId))
+            Navigation.NavigateTo(StepPath(reopened));
+
         return;
 
         bool IsStaying(InboxRow listed) => listed.Items.Any(item => !leavingIds.Contains(item.Id));
     }
+
+    /// <summary>Sends <paramref name="move" /> of <paramref name="put" />, and offers to put it back when the move has words for that.</summary>
+    private async Task SendAsync(InboxMove move, PutAwayItems put)
+    {
+        await move.SendAsync(put.Picks);
+        if (move.Words is { } words)
+            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => PutBackAsync(put)));
+    }
+
+    /// <summary>A move of rows to other views, <paramref name="Places" />, and what sends it.</summary>
+    private readonly record struct InboxMove(IReadOnlyList<InboxView> Places, Func<List<InboxRowPick>, Task> SendAsync)
+    {
+        /// <summary>What the move did, in words that go with an offer to undo it; null to offer nothing.</summary>
+        public string? Words { get; init; }
+    }
+
+    /// <summary>Items put away from a view, and the rows they were sent as.</summary>
+    private sealed record PutAwayItems(InboxView View, IReadOnlyList<InboxItemView> Items, List<InboxRowPick> Picks);
 }

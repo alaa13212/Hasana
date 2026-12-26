@@ -332,6 +332,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<StatusChange> StatusChanges => Set<StatusChange>();
 
+    public DbSet<MergeChange> MergeChanges => Set<MergeChange>();
+
     public DbSet<HeldConflict> HeldConflicts => Set<HeldConflict>();
 
     public DbSet<Comment> Comments => Set<Comment>();

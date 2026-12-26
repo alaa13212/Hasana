@@ -620,10 +620,8 @@
                 return (Shown!.Tags.Count == 0 ? _firstTag : _tags) is { } tags && await tags.OpenAsync();
             case { ControlId: TaskProjects.ADD_ID }:
                 return _projects is not null && await _projects.OpenAsync();
-            case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID):
+            case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID) || (controlId == ASSIGNEE_ID && standing.Task.Triage.CanTriage):
                 return _triage is not null && await _triage.PressAcceptAsync();
-            case { MenuId: TaskTriage.MENU_ID }:
-                return _triage is not null && await _triage.PressInMenuAsync(action.ControlId);
             case { MenuId: MENU_ID } when action.ControlId != FormDialog<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
                 return _menu is not null && await _menu.PressAsync(action.ControlId);
             default:

@@ -4,7 +4,7 @@
 @typeparam TItem
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Header="Header" Items="_found" ItemText="NameOf"
+<PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_found" ItemText="NameOf"
                 ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_isReading" NothingFound="NoMatch" IsSamePickTold="true"
                 ValueChanged="OnPick">
     <Face>
@@ -63,6 +63,10 @@
     /// <summary>Classes of the button where it has its own <see cref="Face" />.</summary>
     [Parameter]
     public string? ButtonClass { get; set; }
+
+    /// <summary>The Shortcut that opens the picker, whose key the button's hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>What the open list shows above the search; null for nothing.</summary>
     [Parameter]

@@ -1,24 +1,27 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Intake
 @using Hasana.Application.People
+@using Hasana.Application.Search
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Undo
+@using Hasana.Server.Client.Triage
 @using Microsoft.Extensions.Logging
 @inject IIntakeService Intake
 @inject ITaskService TaskService
-@inject IUndoOffers UndoOffers
+@inject ITriage Triage
+@inject IShortcuts Shortcuts
 @inject TimeProvider Clock
 @inject ILogger<TaskTriage> Logger
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-@if (Detail.IsTriageAwaited())
+@if (Detail.IsTriageAwaited() && _sentTaskId != Detail.Id)
 {
     <PageSection Heading="@Localizer["Triage"]" HeadingLevel="3" Id="task-triage" Class="pane-attention">
         @if (IsWithoutPeople)
@@ -29,22 +32,14 @@
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
                 <FormDialog Id="@ACCEPT_ID" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
-                            Send="AcceptAsync" OnAccepted="OnChanged" OnClosed="AbandonAccept">
-                    <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
+                            Shortcut="Shortcut.AssignTask" Send="_ => Task.CompletedTask" OnAccepted="AcceptAsync" OnClosed="AbandonAccept">
+                    <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="_assignable.Select(person => (long?)person.Id).ToList()" ItemText="NameOf"
                                  @bind-Value="_accept.PersonId">
                         <Control Context="choice">
                             <div class="assignee-field">
                                 <span class="assignee-field-label">@choice.Label</span>
-                                <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
-                                                GroupText="_ => Detail.AssigneeTeam?.Name" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Class="assignee-field-picker"
-                                                Value="choice.Value" ValueChanged="choice.ValueChanged" Recents="Recents" OnOpening="() => _assigneeReads.BeginOpeningAsync(Detail.Id)">
-                                    <Leading Context="personId">
-                                        <PersonAvatar PersonId="personId!.Value" Name="@AssignableText(personId)" IsSmall="true"/>
-                                    </Leading>
-                                    <Trailing Context="personId">
-                                        <AssigneeLoadBadge Loads="_assigneeReads.Loads" PersonId="personId!.Value"/>
-                                    </Trailing>
-                                </PropertyPicker>
+                                <MemberPicker Id="@choice.Id" Label="@choice.Label" Placeholder="@Localizer["Unassigned"]" Class="assignee-field-picker" People="_assignable" TeamName="@Detail.AssigneeTeam?.Name" SuggestedId="Detail.SuggestedAssignee?.Id"
+                                              Loads="_assigneeReads.Loads" Recent="_assigneeReads.Recents" Value="choice.Value" ValueChanged="choice.ValueChanged" OnOpening="() => _assigneeReads.BeginOpeningAsync(Detail.Id)"/>
                             </div>
                         </Control>
                     </OptionField>
@@ -58,23 +53,20 @@
             }
             @if (Detail.Triage.CanTriage)
             {
-                <FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" OffReason="@(Detail.Requester is null ? Localizer["NobodyToAsk"].Value : null)"
+                <FormDialog Id="@ASK_ID" Shortcut="Shortcut.AskRequester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" OffReason="@(Detail.Requester is null ? Localizer["NobodyToAsk"].Value : null)"
                             Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
                     <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                 </FormDialog>
-                <SendToTeamDialog Id="@FORWARD_ID" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]"
-                                  ButtonClass="@($"btn-sm {(IsWithoutPeople && !Detail.Triage.CanClaim ? "btn-primary" : "btn-soft")}")"
-                                  Detail="Detail" Teams="Teams" Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnSent="OnChanged"/>
-                <MoreActionsMenu Id="@MENU_ID" @ref="_menu" @bind-IsOpen="_isMenuOpen">
-                    <FormDialog Id="@MERGE_ID" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm justify-start" Model="_merge"
-                                Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-                        <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
-                    </FormDialog>
-                    <FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger" Model="_decline"
-                                Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(Detail.Name, form))" OnAccepted="DeclinedAsync">
-                        <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
-                    </FormDialog>
-                </MoreActionsMenu>
+                <ForwardPicker Id="@FORWARD_ID" IsNamed="true" IsPrimary="IsWithoutPeople && !Detail.Triage.CanClaim" Class="triage-picker" Teams="Teams" FromTeamId="Detail.AssigneeTeam?.Id" OnPick="teamId => SendAsync(() => Triage.ForwardAsync(Triaged, teamId))"/>
+                <MergePicker Id="@MERGE_ID" TaskId="Detail.Id" Label="@Localizer["MergeDuplicate"]" ButtonClass="btn btn-soft btn-sm" OnPick="original => SendAsync(() => Triage.MergeAsync(Triaged, original))">
+                    <Face>
+                        <Icon Name="IconName.Copy" Class="size-4"/>
+                        <span>@Localizer["MergeDuplicate"]</span>
+                    </Face>
+                </MergePicker>
+                <FormDialog Id="@DECLINE_ID" Shortcut="Shortcut.DeclineTask" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm menu-danger" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
+                    <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
+                </FormDialog>
             }
         </div>
     </PageSection>
@@ -87,31 +79,27 @@
     /// <summary>The element id of the dialog that asks the Requester.</summary>
     public const string ASK_ID = "ask-requester";
 
-    /// <summary>The element id of the dialog that sends the task to another team's Intake.</summary>
+    /// <summary>The element id of the picker that sends the task to another team's Intake.</summary>
     public const string FORWARD_ID = "forward-task";
 
-    /// <summary>The element id of the dialog that merges the task as a duplicate.</summary>
+    /// <summary>What the element ids of the picker that merges the task as a duplicate start with.</summary>
     public const string MERGE_ID = "merge-task";
 
     /// <summary>The element id of the dialog that declines the task.</summary>
     public const string DECLINE_ID = "decline-task";
 
-    /// <summary>The element id of the menu of the further choices.</summary>
-    public const string MENU_ID = "triage-more";
-
     private readonly AssignTaskForm _accept = new();
     private readonly AskRequesterForm _question = new();
-    private readonly MergeDuplicateForm _merge = new();
     private readonly DeclineForm _decline = new();
     private readonly LiveGuard<long?> _assigneeGuard = new();
     private readonly LiveGuard<DateOnly?> _dueDateGuard = new();
     private AssigneePickerReads _assigneeReads = null!;
     private IReadOnlyList<PersonSummary> _assignable = [];
-    private IReadOnlyList<OriginalChoice> _originals = [];
     private bool _areAssignableRead;
     private bool _isAcceptPressed;
-    private bool _isMenuOpen;
-    private MoreActionsMenu? _menu;
+
+    /// <summary>The id of the task whose triage is being sent, which shows no more of it; null for none.</summary>
+    private long? _sentTaskId;
 
     /// <summary>The task as the pane shows it.</summary>
     [Parameter, EditorRequired]
@@ -126,22 +114,7 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    private IReadOnlyList<long?> OriginalIds => [null, .. _originals.Select(original => (long?)original.Id)];
-
-    /// <summary>The people to accept the task for, the signed-in person first.</summary>
-    private IReadOnlyList<long?> AssignableIds => _assignable.OrderBy(person => person.Id != Me?.Id).Select(person => (long?)person.Id).ToList();
-
-    /// <summary>The people of the team the signed-in person last assigned tasks to, below themselves.</summary>
-    private PickerRecents<long?>? Recents =>
-        _assigneeReads.Recents is not { } recent
-            ? null
-            : new PickerRecents<long?>
-            {
-                Picks = recent.Select(pick => (long?)pick.PersonId).ToList(),
-                Heading = Localizer["RecentAssignees"],
-                DuplicateKeyOf = personId => personId,
-                IsLeading = personId => personId == Me?.Id,
-            };
+    private TriagedTask Triaged => new(Detail.Id, Detail.Name);
 
     /// <summary>Whether the team has nobody the task could be accepted for.</summary>
     private bool IsWithoutPeople => Detail.Triage.CanTriage && _areAssignableRead && _assignable.Count == 0;
@@ -151,9 +124,6 @@
         _assigneeReads.Dispose();
         return base.DisposeAsync();
     }
-
-    /// <summary>Presses the choice with <paramref name="controlId" /> in the menu of further choices; false when there is no menu.</summary>
-    public async Task<bool> PressInMenuAsync(string controlId) => _menu is not null && await _menu.PressAsync(controlId);
 
     /// <summary>Presses the choice to accept the task, once whom it could be accepted for is read; false when there is none.</summary>
     public async Task<bool> PressAcceptAsync()
@@ -180,16 +150,19 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _assigneeReads.Follow(Detail);
-        _accept.TaskId = _question.TaskId = _merge.TaskId = _decline.TaskId = Detail.Id;
+        if (_decline.TaskId != Detail.Id)
+        {
+            _question.Question = string.Empty;
+            _decline.Reason = Triage.ReasonFor(Detail.Id);
+        }
+
+        _accept.TaskId = _question.TaskId = _decline.TaskId = Detail.Id;
         if (Detail.Triage.CanTriage)
         {
-            Task<IReadOnlyList<PersonSummary>> assignableRead = TaskService.GetAssignableAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
-            _originals = await Intake.GetOriginalsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
-            _assignable = await assignableRead;
+            _assignable = await TaskService.GetAssignableAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
         }
         else
         {
-            _originals = [];
             _assignable = [];
         }
 
@@ -222,30 +195,34 @@
         FillAccept();
     }
 
-    private string AssignableText(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
+    private string NameOf(long? personId) => _assignable.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["Unassigned"];
 
-    private string OriginalText(long? taskId) => _originals.FirstOrDefault(original => original.Id == taskId)?.Name ?? Localizer["PickTask"];
-
-    private async Task AcceptAsync(AssignTaskForm form)
+    /// <summary>Runs <paramref name="triage" />, showing nothing more to triage until the page has read the task again or the change is refused.</summary>
+    private async Task SendAsync(Func<Task> triage)
     {
-        form.IsNoticeHeld = true;
-        AssignmentChangeResult accepted = await TaskService.AssignTaskAsync(form, CancellationToken.None);
-        if (accepted.UndoToken is not null)
-            UndoOffers.Offer(UndoOffer.OfAssignment(Detail.Name, accepted));
+        long taskId = Detail.Id;
+        _sentTaskId = taskId;
+        try
+        {
+            await ActAsync(triage);
+        }
+        finally
+        {
+            if (_sentTaskId == taskId)
+                _sentTaskId = null;
+        }
     }
 
-    private Task ClaimAsync() => ActAsync(() => Intake.ClaimAsync(Detail.Id, CancellationToken.None));
+    private Task AcceptAsync() => SendAsync(() => Triage.AcceptAsync(Triaged, _accept));
+
+    private Task ClaimAsync() => SendAsync(() => Triage.ClaimAsync(Triaged, Me?.Id));
 
     private Task AskedAsync()
     {
         _question.Question = string.Empty;
+        Shortcuts.Say(Localizer["QuestionSent", Detail.Requester!.Name.Isolated()]);
         return OnChanged.InvokeAsync();
     }
 
-    private Task DeclinedAsync()
-    {
-        _decline.Reason = string.Empty;
-        _isMenuOpen = false;
-        return OnChanged.InvokeAsync();
-    }
+    private Task DeclineAsync() => SendAsync(() => Triage.DeclineAsync(Triaged, _decline.Reason));
 }
