@@ -9,6 +9,7 @@ namespace Hasana.Domain.Projects;
 /// <typeparam name="TValue">The statuses to pick from.</typeparam>
 public abstract class StatusUpdateBase<TValue> : IStatusUpdate where TValue : struct, Enum
 {
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long Id { get; set; }
 
     public TValue Value { get; set; }

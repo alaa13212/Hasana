@@ -48,6 +48,7 @@
         string key = (item.Kind, container.Kind) switch
         {
             (_, DeletedKind.Project) => "DeletedWithinProject",
+            (_, DeletedKind.ProjectTemplate) => "DeletedWithinProjectTemplate",
             (_, DeletedKind.Comment) => "DeletedWithinComment",
             (DeletedKind.Task, _) => "DeletedWithinParentTask",
             _ => "DeletedWithinTask",

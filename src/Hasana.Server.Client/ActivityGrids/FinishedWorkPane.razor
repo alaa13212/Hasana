@@ -1,0 +1,25 @@
+@using Hasana.Application.ActivityGrids
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="finished-work-pane" IsSheet="true" Label="@Localizer["FinishedWork"]" CloseId="@CLOSE_ID" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar><h2 class="section-title">@Day.ToWeekdayAndWholeDate()</h2></Bar>
+    <ChildContent>
+        <div class="task-pane-body">
+            <ActivityGridDayItems @key="Day" Subject="ActivityGridSubject.Organisation" Day="Day" TaskPath="Home.PathOf"/>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    /// <summary>The element id of the button that closes the pane.</summary>
+    public const string CLOSE_ID = "finished-work-close";
+
+    /// <summary>The day whose finished work is listed.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Day { get; set; }
+
+    /// <summary>Runs when the person closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+}

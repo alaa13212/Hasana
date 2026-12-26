@@ -4,7 +4,7 @@ using Hasana.Domain.Rules;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project or Intake and for the queue Team intake the Intake's team.</summary>
+/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project or Intake, unless it is of the recipient's own My Tasks, for Outside requests their Public form, and for the queue Team intake the Intake's team.</summary>
 public readonly record struct InboxGroupKey
 {
     public const int MAX_LENGTH = 160;
@@ -27,7 +27,12 @@ public readonly record struct InboxGroupKey
         _queue = item.Queue;
         _kind = item.Kind;
         _actorKind = item.ActorKind;
-        _maker = item.ActorKind != ActorKind.Rule ? item.ActorId?.ToInvariantString() : holder is { TeamId: { } teamId } ? INTAKE_PREFIX + teamId.ToInvariantString() : holder?.ProjectId?.ToInvariantString();
+        _maker = item.ActorKind switch
+        {
+            ActorKind.Rule => holder is { TeamId: { } teamId } ? INTAKE_PREFIX + teamId.ToInvariantString() : holder?.ProjectId?.ToInvariantString(),
+            ActorKind.Outside => item.FormId?.ToInvariantString(),
+            _ => item.ActorId?.ToInvariantString(),
+        };
         _teamId = item.Queue == InboxQueue.TeamIntake ? item.TeamId : null;
         _day = day;
     }

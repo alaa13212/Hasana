@@ -22,9 +22,11 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PROJECT_RULES_KEY = "RulesOfProject";
     private const string INTAKE_RULES_KEY = "RulesOfIntake";
     private const string INTAKE_SUFFIX = "OfIntake";
+    private const string MINE_SUFFIX = "OfMine";
     private const string GROUP_PREFIX = "Group";
     private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
+    private const string OUTSIDE_REQUESTS_KEY = "GroupOutsideRequests";
     private const string GIVERS_KEY = "Givers";
     private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
@@ -42,10 +44,13 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
+        if (wording.IsOfMyRule)
+            key += MINE_SUFFIX;
+
         if (wording is { IsPrivate: true, AccessKind: null })
             return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
 
-        if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null })
+        if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null, IsOfMyRule: false })
             key += INTAKE_SUFFIX;
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
@@ -54,6 +59,9 @@ internal sealed class NoticeWriter : INoticeWriter
     public string WriteGroup(GroupWording wording, Language language)
     {
         CultureInfo culture = language.CreateCulture();
+        if (wording.OutsideForm is not null)
+            return string.Format(culture, TemplateOf(OUTSIDE_REQUESTS_KEY + wording.Count.PluralForm(), culture), wording.Count, wording.OutsideForm.Isolated());
+
         string actor = wording switch
         {
             { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),

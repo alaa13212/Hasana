@@ -65,6 +65,7 @@ public sealed class BrowserTextAreaTests : BunitContext
             PictureEndings = [".png"],
             AudioEndings = [".mp3"],
             CanTakeFiles = true,
+            IsForPicturesOnly = true,
             PictureSizes = ["small"],
             DefaultPictureSize = "small",
             MentionKinds = ["task"],
@@ -74,6 +75,6 @@ public sealed class BrowserTextAreaTests : BunitContext
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
 
-        Assert.Equal("""{"toolbarId":"bar","phoneBarId":"phone-bar","tableToolsId":"table-tools","isSentByKeys":true,"isLeftByKeys":false,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
+        Assert.Equal("""{"toolbarId":"bar","phoneBarId":"phone-bar","tableToolsId":"table-tools","isSentByKeys":true,"isLeftByKeys":false,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"isForPicturesOnly":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
     }
 }

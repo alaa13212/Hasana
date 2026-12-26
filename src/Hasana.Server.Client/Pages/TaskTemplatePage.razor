@@ -5,6 +5,7 @@
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Deletion
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.TaskTemplates
 @inject ITaskTemplateService Templates
@@ -32,7 +33,7 @@
     @if (template.CanChange)
     {
         <TaskTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
-        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTaskTemplateIntro", template.Name)</DeleteTemplateSection>
+        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTaskTemplateIntro", template.Name, DeletionRetention.DAYS)</DeleteTemplateSection>
     }
     else
     {

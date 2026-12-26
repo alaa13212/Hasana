@@ -3,9 +3,9 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (!IsDateSettled)
+@if (Dates.Count > 1)
 {
-    <OptionPicker TValue="RuleDate?" Id="rule-trigger-date" Label="@Localizer["RuleDate"]" Items="DATES" ItemText="date => Localizer.Name(date!.Value)" Value="Trigger.Date" ValueChanged="PickDateAsync"/>
+    <OptionPicker TValue="RuleDate?" Id="rule-trigger-date" Label="@Localizer["RuleDate"]" Items="Dates" ItemText="date => Localizer.Name(date!.Value)" Value="Trigger.Date" ValueChanged="PickDateAsync"/>
 }
 @if (Trigger.Day is not null)
 {
@@ -19,20 +19,22 @@ else
 }
 
 @code {
-    private static readonly IReadOnlyList<RuleDate?> DATES = [.. Enum.GetValues<RuleDate>()];
     private static readonly IReadOnlyList<int?> SIDES = [RuleDayPicker.BEFORE, RuleDayPicker.ON, RuleDayPicker.AFTER];
 
     /// <summary>The trigger about a date, which the choices change.</summary>
     [Parameter, EditorRequired]
     public RuleTriggerForm Trigger { get; set; } = null!;
 
-    /// <summary>Whether the trigger is about one date only, which is not asked for.</summary>
-    [Parameter]
-    public bool IsDateSettled { get; set; }
+    /// <summary>What the Rule belongs to, which settles the dates its trigger can be about.</summary>
+    [Parameter, EditorRequired]
+    public RuleHolder Holder { get; set; }
 
     /// <summary>Runs once the trigger is changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>The dates the trigger can be about; a single one is not asked for.</summary>
+    private IReadOnlyList<RuleDate?> Dates => [.. Enum.GetValues<RuleDate>().Where(date => Trigger.ToTrigger() is { } trigger && Holder.CanStartOn(trigger with { Date = date }))];
 
     private static string SideKeyOf(int? side) => side switch
     {

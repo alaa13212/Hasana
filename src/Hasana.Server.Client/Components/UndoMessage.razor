@@ -101,6 +101,10 @@
                         else if (offer.Words is { } words)
                         {
                             <p class="text-sm font-semibold">@words</p>
+                            @if (offer.RulesToFix.Count > 0)
+                            {
+                                <p id="undo-rules-to-fix" class="text-xs">@Localizer.WithUserText("RulesToFix", new ListedText(offer.RulesToFix))</p>
+                            }
                         }
                         else if (offer.Dates is { } dates)
                         {

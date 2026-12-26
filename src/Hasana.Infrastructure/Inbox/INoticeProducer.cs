@@ -45,10 +45,10 @@ internal interface INoticeProducer
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the leads and Dispatchers of the team with <paramref name="teamId" />, and while it has no lead those of the nearest team above with one, apart from the caller,
-    ///     that a Form of the team made <paramref name="task" /> and assigned it to nobody.
+    ///     Tells the leads and Dispatchers of the team that owns the project of <paramref name="form" />, which must be loaded, and while it has no lead those of the nearest team above with one,
+    ///     apart from the caller, that the Form made <paramref name="task" /> and assigned it to nobody.
     /// </summary>
-    Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+    Task ProduceFormTaskUnassignedAsync(TaskItem task, Form form, CancellationToken cancellationToken);
 
     /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="form" />, which must be loaded, that the Form took its last Outside request for the day.</summary>
     Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken);

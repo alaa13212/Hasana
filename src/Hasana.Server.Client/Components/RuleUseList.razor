@@ -10,7 +10,7 @@
             {
                 <li @key="rule.Id" id="@($"{Id}-{rule.Id}")" class="rule-use">
                     <span class="font-medium"><UserText Text="@rule.Name"/></span>
-                    <span class="text-muted text-sm">@(rule.IsOfIntake ? Localizer.WithUserText("RuleInIntakeOf", rule.HolderName) : Localizer.WithUserText("RuleInProject", rule.HolderName))</span>
+                    <span class="text-muted text-sm">@PlaceOf(rule)</span>
                     <span class="@(rule.HasToStop ? "rule-fault" : "text-muted") text-sm">@Localizer[rule.HasToStop ? "RuleUseStops" : "RuleUseSkips"]</span>
                 </li>
             }
@@ -34,4 +34,7 @@
     /// <summary>The Rules that are told.</summary>
     [Parameter, EditorRequired]
     public RulesInUse Uses { get; set; } = null!;
+
+    /// <summary>The words for where <paramref name="rule" /> is kept.</summary>
+    private RenderFragment PlaceOf(RuleInUse rule) => rule.IsMine ? @<text>@Localizer["MyTasks"]</text> : Localizer.WithUserText(rule.IsOfIntake ? "RuleInIntakeOf" : "RuleInProject", rule.HolderName);
 }

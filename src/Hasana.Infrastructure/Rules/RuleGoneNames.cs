@@ -1,3 +1,4 @@
+using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -21,6 +22,16 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
             .Select(section => new RuleGoneName { Thing = RuleThing.Section, ThingId = section.Id, ProjectId = section.ProjectId, Name = section.Name }));
     }
 
+    public async Task KeepMySectionsAsync(IReadOnlyCollection<MyTaskSection> sections, CancellationToken cancellationToken)
+    {
+        if (sections.Count == 0)
+            return;
+
+        long[] namedIds = await NamedAmongAsync(new NamedThings(RuleThing.MyTaskSection, sections.Select(section => section.Id).ToArray()), cancellationToken);
+        db.RuleGoneNames.AddRange(sections.Where(section => namedIds.Contains(section.Id))
+            .Select(section => new RuleGoneName { Thing = RuleThing.MyTaskSection, ThingId = section.Id, ProjectId = RuleGoneName.NO_PROJECT, Name = section.Name }));
+    }
+
     public async Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken)
     {
         long[] namedIds = await NamedAmongAsync(new NamedThings(RuleThing.Task, taskIds), cancellationToken);
@@ -30,6 +41,10 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
         db.RuleGoneNames.AddRange(await db.Tasks.IgnoreQueryFilters().Where(task => namedIds.Contains(task.Id))
             .Select(task => new RuleGoneName { Thing = RuleThing.Task, ThingId = task.Id, ProjectId = task.ProjectId, Name = task.Name }).ToListAsync(cancellationToken));
     }
+
+    public async Task KeepFormsAsync(IQueryable<Form> forms, CancellationToken cancellationToken) =>
+        db.RuleGoneNames.AddRange(await forms.Where(form => Namings.Any(naming => naming.Thing == RuleThing.Form && naming.ThingId == form.Id))
+            .Select(form => new RuleGoneName { Thing = RuleThing.Form, ThingId = form.Id, ProjectId = form.ProjectId, Name = form.Name }).ToListAsync(cancellationToken));
 
     public Task TraceFieldsAsync(long[] fieldIds, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(
@@ -46,8 +61,7 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
     {
         await db.RuleGoneNames.Where(name => name.ProjectId == projectId
                                                    && (name.Thing == RuleThing.Role || !Namings.Any(naming => naming.Thing == name.Thing && naming.ThingId == name.ThingId))).ExecuteDeleteAsync(cancellationToken);
-        db.RuleGoneNames.AddRange(await db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId && Namings.Any(naming => naming.Thing == RuleThing.Form && naming.ThingId == form.Id))
-            .Select(form => new RuleGoneName { Thing = RuleThing.Form, ThingId = form.Id, ProjectId = projectId, Name = form.Name }).ToListAsync(cancellationToken));
+        await KeepFormsAsync(db.Forms.IgnoreQueryFilters().Where(form => form.ProjectId == projectId), cancellationToken);
         IQueryable<CustomField> fields = db.CustomFields.Where(field => field.ProjectId == projectId);
         await TraceFieldsAsync(await fields.Select(field => field.Id).ToArrayAsync(cancellationToken), cancellationToken);
         db.RuleGoneNames.AddRange(await fields.Where(field => db.RuleFieldNamings.Any(naming => naming.FieldIds.Contains(field.Id)) || Namings.Any(naming => naming.Thing == RuleThing.Field && naming.ThingId == field.Id))

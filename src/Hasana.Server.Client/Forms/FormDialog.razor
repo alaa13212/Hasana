@@ -8,8 +8,8 @@
 
 @if (!IsOpenedElsewhere)
 {
-    <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, IsIconOnly || ButtonContent is not null ? Title : null))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="OnOpening">
+    <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@(IsOff ? null : Id)" command="@(IsOff ? null : "show-modal")" aria-disabled="@(IsOff ? "true" : null)"
+            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(OffReason ?? Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, IsIconOnly || ButtonContent is not null ? Title : null)))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="OpeningAsync">
         @if (ButtonContent is not null)
         {
             @ButtonContent
@@ -91,6 +91,10 @@
     [Parameter]
     public bool IsOpenedElsewhere { get; set; }
 
+    /// <summary>What keeps the dialog from opening, which its dimmed button then says on hover and when pressed; null while it opens.</summary>
+    [Parameter]
+    public string? OffReason { get; set; }
+
     /// <summary>The classes of the button that opens the dialog, such as <c>btn-primary</c> for what a page is mostly for.</summary>
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
@@ -133,10 +137,21 @@
 
     private string OpenId => OpenIdOf(Id);
 
+    private bool IsOff => OffReason is not null;
+
     private string TitleId => $"{Id}-title";
 
     /// <summary>The element id of the button that opens the dialog with <paramref name="id" />.</summary>
     public static string OpenIdOf(string id) => $"{id}-open";
+
+    private Task OpeningAsync()
+    {
+        if (OffReason is not { } reason)
+            return OnOpening.InvokeAsync();
+
+        Shortcuts.Say(reason);
+        return Task.CompletedTask;
+    }
 
     private async Task AcceptedAsync()
     {

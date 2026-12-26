@@ -2,7 +2,7 @@ namespace Hasana.Application.Attachments;
 
 /// <summary>
 ///     Where an attachment goes: on the task itself unless it is for a comment not posted yet, or names a deliverable or a Decision
-///     request, whose current round it goes on. One that names a project, a Form, a Task template or a Private note goes there and names nothing else.
+///     request, whose current round it goes on. One that names a project, a Form, a Task template, a Private note, a goal or a project template goes there and names nothing else.
 /// </summary>
 public sealed class AttachmentPlace
 {
@@ -25,6 +25,18 @@ public sealed class AttachmentPlace
 
     /// <summary>The Private note of the caller it goes on.</summary>
     public long? PrivateNoteId { get; set; }
+
+    /// <summary>The goal whose description it goes in as a Text picture.</summary>
+    public long? GoalId { get; set; }
+
+    /// <summary>The project template whose description, or the introduction of whose Form, it goes in as a Text picture.</summary>
+    public long? ProjectTemplateId { get; set; }
+
+    /// <summary>Whether it is a Text picture for the introduction of the Form or the description of a task of the Task template it names.</summary>
+    public bool IsInText { get; set; }
+
+    /// <summary>Whether it is added as a Text picture.</summary>
+    public bool IsTextPicture => IsInText || (GoalId ?? ProjectTemplateId) is not null;
 
     public long? DeliverableId { get; set; }
 

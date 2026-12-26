@@ -4,6 +4,7 @@ using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.RichText;
+using Hasana.Application.Sections;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 
@@ -48,6 +49,9 @@ public sealed record ProjectOverview(
     /// <summary>The goals the project is connected to that the caller may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalRow> Goals { get; init; } = [];
 
+    /// <summary>How far each named section is, in the project's order; empty without one.</summary>
+    public IReadOnlyList<SectionProgress> Sections { get; init; } = [];
+
     /// <summary>The Overview of <paramref name="project" />.</summary>
     public static ProjectOverview From(Project project, ProjectOverviewReadout readout) => new(
         readout.CanEdit,
@@ -67,6 +71,7 @@ public sealed record ProjectOverview(
         Headline = readout.Headline,
         Portfolios = readout.Portfolios,
         Goals = readout.Goals,
+        Sections = readout.Sections,
     };
 }
 
@@ -94,4 +99,6 @@ public sealed record ProjectOverviewReadout(
     public required IReadOnlyList<PortfolioSummary> Portfolios { get; init; }
 
     public required IReadOnlyList<GoalRow> Goals { get; init; }
+
+    public required IReadOnlyList<SectionProgress> Sections { get; init; }
 }

@@ -1,0 +1,23 @@
+@inherits DeadlinesComponentBase
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="late-deadlines">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Read is { } deadlines ? deadlines.Items.Count > 0 || deadlines.PrivateCount == 0 : !IsMissing)
+    {
+        <DeadlineTable Id="late-deadline-list" Items="Read?.Items" EmptyText="@Localizer["NoLateDeadlines"]" OpenTaskId="OpenTaskId" OnOpenTask="OnOpenTask" OnStatus="OnStatus"/>
+    }
+    @if (Read is { } late && late.TotalCount > late.Items.Count)
+    {
+        <ActionButton Id="late-deadlines-all" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer["ShowAllCount", late.TotalCount]" OnClick="ReadAllAsync"/>
+    }
+    @if (Read is { PrivateCount: > 0 and var count })
+    {
+        <PrivateLine Id="late-deadlines-private" Text="@Localizer["PrivateDeadlines".PluralKey(count), count]"/>
+    }
+</div>
+
+@code {
+    protected override bool IsPast => true;
+}

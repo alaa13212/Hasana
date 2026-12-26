@@ -1,8 +1,15 @@
+@implements IAsyncDisposable
 @using Hasana.Application.Attachments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.LiveUpdates
 @inject IBrowserFiles Files
 @inject IAttachmentService Attachments
+@inject IChangeFeed LiveFeed
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 @inject ILogger<EditorFiles> Logger
@@ -26,7 +33,7 @@
 }
 @if (_isUnreadable)
 {
-    <p id="@($"{Id}-unreadable")" class="validation-message text-sm" role="alert">@Localizer["PictureNotPasted"]</p>
+    <p id="@($"{Id}-unreadable")" class="validation-message text-sm" role="alert">@Localizer[Place is { IsTextPicture: true } ? "TextPictureNotPasted" : "PictureNotPasted"]</p>
 }
 <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
 
@@ -36,6 +43,7 @@
 
     private readonly List<OfferedFile> _waiting = new();
     private readonly List<SentFile> _failed = new();
+    private LiveWatches? _scans;
     private Task<bool> _sending = Task.FromResult(true);
     private long _sizeLimit;
     private int _percent;
@@ -54,8 +62,21 @@
     [Parameter, EditorRequired]
     public Func<OfferedFile, SentFile, Task> OnSent { get; set; } = null!;
 
+    /// <summary>Runs after something about the pictures the signed-in person added changed, such as the end of a Malware scan, in a text that takes pictures only.</summary>
+    [Parameter]
+    public EventCallback OnScanned { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_scans is not null)
+            await _scans.DisposeAsync();
+    }
 
     /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, or says that the text takes none.</summary>
     public Task SendAsync(IReadOnlyList<OfferedFile> offered)
@@ -95,6 +116,15 @@
         StateHasChanged();
     }
 
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me is not { } me || Place is not { IsTextPicture: true })
+            return;
+
+        _scans = new LiveWatches(LiveFeed);
+        await _scans.AddAsync(new LiveItem(LiveItemKind.Drafts, me.Id), OnScanned);
+    }
+
     /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are; whether all became attachments.</summary>
     private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
     {
@@ -103,9 +133,7 @@
         bool isAllSent = true;
         foreach (OfferedFile file in offer.Files)
         {
-            SentFile sent = sizeLimit is { } limit
-                ? await Files.SendOfferedAsync(new FileToSend(file, FileDestination.For(offer.Place, limit)), ShowProgress)
-                : new SentFile(file.Name, file.Size);
+            SentFile sent = await SendAsync(file, offer.Place, sizeLimit);
             if (sent.Id is null)
             {
                 isAllSent = false;
@@ -119,6 +147,16 @@
 
         StateHasChanged();
         return isAllSent;
+    }
+
+    /// <summary>Sends <paramref name="file" /> to <paramref name="place" />, unless the size limit is unknown or it is no picture for a text that takes pictures only.</summary>
+    private async Task<SentFile> SendAsync(OfferedFile file, AttachmentPlace place, long? sizeLimit)
+    {
+        SentFile unsent = new(file.Name, file.Size);
+        if (place.IsTextPicture && !AttachmentMedia.Of(file.Name).IsPicture)
+            return unsent with { Refusal = Refusal.TextTakesPicturesOnly };
+
+        return sizeLimit is { } limit ? await Files.SendOfferedAsync(new FileToSend(file, FileDestination.For(place, limit)), ShowProgress) : unsent;
     }
 
     /// <summary>Reads the most bytes a file may be; null when the server does not answer.</summary>

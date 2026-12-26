@@ -1,5 +1,8 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.Projects
+@using Hasana.Application.Rules
+@using Hasana.Domain.Deletion
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -42,6 +45,10 @@
                       Text="@Localizer[Form.IsOpen ? "CloseFormForAnswers" : "OpenFormForAnswers"]" OnClick="() => ActAsync(OnToggled)"/>
         <ActionButton Id="@($"form-duplicate-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["DuplicateRule"]" OnClick="() => ActAsync(OnDuplicated)"/>
         <ActionButton Id="@($"form-copy-elsewhere-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["CopyFormElsewhere"]" OnClick="() => ActAsync(OnCopiedElsewhere)"/>
+        <ConfirmButton Id="@($"form-delete-{Form.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]" Title="@Localizer["DeleteForm"]" OnConfirm="() => ActAsync(OnDeleted)">
+            <Message>@Localizer.WithUserText("DeleteFormIntro", Form.Name, DeletionRetention.DAYS)</Message>
+            <Details><RuleUseNote Id="@($"form-delete-uses-{Form.Id}")" Query="RuleUseQuery.Of(RuleThing.Form, Form.Id)"/></Details>
+        </ConfirmButton>
     </MoreActionsMenu>
 }
 
@@ -71,6 +78,10 @@
     /// <summary>Asks for the project to copy the Form to.</summary>
     [Parameter]
     public EventCallback OnCopiedElsewhere { get; set; }
+
+    /// <summary>Runs once the person confirms they are deleting the Form.</summary>
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
 
     private string EditPath => ProjectLink.FormPathOf(Project.Id, Form.Id);
 

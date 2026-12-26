@@ -1,0 +1,48 @@
+@using Hasana.Application.HomePages
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Item.Count > 1)
+{
+    @Localizer.RepeatsWords(Item)
+}
+else
+{
+    @Sentence
+}
+
+@code {
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    /// <summary>What was done, told without who did it.</summary>
+    [Parameter, EditorRequired]
+    public RecentActivityItem Item { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private string LinkId => $"recent-{Item.Kind.ToString().ToLowerInvariant()}-{Item.EntryId}-link";
+
+    private RenderFragment Sentence
+    {
+        get
+        {
+            string key = $"{nameof(RecentActivityKind)}{Item.Kind}";
+            return Item switch
+            {
+                { Kind: RecentActivityKind.StatusUpdatePosted } => Localizer.WithUserText(key, Item.UpdateTitle!, Link, Localizer.Name(Item.Status!.Value)),
+                { GoalStatus: { } status } => Localizer.WithUserText(key, Link, Localizer.Name(status)),
+                { From: { } from, To: { } to } => Localizer.WithUserText(key, Link, Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+                _ => Localizer.WithUserText(key, Link),
+            };
+        }
+    }
+
+    private LinkedText Link => Item.TaskId is { } taskId
+        ? new LinkedText(Item.Name, Home.PathOf(taskId)) { Id = LinkId, OnClick = EventCallback.Factory.Create(this, () => OnOpenTask.InvokeAsync(LinkId)) }
+        : new LinkedText(Item.Name, Item.Path!) { Id = LinkId };
+}

@@ -23,7 +23,7 @@ internal sealed class RuleDateWorker(IServiceScopeFactory scopes, TimeProvider c
         DateOnly first = organisation.RuleDatesCheckedFor ?? calendar.DayOf(organisation.SetUpAt);
         DaysToStart days = new(new DaySpan(first < last ? first : last, last), calendar);
         foreach (RuleTiming timing in await dates.ReadTimingsAsync(cancellationToken))
-            await ForEachIdAsync(dates.TasksWaiting(timing, days), taskId => dates.StartAsync(taskId, days, cancellationToken), cancellationToken);
+            await ForEachIdAsync(await dates.QueryTasksWaitingAsync(timing, days, cancellationToken), taskId => dates.StartAsync(taskId, days, cancellationToken), cancellationToken);
 
         await db.Organisations.Where(item => item.RuleDatesCheckedFor == null || item.RuleDatesCheckedFor < last)
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.RuleDatesCheckedFor, last), cancellationToken);

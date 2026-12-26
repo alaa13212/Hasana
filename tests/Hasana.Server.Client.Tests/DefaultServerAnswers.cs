@@ -559,6 +559,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
+        server.Answer<IProjectService>(service => service.FoldSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetVisibilityAsync(default!, default));
@@ -608,11 +609,14 @@ internal static class DefaultServerAnswers
         server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), []);
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
+        server.Answer<IWidgetProjectsService, WidgetProjects>(service => service.GetAsync(default!, default), new WidgetProjects(true, [], 0, 0));
+        server.Answer<IWidgetDeadlinesService, WidgetDeadlines>(service => service.GetAsync(default!, default), new WidgetDeadlines(true, [], 0, 0, 0));
+        server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), new RecentActivity(true, [], false));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.SetFoldAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
-        server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
+        server.Answer<IMyWorkService, IReadOnlyList<string>>(service => service.RemoveSectionAsync(default, default), []);
         server.Answer<IMyWorkService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.RestoreSectionAsync(default, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch

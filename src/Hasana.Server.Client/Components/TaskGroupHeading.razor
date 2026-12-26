@@ -3,7 +3,10 @@
 
 <div class="section-heading">
     @Handle
-    <ExpandButton Id="@($"{Id}-fold")" IsExpanded="!IsFolded" AriaLabel="@Localizer["SectionTasks", Text.Isolated()]" OnClick="OnFold"/>
+    @if (OnFold.HasDelegate)
+    {
+        <ExpandButton Id="@($"{Id}-fold")" IsExpanded="!IsFolded" AriaLabel="@Localizer["SectionTasks", Text.Isolated()]" OnClick="OnFold"/>
+    }
     <h2 class="section-title">
         @if (IsTyped)
         {
@@ -40,8 +43,8 @@
     [Parameter]
     public bool IsFolded { get; set; }
 
-    /// <summary>Runs when the person folds or unfolds the group.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>Runs when the person folds or unfolds the group; a group without it does not fold.</summary>
+    [Parameter]
     public EventCallback OnFold { get; set; }
 
     /// <summary>What drags the group, before its name; null for a group that stays in place.</summary>

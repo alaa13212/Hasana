@@ -8,7 +8,7 @@
 
 @if (Offered.Fields.Count == 0)
 {
-    <p id="rule-trigger-field-none" class="field-hint">@Localizer[Offered.IsOfIntake ? "RuleNoFieldsAnywhere" : "RuleNoFields"]</p>
+    <p id="rule-trigger-field-none" class="field-hint">@Localizer[Offered.IsOfProject ? "RuleNoFields" : "RuleNoFieldsAnywhere"]</p>
 }
 else
 {

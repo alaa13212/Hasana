@@ -1,0 +1,36 @@
+@using Hasana.Application.HomePages
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ActorAvatar Actor="Item.Actor" IsSmall="true"/>
+<div class="list-col-grow recent-line">
+    <span class="activity-text">
+        <ActorName Actor="Item.Actor"/> <RecentActivityWords Item="Item" OnOpenTask="OnOpenTask"/>
+        @if (Item.ProjectName is { } project)
+        {
+            @(" ")
+            @Localizer.WithUserText("RecentActivityInProject", project)
+        }
+    </span>
+    @if (Item.Count > 1)
+    {
+        <ExpandButton Id="@($"recent-{Item.Kind.ToString().ToLowerInvariant()}-{Item.EntryId}")" IsExpanded="_isOpen" AriaLabel="@Localizer.RepeatsButtonWords(Item)" OnClick="() => _isOpen = !_isOpen"/>
+    }
+    <RelativeTime At="Item.At"/>
+    @if (_isOpen && Item.Count > 1)
+    {
+        <RecentActivityRepeats Item="Item" OnOpenTask="OnOpenTask"/>
+    }
+</div>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>What someone did, or the latest of several things folded into one line.</summary>
+    [Parameter, EditorRequired]
+    public RecentActivityItem Item { get; set; } = null!;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+}

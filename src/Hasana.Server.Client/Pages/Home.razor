@@ -1,6 +1,7 @@
 @attribute [Route(Home.ROUTE)]
 @inherits ActingComponentBase
 @using System.Globalization
+@using Hasana.Application.ActivityGrids
 @using Hasana.Application.HomePages
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
@@ -8,6 +9,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.HomePages
+@using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
@@ -45,7 +47,8 @@
             {
                 <Loading Shape="LoadingShape.Rows"/>
             }
-            <WidgetGrid Arrangement="Arrangement" Marked="_marked" OnMove="MoveAsync" OnSize="SizeAsync" OnRemove="RemoveAsync" Context="kind">
+            <WidgetGrid Arrangement="Arrangement" Marked="_marked" OnMove="MoveAsync" OnSize="SizeAsync" OnRemove="RemoveAsync"
+                        OnTickTeams="TickTeamsAsync" OnUntickTeam="UntickTeamAsync" OnFollowOwnTeams="FollowOwnTeamsAsync" Context="kind">
                 @switch (kind)
                 {
                     case WidgetKind.TodayStrip:
@@ -68,7 +71,19 @@
                         <MyNumbersWidget @ref="_myNumbers"/>
                         break;
                     case WidgetKind.TeamNumbers:
-                        <TeamNumbersWidget @ref="_teamNumbers" OnTickTeams="teamIds => TickTeamsAsync(kind, teamIds)" OnUntickTeam="teamId => UntickTeamAsync(kind, teamId)" OnFollowOwnTeams="() => FollowOwnTeamsAsync(kind)"/>
+                        <TeamNumbersWidget @ref="_teamNumbers"/>
+                        break;
+                    case WidgetKind.Projects:
+                        <ProjectsWidget @ref="_projects" OnOpenTask="KeepLink"/>
+                        break;
+                    case WidgetKind.UpcomingDeadlines:
+                        <DeadlinesWidget @ref="_deadlines" OpenTaskId="OpenTask" OnOpenTask="KeepLink" OnStatus="_guard.RequestAsync"/>
+                        break;
+                    case WidgetKind.ActivityGrid:
+                        <ActivityGrid @ref="_finishedWork" Subject="ActivityGridSubject.Organisation" DayOnPage="_openDay" OnPick="PickDayAsync"/>
+                        break;
+                    case WidgetKind.RecentActivity:
+                        <RecentActivityWidget @ref="_recentActivity" OnOpenTask="KeepLink"/>
                         break;
                 }
             </WidgetGrid>
@@ -80,6 +95,10 @@
                 @if (_isAdding && Arrangement is { } arrangement)
                 {
                     <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
+                }
+                else if (_openDay is { } day)
+                {
+                    <FinishedWorkPane Day="day" OnClose="CloseDayAsync"/>
                 }
             </Otherwise>
         </OpenTaskPane>
@@ -110,6 +129,12 @@
     private DraftsWidget? _drafts;
     private MyNumbersWidget? _myNumbers;
     private TeamNumbersWidget? _teamNumbers;
+    private ProjectsWidget? _projects;
+    private DeadlinesWidget? _deadlines;
+    private ActivityGrid? _finishedWork;
+    private RecentActivityWidget? _recentActivity;
+    private DateOnly? _openDay;
+    private string? _openedLinkId;
     private WidgetKind? _marked;
     private bool _isAdding;
     private bool _isMenuOpen;
@@ -166,20 +191,21 @@
         _shownTask = OpenTask;
     }
 
-    /// <summary>Returns focus to the line whose task was just closed.</summary>
+    /// <summary>Returns focus to what the task just closed was opened from.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_closedTask is not { } taskId)
             return;
 
-        AttentionLine? line = LineToReturnTo(taskId);
+        string? linkId = _openedLinkId ?? LineToReturnTo(taskId)?.LinkId ?? (_openDay is null ? null : FinishedWorkPane.CLOSE_ID);
         _closedTask = null;
         _opened = null;
-        if (line is null)
+        _openedLinkId = null;
+        if (linkId is null)
             return;
 
         await Task.Yield();
-        await Elements.FocusAsync(line.LinkId);
+        await Elements.FocusAsync(linkId);
     }
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => HomePages.GetArrangementAsync(cancellationToken));
@@ -208,23 +234,13 @@
         return ArrangeAsync(arrangement.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
     }
 
-    private Task TickTeamsAsync(WidgetKind kind, IReadOnlyList<long> teamIds)
-    {
-        if (Arrangement is not { } arrangement)
-            return Task.CompletedTask;
+    private Task TickTeamsAsync(WidgetTeamsForm form) => Arrangement is { } arrangement
+        ? ArrangeAsync(arrangement.WithTeamsTicked(form.Kind, form.TeamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None))
+        : Task.CompletedTask;
 
-        WidgetTeamsForm form = new() { Kind = kind, TeamIds = teamIds.ToList() };
-        return ArrangeAsync(arrangement.WithTeamsTicked(kind, teamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None));
-    }
-
-    private Task UntickTeamAsync(WidgetKind kind, long teamId)
-    {
-        if (Arrangement is not { } arrangement)
-            return Task.CompletedTask;
-
-        WidgetTeamForm form = new() { Kind = kind, TeamId = teamId };
-        return ArrangeAsync(arrangement.WithTeamUnticked(kind, teamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None));
-    }
+    private Task UntickTeamAsync(WidgetTeamForm form) => Arrangement is { } arrangement
+        ? ArrangeAsync(arrangement.WithTeamUnticked(form.Kind, form.TeamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None))
+        : Task.CompletedTask;
 
     private Task FollowOwnTeamsAsync(WidgetKind kind)
     {
@@ -240,6 +256,9 @@
     {
         if (Arrangement is not { } arrangement)
             return;
+
+        if (kind == WidgetKind.ActivityGrid)
+            _openDay = null;
 
         WidgetArrangement left = arrangement.Without(kind);
         int index = arrangement.Places.TakeWhile(place => place.Kind != kind).Count();
@@ -303,9 +322,34 @@
         }
     }
 
+    /// <summary>Opens the list of <paramref name="day" /> beside the page in place of what is open there, or closes it when it is open.</summary>
+    private Task PickDayAsync(DateOnly day) => _pane.AskBeforeAsync(async () =>
+    {
+        bool isClosing = OpenTask is null && _openDay == day;
+        _isAdding = false;
+        _openDay = isClosing ? null : day;
+        if (OpenTask is not null)
+        {
+            _shownTask = null;
+            Close();
+        }
+
+        StateHasChanged();
+        if (!isClosing)
+            await Elements.FocusAsync(FinishedWorkPane.CLOSE_ID);
+    });
+
+    private async Task CloseDayAsync()
+    {
+        _openDay = null;
+        if (_finishedWork is not null)
+            await _finishedWork.FocusAsync();
+    }
+
     private async Task StartAddingAsync()
     {
         _isAdding = true;
+        _openDay = null;
         if (OpenTask is not null)
         {
             _shownTask = null;
@@ -329,7 +373,13 @@
         _ => [],
     };
 
-    private void Keep(AttentionLine line) => _opened = new OpenedLine(line.Id, Lines.ToList().FindIndex(shown => shown.Id == line.Id));
+    private void KeepLink(string linkId) => _openedLinkId = linkId;
+
+    private void Keep(AttentionLine line)
+    {
+        _openedLinkId = null;
+        _opened = new OpenedLine(line.Id, Lines.ToList().FindIndex(shown => shown.Id == line.Id));
+    }
 
     /// <summary>
     ///     The line the task <paramref name="taskId" /> was opened from; without it, another line of the task, then the line opened first, then
@@ -365,6 +415,9 @@
             _drafts?.RefreshAsync(),
             _myNumbers?.RefreshAsync(),
             _teamNumbers?.RefreshAsync(),
+            _projects?.RefreshAsync(),
+            _deadlines?.RefreshAsync(),
+            _recentActivity?.RefreshAsync(),
         }.OfType<Task>());
 
     private sealed record OpenedLine(string Id, int Index);

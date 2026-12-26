@@ -1,12 +1,14 @@
+using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
 /// <summary>Changes to attachments, made while what holds them is held.</summary>
 internal static class AttachmentHolderExtensions
 {
-    /// <summary>Makes a change to the attachments of <paramref name="holders" />, all projects, all tasks, all on Forms or Task templates of one project, all in project templates, or all on Private notes of one person.</summary>
+    /// <summary>Makes a change to the attachments of <paramref name="holders" />, all projects, all tasks, all on Forms or Task templates of one project, all in project templates or on goals, or all on Private notes of one person.</summary>
     public static Task ChangeHoldersAsync(this IWorkChanges changes, IReadOnlyCollection<AttachmentHolder> holders, Func<Task> decide, CancellationToken cancellationToken)
     {
         long[] heldProjectIds = holders.Select(holder => holder.HeldProjectId).OfType<long>().ToArray();
@@ -16,7 +18,7 @@ internal static class AttachmentHolderExtensions
         if (holders.Select(holder => holder.NoteKeeperId).FirstOrDefault(keeperId => keeperId is not null) is { } noteKeeperId)
             return changes.ChangeOfPersonAsync(noteKeeperId, decide, cancellationToken);
 
-        if (holders.All(holder => holder.ProjectTemplateId is not null))
+        if (holders.All(holder => (holder.ProjectTemplateId ?? holder.GoalId) is not null))
         {
             return changes.ChangeTogetherAsync(async () =>
             {
@@ -29,6 +31,25 @@ internal static class AttachmentHolderExtensions
         return projectIds.Length > 0
             ? changes.ChangeProjectsAsync(projectIds, decide, cancellationToken)
             : changes.ChangeTasksAsync(holders.Select(holder => holder.TaskId!.Value).Distinct().ToArray(), decide, cancellationToken);
+    }
+
+    /// <summary>Makes a change to <paramref name="rows" />, whatever holds them: once, with those rows, for each kind of holder and each project held for one.</summary>
+    public static async Task ChangeEachHolderAsync(this IWorkChanges changes, IQueryable<Attachment> rows, Func<IQueryable<Attachment>, Task> decide, CancellationToken cancellationToken)
+    {
+        List<AttachmentHolder> holders = await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
+        foreach (IGrouping<(bool IsOnProject, long? HeldProjectId, bool IsInTemplate, bool IsOnNote, bool IsOnGoal), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId, holder.ProjectTemplateId is not null, holder.NoteKeeperId is not null, holder.GoalId is not null)))
+        {
+            IQueryable<Attachment> heldRows = held.Key switch
+            {
+                { HeldProjectId: { } projectId } => rows.Where(attachment => attachment.Form!.ProjectId == projectId || attachment.TaskTemplate!.ProjectId == projectId),
+                { IsInTemplate: true } => rows.Where(attachment => attachment.ProjectTemplateId != null || attachment.TaskTemplate!.ProjectTemplateId != null),
+                { IsOnNote: true } => rows,
+                { IsOnGoal: true } => rows.Where(attachment => attachment.GoalId != null),
+                { IsOnProject: true } => rows.Where(attachment => attachment.ProjectId != null),
+                _ => rows.Where(attachment => attachment.TaskId != null),
+            };
+            await changes.ChangeHoldersAsync(held.ToList(), () => decide(heldRows), cancellationToken);
+        }
     }
 
     /// <summary>As <see cref="ChangeHoldersAsync" /> for one holder, refusing a caller who may not work on the project whose Key resource the attachment is.</summary>

@@ -1,0 +1,46 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@inject IRecentActivityService Activity
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (Refusal is null)
+{
+    if (_repeats is null)
+    {
+        <Loading/>
+    }
+    else if (_repeats.Count == 0)
+    {
+        <p class="recent-repeats text-muted">@Localizer["RecentActivityNoneLeft"]</p>
+    }
+    else
+    {
+        <ul class="recent-repeats">
+            @foreach (RecentActivityItem repeat in _repeats)
+            {
+                <li @key="repeat.EntryId"><span class="activity-text"><RecentActivityWords Item="repeat" OnOpenTask="OnOpenTask"/></span> <RelativeTime At="repeat.At"/></li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private IReadOnlyList<RecentActivityItem>? _repeats;
+
+    /// <summary>The line whose things are listed, each alone.</summary>
+    [Parameter, EditorRequired]
+    public RecentActivityItem Item { get; set; } = null!;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(this, Slot.TeamsKey, Item);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _repeats = await Activity.GetRepeatsAsync(new ActivityRepeatsQuery { TeamIds = Slot.Place.TeamIds?.ToList(), Kind = Item.Kind, EntryId = Item.EntryId }, cancellationToken);
+}

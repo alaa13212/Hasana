@@ -110,8 +110,10 @@ public static class ServiceCollectionExtensions
             .WithTools<AgentWriteTools>()
             .WithTools<AgentDecisionTools>()
             .WithTools<AgentFormTools>()
+            .WithTools<AgentGoalTools>()
             .WithTools<AgentPortfolioTools>()
             .WithTools<AgentProjectTools>()
+            .WithTools<AgentRuleTools>()
             .WithTools<AgentTemplateTools>()
             .WithTools<AgentWizardTools>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));

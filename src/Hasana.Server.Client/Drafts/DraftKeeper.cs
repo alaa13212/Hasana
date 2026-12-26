@@ -172,22 +172,22 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
 
     /// <summary>
     ///     Shows what was done to the draft elsewhere, unless something is typed, saved or posted here meanwhile. A draft removed elsewhere
-    ///     takes what was typed before with it; what is typed afterwards starts a new one.
+    ///     takes what was typed before with it; what is typed afterwards starts a new one. Answers whether the editor was emptied.
     /// </summary>
-    public async Task FollowAsync()
+    public async Task<bool> FollowAsync()
     {
         if (!_isStarted)
-            return;
+            return false;
 
         string before = _drafts.PrintOf(_editor.Snapshot());
         await _saving;
         if (_isHeld || !_isStarted)
-            return;
+            return false;
 
         (long, long) asked = (++_reads, _changes);
         TView? found = await _drafts.ReadAsync();
         if (_isHeld || !_isStarted || asked != (_reads, _changes))
-            return;
+            return false;
 
         if (found is { } draft)
         {
@@ -197,10 +197,15 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
         else if (Version > 0)
         {
             if (!IsChanged)
+            {
                 Empty();
-            else
-                Forsake(before);
+                return true;
+            }
+
+            Forsake(before);
         }
+
+        return false;
     }
 
     /// <summary>

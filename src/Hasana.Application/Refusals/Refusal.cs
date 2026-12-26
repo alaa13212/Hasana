@@ -507,6 +507,9 @@ public enum Refusal
     /// <summary>The caller reads no attachment with this id.</summary>
     UnknownAttachment,
 
+    /// <summary>The file is no picture, and goes in a text that takes nothing else.</summary>
+    TextTakesPicturesOnly,
+
     /// <summary>Only the author of a comment takes its attachments off.</summary>
     AttachmentChangeNotAllowed,
 
@@ -645,7 +648,7 @@ public enum Refusal
     /// <summary>No deleted item has this kind and id.</summary>
     UnknownDeletedItem,
 
-    /// <summary>The comment, task or project the item belongs to is deleted too and has to be restored first.</summary>
+    /// <summary>The comment, task, project or project template the item belongs to is deleted too and has to be restored first.</summary>
     DeletedWithin,
 
     /// <summary>The search text is longer than a search takes.</summary>
@@ -888,6 +891,9 @@ public enum Refusal
     /// <summary>An agent listed tasks with neither a project nor a search query to list them by.</summary>
     AgentListNeedsProjectOrQuery,
 
+    /// <summary>An agent listed Rules without naming either a project or a team, or naming both.</summary>
+    AgentRulesNeedProjectOrTeam,
+
     /// <summary>An agent asked to hand a task to another team, which an agent may not do.</summary>
     AgentHandOffNotAllowed,
 
@@ -1087,13 +1093,13 @@ public enum Refusal
     /// <summary>No Form has this id, or the caller may not read the project of the Form they would change.</summary>
     UnknownForm,
 
-    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close and offer its Forms, and no agent does.</summary>
+    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close, offer and delete its Forms, and no agent does.</summary>
     FormChangeNotAllowed,
 
     /// <summary>The Form sends to another team's Intake or to nobody, so its team cannot offer it.</summary>
     FormNotOfferable,
 
-    /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
+    /// <summary>The Form is closed or deleted, or its project is completed, archived or deleted, so it takes no answers.</summary>
     FormClosed,
 
     /// <summary>The Form was changed after the answers were given to it.</summary>
@@ -1294,7 +1300,7 @@ public enum Refusal
     /// <summary>The Home page was changed after the reset that is to be undone.</summary>
     HomePageChangedSince,
 
-    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
+    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change, or it is of another person's My Tasks, which no agent of that person's reads either.</summary>
     UnknownRule,
 
     /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, only the team's lead and Dispatchers and those above do so with its Intake's, and no agent does.</summary>
@@ -1306,10 +1312,10 @@ public enum Refusal
     /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
-    /// <summary>The project or Intake has as many Rules as one may.</summary>
+    /// <summary>The project, Intake or person has as many Rules as one may.</summary>
     TooManyRules,
 
-    /// <summary>What the Rule belongs to, a project or an Intake, can have no Rule with this trigger or action.</summary>
+    /// <summary>What the Rule belongs to, a project, an Intake or a person, can have no Rule with this trigger or action.</summary>
     RuleStepNotAllowed,
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
@@ -1416,6 +1422,9 @@ public enum Refusal
 
     /// <summary>The Rule's project was completed while the Rule ran.</summary>
     RuleProjectCompleted,
+
+    /// <summary>The person whose My Tasks the Rule is of was deactivated while the Rule ran.</summary>
+    RulePersonDeactivated,
 
     /// <summary>The run did not come to the action, or not yet.</summary>
     RuleActionNotReached,

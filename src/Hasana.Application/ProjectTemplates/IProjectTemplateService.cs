@@ -59,8 +59,8 @@ public interface IProjectTemplateService
     Task SetReviewRulesAsync(TemplateReviewRulesForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Deletes a project template for good, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with
-    ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller works on the owning team's projects.
+    ///     Deletes a project template with its Task templates, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with
+    ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller is a person who works on the owning team's projects.
     /// </summary>
     Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);
 

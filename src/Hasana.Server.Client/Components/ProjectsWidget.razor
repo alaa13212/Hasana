@@ -1,0 +1,47 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@using Hasana.Server.Client.Extensions
+@inject IWidgetProjectsService Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetList TItem="WidgetProjectRow" Id="projects" Items="_projects?.Rows" TotalCount="_projects?.TotalCount" LinkId="WidgetProjectTable.LinkIdOf" OnShowAll="ReadAllAsync">
+    <ChildContent Context="shown">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (shown is null ? !IsMissing : shown.Count > 0 || _projects is not { PrivateCount: > 0 })
+        {
+            <WidgetProjectTable Rows="shown" EmptyText="@Localizer[_projects is { HasTeams: false } ? "NoTeamsForProjects" : "NoWidgetProjects"]" OnOpenTask="OnOpenTask"/>
+        }
+    </ChildContent>
+    <Footer>
+        @if (_projects is { PrivateCount: > 0 and var count })
+        {
+            <PrivateLine Id="projects-private" Text="@Localizer["PrivateProjects".PluralKey(count), count]"/>
+        }
+    </Footer>
+</WidgetList>
+
+@code {
+    private WidgetProjects? _projects;
+    private bool _isWhole;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
+
+    /// <summary>Reads the projects again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _projects = await Projects.GetAsync(new WidgetProjectsQuery { TeamIds = Slot.Place.TeamIds?.ToList(), IsWhole = _isWhole }, cancellationToken);
+
+    private Task ReadAllAsync()
+    {
+        _isWhole = true;
+        return ReloadAsync();
+    }
+}

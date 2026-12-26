@@ -1,0 +1,44 @@
+@inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@inject IRecentActivityService Activity
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetFrame Id="recent-activity">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_activity is not null || !IsMissing)
+    {
+        <ItemList TItem="RecentActivityItem" Id="recent-items" Items="_activity?.Items" EmptyText="@Localizer[_activity is { HasTeams: false } ? "NoTeamsForActivity" : "NoRecentActivity"]" IsPlain="true" ItemKey="item => (item.Kind, item.EntryId)">
+            <ItemTemplate Context="item"><RecentActivityLine Item="item" OnOpenTask="OnOpenTask"/></ItemTemplate>
+        </ItemList>
+    }
+    @if (_activity is { HasMore: true })
+    {
+        <ActionButton Id="recent-activity-more" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer["RecentActivityShowMore"]" OnClick="ShowMoreAsync"/>
+    }
+</WidgetFrame>
+
+@code {
+    private RecentActivity? _activity;
+    private int _moreCount;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(this, Slot.TeamsKey, Slot.RowCount);
+
+    /// <summary>Reads the activity again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _activity = await Activity.GetAsync(new RecentActivityQuery { TeamIds = Slot.Place.TeamIds?.ToList(), Count = Slot.RowCount + _moreCount }, cancellationToken);
+
+    private Task ShowMoreAsync()
+    {
+        _moreCount += RecentActivityQuery.PAGE;
+        return ReloadAsync();
+    }
+}

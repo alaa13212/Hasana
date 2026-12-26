@@ -94,7 +94,7 @@ The team a task is assigned to; its rules say who assigns the task, and until a 
 A team's queue of open tasks assigned to the team with no person yet; a task needing reassignment is listed apart from it.
 
 **Forward**:
-Moving an intake item to another team's intake, keeping its requester.
+Moving an intake item to another team's intake, keeping its requester; one without a requester gets whoever forwards it.
 _Avoid_: Hand-off (that is an assignee passing their task to another team)
 
 **Hand-off**:
@@ -305,7 +305,7 @@ The one check of whether a person may read an item, reused by every view, search
 A named group of a project's tasks, or of a task's subtasks, kept in an order. A task's section in a project is part of its Home; a task may sit in no section.
 
 **Section progress**:
-How many of the tasks listed in a project's section are Completed tasks, subtasks left out, whatever a filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
+How many of the tasks listed in a project's section are Completed tasks, subtasks left out unless the project lists them, whatever a filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
 _Avoid_: Completion rate, percentage
 
 **Home**:
@@ -415,7 +415,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict and answers no Decision request.
+An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict, answers no Decision request and only reads Goals and Rules.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
@@ -423,8 +423,12 @@ Who makes a change, a task, a comment or a notice: a person, their Agent, or som
 _Avoid_: User, system user, service account
 
 **Attachment**:
-A file or a link to an outside service on a task, comment, Review round, project (a Key resource), Task template or Private note, downloadable by the people who can read what it is on. A file pasted into a text is one too, and stays one when taken out of the text.
+A file or a link to an outside service on a task, comment, Review round, project (a Key resource), Task template or Private note, downloadable by the people who can read what it is on. A file pasted into the text of one of these is one too, and stays one when taken out of the text.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
+
+**Text picture**:
+A picture that belongs to a text itself: the description of a Goal, of a Project template or of a task in a Task template, or the introduction of a Form, and one that a Project's description took over from a Project template or another text. Whoever may read the text sees it. Unlike an Attachment it is removed 30 days after it leaves the text.
+_Avoid_: Attachment, inline image, embedded picture
 
 **Wizard round**:
 A Decision Wizard questions file on a task that people answer in Hasana, each with one set of answers of their own; a finished set becomes an Attachment, the **answers file**. It never blocks completing the task and is never corrected, only closed and asked anew.
@@ -467,7 +471,7 @@ A group a member makes on their own My Tasks to sort their work, which only they
 _Avoid_: Section on its own (that is a project's), folder, list
 
 **Recently assigned**:
-The fixed first group of My Tasks, where a task arrives when it is newly assigned to the member or newly asks something of them, unless it already sits in one of their My Tasks sections, and stays until they move it.
+The fixed first group of My Tasks, where a task arrives when it is newly assigned to the member or newly asks something of them, unless it already sits in one of their My Tasks sections, and stays until they or one of their own Rules move it.
 _Avoid_: New (that is an unseen Inbox item), Inbox
 
 **Your move**:
@@ -491,7 +495,7 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project or one Intake, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, one Intake or their own My Tasks, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:

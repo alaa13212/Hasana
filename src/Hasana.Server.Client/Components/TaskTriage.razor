@@ -58,13 +58,10 @@
             }
             @if (Detail.Triage.CanTriage)
             {
-                @if (Detail.Requester is not null)
-                {
-                    <FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" Model="_question"
-                                Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
-                        <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
-                    </FormDialog>
-                }
+                <FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" OffReason="@(Detail.Requester is null ? Localizer["NobodyToAsk"].Value : null)"
+                            Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+                    <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
+                </FormDialog>
                 <SendToTeamDialog Id="@FORWARD_ID" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]"
                                   ButtonClass="@($"btn-sm {(IsWithoutPeople && !Detail.Triage.CanClaim ? "btn-primary" : "btn-soft")}")"
                                   Detail="Detail" Teams="Teams" Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnSent="OnChanged"/>

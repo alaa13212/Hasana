@@ -1,4 +1,5 @@
 using Hasana.Application.Search;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
@@ -6,8 +7,8 @@ using Hasana.Domain.Teams;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>The Rules of a project, a project template or an Intake in the order they run, and what they name; those of a template belong to the project to be made.</summary>
-/// <param name="HolderName">The name of the project or template, or of the team whose Intake it is.</param>
+/// <summary>The Rules of a project, a project template, an Intake or a person's My Tasks in the order they run, and what they name; those of a template belong to the project to be made.</summary>
+/// <param name="HolderName">The name of the project or template, or of the team or person whose Intake or My Tasks it is.</param>
 /// <param name="IsPaused">Whether the Rules wait, the project being completed.</param>
 public sealed record ProjectRules(RuleHolder Holder, string HolderName, bool CanChange, bool IsPaused, RuleChoices Choices, IReadOnlyList<RuleView> Rules)
 {
@@ -21,6 +22,10 @@ public sealed record ProjectRules(RuleHolder Holder, string HolderName, bool Can
     /// <summary>The Rules of the Intake of <paramref name="team" />.</summary>
     public static ProjectRules From(Team team, ProjectRulesReadout readout) =>
         new(RuleHolder.OfIntake(team.Id), team.Name, readout.CanChange, IsPaused: false, readout.Choices, readout.Rules) { ConditionNames = readout.ConditionNames };
+
+    /// <summary>The Rules of <paramref name="person" />, who reads them, on their own My Tasks.</summary>
+    public static ProjectRules From(Person person, ProjectRulesReadout readout) =>
+        new(RuleHolder.OfPerson(person.Id), person.Name, readout.CanChange, IsPaused: false, readout.Choices, readout.Rules) { ConditionNames = readout.ConditionNames };
 
     /// <summary>The Rules of <paramref name="template" />, for the project that will be made from it.</summary>
     public static ProjectRules From(ProjectTemplate template, ProjectRulesReadout readout) =>

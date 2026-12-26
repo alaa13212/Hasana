@@ -8,7 +8,23 @@ internal sealed class WaitingAnswers(IEnumerable<WaitingAnswer> answers, IReadOn
     public IEnumerable<WaitingAnswer> All => _ofTask.SelectMany(ofTask => ofTask);
 
     /// <summary>Whether the person with <paramref name="personId" /> owes an answer on the task with <paramref name="taskId" />.</summary>
-    public bool IsOwed(long personId, long taskId) => _ofTask[taskId].Any(answer => answer.IsOwedBy(personId, routers));
+    public bool IsOwed(long personId, long taskId) => OwedBy(personId, taskId).Any();
+
+    /// <summary>The people who newly owe what <paramref name="asks" /> ask for, each with its task.</summary>
+    public IEnumerable<NewlyAsked> NewlyAskedBy(IEnumerable<NewAsk> asks) =>
+        from ask in asks
+        let itemId = ask.ItemId()
+        from answer in All
+        where answer.Kind == ask.Kind && answer.ItemId == itemId
+        from personId in ask.IsOfRouters ? answer.OnlyRoutingIn(routers) : answer.OwersIn(routers)
+        where ask.PersonId is null || ask.PersonId == personId
+        select new NewlyAsked(personId, answer.TaskId);
+
+    /// <summary>Those waited for on the task with <paramref name="taskId" /> from the person with <paramref name="personId" />.</summary>
+    public IEnumerable<WaitingAnswer> OwedBy(long personId, long taskId) => _ofTask[taskId].Where(answer => answer.IsOwedBy(personId, routers));
+
+    /// <summary>The people who owe an answer on the task with <paramref name="taskId" />, each once.</summary>
+    public IEnumerable<long> OwersOn(long taskId) => _ofTask[taskId].SelectMany(answer => answer.OwersIn(routers)).Distinct();
 
     /// <summary><paramref name="taskIds" />, each with an answer waited for, the one asked last first.</summary>
     public IReadOnlyList<long> LastAskedFirst(IEnumerable<long> taskIds) =>

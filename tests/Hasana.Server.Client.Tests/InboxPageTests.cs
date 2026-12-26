@@ -542,15 +542,17 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.EndsWith(RuleLink.PathOf(RuleHolder.OfProject(2), 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Opening_an_item_about_a_broken_rule_of_an_Intake_goes_to_the_rule()
+    [Theory]
+    [InlineData(2, "/teams/2/intake/rules/9")]
+    [InlineData(null, "/my-tasks/rules/9")]
+    public void Opening_an_item_about_a_broken_rule_of_an_Intake_or_of_My_Tasks_goes_to_the_rule(int? teamId, string address)
     {
         UseLanguage("en");
-        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = NoticeKind.RuleStopped, TaskId = null, ProjectId = null, TeamId = 2, AboutRuleId = 9 });
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = NoticeKind.RuleStopped, TaskId = null, ProjectId = null, TeamId = teamId, AboutRuleId = 9 });
 
         Show(InboxLink.PathOf(InboxView.All, 5));
 
-        Assert.EndsWith("/teams/2/intake/rules/9", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.EndsWith(address, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
     [Theory]

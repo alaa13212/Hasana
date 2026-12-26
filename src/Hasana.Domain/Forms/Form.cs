@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Deletion;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
@@ -15,7 +16,7 @@ namespace Hasana.Domain.Forms;
 /// <summary>A set of questions that belongs to one project and turns each submission into a task there, or puts it on a task its team is assigned.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(LinkKey), IsUnique = true)]
-public sealed class Form : INamed, IWorkRecord, ISearchable
+public sealed class Form : DeletableBase, INamed, IWorkRecord, ISearchable
 {
     public const int MAX_PER_PROJECT = 20;
     public const int MAX_QUESTIONS = 100;
@@ -23,7 +24,7 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     public const int MAX_AFTER_SENDING_LENGTH = 2000;
 
     /// <summary>Whether a form is open and its project lets it take answers.</summary>
-    private static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.Audience != FormAudience.Nobody);
+    public static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.Audience != FormAudience.Nobody);
 
     private static readonly Func<Form, bool> IS_TAKING_ANSWERS = TAKING_ANSWERS.Compile();
 

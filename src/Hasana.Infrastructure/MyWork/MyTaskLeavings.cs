@@ -2,11 +2,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.MyWork;
 
-internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswers, IMyTaskPlaces places) : IMyTaskLeavings
+internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswers, IMyTaskPlaces places, IRuleTriggers rules) : IMyTaskLeavings
 {
     public async Task PrepareAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
     {
@@ -27,7 +28,7 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
         Rerouting rerouting = new(change.RoutersBefore, routers);
         List<long> keepers = await db.MyTaskPlaces.Where(place => place.SectionId != null && taskIds.Contains(place.TaskId)).Select(place => place.PersonId).Distinct().ToListAsync(cancellationToken);
         long[] touched = [.. keepers.Union(rerouting.PersonIds).Union(change.Asked.SelectMany(asked => asked.PeopleIn(routers)))];
-        if (change.PersonIds.Count == 0 && touched.Length == 0)
+        if (change.PersonIds.Count == 0 && touched.Length == 0 && change.NewAsks.Count == 0)
             return;
 
         await db.HoldPeopleSharedAsync(change.PersonIds.Union(touched).ToArray(), cancellationToken);
@@ -39,10 +40,13 @@ internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswer
 
         WaitingAnswers waiting = new(answers, routers);
         await NotePlacesAsync(change, new Readings(rerouting, waiting), cancellationToken);
-        IEnumerable<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId));
+        List<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId)).ToList();
         IEnumerable<(long PersonId, long TaskId)> asked = change.Asked.SelectMany(asked => asked.PeopleIn(routers), (asked, personId) => (personId, change.TaskOf(asked) ?? 0));
         foreach (IGrouping<long, long> arrived in rerouted.Concat(asked).Distinct().Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).GroupBy(arrival => arrival.PersonId, arrival => arrival.TaskId))
             await places.PutAskedOnTopAsync(arrived.Key, waiting.LastAskedFirst(arrived), cancellationToken);
+
+        rules.NoteAsked(rerouted.Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).Select(arrival => new NewlyAsked(arrival.PersonId, arrival.TaskId))
+            .Concat(waiting.NewlyAskedBy(change.NewAsks)).Where(arrival => !change.UndoneTaskIds.Contains(arrival.TaskId)).ToHashSet());
     }
 
     /// <summary>Fills in the task of each item in <paramref name="taskOf" /> that has none yet, as <paramref name="read" /> reads them.</summary>

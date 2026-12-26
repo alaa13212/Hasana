@@ -219,6 +219,9 @@
   <data name="TeamHindranceKindDeletedGoals" xml:space="preserve">
     <value>Deleted goals that can still be restored</value>
   </data>
+  <data name="TeamHindranceKindDeletedProjectTemplates" xml:space="preserve">
+    <value>Deleted project templates that can still be restored</value>
+  </data>
   <data name="TeamHindranceKindDeletedTasks" xml:space="preserve">
     <value>Deleted tasks that can still be restored</value>
   </data>
@@ -2520,6 +2523,9 @@
   <data name="Uploading" xml:space="preserve">
     <value>Uploading…</value>
   </data>
+  <data name="TextPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
   <data name="PictureOrFile" xml:space="preserve">
     <value>Picture or file</value>
   </data>
@@ -2540,6 +2546,9 @@
   </data>
   <data name="PictureNotPasted" xml:space="preserve">
     <value>A picture could not be pasted. Copy it on its own, or attach it as a file.</value>
+  </data>
+  <data name="TextPictureNotPasted" xml:space="preserve">
+    <value>A picture could not be pasted. Copy it on its own, or choose it from your files.</value>
   </data>
   <data name="TextTakesNoFiles" xml:space="preserve">
     <value>This text takes no pictures or files.</value>
@@ -2573,6 +2582,9 @@
   </data>
   <data name="RefusalAttachmentTooLarge" xml:space="preserve">
     <value>The file is over the attachment size limit.</value>
+  </data>
+  <data name="RefusalTextTakesPicturesOnly" xml:space="preserve">
+    <value>This text takes pictures only.</value>
   </data>
   <data name="RefusalUnknownAttachment" xml:space="preserve">
     <value>There is no such attachment.</value>
@@ -3058,7 +3070,7 @@
     <value>That item is not on the deleted list.</value>
   </data>
   <data name="RefusalDeletedWithin" xml:space="preserve">
-    <value>A comment, task or project it belongs to is deleted too. Restore that first.</value>
+    <value>A comment, task, project or project template it belongs to is deleted too. Restore that first.</value>
   </data>
   <data name="DeleteTask" xml:space="preserve">
     <value>Delete task</value>
@@ -3117,6 +3129,15 @@
   <data name="DeletedKindGoal" xml:space="preserve">
     <value>Goal</value>
   </data>
+  <data name="DeletedKindForm" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="DeletedKindProjectTemplate" xml:space="preserve">
+    <value>Project template</value>
+  </data>
+  <data name="DeletedKindTaskTemplate" xml:space="preserve">
+    <value>Task template</value>
+  </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>Attachment</value>
   </data>
@@ -3140,6 +3161,9 @@
   </data>
   <data name="DeletedWithinProject" xml:space="preserve">
     <value>Its project {0} is deleted too. Restore that first.</value>
+  </data>
+  <data name="DeletedWithinProjectTemplate" xml:space="preserve">
+    <value>Its project template {0} is deleted too. Restore that first.</value>
   </data>
   <data name="MoreActions" xml:space="preserve">
     <value>More actions</value>
@@ -4511,6 +4535,9 @@
   </data>
   <data name="RefusalAgentListNeedsProjectOrQuery" xml:space="preserve">
     <value>Name a project, or give a search query, to list tasks.</value>
+  </data>
+  <data name="RefusalAgentRulesNeedProjectOrTeam" xml:space="preserve">
+    <value>Name either a project, or a team for its Intake, to list Rules.</value>
   </data>
   <data name="RefusalAgentHandOffNotAllowed" xml:space="preserve">
     <value>An agent cannot hand a task to another team. Hand it off in Hasana, or ask its team.</value>
@@ -6228,6 +6255,9 @@
   <data name="FilterFieldForm" xml:space="preserve">
     <value>Form</value>
   </data>
+  <data name="FilterFieldOutside" xml:space="preserve">
+    <value>Outside</value>
+  </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>Only Delivery projects have milestones.</value>
   </data>
@@ -7135,7 +7165,7 @@
     <value>Delete template</value>
   </data>
   <data name="DeleteTemplateIntro" xml:space="preserve">
-    <value>The template {0} is deleted for good. The projects made from it stay as they are.</value>
+    <value>The template {0} is deleted. The projects made from it stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="TemplateSections" xml:space="preserve">
     <value>Sections</value>
@@ -7576,7 +7606,13 @@
     <value>This form does not exist.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
-    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make and change its forms. An agent cannot.</value>
+    <value>Only the lead and Dispatchers of the owning team, or of a team above it, make, change and delete its forms. An agent cannot.</value>
+  </data>
+  <data name="DeleteForm" xml:space="preserve">
+    <value>Delete form</value>
+  </data>
+  <data name="DeleteFormIntro" xml:space="preserve">
+    <value>The form {0} is deleted and its link takes no more answers. Answers people have not sent yet are lost for good. The tasks it made stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="RefusalFormNotOfferable" xml:space="preserve">
     <value>A team can offer only a form that sends to its own Intake.</value>
@@ -9061,7 +9097,7 @@
     <value>Tasks already made from it stay as they are.</value>
   </data>
   <data name="DeleteTaskTemplateIntro" xml:space="preserve">
-    <value>The template {0} is deleted for good. The tasks made from it stay as they are.</value>
+    <value>The template {0} is deleted. The tasks made from it stay as they are. A workspace admin can restore it for {1} days. Nobody is told.</value>
   </data>
   <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
     <value>Give the template a name.</value>
@@ -9897,6 +9933,9 @@
   <data name="RuleMissingSection" xml:space="preserve">
     <value>The section {0}</value>
   </data>
+  <data name="RuleMissingMyTaskSection" xml:space="preserve">
+    <value>The section {0}</value>
+  </data>
   <data name="RuleMissingPerson" xml:space="preserve">
     <value>{0}</value>
   </data>
@@ -9990,6 +10029,9 @@
   <data name="RuleDateRequested" xml:space="preserve">
     <value>Requested date</value>
   </data>
+  <data name="RuleDateReviewDue" xml:space="preserve">
+    <value>Review due date</value>
+  </data>
   <data name="RuleDateDueInPhrase" xml:space="preserve">
     <value>due date</value>
   </data>
@@ -9998,6 +10040,9 @@
   </data>
   <data name="RuleDateRequestedInPhrase" xml:space="preserve">
     <value>requested date</value>
+  </data>
+  <data name="RuleDateReviewDueInPhrase" xml:space="preserve">
+    <value>review due date</value>
   </data>
   <data name="RuleDayUnitDays" xml:space="preserve">
     <value>Days</value>
@@ -11008,7 +11053,7 @@
     <value>The project does not list this task itself.</value>
   </data>
   <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
-    <value>The date was moved or paused, or the task was closed or left the project, before this action.</value>
+    <value>The date was moved or paused, or the task was closed or moved away, before this action.</value>
   </data>
   <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
     <value>The rule was switched off before this action.</value>
@@ -11018,6 +11063,9 @@
   </data>
   <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed before this action.</value>
+  </data>
+  <data name="RuleSkippedRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated before this action.</value>
   </data>
   <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
@@ -11117,6 +11165,9 @@
   </data>
   <data name="RefusalRuleProjectCompleted" xml:space="preserve">
     <value>The project was completed while this rule ran.</value>
+  </data>
+  <data name="RefusalRulePersonDeactivated" xml:space="preserve">
+    <value>Your account was deactivated while this rule ran.</value>
   </data>
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
@@ -11538,8 +11589,14 @@
   <data name="IntakeRulesOrder" xml:space="preserve">
     <value>Rules run by themselves on the tasks waiting in this team’s Intake, from top to bottom. Once a rule assigns or forwards a task, the rules below it leave that task alone. The team’s lead and Dispatchers change them.</value>
   </data>
+  <data name="MyTasksRulesOrder" xml:space="preserve">
+    <value>Only you see these rules. They move your tasks between your own sections, from top to bottom; when two move the same task, the later one wins.</value>
+  </data>
   <data name="NoIntakeRules" xml:space="preserve">
     <value>No rules yet. A rule can assign, forward or ask about a task while it waits here, without anyone opening it.</value>
+  </data>
+  <data name="NoMyTasksRules" xml:space="preserve">
+    <value>No rules yet. A rule can move work into the right section as soon as it reaches you.</value>
   </data>
   <data name="NoIntakeRule" xml:space="preserve">
     <value>None</value>
@@ -11595,6 +11652,24 @@
   <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
     <value>Triage target passed</value>
   </data>
+  <data name="RuleTriggerKindNewlyMineAny" xml:space="preserve">
+    <value>A task or review is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAssigned" xml:space="preserve">
+    <value>A task is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineAsked" xml:space="preserve">
+    <value>A review is newly yours</value>
+  </data>
+  <data name="RuleTriggerKindNewlyMineCause" xml:space="preserve">
+    <value>Newly yours</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeAny" xml:space="preserve">
+    <value>A task comes back to you</value>
+  </data>
+  <data name="RuleTriggerKindBackToMeCause" xml:space="preserve">
+    <value>Came back to you</value>
+  </data>
   <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
     <value>The Requested date of a task changes</value>
   </data>
@@ -11609,6 +11684,21 @@
   </data>
   <data name="RuleActionKindAskRequester" xml:space="preserve">
     <value>Ask the Requester a question you write</value>
+  </data>
+  <data name="RuleActionKindMoveToMySection" xml:space="preserve">
+    <value>Move the task to a section you choose</value>
+  </data>
+  <data name="RuleActionKindMoveToRecent" xml:space="preserve">
+    <value>Move the task to Recently assigned</value>
+  </data>
+  <data name="RuleMoveToMine" xml:space="preserve">
+    <value>Move the task to</value>
+  </data>
+  <data name="RuleMoveToMineHint" xml:space="preserve">
+    <value>It goes on top of the section. Nothing else about the task changes, and nobody else sees the move.</value>
+  </data>
+  <data name="RuleNoMySections" xml:space="preserve">
+    <value>You have no sections of your own yet. Add one on My Tasks to choose it here.</value>
   </data>
   <data name="RuleActionForwardTo" xml:space="preserve">
     <value>Forward the task to {0}</value>
@@ -11633,6 +11723,12 @@
   </data>
   <data name="RuleByRulesIntakeHint" xml:space="preserve">
     <value>Such as a project’s rule that sends a task here. While this is off, the rule leaves such a task alone. It never runs again because of its own change.</value>
+  </data>
+  <data name="RuleOnSubtasksMineHint" xml:space="preserve">
+    <value>Subtasks assigned to you, or whose review is asked of you. While this is off, the rule leaves them alone.</value>
+  </data>
+  <data name="RuleByRulesMineHint" xml:space="preserve">
+    <value>Such as a project’s rule that gives you a task. While this is off, the rule leaves such a task alone. Rules of My Tasks never set each other off.</value>
   </data>
   <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
     <value>It leaves subtasks that land here alone.</value>
@@ -11666,6 +11762,15 @@
   </data>
   <data name="RuleExampleLongWait" xml:space="preserve">
     <value>Nothing waits too long</value>
+  </data>
+  <data name="RuleExampleNewReview" xml:space="preserve">
+    <value>Reviews go to one section</value>
+  </data>
+  <data name="RuleExampleDueToday" xml:space="preserve">
+    <value>Work due today comes to one section</value>
+  </data>
+  <data name="RuleExampleNoDate" xml:space="preserve">
+    <value>New tasks without a due date go to one section</value>
   </data>
   <data name="RuleExampleQuestion" xml:space="preserve">
     <value>When do you need this?</value>
@@ -12003,6 +12108,12 @@
   <data name="SomeoneOutside" xml:space="preserve">
     <value>Someone outside</value>
   </data>
+  <data name="OutsideRequestNote" xml:space="preserve">
+    <value>Someone outside sent this request, so it has no Requester. Hasana tells them nothing: any answer is yours to send.</value>
+  </data>
+  <data name="NobodyToAsk" xml:space="preserve">
+    <value>This request has no Requester to ask.</value>
+  </data>
   <data name="OutsideRequest" xml:space="preserve">
     <value>Outside</value>
   </data>
@@ -12011,6 +12122,12 @@
   </data>
   <data name="ProjectActivityFormLinkReplaced" xml:space="preserve">
     <value>replaced the link of the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormDeleted" xml:space="preserve">
+    <value>deleted the form “{0}”</value>
+  </data>
+  <data name="ProjectActivityFormRestored" xml:space="preserve">
+    <value>restored the form “{0}”</value>
   </data>
   <data name="OrganisationSettingPublicForms" xml:space="preserve">
     <value>Forms open to anyone</value>
@@ -13253,5 +13370,374 @@
   </data>
   <data name="SignOutUnsentIntroOther" xml:space="preserve">
     <value>{0} changes were not sent yet. Signing out loses them.</value>
+  </data>
+  <data name="SectionsHeading" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="SectionDoneOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="SectionOneDone" xml:space="preserve">
+    <value>1 done</value>
+  </data>
+  <data name="SectionAllDone" xml:space="preserve">
+    <value>All {0} done</value>
+  </data>
+  <data name="SectionShown" xml:space="preserve">
+    <value>{0} shown</value>
+  </data>
+  <data name="SectionNoTasks" xml:space="preserve">
+    <value>No tasks</value>
+  </data>
+  <data name="SectionOpen" xml:space="preserve">
+    <value>{0} open</value>
+  </data>
+  <data name="SectionSplit" xml:space="preserve">
+    <value>{0}. Open: {1}, late: {2}, in review: {3}, awaiting decision: {4}</value>
+  </data>
+  <data name="SectionPartLink" xml:space="preserve">
+    <value>{0}, {1}: {2}</value>
+  </data>
+  <data name="SectionPartCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="SectionPartInReview" xml:space="preserve">
+    <value>In review</value>
+  </data>
+  <data name="SectionPartAwaitingDecision" xml:space="preserve">
+    <value>Awaiting decision</value>
+  </data>
+  <data name="SectionPartLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="SectionPartOtherOpen" xml:space="preserve">
+    <value>Other open</value>
+  </data>
+  <data name="SectionInWindowZero" xml:space="preserve">
+    <value>{0} open, {1} done in {2} days</value>
+  </data>
+  <data name="SectionInWindowOne" xml:space="preserve">
+    <value>{0} open, {1} done in {2} day</value>
+  </data>
+  <data name="SectionInWindowTwo" xml:space="preserve">
+    <value>{0} open, {1} done in {2} days</value>
+  </data>
+  <data name="SectionInWindowFew" xml:space="preserve">
+    <value>{0} open, {1} done in {2} days</value>
+  </data>
+  <data name="SectionInWindowMany" xml:space="preserve">
+    <value>{0} open, {1} done in {2} days</value>
+  </data>
+  <data name="SectionInWindowOther" xml:space="preserve">
+    <value>{0} open, {1} done in {2} days</value>
+  </data>
+  <data name="SectionCompletedInWindowZero" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="SectionCompletedInWindowOne" xml:space="preserve">
+    <value>Completed in {0} day</value>
+  </data>
+  <data name="SectionCompletedInWindowTwo" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="SectionCompletedInWindowFew" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="SectionCompletedInWindowMany" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="SectionCompletedInWindowOther" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="WidgetKindProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="WidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>Upcoming deadlines</value>
+  </data>
+  <data name="WidgetKindActivityGrid" xml:space="preserve">
+    <value>Finished work</value>
+  </data>
+  <data name="WidgetKindRecentActivity" xml:space="preserve">
+    <value>Recent activity</value>
+  </data>
+  <data name="AboutWidgetKindProjects" xml:space="preserve">
+    <value>Your teams' projects and those you pinned, the ones in trouble first</value>
+  </data>
+  <data name="AboutWidgetKindUpcomingDeadlines" xml:space="preserve">
+    <value>What your teams have due in the next 14 days</value>
+  </data>
+  <data name="AboutWidgetKindActivityGrid" xml:space="preserve">
+    <value>How much the whole organisation finished on each day</value>
+  </data>
+  <data name="AboutWidgetKindRecentActivity" xml:space="preserve">
+    <value>What your teams completed, posted and moved lately</value>
+  </data>
+  <data name="NoTeamsForProjects" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their projects here.</value>
+  </data>
+  <data name="NoTeamsForDeadlines" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their deadlines here.</value>
+  </data>
+  <data name="NoTeamsForActivity" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their activity here.</value>
+  </data>
+  <data name="NoWidgetProjects" xml:space="preserve">
+    <value>No projects yet. Your teams' projects show here, those in trouble first.</value>
+  </data>
+  <data name="NoUpcomingDeadlines" xml:space="preserve">
+    <value>Nothing is due in the next 14 days. Due dates, milestones and target finishes of your teams show here.</value>
+  </data>
+  <data name="NoRecentActivity" xml:space="preserve">
+    <value>Nothing has happened in the last 30 days. What your teams complete, post and move shows here.</value>
+  </data>
+  <data name="NoLateDeadlines" xml:space="preserve">
+    <value>Nothing late that you can open.</value>
+  </data>
+  <data name="FinishedWorkFirstDay" xml:space="preserve">
+    <value>Finished work will fill this in, day by day.</value>
+  </data>
+  <data name="TasksCompletedColumn" xml:space="preserve">
+    <value>Tasks completed</value>
+  </data>
+  <data name="DeadlineKindMilestone" xml:space="preserve">
+    <value>Milestone</value>
+  </data>
+  <data name="DeadlineKindTask" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="DeadlineKindTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="DeadlineKindGoalPeriodEnd" xml:space="preserve">
+    <value>Goal period ends</value>
+  </data>
+  <data name="DeadlineKindProjectStatusUpdate" xml:space="preserve">
+    <value>Status update due</value>
+  </data>
+  <data name="DeadlineKindGoalStatusUpdate" xml:space="preserve">
+    <value>Goal status update due</value>
+  </data>
+  <data name="RecentActivityShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="RecentActivityInProject" xml:space="preserve">
+    <value>in {0}</value>
+  </data>
+  <data name="RecentActivityRepeats" xml:space="preserve">
+    <value>Show each of them: {0}</value>
+  </data>
+  <data name="RecentActivityNoneLeft" xml:space="preserve">
+    <value>None of these are left.</value>
+  </data>
+  <data name="PrivateProjectsOne" xml:space="preserve">
+    <value>{0} private project</value>
+  </data>
+  <data name="PrivateProjectsTwo" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsFew" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsMany" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateProjectsOther" xml:space="preserve">
+    <value>{0} private projects</value>
+  </data>
+  <data name="PrivateDeadlinesOne" xml:space="preserve">
+    <value>{0} private deadline</value>
+  </data>
+  <data name="PrivateDeadlinesTwo" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesFew" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesMany" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="PrivateDeadlinesOther" xml:space="preserve">
+    <value>{0} private deadlines</value>
+  </data>
+  <data name="LateDeadlinesOne" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesTwo" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesFew" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesMany" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="LateDeadlinesOther" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="RecentActivityKindTaskCompleted" xml:space="preserve">
+    <value>completed {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneReached" xml:space="preserve">
+    <value>reached the milestone {0}</value>
+  </data>
+  <data name="RecentActivityKindMilestoneMoved" xml:space="preserve">
+    <value>moved the milestone {0} from {1} to {2}</value>
+  </data>
+  <data name="RecentActivityKindStatusUpdatePosted" xml:space="preserve">
+    <value>posted “{0}” in {1}: {2}</value>
+  </data>
+  <data name="RecentActivityKindProjectCreated" xml:space="preserve">
+    <value>created the project {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectCompleted" xml:space="preserve">
+    <value>completed the project {0}</value>
+  </data>
+  <data name="RecentActivityKindProjectReopened" xml:space="preserve">
+    <value>reopened the project {0}</value>
+  </data>
+  <data name="RecentActivityKindTargetFinishMoved" xml:space="preserve">
+    <value>moved the target finish of {0} from {1} to {2}</value>
+  </data>
+  <data name="RecentActivityKindGoalCreated" xml:space="preserve">
+    <value>created the goal {0}</value>
+  </data>
+  <data name="RecentActivityKindGoalUpdated" xml:space="preserve">
+    <value>updated the goal {0}: {1}</value>
+  </data>
+  <data name="RecentActivityKindGoalClosed" xml:space="preserve">
+    <value>closed the goal {0} as {1}</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedTwo" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedFew" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedMany" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsTaskCompletedOther" xml:space="preserve">
+    <value>completed {0} tasks</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedTwo" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedFew" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedMany" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneReachedOther" xml:space="preserve">
+    <value>reached {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedTwo" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedFew" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedMany" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsMilestoneMovedOther" xml:space="preserve">
+    <value>moved {0} milestones</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedTwo" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedFew" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedMany" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsStatusUpdatePostedOther" xml:space="preserve">
+    <value>posted {0} status updates</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedTwo" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedFew" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedMany" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCreatedOther" xml:space="preserve">
+    <value>created {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedTwo" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedFew" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedMany" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectCompletedOther" xml:space="preserve">
+    <value>completed {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedTwo" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedFew" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedMany" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsProjectReopenedOther" xml:space="preserve">
+    <value>reopened {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedTwo" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedFew" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedMany" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsTargetFinishMovedOther" xml:space="preserve">
+    <value>moved the target finish of {0} projects</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedTwo" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedFew" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedMany" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalCreatedOther" xml:space="preserve">
+    <value>created {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedTwo" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedFew" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedMany" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalUpdatedOther" xml:space="preserve">
+    <value>posted {0} goal updates</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedTwo" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedFew" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedMany" xml:space="preserve">
+    <value>closed {0} goals</value>
+  </data>
+  <data name="RecentActivityRepeatsGoalClosedOther" xml:space="preserve">
+    <value>closed {0} goals</value>
   </data>
 </root>

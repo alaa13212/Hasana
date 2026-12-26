@@ -1,4 +1,5 @@
 using Hasana.Application.Changes;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Microsoft.AspNetCore.Components;
 
@@ -15,6 +16,8 @@ public abstract class TemplatePageBase<TTemplate> : LoadOnParametersComponentBas
 
     /// <summary>The template as it was last read; null until then.</summary>
     protected TTemplate? Template { get; private set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is { } me ? [new LiveItem(LiveItemKind.Drafts, me.Id)] : [];
 
     [Inject]
     private TimeProvider Clock { get; set; } = null!;

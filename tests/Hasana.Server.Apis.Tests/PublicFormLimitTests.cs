@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.Deletion;
 using Hasana.Application.Forms;
 using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
@@ -135,6 +136,21 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
         await SeedDayAsync(id, OutsideDay.MAX_REQUESTS - 1);
         await SendAsync(id);
         Assert.Equal(2, await Cast.Workspace.ToldAsync(Cast.Dina, NoticeKind.FormFullToday));
+    }
+
+    [Fact]
+    public async Task The_notice_of_a_full_form_is_away_while_the_form_is_deleted()
+    {
+        long id = await OpenToAnyoneAsync();
+        await SeedDayAsync(id, OutsideDay.MAX_REQUESTS - 1);
+        await SendAsync(id);
+        IInboxService inbox = Server.Api<IInboxService>(Cast.Dina.Browser);
+
+        await Forms.Of(Cast.Dina).DeleteFormAsync(id, Ct);
+        Assert.DoesNotContain(await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.Kind == NoticeKind.FormFullToday);
+        await Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Form, Id = id }, Ct);
+
+        Assert.Contains(await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.Kind == NoticeKind.FormFullToday);
     }
 
     [Fact]

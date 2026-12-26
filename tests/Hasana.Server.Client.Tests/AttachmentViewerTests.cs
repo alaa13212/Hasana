@@ -3,6 +3,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Server.Client.Browser;
@@ -124,6 +125,20 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         await ChangeAsync(viewer);
 
         Assert.Equal("/api/v1/attachments/1", viewer.Find("img").GetAttribute("src"));
+    }
+
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public async Task The_picture_of_a_form_or_template_is_watched_only_by_whoever_added_it(long reader, bool isWatched)
+    {
+        Answer(new AttachmentRun([File(1, "hero.png")], null, null, null, false));
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>(parameters => parameters.Add(shown => shown.Me, new SignedInPerson(reader, "Reader", false, true)));
+
+        await viewer.InvokeAsync(() => _browser.Actions.Open(1));
+
+        Assert.Single(viewer.FindAll("img.viewer-picture"));
+        Assert.Equal(isWatched ? [new LiveItem(LiveItemKind.Drafts, reader)] : [], _changes.Watching);
     }
 
     [Theory]
@@ -254,6 +269,20 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
             Assert.Empty(viewer.FindAll("#viewer-copy-link"));
             Assert.Single(viewer.FindAll("#viewer-download"));
         }
+    }
+
+    [Fact]
+    public async Task A_picture_of_a_goal_shows_once_its_scan_ends()
+    {
+        AttachmentRun run = new([File(5, "hero.png") with { Scan = ScanState.Scanning }], null, null, null, false, GoalId: 9);
+        Answer(run);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(5);
+        Assert.Empty(viewer.FindAll("img, #viewer-copy-link"));
+        Answer(run with { Files = [File(5, "hero.png")] });
+
+        await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Goal, 9)));
+
+        Assert.Single(viewer.FindAll("img"));
     }
 
     [Fact]

@@ -30,6 +30,9 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
 
     public async Task RequireKnownAsync(RuleHolder holder, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
     {
+        if (holder.IsPerson)
+            return;
+
         long[] personIds = PeopleIn(effects);
         if (await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Length)
             throw new RefusedException(Refusal.UnknownPerson);

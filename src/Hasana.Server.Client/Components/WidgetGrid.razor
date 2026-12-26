@@ -1,3 +1,4 @@
+@using Hasana.Application.HomePages
 @using Hasana.Domain.HomePages
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -54,6 +55,18 @@
     /// <summary>Runs with the Widget the person removes.</summary>
     [Parameter, EditorRequired]
     public EventCallback<WidgetKind> OnRemove { get; set; }
+
+    /// <summary>Runs with the teams the person ticks for a Widget, beside those ticked already.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetTeamsForm> OnTickTeams { get; set; }
+
+    /// <summary>Runs with the team the person unticks for a Widget.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetTeamForm> OnUntickTeam { get; set; }
+
+    /// <summary>Runs with the Widget that is to follow the person's own teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<WidgetKind> OnFollowOwnTeams { get; set; }
 
     /// <summary>The element id of the Widget of <paramref name="kind" />.</summary>
     public static string IdOf(WidgetKind kind) => $"widget-{kind.ToString().ToLowerInvariant()}";

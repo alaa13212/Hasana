@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Changes;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
@@ -8,6 +9,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -22,6 +24,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubBrowserTextArea _textArea = new();
+    private readonly StubChangeFeed _changes = new();
     private TaskTemplateDetail _template = TaskTemplateAnswers.Trailer();
 
     public TaskTemplatePageTests()
@@ -29,6 +32,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserTextArea>(_textArea);
+        Services.AddSingleton<IChangeFeed>(_changes);
         Server.Answer<ITaskTemplateService, TaskTemplateDetail>(service => service.GetTemplateAsync(0, default), () => _template);
         Server.Answer<ITaskTemplateService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneeChoicesAsync(default), TaskTemplateAnswers.TEAMS);
         Server.Answer<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default));
@@ -131,6 +135,19 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Assert.StartsWith(change, Plain(page.Find("#last-change").TextContent), StringComparison.Ordinal);
         Assert.Empty(Server.CallsTo<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task A_picture_shows_once_its_scan_ended_and_the_answers_typed_stay()
+    {
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        page.Find("#template-task-name").Change("Typed");
+        _template = _template with { Tasks = [_template.Tasks[0] with { DescriptionHtml = "<p><img src=\"/api/v1/attachments/5\" alt=\"hero.png\"></p>" }, .. _template.Tasks.Skip(1)] };
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, YUSUF.Id)));
+
+        Assert.Single(page.FindAll("#template-task-description-text img"));
+        Assert.Equal("Typed", page.Find("#template-task-name").GetAttribute("value"));
     }
 
     [Fact]
@@ -425,8 +442,8 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "is deleted for good. The tasks made from it stay as they are.")]
-    [InlineData("ar", "نهائيًا. وتبقى المهام المُنشأة منه كما هي.")]
+    [InlineData("en", "is deleted. The tasks made from it stay as they are. A workspace admin can restore it for 30 days. Nobody is told.")]
+    [InlineData("ar", "وتبقى المهام المُنشأة منه كما هي. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا. ولا يُبلَّغ أحد.")]
     public void Deleting_asks_first_then_goes_back_to_the_list(string code, string words)
     {
         UseLanguage(code);

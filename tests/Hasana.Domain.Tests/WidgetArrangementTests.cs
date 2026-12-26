@@ -34,5 +34,15 @@ public sealed class WidgetArrangementTests
         Assert.Same(WidgetArrangement.START, WidgetArrangement.START.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT));
     }
 
+    [Fact]
+    public void The_Activity_grid_has_a_whole_row_however_it_is_added_sized_or_put_back()
+    {
+        WidgetArrangement without = WidgetArrangement.START.Without(WidgetKind.ActivityGrid);
+
+        Assert.True(without.Added(WidgetKind.ActivityGrid).Places[^1].IsFullWidth);
+        Assert.Equal(WidgetArrangement.START.Places, WidgetArrangement.START.Sized(WidgetKind.ActivityGrid, false).Places);
+        Assert.Same(WidgetArrangement.START, without.PutBack(WidgetKind.ActivityGrid, WidgetArrangement.START));
+    }
+
     private static IReadOnlyList<long>? TeamsOf(WidgetArrangement arrangement) => arrangement.Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;
 }

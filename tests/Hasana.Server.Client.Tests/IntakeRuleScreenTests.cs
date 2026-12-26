@@ -8,19 +8,17 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>The Rules page of a team's Intake and the page a Rule of it is made on.</summary>
-public sealed class IntakeRuleScreenTests : LocalisedContextBase
+public sealed class IntakeRuleScreenTests : RuleScreenContextBase
 {
     private const long ART = 1;
     private const long STUDIO = 2;
@@ -46,16 +44,7 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
 
     private static readonly ProjectRules RULES = new(RuleHolder.OfIntake(ART), "Art", CanChange: true, IsPaused: false, CHOICES, [ASKS]);
 
-    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
-
-    public IntakeRuleScreenTests()
-    {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
-        Answer(RULES);
-        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(83, 1));
-    }
+    public IntakeRuleScreenTests() => Answer(RULES);
 
     [Theory]
     [InlineData("en", "Rules")]
@@ -246,8 +235,6 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
         Server.Answer<IRuleService, ProjectRules>(service => service.GetIntakeRulesAsync(0, default), rules);
         Server.Answer<IRuleService, RuleChoices>(service => service.GetIntakeRuleChoicesAsync(0, null, default), rules.Choices);
     }
-
-    private RuleForm Saved() => Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default))[^1];
 
     private IRenderedComponent<ProjectRulesPage> ShowRules() => Render<ProjectRulesPage>(parameters => parameters.Add(page => page.TeamId, ART));
 

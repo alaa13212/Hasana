@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Application.HomePages
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Teams
@@ -44,17 +45,8 @@
     private bool _isOpen;
     private bool _isSearchToFocus;
 
-    /// <summary>Runs with the ids of the teams to tick beside those ticked already: each at once, or all of a first pick by a person in no team when the list closes.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback<IReadOnlyList<long>> OnTick { get; set; }
-
-    /// <summary>Runs with the id of the team to untick.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback<long> OnUntick { get; set; }
-
-    /// <summary>Runs when the Widget is to follow the person's own teams.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback OnFollowOwn { get; set; }
+    [CascadingParameter]
+    private WidgetGrid Grid { get; set; } = null!;
 
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;
@@ -139,8 +131,11 @@
 
         long[] picked = _firstPick.ToArray();
         _firstPick.Clear();
-        await OnTick.InvokeAsync(picked);
+        await TickAsync(picked);
     }
+
+    /// <summary>Ticks the teams with <paramref name="teamIds" /> beside those ticked already: one at once, or all of a first pick by a person in no team when the list closes.</summary>
+    private Task TickAsync(params long[] teamIds) => Grid.OnTickTeams.InvokeAsync(new WidgetTeamsForm { Kind = Slot.Kind, TeamIds = [.. teamIds] });
 
     private async Task ToggleTeamAsync(TeamSummary team)
     {
@@ -148,18 +143,18 @@
             return;
 
         if (Stored.Contains(team.Id))
-            await OnUntick.InvokeAsync(team.Id);
+            await Grid.OnUntickTeam.InvokeAsync(new WidgetTeamForm { Kind = Slot.Kind, TeamId = team.Id });
         else if (IsAsking)
             _firstPick.Add(team.Id);
         else
-            await OnTick.InvokeAsync([team.Id]);
+            await TickAsync(team.Id);
     }
 
     private async Task FollowOwnAsync()
     {
         _isOpen = false;
         if (Picked.Count > 0)
-            await OnFollowOwn.InvokeAsync();
+            await Grid.OnFollowOwnTeams.InvokeAsync(Slot.Kind);
 
         await Elements.FocusIfLostAsync(Id);
     }

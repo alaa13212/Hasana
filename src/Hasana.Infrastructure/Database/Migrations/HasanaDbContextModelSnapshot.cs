@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225221315_TakenSaves";
+    public override string LastMigrationId => "20261226032711_KeepTextPictures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -530,6 +530,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("form_id");
 
+                b.Property<long?>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
                 b.Property<bool>("HasSmallCopy")
                     .HasColumnType("boolean")
                     .HasColumnName("has_small_copy");
@@ -537,6 +541,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDraft")
                     .HasColumnType("boolean")
                     .HasColumnName("is_draft");
+
+                b.Property<bool>("IsTextPicture")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_text_picture");
+
+                b.Property<DateTimeOffset?>("LeftTextAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_text_at");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -551,6 +563,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
+
+                b.Property<long?>("ProjectTemplateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_template_id");
 
                 b.Property<long?>("RecordedDecisionId")
                     .HasColumnType("bigint")
@@ -616,11 +632,20 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_attachments_form_id");
 
+                b.HasIndex("GoalId")
+                    .HasDatabaseName("ix_attachments_goal_id");
+
+                b.HasIndex("LeftTextAt")
+                    .HasDatabaseName("ix_attachments_left_text_at");
+
                 b.HasIndex("PrivateNoteId")
                     .HasDatabaseName("ix_attachments_private_note_id");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_attachments_project_id");
+
+                b.HasIndex("ProjectTemplateId")
+                    .HasDatabaseName("ix_attachments_project_template_id");
 
                 b.HasIndex("RecordedDecisionId")
                     .HasDatabaseName("ix_attachments_recorded_decision_id");
@@ -642,7 +667,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("attachments", t =>
                     {
-                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id, private_note_id) = 1");
+                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id, private_note_id, goal_id, project_template_id) = 1");
                     });
             });
 
@@ -1068,6 +1093,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("audience");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<long?>("DeletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_by_id");
+
                 b.Property<long?>("DeletedTeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_team_id");
@@ -1147,6 +1180,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_forms");
+
+                b.HasIndex("DeletedById")
+                    .HasDatabaseName("ix_forms_deleted_by_id");
 
                 b.HasIndex("DeletedTeamId")
                     .HasDatabaseName("ix_forms_deleted_team_id");
@@ -4259,6 +4295,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("created_by_id");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<long?>("DeletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_by_id");
+
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasColumnType("text")
@@ -4328,6 +4372,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CreatedById")
                     .HasDatabaseName("ix_project_templates_created_by_id");
+
+                b.HasIndex("DeletedById")
+                    .HasDatabaseName("ix_project_templates_deleted_by_id");
 
                 b.HasIndex("TeamId")
                     .HasDatabaseName("ix_project_templates_team_id");
@@ -5229,6 +5276,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_sections_project_id_position");
 
                 b.ToTable("sections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.SectionFold", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
+                b.HasKey("PersonId", "SectionId")
+                    .HasName("pk_section_folds");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_section_folds_section_id");
+
+                b.ToTable("section_folds");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>
@@ -6407,6 +6473,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<long?>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
                 b.Property<int>("Position")
                     .HasColumnType("integer")
                     .HasColumnName("position");
@@ -6508,6 +6578,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SavedById")
                     .HasDatabaseName("ix_rules_saved_by_id");
 
+                b.HasIndex("PersonId", "Position")
+                    .HasDatabaseName("ix_rules_person_id_position");
+
                 b.HasIndex("ProjectId", "Position")
                     .HasDatabaseName("ix_rules_project_id_position");
 
@@ -6516,7 +6589,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("rules", t =>
                     {
-                        t.HasCheckConstraint("ck_rules_one_holder", "num_nonnulls(project_id, team_id) = 1");
+                        t.HasCheckConstraint("ck_rules_one_holder", "num_nonnulls(project_id, team_id, person_id) = 1");
                     });
             });
 
@@ -7413,6 +7486,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("created_by_id");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<long?>("DeletedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deleted_by_id");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -7439,6 +7520,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CreatedById")
                     .HasDatabaseName("ix_task_templates_created_by_id");
+
+                b.HasIndex("DeletedById")
+                    .HasDatabaseName("ix_task_templates_deleted_by_id");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_task_templates_project_id");
@@ -9886,6 +9970,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_forms_form_id");
 
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany()
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_goals_goal_id");
+
                 b.HasOne("Hasana.Domain.PrivateNotes.PrivateNote", "PrivateNote")
                     .WithMany("Attachments")
                     .HasForeignKey("PrivateNoteId")
@@ -9897,6 +9987,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ProjectId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_projects_project_id");
+
+                b.HasOne("Hasana.Domain.ProjectTemplates.ProjectTemplate", "ProjectTemplate")
+                    .WithMany()
+                    .HasForeignKey("ProjectTemplateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_project_templates_project_template_id");
 
                 b.HasOne("Hasana.Domain.Projects.RecordedDecision", "RecordedDecision")
                     .WithMany()
@@ -9917,7 +10013,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_attachments_tasks_task_id");
 
                 b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplate", "TaskTemplate")
-                    .WithMany()
+                    .WithMany("Attachments")
                     .HasForeignKey("TaskTemplateId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_task_templates_task_template_id");
@@ -9940,9 +10036,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Form");
 
+                b.Navigation("Goal");
+
                 b.Navigation("PrivateNote");
 
                 b.Navigation("Project");
+
+                b.Navigation("ProjectTemplate");
 
                 b.Navigation("RecordedDecision");
 
@@ -10161,6 +10261,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
+                    .WithMany()
+                    .HasForeignKey("DeletedById")
+                    .HasConstraintName("fk_forms_people_deleted_by_id");
+
                 b.HasOne("Hasana.Domain.Teams.GoneTeam", "DeletedTeam")
                     .WithMany()
                     .HasForeignKey("DeletedTeamId")
@@ -10191,6 +10296,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SectionId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_forms_sections_section_id");
+
+                b.Navigation("DeletedBy");
 
                 b.Navigation("DeletedTeam");
 
@@ -10850,7 +10957,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Hasana.Domain.Forms.Form", "Form")
                     .WithMany()
                     .HasForeignKey("FormId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_inbox_items_forms_form_id");
 
                 b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
@@ -11231,6 +11338,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_project_templates_people_created_by_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
+                    .WithMany()
+                    .HasForeignKey("DeletedById")
+                    .HasConstraintName("fk_project_templates_people_deleted_by_id");
+
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
@@ -11241,6 +11353,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ChangedBy");
 
                 b.Navigation("CreatedBy");
+
+                b.Navigation("DeletedBy");
 
                 b.Navigation("Team");
             });
@@ -11676,6 +11790,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_sections_projects_project_id");
 
                 b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Projects.SectionFold", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_section_folds_people_person_id");
+
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_section_folds_sections_section_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.StatusUpdate", b =>
@@ -12118,6 +12253,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
             {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_rules_people_person_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -12136,6 +12277,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_rules_teams_team_id");
+
+                b.Navigation("Person");
 
                 b.Navigation("Project");
 
@@ -12371,6 +12514,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_task_templates_people_created_by_id");
 
+                b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
+                    .WithMany()
+                    .HasForeignKey("DeletedById")
+                    .HasConstraintName("fk_task_templates_people_deleted_by_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -12386,6 +12534,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ChangedBy");
 
                 b.Navigation("CreatedBy");
+
+                b.Navigation("DeletedBy");
 
                 b.Navigation("Project");
 
@@ -13639,6 +13789,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
             {
+                b.Navigation("Attachments");
+
                 b.Navigation("Tasks");
             });
 

@@ -1,5 +1,6 @@
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
+using Hasana.Infrastructure.MyWork;
 
 namespace Hasana.Infrastructure.Rules;
 
@@ -9,7 +10,10 @@ internal interface IRuleTriggers
     /// <summary>Notes what the save that is about to run does to tasks, as <see cref="TaskHappening" /> tells it, and names the open change in each change it adds that can be undone.</summary>
     void Note();
 
-    /// <summary>Queues a <see cref="RunRules" /> for each noted task whose projects, or whose Intake while it waits there, have Rules it starts, once the save ran; for a change a Rule made, only Rules that others may set off, and none that led to it.</summary>
+    /// <summary>Notes that a save asked <paramref name="asked" /> for answers, to be queued for with the next save.</summary>
+    void NoteAsked(IReadOnlyCollection<NewlyAsked> asked);
+
+    /// <summary>Queues a <see cref="RunRules" /> for each noted task whose projects, whose Intake while it waits there, or whose people on their My Tasks have Rules it starts, once the save ran; for a change a Rule made, only Rules that others may set off, and none that led to it.</summary>
     Task QueueAsync(CancellationToken cancellationToken);
 
     /// <summary>Forgets what was noted, for a save that failed.</summary>

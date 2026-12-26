@@ -15,6 +15,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.MyWork
 @using Hasana.Application.SignIn
 @using Hasana.Application.Slack
 @using Hasana.Application.Views
@@ -614,6 +615,7 @@
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.Rule, { ProjectId: { } projectId, AboutRuleId: { } ruleId }) => RuleLink.PathOf(RuleHolder.OfProject(projectId), ruleId),
         (InboxPlace.Rule, { TeamId: { } teamId, AboutRuleId: { } ruleId }) => RuleLink.PathOf(RuleHolder.OfIntake(teamId), ruleId),
+        (InboxPlace.Rule, { AboutRuleId: { } ruleId }) => $"{MyTasksLink.RULES_PATH}/{ruleId}",
         (InboxPlace.ProjectForms, { ProjectId: { } projectId }) => ProjectLink.FormsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
         (InboxPlace.OrganisationSettings, _) => OrganisationSettingsPage.ROUTE,

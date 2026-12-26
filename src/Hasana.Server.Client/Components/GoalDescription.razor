@@ -1,4 +1,5 @@
 @inherits DescriptionComponentBase
+@using Hasana.Application.Attachments
 @using Hasana.Application.Goals
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Descriptions
@@ -9,7 +10,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="goal-description" Store="Store" CanEdit="Goal.CanEdit" Placeholder="@Localizer["GoalDescriptionPlaceholder"]"
-                       Saved="SavedDescription.From(Goal)" OnChanged="OnChanged" Class="@Class"/>
+                       Saved="SavedDescription.From(Goal)" FilePlace="@(new AttachmentPlace { GoalId = Goal.Id })" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
     /// <summary>The goal whose description is shown; the same goal for the component's life.</summary>

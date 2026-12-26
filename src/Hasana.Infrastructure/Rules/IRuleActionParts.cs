@@ -13,7 +13,7 @@ internal interface IRuleActionParts
     /// <summary>
     ///     Refuses unless a Rule of <paramref name="holder" /> may name all that <paramref name="effects" /> do: active people, teams that are there, the project's Custom fields with values of their
     ///     kind and the Tags it lists, and projects of its team that the caller may read, with their sections. For an Intake the fields and Tags are those of any project the caller
-    ///     may read, and it assigns to people of its team.
+    ///     may read, and it assigns to people of its team. The Rules of a person name nothing here: their sections are checked on their own.
     /// </summary>
     Task RequireKnownAsync(RuleHolder holder, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken);
 

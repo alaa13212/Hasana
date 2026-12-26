@@ -48,5 +48,18 @@ public sealed class GroupWordingTests
     public void Requests_from_outside_go_by_the_words_for_outside(string code, string words) =>
         Assert.Equal(words, Write(new GroupWording(NoticeKind.LandedInIntake, ActorKind.Outside, string.Empty, "Art", 2), code));
 
+    [Theory]
+    [InlineData("en", 2, "2 requests from outside through \u2068Banner request\u2069")]
+    [InlineData("en", 1000, "1,000 requests from outside through \u2068Banner request\u2069")]
+    [InlineData("ar", 2, "وصل طلبان من الخارج عبر \u2068Banner request\u2069")]
+    [InlineData("ar", 3, "وصلت 3 طلبات من الخارج عبر \u2068Banner request\u2069")]
+    [InlineData("ar", 12, "وصل 12 طلبًا من الخارج عبر \u2068Banner request\u2069")]
+    [InlineData("ar", 100, "وصل 100 طلب من الخارج عبر \u2068Banner request\u2069")]
+    public void Requests_from_outside_go_by_their_form_when_the_reader_may_know_it(string code, int count, string words)
+    {
+        foreach (NoticeKind kind in NoticeFacts.ARRIVALS)
+            Assert.Equal(words, Write(new GroupWording(kind, ActorKind.Outside, string.Empty, "Art", count) { OutsideForm = "Banner request" }, code));
+    }
+
     private static string Write(GroupWording wording, string code) => new NoticeWriter().WriteGroup(wording, Language.Find(code)!);
 }

@@ -135,6 +135,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<SectionFold> SectionFolds => Set<SectionFold>();
+
     public DbSet<OpenedReport> OpenedReports => Set<OpenedReport>();
 
     public DbSet<HomePage> HomePages => Set<HomePage>();

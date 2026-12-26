@@ -123,6 +123,12 @@ public enum ProjectActivityKind
     /// <summary>A Form's link was replaced, with its name.</summary>
     FormLinkReplaced,
 
+    /// <summary>A Form was deleted, with its name.</summary>
+    FormDeleted,
+
+    /// <summary>A deleted Form was brought back, with its name.</summary>
+    FormRestored,
+
     /// <summary>The project was made.</summary>
     Made,
 }

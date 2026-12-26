@@ -22,7 +22,7 @@ public static class RuleFilter
         TextByName(one) == TextByName(other) && (one is null || other is null || one.AllConditions().Zip(other.AllConditions()).All(pair => IsSameField(pair.First, pair.Second)));
 
     /// <summary>Whether <paramref name="condition" /> of a Rule of <paramref name="holder" /> is marked <see cref="FilterCondition.IsUnavailable" />, or is on a Custom field whose id a Rule of a project does not keep.</summary>
-    public static bool IsGone(FilterCondition condition, RuleHolder holder) => condition.IsUnavailable || !holder.IsIntake && condition is { Field: FilterField.CustomField, FieldId: null };
+    public static bool IsGone(FilterCondition condition, RuleHolder holder) => condition.IsUnavailable || holder.IsProject && condition is { Field: FilterField.CustomField, FieldId: null };
 
     /// <summary>Whether no condition of <paramref name="conditions" /> misses what it compares with, and no group is empty.</summary>
     public static bool IsComplete(FilterGroup conditions) => !conditions.IsEmpty && conditions.Conditions.All(IsComplete) && conditions.Groups.All(IsComplete);

@@ -189,15 +189,13 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             return [];
 
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        return (await db.Forms.Where(form => formIds.Contains(form.Id) && readableProjects.Contains(form.ProjectId))
+        return (await db.Forms.IgnoreQueryFilters().Where(form => formIds.Contains(form.Id) && form.Project.DeletedAt == null && readableProjects.Contains(form.ProjectId))
             .Select(form => form.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private async Task<HashSet<long>> ShownTagIdsAsync(long taskId, ReadScope scope, CancellationToken cancellationToken)
     {
-        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
-        List<long> homes = await db.HomesOf(taskId).Where(home => readableProjects.Contains(home.ProjectId))
-            .Select(home => home.ProjectId).ToListAsync(cancellationToken);
+        List<long> homes = await db.ReadableHomeIdsOf(scope, taskId).ToListAsync(cancellationToken);
         return (await db.TagsListedBy(homes).Select(tag => tag.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 

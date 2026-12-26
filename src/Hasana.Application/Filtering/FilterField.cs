@@ -105,6 +105,9 @@ public enum FilterField
     /// <summary>The Forms that made the task or were filled in on it.</summary>
     Form,
 
+    /// <summary>Whether the task is an Outside request.</summary>
+    Outside,
+
     /// <summary>A project's kind: Delivery project or Backlog.</summary>
     ProjectKind,
 

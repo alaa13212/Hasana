@@ -56,6 +56,8 @@ internal sealed class ActivityGridService(
             case ActivityGridSubjectKind.Portfolio:
                 await portfolios.RequireReadAsync(id, cancellationToken);
                 return In(portfolioTree.ProjectsUnder(id).Select(project => project.Id));
+            case ActivityGridSubjectKind.Organisation:
+                return new HeldWork(db.Tasks.Select(task => task.Id), db.Projects.Select(project => project.Id));
             default:
                 throw new RefusedException(Refusal.InvalidActivityGrid);
         }

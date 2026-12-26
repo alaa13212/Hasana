@@ -46,8 +46,10 @@ public static class UserTextExtensions
                 builder.OpenElement(6, "a");
                 builder.AddAttribute(7, "class", "link");
                 builder.AddAttribute(8, "href", linked.Href);
-                builder.OpenComponent<UserText>(9);
-                builder.AddComponentParameter(10, nameof(UserText.Text), linked.Text);
+                builder.AddAttribute(9, "id", linked.Id);
+                builder.AddAttribute(10, "onclick", linked.OnClick);
+                builder.OpenComponent<UserText>(11);
+                builder.AddComponentParameter(12, nameof(UserText.Text), linked.Text);
                 builder.CloseComponent();
                 builder.CloseElement();
                 continue;
@@ -55,15 +57,15 @@ public static class UserTextExtensions
 
             if (argument is ListedText listed)
             {
-                builder.OpenComponent<UserTextList>(11);
-                builder.AddComponentParameter(12, nameof(UserTextList.Texts), listed.Texts);
+                builder.OpenComponent<UserTextList>(13);
+                builder.AddComponentParameter(14, nameof(UserTextList.Texts), listed.Texts);
                 builder.CloseComponent();
                 continue;
             }
 
             if (argument is RenderFragment markup)
             {
-                builder.AddContent(13, markup);
+                builder.AddContent(15, markup);
                 continue;
             }
 

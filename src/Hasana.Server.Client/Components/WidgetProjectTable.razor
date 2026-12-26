@@ -1,0 +1,131 @@
+@using Hasana.Application.HomePages
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Portfolios
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ItemTable TItem="WidgetProjectRow" Id="project-rows" Class="widget-project-table" Columns="Columns" Items="Rows" EmptyText="@EmptyText" ItemKey="row => row.ProjectId" ItemId="@(row => $"project-row-{row.ProjectId}")">
+    <ItemTemplate Context="row">
+        <span class="item-name">
+            <span class="project-name">
+                <a id="@LinkIdOf(row)" class="row-link" href="@ProjectLink.PathOf(row.ProjectId)" title="@row.Name"><UserText Text="@row.Name"/></a>
+                @if (AboutOf(row) is { Length: > 0 } about)
+                {
+                    <span class="project-about">@about</span>
+                }
+            </span>
+        </span>
+        @if (row.Headline.Backlog is not null)
+        {
+            string oldestId = $"project-{row.ProjectId}-oldest";
+            <span class="item-cell project-health"><ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline" TaskPath="Home.PathOf" OldestLinkId="@oldestId" OnOpenOldest="() => OnOpenTask.InvokeAsync(oldestId)"/></span>
+        }
+        else
+        {
+            <span class="item-cell project-update">
+                @if (row.Headline.Status is { } status && row.LatestUpdate is { } update)
+                {
+                    <span class="project-status">
+                        <StatusUpdateValueBadge Value="status"/>
+                        <span class="project-posted">@Localizer.ShortDate(DayOf(update.PostedAt), Calendar)</span>
+                        @if (row.IsStatusLate)
+                        {
+                            <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
+                        }
+                    </span>
+                    @if (update.Title.Length > 0)
+                    {
+                        <a class="project-update-title" href="@ProjectLink.OverviewPathOf(row.ProjectId)" title="@update.Title"><UserText Text="@update.Title"/></a>
+                    }
+                }
+                else if (row.IsStatusLate)
+                {
+                    <LateBadge Class="status-late" Text="@Localizer["StatusLate"]"/>
+                }
+                else
+                {
+                    <span class="text-muted">@Localizer["NoStatusYet"]</span>
+                }
+            </span>
+            <span class="item-cell">
+                <ProgressFigure DoneCount="row.Headline.CompletedTaskCount" Count="row.Headline.TaskCount" Text="@Localizer["ProgressTasks", row.Headline.CompletedTaskCount, row.Headline.TaskCount]"/>
+            </span>
+            <span class="item-cell project-milestone">
+                @if (row.Facts.Milestones?.Next is { } next)
+                {
+                    string linkId = $"project-milestone-{next.TaskId}";
+                    <span class="cell-words">@Localizer["Milestone"]</span>
+                    <a id="@linkId" class="project-milestone-name" href="@Home.PathOf(next.TaskId)" title="@next.Name" @onclick="() => OnOpenTask.InvokeAsync(linkId)"><UserText Text="@next.Name"/></a>
+                    @if (next.Date is { } date)
+                    {
+                        <span class="@(next.IsLate ? "project-day text-error" : "project-day")">@Localizer.ShortDate(date, Calendar)</span>
+                    }
+                }
+            </span>
+            <span class="item-cell project-finish">
+                @if (row.Headline.TargetFinish is { } finish)
+                {
+                    <span class="cell-words">@Localizer["TargetFinish"]</span>
+                    <span class="@(row.Headline.IsLate ? "project-day text-error" : "project-day")">@Localizer.ShortDate(finish, Calendar)</span>
+                    @if (row.Headline.IsLate)
+                    {
+                        <LateBadge Class="project-late" Text="@Localizer["ProjectLate"]"/>
+                    }
+                }
+            </span>
+        }
+        <span class="item-cell project-owner">
+            @if (row.Facts.Owner is { } owner)
+            {
+                <span class="sr-only">@Localizer["ProjectOwner"]</span>
+                <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true" IsNamed="true"/>
+            }
+        </span>
+    </ItemTemplate>
+</ItemTable>
+
+@code {
+    /// <summary>The projects, in order; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WidgetProjectRow>? Rows { get; set; }
+
+    /// <summary>The words shown when there are no projects.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Runs with the element id of the link by which a person opens a task beside the page.</summary>
+    [Parameter]
+    public EventCallback<string> OnOpenTask { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["ProjectColumn"]),
+        new(Localizer["LatestStatusUpdate"]),
+        new(Localizer["TasksCompletedColumn"]),
+        new(Localizer.Name(PortfolioColumn.NextMilestone)),
+        new(Localizer["TargetFinish"]),
+        new(string.Empty),
+    ];
+
+    /// <summary>Whether the projects are of more than one team, which has each say its own.</summary>
+    private bool AreOfSeveralTeams => (Rows ?? []).Select(row => row.TeamName).Distinct().Skip(1).Any();
+
+    /// <summary>The element id of the link that opens the project of <paramref name="row" />.</summary>
+    public static string LinkIdOf(WidgetProjectRow row) => $"project-{row.ProjectId}-link";
+
+    /// <summary>What stands with the project's name: that it is a Backlog, and its team where there are several; empty for nothing.</summary>
+    private string AboutOf(WidgetProjectRow row) => string.Join(" · ", new[]
+    {
+        row.Headline.Kind == ProjectKind.Backlog ? Localizer.Name(ProjectKind.Backlog) : null,
+        AreOfSeveralTeams ? row.TeamName.Isolated() : null,
+    }.OfType<string>());
+
+    private DateOnly DayOf(DateTimeOffset at) => Calendar?.DayOf(at) ?? DateOnly.FromDateTime(at.LocalDateTime);
+}

@@ -1,5 +1,6 @@
 using Hasana.Application.ActivityGrids;
 using Hasana.Application.Goals;
+using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Likes;
 using Hasana.Domain.Goals;
@@ -43,6 +44,7 @@ public sealed class AsanaGoalStatusUpdateImportTests(PostgresContainer postgres)
             (await GoalEntriesAsync()).OrderBy(entry => entry.Kind.ToString(), StringComparer.Ordinal));
         ActivityGridView grid = await Workspace.Server.Api<IActivityGridService>(Lead.Browser).GetAsync(new ActivityGridQuery { Subject = new ActivityGridSubject(ActivityGridSubjectKind.Team, await TeamIdAsync("Art")) }, Ct);
         Assert.Empty(grid.Days);
+        Assert.Empty((await Workspace.Server.Api<IRecentActivityService>(Lead.Browser).GetAsync(new RecentActivityQuery(), Ct)).Items);
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Assert.False(await db.InboxItems.AnyAsync(item => item.GoalId != null, Ct));
         Assert.False(await db.GoalActivities.AnyAsync(Ct));

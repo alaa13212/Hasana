@@ -17,6 +17,9 @@ public sealed record UndoOffer
     /// <summary>Puts back what the change of an arrangement took away; null when it took nothing, and for a change of a task.</summary>
     public Func<Task>? PutBack { get; init; }
 
+    /// <summary>The names of the person's own Rules that need fixing until the change is undone.</summary>
+    public IReadOnlyList<string> RulesToFix { get; init; } = [];
+
     /// <summary>What undoes the change of a task; null when the message only lists kept dependents, and for a change of an arrangement.</summary>
     public Guid? UndoToken { get; init; }
 

@@ -21,6 +21,6 @@ public sealed record DescriptionStore
     /// <summary>Tells that the writer left the text after its last save; null where nothing waits for that.</summary>
     public Func<Task>? Leave { get; init; }
 
-    /// <summary>Puts Markdown at the end of the text as it is saved by then; null for a text that takes no files.</summary>
+    /// <summary>Puts Markdown at the end of the text as it is saved by then; null for a text that is saved as a whole instead.</summary>
     public Func<string, Task>? Append { get; init; }
 }

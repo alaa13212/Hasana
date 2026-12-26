@@ -13,8 +13,9 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
     private TTemplate? _shown;
 
     private string _filled = string.Empty;
+    private bool _isStartingAgain = true;
 
-    /// <summary>The template as it was read; another starts the answers again.</summary>
+    /// <summary>The template as it was last read; the answers start again only from the one read after they were saved or dropped.</summary>
     [Parameter, EditorRequired]
     public TTemplate Template { get; set; } = null!;
 
@@ -69,7 +70,14 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
         }
     }
 
-    protected Task SavedAsync() => Theirs is null ? OnSaved.InvokeAsync() : Task.CompletedTask;
+    protected Task SavedAsync() => Theirs is null ? StartAgainAsync() : Task.CompletedTask;
+
+    /// <summary>Has the template read again and the answers start from it.</summary>
+    protected Task StartAgainAsync()
+    {
+        _isStartingAgain = true;
+        return OnSaved.InvokeAsync();
+    }
 
     /// <summary>Sends the answers again as a change of the version someone else saved.</summary>
     protected Task SaveMineAsync()
@@ -79,13 +87,17 @@ public abstract class TemplateEditorBase<TTemplate, TForm> : ComponentBase
         return Answers.SubmitAsync();
     }
 
-    /// <summary>Starts the answers from the template, once for each time it is read.</summary>
+    /// <summary>Starts the answers from the template when they are to start again.</summary>
     private void FillForm()
     {
         if (ReferenceEquals(_shown, Template))
             return;
 
         _shown = Template;
+        if (!_isStartingAgain)
+            return;
+
+        _isStartingAgain = false;
         Theirs = null;
         Form = FormOf(Template);
         _filled = JsonSerializer.Serialize(Form);

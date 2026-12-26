@@ -107,7 +107,7 @@ internal static class EntityReach
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
         On<MyTaskFold>((fold, reach) => reach.PersonIds.Add(fold.PersonId)),
         On<MyTaskPlace>((place, reach) => reach.PersonIds.Add(place.PersonId)),
-        On<MyTaskSection>((section, reach) => reach.PersonIds.Add(section.PersonId)),
+        On<MyTaskSection>(AddMyTaskSection),
         On<ReviewReviewer>(AddReviewReviewer),
         OnChange<DeliverableKind>(AddDeliverableKind),
         OnChange<Deliverable>(AddFormerRouting),
@@ -232,6 +232,7 @@ internal static class EntityReach
         typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),
+        typeof(SectionFold),
         typeof(WeeklyCapacityDefault),
         typeof(WeeklyCapacityOverride),
     ];
@@ -255,6 +256,12 @@ internal static class EntityReach
         OnChange<T>((change, reach) => rule((T)change.Entity, reach));
 
     private static KeyValuePair<Type, Action<PendingChange, SaveReach>> OnChange<T>(Action<PendingChange, SaveReach> rule) where T : class => new(typeof(T), rule);
+
+    private static void AddMyTaskSection(MyTaskSection section, SaveReach reach)
+    {
+        reach.PersonIds.Add(section.PersonId);
+        reach.Add(LiveItemKind.MyRules, section.PersonId);
+    }
 
     private static void AddProject(long? projectId, SaveReach reach)
     {
@@ -471,6 +478,11 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Task, taskId);
         else if (file is { PrivateNoteId: not null, AddedById: { } keeperId })
             reach.Add(LiveItemKind.PrivateNotes, keeperId);
+        else if (file.GoalId is { } goalId)
+            reach.Add(LiveItemKind.Goal, goalId);
+
+        if (file is { IsTextPicture: true, AddedById: { } writerId })
+            reach.Add(LiveItemKind.Drafts, writerId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

@@ -16,6 +16,7 @@ using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -34,6 +35,7 @@ internal sealed class TemplateParts(
     IRuleActionParts ruleParts,
     IRuleFaults faults,
     ITemplateCopies copies,
+    ITextPictures pictures,
     IVisibility visibility,
     IMarkdownText markdownText,
     ICurrentSession session,
@@ -44,9 +46,10 @@ internal sealed class TemplateParts(
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
         List<Form> forms = await db.Forms.AsNoTracking().WithQuestions().Include(form => form.Project.Team).Include(form => form.SavedBy).Where(form => form.ProjectId == project.Id).OrderBy(form => form.Id).ToListAsync(cancellationToken);
         Dictionary<long, ProjectTemplatePart> kept = [];
-        foreach (Form form in forms)
+        IReadOnlyList<string> introductions = await pictures.CopyAsync(forms.Select(form => new TextCopy(TextOwner.Form(form.Id), TextOwner.ProjectTemplate(template.Id), form.Introduction)).ToList(), cancellationToken);
+        foreach ((Form form, string introduction) in forms.Zip(introductions))
         {
-            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(form, form.Introduction.WithoutAttachments(cancellationToken), default, FormTaskPlaces.NONE, [], false, false)));
+            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(form, introduction, default, FormTaskPlaces.NONE, [], false, false)));
             content.Follow(ids);
             template.Parts.Add(kept[form.Id] = PartOf(new KeptPart(ProjectTemplatePartKind.Form, form.Name, form.IsOffered), content));
         }
@@ -88,7 +91,6 @@ internal sealed class TemplateParts(
 
             Form form = new() { ProjectId = project.Id };
             form.Write(content);
-            form.Introduce(StoredText.Of(content.Introduction.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             form.SendTo(content.Target, project.TeamId);
             form.Offer(part.IsOn);
             form.MarkSaved(session.RequirePersonId(), clock.GetUtcNow());
@@ -99,6 +101,10 @@ internal sealed class TemplateParts(
         }
 
         await changes.SaveSoFarAsync(cancellationToken);
+        List<TextCopy> texts = forms.Select(form => new TextCopy(TextOwner.ProjectTemplate(template.Id), TextOwner.Form(made[form.Part.FormId].Id), form.Content.Introduction)).ToList();
+        foreach ((KeptForm form, string introduction) in forms.Zip(await pictures.CopyAsync(texts, cancellationToken)))
+            made[form.Part.FormId].Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
+
         carry = carry with { Ids = ids with { Forms = made.ToDictionary(pair => pair.Key, pair => pair.Value.Id) } };
         IReadOnlyList<string> rulesToFix = await MakeRulesAsync(parts.Where(part => part.Kind == ProjectTemplatePartKind.Rule).ToList(), carry, cancellationToken);
         return new MadeParts(carry.Ids, formsWithoutTeam, rulesToFix, await MakeTaskTemplatesAsync(carry, cancellationToken));

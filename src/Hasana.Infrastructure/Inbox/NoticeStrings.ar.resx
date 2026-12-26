@@ -279,11 +279,17 @@
   <data name="RuleSkipsActionOfIntake" xml:space="preserve">
     <value>تحتاج القاعدة {8} في طلبات فريق {2} إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
   </data>
+  <data name="RuleSkipsActionOfMine" xml:space="preserve">
+    <value>تحتاج قاعدتك {8} في مهامي إلى إصلاح: لا تستطيع نقل المهام لأن القسم الذي تنقلها إليه لم يعد موجودًا</value>
+  </data>
   <data name="RuleStopped" xml:space="preserve">
     <value>تحتاج القاعدة {8} في {7} إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
   </data>
   <data name="RuleStoppedOfIntake" xml:space="preserve">
     <value>تحتاج القاعدة {8} في طلبات فريق {2} إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="RuleStoppedOfMine" xml:space="preserve">
+    <value>تحتاج قاعدتك {8} في مهامي إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
   </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
@@ -543,6 +549,18 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
   </data>
+  <data name="GroupOutsideRequestsTwo" xml:space="preserve">
+    <value>وصل طلبان من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsFew" xml:space="preserve">
+    <value>وصلت {0:N0} طلبات من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsMany" xml:space="preserve">
+    <value>وصل {0:N0} طلبًا من الخارج عبر {1}</value>
+  </data>
+  <data name="GroupOutsideRequestsOther" xml:space="preserve">
+    <value>وصل {0:N0} طلب من الخارج عبر {1}</value>
+  </data>
   <data name="OpenInHasana" xml:space="preserve">
     <value>الفتح في Hasana</value>
   </data>
@@ -765,8 +783,14 @@
   <data name="RuleSkipsActionHidden" xml:space="preserve">
     <value>تحتاج قاعدة في مشروع خاص إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
   </data>
+  <data name="RuleSkipsActionOfMineHidden" xml:space="preserve">
+    <value>تحتاج إحدى قواعدك في مهامي إلى إصلاح: لا تستطيع نقل المهام لأن القسم الذي تنقلها إليه لم يعد موجودًا</value>
+  </data>
   <data name="RuleStoppedHidden" xml:space="preserve">
     <value>تحتاج قاعدة في مشروع خاص إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="RuleStoppedOfMineHidden" xml:space="preserve">
+    <value>تحتاج إحدى قواعدك في مهامي إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
   </data>
   <data name="FormTaskUnassignedHidden" xml:space="preserve">
     <value>أرسل {0} مهمة خاصة عبر نموذج، ولم تُسنَد إلى أحد</value>

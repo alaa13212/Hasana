@@ -56,7 +56,7 @@ internal sealed class TemplateTasks(
         FileCopies files = new(leftOut, session.RequirePersonId(), clock.GetUtcNow());
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
-            foreach (Attachment file in files.Copy(plan))
+            foreach (Attachment file in files.Copy(plan).Concat(files.CopyPictures(template, [plan], cancellationToken)))
             {
                 file.Task = added;
                 db.Attachments.Add(file);

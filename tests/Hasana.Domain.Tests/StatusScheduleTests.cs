@@ -141,6 +141,20 @@ public sealed class StatusScheduleTests
         Assert.Equal(due, broughtBackSchedule.OwingAfter(null));
     }
 
+    [Fact]
+    public void The_next_update_is_due_in_the_first_period_without_one_and_a_missed_one_comes_first()
+    {
+        StatusSchedule schedule = Schedule(StatusCadence.Weekly);
+        StatusMark tuesday = new(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero), StatusUpdateValue.OnTrack);
+
+        Assert.Equal(new DateOnly(2026, 12, 17), schedule.NextAfter(null));
+        Assert.Equal(new DateOnly(2026, 12, 24), At(schedule, new DateOnly(2026, 12, 15)).NextAfter(tuesday));
+        Assert.Equal(new DateOnly(2026, 12, 17), At(schedule, new DateOnly(2026, 12, 17)).NextAfter(null));
+        Assert.Equal(new DateOnly(2026, 12, 17), At(schedule, new DateOnly(2026, 12, 18)).NextAfter(null));
+        Assert.Null(schedule.NextAfter(tuesday with { Value = StatusUpdateValue.OnHold }));
+        Assert.Null(Schedule(StatusCadence.Off).NextAfter(null));
+    }
+
     private static Project Delivery() => new() { Kind = ProjectKind.Delivery, StatusCadence = StatusCadence.Weekly, StatusCadenceSetAt = SET_AT };
 
     private StatusSchedule Schedule(StatusCadence cadence) => new(cadence, SET_AT, Calendar());

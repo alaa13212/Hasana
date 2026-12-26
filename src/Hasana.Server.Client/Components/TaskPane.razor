@@ -163,6 +163,10 @@
                 {
                     <p class="task-title-input"><UserText Text="@titled.Name"/></p>
                 }
+                @if (titled.IsOutside)
+                {
+                    <span id="task-outside" class="badge badge-soft">@Localizer["OutsideRequest"]</span>
+                }
             </div>
             <div id="task-status-line" class="task-status-line">
                 <StatusBadge Status="titled.Status" TypeName="@titled.StatusName"/>
@@ -170,10 +174,6 @@
                 @if (standing.CanStart && !IsAttentionAwaited(titled))
                 {
                     <ActionButton Id="start-task" Class="btn-ghost btn-sm" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
-                }
-                @if (titled.IsOutside)
-                {
-                    <span id="task-outside" class="badge badge-soft">@Localizer["OutsideRequest"]</span>
                 }
                 @if (titled.IsMilestone)
                 {
@@ -208,6 +208,10 @@
                 <RefusalAlert Refusal="Refusal"/>
                 <AssignmentForms @ref="_assignmentForms" OnAssign="AssignAndOfferAsync" OnSent="ReloadPaneAsync"/>
 
+                @if (task is { IsOutside: true, Requester: null })
+                {
+                    <p id="outside-note" class="outside-note text-muted text-sm" role="note">@Localizer["OutsideRequestNote"]</p>
+                }
                 <TaskTriage @ref="_triage" Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
                 {

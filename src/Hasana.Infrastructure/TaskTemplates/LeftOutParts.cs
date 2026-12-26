@@ -13,7 +13,7 @@ internal sealed class LeftOutParts(TemplateOffer offer)
     private readonly HashSet<string> _followers = new();
     private readonly HashSet<string> _fields = new();
     private readonly HashSet<string> _tags = new();
-    private readonly List<string> _files = new();
+    private readonly Dictionary<long, string> _files = new();
     private readonly List<string> _milestones = new();
 
     /// <summary>Leaves out a project that lists the task, only counted when the caller may not read it.</summary>
@@ -41,7 +41,7 @@ internal sealed class LeftOutParts(TemplateOffer offer)
 
     public void Add(TemplateTaskFollower follower) => _followers.Add(follower.Person.Name);
 
-    public void Add(Attachment file) => _files.Add(file.Name);
+    public void Add(Attachment file) => _files.TryAdd(file.Id, file.Name);
 
     /// <summary>Leaves out the Milestone mark of <paramref name="task" />.</summary>
     public void AddMilestone(TaskTemplateTask task) => _milestones.Add(task.Name);
@@ -53,7 +53,7 @@ internal sealed class LeftOutParts(TemplateOffer offer)
         Followers = _followers.ToList(),
         Fields = _fields.ToList(),
         Tags = _tags.ToList(),
-        Files = _files,
+        Files = _files.Values.ToList(),
         Milestones = _milestones,
     };
 }

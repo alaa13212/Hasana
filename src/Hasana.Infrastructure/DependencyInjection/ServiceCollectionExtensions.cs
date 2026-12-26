@@ -176,6 +176,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<ITaskFormService, TaskFormService>();
         services.AddScoped<IPublicFormService, PublicFormService>();
+        services.AddScoped<IFormAccess, FormAccess>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormRequirement, FormRequirement>();
         services.AddScoped<IFormTasks, FormTasks>();
@@ -278,6 +279,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
+        services.AddScoped<ISectionProgressReader, SectionProgressReader>();
         services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();
@@ -426,6 +428,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskLeavings, MyTaskLeavings>();
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
+        services.AddScoped<IMyTaskListing, MyTaskListing>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IMyTaskMoves, MyWorkService>();
         services.AddScoped<IMyTaskOrder, MyWorkService>();
@@ -434,7 +437,11 @@ public static class ServiceCollectionExtensions
         services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IPrivateNoteService, PrivateNoteService>();
+        services.AddScoped<IWidgetTeams, WidgetTeams>();
         services.AddScoped<IWidgetNumbersService, WidgetNumbersService>();
+        services.AddScoped<IWidgetProjectsService, WidgetProjectsService>();
+        services.AddScoped<IWidgetDeadlinesService, WidgetDeadlinesService>();
+        services.AddScoped<IRecentActivityService, RecentActivityService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();
@@ -461,6 +468,7 @@ public static class ServiceCollectionExtensions
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
         services.AddScoped<IUploadIntake, UploadIntake>();
+        services.AddScoped<ITextPictures, TextPictures>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddSingleton<ISmallCopyMaker, SmallCopyMaker>();
@@ -471,6 +479,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDeletedKindHandler, ProjectDeletions>();
         services.AddScoped<IDeletedKindHandler, TaskDeletions>();
         services.AddScoped<IDeletedKindHandler, GoalDeletions>();
+        services.AddScoped<IDeletedKindHandler, FormDeletions>();
+        services.AddScoped<IDeletedKindHandler, ProjectTemplateDeletions>();
+        services.AddScoped<IDeletedKindHandler, TaskTemplateDeletions>();
         services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
         services.AddScoped<IDeletedKindHandler, CommentDeletions>();
         services.AddScoped<IDeletedKindHandler, StatusUpdateCommentDeletions>();
@@ -501,6 +512,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<OldSendingWorker>();
         services.AddHostedService<OldWrongPasswordWorker>();
         services.AddHostedService<OldTakenSaveWorker>();
+        services.AddHostedService<LeftTextPictureWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
@@ -626,6 +638,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
         services.AddScoped<IAgentForms, AgentForms>();
+        services.AddScoped<IAgentGoalReader, AgentGoalReader>();
+        services.AddScoped<IAgentRuleReader, AgentRuleReader>();
         services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }
 }

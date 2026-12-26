@@ -16,4 +16,13 @@ public enum WidgetKind
     TeamNumbers,
 
     PrivateNotes,
+
+    Projects,
+
+    UpcomingDeadlines,
+
+    /// <summary>The organisation's Activity grid, under the name Finished work.</summary>
+    ActivityGrid,
+
+    RecentActivity,
 }

@@ -19,12 +19,12 @@ using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
-using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
 using TemplateFieldForm = Hasana.Application.ProjectTemplates.TemplateFieldForm;
@@ -38,13 +38,13 @@ internal sealed class ProjectTemplateService(
     ITemplateProjects templateProjects,
     ITemplateParts parts,
     IReviewRuleReach reviewRules,
-    ITemplateSaving taskTemplates,
     IVisibility visibility,
     IProjectAccess access,
     IProjectOwners owners,
     IStaleConditions stale,
     IRichText richText,
     ISelfSavedTexts texts,
+    ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
     TimeProvider clock) : IProjectTemplateService
@@ -104,8 +104,10 @@ internal sealed class ProjectTemplateService(
             template.ProjectVisibility = project.Visibility;
             template.ShiftMode = project.ShiftMode;
             template.StatusCadence = project.StatusCadence;
-            template.Describe(StoredText.Of(project.Description.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             db.ProjectTemplates.Add(template);
+            await changes.SaveSoFarAsync(cancellationToken);
+            string description = await pictures.CopyAsync(new TextCopy(TextOwner.Project(projectId), TextOwner.ProjectTemplate(template.Id), project.Description), cancellationToken);
+            template.Describe(StoredText.Of(description, markdownText, cancellationToken));
             await FillAsync(template, project, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             id = template.Id;
@@ -152,18 +154,25 @@ internal sealed class ProjectTemplateService(
         StandingText? standing = null;
         await templates.ChangeAsync(form.TemplateId, async template =>
         {
-            standing = await texts.DescribeAsync(template, WrittenText.From(form, description), cancellationToken);
-            if (standing.DidChange)
-                template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+            StoredText owned = TextLimit.OF_DESCRIPTION.RequireFitting(await pictures.OwnAsync(TextOwner.ProjectTemplate(template.Id), description, cancellationToken));
+            standing = await texts.DescribeAsync(template, WrittenText.From(form, owned), cancellationToken);
+            if (!standing.DidChange)
+                return;
+
+            template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+            await pictures.FollowAsync(TextOwner.ProjectTemplate(template.Id), cancellationToken);
         }, cancellationToken);
         return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>
-        templates.ChangeAsync(templateId, async template =>
+        templates.ChangeAsync(templateId, template =>
         {
-            await taskTemplates.ReleaseFilesAsync(await db.TaskTemplates.Where(held => held.ProjectTemplateId == templateId).Select(held => held.Id).ToListAsync(cancellationToken), cancellationToken);
-            db.ProjectTemplates.Remove(template);
+            if (session.IsAgent)
+                throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
+
+            template.Delete(session.RequirePersonId(), clock.GetUtcNow());
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public async Task<ProjectReviewRules> GetReviewRulesAsync(long templateId, CancellationToken cancellationToken)

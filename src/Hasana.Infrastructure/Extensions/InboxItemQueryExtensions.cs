@@ -1,5 +1,8 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
@@ -42,4 +45,14 @@ internal static class InboxItemQueryExtensions
              ORDER BY id FOR NO KEY UPDATE
              """,
             cancellationToken);
+
+    /// <summary>What the words of <paramref name="items" /> may name in <paramref name="reading" />: of the Rules and Forms they name, those the reader may know, in a message that leaves Hasana only those everybody may.</summary>
+    public static async Task<KnownNames> ReadKnownNamesAsync(this HasanaDbContext db, InboxReading reading, IReadOnlyCollection<InboxItem> items, CancellationToken cancellationToken)
+    {
+        IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(reading.Scope, items.Select(item => item.RuleId), cancellationToken);
+        long[] formIds = items.Select(item => item.FormId).OfType<long>().Distinct().ToArray();
+        Expression<Func<Form, bool>> isKnown = reading.Hidden.IsEveryNameShown ? Form.IsNamedTo(reading.Scope) : ReadScope.ANYBODY.Projects.Of((Form form) => form.Project);
+        List<long> forms = formIds.Length == 0 ? [] : await db.Forms.Where(isKnown).Where(form => formIds.Contains(form.Id)).Select(form => form.Id).ToListAsync(cancellationToken);
+        return new KnownNames(rules.Except(reading.Hidden.RuleIds).ToHashSet(), forms.ToHashSet());
+    }
 }

@@ -23,18 +23,23 @@ internal sealed class ProjectTemplateAccess(HasanaDbContext db, IWorkChanges cha
     public Task<ProjectTemplate> ReadSetupAsync(long templateId, CancellationToken cancellationToken) =>
         RequireReadAsync(db.ProjectTemplates.AsNoTracking().WithSetup(), templateId, cancellationToken);
 
+    public async Task<ProjectTemplate> RequireChangeAsync(IQueryable<ProjectTemplate> templates, long templateId, CancellationToken cancellationToken)
+    {
+        ProjectTemplate template = await RequireReadAsync(templates, templateId, cancellationToken);
+        return await projects.CanWorkAsync(template.TeamId, cancellationToken) ? template : throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
+    }
+
     public async Task<bool> CanChangePartsAsync(long teamId, CancellationToken cancellationToken) => !session.IsAgent && await projects.CanWorkAsync(teamId, cancellationToken);
 
-    public Task ChangeAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
+    public Task HoldAsync(long templateId, Func<Task> decide, CancellationToken cancellationToken) =>
         db.ChangeHoldingAsync($"SELECT 1 FROM project_templates WHERE id = {templateId} FOR UPDATE", async () =>
         {
-            ProjectTemplate template = await RequireReadAsync(db.ProjectTemplates, templateId, cancellationToken);
-            if (!await projects.CanWorkAsync(template.TeamId, cancellationToken))
-                throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);
-
-            await change(template);
+            await decide();
             await changes.SaveSoFarAsync(cancellationToken);
         });
+
+    public Task ChangeAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
+        HoldAsync(templateId, async () => await change(await RequireChangeAsync(db.ProjectTemplates, templateId, cancellationToken)), cancellationToken);
 
     public Task ChangePartsAsync(long templateId, Func<ProjectTemplate, Task> change, CancellationToken cancellationToken) =>
         ChangeAsync(templateId, async template =>

@@ -1,0 +1,40 @@
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inherits RuleActionPaneBase
+@inject IStringLocalizer<Strings> Localizer
+
+<RuleChoicePane TChoice="Place?" Title="@Localizer["RuleActionTitle"]" Choices="[RECENT, .. Offered.Sections.Select(section => new Place(section.Id, section.Name))]" Picked="Picked" KeyOf="@(place => place == RECENT ? "recent" : $"my-section-{place!.Value.SectionId}")"
+                GroupOf="@(_ => Localizer["RuleMoveToMine"])" Hint="@Localizer[Offered.Sections.Count == 0 ? "RuleNoMySections" : "RuleMoveToMineHint"]" OnPicked="PickAsync" OnClose="OnClose" Details="Details">
+    <ChoiceTemplate Context="place">
+        @if (place == RECENT)
+        {
+            @Localizer["RecentlyAssigned"]
+        }
+        else
+        {
+            <UserText Text="@place!.Value.Name"/>
+        }
+    </ChoiceTemplate>
+</RuleChoicePane>
+
+@code {
+    /// <summary>Recently assigned, offered before the person's own sections.</summary>
+    private static readonly Place RECENT = new(null, string.Empty);
+
+    private Place? Picked => Action.Kind == RuleActionKind.MoveToRecent ? RECENT : Offered.Sections.Where(section => section.Id == Action.SectionId).Select(section => (Place?)new Place(section.Id, section.Name)).FirstOrDefault();
+
+    /// <summary>That the section the Rule moves tasks to is gone; null while it is there.</summary>
+    private RenderFragment? Details => Offered.FaultWith(RuleThing.MyTaskSection, Action.SectionId) is { } fault
+        ? @<p id="rule-my-section-gone">@Localizer.WithUserText("RuleMissingMyTaskSection", fault.Told().Shown(Localizer))</p>
+        : null;
+
+    private Task PickAsync(Place? place)
+    {
+        Action.Become(place == RECENT ? RuleActionKind.MoveToRecent : RuleActionKind.MoveToMySection);
+        Action.SectionId = place?.SectionId;
+        return TellAsync();
+    }
+
+    /// <summary>Where on My Tasks the action can move a task: the person's section with <paramref name="SectionId" />, or Recently assigned for null.</summary>
+    private readonly record struct Place(long? SectionId, string Name);
+}

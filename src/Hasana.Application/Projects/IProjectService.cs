@@ -95,6 +95,12 @@ public interface IProjectService
     /// </summary>
     Task ExpandSubtasksAsync(ExpandSubtasksForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Folds or unfolds a section of a project's List for the caller alone, on every device, as any reader of the project may; asking for what it already is
+    ///     changes nothing. Refuses with <see cref="Refusal.UnknownProject" /> and <see cref="Refusal.UnknownSection" />.
+    /// </summary>
+    Task FoldSectionAsync(FoldSectionForm form, CancellationToken cancellationToken);
+
     /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
 

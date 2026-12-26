@@ -1,6 +1,7 @@
 @attribute [Route(FormBuilderPage.ROUTE)]
 @attribute [Route(FormBuilderPage.TEMPLATE_ROUTE)]
 @inherits AddressedPageBase<(long? TemplateId, long FormId)>
+@using Hasana.Application.Attachments
 @using Hasana.Application.Changes
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
@@ -63,7 +64,7 @@ else
                                 <div class="field-form">
                                     <TextField Id="@NAME_ID" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="content.Name"/>
                                     <RichTextField Id="form-introduction" Label="@Localizer["FormIntroduction"]" CanMention="true" MentionProjectId="ProjectId"
-                                                   @bind-Value="content.Introduction"/>
+                                                   FilePlace="PicturePlace" @bind-Value="content.Introduction"/>
                                 </div>
                                 <FormQuestionList Content="content" Places="form.Places" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
                             </div>
@@ -153,6 +154,9 @@ else
 
     /// <summary>What the Form belongs to.</summary>
     private IFormHome Home => TemplateId is { } templateId ? new TemplateFormHome(templateId, Parts) : new ProjectFormHome(ProjectId, FormService);
+
+    /// <summary>Where the pictures of the introduction go.</summary>
+    private AttachmentPlace PicturePlace => TemplateId is { } templateId ? new AttachmentPlace { ProjectTemplateId = templateId } : new AttachmentPlace { FormId = FormId, IsInText = true };
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
