@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
@@ -135,14 +134,14 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Another_persons_change_to_the_task_reloads_the_comments()
+    public async Task A_refresh_shows_the_comments_added_since()
     {
         UseLanguage("en");
         IRenderedComponent<TaskFeed> list = ShowComments();
 
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
             [.. DefaultServerAnswers.COMMENTS, DefaultServerAnswers.COMMENTS[0] with { Id = 3, BodyHtml = "<p>Added elsewhere</p>" }]);
-        await list.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await list.InvokeAsync(list.Instance.RefreshAsync);
 
         Assert.Contains("Added elsewhere", list.Markup);
     }

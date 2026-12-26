@@ -8,4 +8,7 @@ public interface IEarlyAnswers
 
     /// <summary>Forgets every early answer nobody took, which something may have changed since.</summary>
     void Forget();
+
+    /// <summary>Completes once no call that may change something is under way.</summary>
+    Task WhenChangedAsync();
 }

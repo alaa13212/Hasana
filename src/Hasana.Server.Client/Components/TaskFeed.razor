@@ -196,8 +196,6 @@
     [Parameter]
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
-
     private IReadOnlyList<FeedEntry>? Shown => IsMissing
         ? []
         : _entries?
