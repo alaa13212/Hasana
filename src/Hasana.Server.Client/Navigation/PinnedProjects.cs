@@ -10,7 +10,10 @@ internal sealed class PinnedProjects(IProjectService projects) : IPinnedProjects
 
     private readonly LateReading _reading = new();
 
-    public IReadOnlyList<ProjectSummary> Items { get; private set; } = [];
+    /// <summary>Every active project as last read, with the pins the person changed since.</summary>
+    private IReadOnlyList<ProjectSummary> _active = [];
+
+    public IReadOnlyList<ProjectSummary> Items => _active.Where(project => project.IsPinned).ToList();
 
     public async Task LoadAsync()
     {
@@ -25,13 +28,25 @@ internal sealed class PinnedProjects(IProjectService projects) : IPinnedProjects
 
     public async Task SetAsync(long projectId, bool isPinned)
     {
-        await (isPinned ? projects.PinProjectAsync(projectId, CancellationToken.None) : projects.UnpinProjectAsync(projectId, CancellationToken.None));
+        await ShowPinAsync(projectId, isPinned);
+        try
+        {
+            await (isPinned ? projects.PinProjectAsync(projectId, CancellationToken.None) : projects.UnpinProjectAsync(projectId, CancellationToken.None));
+        }
+        catch
+        {
+            await ShowPinAsync(projectId, !isPinned);
+            throw;
+        }
+
         await LoadAsync();
     }
 
+    private Task ShowPinAsync(long projectId, bool isPinned) => ShowAsync(_active.Select(project => project.Id == projectId ? project.Pinned(isPinned) : project).ToList());
+
     private Task ShowAsync(IReadOnlyList<ProjectSummary> read)
     {
-        Items = read.Where(project => project.IsPinned).ToList();
+        _active = read;
         Changed?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
     }

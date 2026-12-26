@@ -517,6 +517,8 @@ internal static class DefaultServerAnswers
         server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default), id => PORTFOLIOS.First(portfolio => portfolio.Id == id));
         server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);
         server.Answer<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
+        server.Answer<IPortfolioService>(service => service.MoveItemAsync(default!, default));
+        server.Answer<IPortfolioService, IReadOnlyList<PortfolioMilestone>>(service => service.GetMilestonesAsync(0, default), Array.Empty<PortfolioMilestone>());
         server.Answer<IPortfolioService>(service => service.RenameAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.SetColumnShownAsync(default!, default));
         server.Answer<IPortfolioFieldService, long>(service => service.CreateFieldAsync(default!, default), 1);

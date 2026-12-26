@@ -1,0 +1,65 @@
+@inherits ProjectFieldBase
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanEdit && Calendar is { } calendar)
+{
+    <span class="cell-edit" @onclick:stopPropagation>
+        <DatePicker Id="@Id" Label="@Localizer["TargetFinish"]" IsLabelHidden="true" ButtonLabel="@Localizer["ProjectDatesOfNamed", ProjectName.Isolated(), DatesText.Isolated()]" IsClearable="true" HasStart="true"
+                    Start="Dates.Start" Value="Dates.End" RangeChanged="dates => SetAsync(dates, calendar)" ValueChanged="date => SetAsync(new DateRange(Dates.Start, date), calendar)">
+            <Face>@Shown</Face>
+        </DatePicker>
+    </span>
+}
+else
+{
+    <span id="@Id">@Shown</span>
+}
+
+@code {
+    /// <summary>The element id of the dates or of the button that changes them.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ProjectName { get; set; } = string.Empty;
+
+    /// <summary>The start date and Target finish.</summary>
+    [Parameter, EditorRequired]
+    public DateRange Dates { get; set; }
+
+    /// <summary>Whether the Target finish has passed with the project still open.</summary>
+    [Parameter]
+    public bool IsLate { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private bool IsUnset => Dates is { Start: null, End: null };
+
+    private string DatesText => Localizer.ProjectDates(Dates, Calendar);
+
+    private RenderFragment Shown =>
+        @<text>
+            @if (IsUnset)
+            {
+                @if (CanEdit)
+                {
+                    <Icon Name="IconName.Calendar" Class="cell-empty size-4"/>
+                }
+            }
+            else
+            {
+                <span class="text-muted whitespace-nowrap" title="@Localizer["ProjectDatesOf", DatesText.Isolated()]"><ProjectDatesText Range="Dates" IsLate="IsLate"/></span>
+                @if (IsLate)
+                {
+                    <span class="project-late sr-only">@Localizer["ProjectLate"]</span>
+                }
+            }
+        </text>;
+
+    private Task SetAsync(DateRange dates, WorkingCalendar calendar) => OnEdit.InvokeAsync(Dates.EditTo(dates, (ProjectId, calendar.Today)));
+}

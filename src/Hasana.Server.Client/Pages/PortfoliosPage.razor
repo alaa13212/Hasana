@@ -5,9 +5,11 @@
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
 @inject IPortfolioService PortfolioService
 @inject ITeamService TeamService
 @inject NavigationManager Navigation
@@ -19,38 +21,55 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
-        @if (CanCreate)
+        @if (CanCreate || _portfolios?.Count > 1)
         {
             <div class="view-toolbar">
-                <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
-                            OnAccepted="OpenCreated">
-                    <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
-                    <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
-                    <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
-                    <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
-                </FormDialog>
-                <DialogByAddress DialogId="@CREATE_ID"/>
+                @if (CanCreate)
+                {
+                    <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
+                                OnAccepted="OpenCreated">
+                        <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
+                        <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
+                        <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
+                        <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
+                    </FormDialog>
+                    <DialogByAddress DialogId="@CREATE_ID"/>
+                }
+                <div class="view-tools">
+                    <DirectoryTools Kind="portfolio" Count="_portfolios?.Count ?? 0" FindText="@Localizer["FindPortfolio"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
+                </div>
             </div>
         }
 
-        <ItemTable TItem="PortfolioSummary" Id="portfolios" Class="portfolio-list" Columns="Columns" Items="_portfolios" ItemKey="portfolio => portfolio.Id"
-                   EmptyText="@Localizer["NoPortfolios"]" EmptyAction="@(CanCreate ? CreateLink : null)">
-            <ItemTemplate Context="portfolio">
-                <span class="item-name">
-                    <NameTile ItemId="portfolio.Id" Name="@portfolio.Name" IsSmall="true"/>
-                    <a class="row-link font-medium" href="@PortfolioLink.PathOf(portfolio.Id)" title="@portfolio.Name"><UserText Text="@portfolio.Name"/></a>
-                    <VisibilityBadge Visibility="portfolio.Visibility" Class="badge-sm"/>
-                </span>
-                <span class="item-cell portfolio-owner"><span class="truncate" title="@portfolio.TeamName"><UserText Text="@portfolio.TeamName"/></span></span>
-                <span class="item-cell portfolio-size">
-                    @if (portfolio.ProjectCount is { } count)
-                    {
-                        <span class="cell-value" aria-hidden="true">@count.ToString(CultureInfo.CurrentCulture)</span>
-                        <span class="cell-words">@Localizer["PortfolioProjectCount", count]</span>
-                    }
-                </span>
-            </ItemTemplate>
-        </ItemTable>
+        <DirectoryList TItem="PortfolioSummary" Id="portfolios" Items="Found" IsByTeam="_isByTeam" YoursHeading="@Localizer["YourPortfolios"]" OthersHeading="@Localizer["OtherPortfolios"]">
+            <Table Context="listed">
+                <ItemTable TItem="PortfolioSummary" Id="@listed.Id" Class="portfolio-list" Columns="Columns" Items="listed.Items" ItemKey="portfolio => portfolio.Id"
+                           EmptyText="@EmptyText" EmptyAction="@(CanCreate && !IsSearching ? CreateLink : null)">
+                    <ItemTemplate Context="portfolio">
+                        <span class="item-name">
+                            <NameTile ItemId="portfolio.Id" Name="@portfolio.Name" IsSmall="true"/>
+                            <a class="row-link font-medium" href="@PortfolioLink.PathOf(portfolio.Id)" title="@portfolio.Name"><UserText Text="@portfolio.Name"/></a>
+                            <VisibilityBadge Visibility="portfolio.Visibility" Class="badge-sm"/>
+                        </span>
+                        <span class="item-cell portfolio-owner"><a class="truncate link link-hover" href="@TeamLink.PathOf(portfolio.TeamId)" title="@portfolio.TeamName"><UserText Text="@portfolio.TeamName"/></a></span>
+                        @if (portfolio.Rollup is { } rollup)
+                        {
+                            <span class="item-cell portfolio-mix"><PortfolioStatusMix Rollup="rollup"/></span>
+                            <span class="item-cell portfolio-late">
+                                @if (rollup.LateCount > 0)
+                                {
+                                    <span class="text-error">@Localizer["PortfolioLate".PluralKey(rollup.LateCount), rollup.LateCount]</span>
+                                }
+                            </span>
+                            <span class="item-cell portfolio-size">
+                                <span class="cell-value" aria-hidden="true">@rollup.ProjectCount.ToString(CultureInfo.CurrentCulture)</span>
+                                <span class="cell-words">@Localizer["PortfolioProjectCount", rollup.ProjectCount]</span>
+                            </span>
+                        }
+                    </ItemTemplate>
+                </ItemTable>
+            </Table>
+        </DirectoryList>
     </ChildContent>
 </PaneLayout>
 
@@ -65,13 +84,23 @@
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
     private long _createdId;
+    private string _search = string.Empty;
+    private bool _isByTeam;
+
+    private bool IsSearching => _search.Trim().Length > 0;
+
+    /// <summary>The portfolios whose name or team holds what the person typed.</summary>
+    private IReadOnlyList<PortfolioSummary>? Found =>
+        _portfolios?.Where(portfolio => new[] { portfolio.Name, portfolio.TeamName }.Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
+
+    private string EmptyText => IsSearching ? Localizer["NoPortfolioFound", _search.Trim().Isolated()] : Localizer["NoPortfolios"];
 
     /// <summary>No team yet, then the teams the person leads, directly or from a team above.</summary>
     private IReadOnlyList<long?> Teams => [null, .. _teams?.ListInUse().Where(team => team.Rights.Has(TeamRight.Lead)).Select(team => (long?)team.Id) ?? []];
 
     private bool CanCreate => Teams.Count > 1;
 
-    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Team"]), new(Localizer["Projects"])];
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Team"]), new(Localizer["Status"]), new(Localizer["PortfolioStandingLate"]), new(Localizer["Projects"])];
 
     private RenderFragment CreateLink => @<DialogLink DialogId="@CREATE_ID" Text="@Localizer["CreatePortfolio"]" OnOpening="ReadPeopleAsync"/>;
 

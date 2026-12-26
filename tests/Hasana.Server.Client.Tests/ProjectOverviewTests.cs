@@ -43,7 +43,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(tab, page.Find("#view-overview").TextContent);
         Assert.Equal("true", page.Find("#view-overview").GetAttribute("aria-selected"));
-        Assert.Equal([code == "en" ? "Status updates" : "تحديثات الحالة", description, code == "en" ? "Decisions" : "القرارات", code == "en" ? "Finished work" : "العمل المنجز", activity, code == "en" ? "Project owner" : "مالك المشروع", code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية"], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([description, code == "en" ? "Status updates" : "تحديثات الحالة", code == "en" ? "Finished work" : "العمل المنجز", activity, code == "en" ? "Project roles" : "أدوار المشروع", code == "en" ? "Key resources" : "الموارد الأساسية"], page.FindAll("#project-overview h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(tasks, page.Find("#overview-counts-card").GetAttribute("aria-label"));
         Assert.Equal(empty, page.Find("#project-activity-section p").TextContent);
         Assert.Equal([code == "en" ? "Late" : "متأخرة", intake, review, decision], page.FindAll("#overview-counts-card a span:first-child").Select(label => label.TextContent));
@@ -267,7 +267,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         Server.Answer<IProjectService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), new[] { huda, MONA });
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(heading, page.Find("#project-owner-card h2").TextContent.Trim());
+        Assert.Contains(heading, page.FindAll(".overview-strip .fact-name").Select(name => name.TextContent));
         Assert.Equal(MONA.Name, page.Find("#project-owner").TextContent.Trim());
         Assert.Empty(Server.CallsTo<IProjectService>(service => service.GetOwnerCandidatesAsync(0, default)));
         page.Find("#project-owner").Click();
@@ -313,7 +313,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         page.Find("#project-owner").Click();
         page.Find("#project-owner-option-1").Click();
 
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#project-owner-card [role=alert]")));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role=alert]")));
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["Mona Al-Saud"], page.FindAll("#overview-members .list-col-grow").Select(member => member.TextContent));
-        Assert.Equal(["project-status-updates", "project-description-section", "project-owner-card", "project-roles-card", "project-key-resources-card", "project-decisions-card", "project-members-card", "activity-grid", "project-activity-section"],
+        Assert.Equal(["project-description-section", "project-status-updates", "project-roles-card", "project-key-resources-card", "project-members-card", "activity-grid", "project-activity-section"],
             page.FindAll("#project-overview section").OrderBy(section => PhoneOrderOf(section)).Select(section => section.Id));
         Assert.All(new[] { ".overview-main > section", ".overview-side > section" }.Select(page.FindAll),
             column => Assert.Equal(column.OrderBy(PhoneOrderOf).Select(section => section.Id), column.Select(section => section.Id)));

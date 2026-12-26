@@ -1,5 +1,6 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.RemoteService;
+using Hasana.Server.Client.ProjectEdits;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
@@ -83,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUndoOffers, UndoOffers>();
         services.AddScoped<IUndoableDependencies, UndoableDependencies>();
         services.AddScoped<IUndoableDates, UndoableDates>();
+        services.AddScoped<IProjectEditor, ProjectEditor>();
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
         services.AddSingleton<IChangeFeed>(provider =>
         {

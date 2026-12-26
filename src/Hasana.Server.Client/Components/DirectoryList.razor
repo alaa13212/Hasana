@@ -1,0 +1,49 @@
+@typeparam TItem where TItem : class, IDirectoryItem
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+
+@if (Groups.Count == 0 || (Groups.Count == 1 && !IsByTeam))
+{
+    @Table((Id, Items))
+}
+else
+{
+    <div class="directory-groups">
+        @foreach (DirectoryGroup<TItem> group in Groups)
+        {
+            <PageSection @key="group.Key" Id="@($"{group.Key}-{Id}")" Heading="@HeadingOf(group)" HeadingHref="@(group.Team is { } team ? TeamLink.PathOf(team.TeamId) : null)">
+                @Table(($"{Id}{(group.Key == DirectoryGroup<TItem>.YOURS ? null : $"-{group.Key}")}", group.Items))
+            </PageSection>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The element id of the first table, which the others' ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The projects or portfolios listed; null while they load.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    /// <summary>Whether they are listed team by team, rather than the reader's own before the others.</summary>
+    [Parameter]
+    public bool IsByTeam { get; set; }
+
+    /// <summary>The words over the reader's own.</summary>
+    [Parameter, EditorRequired]
+    public string YoursHeading { get; set; } = string.Empty;
+
+    /// <summary>The words over the others.</summary>
+    [Parameter, EditorRequired]
+    public string OthersHeading { get; set; } = string.Empty;
+
+    /// <summary>The table with the element id and items given; it shows what stands for none when they are none.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<(string Id, IReadOnlyList<TItem>? Items)> Table { get; set; } = null!;
+
+    private IReadOnlyList<DirectoryGroup<TItem>> Groups => Items is not { } items ? [] : IsByTeam ? DirectoryGroup<TItem>.ByTeam(items) : DirectoryGroup<TItem>.ByReader(items);
+
+    private string HeadingOf(DirectoryGroup<TItem> group) => group.Team is { } team ? team.TeamName.Isolated() : group.Key == DirectoryGroup<TItem>.YOURS ? YoursHeading : OthersHeading;
+}

@@ -5460,9 +5460,6 @@
   <data name="KeyResources" xml:space="preserve">
     <value>Key resources</value>
   </data>
-  <data name="NoKeyResources" xml:space="preserve">
-    <value>No Key resources yet.</value>
-  </data>
   <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
     <value>posted the status update “{0}”</value>
   </data>
@@ -6510,8 +6507,59 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>Show what {0} lists</value>
   </data>
-  <data name="LatestFinish" xml:space="preserve">
-    <value>Latest finish</value>
+  <data name="PortfolioProjectsOne" xml:space="preserve">
+    <value>{0} project</value>
+  </data>
+  <data name="PortfolioProjectsTwo" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="PortfolioProjectsFew" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="PortfolioProjectsMany" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="PortfolioProjectsOther" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="PortfolioAtAGlance" xml:space="preserve">
+    <value>How the projects stand</value>
+  </data>
+  <data name="PortfolioRuns" xml:space="preserve">
+    <value>Earliest start to latest finish</value>
+  </data>
+  <data name="ShowOnlyThese" xml:space="preserve">
+    <value>Show only these projects</value>
+  </data>
+  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
+    <value>No project here stands so.</value>
+  </data>
+  <data name="PortfolioTimelineEmpty" xml:space="preserve">
+    <value>None of the projects shown has a start date or Target finish.</value>
+  </data>
+  <data name="PortfolioUndated" xml:space="preserve">
+    <value>Projects with no dates</value>
+  </data>
+  <data name="PortfolioStandingOnTrack" xml:space="preserve">
+    <value>On track</value>
+  </data>
+  <data name="PortfolioStandingAtRisk" xml:space="preserve">
+    <value>At risk</value>
+  </data>
+  <data name="PortfolioStandingOffTrack" xml:space="preserve">
+    <value>Off track</value>
+  </data>
+  <data name="PortfolioStandingOnHold" xml:space="preserve">
+    <value>On hold</value>
+  </data>
+  <data name="PortfolioStandingEnded" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="PortfolioStandingUnsaid" xml:space="preserve">
+    <value>No status yet</value>
+  </data>
+  <data name="PortfolioStandingLate" xml:space="preserve">
+    <value>Late</value>
   </data>
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>A portfolio cannot list itself, directly or through the portfolios in it.</value>
@@ -6542,9 +6590,6 @@
   </data>
   <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
     <value>That is not a team or a portfolio, so it has no Workload.</value>
-  </data>
-  <data name="PortfolioSummaryColumn" xml:space="preserve">
-    <value>Summary</value>
   </data>
   <data name="PortfolioColumnOwningTeam" xml:space="preserve">
     <value>Owning team</value>
@@ -6965,6 +7010,24 @@
   </data>
   <data name="ProjectDatesOf" xml:space="preserve">
     <value>Project dates: {0}</value>
+  </data>
+  <data name="ShortStatusUpdateTitle" xml:space="preserve">
+    <value>Status on {0}</value>
+  </data>
+  <data name="OpenPerson" xml:space="preserve">
+    <value>Open {0}</value>
+  </data>
+  <data name="ProjectOwnerOf" xml:space="preserve">
+    <value>Project owner of {0}: {1}</value>
+  </data>
+  <data name="ProjectStatusOf" xml:space="preserve">
+    <value>Status of {0}: {1}</value>
+  </data>
+  <data name="SetProjectStatus" xml:space="preserve">
+    <value>Set the status</value>
+  </data>
+  <data name="ProjectDatesOfNamed" xml:space="preserve">
+    <value>Dates of {0}: {1}</value>
   </data>
   <data name="ProjectFinishBy" xml:space="preserve">
     <value>Target finish {0}</value>
@@ -13814,6 +13877,36 @@
   </data>
   <data name="OtherProjects" xml:space="preserve">
     <value>Other projects</value>
+  </data>
+  <data name="YourPortfolios" xml:space="preserve">
+    <value>Your portfolios</value>
+  </data>
+  <data name="OtherPortfolios" xml:space="preserve">
+    <value>Other portfolios</value>
+  </data>
+  <data name="FindPortfolio" xml:space="preserve">
+    <value>Find a portfolio or team</value>
+  </data>
+  <data name="NoPortfolioFound" xml:space="preserve">
+    <value>No portfolio matches “{0}”.</value>
+  </data>
+  <data name="GroupByTeam" xml:space="preserve">
+    <value>Group by team</value>
+  </data>
+  <data name="PortfolioLateOne" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="PortfolioLateTwo" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="PortfolioLateFew" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="PortfolioLateMany" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="PortfolioLateOther" xml:space="preserve">
+    <value>{0} late</value>
   </data>
   <data name="FindProject" xml:space="preserve">
     <value>Find a project, team or owner</value>

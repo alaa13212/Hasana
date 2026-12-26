@@ -106,8 +106,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         string delivery = $"#portfolio-project-{DefaultServerAnswers.LAUNCH}";
         Assert.Contains(progress, page.Find($"{delivery} .headline-progress").TextContent, StringComparison.Ordinal);
         Assert.Equal(status, page.Find($"{delivery} .status-badge").TextContent);
-        Assert.Contains("text-error", page.Find($"{delivery} .headline-finish").ClassList);
-        Assert.Equal(late, page.Find($"{delivery} .headline-late").TextContent);
+        Assert.NotEmpty(page.FindAll($"{delivery} [data-fact=dates] .text-error"));
+        Assert.Equal(late, page.Find($"{delivery} .project-late").TextContent);
         string backlog = $"#portfolio-project-{DefaultServerAnswers.IDEAS}";
         Assert.Contains(open, page.Find($"{backlog} .headline-open").TextContent, StringComparison.Ordinal);
         Assert.Contains("7", page.Find($"{backlog} .headline-open").TextContent, StringComparison.Ordinal);
@@ -175,18 +175,18 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "On track", "At risk", "Off track", "Latest finish")]
-    [InlineData("ar", "على المسار", "معرّض للخطر", "خارج المسار", "آخر موعد انتهاء")]
-    public void A_nested_row_shows_its_rollup_and_opens_in_place_with_what_it_lists(string code, string onTrack, string atRisk, string offTrack, string latest)
+    [InlineData("en", "2 On track, 1 At risk", "3 projects")]
+    [InlineData("ar", "2 على المسار، 1 معرّض للخطر", "3 مشاريع")]
+    public void A_nested_row_shows_its_rollup_and_opens_in_place_with_what_it_lists(string code, string standings, string projects)
     {
         UseLanguage(code);
         AnswerNested();
         IRenderedComponent<PortfolioPage> page = Show();
 
         string row = $"#portfolio-portfolio-{LAUNCHES}";
-        Assert.Equal([onTrack, atRisk, offTrack], page.FindAll($"{row} .rollup-count .status-badge").Select(badge => badge.TextContent));
-        Assert.Equal(["2", "1", "0"], page.FindAll($"{row} .rollup-count .rollup-value").Select(value => value.TextContent));
-        Assert.Contains(latest, page.Find($"{row} .rollup-finish").TextContent, StringComparison.Ordinal);
+        Assert.Equal(standings, page.Find($"{row} [role=img]").GetAttribute("aria-label"));
+        Assert.Equal(projects, page.Find($"{row} [data-fact=progress] .portfolio-cell").TextContent.Trim());
+        Assert.NotEmpty(page.FindAll($"{row} [data-fact=dates] .rollup-finish"));
         Assert.Equal(PortfolioLink.PathWithTrailOf(LAUNCHES, [DefaultServerAnswers.ROADMAP]), page.Find($"{row} a.row-link").GetAttribute("href"));
         Assert.Contains("portfolio-open", page.Find($"#portfolio-open-{LAUNCHES}").ClassList);
         page.Find($"#portfolio-open-{LAUNCHES}").Click();
@@ -391,7 +391,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private void AnswerNested()
     {
-        NestedPortfolioRow launches = new(9, LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)), []);
+        NestedPortfolioRow launches = new(9, LAUNCHES, "Launches", ItemVisibility.Public, "Art", new PortfolioRollup(2, 1, 0, new DateOnly(2027, 3, 1)) { ProjectCount = 3 }, []);
         PortfolioDetail top = DefaultServerAnswers.ROADMAP_DETAIL with { Portfolios = [launches] };
         PortfolioDetail inside = DefaultServerAnswers.ROADMAP_DETAIL with
         {

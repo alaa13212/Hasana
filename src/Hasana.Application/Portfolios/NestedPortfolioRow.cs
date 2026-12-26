@@ -13,8 +13,11 @@ public sealed record NestedPortfolioRow(
     ItemVisibility Visibility,
     string TeamName,
     PortfolioRollup Rollup,
-    IReadOnlyList<PortfolioFieldAnswer> Values)
+    IReadOnlyList<PortfolioFieldAnswer> Values) : IPortfolioRow
 {
+    /// <summary>The id of the team that owns it.</summary>
+    public long TeamId { get; init; }
+
     /// <summary>The goals it is connected to that the reader may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalSummary> Goals { get; init; } = [];
 
@@ -26,6 +29,7 @@ public sealed record NestedPortfolioRow(
         new(listing.Item.Id, readout.Portfolio.Id, readout.Portfolio.Name, readout.Portfolio.Visibility, readout.Portfolio.Team.Name, readout.Rollup,
             listing.Item.Values.Select(PortfolioFieldAnswer.From).ToList())
         {
+            TeamId = readout.Portfolio.TeamId,
             Goals = listing.Goals,
         };
 }

@@ -5460,9 +5460,6 @@
   <data name="KeyResources" xml:space="preserve">
     <value>الموارد الأساسية</value>
   </data>
-  <data name="NoKeyResources" xml:space="preserve">
-    <value>لا توجد موارد أساسية بعد.</value>
-  </data>
   <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
     <value>نشر تحديث الحالة «{0}»</value>
   </data>
@@ -6510,8 +6507,59 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>إظهار ما تدرجه {0}</value>
   </data>
-  <data name="LatestFinish" xml:space="preserve">
-    <value>آخر موعد انتهاء</value>
+  <data name="PortfolioProjectsOne" xml:space="preserve">
+    <value>مشروع واحد</value>
+  </data>
+  <data name="PortfolioProjectsTwo" xml:space="preserve">
+    <value>مشروعان</value>
+  </data>
+  <data name="PortfolioProjectsFew" xml:space="preserve">
+    <value>{0} مشاريع</value>
+  </data>
+  <data name="PortfolioProjectsMany" xml:space="preserve">
+    <value>{0} مشروعًا</value>
+  </data>
+  <data name="PortfolioProjectsOther" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="PortfolioAtAGlance" xml:space="preserve">
+    <value>كيف تسير المشاريع</value>
+  </data>
+  <data name="PortfolioRuns" xml:space="preserve">
+    <value>من أبكر بداية إلى آخر انتهاء</value>
+  </data>
+  <data name="ShowOnlyThese" xml:space="preserve">
+    <value>عرض هذه المشاريع فقط</value>
+  </data>
+  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
+    <value>لا يوجد هنا مشروع على هذه الحال.</value>
+  </data>
+  <data name="PortfolioTimelineEmpty" xml:space="preserve">
+    <value>ليس لأي من المشاريع المعروضة تاريخ بداية أو انتهاء مستهدف.</value>
+  </data>
+  <data name="PortfolioUndated" xml:space="preserve">
+    <value>مشاريع بلا تواريخ</value>
+  </data>
+  <data name="PortfolioStandingOnTrack" xml:space="preserve">
+    <value>على المسار</value>
+  </data>
+  <data name="PortfolioStandingAtRisk" xml:space="preserve">
+    <value>معرّض للخطر</value>
+  </data>
+  <data name="PortfolioStandingOffTrack" xml:space="preserve">
+    <value>خارج المسار</value>
+  </data>
+  <data name="PortfolioStandingOnHold" xml:space="preserve">
+    <value>معلّق</value>
+  </data>
+  <data name="PortfolioStandingEnded" xml:space="preserve">
+    <value>منتهٍ</value>
+  </data>
+  <data name="PortfolioStandingUnsaid" xml:space="preserve">
+    <value>لا حالة بعد</value>
+  </data>
+  <data name="PortfolioStandingLate" xml:space="preserve">
+    <value>متأخر</value>
   </data>
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
@@ -6542,9 +6590,6 @@
   </data>
   <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
     <value>هذا ليس فريقًا ولا محفظة، فليس له عبء عمل.</value>
-  </data>
-  <data name="PortfolioSummaryColumn" xml:space="preserve">
-    <value>الملخص</value>
   </data>
   <data name="PortfolioColumnOwningTeam" xml:space="preserve">
     <value>الفريق المالك</value>
@@ -6965,6 +7010,24 @@
   </data>
   <data name="ProjectDatesOf" xml:space="preserve">
     <value>تواريخ المشروع: {0}</value>
+  </data>
+  <data name="ShortStatusUpdateTitle" xml:space="preserve">
+    <value>الحالة في {0}</value>
+  </data>
+  <data name="OpenPerson" xml:space="preserve">
+    <value>فتح {0}</value>
+  </data>
+  <data name="ProjectOwnerOf" xml:space="preserve">
+    <value>مالك مشروع {0}: {1}</value>
+  </data>
+  <data name="ProjectStatusOf" xml:space="preserve">
+    <value>حالة {0}: {1}</value>
+  </data>
+  <data name="SetProjectStatus" xml:space="preserve">
+    <value>تحديد الحالة</value>
+  </data>
+  <data name="ProjectDatesOfNamed" xml:space="preserve">
+    <value>تواريخ {0}: {1}</value>
   </data>
   <data name="ProjectFinishBy" xml:space="preserve">
     <value>الانتهاء المستهدف {0}</value>
@@ -13814,6 +13877,36 @@
   </data>
   <data name="OtherProjects" xml:space="preserve">
     <value>مشاريع أخرى</value>
+  </data>
+  <data name="YourPortfolios" xml:space="preserve">
+    <value>محافظك</value>
+  </data>
+  <data name="OtherPortfolios" xml:space="preserve">
+    <value>محافظ أخرى</value>
+  </data>
+  <data name="FindPortfolio" xml:space="preserve">
+    <value>ابحث عن محفظة أو فريق</value>
+  </data>
+  <data name="NoPortfolioFound" xml:space="preserve">
+    <value>لا توجد محفظة تطابق «{0}».</value>
+  </data>
+  <data name="GroupByTeam" xml:space="preserve">
+    <value>تجميع حسب الفريق</value>
+  </data>
+  <data name="PortfolioLateOne" xml:space="preserve">
+    <value>{0} متأخر</value>
+  </data>
+  <data name="PortfolioLateTwo" xml:space="preserve">
+    <value>{0} متأخران</value>
+  </data>
+  <data name="PortfolioLateFew" xml:space="preserve">
+    <value>{0} متأخرة</value>
+  </data>
+  <data name="PortfolioLateMany" xml:space="preserve">
+    <value>{0} متأخرًا</value>
+  </data>
+  <data name="PortfolioLateOther" xml:space="preserve">
+    <value>{0} متأخر</value>
   </data>
   <data name="FindProject" xml:space="preserve">
     <value>ابحث عن مشروع أو فريق أو مالك</value>

@@ -1,33 +1,35 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Portfolios
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.Portfolios.Count == 0 && Shown.Count == 0)
+@if (Portfolios.Count == 0 && Projects.Count == 0)
 {
     <PortfolioNoteRow Id="@($"{IdPrefix}-empty")" Shape="Shape" Depth="Depth" Text="@EmptyText"/>
 }
-@foreach (NestedPortfolioRow row in Detail.Portfolios)
+@foreach (NestedPortfolioRow row in Portfolios)
 {
     <PortfolioItemRow @key="@($"portfolio-{row.PortfolioId}")" Id="@($"{IdPrefix}-portfolio-{row.PortfolioId}")" ItemId="row.PortfolioId" Name="@row.Name"
                       Href="@PortfolioLink.PathWithTrailOf(row.PortfolioId, Trail)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-portfolio-{row.PortfolioId}")" CanEdit="CanEdit" OnRemove="() => OnRemovePortfolio.InvokeAsync(row.PortfolioId)"
-                      ListingId="row.ItemId" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+                      ListingId="row.ItemId" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="NestedPortfolioRow.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
         <Lead>
             <ExpandButton Id="@($"{IdPrefix}-open-{row.PortfolioId}")" Class="portfolio-open" IsExpanded="_opened.Contains(row.PortfolioId)"
                           AriaLabel="@Localizer["ShowNestedPortfolio", row.Name.Isolated()]" OnClick="() => Toggle(row.PortfolioId)"/>
         </Lead>
-        <Summary>
-            <span class="portfolio-kind text-muted text-sm">@Localizer["PortfolioCardKind"]</span>
-            <PortfolioRollupLine Rollup="row.Rollup"/>
-        </Summary>
+        <Headline>
+            <PortfolioRollupCells Rollup="row.Rollup"/>
+        </Headline>
         <Cell Context="column">
             @switch (column)
             {
                 case PortfolioColumn.OwningTeam:
-                    <UserText Text="@row.TeamName"/>
+                    <a class="link link-hover" href="@TeamLink.PathOf(row.TeamId)"><UserText Text="@row.TeamName"/></a>
                     break;
                 case PortfolioColumn.Goals:
                     <PortfolioGoalsCell Goals="row.Goals"/>
@@ -40,17 +42,17 @@
         <NestedPortfolioRows @key="@($"nested-{row.PortfolioId}")" PortfolioId="row.PortfolioId" OpenedFromIds="Trail" Shape="Shape" Depth="Depth + 1"/>
     }
 }
-@foreach (PortfolioProjectRow row in Shown)
+@foreach (PortfolioProjectRow row in Projects)
 {
     <PortfolioItemRow @key="@($"project-{row.ProjectId}")" Id="@($"{IdPrefix}-project-{row.ProjectId}")" ItemId="row.ProjectId" Name="@row.Name"
                       Href="@ProjectLink.OverviewPathOf(row.ProjectId)" Visibility="row.Visibility" Shape="Shape" Depth="Depth"
                       RemoveId="@($"remove-portfolio-project-{row.ProjectId}")" CanEdit="CanEdit" OnRemove="() => OnRemoveProject.InvokeAsync(row.ProjectId)"
-                      ListingId="row.ItemId" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
-        <Summary>
-            <ProjectHeadlineLine ProjectId="row.ProjectId" Headline="row.Headline"/>
-        </Summary>
+                      ListingId="row.ItemId" OnNudged="places => NudgeAsync(row.ItemId, places)" IsColumnApplicable="row.IsColumnApplicable" Values="ValuesOf(row.Values)" OnSetValue="OnSetValue">
+        <Headline>
+            <PortfolioProjectHeadline Row="row" IdPrefix="@IdPrefix" OnEdit="OnEdit"/>
+        </Headline>
         <Cell Context="column">
-            <PortfolioProjectCell Row="row" Column="column"/>
+            <PortfolioProjectCell Row="row" Column="column" IdPrefix="@IdPrefix" OnEdit="OnEdit"/>
         </Cell>
     </PortfolioItemRow>
 }
@@ -94,20 +96,38 @@
     [Parameter]
     public EventCallback<PortfolioFieldValueForm> OnSetValue { get; set; }
 
-    /// <summary>The project rows shown: every readable project, less completed Delivery projects unless they are shown.</summary>
-    private IReadOnlyList<PortfolioProjectRow> Shown => Detail.Projects.Where(row => Shape.IsCompletedShown || !row.IsCompletedDelivery).ToList();
+    /// <summary>Runs with what the person changes of a project.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
+
+    /// <summary>Runs with where the person moves a row with the keyboard.</summary>
+    [Parameter]
+    public EventCallback<ItemPlace> OnMove { get; set; }
+
+    private IReadOnlyList<PortfolioProjectRow> Projects => Shape.ProjectsOf(Detail);
+
+    private IReadOnlyList<NestedPortfolioRow> Portfolios => Shape.PortfoliosOf(Detail);
 
     /// <summary>The ids of the portfolios opened on the way to a portfolio nested in this one.</summary>
     private IReadOnlyList<long> Trail => [.. OpenedFromIds, Detail.Id];
 
-    /// <summary>What shows when no row does: that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
+    /// <summary>What shows when no row does: that no project stands as asked, that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
     private string EmptyText =>
-        Detail.Projects.Count > 0 ? Localizer["OnlyCompletedPortfolioProjects"]
+        Shape.Standing is not null ? Localizer["NoPortfolioItemStandsSo"]
+        : Detail.Projects.Count > 0 ? Localizer["OnlyCompletedPortfolioProjects"]
         : Detail.HiddenItemCount > 0 ? Localizer["HiddenPortfolioItems".PluralKey(Detail.HiddenItemCount), Detail.HiddenItemCount]
         : Localizer["NoPortfolioItems"];
 
     /// <summary>The values a row shows: none in a portfolio opened in place, whose values are for its own fields and not the table's.</summary>
     private IReadOnlyList<PortfolioFieldAnswer> ValuesOf(IReadOnlyList<PortfolioFieldAnswer> values) => Depth == 0 ? values : [];
+
+    /// <summary>Moves a row one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private Task NudgeAsync(long itemId, int places)
+    {
+        List<long> rows = [.. Portfolios.Select(row => row.ItemId), .. Projects.Select(row => row.ItemId)];
+        int from = rows.IndexOf(itemId);
+        return Elements.NudgeAsync(new ListNudge(from, places, rows.Count) { HandleId = $"move-{itemId}" }, () => OnMove.InvokeAsync(new ItemPlace(itemId, from + places)));
+    }
 
     private void Toggle(long portfolioId)
     {

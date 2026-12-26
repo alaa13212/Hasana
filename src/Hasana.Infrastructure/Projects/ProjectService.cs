@@ -39,8 +39,9 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         IReadOnlyDictionary<long, ProjectTally> tallies = await headlines.ReadTalliesAsync(readable.Select(project => project.Id).ToList(), cancellationToken);
         HashSet<long> pinned = await db.PinnedProjectIdsAsync(scope, cancellationToken);
         HashSet<long> yours = await CallersProjectIdsAsync(cancellationToken);
+        IReadOnlySet<long> worked = await access.WorkedAmongAsync(readable.Select(project => project.TeamId).Distinct(), cancellationToken);
         DateOnly today = await TodayAsync(cancellationToken);
-        return readable.Select(project => ProjectSummary.From(project, new ProjectDirectoryEntry(pinned.Contains(project.Id), yours.Contains(project.Id), tallies[project.Id], today))).ToList();
+        return readable.Select(project => ProjectSummary.From(project, new ProjectDirectoryEntry(pinned.Contains(project.Id), yours.Contains(project.Id), tallies[project.Id], today) { CanEdit = worked.Contains(project.TeamId) })).ToList();
     }
 
     public Task<IReadOnlyList<ProjectSummary>> GetActiveProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects.Where(Project.IsActive), cancellationToken);

@@ -176,9 +176,9 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Decisions", "All decisions", "Picked", "No decisions yet.")]
-    [InlineData("ar", "القرارات", "كل القرارات", "مُختار", "لا توجد قرارات بعد.")]
-    public void The_Overview_shows_the_latest_Decisions_linking_to_the_tab(string code, string heading, string all, string picked, string none)
+    [InlineData("en", "Decisions", "All decisions", "Picked")]
+    [InlineData("ar", "القرارات", "كل القرارات", "مُختار")]
+    public void The_Overview_shows_the_latest_Decisions_linking_to_the_tab_and_nothing_where_there_are_none(string code, string heading, string all, string picked)
     {
         UseLanguage(code);
         AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW with { Decisions = [ProjectDecisionEntry.From(PICKED)] });
@@ -191,7 +191,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
 
         AnswerOverview(DefaultServerAnswers.LAUNCH_OVERVIEW);
-        Assert.Equal(none, Show(ProjectLink.OVERVIEW_VIEW).Find("#project-decisions-card p").TextContent);
+        Assert.Empty(Show(ProjectLink.OVERVIEW_VIEW).FindAll("#project-decisions-card"));
     }
 
     private static ProjectDecisions Listed(IReadOnlyList<ProjectDecision> asked, bool hasMore = false) =>
