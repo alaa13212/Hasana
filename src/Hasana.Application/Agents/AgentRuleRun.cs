@@ -37,19 +37,23 @@ public sealed record AgentRuleRun
     public required IReadOnlyList<AgentRuleName> Names { get; init; }
 
     /// <summary>The run <paramref name="run" />, with what <paramref name="readout" /> holds.</summary>
-    public static AgentRuleRun From(RuleRunView run, AgentRuleRunReadout readout) => new()
+    public static AgentRuleRun From(RuleRunView run, AgentRuleRunReadout readout)
     {
-        Id = run.Id,
-        At = run.At,
-        TaskId = run.Task.IsReadable ? run.Task.Id : null,
-        TaskName = run.Task.IsReadable ? run.Task.Name : AgentDependency.PRIVATE_NAME,
-        IsTaskDeleted = run.Task.IsDeleted,
-        Trigger = run.Trigger,
-        SetOffBy = run.SetOffBy,
-        IsStopped = run.IsStopped,
-        Actions = run.Actions.Select(action => action.WithComments(readout.NamedComments)).ToList(),
-        Names = AgentRuleName.ListOf(run.Actions.Select(action => action.Effect).OfType<RuleEffect>(), readout.Choices),
-    };
+        IReadOnlyList<AgentRuleName> names = AgentRuleName.ListOf(run.Actions.Select(action => action.Effect).OfType<RuleEffect>(), readout.Choices);
+        return new AgentRuleRun
+        {
+            Id = run.Id,
+            At = run.At,
+            TaskId = run.Task.IsReadable ? run.Task.Id : null,
+            TaskName = run.Task.IsReadable ? run.Task.Name : AgentDependency.PRIVATE_NAME,
+            IsTaskDeleted = run.Task.IsDeleted,
+            Trigger = run.Trigger,
+            SetOffBy = run.SetOffBy,
+            IsStopped = run.IsStopped,
+            Actions = run.Actions.Select(action => action.ForAgent(names, readout.NamedComments)).ToList(),
+            Names = names,
+        };
+    }
 }
 
 /// <summary>What is read beside the runs of a Rule: what names the ids in their actions, and what to show for each stored comment, with what it mentions named.</summary>

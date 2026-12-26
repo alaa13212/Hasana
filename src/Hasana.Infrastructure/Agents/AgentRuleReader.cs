@@ -17,7 +17,8 @@ internal sealed class AgentRuleReader(HasanaDbContext db, IRichText richText, IR
         if (projectId is null == teamId is null)
             throw new RefusedException(Refusal.AgentRulesNeedProjectOrTeam);
 
-        return AgentRules.From(await ReadAsync(new RuleHolder(projectId, teamId), cancellationToken));
+        ProjectRules read = await ReadAsync(teamId is { } intakeOf ? RuleHolder.OfIntake(intakeOf) : RuleHolder.OfProject(projectId!.Value), cancellationToken);
+        return AgentRules.From(new AgentRulesReadout(read, await NameCommentsAsync(read.Rules.SelectMany(rule => rule.Actions), cancellationToken)));
     }
 
     public async Task<AgentPage<AgentRuleRun>> ListRunsAsync(long ruleId, string? cursor, CancellationToken cancellationToken)
@@ -26,13 +27,12 @@ internal sealed class AgentRuleReader(HasanaDbContext db, IRichText richText, IR
         if (offset >= RuleRunsQuery.MAX_RUNS)
             throw new RefusedException(Refusal.InvalidAgentPage);
 
-        RuleHolder holder = await db.Rules.OfProjectsAndIntakes().Where(rule => rule.Id == ruleId).Select(rule => (RuleHolder?)new RuleHolder(rule.ProjectId, rule.TeamId)).SingleOrDefaultAsync(cancellationToken)
-                            ?? throw new RefusedException(Refusal.UnknownRule);
+        Rule rule = await db.Rules.OfProjectsAndIntakes().AsNoTracking().SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownRule);
         RuleRunList list = await rules.GetRunsAsync(new RuleRunsQuery { RuleId = ruleId, Pages = offset / RuleRunsQuery.PAGE_SIZE + 1 }, cancellationToken);
         List<RuleRunView> page = list.Runs.Skip(offset).ToList();
-        ProjectRules held = await ReadAsync(holder, cancellationToken);
-        RuleChoices choices = (held.Rules.FirstOrDefault(rule => rule.Id == ruleId) is { } read ? held.Choices.For(read) : held.Choices).With(list.Names);
-        AgentRuleRunReadout readout = new(choices, await NameCommentsAsync(page, cancellationToken));
+        ProjectRules held = await ReadAsync(rule.Holder, cancellationToken);
+        RuleChoices choices = (held.Rules.FirstOrDefault(item => item.Id == ruleId) is { } read ? held.Choices.For(read) : held.Choices).With(list.Names);
+        AgentRuleRunReadout readout = new(choices, await NameCommentsAsync(page.SelectMany(run => run.Actions).Select(action => action.Effect).OfType<RuleEffect>(), cancellationToken));
         int next = offset + page.Count;
         return new AgentPage<AgentRuleRun>(page.Select(run => AgentRuleRun.From(run, readout)).ToList(),
             page.Count > 0 && next < Math.Min(list.Total, RuleRunsQuery.MAX_RUNS) ? next.ToString(CultureInfo.InvariantCulture) : null, list.Total);
@@ -41,10 +41,10 @@ internal sealed class AgentRuleReader(HasanaDbContext db, IRichText richText, IR
     private Task<ProjectRules> ReadAsync(RuleHolder holder, CancellationToken cancellationToken) =>
         holder.TeamId is { } teamId ? rules.GetIntakeRulesAsync(teamId, cancellationToken) : rules.GetRulesAsync(holder.ProjectId!.Value, cancellationToken);
 
-    /// <summary>What an agent reads for each stored comment of the actions of <paramref name="runs" />.</summary>
-    private async Task<IReadOnlyDictionary<string, string>> NameCommentsAsync(IEnumerable<RuleRunView> runs, CancellationToken cancellationToken)
+    /// <summary>What an agent reads for each stored comment of <paramref name="effects" />.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> NameCommentsAsync(IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
     {
-        string[] comments = runs.SelectMany(run => run.Actions).Select(action => action.Effect?.Comment).OfType<string>().Distinct().ToArray();
+        string[] comments = effects.Select(effect => effect.Comment).OfType<string>().Distinct().ToArray();
         return comments.Zip(await richText.NameAllForAgentAsync(comments, isAddressKept: false, cancellationToken)).ToDictionary(pair => pair.First, pair => pair.Second);
     }
 }

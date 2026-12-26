@@ -81,7 +81,23 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
 
         Assert.Equal((RuleHolder.OfIntake(Cast.ArtId), "Art"), (read.Holder, read.HolderName));
         Assert.Equal([new AgentRuleName(RuleThing.Person, Cast.Mona.Id, "Mona Al-Saud", false), new AgentRuleName(RuleThing.Field, codename, null, true)], Assert.Single(read.Rules).Names);
-        Assert.Equal("Codename", (await ListAsync(lina, new { teamId = Cast.ArtId })).Rules[0].Names.Single(name => name.Thing == RuleThing.Field).Name);
+        Assert.Null(read.Rules[0].Actions[0].Value);
+        AgentRule known = Assert.Single((await ListAsync(lina, new { teamId = Cast.ArtId })).Rules);
+        Assert.Equal(("Codename", "Nadir"), (known.Names.Single(name => name.Thing == RuleThing.Field).Name, known.Actions[0].Value?.Text));
+    }
+
+    [Fact]
+    public async Task List_rules_gives_no_address_of_a_private_item_a_comment_mentions()
+    {
+        long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
+        long sketch = await Cast.Mona.QuickAddAsync(secret, "Hidden sketch");
+        await Rules.MakeAsync(("Tell", RuleCast.Added), RuleCast.Say($"See [x](hasana:task/{sketch}) with [x](hasana:person/{Cast.Dina.Id})"));
+        await using McpClient omar = await OpenAsync(Cast.Omar);
+
+        string comment = Assert.Single(Assert.Single((await ListAsync(omar, new { projectId = Cast.ProjectId })).Rules).Actions).Comment!;
+
+        Assert.DoesNotContain($"hasana:task/{sketch}", comment, StringComparison.Ordinal);
+        Assert.EndsWith($"with [@Dina Saleh](hasana:person/{Cast.Dina.Id})", comment, StringComparison.Ordinal);
     }
 
     [Fact]

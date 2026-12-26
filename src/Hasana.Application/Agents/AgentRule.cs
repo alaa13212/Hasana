@@ -1,4 +1,5 @@
 using Hasana.Application.Changes;
+using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
@@ -27,6 +28,7 @@ public sealed record AgentRule
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
     public required FilterGroup? Conditions { get; init; }
 
+    /// <summary>What the Rule does, in order; the value a private Custom field is set to is left out.</summary>
     public required IReadOnlyList<RuleEffect> Actions { get; init; }
 
     /// <summary>What the ids in the trigger, conditions and actions are called.</summary>
@@ -44,21 +46,25 @@ public sealed record AgentRule
     /// <summary>What the Rule did lately; null when it has no run in the days its runs are kept.</summary>
     public required RecentRuns? Recent { get; init; }
 
-    /// <summary>The Rule <paramref name="rule" /> of <paramref name="rules" />.</summary>
-    public static AgentRule From(RuleView rule, ProjectRules rules) => new()
+    /// <summary>The Rule <paramref name="rule" /> with what <paramref name="readout" /> holds.</summary>
+    public static AgentRule From(RuleView rule, AgentRulesReadout readout)
     {
-        Id = rule.Id,
-        Name = rule.Name,
-        IsOn = rule.IsOn,
-        Health = rule.Health,
-        Faults = rule.Faults,
-        Trigger = rule.Trigger,
-        Conditions = rule.Conditions,
-        Actions = rule.Actions,
-        Names = AgentRuleName.ListOf(rule, rules),
-        CanRunOnSubtasks = rule.CanRunOnSubtasks,
-        CanBeSetOffByRules = rule.CanBeSetOffByRules,
-        LastSave = rule.LastSave,
-        Recent = rule.Recent,
-    };
+        IReadOnlyList<AgentRuleName> names = AgentRuleName.ListOf(rule, readout.Rules);
+        return new AgentRule
+        {
+            Id = rule.Id,
+            Name = rule.Name,
+            IsOn = rule.IsOn,
+            Health = rule.Health,
+            Faults = rule.Faults,
+            Trigger = rule.Trigger,
+            Conditions = rule.Conditions,
+            Actions = rule.Actions.Select(action => action.ForAgent(names, readout.NamedComments)).ToList(),
+            Names = names,
+            CanRunOnSubtasks = rule.CanRunOnSubtasks,
+            CanBeSetOffByRules = rule.CanBeSetOffByRules,
+            LastSave = rule.LastSave,
+            Recent = rule.Recent,
+        };
+    }
 }

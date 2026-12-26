@@ -5,8 +5,8 @@ using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Agents;
 
-/// <summary>What something a Rule names by its id is called, or was before it went; <c>Name</c> is null for what is private and for what is gone without anyone knowing its name.</summary>
-/// <param name="IsPrivate">Whether the agent's person may not read the thing.</param>
+/// <summary>What something a Rule names by its id is called, or was before it went; <c>Name</c> is null for what is private and for what is gone when its name is not known or the agent's person may not know it.</summary>
+/// <param name="IsPrivate">Whether the thing is still there and the agent's person may not read it.</param>
 public sealed record AgentRuleName(RuleThing Thing, long Id, string? Name, bool IsPrivate)
 {
     /// <summary>What the steps of <paramref name="rule" /> name, each once, as far as <paramref name="rules" />, which it is one of, tell.</summary>
