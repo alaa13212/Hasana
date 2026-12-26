@@ -50,6 +50,7 @@ public sealed class NamedItemsTests
         [typeof(ReassignmentRow)] = Of((nameof(ReassignmentRow.Name), "ReassignmentRow.Id"), (nameof(ReassignmentRow.StatusName), OF_TASK)),
         [typeof(MemberLoad)] = Of(),
         [typeof(ProjectSummary)] = Of((nameof(ProjectSummary.Name), "ProjectSummary.Id"), (nameof(ProjectSummary.TeamName), TEAMS)),
+        [typeof(ProjectTally)] = Of(),
         [typeof(TeamList)] = Of(),
         [typeof(TeamSummary)] = Of((nameof(TeamSummary.Name), TEAMS)),
         [typeof(TeamRights)] = Of(),
