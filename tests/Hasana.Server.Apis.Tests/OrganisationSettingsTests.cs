@@ -296,7 +296,7 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
                 HasanaServer.WebOnly(builder);
                 builder.UseSetting(UploadCeiling.KEY, ceiling.ToInvariantString());
             }
-            : null);
+        : null);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
         await AddMemberAsync(server);
