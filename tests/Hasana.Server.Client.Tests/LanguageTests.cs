@@ -92,6 +92,18 @@ public sealed class LanguageTests
 
     [Theory]
     [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
+    public void A_language_keeps_one_culture_that_nobody_can_change(string code)
+    {
+        CultureInfo culture = Language.Find(code)!.CreateCulture();
+
+        Assert.Same(culture, Language.Find(code)!.CreateCulture());
+        Assert.True(culture.IsReadOnly);
+        Assert.Throws<InvalidOperationException>(() => culture.NumberFormat.NegativeSign = "~");
+        Assert.Throws<InvalidOperationException>(() => culture.DateTimeFormat.ShortDatePattern = "yyyy");
+    }
+
+    [Theory]
+    [MemberData(nameof(LocalisedContextBase.LANGUAGES), MemberType = typeof(LocalisedContextBase))]
     public void A_language_is_listed_only_when_it_translates_enough(string code)
     {
         HashSet<string> english = Keys(CultureInfo.InvariantCulture);
