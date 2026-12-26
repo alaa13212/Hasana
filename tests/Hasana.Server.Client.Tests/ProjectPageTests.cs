@@ -1009,8 +1009,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(heading, page.Find("#project-members-section h2").TextContent.Trim());
         Assert.Equal([DefaultServerAnswers.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
         Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
-        Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
-        Assert.DoesNotContain(DefaultServerAnswers.SAAD.Email, page.Find("#new-project-member").InnerHtml);
+        IReadOnlyList<string> offered = page.OptionsOf("new-project-member");
+        Assert.Equal(2, offered.Count);
+        Assert.DoesNotContain(offered, name => name.Contains(DefaultServerAnswers.SAAD.Name, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1025,7 +1026,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
             [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
         IRenderedComponent<ProjectSettingsPage> page = ShowSettings();
 
-        page.Find("#new-project-member").Change("1");
+        page.Pick("new-project-member", 0);
         page.Find("#add-project-member-form").Submit();
         page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").Click();
 

@@ -1,7 +1,8 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using System.Text.Json
 @using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
+@using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -9,66 +10,86 @@
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IDecisionRequestService DecisionRequestService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsOffered)
 {
-    <div class="request-approval">
-        <FormDialog TModel="object" Id="@ID" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
-                    Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget" IsUnsaved="IsUnsaved">
-            <Header>
-                @if (Choices.Count > 1)
-                {
-                    <ChoiceChips TValue="Choice" Id="review-kind" Label="@Localizer["ReviewKindLabel"]" Items="Choices" ItemText="TextOf" ItemKey="KeyOf"
-                                 IsPicked="choice => choice == Picked" ValueChanged="Pick"/>
-                }
-            </Header>
-            <ChildContent>
-                @if (Model is DecisionRequestForm decision)
-                {
-                    <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" Prefill="write => GuardOf(decision).Prefill(() => Print(decision), write)"/>
-                }
-                else
-                {
-                    <ReviewRequestFields @key="Model" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null"/>
-                }
-            </ChildContent>
-        </FormDialog>
-        @foreach (Choice choice in Choices.Where(choice => choice.TypeId is not null))
-        {
-            <button @key="choice" id="ask-type-@choice.TypeId" type="button" class="btn btn-ghost btn-sm" commandfor="@ID" command="show-modal"
-                    @onclick="() => Pick(choice)">
-                <UserText Text="@TextOf(choice)"/>
-            </button>
-        }
-    </div>
+    @if (!IsButtonElsewhere)
+    {
+        <div class="request-approval">
+            <ActionButton Id="@OpenId" Class="btn-ghost btn-sm" LeadingIcon="IconName.Checks" Text="@Localizer["RequestApproval"]" OnClick="OpenAsync"/>
+            @foreach (Choice choice in Choices.Where(choice => choice.TypeId is not null))
+            {
+                <ActionButton @key="choice" Id="@($"ask-type-{choice.TypeId}")" Class="btn-ghost btn-sm" Text="@TextOf(choice)" OnClick="() => OpenAsync(choice)">
+                    <UserText Text="@TextOf(choice)"/>
+                </ActionButton>
+            }
+        </div>
+    }
+    <InlineForm TModel="object" @ref="_form" Id="@ID" Section="@Section" Class="request-form" IsOpenedElsewhere="true" Title="@Localizer["RequestApproval"]" SubmitText="@Localizer["SendRequest"]"
+                FocusId="@(Model is DecisionRequestForm ? "decision-question" : null)" Model="Model" Send="SendAsync" OnOpening="ReadOnOpeningAsync" OnAccepted="AcceptedAsync" OnClosed="Forget" IsUnsaved="IsUnsaved">
+        <Header>
+            @if (Choices.Count > 1)
+            {
+                <ChoiceChips TValue="Choice" Id="review-kind" Class="is-segmented" Label="@Localizer["ReviewKindLabel"]" Items="Choices" ItemText="TextOf" ItemKey="KeyOf"
+                             IsPicked="choice => choice == Picked" ValueChanged="Pick"/>
+            }
+        </Header>
+        <ChildContent>
+            @if (Model is DecisionRequestForm decision)
+            {
+                <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" SuggestedId="_options.SuggestedId"
+                                Prefill="write => GuardOf(decision).Prefill(() => Print(decision), write)"/>
+            }
+            else
+            {
+                <ReviewRequestFields @key="Model" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null"/>
+            }
+        </ChildContent>
+    </InlineForm>
 }
 
 @code {
-    /// <summary>The element id of the dialog.</summary>
+    /// <summary>The element id of the form.</summary>
     public const string ID = "request-approval";
 
-    private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
+    private InlineForm<object> _form = null!;
+    private RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
     private DecisionRequestForm _decision = new();
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private Choice? _choice;
+
+    /// <summary>Whether the form was opened, until when a form whose button is in a menu reads nothing.</summary>
+    private bool _didOpen;
+
     private readonly Dictionary<Choice, object> _typed = [];
     private readonly Dictionary<DecisionRequestForm, LiveGuard<string>> _guards = [];
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    /// <summary>The task asked about.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    /// <summary>Whether a menu holds the button that opens the form.</summary>
+    [Parameter]
+    public bool IsButtonElsewhere { get; set; }
+
+    /// <summary>The section outlet the form stands in, as <see cref="DialogPlace.Section" /> tells; null to stand after its buttons.</summary>
+    [Parameter]
+    public string? Section { get; set; }
 
     /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
 
-    protected override ReadSource LoadsFor => new(Detail);
+    protected override ReadSource? LoadsFor => IsButtonElsewhere && !_didOpen ? null : new ReadSource(LastRead);
+
+    /// <summary>The element id of the button that opens the form.</summary>
+    private static string OpenId => InlineForm<object>.OpenIdOf(ID);
 
     private bool IsOffered => IsOfferedFor(Detail);
+
+    /// <summary>The signed-in person as who asks.</summary>
+    private PersonSummary Asker => PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty);
 
     /// <summary>The kinds left to ask, then the Review types the task offers that do not already wait.</summary>
     private IReadOnlyList<Choice> Choices =>
@@ -84,12 +105,27 @@
     /// <summary>Whether the person may ask for an approval on <paramref name="task" />.</summary>
     public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed();
 
+    /// <summary>Opens the form, or moves focus to it when it is open.</summary>
+    public Task OpenAsync() => _form.OpenAsync();
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         if (!IsOffered)
             return;
 
         _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);
+    }
+
+    private Task ReadOnOpeningAsync()
+    {
+        _didOpen = true;
+        return OnParametersSetAsync();
+    }
+
+    private Task OpenAsync(Choice choice)
+    {
+        Pick(choice);
+        return OpenAsync();
     }
 
     private void Pick(Choice choice)
@@ -141,7 +177,7 @@
     private string TextOf(Choice choice)
     {
         if (_options.Types.FirstOrDefault(type => type.Id == choice.TypeId) is not { } offered)
-            return Localizer.Name(choice.Kind);
+            return Localizer[choice.Kind == ReviewKind.DecisionRequest ? "AskDecision" : "AskApproval"];
 
         return offered.TeamName is null ? offered.Name : Localizer.OptionText(new OptionWords("ReviewTypeOfTeam", offered.Name), offered.TeamName);
     }
@@ -178,20 +214,33 @@
         if (request is DecisionRequestForm decision)
         {
             decision.TaskId = Detail.Id;
-            return DecisionRequestService.AskAsync(decision, CancellationToken.None);
+            DecisionRequestView asked = ViewOf(decision);
+            return Changes.MakeAsync(task => task.AskedToDecide(asked), () => DecisionRequestService.AskAsync(decision, CancellationToken.None));
         }
 
         RequestApprovalForm review = (RequestApprovalForm)request;
         review.TaskId = Detail.Id;
-        return Reviews.RequestApprovalAsync(review, CancellationToken.None);
+        List<DeliverableView> deliverables = review.Deliverables.Select(ViewOf).ToList();
+        return Changes.MakeAsync(task => task.AskedToReview(deliverables), () => Reviews.RequestApprovalAsync(review, CancellationToken.None));
     }
 
-    private async Task AcceptedAsync()
+    /// <summary>The Decision request that <paramref name="form" /> asks, as it shows until the server answers.</summary>
+    private DecisionRequestView ViewOf(DecisionRequestForm form) => DecisionRequestView.Asked(form, new UnsentDecisionRequest(Asker, Clock.GetUtcNow())
+    {
+        Decider = _options.Candidates.FirstOrDefault(person => person.Id == form.DeciderId),
+        Team = _options.Teams.FirstOrDefault(team => team.Id == form.TeamId),
+    });
+
+    /// <summary>The deliverable at <paramref name="place" /> of a request that <paramref name="form" /> asks, as it shows until the server answers.</summary>
+    private DeliverableView ViewOf(DeliverableForm form, int place) => DeliverableView.Asked(form, _options.Naming(form, new DeliverableAsking(-1 - place, Asker, Clock.GetUtcNow())));
+
+    private Task AcceptedAsync()
     {
         Forget();
-        await OnChanged.InvokeAsync();
+        _review = new RequestApprovalForm { Deliverables = [new DeliverableForm()] };
+        return OnChanged.InvokeAsync();
     }
 
-    /// <summary>One thing the dialog asks: a kind of review, or a Review type of that kind.</summary>
+    /// <summary>One thing the form asks: a kind of review, or a Review type of that kind.</summary>
     private sealed record Choice(ReviewKind Kind, long? TypeId = null);
 }

@@ -116,13 +116,18 @@ public sealed class DialogAbandonTests : LocalisedContextBase
             new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR], [], [], []));
         Review("Video");
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#change-review-open").Click();
         if (isAbandoned)
             pane.Find("#review-name-0").Change("Abandoned");
 
         Review("Audio");
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
         if (isAbandoned)
-            Close(pane, "change-review");
+        {
+            pane.Find("#change-review-cancel").Click();
+            pane.Find("#change-review-leave").Click();
+            pane.Find("#change-review-open").Click();
+        }
 
         Assert.Equal("Audio", ValueOf(pane, "#review-name-0"));
     }

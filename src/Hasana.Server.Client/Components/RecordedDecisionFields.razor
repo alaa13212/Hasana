@@ -8,52 +8,54 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-what")" Label="@Localizer["RecordedDecisionWhat"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.What"/>
-<RichTextField Id="@($"{Id}-why")" Label="@Localizer["RecordedDecisionWhy"]" CanMention="true" MentionProjectId="ProjectId" @bind-Value="Form.Why"/>
-<PeopleField Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" People="People" Value="Form.DeciderIds" ValueChanged="ids => Form.DeciderIds = ids.ToList()"/>
-<DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" @bind-Value="Form.DecidedOn"/>
-<span id="@($"{Id}-tasks-label")" class="label">@Localizer["RecordedDecisionTasks"]</span>
-@if (Form.TaskIds.Count > 0)
-{
-    <ItemList TItem="long" Id="@($"{Id}-tasks")" Items="Form.TaskIds" Label="@Localizer["RecordedDecisionTasks"]" IsPlain="true" EmptyText="@string.Empty">
-        <ItemTemplate Context="taskId">
-            <span class="list-col-grow"><UserText Text="@TaskName(taskId)"/></span>
-            <ActionButton Id="@($"{Id}-unlink-{taskId}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                          AriaLabel="@Localizer["RecordedDecisionUnlink", TaskName(taskId).Isolated()]" OnClick="() => Unlink(taskId)"/>
-        </ItemTemplate>
-    </ItemList>
-}
-@if (HiddenTaskCount > 0)
-{
-    <p id="@($"{Id}-private-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateTasks", HiddenTaskCount]</p>
-}
-@if (DeletedTaskCount > 0)
-{
-    <p id="@($"{Id}-deleted-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionDeletedTasks", DeletedTaskCount]</p>
-}
-<TaskPicker Id="@($"{Id}-link")" Label="@Localizer["RecordedDecisionLink"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="Link"/>
-<span id="@($"{Id}-supersedes-label")" class="label">@Localizer["RecordedDecisionSupersedes"]</span>
-@if (Picked.Count > 0)
-{
-    <ItemList TItem="SupersededDecisionView" Id="@($"{Id}-supersedes")" Items="Picked" Label="@Localizer["RecordedDecisionSupersedes"]" IsPlain="true" EmptyText="@string.Empty" ItemKey="@(earlier => earlier.Key)">
-        <ItemTemplate Context="earlier">
-            <span class="list-col-grow wrap-break-word"><SupersededDecisionName Decision="earlier"/></span>
-            <ActionButton Id="@($"{Id}-unsupersede-{earlier.Key}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
-                          AriaLabel="@Localizer["RecordedDecisionUnsupersede", (earlier.What ?? string.Empty).Isolated()]" OnClick="() => Unsupersede(earlier)"/>
-        </ItemTemplate>
-    </ItemList>
-}
-@if (PrivateSupersededCount > 0)
-{
-    <p id="@($"{Id}-private-superseded")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateSuperseded", PrivateSupersededCount]</p>
-}
-@if (ProjectId is not null)
-{
-    <EarlierDecisionPicker Id="@($"{Id}-supersede")" Label="@Localizer["RecordedDecisionSupersede"]" Placeholder="@Localizer["FindDecision"]" Find="FindDecisionsAsync" OnPick="Supersede"/>
-}
+<DecidedLine Id="@Id" People="People" DeciderIds="Form.DeciderIds" DeciderIdsChanged="ids => Form.DeciderIds = ids.ToList()" Date="Form.DecidedOn" DateChanged="date => Form.DecidedOn = date"/>
+<FoldedSection Id="@($"{Id}-extras")" Heading="@Localizer["RecordedDecisionMore"]" Class="form-more" IsUnfolded="_isUnfolded">
+    <RichTextField Id="@($"{Id}-why")" Label="@Localizer["RecordedDecisionWhy"]" CanMention="true" MentionProjectId="ProjectId" @bind-Value="Form.Why"/>
+    <span id="@($"{Id}-tasks-label")" class="label">@Localizer["RecordedDecisionTasks"]</span>
+    @if (Form.TaskIds.Count > 0)
+    {
+        <ItemList TItem="long" Id="@($"{Id}-tasks")" Items="Form.TaskIds" Label="@Localizer["RecordedDecisionTasks"]" IsPlain="true" EmptyText="@string.Empty">
+            <ItemTemplate Context="taskId">
+                <span class="list-col-grow"><UserText Text="@TaskName(taskId)"/></span>
+                <ActionButton Id="@($"{Id}-unlink-{taskId}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RecordedDecisionUnlink", TaskName(taskId).Isolated()]" OnClick="() => Unlink(taskId)"/>
+            </ItemTemplate>
+        </ItemList>
+    }
+    @if (HiddenTaskCount > 0)
+    {
+        <p id="@($"{Id}-private-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateTasks", HiddenTaskCount]</p>
+    }
+    @if (DeletedTaskCount > 0)
+    {
+        <p id="@($"{Id}-deleted-tasks")" class="text-muted text-sm">@Localizer["RecordedDecisionDeletedTasks", DeletedTaskCount]</p>
+    }
+    <TaskPicker Id="@($"{Id}-link")" Label="@Localizer["RecordedDecisionLink"]" Placeholder="@Localizer["FindTask"]" Find="FindAsync" OnPick="Link"/>
+    <span id="@($"{Id}-supersedes-label")" class="label">@Localizer["RecordedDecisionSupersedes"]</span>
+    @if (Picked.Count > 0)
+    {
+        <ItemList TItem="SupersededDecisionView" Id="@($"{Id}-supersedes")" Items="Picked" Label="@Localizer["RecordedDecisionSupersedes"]" IsPlain="true" EmptyText="@string.Empty" ItemKey="@(earlier => earlier.Key)">
+            <ItemTemplate Context="earlier">
+                <span class="list-col-grow wrap-break-word"><SupersededDecisionName Decision="earlier"/></span>
+                <ActionButton Id="@($"{Id}-unsupersede-{earlier.Key}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RecordedDecisionUnsupersede", (earlier.What ?? string.Empty).Isolated()]" OnClick="() => Unsupersede(earlier)"/>
+            </ItemTemplate>
+        </ItemList>
+    }
+    @if (PrivateSupersededCount > 0)
+    {
+        <p id="@($"{Id}-private-superseded")" class="text-muted text-sm">@Localizer["RecordedDecisionPrivateSuperseded", PrivateSupersededCount]</p>
+    }
+    @if (ProjectId is not null)
+    {
+        <EarlierDecisionPicker Id="@($"{Id}-supersede")" Label="@Localizer["RecordedDecisionSupersede"]" Placeholder="@Localizer["FindDecision"]" Find="FindDecisionsAsync" OnPick="Supersede"/>
+    }
+</FoldedSection>
 
 @code {
     private readonly Dictionary<long, string> _picked = new();
     private readonly Dictionary<EarlierDecisionKey, SupersededDecisionView> _found = new();
+    private bool _isUnfolded;
 
     /// <summary>What the element ids start with.</summary>
     [Parameter, EditorRequired]
@@ -90,6 +92,8 @@
     /// <summary>The id of the decision the form changes, which cannot supersede itself; null for a new one.</summary>
     [Parameter]
     public long? DecisionId { get; set; }
+
+    protected override void OnInitialized() => _isUnfolded = DecisionId is not null;
 
     private int PrivateSupersededCount => Supersedes.Count(earlier => earlier.IsPrivate);
 

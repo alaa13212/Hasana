@@ -1,4 +1,4 @@
-<details id="@Id" class="@($"flex flex-col gap-2 {Class}")">
+<details id="@Id" open="@IsUnfolded" class="@($"flex flex-col gap-2 {Class}")">
     <summary class="section-title cursor-pointer py-1">@Heading</summary>
     <div class="pt-2">
         @ChildContent
@@ -17,6 +17,10 @@
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Whether the section is unfolded from the start.</summary>
+    [Parameter]
+    public bool IsUnfolded { get; set; }
 
     /// <summary>What the section holds, hidden until unfolded.</summary>
     [Parameter, EditorRequired]

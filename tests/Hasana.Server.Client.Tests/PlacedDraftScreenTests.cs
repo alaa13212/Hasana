@@ -253,6 +253,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         UseLanguage("en");
         Review();
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        pane.Find("#verdict-5-Comment").Click();
         pane.Find("#verdict-comment-5").Input("Darker");
 
         Review(deliverable => deliverable with { CanAnswer = false });

@@ -1,0 +1,42 @@
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Application.WizardRounds
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="PersonSummary" Id="@($"wizard-ask-{Round.AttachmentId}")" Class="wizard-ask" Label="@Localizer["WizardAsked"]" ButtonLabel="@Localizer["WizardActionOn", Localizer["WizardAskPeople"], Round.Title.Isolated()]"
+                ButtonClass="btn btn-ghost btn-sm" Items="People" ItemText="person => person.Name" IsReader="person => person.Id == Me?.Id" SearchLabel="@Localizer["FindPerson"]" IsReading="_people is null" OnOpening="ReadAsync"
+                IsPicked="IsAsked" ValueChanged="Toggle">
+    <Face>
+        <Icon Name="IconName.Invite" Class="size-4"/>
+        <span>@Localizer["WizardAskPeople"]</span>
+    </Face>
+    <Leading Context="person"><PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/></Leading>
+    <Footer><p class="picker-none text-muted">@Localizer["WizardAskHint"]</p></Footer>
+</PropertyPicker>
+
+@code {
+    private IReadOnlyList<PersonSummary>? _people;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The round people are asked to answer.</summary>
+    [Parameter, EditorRequired]
+    public WizardRoundSummary Round { get; set; } = null!;
+
+    /// <summary>Runs with a person and whether they are asked now, for each the caller picks or takes off.</summary>
+    [Parameter, EditorRequired]
+    public Action<PersonSummary, bool> OnAsk { get; set; } = null!;
+
+    private IReadOnlyList<PersonSummary> People => _people ?? [];
+
+    private bool IsAsked(PersonSummary person) => Round.People.Any(known => known.IsAsked && known.Person.Id == person.Id);
+
+    private async Task ReadAsync() => _people ??= await Teams.GetPeopleAsync(CancellationToken.None).OrIfRefusedAsync([]);
+
+    private void Toggle(PersonSummary person) => OnAsk(person, !IsAsked(person));
+}

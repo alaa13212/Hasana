@@ -694,19 +694,19 @@ public sealed class WizardScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SARA]);
         IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT with { CanChange = true, People = [Asked(HUDA)] });
-        Assert.Contains("Checkout", pane.Find("#wizard-ask-1-open").GetAttribute("aria-label"));
-        pane.Find("#wizard-ask-1-open").Click();
-        Assert.Contains(asked, pane.Find("#wizard-ask-1").TextContent);
-        Assert.Contains("Huda Karim", TextOf(pane, "#wizard-asked-1-picked"));
-        pane.Find("#wizard-asked-1").Change("1");
-        pane.Find($"#wizard-asked-1-remove-{HUDA.Id}").Click();
+        Assert.Contains("Checkout", pane.Find("#wizard-ask-1").GetAttribute("aria-label"));
+        pane.Find("#wizard-ask-1").Click();
+        Assert.Equal(asked, pane.Find("#wizard-ask-1-options").GetAttribute("aria-label"));
+        Assert.Equal(["Huda Karim"], pane.FindAll("#wizard-ask-1-options .picker-option.is-current .truncate").Select(person => person.TextContent.Trim()));
         AssertFitsAPhone(pane);
-        pane.Find("#wizard-ask-1 form").Submit();
+        pane.FindAll("#wizard-ask-1-options .picker-option").Single(option => option.TextContent.Contains(SARA.Name, StringComparison.Ordinal)).Click();
+        pane.FindAll("#wizard-ask-1-options .picker-option").Single(option => option.TextContent.Contains(HUDA.Name, StringComparison.Ordinal)).Click();
 
-        WizardAskForm sent = Assert.Single(Server.Sent<IWizardRoundService, WizardAskForm>(service => service.ChangeAskedAsync(default!, default)));
-        Assert.Equal(ROUND_FILE, sent.AttachmentId);
-        Assert.Equal([SARA.Id], sent.PersonIds);
-        Assert.Equal([HUDA.Id], sent.RemovedPersonIds);
+        pane.WaitForAssertion(() => Assert.Equal(2, Server.Sent<IWizardRoundService, WizardAskForm>(service => service.ChangeAskedAsync(default!, default)).Count));
+        IReadOnlyList<WizardAskForm> sent = Server.Sent<IWizardRoundService, WizardAskForm>(service => service.ChangeAskedAsync(default!, default));
+        Assert.All(sent, form => Assert.Equal(ROUND_FILE, form.AttachmentId));
+        Assert.Equal([(SARA.Id, 0), (HUDA.Id, 1)], sent.Select(form => (Assert.Single(form.PersonIds.Concat(form.RemovedPersonIds)), form.RemovedPersonIds.Count)));
+        pane.Find("#wizard-ask-1").Click();
 
         Assert.Equal(close, TextOf(pane, "#wizard-close-1"));
         AnswerRound(CHECKOUT with { CanChange = true, IsClosed = true, People = [Asked(HUDA)] });
@@ -717,10 +717,29 @@ public sealed class WizardScreenTests : LocalisedContextBase
 
         pane.Find("#wizard-fold-1").Click();
         Assert.Equal(reopen, TextOf(pane, "#wizard-reopen-1"));
-        Assert.Empty(pane.FindAll("#wizard-ask-1-open"));
+        Assert.Empty(pane.FindAll("#wizard-ask-1"));
         AssertFitsAPhone(pane);
         pane.Find("#wizard-reopen-1").Click();
         Assert.Single(Server.CallsTo<IWizardRoundService>(service => service.ReopenAsync(0, default)));
+    }
+
+    [Fact]
+    public void A_person_asked_shows_at_once_and_goes_with_the_reason_when_that_is_refused()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SARA]);
+        TaskCompletionSource<object?> answer = Server.Hold<IWizardRoundService>(service => service.ChangeAskedAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT with { CanChange = true });
+
+        pane.SearchFor("wizard-ask-1", "Sara");
+        pane.Find("#wizard-ask-1-search").KeyDown("Enter");
+        pane.WaitForAssertion(() => Assert.Contains(SARA.Name, pane.Find("#wizard-round-1").TextContent, StringComparison.Ordinal));
+        pane.Find("#wizard-ask-1").Click();
+
+        answer.SetException(new RefusedException(Refusal.WizardRoundClosed));
+
+        pane.WaitForAssertion(() => Assert.DoesNotContain(SARA.Name, pane.Find("#wizard-round-1").TextContent, StringComparison.Ordinal));
+        Assert.NotEmpty(pane.FindAll("[role=alert]"));
     }
 
     [Theory]

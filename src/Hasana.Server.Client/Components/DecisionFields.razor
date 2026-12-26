@@ -7,37 +7,38 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <TextField Id="@($"{Id}-question")" Label="@Localizer["DecisionQuestion"]" IsWrapping="true" MaxLength="DecisionRound.MAX_QUESTION_LENGTH" @bind-Value="Form.Question"/>
-<OptionField TValue="long?" Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Items="DeciderIds" ItemText="DeciderText"
-             Value="Form.DeciderId" ValueChanged="SetDecider" ValueExpression="() => Form.DeciderId"/>
-<div class="request-row">
-    @if (Teams.Count > 0)
-    {
-        <OptionField TValue="long?" Id="@($"{Id}-team")" Label="@Localizer["ReviewerTeam"]" Items="TeamIds" ItemText="TeamText"
-                     Value="Form.TeamId" ValueChanged="SetTeam" ValueExpression="() => Form.TeamId"/>
-    }
-    <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
+<div class="ask-sentence">
+    @Localizer.WithUserText("AskToDecide", DeciderPicker, DuePicker)
 </div>
-<div class="request-extras">
+<FieldMessages Id="@($"{Id}-decider-refusal")" Field="FieldIdentifier.Create(() => Form.DeciderId)"/>
+@if (Form.TeamId is not null)
+{
+    <p id="@($"{Id}-team-hint")" class="field-hint text-muted">@Localizer["AskedTeamHint"]</p>
+}
+@foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
+{
+    <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
+        <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
+        <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
+        <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
+            <Icon Name="IconName.Close" Class="size-4"/>
+            @Localizer["RemoveOption"]
+        </button>
+    </fieldset>
+}
+<button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
+    <Icon Name="IconName.Plus" Class="size-4"/>
+    @Localizer["AddOption"]
+</button>
+<FoldedSection Id="@($"{Id}-more")" Heading="@Localizer["MoreOptions"]" Class="form-more" IsUnfolded="_isMoreShown">
     <RichTextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="Form.Context"/>
-    @foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
-    {
-        <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
-            <TextField Id="@($"{Id}-option-name-{index}")" Label="@Localizer["OptionName", index + 1]" MaxLength="DecisionOption.MAX_NAME_LENGTH" @bind-Value="option.Name"/>
-            <TextField Id="@($"{Id}-option-trade-off-{index}")" Label="@Localizer["OptionTradeOff"]" IsWrapping="true" MaxLength="DecisionOption.MAX_TRADE_OFF_LENGTH" @bind-Value="option.TradeOff"/>
-            <button id="@($"{Id}-remove-option-{index}")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Remove(option)">
-                <Icon Name="IconName.Close" Class="size-4"/>
-                @Localizer["RemoveOption"]
-            </button>
-        </fieldset>
-    }
-    <button id="@($"{Id}-add-option")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="() => Form.Options.Add(new DecisionOptionForm())">
-        <Icon Name="IconName.Plus" Class="size-4"/>
-        @Localizer["AddOption"]
-    </button>
     <ToggleField Id="@($"{Id}-required")" Label="@Localizer["DecisionRequiredToggle"]" @bind-Value="Form.IsRequired"/>
-</div>
+</FoldedSection>
 
 @code {
+    private bool _isMoreShown;
+    private bool _didSuggest;
+
     /// <summary>What the element ids start with.</summary>
     [Parameter]
     public string Id { get; set; } = "decision";
@@ -70,39 +71,44 @@
     [Parameter]
     public Action<Action> Prefill { get; set; } = write => write();
 
-    /// <summary>Nobody, then everyone who can be asked.</summary>
-    private IReadOnlyList<long?> DeciderIds => [null, .. Deciders.Select(person => (long?)person.Id)];
+    /// <summary>The id of the person a form that names nobody starts with; null for nobody.</summary>
+    [Parameter]
+    public long? SuggestedId { get; set; }
 
-    private IReadOnlyList<long?> TeamIds => [null, .. Teams.Select(team => (long?)team.Id)];
+    [CascadingParameter]
+    private EditContext Context { get; set; } = null!;
 
     /// <summary>The organisation's working calendar; null while it is read.</summary>
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>Puts the default date in a form that names none, once the calendar is read.</summary>
+    private IReadOnlyList<AskedParty> Parties => [.. Deciders.Select(AskedParty.From), .. Teams.Select(AskedParty.From)];
+
+    private RenderFragment DeciderPicker =>
+        @<AskedPicker Id="@($"{Id}-decider")" Label="@Localizer["Decider"]" Parties="Parties" Value="Parties.FirstOrDefault(party => party.Id == (party.IsTeam ? Form.TeamId : Form.DeciderId))" OnPick="Ask"/>;
+
+    private RenderFragment DuePicker =>
+        @<div><DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" HasShortcuts="true" @bind-Value="Form.AnswerBy"/></div>;
+
+    protected override void OnInitialized() => _isMoreShown = Form.Context.Length > 0 || Form.IsRequired;
+
+    /// <summary>Puts the person suggested in a form that names nobody, and the default date in one that names none, once each is read.</summary>
     protected override void OnParametersSet()
     {
+        if (!_didSuggest && SuggestedId is { } suggestedId && Form is { DeciderId: null, TeamId: null })
+        {
+            _didSuggest = true;
+            Prefill(() => Form.DeciderId = suggestedId);
+        }
+
         if (Calendar is { } calendar && Form.AnswerBy is null)
             Prefill(() => Form.AnswerBy = ReviewDue.Again(calendar, AnswerDays).Date);
     }
 
-    private string DeciderText(long? personId) =>
-        Localizer.PersonChoice(new PersonAmong(Deciders, personId), "PickDecider");
-
-    private string TeamText(long? teamId) =>
-        Teams.FirstOrDefault(candidate => candidate.Id == teamId) is { } team ? team.Name : Localizer["PickTeam"];
-
-    private void SetDecider(long? deciderId)
+    private void Ask(AskedParty? asked)
     {
-        Form.DeciderId = deciderId;
-        if (deciderId is not null)
-            Form.TeamId = null;
-    }
-
-    private void SetTeam(long? teamId)
-    {
-        Form.TeamId = teamId;
-        if (teamId is not null)
-            Form.DeciderId = null;
+        Form.DeciderId = asked is { IsTeam: false } ? asked.Id : null;
+        Form.TeamId = asked is { IsTeam: true } ? asked.Id : null;
+        Context.NotifyFieldChanged(FieldIdentifier.Create(() => Form.DeciderId));
     }
 }
