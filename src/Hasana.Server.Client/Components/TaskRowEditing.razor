@@ -9,7 +9,7 @@
 
 <RefusalAlert Refusal="Refusal"/>
 <AssignmentForms @ref="_forms" OnAssign="AssignAsync" OnSent="OnChanged"/>
-<CascadingValue Value="this">@ChildContent</CascadingValue>
+<CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
 
 @code {
     private IReadOnlyDictionary<long, TaskRowRights> _rights = new Dictionary<long, TaskRowRights>();

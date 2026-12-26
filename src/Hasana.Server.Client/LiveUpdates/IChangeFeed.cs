@@ -10,4 +10,10 @@ public interface IChangeFeed
     ///     after a break. Dispose the answer to stop.
     /// </summary>
     Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged);
+
+    /// <summary>
+    ///     As <see cref="WatchAsync" />, for a component that reads what it shows: runs <paramref name="onChanged" /> as well when the
+    ///     item may have changed between that read and the watch.
+    /// </summary>
+    StartedWatch Start(ReadItem read, Func<Task> onChanged);
 }

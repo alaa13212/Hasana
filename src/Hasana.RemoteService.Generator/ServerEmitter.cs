@@ -46,7 +46,7 @@ internal static class ServerEmitter
         string dispatch = method.ResultFqn is null ? "DispatchAsync" : $"DispatchAsync<{method.ResultFqn}>";
 
         code.AppendLine($"            group.MapPost(\"/{method.Route}\", RemoteDispatcher.Endpoint<{service.Fqn}>((__http, __service, __dispatcher) =>");
-        code.AppendLine($"                __dispatcher.{dispatch}(new RemoteCall(__http, {index}, RemoteBodyLimits.{BodyLimit(method.Auth)}), __arguments => __service.{method.Name}({arguments})))){Authorization(method.Auth)};");
+        code.AppendLine($"                __dispatcher.{dispatch}(new RemoteCall(__http, {index}, RemoteBodyLimits.{BodyLimit(method.Auth)}), __arguments => __service.{method.Name}({arguments})))){Authorization(method.Auth)}{Compression(method)};");
     }
 
     /// <summary>The name of the limit in <c>RemoteBodyLimits</c>.</summary>
@@ -65,6 +65,8 @@ internal static class ServerEmitter
 
         return ".RequireAuthorization()";
     }
+
+    private static string Compression(MethodModel method) => method.HasSecretAnswer ? string.Empty : ".WithMetadata(new CompressibleAnswer())";
 
     private static string Literal(string value) => "@\"" + value.Replace("\"", "\"\"") + "\"";
 }

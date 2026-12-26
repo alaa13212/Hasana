@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <TailwindSource Include="Styles/*.css;**/*.razor;wwwroot/index.html" Exclude="bin/**;obj/**" />
+    <TailwindSource Include="Styles/*.css;Styles/*.mjs;**/*.razor;wwwroot/index.html" Exclude="bin/**;obj/**" />
     <Content Include="$(TailwindOutput)" Condition="!Exists('$(TailwindOutput)')" />
   </ItemGroup>
 

@@ -5,7 +5,9 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -101,6 +103,52 @@ public sealed class WidgetDeadlinesTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_subtask_of_its_own_date_comes_only_when_someone_other_than_its_parents_assignee_has_it_or_it_is_a_Milestone()
+    {
+        long hero = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Hero");
+        await SubtaskAsync(("Nobody's", hero));
+        await SubtaskAsync(("Mona's", hero), _cast.Mona);
+        await SubtaskAsync(("Dina's", hero), _cast.Dina);
+        long milestone = await SubtaskAsync(("Launch", hero), _cast.Mona);
+        await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
+        long unassigned = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Unassigned hero");
+        await SubtaskAsync(("Mona's alone", unassigned), _cast.Mona);
+        _cast.MoveTo(MONDAY);
+
+        WidgetDeadlines shown = await ReadAsync(_cast.Mona);
+
+        Assert.Equal([(DeadlineKind.Task, "Dina's"), (DeadlineKind.Task, "Mona's alone"), (DeadlineKind.Milestone, "Launch")], shown.Items.Select(item => (item.Kind, item.Name)));
+        Assert.Equal((3, 0), (shown.TotalCount, shown.PrivateCount));
+    }
+
+    [Fact]
+    public async Task A_guest_sees_what_they_were_let_into_and_the_rest_as_a_bare_number_and_a_lead_above_sees_it_all()
+    {
+        TestWorkspace.Member guest = await _cast.Workspace.AddPersonToAsync("Guest Gamal", (_cast.ArtId, TeamRole.Guest));
+        long secret = await _cast.Mona.CreateProjectAsync("Secret deal", (_cast.ArtId, ItemVisibility.Private));
+        await SetCadenceAsync(secret, StatusCadence.Off);
+        long shared = await _cast.Mona.QuickAddOwnAsync(secret, "Close the deal");
+        await DueAsync(shared, MONDAY);
+        await SubtaskAsync(("Sign it", shared), _cast.Dina);
+        await DueAsync(await _cast.Mona.QuickAddOwnAsync(secret, "Find the next one"), MONDAY);
+        await DueAsync(await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero"), MONDAY);
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+        {
+            db.TaskFollowers.Add(new TaskFollower { TaskId = shared, PersonId = guest.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        _cast.MoveTo(MONDAY);
+
+        WidgetDeadlines ofGuest = await ReadAsync(guest, _cast.ArtId);
+        WidgetDeadlines ofLina = await ReadAsync(_cast.Lina, _cast.ArtId, _cast.StudioId);
+
+        Assert.Equal(["Close the deal", "Sign it", "Sketch the hero"], ofGuest.Items.Select(item => item.Name));
+        Assert.Equal((3, 1), (ofGuest.TotalCount, ofGuest.PrivateCount));
+        Assert.Equal((4, 0), (ofLina.TotalCount, ofLina.PrivateCount));
+    }
+
+    [Fact]
     public async Task The_first_ten_are_listed_and_all_of_them_when_asked()
     {
         for (int number = 1; number <= 11; number++)
@@ -119,6 +167,17 @@ public sealed class WidgetDeadlinesTests(PostgresContainer postgres) : IAsyncLif
     private Task<WidgetDeadlines> ReadPastAsync(TestWorkspace.Member reader) => Service(reader).GetAsync(new WidgetDeadlinesQuery { TeamIds = [_cast.ArtId], IsPast = true }, Ct);
 
     private IWidgetDeadlinesService Service(TestWorkspace.Member reader) => _cast.Workspace.Server.Api<IWidgetDeadlinesService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id));
+
+    /// <summary>Adds a subtask due on Monday, assigned to <paramref name="assignee" /> when there is one; answers its id.</summary>
+    private async Task<long> SubtaskAsync((string Name, long ParentId) subtaskToAdd, TestWorkspace.Member? assignee = null)
+    {
+        long subtask = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = subtaskToAdd.ParentId, Name = subtaskToAdd.Name }, Ct);
+        if (assignee is not null)
+            await _cast.Sami.AssignAsync(subtask, assignee.Id);
+
+        await DueAsync(subtask, MONDAY);
+        return subtask;
+    }
 
     private Task DueAsync(long taskId, DateOnly date) => _cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(taskId, date), Ct);
 

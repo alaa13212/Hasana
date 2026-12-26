@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Text.RegularExpressions;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Counts the queries a server sends its database, leaving out its writes.</summary>
-internal sealed class QueryCount : DbCommandInterceptor
+internal sealed partial class QueryCount : DbCommandInterceptor
 {
     private readonly ConcurrentQueue<string> _sent = new();
 
@@ -33,6 +34,12 @@ internal sealed class QueryCount : DbCommandInterceptor
     /// <summary>How many queries of the last <see cref="OfAsync" /> hold <paramref name="text" />.</summary>
     public int OfText(string text) => _sent.Count(query => query.ReplaceLineEndings("\n").Contains(text, StringComparison.Ordinal));
 
+    /// <summary>The queries of the last <see cref="OfAsync" /> that ask whether an id is among those of many tasks, as a value or beside another condition.</summary>
+    public IReadOnlyList<string> AskingAmongTasks() => _sent.Where(query => AmongTasks().IsMatch(query)).ToList();
+
+    /// <summary>How many queries of the last <see cref="OfAsync" /> hold a match of <paramref name="pattern" />.</summary>
+    public int OfPattern(Regex pattern) => _sent.Count(pattern.IsMatch);
+
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         if (eventData.CommandSource != CommandSource.SaveChanges)
@@ -40,4 +47,7 @@ internal sealed class QueryCount : DbCommandInterceptor
 
         return ValueTask.FromResult(result);
     }
+
+    [GeneratedRegex(@"(,|\bSELECT|\bOR) \w+\.\w+ IN \(\s*SELECT \w+\.id\s+FROM tasks AS ")]
+    private static partial Regex AmongTasks();
 }

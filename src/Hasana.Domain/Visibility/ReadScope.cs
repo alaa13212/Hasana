@@ -114,14 +114,13 @@ public sealed class ReadScope
     /// <summary>The tasks that a project satisfying <paramref name="projects" /> owns or lists, and the subtasks of those tasks.</summary>
     private static Expression<Func<TaskItem, bool>> ThroughProjects(Expression<Func<Project, bool>> projects)
     {
+        Expression<Func<TaskItem, Func<Project, bool>, bool>> throughProjects = (item, isSatisfied) =>
+            isSatisfied(item.Project)
+            || item.Homes.Any(home => home.ProjectId != item.ProjectId && isSatisfied(home.Project))
+            || item.Ancestors.Any(above =>
+                (above.Ancestor.ProjectId != item.ProjectId && isSatisfied(above.Ancestor.Project))
+                || above.Ancestor.Homes.Any(home => home.ProjectId != above.Ancestor.ProjectId && isSatisfied(home.Project)));
         ParameterExpression task = Expression.Parameter(typeof(TaskItem), "task");
-        ParameterExpression home = Expression.Parameter(typeof(TaskHome), "home");
-        Expression<Func<TaskItem, IEnumerable<TaskHome>>> homesOf = item => item.Homes;
-        Expression ownProject = Expression.Invoke(projects, Expression.Property(task, nameof(TaskItem.Project)));
-        Expression<Func<TaskHome, bool>> homeInProject = Expression.Lambda<Func<TaskHome, bool>>(
-            Expression.Invoke(projects, Expression.Property(home, nameof(TaskHome.Project))), home);
-        Expression<Func<IEnumerable<TaskHome>, Func<TaskHome, bool>, bool>> any = (homes, predicate) => homes.Any(predicate);
-        Expression anyHome = Expression.Invoke(any, Expression.Invoke(homesOf, task), homeInProject);
-        return WithSubtasks(Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(ownProject, anyHome), task));
+        return Expression.Lambda<Func<TaskItem, bool>>(Expression.Invoke(throughProjects, task, projects), task);
     }
 }
