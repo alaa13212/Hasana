@@ -119,11 +119,9 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         if (!request.Includes(SearchKind.Task))
             return SearchGroup<TaskResult>.Empty;
 
-        IOrderedQueryable<TaskItem> found = new TaskSearch(db).Find(request);
-        int total = await found.CountAsync(cancellationToken);
-        long[] shownIds = await found.Skip(request.Skip).Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
-        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, null), request.Scope, cancellationToken);
-        return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
+        FoundTasks found = await new TaskSearch(db).ReadAsync(request, cancellationToken);
+        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(found.ShownIds, null), request.Scope, cancellationToken);
+        return new SearchGroup<TaskResult>(results, found.Total - (found.ShownIds.Length - results.Count));
     }
 
     /// <summary>The tasks behind the number <paramref name="report" /> names that <paramref name="request" /> finds, the longest first.</summary>

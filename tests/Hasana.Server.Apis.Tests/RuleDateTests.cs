@@ -321,6 +321,28 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         Assert.Equal(["Deep"], await CheckAsync(13));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_day_that_passed_before_the_task_above_came_to_the_project_starts_nothing_unless_the_subtask_was_there_itself(bool isThere)
+    {
+        long deep = await MakeAsync("Deep", ON_DUE_DATE);
+        RuleForm form = RuleForm.From((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == deep), RuleHolder.OfProject(Cast.ProjectId));
+        form.CanRunOnSubtasks = true;
+        await Rules.Of(Cast.Mona).SaveRuleAsync(form, Ct);
+        long above = await Cast.Mona.QuickAddOwnAsync(await Cast.Mona.CreateProjectAsync("Ideas", Cast.ArtId), "Shared");
+        long part = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = above, Name = "Part" }, Ct);
+        long deepest = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = part, Name = "Detail" }, Ct);
+        await DueAsync(10, deepest);
+        if (isThere)
+            await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = deepest, ProjectId = Cast.ProjectId }, Ct);
+
+        Cast.MoveTo(Day(13));
+        await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = above, ProjectId = Cast.ProjectId }, Ct);
+
+        Assert.Equal(isThere ? ["Deep"] : [], await CheckAsync());
+    }
+
     /// <summary>Has <paramref name="meanwhile" /> happen while the Rule waits to run for the task with <paramref name="taskId" />.</summary>
     private async Task HappenAsync(Meanwhile meanwhile, long taskId)
     {

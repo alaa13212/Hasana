@@ -1,3 +1,4 @@
+using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.ActivityGrids;
@@ -207,7 +208,7 @@ public sealed class ActivityGridScreenTests : LocalisedContextBase
 
     private static IElement TabStop(IRenderedComponent<ActivityGrid> grid) => Assert.Single(grid.FindAll("button.activity-day[tabindex='0']"));
 
-    private static DateOnly DayOf(IElement square) => DateOnly.ParseExact(square.GetAttribute("data-date")!, "yyyy-MM-dd");
+    private static DateOnly DayOf(IElement square) => DateOnly.ParseExact(square.GetAttribute("data-date")!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Presses <paramref name="key" /> in the grid and tells which day the Tab key reaches after it.</summary>
     private static DateOnly Press(IRenderedComponent<ActivityGrid> grid, string key)

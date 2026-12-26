@@ -266,7 +266,7 @@ public sealed class CopiedReadsTests
     public async Task A_copy_whose_answer_has_another_form_counts_as_none()
     {
         await SignInAsync();
-        await _copies.KeepAsync(StoredRead.Find(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)])!, "{}");
+        await _copies.KeepAsync(StoredRead.Find(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)])!, new StoredAnswer("{}"));
         Disconnect();
 
         await AssertNoConnectionAsync(ReadAssignableAsync);

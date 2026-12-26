@@ -14,8 +14,8 @@ public interface IDeviceCopies
     /// <summary>Whether the answer stored for <paramref name="read" /> is recent enough not to be read again.</summary>
     Task<bool> IsFreshAsync(StoredRead read);
 
-    /// <summary>Stores <paramref name="json" /> as what Hasana now answers to <paramref name="read" />, unless everything is removed meanwhile; while nobody is signed in here only a public one, once somebody is.</summary>
-    Task KeepAsync(StoredRead read, string json);
+    /// <summary>Stores <paramref name="answer" /> as what Hasana now answers to <paramref name="read" />, unless everything is removed meanwhile; while nobody is signed in here only a public one, once somebody is.</summary>
+    Task KeepAsync(StoredRead read, StoredAnswer answer);
 
     /// <summary>Removes the answer stored for <paramref name="read" />.</summary>
     Task ForgetAsync(StoredRead read);
@@ -29,8 +29,8 @@ public interface IDeviceCopies
     /// <summary>The projects and tasks with a copy, the one read last first.</summary>
     Task<IReadOnlyList<LiveItem>> ListItemsAsync();
 
-    /// <summary>The reads about neither a project nor a task whose copy was made before <paramref name="time" />, the one read last first.</summary>
-    Task<IReadOnlyList<StoredRead>> ListUncheckedAsync(DateTimeOffset time);
+    /// <summary>The copies about neither a project nor a task, the one read last first.</summary>
+    Task<IReadOnlyList<StoredList>> ListListsAsync();
 
     /// <summary>Removes the copies about <paramref name="items" />.</summary>
     Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items);

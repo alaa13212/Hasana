@@ -38,9 +38,91 @@ dotnet_diagnostic.IDE0002.severity = warning
 # No unused usings.
 dotnet_diagnostic.IDE0005.severity = warning
 
+# No redundant casts, unreachable code, private members or values nothing reads, or redundant comparisons.
+dotnet_diagnostic.IDE0004.severity = warning
+dotnet_diagnostic.IDE0035.severity = warning
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+dotnet_diagnostic.IDE0059.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+dotnet_code_quality_unused_parameters = non_public:warning
+dotnet_diagnostic.IDE0100.severity = warning
+dotnet_diagnostic.IDE0110.severity = warning
+dotnet_diagnostic.IDE0150.severity = warning
+dotnet_diagnostic.CA1851.severity = warning
+
+# CODE_STANDARDS.md: Naming. The first rule that fits a symbol applies.
+dotnet_diagnostic.IDE1006.severity = warning
+dotnet_naming_style.screaming.capitalization = all_upper
+dotnet_naming_style.screaming.word_separator = _
+dotnet_naming_style.underscored.capitalization = camel_case
+dotnet_naming_style.underscored.required_prefix = _
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.interface.capitalization = pascal_case
+dotnet_naming_style.interface.required_prefix = I
+dotnet_naming_style.type_parameter.capitalization = pascal_case
+dotnet_naming_style.type_parameter.required_prefix = T
+
+dotnet_naming_symbols.local_names.applicable_kinds = local, parameter
+dotnet_naming_symbols.local_names.applicable_accessibilities = *
+dotnet_naming_rule.local_names.symbols = local_names
+dotnet_naming_rule.local_names.style = camel
+dotnet_naming_rule.local_names.severity = warning
+
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_rule.constant_fields.symbols = constant_fields
+dotnet_naming_rule.constant_fields.style = screaming
+dotnet_naming_rule.constant_fields.severity = warning
+
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.applicable_accessibilities = *
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_rule.static_readonly_fields.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_fields.style = screaming
+dotnet_naming_rule.static_readonly_fields.severity = warning
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = underscored
+dotnet_naming_rule.private_fields.severity = warning
+
+dotnet_naming_symbols.other_fields.applicable_kinds = field
+dotnet_naming_symbols.other_fields.applicable_accessibilities = *
+dotnet_naming_rule.other_fields.symbols = other_fields
+dotnet_naming_rule.other_fields.style = pascal
+dotnet_naming_rule.other_fields.severity = warning
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = interface
+dotnet_naming_rule.interfaces.severity = warning
+
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.type_parameters.applicable_accessibilities = *
+dotnet_naming_rule.type_parameters.symbols = type_parameters
+dotnet_naming_rule.type_parameters.style = type_parameter
+dotnet_naming_rule.type_parameters.severity = warning
+
+dotnet_naming_symbols.members.applicable_kinds = class, struct, enum, delegate, property, method, event, local_function
+dotnet_naming_symbols.members.applicable_accessibilities = *
+dotnet_naming_rule.members.symbols = members
+dotnet_naming_rule.members.style = pascal
+dotnet_naming_rule.members.severity = warning
+
+# The names of tests are sentences, and their casts give the values of a tuple the types they are compared with.
+[tests/**.cs]
+dotnet_diagnostic.IDE0004.severity = none
+dotnet_naming_symbols.members.applicable_kinds = class, struct, enum, delegate, property, event, local_function
+
 [*.{csproj,props,targets,json,yml,yaml,slnx}]
 indent_size = 2
 
-# What `dotnet ef migrations add` writes always has usings to spare.
+# What `dotnet ef migrations add` writes always has usings to spare and names every argument.
 [src/Hasana.Infrastructure/Database/Migrations/*.cs]
 dotnet_diagnostic.IDE0005.severity = none
+dotnet_diagnostic.HSN0026.severity = none

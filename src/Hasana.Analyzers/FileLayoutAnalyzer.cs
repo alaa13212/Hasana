@@ -36,7 +36,8 @@ public sealed class FileLayoutAnalyzer : DiagnosticAnalyzer
         Descriptors.MEMBER_ORDER,
         Descriptors.ASSEMBLY_MARKER,
         Descriptors.REGISTRATION_FILE,
-        Descriptors.HELPER_FOLDER);
+        Descriptors.HELPER_FOLDER,
+        Descriptors.REGION);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -45,6 +46,7 @@ public sealed class FileLayoutAnalyzer : DiagnosticAnalyzer
         context.RegisterSymbolAction(AnalyzePartial, SymbolKind.NamedType);
         context.RegisterSymbolAction(AnalyzeExtensionMethod, SymbolKind.Method);
         context.RegisterSyntaxTreeAction(AnalyzeFileName);
+        context.RegisterSyntaxTreeAction(AnalyzeRegions);
         context.RegisterSyntaxNodeAction(
             AnalyzeMemberOrder,
             SyntaxKind.ClassDeclaration,
@@ -97,6 +99,16 @@ public sealed class FileLayoutAnalyzer : DiagnosticAnalyzer
 
         Location location = first is BaseTypeDeclarationSyntax named ? named.Identifier.GetLocation() : first.GetLocation();
         context.ReportDiagnostic(Diagnostic.Create(Descriptors.FILE_NAME, location, typeName));
+    }
+
+    private static void AnalyzeRegions(SyntaxTreeAnalysisContext context)
+    {
+        SyntaxNode root = context.Tree.GetRoot(context.CancellationToken);
+        for (DirectiveTriviaSyntax? directive = root.GetFirstDirective(); directive is not null; directive = directive.GetNextDirective())
+        {
+            if (directive is RegionDirectiveTriviaSyntax)
+                context.ReportDiagnostic(Diagnostic.Create(Descriptors.REGION, directive.GetLocation()));
+        }
     }
 
     private static void AnalyzeMemberOrder(SyntaxNodeAnalysisContext context)
