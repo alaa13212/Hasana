@@ -246,7 +246,7 @@
                                     <ExpandButton Id="@($"task-expand-{row.Task.Id}")" IsExpanded="row.Subtasks is not null" AriaLabel="@Localizer["SubtasksOf", row.Task.Name.Isolated()]" OnClick="() => Toggle(row.Task)"/>
                                 }
                             </span>
-                            <CompletionCheck Task="row.Task" CanEdit="row.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((row.Task, CompletionCheck.StatusOf(isDone)))"/>
+                            <CompletionCheck Task="row.Task" CanEdit="row.CanComplete" OnToggle="isDone => OnStatus.InvokeAsync((row.Task, CompletionCheck.StatusOf(isDone)))"/>
                             <div class="task-name-line">
                                 <button id="@($"task-name-{row.Task.Id}")" type="button" class="task-name link" title="@row.Task.Name" @onclick="() => OnOpen.InvokeAsync(row.Task.Id)" @onclick:stopPropagation>
                                     <UserText Text="@row.Task.Name"/>
@@ -263,7 +263,7 @@
                     </div>
                     @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanEdit="Detail.CanEdit" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>

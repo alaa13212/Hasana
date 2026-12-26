@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOfferedForms, OfferedForms>();
         services.AddScoped<IRuleUseLookup, RuleUseLookup>();
         services.AddScoped<IRecentItems, RecentItems>();
+        services.AddScoped<IFilterChoiceMemory, FilterChoiceMemory>();
         services.AddScoped<IPageInView, PageInView>();
         services.AddScoped<IPaletteActions, PaletteActions>();
         services.AddScoped<ISignOut, SignOut>();

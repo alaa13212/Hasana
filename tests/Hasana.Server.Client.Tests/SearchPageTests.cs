@@ -7,6 +7,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
@@ -16,6 +17,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
@@ -180,6 +182,24 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Contains("task-done", page.Find("#search-task-22").ClassList);
         Assert.DoesNotContain("task-done", page.Find("#search-task-21").ClassList);
         Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .item-cell .truncate, .badge").Select(part => part.TextContent));
+    }
+
+    [Fact]
+    public async Task Checking_a_task_off_shows_it_done_at_once_and_open_again_when_the_server_refuses()
+    {
+        UseLanguage("en");
+        TaskResult found = new(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release") { Row = new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0), CanChange = true };
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>([found], 1) });
+        TaskCompletionSource<object?> pending = Server.Hold<ITaskService>(service => service.SetStatusAsync(default!, default));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        Task clicked = page.Find("#search-check-21").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal(("Done", "Done"), (page.Find("#search-check-21").GetAttribute("data-status"), page.Find("#search-task-21 .badge").TextContent));
+        Assert.Contains("task-done", page.Find("#search-task-21").ClassList);
+        pending.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        await clicked;
+        Assert.Equal(("ToDo", "To do"), (page.Find("#search-check-21").GetAttribute("data-status"), page.Find("#search-task-21 .badge").TextContent));
     }
 
     [Theory]

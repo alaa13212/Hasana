@@ -25,9 +25,12 @@ public static class NearDayText
             1 => localizer.Name(RelativeDay.Tomorrow),
             -1 => localizer.Name(RelativeDay.Yesterday),
             _ when distance > NEAR_DAYS => null,
-            _ => localizer[(days > 0 ? "InDays" : "PastDays").PluralKey(distance), distance.ToString(CultureInfo.CurrentCulture)],
+            _ => localizer.DaysAway(days),
         };
     }
+
+    /// <summary>The day <paramref name="date" /> counts from today, such as "in 3 days" or "10 days ago".</summary>
+    public static string CountedDay(this IStringLocalizer<Strings> localizer, FilterDate date) => localizer.DaysAway(date.Kind == RelativeDay.DaysAgo ? -date.Count : date.Count);
 
     /// <summary>The project's dates in <paramref name="range" /> as read today by <paramref name="calendar" />: after the word for the one date they are, or alone when they are both.</summary>
     public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => range switch
@@ -54,4 +57,10 @@ public static class NearDayText
     ///     none, and whole while the calendar is null, still being read.
     /// </summary>
     public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => WrittenRange.From(range, calendar?.Today).Text;
+
+    private static string DaysAway(this IStringLocalizer<Strings> localizer, int days)
+    {
+        int distance = Math.Abs(days);
+        return localizer[(days < 0 ? "PastDays" : "InDays").PluralKey(distance), distance.ToString(CultureInfo.CurrentCulture)];
+    }
 }

@@ -8,14 +8,19 @@
 @using Hasana.Application.Reports
 @using Hasana.Application.SavedSearches
 @using Hasana.Application.Search
+@using Hasana.Application.Tasks
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
+@inject ITaskService TaskService
+@inject IUndoOffers UndoOffers
 @inject NavigationManager Navigation
 @inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
@@ -26,11 +31,8 @@
         <PageHeading Text="@Localizer["Search"]" Actions="@(IsSearchable ? ShareTools : null)"/>
 
         <div class="search-tools">
-            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" IsStartAligned="true" CanSwitchKind="true"/>
-            @if (!Query.IsProjectsOnly)
-            {
-                <ReadyFilterLinks Search="Query" Shown="@FilterAddress.Write(Query.Where)"/>
-            }
+            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" CanSwitchKind="true"/>
+            <FilterBar QuickFilters="@(Query.IsProjectsOnly ? [] : QuickFilter.OfSearch)" Text="@BuilderText" TextChanged="WriteFilter"/>
         </div>
 
         @if (IsSavedGone)
@@ -41,11 +43,12 @@
         @if (!IsSearchable)
         {
             <p id="search-hint" class="text-muted text-sm">@Localizer["SearchHint"]</p>
-            <p id="search-operators-hint" class="text-muted text-sm">@Localizer["SearchHintOperators"]</p>
+            <SearchStart/>
         }
         else
         {
             <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
 
             @if (Query.Report is { IsValid: true } report)
             {
@@ -100,7 +103,7 @@
                         <span class="item-name">
                             @if (task.Row is { } row)
                             {
-                                <CompletionCheck Task="row" IdPrefix="search-"/>
+                                <CompletionCheck Task="row" IdPrefix="search-" CanEdit="task.CanChange" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row, CompletionCheck.StatusOf(isDone)))"/>
                             }
                             <a class="row-link task-name" href="@TaskAddress(task.Id)" title="@task.Name" aria-current="@(task.Id == _openTaskId ? "true" : null)"><UserText Text="@task.Name"/></a>
                         </span>
@@ -126,7 +129,7 @@
                                 <TaskDue Task="dated"/>
                             }
                         </span>
-                        <span class="item-cell"><StatusBadge Status="task.Status" TypeName="@task.StatusName"/></span>
+                        <span class="item-cell"><StatusBadge Status="ShownStatusOf(task)" TypeName="@(_asked.ContainsKey(task.Id) ? null : task.StatusName)"/></span>
                         @if (task.Reported is { Reviews: { Count: > 0 } reviews })
                         {
                             <ReportedReviewLines Reviews="reviews"/>
@@ -224,6 +227,10 @@
 
     private const string DECISION_DETAILS_ID = "search-recorded-decision-details";
 
+    /// <summary>The statuses asked for that the server has not answered yet, by task.</summary>
+    private readonly Dictionary<long, WorkStatus> _asked = [];
+
+    private StatusGuard _guard = null!;
     private SearchResults? _results;
     private bool _isLoading;
     private long _searchCount;
@@ -477,7 +484,22 @@
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query.OfKind(kind)) : null;
 
     private string TaskRowClass(TaskResult task) =>
-        $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
+        $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(ShownStatusOf(task).IsClosed() ? "task-done" : null)}";
+
+    private WorkStatus ShownStatusOf(TaskResult task) => _asked.TryGetValue(task.Id, out WorkStatus asked) ? asked : task.Status;
+
+    private async Task SetStatusAsync(StatusRequest request)
+    {
+        _asked[request.TaskId] = request.Status;
+        try
+        {
+            await ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+        }
+        finally
+        {
+            _asked.Remove(request.TaskId);
+        }
+    }
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
 

@@ -14,8 +14,7 @@
     <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
         <label class="@($"search-field input input-sm {(IsSearching ? "flex-wrap" : null)}")">
             <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-            <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter" OnClearSwitch="ClearSwitch"
-                         Report="Report" OnRemoveReport="RemoveReport"/>
+            <SearchChips Scope="Scope" Report="Report" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveReport="RemoveReport"/>
             <input id="@ID" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
                    aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.GoToSearch)" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.GoToSearch)" value="@_text" @oninput="Typed" @onclick="Open"/>
         </label>
@@ -36,10 +35,8 @@
         }
         else
         {
-            <div id="search-panel" class="search-panel z-20 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
-                <ReadyFilterLinks Search="SearchQuery.EMPTY.WithWords(_text).In(Scope)"/>
-                <FilterBuilder Id="search-filter" Text="@_draft" TextChanged="Draft" IsOpenAtFirst="true"/>
-                <ActionButton Id="search-panel-apply" Class="btn-primary btn-sm self-end" Text="@Localizer["FilterShowResults"]" IsDisabled="_draft is null" OnClick="Apply"/>
+            <div id="search-panel" class="search-panel z-20 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+                <SearchStart Search="SearchQuery.EMPTY.WithWords(_text).In(Scope)" AreFiltersOffered="true"/>
             </div>
         }
     }
@@ -54,7 +51,6 @@
     private SearchFinds _finds = null!;
     private SearchQuery _query = SearchQuery.EMPTY;
     private string _text = string.Empty;
-    private string? _draft;
     private bool _isPanelOpen;
     private SearchScope? _place;
     private bool _isPlaceDismissed;
@@ -104,7 +100,6 @@
         _place = place;
         _suggestions.Reading = TypedConditions.For(_query.Of);
         _isPanelOpen = false;
-        _draft = null;
         _suggestions.Clear();
         _finds.Clear();
         StateHasChanged();
@@ -115,7 +110,7 @@
 
     private async Task NameChipsAsync()
     {
-        if (await _names.LoadAsync(new SearchNameForm { Where = Where, Scope = Scope, Report = Report }))
+        if (await _names.LoadAsync(new SearchNameForm { Scope = Scope, Report = Report }))
             StateHasChanged();
     }
 
@@ -133,7 +128,7 @@
 
         if (_suggestions.Active is { } active)
             await SuggestAsync(active);
-        else if (IsSearching || _draft is not null || TypedConditions.Tasks.ExtractSettled(_text, OperatorNames).Words != _text)
+        else if (IsSearching || TypedConditions.Tasks.ExtractSettled(_text, OperatorNames).Words != _text)
             Search(false);
         else if (!string.IsNullOrWhiteSpace(_text))
             await _finds.LoadAsync(_text.Trim(), Scope);
@@ -149,10 +144,9 @@
     private void Search(bool isFinal)
     {
         _typing.Cancel();
-        FilterGroup? where = _draft is null ? Where : FilterAddress.Read(_draft);
-        TypedConditions reading = TypedConditions.For(where?.Of ?? FilterOf.Tasks);
+        TypedConditions reading = TypedConditions.For(Where?.Of ?? FilterOf.Tasks);
         SearchTyped typed = isFinal ? reading.Extract(_text, OperatorNames) : reading.ExtractSettled(_text, OperatorNames);
-        Show(_query.WithWords(typed.Words).WithFilter(typed.Within(where)).In(Scope));
+        Show(_query.WithWords(typed.Words).WithFilter(typed.Within(Where)).In(Scope));
     }
 
     /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
@@ -187,19 +181,7 @@
 
     private void RemoveReport() => Show(_query.WithoutReport());
 
-    private void RemoveCondition(int index)
-    {
-        FilterGroup rest = Where!.Without(index);
-        Show(_query.WithFilter(rest.IsEmpty && rest.Of == FilterOf.Tasks ? null : rest));
-    }
-
-    /// <summary>Takes off the conditions, keeping the filter of projects when it is one.</summary>
-    private void ClearFilter() => Show(_query.WithFilter(_query.IsProjectsOnly ? new FilterGroup { Of = FilterOf.Projects } : null));
-
-    /// <summary>Switches the search back to tasks, taking off the conditions of projects.</summary>
-    private void ClearSwitch() => Show(_query.WithFilter(null));
-
-    /// <summary>Opens the builder under the box, on every page but the search page, which shows its own.</summary>
+    /// <summary>Shows where to start under the box, on every page but the search page, which shows it itself.</summary>
     private void Open() => _isPanelOpen = !IsSearching;
 
     private void Close()
@@ -224,8 +206,4 @@
         else
             _finds.Move(isUp);
     }
-
-    private void Draft(string? filter) => _draft = filter;
-
-    private void Apply() => Search(true);
 }

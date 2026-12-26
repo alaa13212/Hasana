@@ -46,6 +46,7 @@
                     </Menu>
                 </TeamHead>
             }
+            <FilterBar Text="@Where" TextChanged="WriteFilter"/>
             <PageTitle>@Localizer["IntakeOf", _groups[0].TeamName.Isolated()]</PageTitle>
 
             <IntakeTriage Groups="_groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="_groups.Count > 1" IsLoadShown="true"

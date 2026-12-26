@@ -171,7 +171,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         IElement check = page.Find("#task-21 .check-circle");
 
-        Assert.Equal((name, true), (check.GetAttribute("aria-label"), check.HasAttribute("disabled")));
+        Assert.Equal((name, true), (check.GetAttribute("aria-label"), check.HasAttribute("aria-disabled")));
         Assert.Empty(page.FindAll("#status-menu-21"));
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
     }
@@ -183,7 +183,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         ShowSetupAs(WorkStatus.InProgress);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 0, IsReviewed: true)])] });
 
-        Assert.True(Show().Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.True(Show().Find("#task-21 .check-circle").HasAttribute("aria-disabled"));
     }
 
     [Theory]
@@ -197,7 +197,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("aria-disabled"));
         Assert.Empty(page.FindAll("#status-menu-21"));
     }
 
@@ -1271,7 +1271,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
     {
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         return page;
     }
 

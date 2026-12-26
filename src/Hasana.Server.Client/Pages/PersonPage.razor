@@ -53,10 +53,12 @@ else
                     </ViewTabs>
                 }
                 <div class="view-tools">
-                    <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"/>
+                    <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
                     <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
                 </div>
             </div>
+
+            <FilterBar Text="@Where" TextChanged="WriteFilter"/>
 
             @if (_page is null)
             {

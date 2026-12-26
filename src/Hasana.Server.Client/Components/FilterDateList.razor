@@ -1,0 +1,41 @@
+@inherits FilterListBase
+@using System.Globalization
+@using Hasana.Application.Filtering
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<SearchedList TItem="FilterDate" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterFindDay"]" Items="PRESETS" ItemKey="KeyOf" ItemText="TextOf" Find="Find" IsPicked="IsPicked" OnPick="SetAsync" OnBack="OnBack"/>
+<div class="filter-step-more">
+    <DatePicker Id="@($"{Id}-on")" Label="@Localizer["FilterOnDate"]" Value="@(Condition.Date is { Kind: RelativeDay.On } date ? date.On : null)" ValueChanged="on => SetAsync(new FilterDate { Kind = RelativeDay.On, On = on })"/>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<FilterDate> PRESETS = new[]
+    {
+        RelativeDay.Today, RelativeDay.Tomorrow, RelativeDay.ThisWeek, RelativeDay.NextWeek, RelativeDay.ThisMonth, RelativeDay.NextMonth, RelativeDay.Yesterday, RelativeDay.LastWeek, RelativeDay.LastMonth,
+    }.Select(kind => new FilterDate { Kind = kind }).ToList();
+
+    private static string KeyOf(FilterDate date) => date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead ? $"{date.Kind}-{date.Count.ToString(CultureInfo.InvariantCulture)}" : date.Kind.ToString();
+
+    private string TextOf(FilterDate date) => date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead ? Localizer.CountedDay(date) : Localizer.Name(date.Kind);
+
+    /// <summary>The periods whose words hold <paramref name="words" />, and for a number that many days ahead and ago.</summary>
+    private IReadOnlyList<FilterDate> Find(string words)
+    {
+        List<FilterDate> found = PRESETS.Where(date => TextOf(date).HoldsWords(words)).ToList();
+        string? number = words.Split(' ').FirstOrDefault(word => int.TryParse(word, NumberStyles.None, CultureInfo.CurrentCulture, out _));
+        if (number is null)
+            return found;
+
+        int count = Math.Min(int.Parse(number, NumberStyles.None, CultureInfo.CurrentCulture), FilterDate.MAX_COUNT);
+        return [new FilterDate { Kind = RelativeDay.DaysAhead, Count = count }, new FilterDate { Kind = RelativeDay.DaysAgo, Count = count }, .. found];
+    }
+
+    private bool IsPicked(FilterDate date) => Condition.Date is { } picked && KeyOf(picked) == KeyOf(date);
+
+    private Task SetAsync(FilterDate date)
+    {
+        Condition.Date = date;
+        return OnChanged.InvokeAsync();
+    }
+}

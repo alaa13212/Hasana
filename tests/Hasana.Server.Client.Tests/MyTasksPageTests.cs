@@ -297,7 +297,6 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Show();
 
-        page.Find("#filter-menu").Click();
         page.Find("#quick-Late").Click();
         Assert.Contains("filter=", Navigation.Uri);
 
@@ -339,8 +338,9 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.False(page.Find("#my-task-11 button").HasAttribute("disabled"));
-        Assert.Empty(page.FindAll("#my-task-12 button:not([disabled]):not([data-drag-handle], .sheet-menu-button)"));
+        Assert.False(page.Find("#check-11").HasAttribute("aria-disabled"));
+        Assert.Equal("true", page.Find("#check-12").GetAttribute("aria-disabled"));
+        Assert.Empty(page.FindAll("#my-task-12 button:not([aria-disabled]):not([data-drag-handle], .sheet-menu-button)"));
     }
 
     [Fact]
@@ -533,7 +533,6 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<MyTasksPage> page = Show();
-        page.Find("#filter-menu").Click();
         Assert.Equal((yourMove, waiting), (page.Find("#quick-YourMove").TextContent.Trim(), page.Find("#quick-WaitingOnOthers").TextContent.Trim()));
 
         page.Find("#quick-YourMove").Click();

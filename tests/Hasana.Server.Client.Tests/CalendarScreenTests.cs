@@ -205,7 +205,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         ProjectQuery first = ProjectLoads()[^1];
         Assert.Equal((ViewLayout.Calendar, null, TaskSort.Position, true), (first.Layout, first.Filter, first.Sort, first.ShouldReadDependencies));
 
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
         Assert.Empty(page.FindAll("#group-done, #completion-window, #sort-menu"));
         TaskFilter other = own == TaskFilter.All ? TaskFilter.Incomplete : TaskFilter.All;

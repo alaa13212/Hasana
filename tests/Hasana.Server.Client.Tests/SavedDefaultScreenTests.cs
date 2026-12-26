@@ -139,11 +139,12 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         UseLanguage("en");
         Serve(new SavedViewSettings());
         IRenderedComponent<ProjectPage> page = ShowProject();
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
 
         page.Find("#task-filter-Incomplete").Change("on");
         OpenViewMenu(page);
         Assert.Single(page.FindAll("#reset-default"));
+        page.Find("#show-tasks-button").Click();
         page.Find("#task-filter-All").Change("on");
 
         Assert.Empty(page.FindAll("#reset-default"));
@@ -247,7 +248,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         IntakeQuery sent = Assert.Single(Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)));
         Assert.NotNull(sent.Where);
         Assert.Equal(TaskSort.DueDate, sent.Sort);
-        Assert.Single(page.FindAll("#filter-builder-toggle"));
+        Assert.Single(page.FindAll("#filter-button"));
         Assert.Contains("filter=", Navigation.Uri);
     }
 
@@ -360,7 +361,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "No longer available")]
     [InlineData("ar", "لم يعد متاحاً")]
-    public void The_builder_shows_a_condition_naming_something_gone_as_unavailable(string code, string unavailable)
+    public void The_chip_shows_a_condition_naming_something_gone_as_unavailable(string code, string unavailable)
     {
         UseLanguage(code);
         FilterGroup gone = new() { Conditions = [new FilterCondition { Field = FilterField.Tag, Operator = FilterOperator.Is, Values = ["99"] }] };
@@ -372,23 +373,23 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         });
 
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
-        page.Find("#filter-menu").Click();
+        Assert.Contains("is-unavailable", page.Find("#filter-chips .filter-chip").ClassList);
+        page.Find("#filter-chip-0-button").Click();
 
-        Assert.Equal(unavailable, page.Find("#filter-0-unavailable").TextContent.Trim());
+        Assert.Equal(unavailable, page.Find("#filter-chip-0-unavailable").TextContent.Trim());
     }
 
     [Fact]
-    public void A_filter_that_reaches_a_closed_builder_leaves_it_closed_and_counts_its_conditions_on_the_button()
+    public void A_filter_that_reaches_a_closed_builder_leaves_it_closed_and_marks_its_button()
     {
         UseLanguage("en");
         IRenderedComponent<FilterBuilder> builder = Render<FilterBuilder>();
-        Assert.Empty(builder.FindAll("#filter-builder-panel"));
+        Assert.Equal("false", builder.Find("#filter-button").GetAttribute("aria-expanded"));
 
         builder.Render(parameters => parameters.Add(filter => filter.Text, FilterAddress.Write(LATE)));
 
-        Assert.Empty(builder.FindAll("#filter-builder-panel"));
-        Assert.Equal("Filters: 1", builder.Find("#filter-builder-toggle").TextContent.Trim());
-        Assert.Contains("filter-on", builder.Find("#filter-builder-toggle").ClassName, StringComparison.Ordinal);
+        Assert.Equal("false", builder.Find("#filter-button").GetAttribute("aria-expanded"));
+        Assert.Contains("filter-on", builder.Find("#filter-button").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

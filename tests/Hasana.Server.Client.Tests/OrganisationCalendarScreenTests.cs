@@ -96,7 +96,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.TASK_QUERY}={DefaultServerAnswers.SETUP_TASK}");
         page.Find("#project-dates-toggle").Click();
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
 
         Assert.Contains("9 Dec", page.Find(TASK_DUE_ID).TextContent);
         Assert.NotEmpty(page.FindAll("#project-start-date"));

@@ -378,7 +378,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     [Fact]
     public async Task A_waiting_task_is_completed_from_its_row_and_opens_beside_Home()
     {
-        AnswerWaiting(1, Waiting(7, TimeSpan.FromHours(2)));
+        WaitingTask waiting = Waiting(7, TimeSpan.FromHours(2));
+        AnswerWaiting(1, waiting with { Row = waiting.Row with { Task = waiting.Row.Task with { Status = WorkStatus.InProgress } } });
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(Home.PathOf(7), home.Find("#waiting-task-7-open").GetAttribute("href"));
         AnswerWaiting(0);
