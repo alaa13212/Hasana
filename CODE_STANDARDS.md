@@ -4,8 +4,9 @@
 
 The build and the git hooks (the same checks CI runs) enforce whatever a tool can check, and fail on any breach:
 
-- [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) and [`.editorconfig`](.editorconfig) set naming, formatting, `var`, redundant braces and `#region`; inspectcode and the build check them.
+- [`.editorconfig`](.editorconfig) sets naming, formatting, `var`, and unused and redundant code; the build checks them. [`Hasana.slnx.DotSettings`](Hasana.slnx.DotSettings) gives Rider the same rules.
 - [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics, listed in [`Descriptors.cs`](src/Hasana.Analyzers/Descriptors.cs).
+- [`scripts/unused-accessors.cs`](scripts/unused-accessors.cs) finds property accessors nothing calls, once the whole solution is built.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/check-glossary.sh`](scripts/check-glossary.sh) limits the length of a definition in `GLOSSARY.md`.
 

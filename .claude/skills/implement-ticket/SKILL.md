@@ -22,7 +22,7 @@ Done when you can name, for each acceptance criterion, the test that will prove 
 ## 2. Build
 
 - Call the Skill tool with `mattpocock-skills:tdd`. Behaviour is tested through the HTTP API against PostgreSQL (`tests/Hasana.Server.Apis.Tests`); screens with bUnit in every listed language.
-- Run the tests for what you are changing with `dotnet test --filter`. Never run a whole test project or the whole suite, `scripts/check.sh --full` or inspectcode: they are slow, many implementers share the machine, and the coordinator runs them once for the whole batch, on the integration branch.
+- Run the tests for what you are changing with `dotnet test --filter`. Never run a whole test project or the whole suite or `scripts/check.sh --full`: they are slow, many implementers share the machine, and the coordinator runs them once for the whole batch, on the integration branch.
 - Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
 - Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
 - Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final.
