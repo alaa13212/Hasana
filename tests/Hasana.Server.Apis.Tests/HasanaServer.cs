@@ -21,6 +21,7 @@ using Hasana.Infrastructure.Slack;
 using Hasana.Infrastructure.Turnstile;
 using Hasana.Server.Apis.LiveUpdates;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
@@ -140,7 +141,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network)
     {
         network.InnerHandler = Server.CreateHandler();
-        return FeedOf(new Listener(cookies, network) { Logger = network.Log });
+        return FeedOf(new Listener(cookies, network) { Logger = network.Log, Hasana = network.Hasana });
     }
 
     /// <summary>
@@ -380,7 +381,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     private ChangeFeed FeedOf(Listener listener) =>
-        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener.Cookies, listener.Transport).Build(), listener.OnSessionEnded, _clock, listener.Logger);
+        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener.Cookies, listener.Transport).Build(), listener.OnSessionEnded, listener.Hasana, _clock, listener.Logger);
 
     private IHubConnectionBuilder HubOf(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
@@ -425,6 +426,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     private sealed record Listener(CookieContainer Cookies, HttpMessageHandler Transport)
     {
         public Action OnSessionEnded { get; init; } = () => { };
+
+        public IConnection Hasana { get; init; } = new Connection(TimeProvider.System);
 
         public ILogger<ChangeFeed> Logger { get; init; } = NullLogger<ChangeFeed>.Instance;
     }
