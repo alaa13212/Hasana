@@ -5,6 +5,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -25,6 +26,7 @@ builder.Services.AddServerClient();
 builder.Services.SoftenConnectionLosses();
 
 WebAssemblyHost host = builder.Build();
+host.Services.GetRequiredService<IFirstReads>().Offer();
 IBrandingState branding = host.Services.GetRequiredService<IBrandingState>();
 await branding.LoadAsync();
 await host.Services.GetRequiredService<LanguageSelection>().StartAsync(branding.Current.DefaultLanguage);

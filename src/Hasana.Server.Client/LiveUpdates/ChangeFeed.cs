@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hasana.Server.Client.LiveUpdates;
@@ -7,7 +8,7 @@ namespace Hasana.Server.Client.LiveUpdates;
 /// <summary>The live updates of one browser over a connection to the hub at <paramref name="hubUrl" />.</summary>
 /// <param name="connect">Builds the connection, one that does not return by itself.</param>
 /// <param name="onSessionEnded">Runs when the hub refuses the connection because the session has ended.</param>
-public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action onSessionEnded, TimeProvider clock, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
+public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action onSessionEnded, IConnection hasana, TimeProvider clock, ILogger<ChangeFeed> logger) : IChangeFeed, IAsyncDisposable
 {
     /// <summary>How long a connection stays open before its next break counts as the first one.</summary>
     private static readonly TimeSpan STEADY = TimeSpan.FromMinutes(1);
@@ -15,9 +16,15 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     /// <summary>How long a component waits for the hub to take in a watch before it reads.</summary>
     private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(1);
 
-    /// <summary>The wait before each attempt to return, the last one repeated.</summary>
+    /// <summary>The longest wait before each attempt to return, the last one repeated; each browser waits between half of it and all of it.</summary>
     private static readonly TimeSpan[] RETURN_DELAYS =
         [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
+
+    /// <summary>How long after Hasana answers a call the next attempt to return is made at the latest, each browser at a moment of its own.</summary>
+    private static readonly TimeSpan RETURN_SPREAD = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long after one attempt was made sooner another may be.</summary>
+    private static readonly TimeSpan HURRY_EVERY = TimeSpan.FromSeconds(30);
 
     /// <summary>The wait before each attempt to ask again for the lists the hub failed to take in, the last one repeated.</summary>
     private static readonly TimeSpan[] RETRY_DELAYS = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
@@ -36,6 +43,13 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     private HubConnection? _connection;
     private long _openedAt;
     private long? _returnedAt;
+
+    /// <summary>Completes when Hasana answers a call after the last wait to return.</summary>
+    private TaskCompletionSource _answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>When an attempt to return was last made sooner; null before the first.</summary>
+    private long? _hurriedAt;
+
     private int _attempts;
     private bool _isReturning;
     private bool _isRetrying;
@@ -165,12 +179,16 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
             return;
 
         Opening opening = Opening.Failed;
+        _answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hasana.Answered += NoteAnswer;
         while (opening == Opening.Failed)
         {
-            await Task.Delay(RETURN_DELAYS[Math.Min(_attempts, RETURN_DELAYS.Length - 1)], clock, _disposal.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            await WaitToReturnAsync(RETURN_DELAYS[Math.Min(_attempts, RETURN_DELAYS.Length - 1)]);
             _attempts++;
             opening = await TryReturnAsync();
         }
+
+        hasana.Answered -= NoteAnswer;
 
         if (opening != Opening.Open)
             return;
@@ -178,6 +196,32 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         _returnedAt = clock.GetTimestamp();
         await RunAsync(AllCallbacks(), item: null);
     }
+
+    private void NoteAnswer(object? sender, EventArgs args) => _answered.TrySetResult();
+
+    /// <summary>Waits for at most <paramref name="longest" />, and for at most <see cref="RETURN_SPREAD" /> once Hasana answers a call and <see cref="HURRY_EVERY" /> has passed since that last shortened a wait.</summary>
+    private async Task WaitToReturnAsync(TimeSpan longest)
+    {
+        using CancellationTokenSource answered = CancellationTokenSource.CreateLinkedTokenSource(_disposal.Token);
+        Task waited = DelayAsync(longest * (1 - Random.Shared.NextDouble() / 2), answered.Token);
+        TimeSpan hurriedAgo = _hurriedAt is { } hurriedAt ? clock.GetElapsedTime(hurriedAt) : HURRY_EVERY;
+        if (hurriedAgo < HURRY_EVERY)
+            await Task.WhenAny(waited, DelayAsync(HURRY_EVERY - hurriedAgo, answered.Token));
+
+        if (await Task.WhenAny(waited, _answered.Task) != waited)
+        {
+            _hurriedAt = clock.GetTimestamp();
+            await Task.WhenAny(waited, DelayAsync(RETURN_SPREAD * Random.Shared.NextDouble(), answered.Token));
+            await answered.CancelAsync();
+        }
+
+        await waited;
+        _answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>Waits for <paramref name="time" />, or until <paramref name="cancellationToken" /> is canceled.</summary>
+    private async Task DelayAsync(TimeSpan time, CancellationToken cancellationToken) =>
+        await Task.Delay(time, clock, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
     /// <summary>Marks the feed as returning; false when it is already.</summary>
     private async Task<bool> BeginReturningAsync()

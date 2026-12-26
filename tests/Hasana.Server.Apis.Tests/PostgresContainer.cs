@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using DotNet.Testcontainers.Containers;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
@@ -174,6 +175,21 @@ public sealed class PostgresContainer : IAsyncLifetime
             await session.StartWorkersAsync();
 
         return session;
+    }
+
+    /// <summary>Backs up a new migrated database, restores it into an empty one as docs/backups.md says, and returns what pg_restore complained about.</summary>
+    internal async Task<string> RestoreBackupAsync()
+    {
+        long number = NextUniqueId();
+        (string backedUp, string restored) = ($"hasana_backup_{number}", $"hasana_restored_{number}");
+        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {backedUp}");
+        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {restored}");
+        await using (HasanaDbContext db = TestDatabase.Open(ConnectionTo(backedUp)))
+            await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
+
+        string user = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()).Username!;
+        ExecResult restore = await _container.ExecAsync(["sh", "-c", $"pg_dump -U {user} -d {backedUp} -Fc | pg_restore -U {user} -d {restored} --clean --if-exists --no-owner"]);
+        return restore.Stderr;
     }
 
     /// <summary>The rows at its start of a test that shares the workspace admin with others.</summary>

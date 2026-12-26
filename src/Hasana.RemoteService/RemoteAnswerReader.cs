@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Hasana.RemoteService;
 
 /// <summary>Reads the result out of a successful envelope in one pass.</summary>
-internal static class RemoteAnswerReader
+public static class RemoteAnswerReader
 {
     private static readonly string STATUS = JsonNamingPolicy.CamelCase.ConvertName(nameof(RemoteEnvelope.Status));
     private static readonly string RESULT = JsonNamingPolicy.CamelCase.ConvertName(nameof(RemoteEnvelope.Result));

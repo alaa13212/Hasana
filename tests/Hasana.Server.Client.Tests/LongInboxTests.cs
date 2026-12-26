@@ -4,6 +4,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Inbox;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
@@ -17,6 +18,10 @@ namespace Hasana.Server.Client.Tests;
 public sealed class LongInboxTests : ShortcutContextBase
 {
     private const int COUNT = 250;
+
+    /// <summary>The last place that a list of 100 rows is drawn down to at once.</summary>
+    private const int FAR = ListWindow<InboxItemView>.SIZE + ListWindow<InboxItemView>.MOST_ADDED;
+
     private const string MORE = "#inbox-items-more";
 
     private readonly StubBrowserSelecting _mouse = new();
@@ -117,6 +122,32 @@ public sealed class LongInboxTests : ShortcutContextBase
         await page.Find("#close-task").ClickAsync();
         page.WaitForAssertion(() => Assert.Equal("inbox-open-230", Elements.Focused[^1]));
         Assert.Contains("inbox-item-230", RowIds(page));
+    }
+
+    [Fact]
+    public async Task An_item_too_far_down_opens_beside_the_first_rows_and_closing_it_returns_to_the_first()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerInbox(Server, Items(1, FAR + 1));
+        IRenderedComponent<InboxPage> page = ShowInbox(InboxView.All);
+
+        await OpenAsync(page, InboxLink.PathOf(InboxView.All, FAR + 1));
+
+        Assert.Equal(IdsOf(1, 100), RowIds(page));
+        await page.Find("#close-task").ClickAsync();
+        page.WaitForAssertion(() => Assert.Equal("inbox-open-1", Elements.Focused[^1]));
+    }
+
+    [Fact]
+    public async Task The_furthest_item_drawn_for_its_link_adds_no_more_than_a_list_adds_at_a_time()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerInbox(Server, Items(1, FAR + COUNT + 100));
+        IRenderedComponent<InboxPage> page = ShowInbox(InboxView.All);
+
+        await OpenAsync(page, InboxLink.PathOf(InboxView.All, FAR));
+        Assert.Equal(FAR, RowIds(page).Count);
+        Assert.Contains("(350 left)", page.Find(MORE).TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

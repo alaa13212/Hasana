@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import vm from "node:vm";
@@ -43,12 +44,17 @@ const caches = {
     delete: async name => stores.delete(name),
 };
 
-/** A worker of the version, with what the test needs to send it events. */
-function startWorker(version) {
+/** The hash of a file's text, as the list of a version's files gives it. */
+function hashOf(text) {
+    return `sha256-${createHash("sha256").update(text).digest("base64")}`;
+}
+
+/** A worker of the version, with what the test needs to send it events; the hashes are those of the files of the version, by address. */
+function startWorker(version, hashes = {}) {
     const handlers = new Map();
     const self = {
         location: new URL(`${ORIGIN}/service-worker.js`),
-        assetsManifest: { version, assets: ["index.html", "js/page.js", "css/app.css", "js/page.js.br"].map(url => ({ url, hash: "" })) },
+        assetsManifest: { version, assets: ["index.html", "js/page.js", "css/app.css", "js/page.js.br"].map(url => ({ url, hash: hashes[url] ?? "" })) },
         importScripts() {},
         addEventListener: (name, handler) => handlers.set(name, handler),
         skipWaiting: async () => skips++,
@@ -60,7 +66,7 @@ function startWorker(version) {
         registration: { scope: `${ORIGIN}/`, update: () => new Promise(() => {}) },
     };
     vm.runInNewContext(SOURCE, {
-        self, caches, clearTimeout, Date, JSON, URL, Set, Map, Promise, Response, MessageChannel, encodeURIComponent,
+        self, btoa, caches, clearTimeout, crypto, Date, JSON, URL, Set, Map, Promise, Response, MessageChannel, Uint8Array, encodeURIComponent,
         setTimeout: (run, ms, value) => setTimeout(run, ms / 100, value),
         fetch: async request => await network(new URL(typeof request === "string" ? request : request.url, ORIGIN).pathname),
         Request: class {
@@ -142,6 +148,24 @@ test("a page keeps the files it opened with after a release, and the next openin
     assert.equal(await (await second.read("/js/page.js", "old")).text(), "/js/page.js 1");
     assert.equal(await (await second.open("/", "new")).text(), "page 2");
     assert.equal(await (await second.read("/js/page.js", "new")).text(), "/js/page.js 2");
+});
+
+test("a release asks only for the files that changed, and keeps the others whole", async () => {
+    await startWorker("1").install();
+    serve(2);
+    const asked = [];
+    const send = network;
+    network = async path => {
+        asked.push(path);
+        return await send(path);
+    };
+    const second = startWorker("2", { "js/page.js": hashOf("/js/page.js 1"), "css/app.css": hashOf("/css/app.css 2") });
+    await second.install();
+
+    assert.deepEqual(asked, ["/css/app.css", "/"]);
+    disconnect();
+    assert.equal(await (await second.read("/js/page.js")).text(), "/js/page.js 1");
+    assert.equal(await (await second.read("/css/app.css")).text(), "/css/app.css 2");
 });
 
 test("a page still opening while a release takes over holds nothing up and keeps its files", async () => {

@@ -20,12 +20,39 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
     public static readonly TimeSpan LIFETIME = TimeSpan.FromSeconds(10);
 
     private EarlyBatch? _batch;
+
+    /// <summary>When every answer asked for until then was last forgotten.</summary>
+    private DateTimeOffset _forgottenAt = DateTimeOffset.MinValue;
+
     private int _changeCount;
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public EarlyBatch Start() => _batch = new EarlyBatch(clock.GetUtcNow());
 
-    public void Forget() => _batch = null;
+    public AskedRead Ask<TResult>(EarlyRead read)
+    {
+        Task<object?> answer = AskAsync();
+        answer.ContinueWith(failed => failed.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return new AskedRead(read, clock.GetUtcNow(), answer);
+
+        async Task<object?> AskAsync() => await server.AskAsync<TResult>(read.Route, read.Arguments, CancellationToken.None);
+    }
+
+    public void Offer(AskedRead asked)
+    {
+        if (asked.AskedAt <= _forgottenAt)
+            return;
+
+        EarlyBatch batch = new(asked.AskedAt);
+        batch.Offer(asked.Read, () => asked.Answer);
+        _batch = batch;
+    }
+
+    public void Forget()
+    {
+        _batch = null;
+        _forgottenAt = clock.GetUtcNow();
+    }
 
     public Task WhenChangedAsync() => _changeCount == 0 ? Task.CompletedTask : _changed.Task;
 
@@ -37,9 +64,12 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
         if (!IsRead(route))
             return await ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
 
-        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) is TResult early
-            ? new RemoteAnswer<TResult>(early, null)
-            : await server.AskAsync<TResult>(route, arguments, cancellationToken);
+        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) switch
+        {
+            RemoteAnswer<TResult> answer => answer,
+            TResult early => new RemoteAnswer<TResult>(early, null),
+            _ => await server.AskAsync<TResult>(route, arguments, cancellationToken),
+        };
     }
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>

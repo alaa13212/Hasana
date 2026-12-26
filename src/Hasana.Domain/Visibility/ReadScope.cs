@@ -49,6 +49,9 @@ public sealed class ReadScope
     /// <summary>The tasks the person may read, among them the tasks above a task they follow and the subtasks of one.</summary>
     public Expression<Func<TaskItem, bool>> Tasks { get; }
 
+    /// <summary>Those of <see cref="Tasks" /> that the person may read as the task's Requester or assignee, or because they may read the project that owns it.</summary>
+    public Expression<Func<TaskItem, bool>> TasksAtHand { get; }
+
     /// <summary>The tasks the person may read because they may read a project that lists them.</summary>
     public Expression<Func<TaskItem, bool>> TasksThroughProjects { get; }
 
@@ -77,6 +80,7 @@ public sealed class ReadScope
             goal => goal.OwnerId == personId || goal.Members.Any(member => member.PersonId == personId)).MayRead;
         ProjectTemplates = template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
         TasksThroughProjects = ThroughProjects(Projects);
+        TasksAtHand = InProjects(Projects).Or(task => task.RequesterId == personId || task.AssigneeId == personId);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
         DispatchedForms = form => dispatchedTeamIds.Contains(form.Project.TeamId);
         IReadOnlyCollection<long> heldTaskIds = reach.HeldTaskIds;
@@ -109,6 +113,13 @@ public sealed class ReadScope
         Expression<Func<IEnumerable<TaskAncestor>, Func<TaskAncestor, bool>, bool>> any = (ancestors, predicate) => ancestors.Any(predicate);
         Expression throughAncestor = Expression.Invoke(any, Expression.Invoke(ancestorsOf, task), isSatisfied);
         return Expression.Lambda<Func<TaskItem, bool>>(Expression.OrElse(Expression.Invoke(tasks, task), throughAncestor), task);
+    }
+
+    /// <summary>The tasks that a project satisfying <paramref name="projects" /> owns.</summary>
+    private static Expression<Func<TaskItem, bool>> InProjects(Expression<Func<Project, bool>> projects)
+    {
+        Expression<Func<TaskItem, Project>> projectOf = item => item.Project;
+        return Expression.Lambda<Func<TaskItem, bool>>(Expression.Invoke(projects, projectOf.Body), projectOf.Parameters);
     }
 
     /// <summary>The tasks that a project satisfying <paramref name="projects" /> owns or lists, and the subtasks of those tasks.</summary>

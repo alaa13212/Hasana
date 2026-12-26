@@ -70,6 +70,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private readonly StubChangeFeed _feed = new();
 
     private bool _canEdit = true;
+    private bool _isFolded;
     private int _rowCount = 2;
     private TaskRowRights _rights = new(CHANGED, true, new TaskDateRights(CHANGED, true, true, "Design"));
     private Func<TaskRow, TaskRow> _change = task => task;
@@ -234,21 +235,33 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Opening_a_long_list_renders_each_row_once_with_the_rights_to_it(bool canEdit)
+    public async Task Opening_a_long_list_shows_its_first_rows_at_once_and_the_rest_once_with_the_rights_to_them(bool canEdit)
     {
         _canEdit = canEdit;
         _rowCount = LONG;
         TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForElement(".task-drop-list[aria-busy='true']");
-        Assert.Empty(page.FindAll(".task-item"));
+        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
 
         await page.InvokeAsync(() => held.SetResult([_rights with { CanAssign = canEdit, Dates = null }]));
 
-        page.WaitForElement($"#task-{CHANGED}");
+        page.WaitForElement($"#task-{FILLER + LONG - 2}");
         Assert.Equal(canEdit ? 1 : 0, page.FindAll($"#assignee-of-{CHANGED}").Count);
         Assert.Empty(page.FindAll("[aria-busy='true']"));
-        Assert.Equal(Enumerable.Repeat(1, LONG), page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
+        Assert.Equal([2, .. Enumerable.Repeat(1, LONG - 1)], page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
+    }
+
+    [Fact]
+    public void The_first_rows_of_a_long_list_leave_out_those_folded_away()
+    {
+        _rowCount = LONG;
+        _isFolded = true;
+        HoldRights();
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForElement(".task-drop-list[aria-busy='true']");
+
+        Assert.Equal([$"task-{CHANGED}"], page.FindAll(".task-item").Select(row => row.Id));
     }
 
     [Fact]
@@ -273,7 +286,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         page.WaitForElement(".task-drop-list[aria-busy='true']");
 
         await WaitOutRightsAsync(page);
-        page.WaitForElement($"#task-{CHANGED}");
+        page.WaitForElement($"#task-{FILLER + LONG - 2}");
         Assert.Empty(page.FindAll($"#assignee-of-{CHANGED}"));
 
         await AssertRightsRenderTheirRowAsync(page, held);
@@ -289,7 +302,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
         await page.InvokeAsync(() => Clock.Advance(TaskRowEditing.WAIT * TaskRowEditing.WAIT_COUNT));
 
-        Assert.Empty(page.FindAll(".task-item"));
+        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
     }
 
     [Fact]
@@ -396,6 +409,9 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
             await page.InvokeAsync(() => Clock.Advance(TaskRowEditing.WAIT));
     }
 
+    private static IEnumerable<string> FirstRowIds() =>
+        Enumerable.Range(1, ListView.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
+
     private int SubtaskReads() => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default)).Count(id => id == CHANGED);
 
     /// <summary>The project as a new read of it answers, sharing no list with the read before.</summary>
@@ -404,7 +420,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         TaskRow changed = new(CHANGED, "Set up the rig", WorkStatus.InProgress, 2, MONA with { }, DueDate: DUE, OriginalDueDate: DUE) { Likes = new LikesView(["Huda Karim"], false) };
         TaskRow other = new(OTHER, "Review shots", WorkStatus.ToDo, 1, MONA with { }, DueDate: DUE, OriginalDueDate: DUE) { Likes = new LikesView(["Mona Al-Saud"], true) };
         IEnumerable<TaskRow> fillers = Enumerable.Range(1, _rowCount - 2).Select(place => new TaskRow(FILLER + place, $"Shot {place}", WorkStatus.ToDo, 0));
-        return DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = _canEdit, Sections = [new SectionView(null, null, [_change(changed)]), new SectionView(DefaultServerAnswers.SECTION, "Polish", [other, .. fillers])] };
+        return DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = _canEdit, FoldedSectionIds = _isFolded ? [DefaultServerAnswers.SECTION] : [], Sections = [new SectionView(null, null, [_change(changed)]), new SectionView(DefaultServerAnswers.SECTION, "Polish", [other, .. fillers])] };
     }
 
     private IRenderedComponent<ProjectPage> ShowRows(bool isBoard)
