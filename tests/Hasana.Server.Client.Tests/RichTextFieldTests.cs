@@ -27,7 +27,7 @@ public sealed class RichTextFieldTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.EditDescription();
 
-        Assert.Equal(Enum.GetValues<EditorFormat>().Length + 1, pane.FindAll($"{DESCRIPTION}-field > .editor-head .editor-toolbar button").Count);
+        Assert.Equal(Enum.GetValues<EditorFormat>().Length + 2, pane.FindAll($"{DESCRIPTION}-field > .editor-head .editor-toolbar button").Count);
         Assert.Equal(heading, pane.Find(ButtonOf(DESCRIPTION, "heading1")).GetAttribute("aria-label"));
         Assert.Equal(link, pane.Find(ButtonOf(DESCRIPTION, "link")).GetAttribute("aria-label"));
         Assert.Equal(codeBlock, pane.Find(ButtonOf(DESCRIPTION, "codeBlock")).GetAttribute("aria-label"));

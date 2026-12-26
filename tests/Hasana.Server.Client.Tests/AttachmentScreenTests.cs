@@ -189,7 +189,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _changes.IsReadyAtOnce = true;
 
         IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
-            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
+            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null).Add(shown => shown.Add, (_, send) => send()));
 
         composer.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default, default))));
         await composer.InvokeAsync(() => composer.Instance.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
@@ -202,7 +202,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         _changes.Held = new TaskCompletionSource();
 
         IRenderedComponent<CommentComposer> composer = Render<CommentComposer>(parameters => parameters
-            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null));
+            .Add(shown => shown.TaskId, TASK).Add(shown => shown.ProjectId, null).Add(shown => shown.Add, (_, send) => send()));
         Assert.Empty(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default, default)));
 
         _changes.Held.SetResult();

@@ -7,7 +7,7 @@
 
 @if (Open is [_, ..] open)
 {
-    <PageSection Id="task-decisions" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
+    <PageSection Id="@(IsAwaited ? "task-decisions" : "task-other-decisions")" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
         @foreach (DecisionRequestView decision in open)
         {
             <DecisionCard @key="decision.Id" TaskId="Detail.Id" ProjectId="ProjectId" Decision="decision" Options="_options" OnChanged="OnChanged"/>
@@ -18,7 +18,11 @@
 @code {
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
 
-    private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen).ToList();
+    /// <summary>Whether the requests that wait for the person are listed, rather than those that wait for somebody else.</summary>
+    [Parameter]
+    public bool IsAwaited { get; set; }
+
+    private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen && decision.IsAwaited() == IsAwaited).ToList();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

@@ -28,30 +28,30 @@
         <PersonAvatar PersonId="me.Id" Name="@me.Name"/>
     }
     <fieldset class="composer-box" disabled="@(!_keeper.CanTakeTyping)">
-        <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+        @if (_form.HasAttachments)
+        {
+            <ul id="comment-files" class="composer-attachments">
+                @foreach (SentFile file in _files)
+                {
+                    <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="_uploads.BlockOf(file.Id!.Value)" OnRemove="() => DropAsync(file)"/>
+                }
+                @foreach (NewLinkForm link in _form.Links)
+                {
+                    <AttachmentChip @key="link" Name="@(link.Name.Length > 0 ? link.Name : link.Url)" OnRemove="() => RemoveLink(link)"/>
+                }
+            </ul>
+        }
+        <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" IsMarkedOnSend="true" OnAccepted="AddedAsync">
             <FormSection>
                 <RichTextField @ref="_editor" Id="@FIELD_ID" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
                                IsSentByKeys="true" FilePlace="Place" HasFileButtonBeside="true" OnFileSent="KeepFileAsync" OnFileLate="KeepLateAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
-            @if (_form.HasAttachments)
-            {
-                <ul id="comment-files" class="flex flex-wrap gap-2">
-                    @foreach (SentFile file in _files)
-                    {
-                        <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="_uploads.BlockOf(file.Id!.Value)" OnRemove="() => DropAsync(file)"/>
-                    }
-                    @foreach (NewLinkForm link in _form.Links)
-                    {
-                        <AttachmentChip @key="link" Name="@(link.Name.Length > 0 ? link.Name : link.Url)" OnRemove="() => RemoveLink(link)"/>
-                    }
-                </ul>
-            }
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" IsCompact="true" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>
@@ -67,8 +67,8 @@
     private DraftKeeper<SaveDraftForm, DraftView> _keeper = null!;
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
-    private NewCommentForm _sent = new();
     private bool _isToFocus;
+    private bool _isDisposed;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -78,6 +78,10 @@
     [Parameter, EditorRequired]
     public long? ProjectId { get; set; }
 
+    /// <summary>Shows a comment among the others and has the send given with it add it, failing when that is refused.</summary>
+    [Parameter, EditorRequired]
+    public Func<WrittenWords, Func<Task<long>>, Task> Add { get; set; } = null!;
+
     /// <summary>Runs once a comment was added.</summary>
     [Parameter]
     public EventCallback OnAdded { get; set; }
@@ -85,10 +89,13 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    private ComposedComment Composed => new(_form.Body, [.. _files], [.. _form.Links]);
+
     private AttachmentPlace Place => new() { TaskId = TaskId, IsForComment = true };
 
     public async ValueTask DisposeAsync()
     {
+        _isDisposed = true;
         Connection.Changed -= RestoreOnReturn;
         await _watches.DisposeAsync();
         await _keeper.DisposeAsync();
@@ -156,27 +163,58 @@
         });
     }
 
-    private Task AddAsync(NewCommentForm form)
+    /// <summary>Empties the box at once and sends what it held, which comes back, before what was typed and attached since, when it is refused.</summary>
+    private async Task AddAsync(NewCommentForm form)
     {
-        _sent = new NewCommentForm { Body = form.Body, AttachmentIds = [.. form.AttachmentIds], Links = [.. form.Links] };
-        return _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
+        ComposedComment sent = Composed;
+        NewCommentForm added = new() { TaskId = form.TaskId, Body = sent.Text, AttachmentIds = [.. form.AttachmentIds], Links = [.. sent.Links] };
+        DateTimeOffset now = Clock.GetUtcNow();
+        WrittenWords written = new(sent.Text, await _editor!.ReadHtmlAsync(), now) { Attachments = sent.ListedAt(now) };
+        Fill(ComposedComment.NOTHING);
+        Task adding = Add(written, () => PostAsync(added));
+        StateHasChanged();
+        try
+        {
+            await adding;
+        }
+        catch
+        {
+            await _editor.FlushAsync();
+            Fill(sent.FollowedBy(Composed));
+            if (_isDisposed)
+                await _keeper.ChangeLateAsync(() => { });
+
+            throw;
+        }
     }
 
-    /// <summary>Empties the composer of the comment that was added, and keeps what was typed and attached since it was sent.</summary>
+    /// <summary>Adds a comment with saving of the draft held, and answers its id.</summary>
+    private async Task<long> PostAsync(NewCommentForm form)
+    {
+        long id = 0;
+        await _keeper.PostAsync(async () => id = await Comments.AddCommentAsync(form, CancellationToken.None));
+        return id;
+    }
+
+    /// <summary>Starts a new draft from what was typed and attached since the comment was sent.</summary>
     private async Task AddedAsync()
     {
-        if (_editor is not null)
-            await _editor.FlushAsync();
-
-        string typed = DraftContent.TypedSince(_form.Body, _sent.Body);
-        List<SentFile> files = _files.Where(file => !_sent.AttachmentIds.Contains(file.Id!.Value)).ToList();
-        List<NewLinkForm> links = _form.Links.Except(_sent.Links).ToList();
+        await _editor!.FlushAsync();
+        ComposedComment since = Composed;
         Clear();
         _keeper.Finish();
-        _form.Body = typed;
-        files.ForEach(Keep);
-        _form.Links.AddRange(links);
+        Fill(since);
         await OnAdded.InvokeAsync();
+    }
+
+    private void Fill(ComposedComment composed)
+    {
+        Clear();
+        _form.Body = composed.Text;
+        foreach (SentFile file in composed.Files)
+            Keep(file);
+
+        _form.Links.AddRange(composed.Links);
     }
 
     private void Clear()
@@ -190,12 +228,10 @@
     /// <summary>Fills the composer with the draft as the server keeps it.</summary>
     private void Show(DraftView draft)
     {
-        Clear();
-        _form.Body = draft.Text;
-        foreach (DraftFileView file in draft.Files)
-            Keep(new SentFile(file.Name, file.Size, file.Id));
-
-        _form.Links.AddRange(draft.Links.Select(link => new NewLinkForm { Place = Place, Url = link.Url, Name = link.Name }));
+        Fill(new ComposedComment(
+            draft.Text,
+            draft.Files.Select(file => new SentFile(file.Name, file.Size, file.Id)).ToList(),
+            draft.Links.Select(link => new NewLinkForm { Place = Place, Url = link.Url, Name = link.Name }).ToList()));
     }
 
     private SaveDraftForm Snapshot() => new()

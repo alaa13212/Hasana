@@ -12,6 +12,8 @@ globalThis.MutationObserver = class {
 globalThis.document = { hasFocus: () => true, getElementById: () => null };
 
 class FakeElement extends EventTarget {
+    classList = new Set();
+
     closest() {
         return this;
     }

@@ -1363,7 +1363,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يحذف التعليق إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
+    <value>لا يعدّل التعليق ولا يحذفه إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
   </data>
   <data name="StatusUpdateCommentsHeading" xml:space="preserve">
     <value>التعليقات</value>
@@ -1385,6 +1385,12 @@
   </data>
   <data name="RestoreComment" xml:space="preserve">
     <value>استعادة</value>
+  </data>
+  <data name="CommentEdited" xml:space="preserve">
+    <value>معدَّل</value>
+  </data>
+  <data name="EditCommentLabel" xml:space="preserve">
+    <value>تعديل التعليق</value>
   </data>
   <data name="CommentDeleted" xml:space="preserve">
     <value>حُذف هذا التعليق.</value>
@@ -12269,6 +12275,9 @@
   </data>
   <data name="Formatting" xml:space="preserve">
     <value>التنسيق</value>
+  </data>
+  <data name="MoreFormatting" xml:space="preserve">
+    <value>مزيد من التنسيق</value>
   </data>
   <data name="WritingTools" xml:space="preserve">
     <value>أدوات الكتابة</value>

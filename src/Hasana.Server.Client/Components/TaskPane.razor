@@ -219,16 +219,12 @@
                 }
                 @if (task.IsDecisionAwaited())
                 {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
 
                 @if (!task.IsReviewAwaited() && IsReviewLeading(task))
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
-                }
-                @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">
@@ -341,10 +337,7 @@
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
-                @if (!IsDecisionLeading(task))
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
-                }
+                <TaskDecisions Detail="task" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
 
                 <TaskWizardRounds Detail="task" OnChanged="ReloadPaneAsync"/>
 
@@ -368,13 +361,13 @@
 
                 <TaskRelated Detail="task" IsAdding="_isRelating" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
+                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
             }
         </div>
         @if (_task is not null)
         {
             <footer class="task-pane-foot">
-                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" OnAdded="RefreshAsync"/>
+                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" Add="(written, send) => _feed!.AddAsync(written, send)" OnAdded="RefreshAsync"/>
             </footer>
         }
     </ChildContent>
@@ -557,9 +550,6 @@
 
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
     private static bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited() || task.Status == WorkStatus.InReview;
-
-    /// <summary>Whether the Decision requests stand under the task's name: the task waits on one, whoever's answer it waits for.</summary>
-    private static bool IsDecisionLeading(TaskDetail task) => task.IsDecisionAwaited() || task.Status == WorkStatus.AwaitingDecision;
 
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
     private static bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited() || task.IsDecisionAwaited();

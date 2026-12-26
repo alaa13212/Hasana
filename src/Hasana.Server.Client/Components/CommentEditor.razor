@@ -1,0 +1,101 @@
+@using Hasana.Application.Comments
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="comment-editor" hidden="@_isSending" data-closes-on-escape @onkeydown="CloseOnEscapeAsync" @onkeydown:stopPropagation>
+    <RefusalForm Id="@($"{Id}-form")" Model="_form" Send="SendAsync" SubmitText="@Localizer["Save"]" Class="comment-edit-form" IsMarkedOnSend="true" OnAccepted="OnClose">
+        <ChildContent>
+            <RichTextField @ref="_field" Id="@Id" Label="@Localizer["EditCommentLabel"]" IsLabelHidden="true" IsSentByKeys="true" CanMention="true" MentionTaskId="MentionTaskId" MentionProjectId="MentionProjectId"
+                           @bind-Value="_form.Body"/>
+        </ChildContent>
+        <BesideSubmit>
+            <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost" Text="@Localizer["Cancel"]" OnClick="OnClose"/>
+        </BesideSubmit>
+    </RefusalForm>
+</div>
+
+@code {
+    private readonly EditCommentForm _form = new();
+    private RichTextField? _field;
+    private bool _isSending;
+
+    /// <summary>The element id of the text box, which the ids of what is around it start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The comment whose words are changed, as it was when the editor opened.</summary>
+    [Parameter, EditorRequired]
+    public CommentView Comment { get; set; } = null!;
+
+    /// <summary>The id of the task that comes with its project's to mention; null for none.</summary>
+    [Parameter]
+    public long? MentionTaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? MentionProjectId { get; set; }
+
+    /// <summary>Shows the new words and sends them; it fails when they are refused.</summary>
+    [Parameter, EditorRequired]
+    public Func<CommentEdit, Task> Save { get; set; } = null!;
+
+    /// <summary>Runs with whether the words are on their way, during which the editor is hidden.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSending { get; set; }
+
+    /// <summary>Runs once the words are saved or the person gives up changing them.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _form.CommentId = Comment.Id;
+        _form.Body = Comment.Markdown!;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.FocusAsync(Id);
+    }
+
+    /// <summary>Hides the editor while the words are sent, and shows it again with them when they are refused.</summary>
+    private async Task SendAsync(EditCommentForm form)
+    {
+        if (form.Body == Comment.Markdown)
+            return;
+
+        CommentEdit edit = new(form.CommentId, new WrittenWords(form.Body, await _field!.ReadHtmlAsync(), Clock.GetUtcNow()));
+        await ShowSendingAsync(true);
+        try
+        {
+            await Save(edit);
+        }
+        catch
+        {
+            await ShowSendingAsync(false);
+            await Elements.FocusAsync(Id);
+            throw;
+        }
+    }
+
+    private Task ShowSendingAsync(bool isSending)
+    {
+        _isSending = isSending;
+        StateHasChanged();
+        return OnSending.InvokeAsync(isSending);
+    }
+
+    /// <summary>Gives up changing the words when none were changed yet.</summary>
+    private async Task CloseOnEscapeAsync(KeyboardEventArgs pressed)
+    {
+        if (pressed.Key != KeyNames.ESCAPE)
+            return;
+
+        await _field!.FlushAsync();
+        if (_form.Body == Comment.Markdown)
+            await OnClose.InvokeAsync();
+    }
+}
