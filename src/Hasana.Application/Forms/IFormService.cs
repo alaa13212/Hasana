@@ -11,6 +11,7 @@ public interface IFormService
     ///     The Forms of a project the caller may read, in the order they were made: every one for whoever may change them, the open ones for anyone else, and
     ///     none for them while the project is completed or archived.
     /// </summary>
+    [SecretAnswer]
     Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>Makes a closed Form that asks what is needed and when, in the language of the page; answers its id.</summary>
@@ -23,6 +24,7 @@ public interface IFormService
     Task<long> CopyFormAsync(CopyFormForm form, CancellationToken cancellationToken);
 
     /// <summary>A Form as whoever may change it edits it.</summary>
+    [SecretAnswer]
     Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
 
     /// <summary>Replaces the texts, questions and target of a Form, and how it asks for a name and email. Refuses with <see cref="Refusal.FormSavedMeanwhile" /> a change of an earlier save than the last.</summary>
@@ -44,12 +46,14 @@ public interface IFormService
     Task SetOfferedAsync(FormOfferForm form, CancellationToken cancellationToken);
 
     /// <summary>The Offered forms that take answers, by the name of their team and then their own, for anyone signed in.</summary>
+    [SecretAnswer]
     Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken);
 
     /// <summary>Whether any team has an Offered form that takes answers.</summary>
     Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken);
 
     /// <summary>Gives a Form a new link and has the one before lead nowhere; answers the key of the new one.</summary>
+    [SecretAnswer]
     Task<Guid> ReplaceLinkAsync(long formId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -58,6 +62,7 @@ public interface IFormService
     Task DeleteFormAsync(long formId, CancellationToken cancellationToken);
 
     /// <summary>The open Form whose link has <paramref name="key" />, as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers or is deleted.</summary>
+    [SecretAnswer]
     Task<OpenFormView> GetOpenFormAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>

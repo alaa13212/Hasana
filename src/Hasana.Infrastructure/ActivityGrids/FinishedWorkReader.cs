@@ -81,14 +81,14 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
         var reopenings = entries.Where(IS_REOPENING)
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
-        IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
-        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
+        IQueryable<TaskItem> readableTasks = db.Tasks.Where(scope.Tasks);
+        IQueryable<TaskItem> ownWork = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN);
         return closings
             .Where(closing => !closings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id)
                               && !reopenings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id))
             .Join(db.Tasks.Where(task => work.TaskIds.Contains(task.Id)), closing => closing.Entry.TaskId, task => task.Id,
                 (closing, task) => new { closing.Entry, closing.Day, Task = task, IsReached = task.IsMilestone && closing.Entry.To != REJECTED_NAME })
-            .Where(closed => closed.IsReached || ownWorkIds.Contains(closed.Task.Id))
+            .Where(closed => closed.IsReached || ownWork.Any(own => own.Id == closed.Task.Id))
             .Select(closed => new FinishedEntry
             {
                 Source = FinishedEntrySource.TaskActivity,
@@ -96,7 +96,7 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
                 Kind = closed.IsReached ? FinishedWorkKind.MilestoneReached : FinishedWorkKind.TaskClosed,
                 At = closed.Entry.At,
                 Day = closed.Day,
-                IsReadable = readableIds.Contains(closed.Task.Id),
+                IsReadable = readableTasks.Any(readable => readable.Id == closed.Task.Id),
             });
     }
 

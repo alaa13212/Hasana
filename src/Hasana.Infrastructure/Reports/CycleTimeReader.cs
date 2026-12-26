@@ -15,9 +15,9 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
         List<CycleTime> times = new();
         List<CycleTime> parts = new();
         List<DateTimeOffset> leftOut = new();
-        for (long after = 0; ;)
+        List<CompletedTask> completed = await work.Completed.OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).ToListAsync(cancellationToken);
+        foreach (CompletedTask[] page in completed.Chunk(TASKS_PER_PAGE))
         {
-            List<CompletedTask> page = await PageAsync(work, after, cancellationToken);
             foreach (TaskCourse course in (await CoursesAsync(page, cancellationToken)).Where(course => course.IsOwnWork && work.Holds(course)))
             {
                 if (course.Measure(calendar, work.TeamIds) is { } time)
@@ -28,17 +28,10 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
                 if (work.IsByTeam)
                     parts.AddRange(course.MeasureByTeam(calendar, work.TeamIds));
             }
-
-            if (page.Count < TASKS_PER_PAGE)
-                return new CycleTimeReading(times, leftOut) { Parts = parts };
-
-            after = page[^1].Id;
         }
-    }
 
-    /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />.</summary>
-    private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken) =>
-        work.Completed.Where(task => task.Id > after).OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
+        return new CycleTimeReading(completed, times, leftOut) { Parts = parts };
+    }
 
     private async Task<IEnumerable<TaskCourse>> CoursesAsync(IReadOnlyList<CompletedTask> tasks, CancellationToken cancellationToken)
     {

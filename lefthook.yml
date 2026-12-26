@@ -17,26 +17,33 @@ pre-commit:
       priority: 3
       glob: "scripts/check-logical-css*.sh"
       run: sh scripts/check-logical-css.test.sh
-    affected-projects-test:
+    has-css:
       priority: 4
+      run: sh scripts/check-has-css.sh
+    has-css-test:
+      priority: 5
+      glob: "scripts/check-has-css*.sh"
+      run: sh scripts/check-has-css.test.sh
+    affected-projects-test:
+      priority: 6
       glob: "scripts/affected-projects*.sh"
       run: sh scripts/affected-projects.test.sh
     check-duplicates-test:
-      priority: 5
+      priority: 7
       glob: "scripts/check-duplicates*.sh"
       run: sh scripts/check-duplicates.test.sh
     editor-test:
-      priority: 6
+      priority: 8
       glob: "src/Hasana.Server.Client/{wwwroot/js,Editor/src,Editor/test}/*.js"
       run: sh scripts/test-editor.sh
     no-ponytail-comments:
-      priority: 7
+      priority: 9
       run: sh scripts/no-ponytail.sh
     third-party-notices:
-      priority: 8
+      priority: 10
       run: sh scripts/third-party-notices.sh --check
     glossary:
-      priority: 9
+      priority: 11
       glob: "{GLOSSARY.md,scripts/check-glossary*.sh}"
       run: sh scripts/check-glossary.sh && sh scripts/check-glossary.test.sh
 

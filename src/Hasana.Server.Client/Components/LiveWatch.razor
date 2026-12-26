@@ -24,7 +24,7 @@
 
         await StopAsync();
         _watched = Item;
-        _watch = await Feed.WatchAsync(Item, OnChanged.InvokeAsync);
+        _watch = await Feed.Start(new ReadItem(Item, null), OnChanged.InvokeAsync).Watch;
     }
 
     private async Task StopAsync()

@@ -22,6 +22,7 @@ public interface IInviteService
     ///     <see cref="Refusal.InvitedPersonChanged" /> as <see cref="InviteForm.ConfirmedPersonId" /> tells.
     /// </summary>
     [Authorize]
+    [SecretAnswer]
     Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken);
 
     /// <summary>
@@ -29,6 +30,7 @@ public interface IInviteService
     ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, and with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
     /// </summary>
     [Authorize]
+    [SecretAnswer]
     Task<SentInvite> ResendAsync(long inviteId, CancellationToken cancellationToken);
 
     /// <summary>
