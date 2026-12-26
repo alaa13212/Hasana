@@ -33,7 +33,7 @@ public static class ProjectLink
     /// <summary>The query name that holds a day of the month or week the Calendar view shows.</summary>
     public const string DAY_QUERY = "day";
 
-    /// <summary>The query name that picks which tasks the Calendar view shows by whether they are completed; one that starts as the page itself does has none.</summary>
+    /// <summary>The query name that picks which tasks a view shows by whether they are completed; one that starts as the page itself does has none.</summary>
     public const string SHOW_QUERY = "show";
 
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>

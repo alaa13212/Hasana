@@ -29,7 +29,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, ISectionProgressReader sectionProgress, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -107,6 +107,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
+            Progress = await sectionProgress.ReadAsync(project, cancellationToken),
+            FoldedSectionIds = await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken),
         });
     }
 
@@ -351,6 +353,18 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
                 new BulkUpdate<TaskHome>(home, setters => setters.SetProperty(item => item.IsExpanded, form.IsExpanded), [new LiveItem(LiveItemKind.Project, form.ProjectId)]), cancellationToken);
         }, cancellationToken);
 
+    public async Task FoldSectionAsync(FoldSectionForm form, CancellationToken cancellationToken)
+    {
+        await access.RequireReadAsync(form.ProjectId, cancellationToken);
+        if (!await db.Sections.AnyAsync(section => section.Id == form.SectionId && section.ProjectId == form.ProjectId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownSection);
+
+        if (form.IsFolded)
+            await db.Database.ExecuteSqlAsync($"INSERT INTO section_folds (person_id, section_id) SELECT {session.RequirePersonId()}, id FROM sections WHERE id = {form.SectionId} FOR KEY SHARE ON CONFLICT DO NOTHING", cancellationToken);
+        else
+            await FoldedByCallerIn(form.ProjectId).Where(fold => fold.SectionId == form.SectionId).ExecuteDeleteAsync(cancellationToken);
+    }
+
     public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)
     {
         await access.RequireReadAsync(projectId, cancellationToken);
@@ -363,6 +377,12 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long callerId = session.RequirePersonId();
         if (await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken) > 0)
             RecordPin(projectId);
+    }
+
+    private IQueryable<SectionFold> FoldedByCallerIn(long projectId)
+    {
+        long callerId = session.RequirePersonId();
+        return db.SectionFolds.Where(fold => fold.PersonId == callerId && fold.Section.ProjectId == projectId);
     }
 
     private void RecordPin(long projectId) => reach.Record(db, [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)]);

@@ -38,7 +38,7 @@
                 else
                 {
                     <div @key="row.Key" class="@row.Class" role="row" style="@row.Place">
-                        <span role="cell" class="timeline-section"><TimelineSectionName Section="row.Section"/></span>
+                        <div role="cell"><TimelineSectionBand Detail="Detail" Section="row.Section" IsFiltered="IsFiltered"/></div>
                     </div>
                 }
             }
@@ -47,6 +47,14 @@
 </div>
 
 @code {
+    /// <summary>The project whose tasks the grid lists.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>Whether a filter narrows the tasks.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
     /// <summary>The rows of the canvas the grid stands beside.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TimelineRow> Rows { get; set; } = [];

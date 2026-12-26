@@ -1,0 +1,11 @@
+using Hasana.Application.Sections;
+using Hasana.Domain.Projects;
+
+namespace Hasana.Infrastructure.Projects;
+
+/// <summary>Reads the Section progress of a project.</summary>
+internal interface ISectionProgressReader
+{
+    /// <summary>The progress of each named section of <paramref name="project" />, in the project's order, the same for every reader.</summary>
+    Task<IReadOnlyList<SectionProgress>> ReadAsync(Project project, CancellationToken cancellationToken);
+}

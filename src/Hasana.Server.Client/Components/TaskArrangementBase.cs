@@ -35,6 +35,10 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Parameter]
     public bool IsDoneGrouped { get; set; }
 
+    /// <summary>The filter that narrows the tasks, as the page's address writes it; null for none.</summary>
+    [Parameter]
+    public string? FilterText { get; set; }
+
     /// <summary>The id of the task open beside the layout; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
@@ -51,11 +55,17 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
 
+    /// <summary>Whether a filter narrows the tasks.</summary>
+    protected bool IsFiltered => FilterText is not null;
+
     /// <summary>The sections with the tasks they show, and the Done group's.</summary>
     protected DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
 
     [Inject]
     protected IStringLocalizer<Strings> Localizer { get; set; } = null!;
+
+    [Inject]
+    protected IProjectService ProjectService { get; set; } = null!;
 
     /// <summary>The rows or cards as Shortcuts and a Selection act on them.</summary>
     protected RowHighlight Highlight { get; set; } = null!;
@@ -77,9 +87,6 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     [Inject]
     private ISelectionService Selections { get; set; } = null!;
-
-    [Inject]
-    private IProjectService ProjectService { get; set; } = null!;
 
     protected override IReadOnlyList<SectionView> Sections => Detail.Sections;
 

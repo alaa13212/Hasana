@@ -72,7 +72,7 @@
                 <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
                                 OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
-                    <Facts><span class="section-count">@column.Tasks.Count</span></Facts>
+                    <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                     <Tools>@SelectMenu(column)</Tools>
                 </SectionHeading>
             }

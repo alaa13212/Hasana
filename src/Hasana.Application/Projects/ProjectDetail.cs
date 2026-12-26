@@ -48,6 +48,8 @@ public sealed record ProjectDetail(
             DateRights = facts.DateRights,
             Parents = facts.Parents,
             ParentNames = facts.ParentNames,
+            Progress = facts.Progress,
+            FoldedSectionIds = facts.FoldedSectionIds,
             Dependencies = facts.Dependencies,
         };
 }
