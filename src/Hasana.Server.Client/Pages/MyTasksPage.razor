@@ -462,27 +462,27 @@
                 @{
                     MyTaskRowInputs inputs = InputsOf(row, address) with { CanDrag = rows.IsOrdered && CanDrag, Rights = _editing?.RightsTo(row.Task) };
                 }
-                <RenderedOnChange Inputs="inputs">
+                <RenderedOnChange Inputs="inputs" Context="shown">
                     <div class="task-cell-name">
-                        @if (inputs.CanDrag)
+                        @if (shown.CanDrag)
                         {
                             <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => StepAsync(new RowMove(row.Task.Id, places < 0), HandleId(row))"/>
                         }
                         <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                         <div class="task-name-line">
-                            <a class="task-name row-link" href="@PathWith(row.Task.Id)" title="@row.Task.Name" aria-current="@(inputs.IsOpen ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
+                            <a class="task-name row-link" href="@PathWith(row.Task.Id)" title="@row.Task.Name" aria-current="@(shown.IsOpen ? "true" : null)"><UserText Text="@row.Task.Name"/></a>
                             @if (row.IsBack)
                             {
                                 <BackMark/>
                             }
-                            @if (inputs.IsWaiting)
+                            @if (shown.IsWaiting)
                             {
                                 <WaitsOnMark Row="row"/>
                             }
                             <OwedMarks Row="row"/>
                             <TaskFlags Task="row.Task"/>
                         </div>
-                        @MenuOf(group, inputs)
+                        @MenuOf(group, shown)
                     </div>
                     <TaskRowCells Task="row.Task"><Lead><TaskProjectCell Name="@row.ProjectName"/></Lead></TaskRowCells>
                 </RenderedOnChange>
@@ -518,11 +518,11 @@
             MyTaskRow row = inputs.Row;
             <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(inputs.CanDrag ? row.Task.Id : null)"
                      class="board-card row-linked @(inputs.IsOpen ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(inputs.IsWaiting ? "my-task-waiting" : null)">
-                <RenderedOnChange Inputs="inputs">
-                    <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(inputs)"
+                <RenderedOnChange Inputs="inputs" Context="shown">
+                    <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(shown)"
                               OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
                         <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
-                        @MenuOf(group, inputs)
+                        @MenuOf(group, shown)
                     </TaskCard>
                 </RenderedOnChange>
             </article>
