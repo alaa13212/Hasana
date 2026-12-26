@@ -7967,7 +7967,7 @@
 
     /* A portfolio's table scrolls sideways under its names, which stay in view. */
     .portfolio-scroll {
-        --portfolio-name: clamp(16rem, 26vw, 32rem);
+        --portfolio-name: clamp(14rem, 16vw, 32rem);
         overflow-x: auto;
         scroll-padding-inline-start: var(--portfolio-name);
         max-inline-size: 100%;
@@ -8687,6 +8687,12 @@
             order: 1;
             flex: 1 1 0;
             font-size: 0.8125rem;
+        }
+
+        .inbox-words > .item-asked {
+            order: 0;
+            flex: 1 1 calc(100% - 4rem);
+            margin-inline-start: 3.2rem;
         }
 
         .inbox-words > .inbox-project {

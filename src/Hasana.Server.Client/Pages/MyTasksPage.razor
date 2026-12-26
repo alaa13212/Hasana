@@ -109,7 +109,9 @@
             else if (!IsBoard && groups.All(IsUnused))
             {
                 <EmptyStart Id="no-tasks-of-mine" Icon="IconName.Check" Heading="@Localizer["NoTasksOfMine"]" Text="@Localizer["NoTasksOfMineHint"]"/>
-                <div class="task-table-foot">@SectionAdding</div>
+                <div class="task-table">
+                    <div class="task-table-foot">@SectionAdding</div>
+                </div>
             }
             else if (IsBoard)
             {
