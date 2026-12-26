@@ -3,6 +3,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Likes;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -17,6 +18,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -27,6 +29,7 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
 {
     private const long TASK = DefaultServerAnswers.SETUP_TASK;
     private const string RENAMED = "Set up the new rig";
+    private static readonly LiveItem TASK_ITEM = new(LiveItemKind.Task, TASK);
 
     private static readonly string READ_TASK = RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetTaskAsync));
 
@@ -136,11 +139,45 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     public async Task A_live_update_reads_the_task_anew()
     {
         IRenderedComponent<TaskPane> pane = Show();
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = RENAMED });
+        AnswerPane(DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = RENAMED });
 
-        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await pane.InvokeAsync(() => _changes.RaiseAsync(TASK_ITEM));
 
         pane.WaitForAssertion(() => Assert.Equal(RENAMED, NameOn(pane)));
+        Assert.Equal(2, PanesAsked().Count);
+        Assert.Empty(ReadBesideThePane());
+    }
+
+    [Fact]
+    public async Task A_live_update_shows_the_comments_added_elsewhere()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        Answer(PaneOf(DefaultServerAnswers.SETUP_TASK_DETAIL) with { Comments = [.. DefaultServerAnswers.COMMENTS, DefaultServerAnswers.COMMENTS[0] with { Id = 3, BodyHtml = "<p>Added elsewhere</p>" }] });
+
+        await pane.InvokeAsync(() => _changes.RaiseAsync(TASK_ITEM));
+
+        pane.WaitForAssertion(() => Assert.Contains("Added elsewhere", pane.Find("#task-feed").TextContent));
+    }
+
+    [Fact]
+    public async Task A_change_made_in_the_pane_is_read_once_though_live_updates_tell_of_it_too()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        TaskCompletionSource<object?> liking = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
+        Task pressed = pane.Find("#like-task").ClickAsync(new MouseEventArgs());
+        Task told = pane.InvokeAsync(() => Task.WhenAll(_changes.RaiseAsync(TASK_ITEM), _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH))));
+        Assert.Single(PanesAsked());
+
+        liking.SetResult(null);
+        await pressed;
+        while (!told.IsCompleted)
+        {
+            await pane.InvokeAsync(() => _clock.Advance(SharedRefresh.SETTLING));
+            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Xunit.TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, PanesAsked().Count);
+        Assert.Equal([RemoteRoutes.RouteOf(nameof(ILikeService), nameof(ILikeService.SetLikeAsync))], ReadBesideThePane());
     }
 
     [Fact]
@@ -160,8 +197,8 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     {
         TaskCompletionSource<TaskPaneReading> opening = Server.Hold<ITaskPaneService, TaskPaneReading>(service => service.GetPaneAsync(default!, default));
         IRenderedComponent<TaskPane> pane = Render();
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = RENAMED });
-        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        AnswerPane(DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = RENAMED });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(TASK_ITEM));
         pane.WaitForAssertion(() => Assert.Equal(RENAMED, NameOn(pane)));
 
         opening.SetResult(PaneOf(DefaultServerAnswers.SETUP_TASK_DETAIL));
@@ -191,7 +228,9 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         Server.Routes.Except([RemoteRoutes.RouteOf(nameof(ITaskPaneService), nameof(ITaskPaneService.GetPaneAsync)), .. SHARED_READS]);
 
     /// <summary>Has the combined read answer <paramref name="task" />, below <paramref name="parent" />.</summary>
-    private void AnswerPane(TaskDetail task, TaskDetail? parent = null) => Server.Answer<ITaskPaneService, TaskPaneReading>(service => service.GetPaneAsync(default!, default), PaneOf(task, parent));
+    private void AnswerPane(TaskDetail task, TaskDetail? parent = null) => Answer(PaneOf(task, parent));
+
+    private void Answer(TaskPaneReading reading) => Server.Answer<ITaskPaneService, TaskPaneReading>(service => service.GetPaneAsync(default!, default), reading);
 
     private static TaskPaneReading PaneOf(TaskDetail task, TaskDetail? parent = null) => new()
     {

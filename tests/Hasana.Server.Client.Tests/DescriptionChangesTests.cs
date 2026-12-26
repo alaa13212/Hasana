@@ -1,14 +1,11 @@
 using AngleSharp.Dom;
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
-using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -202,7 +199,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
         Assert.NotEmpty(feed.FindAll($"#description-changes-{REVISION}-dialog .description-diff"));
 
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [later, .. DefaultServerAnswers.ACTIVITY]);
-        await feed.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        await feed.InvokeAsync(feed.Instance.RefreshAsync);
 
         feed.WaitForAssertion(() => Assert.Empty(feed.FindAll($"#description-changes-{REVISION}")));
         Assert.Empty(feed.FindAll($"#description-changes-{REVISION}-dialog"));

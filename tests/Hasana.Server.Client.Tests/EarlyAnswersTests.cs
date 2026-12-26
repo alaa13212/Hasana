@@ -70,6 +70,23 @@ public sealed class EarlyAnswersTests
     }
 
     [Fact]
+    public async Task A_change_is_under_way_until_the_server_answers_it_and_a_read_is_none()
+    {
+        TaskCompletionSource<object?> renaming = _server.Hold<ITaskService>(service => service.RenameTaskAsync(default!, default));
+        await ReadNameAsync(TASK);
+        Assert.True(_early.WhenChangedAsync().IsCompleted);
+
+        Task change = _early.InvokeAsync(RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.RenameTaskAsync)), [RemoteJson.ToElement(new TaskRenameForm())], Ct);
+        Task changed = _early.WhenChangedAsync();
+        Assert.False(changed.IsCompleted);
+        renaming.SetResult(null);
+        await change;
+
+        await changed;
+        Assert.True(_early.WhenChangedAsync().IsCompleted);
+    }
+
+    [Fact]
     public async Task An_early_refusal_is_given_as_the_call_s_own()
     {
         _early.Start().Offer(ReadOf(TASK), () => Task.FromException<object?>(new RefusedException(Refusal.UnknownTask)));
