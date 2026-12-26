@@ -22,17 +22,22 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     private readonly List<LiveItem> _uncommitted = new();
 
-    public IReadOnlyList<PendingChange> CaptureSave(HasanaDbContext db) =>
-        db.ChangeTracker.Entries()
+    /// <summary>What the save under way changes.</summary>
+    private IReadOnlyList<PendingChange> _pending = [];
+
+    public void CaptureSave(HasanaDbContext db) =>
+        _pending = db.ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(PendingChange.Of)
             .ToArray();
 
-    public async Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken)
+    public async Task RecordSaveAsync(HasanaDbContext db, CancellationToken cancellationToken)
     {
-        if (changes.Count == 0)
-            return [];
+        if (_pending.Count == 0)
+            return;
 
+        IReadOnlyList<PendingChange> changes = _pending;
+        _pending = [];
         SaveReach reach = new();
         foreach (PendingChange change in changes)
             EntityReach.Collect(change, reach);
@@ -77,8 +82,10 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         await AddCalendarsNamingAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
         await AddLoneItemsAsync(db, reach, cancellationToken);
-        return reach.Items.ToList();
+        Record(db, reach.Items);
     }
+
+    public void ForgetSave() => _pending = [];
 
     public async Task<IReadOnlyList<LiveItem>> ProjectsListingAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {

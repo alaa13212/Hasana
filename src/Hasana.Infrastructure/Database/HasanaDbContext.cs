@@ -40,6 +40,7 @@ using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Infrastructure.Database;
 
@@ -47,6 +48,9 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 {
     private const string TRIGRAM_EXTENSION = "pg_trgm";
     private const string UNACCENT_EXTENSION = "unaccent";
+
+    /// <summary>The services of the scope the context is leased to; null in the pool, and for a context made outside a scope.</summary>
+    private IServiceProvider? _scope;
 
     public DbSet<Job> Jobs => Set<Job>();
 
@@ -423,6 +427,30 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     /// <summary>The Due date pauses still running.</summary>
     public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
+
+    /// <summary>The context, leased to the scope of <paramref name="services" /> until it is disposed.</summary>
+    public HasanaDbContext LeasedTo(IServiceProvider services)
+    {
+        _scope = services;
+        return this;
+    }
+
+    /// <summary>The <typeparamref name="TService" /> of the scope the context is leased to.</summary>
+    public TService Scoped<TService>() where TService : notnull =>
+        (_scope ?? throw new InvalidOperationException($"HasanaDbContext is leased to no scope, so it has no {typeof(TService).Name}. Resolve the context from a service scope."))
+        .GetRequiredService<TService>();
+
+    public override void Dispose()
+    {
+        _scope = null;
+        base.Dispose();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        _scope = null;
+        return base.DisposeAsync();
+    }
 
     /// <summary>The tasks the project with <paramref name="projectId" /> owns or lists itself.</summary>
     public IQueryable<TaskItem> TasksListedBy(long projectId) =>

@@ -15,6 +15,12 @@ internal interface IAccessRequestSettling
     /// <summary>Closes the open request of the person with <paramref name="personId" /> for <paramref name="item" />, as they were made its member or, of a goal, its owner.</summary>
     Task SettleMemberAsync(long personId, AccessItem item, CancellationToken cancellationToken);
 
-    /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read, as their standing in a team grew.</summary>
-    Task SettleRequestersAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
+    /// <summary>Notes whose standing the save about to be made may grow: by a team membership it adds or changes, a workspace admin it names or a team it moves.</summary>
+    void Note();
+
+    /// <summary>Closes the open requests of the people noted for items they may now read. False when nobody was noted.</summary>
+    Task<bool> SettleNotedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Forgets who was noted, for a save that failed.</summary>
+    void Forget();
 }

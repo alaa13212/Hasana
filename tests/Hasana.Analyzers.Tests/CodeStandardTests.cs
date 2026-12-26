@@ -17,6 +17,7 @@ public sealed class CodeStandardTests
             public static class ServiceCollectionServiceExtensions
             {
                 public static IServiceCollection AddScoped<TService>(this IServiceCollection services) where TService : class => services;
+                public static IServiceCollection AddScoped<TService>(this IServiceCollection services, System.Func<System.IServiceProvider, TService> implementationFactory) where TService : class => services;
                 public static IServiceCollection AddScoped<TService, TImplementation>(this IServiceCollection services) where TImplementation : class, TService => services;
                 public static IServiceCollection AddSingleton<TService>(this IServiceCollection services, TService implementationInstance) where TService : class => services;
                 public static IServiceCollection AddHostedService<THostedService>(this IServiceCollection services) where THostedService : class, Microsoft.Extensions.Hosting.IHostedService => services;
@@ -156,6 +157,7 @@ public sealed class CodeStandardTests
     [InlineData("Sample.Infrastructure", "interface ILink { } sealed class Link(Db db, System.TimeProvider clock, ILink next) : ILink { } static class R { static void Add(IServiceCollection s) => s.AddScoped<ILink, Link>(); }")]
     [InlineData("Sample.Infrastructure", "sealed record Ceiling(int Megabytes); interface ILink { } sealed class Link(Ceiling ceiling) : ILink { } static class R { static void Add(IServiceCollection s) { s.AddSingleton(new Ceiling(1)); s.AddScoped<ILink, Link>(); } }")]
     [InlineData("Sample.Infrastructure", "interface ILink { } sealed record Link(ILink Next) : ILink; static class R { static void Add(IServiceCollection s) => s.AddScoped<ILink, Link>(); }")]
+    [InlineData("Sample.Infrastructure", "static class R { static void Add(IServiceCollection s) => s.AddScoped(provider => new Db()); }")]
     public async Task A_service_behind_an_interface_from_its_layer_raises_nothing(string assemblyName, string source)
     {
         string[] ids = await AnalyzerRun.IdsInAsync(assemblyName, ("Sample/Registrations.cs", DEPENDENCY_INJECTION + source + " }"));
