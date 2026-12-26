@@ -43,6 +43,10 @@ public sealed record EditorSettings
     /// <summary>Whether pictures and other files may be put in the text.</summary>
     public required bool CanTakeFiles { get; init; }
 
+    /// <summary>Whether the person is offered only pictures when they choose files for the text.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required bool IsForPicturesOnly { get; init; }
+
     /// <summary>The sizes a picture's address may carry.</summary>
     public required IReadOnlyCollection<string> PictureSizes { get; init; }
 

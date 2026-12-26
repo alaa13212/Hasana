@@ -2523,6 +2523,9 @@
   <data name="Uploading" xml:space="preserve">
     <value>جارٍ الرفع…</value>
   </data>
+  <data name="TextPicture" xml:space="preserve">
+    <value>صورة</value>
+  </data>
   <data name="PictureOrFile" xml:space="preserve">
     <value>صورة أو ملف</value>
   </data>
@@ -2543,6 +2546,9 @@
   </data>
   <data name="PictureNotPasted" xml:space="preserve">
     <value>تعذّر لصق صورة. انسخها وحدها، أو أرفقها ملفًا.</value>
+  </data>
+  <data name="TextPictureNotPasted" xml:space="preserve">
+    <value>تعذّر لصق صورة. انسخها وحدها، أو اخترها من ملفاتك.</value>
   </data>
   <data name="TextTakesNoFiles" xml:space="preserve">
     <value>لا يقبل هذا النص صورًا أو ملفات.</value>
@@ -2576,6 +2582,9 @@
   </data>
   <data name="RefusalAttachmentTooLarge" xml:space="preserve">
     <value>الملف أكبر من الحد الأقصى لحجم المرفقات.</value>
+  </data>
+  <data name="RefusalTextTakesPicturesOnly" xml:space="preserve">
+    <value>لا يقبل هذا النص إلا الصور.</value>
   </data>
   <data name="RefusalUnknownAttachment" xml:space="preserve">
     <value>لا يوجد مرفق كهذا.</value>

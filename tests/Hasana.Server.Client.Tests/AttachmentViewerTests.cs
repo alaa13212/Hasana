@@ -257,6 +257,20 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_picture_of_a_goal_shows_once_its_scan_ends()
+    {
+        AttachmentRun run = new([File(5, "hero.png") with { Scan = ScanState.Scanning }], null, null, null, false, GoalId: 9);
+        Answer(run);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(5);
+        Assert.Empty(viewer.FindAll("img, #viewer-copy-link"));
+        Answer(run with { Files = [File(5, "hero.png")] });
+
+        await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Goal, 9)));
+
+        Assert.Single(viewer.FindAll("img"));
+    }
+
+    [Fact]
     public async Task Closing_forgets_the_file_so_that_nothing_goes_on_playing()
     {
         UseLanguage("en");

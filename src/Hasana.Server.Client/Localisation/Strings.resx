@@ -2523,6 +2523,9 @@
   <data name="Uploading" xml:space="preserve">
     <value>Uploading…</value>
   </data>
+  <data name="TextPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
   <data name="PictureOrFile" xml:space="preserve">
     <value>Picture or file</value>
   </data>
@@ -2543,6 +2546,9 @@
   </data>
   <data name="PictureNotPasted" xml:space="preserve">
     <value>A picture could not be pasted. Copy it on its own, or attach it as a file.</value>
+  </data>
+  <data name="TextPictureNotPasted" xml:space="preserve">
+    <value>A picture could not be pasted. Copy it on its own, or choose it from your files.</value>
   </data>
   <data name="TextTakesNoFiles" xml:space="preserve">
     <value>This text takes no pictures or files.</value>
@@ -2576,6 +2582,9 @@
   </data>
   <data name="RefusalAttachmentTooLarge" xml:space="preserve">
     <value>The file is over the attachment size limit.</value>
+  </data>
+  <data name="RefusalTextTakesPicturesOnly" xml:space="preserve">
+    <value>This text takes pictures only.</value>
   </data>
   <data name="RefusalUnknownAttachment" xml:space="preserve">
     <value>There is no such attachment.</value>

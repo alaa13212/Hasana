@@ -1,3 +1,4 @@
+using Hasana.Infrastructure.Attachments;
 using System.Linq.Expressions;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
@@ -27,7 +28,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -46,7 +47,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             Milestones = project.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
             KeyResources = AttachmentView.ListOf(
-                await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId && attachment.RecordedDecisionId == null).ToListAsync(cancellationToken),
+                await db.Attachments.AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.ProjectId == projectId && attachment.RecordedDecisionId == null && !attachment.IsTextPicture).ToListAsync(cancellationToken),
                 _ => canEdit),
             Headline = (await headlines.ReadAsync(db.Projects.Where(item => item.Id == projectId), cancellationToken)).Single().Headline,
             Portfolios = await portfolios.ReadListingAsync(projectId, cancellationToken),
@@ -77,6 +78,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
                 {
                     await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, description.Value), cancellationToken);
+                    await pictures.FollowAsync(TextOwner.Project(project.Id), cancellationToken);
                 }
             }, cancellationToken);
             if (form.IsLeaving)

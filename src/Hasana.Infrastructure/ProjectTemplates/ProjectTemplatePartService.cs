@@ -15,6 +15,7 @@ using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Forms;
@@ -32,6 +33,7 @@ internal sealed class ProjectTemplatePartService(
     IRuleActionParts ruleParts,
     IVisibility visibility,
     IRichText richText,
+    ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
     IPageLanguage pageLanguage,
@@ -124,6 +126,7 @@ internal sealed class ProjectTemplatePartService(
             part.IsOn &= content.Target.CanBeOffered;
             part.Save(SaveOf(content));
             version = part.Version;
+            await pictures.FollowAsync(TextOwner.ProjectTemplate(template.Id), cancellationToken);
         }, cancellationToken);
         return version;
     }
@@ -191,7 +194,7 @@ internal sealed class ProjectTemplatePartService(
             held.Siblings.Remove(held.Part);
             PositionedList.Number(held.Siblings);
             db.ProjectTemplateParts.Remove(held.Part);
-            return Task.CompletedTask;
+            return pictures.FollowAsync(TextOwner.ProjectTemplate(held.Part.ProjectTemplateId), cancellationToken);
         }, cancellationToken);
 
     private IQueryable<ProjectTemplatePart> InOrder(long templateId, ProjectTemplatePartKind kind) =>

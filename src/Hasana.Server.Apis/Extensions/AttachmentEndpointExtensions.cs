@@ -21,7 +21,7 @@ public static class AttachmentEndpointExtensions
 
     /// <summary>
     ///     Maps the addresses under <see cref="AttachmentRoutes.PREFIX" /> that take files in and give them out, open to signed-in people only but for the links that give one file to whoever holds them,
-    ///     and <see cref="PublicFormRoutes.UPLOAD" />, which only takes files in, from anyone.
+    ///     <see cref="PublicFormRoutes.UPLOAD" />, which only takes files in, from anyone, and <see cref="PublicFormRoutes.PICTURE" />, which gives anyone the pictures of a Public form's introduction.
     /// </summary>
     public static IEndpointRouteBuilder MapAttachments(this IEndpointRouteBuilder endpoints)
     {
@@ -32,6 +32,7 @@ public static class AttachmentEndpointExtensions
         group.MapGet("/{id:long}", DownloadAsync);
         group.MapGet("/{id:long}/" + AttachmentRoutes.SMALL_COPY, ShowSmallCopyAsync);
         endpoints.MapPost("/" + PublicFormRoutes.UPLOAD, (Delegate)UploadToPublicFormAsync).AllowAnonymous();
+        endpoints.MapGet("/" + PublicFormRoutes.PICTURE, ShowPublicFormPictureAsync).AllowAnonymous();
         return endpoints;
     }
 
@@ -49,6 +50,12 @@ public static class AttachmentEndpointExtensions
         return TakeInAsync<string>(http, Guid.TryParse(http.Request.Query[PublicFormRoutes.KEY_PARAMETER], out Guid key)
             ? () => files.AddAsync(new NewPublicFormFile(key, NameOf(http), http.Request.Body, http.Request.ContentLength), http.RequestAborted)
             : null);
+    }
+
+    private static async Task<IResult> ShowPublicFormPictureAsync([AsParameters] PublicFormPicture picture, HttpContext http)
+    {
+        IPublicFormFileService files = http.RequestServices.GetRequiredService<IPublicFormFileService>();
+        return Serve(http, await files.FindPictureAsync(picture, http.RequestAborted));
     }
 
     /// <summary>Answers what <paramref name="add" /> makes of the file sent, or what it is refused for; null for a request that does not say where the file goes.</summary>
@@ -131,14 +138,16 @@ public static class AttachmentEndpointExtensions
         return media.IsSvg ? SecurityHeaderValues.SANDBOXED_PICTURE : SHOWN_POLICY;
     }
 
-    /// <summary>The place the query names; null when it names no task, project, Form, Task template or Private note.</summary>
+    /// <summary>The place the query names; null when it names nothing a file goes on.</summary>
     private static AttachmentPlace? PlaceOf(IQueryCollection query)
     {
         long? projectId = long.TryParse(query[AttachmentRoutes.PROJECT_PARAMETER], out long project) ? project : null;
         long? formId = long.TryParse(query[AttachmentRoutes.FORM_PARAMETER], out long form) ? form : null;
         long? templateId = long.TryParse(query[AttachmentRoutes.TASK_TEMPLATE_PARAMETER], out long template) ? template : null;
         long? noteId = long.TryParse(query[AttachmentRoutes.PRIVATE_NOTE_PARAMETER], out long note) ? note : null;
-        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null && formId is null && templateId is null && noteId is null)
+        long? goalId = long.TryParse(query[AttachmentRoutes.GOAL_PARAMETER], out long goal) ? goal : null;
+        long? projectTemplateId = long.TryParse(query[AttachmentRoutes.PROJECT_TEMPLATE_PARAMETER], out long projectTemplate) ? projectTemplate : null;
+        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && (projectId ?? formId ?? templateId ?? noteId ?? goalId ?? projectTemplateId) is null)
             return null;
 
         return new AttachmentPlace
@@ -149,6 +158,9 @@ public static class AttachmentEndpointExtensions
             FormId = formId,
             TaskTemplateId = templateId,
             PrivateNoteId = noteId,
+            GoalId = goalId,
+            ProjectTemplateId = projectTemplateId,
+            IsInText = bool.TryParse(query[AttachmentRoutes.TEXT_PARAMETER], out bool isInText) && isInText,
             IsForComment = bool.TryParse(query[AttachmentRoutes.COMMENT_PARAMETER], out bool isForComment) && isForComment,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,

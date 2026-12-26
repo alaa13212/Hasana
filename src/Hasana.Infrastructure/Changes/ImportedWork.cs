@@ -71,7 +71,10 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
         IQueryable<Portfolio> portfolios = db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid));
         IQueryable<Goal> goals = db.Goals.IgnoreQueryFilters().Where(goal => goal.ImportLoadId == loadId && (gid == null || goal.AsanaGid == gid));
         IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null
-                                                                                                && (tasks.Any(task => task.Id == attachment.TaskId) || projectIds.Contains(attachment.ProjectId!.Value)));
+                                                                                                && (tasks.Any(task => task.Id == attachment.TaskId) || projectIds.Contains(attachment.ProjectId!.Value)
+                                                                                                    || goals.Any(goal => goal.Id == attachment.GoalId)
+                                                                                                    || projectIds.Contains(attachment.Form!.ProjectId)
+                                                                                                    || projectIds.Contains(attachment.TaskTemplate!.ProjectId!.Value)));
         await db.ChangeHoldingImportAsync(async () =>
         {
             reach.Record(db, await reach.ReachOfImportedAsync(db, new ImportedReach(projects, portfolios, goals, tasks), cancellationToken));

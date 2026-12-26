@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 using Hasana.Application.Attachments;
 using Hasana.Application.Forms;
@@ -17,6 +18,7 @@ internal sealed class OutsideFiles(
     HasanaDbContext db,
     IWorkChanges changes,
     IAttachmentService attachments,
+    IAttachmentStorage storage,
     IUploadIntake intake,
     IOutsideLimits limits,
     IDataProtectionProvider protection,
@@ -50,6 +52,23 @@ internal sealed class OutsideFiles(
             }, cancellationToken);
             return Protector.Protect(added.Id.ToInvariantString());
         }, cancellationToken);
+    }
+
+    public async Task<AttachmentContent?> FindPictureAsync(PublicFormPicture picture, CancellationToken cancellationToken)
+    {
+        long formId;
+        try
+        {
+            formId = (await db.FindPublicFormAsync(picture.Key, cancellationToken)).Id;
+        }
+        catch (RefusedException)
+        {
+            return null;
+        }
+
+        Attachment? file = await db.Attachments.AsNoTracking().Where(TextOwner.Form(formId).HasPicture)
+            .SingleOrDefaultAsync(attachment => attachment.Id == picture.Id && attachment.LeftTextAt == null && attachment.Scan == ScanState.Ready, cancellationToken);
+        return file is null ? null : await storage.FindContentAsync(file, AttachmentMedia.Of(file.Name), cancellationToken);
     }
 
     public long? FindIdOf(string? seal)

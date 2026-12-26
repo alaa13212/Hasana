@@ -31,6 +31,12 @@ public static class AttachmentRoutes
 
     public const string PRIVATE_NOTE_PARAMETER = "privateNoteId";
 
+    public const string GOAL_PARAMETER = "goalId";
+
+    public const string PROJECT_TEMPLATE_PARAMETER = "projectTemplateId";
+
+    public const string TEXT_PARAMETER = "isInText";
+
     public const string RECORDED_DECISION_PARAMETER = "recordedDecisionId";
 
     public const string COMMENT_PARAMETER = "isForComment";
@@ -71,6 +77,15 @@ public static class AttachmentRoutes
 
         if (place.PrivateNoteId is { } noteId)
             parameters.Add($"{PRIVATE_NOTE_PARAMETER}={noteId.ToInvariantString()}");
+
+        if (place.GoalId is { } goalId)
+            parameters.Add($"{GOAL_PARAMETER}={goalId.ToInvariantString()}");
+
+        if (place.ProjectTemplateId is { } projectTemplateId)
+            parameters.Add($"{PROJECT_TEMPLATE_PARAMETER}={projectTemplateId.ToInvariantString()}");
+
+        if (place.IsInText)
+            parameters.Add($"{TEXT_PARAMETER}=true");
 
         if (place.RecordedDecisionId is { } recordedDecisionId)
             parameters.Add($"{RECORDED_DECISION_PARAMETER}={recordedDecisionId.ToInvariantString()}");

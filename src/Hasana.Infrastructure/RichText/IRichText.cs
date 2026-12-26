@@ -1,3 +1,5 @@
+using Hasana.Domain.Forms;
+
 namespace Hasana.Infrastructure.RichText;
 
 /// <summary>Turns stored rich text into what a page shows. A text that takes too much work to read, or for which a page with many has no time left, shows as plain text.</summary>
@@ -6,8 +8,8 @@ internal interface IRichText
     /// <summary>The HTML of <paramref name="markdown" />, with every <c>hasana:</c> link showing the current name of its item.</summary>
     Task<string> RenderAsync(string markdown, CancellationToken cancellationToken);
 
-    /// <summary>The HTML of <paramref name="markdown" /> for someone without an account, who reads every item and attachment it links to as private.</summary>
-    Task<string> RenderForOutsideAsync(string markdown, CancellationToken cancellationToken);
+    /// <summary>The HTML of the introduction of <paramref name="form" /> for someone without an account, who sees the Form's own Text pictures and reads every item and any other attachment it links to as private.</summary>
+    Task<string> RenderForOutsideAsync(Form form, CancellationToken cancellationToken);
 
     /// <summary>The HTML of each of <paramref name="texts" /> as <see cref="RenderAsync" /> answers it.</summary>
     Task<IReadOnlyList<string>> RenderAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken);

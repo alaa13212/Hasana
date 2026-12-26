@@ -459,6 +459,7 @@ public static class ServiceCollectionExtensions
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
         services.AddScoped<IUploadIntake, UploadIntake>();
+        services.AddScoped<ITextPictures, TextPictures>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddSingleton<ISmallCopyMaker, SmallCopyMaker>();
@@ -502,6 +503,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<OldSendingWorker>();
         services.AddHostedService<OldWrongPasswordWorker>();
         services.AddHostedService<OldTakenSaveWorker>();
+        services.AddHostedService<LeftTextPictureWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

@@ -33,6 +33,7 @@ internal sealed class FormService(
     IRuleChecks rules,
     ICustomFieldService fields,
     IRichText richText,
+    ITextPictures pictures,
     IMarkdownText markdownText,
     ICurrentSession session,
     IPageLanguage pageLanguage,
@@ -75,15 +76,16 @@ internal sealed class FormService(
             await RequireChangeAsync(other, cancellationToken);
             Form original = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).Include(item => item.SavedBy).SingleOrDefaultAsync(item => item.Id == form.FormId, cancellationToken)
                             ?? throw new RefusedException(Refusal.UnknownForm);
-            string introduction = original.Introduction.WithoutAttachments(cancellationToken);
-            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(original, introduction, default, FormTaskPlaces.NONE, [], false, false)));
+            FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(original, string.Empty, default, FormTaskPlaces.NONE, [], false, false)));
             content.Name = form.Name;
             if (other.Id != ownId)
                 content.Follow(new CopiedPlaces(await ReadPlacesAsync(original.Project, cancellationToken), await ReadPlacesAsync(other, cancellationToken)));
 
             copy = await AddAsync(other, content, cancellationToken);
-            copy.Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
             copy.SendTo(content.Target, other.TeamId);
+            await changes.SaveSoFarAsync(cancellationToken);
+            string introduction = await pictures.CopyAsync(new TextCopy(TextOwner.Form(original.Id), TextOwner.Form(copy.Id), original.Introduction), cancellationToken);
+            copy.Introduce(StoredText.Of(introduction, markdownText, cancellationToken));
         }, cancellationToken);
         return copy!.Id;
     }
@@ -125,6 +127,7 @@ internal sealed class FormService(
                 Record(saved, ProjectActivityKind.FormChanged);
 
             saves = saved.Saves;
+            await pictures.FollowAsync(TextOwner.Form(saved.Id), cancellationToken);
         }, cancellationToken);
         return new SavedForm(saves, written.Select(question => question.ToSaved()).ToList());
     }

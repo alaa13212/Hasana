@@ -3,9 +3,11 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -18,7 +20,7 @@ namespace Hasana.Domain.Attachments;
 /// <summary>
 ///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
 ///     as a Key resource or on one of its Recorded decisions, or in answers to a Form that are not sent yet, or on a Task template,
-///     whose tasks get copies of it, or on a Private note.
+///     whose tasks get copies of it, or on a Private note, or a Text picture.
 /// </summary>
 [Index(nameof(TaskId))]
 [Index(nameof(ProjectId))]
@@ -28,6 +30,9 @@ namespace Hasana.Domain.Attachments;
 [Index(nameof(TaskTemplateId))]
 [Index(nameof(TaskTemplateTaskId))]
 [Index(nameof(PrivateNoteId))]
+[Index(nameof(GoalId))]
+[Index(nameof(ProjectTemplateId))]
+[Index(nameof(LeftTextAt))]
 public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
@@ -39,26 +44,38 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public long Id { get; set; }
 
-    /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet, on a Task template and on a Private note.</summary>
+    /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet, on a Task template, on a Private note and for a Text picture.</summary>
     public long? TaskId { get; set; }
 
-    /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null otherwise.</summary>
+    /// <summary>The project it is a Key resource of, whose Recorded decision it is on, or whose description it is a Text picture of; null otherwise.</summary>
     public long? ProjectId { get; set; }
 
-    /// <summary>The Recorded decision of <see cref="ProjectId" /> it is on; null for a Key resource or on a task.</summary>
+    /// <summary>The Recorded decision of <see cref="ProjectId" /> it is on; null for a Key resource, a Text picture or on a task.</summary>
     public long? RecordedDecisionId { get; set; }
 
-    /// <summary>The Form it was uploaded for in answers not sent yet; null once they are sent and it is on the task they made.</summary>
+    /// <summary>The Form it was uploaded for in answers not sent yet, null once they are sent and it is on the task they made, or whose introduction it is a Text picture of.</summary>
     public long? FormId { get; set; }
 
-    /// <summary>The Task template it belongs to; null otherwise.</summary>
+    /// <summary>The Task template it belongs to, on one of its tasks or as a Text picture of their descriptions; null otherwise.</summary>
     public long? TaskTemplateId { get; set; }
 
-    /// <summary>The task of <see cref="TaskTemplateId" /> it is on; null while the template is not saved with it, and on no template.</summary>
+    /// <summary>The task of <see cref="TaskTemplateId" /> it is on; null while the template is not saved with it, for a Text picture, and on no template.</summary>
     public long? TaskTemplateTaskId { get; set; }
 
     /// <summary>The Private note it is on, which only its keeper reads; null otherwise.</summary>
     public long? PrivateNoteId { get; set; }
+
+    /// <summary>The goal whose description it is a Text picture of; null otherwise.</summary>
+    public long? GoalId { get; set; }
+
+    /// <summary>The project template whose description, or the introduction of whose Forms, it is a Text picture of; null otherwise.</summary>
+    public long? ProjectTemplateId { get; set; }
+
+    /// <summary>Whether it is a Text picture, which whoever may read the text may open.</summary>
+    public bool IsTextPicture { get; set; }
+
+    /// <summary>Since when no text it belongs to shows it, the time it was uploaded until one does; null while one shows it, and for any other attachment.</summary>
+    public DateTimeOffset? LeftTextAt { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -111,6 +128,10 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     public TaskTemplateTask? TaskTemplateTask { get; set; }
 
     public PrivateNote? PrivateNote { get; set; }
+
+    public Goal? Goal { get; set; }
+
+    public ProjectTemplate? ProjectTemplate { get; set; }
 
     public Comment? Comment { get; set; }
 

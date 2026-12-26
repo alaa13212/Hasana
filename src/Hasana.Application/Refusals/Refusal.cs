@@ -507,6 +507,9 @@ public enum Refusal
     /// <summary>The caller reads no attachment with this id.</summary>
     UnknownAttachment,
 
+    /// <summary>The file is no picture, and goes in a text that takes nothing else.</summary>
+    TextTakesPicturesOnly,
+
     /// <summary>Only the author of a comment takes its attachments off.</summary>
     AttachmentChangeNotAllowed,
 

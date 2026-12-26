@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="@($"{Id}-description")" Name="@Name" IsInSection="true" Store="_store" Saved="Choices.DescriptionOf(Task)" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                       ProjectId="Choices.Template.Project.Id"/>
+                       ProjectId="Choices.Template.Project.Id" FilePlace="Choices.PicturePlace"/>
 
 @code {
     private DescriptionStore _store = null!;

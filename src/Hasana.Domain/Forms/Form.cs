@@ -24,7 +24,7 @@ public sealed class Form : DeletableBase, INamed, IWorkRecord, ISearchable
     public const int MAX_AFTER_SENDING_LENGTH = 2000;
 
     /// <summary>Whether a form is open and its project lets it take answers.</summary>
-    private static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.Audience != FormAudience.Nobody);
+    public static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.Audience != FormAudience.Nobody);
 
     private static readonly Func<Form, bool> IS_TAKING_ANSWERS = TAKING_ANSWERS.Compile();
 
