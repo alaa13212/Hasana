@@ -22,7 +22,7 @@ else
     private string _selectedAt = string.Empty;
     private bool _isDisposed;
 
-    /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
+    /// <summary>The rows listed, in the order they stand on the page, drawn yet or not.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ShortcutTarget> Rows { get; set; } = [];
 

@@ -41,6 +41,14 @@
     [Parameter]
     public object? ItemsOf { get; set; }
 
+    /// <summary>The place of an item that shows, counted from 0, however far down the list it stands; null for none.</summary>
+    [Parameter]
+    public int? KeptPlace { get; set; }
+
+    /// <summary>The element id that takes focus when an item is the first of those added; null to focus its row, for a list of nothing but the items' rows.</summary>
+    [Parameter]
+    public Func<TItem, string>? FocusIdOf { get; set; }
+
     /// <summary>Draws the list with the items that show.</summary>
     [Parameter, EditorRequired]
     public RenderFragment<IReadOnlyList<TItem>?> ChildContent { get; set; } = null!;
@@ -51,6 +59,13 @@
         ? null
         : @<ActionButton Id="@($"{ListId}-more")" Class="btn-ghost btn-sm -ms-3 self-start" Text="@Localizer[IsNewestLast ? "ShowEarlierLeft" : "ShowMoreLeft", _hiddenCount.ToString("N0", CultureInfo.CurrentCulture)]"
                          data-works-offline OnClick="ShowMore"/>;
+
+    /// <summary>Shows the item at <paramref name="place" />, counted from 0, when it does not show yet.</summary>
+    public void Show(int place)
+    {
+        if (TryWiden(place))
+            StateHasChanged();
+    }
 
     protected override void OnParametersSet()
     {
@@ -65,6 +80,8 @@
         _startedFor = ItemsOf;
         _hiddenCount = Math.Max(_hiddenCount, 0);
         _shownCount = count - _hiddenCount;
+        if (KeptPlace is { } kept)
+            TryWiden(kept);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -73,7 +90,10 @@
             return;
 
         _placeToFocus = null;
-        await Elements.FocusRowAsync(ListId, place);
+        if (FocusIdOf is null)
+            await Elements.FocusRowAsync(ListId, place);
+        else
+            await Elements.FocusAsync(FocusIdOf(Items![place]));
     }
 
     private void ShowMore()
@@ -82,5 +102,18 @@
         _placeToFocus = IsNewestLast ? 0 : _shownCount;
         _shownCount = Math.Min(_shownCount * GROWTH, count);
         _hiddenCount = count - _shownCount;
+    }
+
+    /// <summary>Has the item at <paramref name="place" /> show, with at least as many added as <see cref="ShowMore" /> adds; false when it shows already.</summary>
+    private bool TryWiden(int place)
+    {
+        int count = Items?.Count ?? 0;
+        int needed = IsNewestLast ? count - place : place + 1;
+        if (needed <= _shownCount)
+            return false;
+
+        _shownCount = Math.Min(Math.Max(_shownCount * GROWTH, needed), count);
+        _hiddenCount = count - _shownCount;
+        return true;
     }
 }
