@@ -90,7 +90,7 @@ dotnet build Hasana.slnx
 dotnet test
 ```
 
-`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks duplicates and whitespace and builds the projects your changes can break; run the tests that cover your change with `dotnet test --filter`. `--full` adds inspectcode and every affected test, for an integration branch before its push. CI checks pull requests into `development`, inspecting every file, and the whole solution on every push to it. The slowest part of `inspectcode`, its solution-wide analysis, runs after a merge (`.github/workflows/full-inspection.yml`). Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
+`lefthook install` runs the quick script checks before each commit and the leak guard before each push; the commit hook first rewrites CRLF line endings as LF. Before pushing, `sh scripts/check.sh` checks duplicates and whitespace and builds the projects your changes can break; run the tests that cover your change with `dotnet test --filter`. `--full` adds unused property accessors and every affected test, for an integration branch before its push. CI checks pull requests into `development`, and the whole solution on every push to it. The build runs every code analyzer. Code follows [CODE_STANDARDS.md](CODE_STANDARDS.md).
 
 On a pull request, CI checks only the projects the changes can break: the changed ones and those that reference them (`scripts/affected-projects.sh`). After each merge it checks everything on `development`.
 

@@ -439,6 +439,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.Equal(moveToSection, page.Find("#my-task-actions-11-sections").TextContent);
         Assert.Equal(["my-task-actions-11-to-5", "my-task-actions-11-to-6"], page.FindAll("#my-task-actions-11-menu [role=group] button").Select(button => button.Id));
         page.Find("#my-task-actions-11-down").Click();
+        OpenMenu(page, "my-task-actions-11");
         page.Find("#my-task-actions-11-to-6").Click();
         OpenMenu(page, "my-task-actions-14");
         page.Find("#my-task-actions-14-to-recent").Click();
