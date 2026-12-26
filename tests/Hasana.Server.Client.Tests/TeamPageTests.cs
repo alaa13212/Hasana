@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -111,9 +110,9 @@ public sealed class TeamPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
-        IElement people = page.Find("#new-member");
-        Assert.Equal(["Choose a person", "هدى الحربي (\u2068huda@alnoor.example\u2069)"], people.QuerySelectorAll("option").Select(option => option.TextContent));
-        people.Change("1");
+        Assert.Equal("Choose a person", page.PickedIn("new-member"));
+        Assert.Equal(["هدى الحربي (\u2068huda@alnoor.example\u2069)"], page.OptionsOf("new-member"));
+        page.Pick("new-member", 0);
         page.Find("#new-member-role").Change("3");
         page.Find("#new-member").Closest("form")!.Submit();
 
@@ -201,11 +200,10 @@ public sealed class TeamPageTests : LocalisedContextBase
         IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
 
         page.Find("#team-actions-button").Click();
-        IElement parents = page.Find("#place-under");
-        Assert.Equal(["Top of the tree", "Art", "Engineering"], parents.QuerySelectorAll("option").Select(option => option.TextContent));
-        Assert.Equal("1", parents.GetAttribute("value"));
-        parents.Change("2");
-        parents.Closest("form")!.Submit();
+        Assert.Equal(["Top of the tree", "Art", "Engineering"], page.OptionsOf("place-under"));
+        Assert.Equal("Art", page.PickedIn("place-under"));
+        page.Pick("place-under", 2);
+        page.Find("#place-under").Closest("form")!.Submit();
 
         MoveTeamForm moved = Assert.Single(Server.Sent<ITeamService, MoveTeamForm>(service => service.MoveTeamAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, (long?)DefaultServerAnswers.ENGINEERING), (moved.TeamId, moved.ParentId));
@@ -292,7 +290,7 @@ public sealed class TeamPageTests : LocalisedContextBase
         page.Find("#policy-lead-only").Change(true);
         page.Find("#policy-claiming").Change(true);
         page.Find("#policy-triage-target").Change("5");
-        page.Find("#policy-dispatchers").Change("2");
+        page.Pick("policy-dispatchers", 1);
 
         Assert.Equal(leadOnlyPreview, page.Find("#preview-assignment").TextContent);
         Assert.Equal(claimingPreview, page.Find("#preview-claiming").TextContent);

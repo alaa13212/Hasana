@@ -138,8 +138,8 @@ public sealed class SectionReadTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        Assert.Single(pane.FindAll($"#route-review-target-{DELIVERABLE} option"));
-        Assert.Single(pane.FindAll($"#hand-review-target-{DELIVERABLE} option"));
+        Assert.Empty(pane.OptionsOf($"route-review-{DELIVERABLE}"));
+        Assert.Empty(pane.OptionsOf($"hand-review-{DELIVERABLE}"));
         Assert.Single(pane.FindAll($"#route-decision-target-{DECISION} option"));
         Assert.Empty(pane.FindAll("#add-home-open, #add-tag-button, .task-pane-body [role=alert]"));
         Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, pane.Find("#task-name").GetAttribute("value"));
@@ -152,7 +152,6 @@ public sealed class SectionReadTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         pane.EditDescription();
         pane.Pick("accept-assignee", 1);
-        pane.Find($"#route-review-target-{DELIVERABLE}").Change("1");
         pane.Find($"#route-decision-target-{DECISION}").Change("1");
         AssertPicksStand();
 
@@ -166,7 +165,6 @@ public sealed class SectionReadTests : LocalisedContextBase
         void AssertPicksStand()
         {
             Assert.Contains(DefaultServerAnswers.SARA.Name, pane.Find("#accept-assignee").TextContent);
-            Assert.Equal("1", pane.Find($"#route-review-target-{DELIVERABLE}").GetAttribute("value"));
             Assert.Equal("1", pane.Find($"#route-decision-target-{DECISION}").GetAttribute("value"));
         }
     }

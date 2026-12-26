@@ -8,6 +8,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -174,7 +175,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         page.Find("#project-name").Change("Release 2");
         page.Find("#project-kind").Change("1");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         NewProjectForm sent = Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default)));
@@ -194,12 +195,12 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#project-members"));
 
         page.Find("#project-visibility").Change("1");
-        Assert.Equal(label, page.Find("label:has(#project-members) .label").TextContent);
-        page.Find("#project-members").Change("1");
-        page.Find("#project-members").Change("1");
+        Assert.Equal(label, page.LabelOf("project-members"));
+        page.Pick("project-members", 0);
+        page.Find("#project-members-option-1").Click();
         page.FindAll("#project-members-picked button")[0].Click();
         page.Find("#project-name").Change("Reorganisation");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         Assert.Single(Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default))).MemberIds);
@@ -247,7 +248,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
         page.Find("#project-name").Change("Release 2");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         Assert.Contains("Only the lead", page.Find("form [role=alert]").TextContent);

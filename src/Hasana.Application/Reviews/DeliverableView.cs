@@ -66,4 +66,94 @@ public sealed record DeliverableView(
             HasDraft = reading.HasDraft,
         };
     }
+
+    /// <summary>The view of what <paramref name="form" /> asks for the first time, waiting for everyone it names, with what <paramref name="asking" /> holds.</summary>
+    public static DeliverableView Asked(DeliverableForm form, DeliverableAsking asking)
+    {
+        ApprovalTerms terms = new(form.Rule, asking.Reviewers.Count + (asking.Team is null ? 0 : 1), form.ApprovalsAsked);
+        return new DeliverableView(asking.Id, asking.Name, form.IsOptional, form.Rule, ReviewOutcome.Pending, IsOver: false, Approvals: 0, VerdictRule.ApprovalsNeeded(terms),
+            asking.Reviewers.Select(ReviewerView.Asked).ToList(), asking.Reviewers,
+            [ReviewRoundView.Started(asking.Author, asking.At).DueOn(form.DueDate)],
+            ApprovalsAsked: form.ApprovalsAsked, Team: asking.Team, IsPending: true, DueDate: form.DueDate, TypeId: form.TypeId, Kind: asking.Kind, Link: form.Link);
+    }
+
+    /// <summary>The deliverable with <paramref name="verdict" /> given by its reader, who answers no more unless it is a comment alone; as it is when it holds that verdict.</summary>
+    public DeliverableView Answered(VerdictView verdict)
+    {
+        if (!CanAnswer || Rounds[^1].Verdicts.Any(given => given.Reviewer.Id == verdict.Reviewer.Id && given.Verdict == verdict.Verdict && given.At >= verdict.At))
+            return this;
+
+        ReviewRoundView round = Rounds[^1].Answered(verdict);
+        DeliverableView answered = this with { Rounds = [.. Rounds.SkipLast(1), round] };
+        if (verdict.Verdict == Verdict.Comment)
+            return answered;
+
+        List<ReviewerView> reviewers = Reviewers.Select(reviewer => reviewer.Person.Id == verdict.Reviewer.Id ? reviewer.Answering(verdict.Verdict) : reviewer).ToList();
+        int approvals = reviewers.Count(reviewer => reviewer.Standing == Verdict.Approve);
+        List<Verdict> counted = [.. round.Verdicts.Select(given => given.Verdict).Where(given => given is Verdict.RequestChanges or Verdict.Reject), .. Enumerable.Repeat(Verdict.Approve, approvals)];
+        ReviewOutcome outcome = VerdictRule.Decide(counted, ApprovalsNeeded);
+        return (answered with { Reviewers = reviewers, Approvals = approvals }).Decided(Team is not null && outcome == ReviewOutcome.Approved ? ReviewOutcome.Pending : outcome).LeftBy(verdict.Reviewer.Id);
+    }
+
+    /// <summary>The deliverable once its reader, whose id is <paramref name="readerId" />, declined to review it.</summary>
+    public DeliverableView Declined(long readerId) => LeftBy(readerId) with { Reviewers = Reviewers.Where(reviewer => reviewer.Person.Id != readerId).ToList() };
+
+    /// <summary>The deliverable with <paramref name="person" /> as its reviewer in place of its reader, whose id is <paramref name="readerId" />.</summary>
+    public DeliverableView HandedTo(PersonSummary person, long readerId) => CanHand ? Declined(readerId).AwaitingAlso(person) : this;
+
+    /// <summary>The deliverable with <paramref name="person" /> as a reviewer its team's request was routed to.</summary>
+    public DeliverableView RoutedTo(PersonSummary person) => CanRoute ? AwaitingAlso(person) with { Team = null, CanRoute = false } : this;
+
+    /// <summary>The deliverable as <paramref name="form" /> changes what is asked of it, with whom <paramref name="asking" /> names.</summary>
+    public DeliverableView Changed(DeliverableForm form, DeliverableAsking asking)
+    {
+        IEnumerable<PersonSummary> known = Reviewers.Select(reviewer => reviewer.Person).Concat(asking.Reviewers).DistinctBy(person => person.Id);
+        List<ReviewerView> reviewers = known.Where(person => form.ReviewerIds.Contains(person.Id))
+            .Select(person => Reviewers.FirstOrDefault(reviewer => reviewer.Person.Id == person.Id) ?? ReviewerView.Asked(person))
+            .ToList();
+        return this with
+        {
+            Name = form.Name,
+            IsOptional = form.IsOptional,
+            Rule = form.Rule,
+            ApprovalsAsked = form.ApprovalsAsked,
+            Reviewers = reviewers,
+            WaitingOn = IsPending ? reviewers.Where(reviewer => reviewer.Standing is null).Select(reviewer => reviewer.Person).ToList() : WaitingOn,
+            Team = asking.Team,
+            DueDate = form.DueDate ?? DueDate,
+            Link = form.Link,
+        };
+    }
+
+    /// <summary>The deliverable submitted again as <paramref name="round" />, waiting for all its reviewers.</summary>
+    public DeliverableView Resubmitted(ReviewRoundView round) => !CanResubmit ? this : this with
+    {
+        Rounds = [.. Rounds, round],
+        Outcome = ReviewOutcome.Pending,
+        IsOver = false,
+        IsPending = true,
+        IsLate = false,
+        DueDate = round.DueDate,
+        Approvals = 0,
+        Reviewers = Reviewers.Select(reviewer => reviewer.Answering(null)).ToList(),
+        WaitingOn = Reviewers.Select(reviewer => reviewer.Person).ToList(),
+        CanResubmit = false,
+        CanAttach = false,
+    };
+
+    /// <summary>The deliverable once its review was taken back, which nobody answers.</summary>
+    public DeliverableView TakenBack() => this with { IsOver = true, IsPending = false, IsLate = false, WaitingOn = [], CanAnswer = false, CanDecline = false, CanHand = false, CanRoute = false, CanAttach = false };
+
+    private DeliverableView Decided(ReviewOutcome outcome) => outcome == ReviewOutcome.Pending ? this : this with { Outcome = outcome, IsPending = false, IsLate = false, WaitingOn = [] };
+
+    private DeliverableView LeftBy(long readerId) => this with
+    {
+        WaitingOn = WaitingOn.Where(person => person.Id != readerId).ToList(),
+        CanAnswer = false,
+        CanDecline = false,
+        CanHand = false,
+        HasDraft = false,
+    };
+
+    private DeliverableView AwaitingAlso(PersonSummary person) => this with { Reviewers = [.. Reviewers, ReviewerView.Asked(person)], WaitingOn = [.. WaitingOn, person] };
 }

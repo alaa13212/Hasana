@@ -12,7 +12,7 @@
         @if (Overview.CanEdit)
         {
             <FormDialog Id="add-project-role" Title="@Localizer["AddProjectRole"]" IsIconOnly="true" Model="_new" Send="AddAsync" OnAccepted="ForgetNew">
-                <OptionField TValue="long?" Id="new-project-role-person" Label="@Localizer["Person"]" Items="Choices" ItemText="PersonText"
+                <NamedField TValue="long?" Id="new-project-role-person" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Choices" ItemText="PersonText"
                              @bind-Value="_new.PersonId"/>
                 <TextField Id="new-project-role-label" Label="@Localizer["ProjectRoleLabel"]" MaxLength="ProjectRole.MAX_LABEL_LENGTH" @bind-Value="_new.Label"/>
             </FormDialog>

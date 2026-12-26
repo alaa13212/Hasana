@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Application.Extensions;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.Teams;
@@ -38,4 +39,9 @@ public sealed record DecisionRoundView(
             AttachmentView.ListOf(round.Attachments, _ => reading.CanAttach && round == decision.CurrentRound),
             round.Team is null ? null : TeamSummary.From(round.Team), decision.Outcomes)
         { Context = reading.Texts.MarkdownOf(round.Context) }).ToList();
+
+    /// <summary>The view of the first round of what <paramref name="form" /> asks, with what <paramref name="asking" /> holds.</summary>
+    public static DecisionRoundView Asked(DecisionRequestForm form, UnsentDecisionRequest asking) =>
+        new(1, asking.Author, asking.Decider, form.Question.Trim(), form.Context.ToPlainHtml(), new ReviewDue(form.AnswerBy ?? default, ReviewDue.DEFAULT_WORKING_DAYS),
+            form.Options.Select(DecisionOptionView.Asked).ToList(), asking.At, Team: asking.Team);
 }

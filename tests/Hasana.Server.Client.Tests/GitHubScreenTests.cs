@@ -7,6 +7,7 @@ using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -60,7 +61,8 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], [GITHUB_KIND]));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        ask.Find("#request-approval-open").Click();
 
         Assert.Empty(ask.FindAll("#review-pull-request-0"));
         ask.Find("#review-kind-0").Change(ask.FindAll("#review-kind-0 option").Single(option => option.TextContent.Contains("GitHub", StringComparison.Ordinal)).GetAttribute("value"));
@@ -80,7 +82,8 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], []));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        ask.Find("#request-approval-open").Click();
 
         Assert.Empty(ask.FindAll("#review-kind-0"));
         Assert.Empty(ask.FindAll("#review-pull-request-0"));
@@ -93,8 +96,7 @@ public sealed class GitHubScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail,
-            Asked(Pull() with { IsDraft = true, RequestedNames = ["octocat"] })));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { IsDraft = true, RequestedNames = ["octocat"] })));
 
         string shown = review.Find("#pull-request-5").TextContent;
         Assert.Equal(URL, review.Find("#pull-request-5 a").GetAttribute("href"));
@@ -110,8 +112,10 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [], []));
 
-        IRenderedComponent<TaskReview> readable = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull())));
-        IRenderedComponent<TaskReview> lost = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull() with { IsUnreadable = true })));
+        IRenderedComponent<TaskReview> readable = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull())));
+        IRenderedComponent<TaskReview> lost = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { IsUnreadable = true })));
+        readable.Find("#change-review-open").Click();
+        lost.Find("#change-review-open").Click();
 
         Assert.Empty(readable.FindAll("#review-rule-0"));
         Assert.NotNull(lost.Find("#review-rule-0"));
@@ -168,8 +172,9 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [], []));
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(Pull() with { IsDeciding = false })));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(Pull() with { IsDeciding = false })));
 
+        review.Find("#change-review-open").Click();
         review.Find("#change-review-form").Submit();
 
         DeliverableForm sent = Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.ChangeRequestAsync(default!, default))).Deliverables);

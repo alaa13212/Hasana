@@ -1,6 +1,7 @@
 @inherits TaskSectionBase
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
+@using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
@@ -21,6 +22,12 @@
     /// <summary>Whether the requests that wait for the person are listed, rather than those that wait for somebody else.</summary>
     [Parameter]
     public bool IsAwaited { get; set; }
+
+    /// <summary>The task as it was last read, which who can be asked is read for; null for the task shown.</summary>
+    [Parameter]
+    public TaskDetail? LastRead { get; set; }
+
+    protected override ReadSource LoadsFor => new(LastRead ?? Detail);
 
     private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen && decision.IsAwaited() == IsAwaited).ToList();
 

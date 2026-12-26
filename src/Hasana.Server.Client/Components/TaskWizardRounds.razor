@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Application.People
 @using Hasana.Application.Tasks
 @using Hasana.Application.WizardRounds
 @using Hasana.Domain.Attachments
@@ -13,7 +14,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-@foreach (WizardRoundSummary round in _rounds?.Latest ?? [])
+@foreach (WizardRoundSummary round in Shown)
 {
     WizardProgress? mine = round.People.FirstOrDefault(person => person.IsMine);
     int finished = round.People.Count(person => person.FinishedAt is not null);
@@ -73,13 +74,13 @@
                 @if (round.IsClosed)
                 {
                     <ActionButton Id="@($"wizard-reopen-{round.AttachmentId}")" Class="btn-ghost btn-sm" Text="@Localizer["WizardReopen"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardReopen"], round.Title.Isolated()]"
-                                  OnClick="() => ActAsync(() => Rounds.ReopenAsync(round.AttachmentId, CancellationToken.None))"/>
+                                  OnClick="() => Change(round.AttachmentId, known => known.Closed(false), () => Rounds.ReopenAsync(round.AttachmentId, CancellationToken.None))"/>
                 }
                 else
                 {
-                    <WizardAskDialog Round="round" OnAccepted="() => OnChanged.InvokeAsync()"/>
+                    <WizardAskPicker Round="round" OnAsk="(person, isAsked) => Ask(round.AttachmentId, person, isAsked)"/>
                     <ActionButton Id="@($"wizard-close-{round.AttachmentId}")" Class="btn-ghost btn-sm" Text="@Localizer["WizardClose"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClose"], round.Title.Isolated()]"
-                                  OnClick="() => ActAsync(() => Rounds.CloseAsync(round.AttachmentId, CancellationToken.None))"/>
+                                  OnClick="() => Change(round.AttachmentId, known => known.Closed(true), () => Rounds.CloseAsync(round.AttachmentId, CancellationToken.None))"/>
                 }
             </div>
         }
@@ -89,6 +90,7 @@
 @code {
     private readonly HashSet<long> _unfolded = new();
     private TaskReadLoader<IReadOnlyList<WizardRoundSummary>>? _rounds;
+    private ShownWithChanges<IReadOnlyList<WizardRoundSummary>> _changes = null!;
 
     /// <summary>The task whose Wizard rounds show.</summary>
     [Parameter, EditorRequired]
@@ -102,12 +104,18 @@
         return base.DisposeAsync();
     }
 
-    protected override void OnInitialized() => _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>(
-        (taskId, cancellationToken) => Rounds.GetRoundsAsync(taskId, cancellationToken).OrIfRefusedAsync([]), Clock, Logger, StateHasChanged)
+    /// <summary>The rounds of the task as last read, with the person's changes.</summary>
+    private IReadOnlyList<WizardRoundSummary> Shown => _rounds?.Latest is null ? [] : _changes.Shown ?? [];
+
+    protected override void OnInitialized()
     {
-        What = "Wizard rounds",
-        IsLatestKeptOnFailure = true,
-    };
+        _changes = new ShownWithChanges<IReadOnlyList<WizardRoundSummary>>(StateHasChanged);
+        _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>(ReadRoundsAsync, Clock, Logger, StateHasChanged)
+        {
+            What = "Wizard rounds",
+            IsLatestKeptOnFailure = true,
+        };
+    }
 
     protected override Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -117,6 +125,27 @@
         _rounds!.Clear();
         return Task.CompletedTask;
     }
+
+    private async Task<IReadOnlyList<WizardRoundSummary>> ReadRoundsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        if (_rounds!.Latest is null)
+            _changes.Clear();
+
+        await _changes.ReadAsync(() => Rounds.GetRoundsAsync(taskId, cancellationToken).OrIfRefusedAsync([]));
+        return _changes.Read!;
+    }
+
+    /// <summary>Asks a person to answer the round with <paramref name="roundId" />, or asks them no more.</summary>
+    private void Ask(long roundId, PersonSummary person, bool isAsked) => Change(roundId, round => round.Asking(person, isAsked), () => Rounds.ChangeAskedAsync(new WizardAskForm
+    {
+        AttachmentId = roundId,
+        PersonIds = isAsked ? [person.Id] : [],
+        RemovedPersonIds = isAsked ? [] : [person.Id],
+    }, CancellationToken.None));
+
+    /// <summary>Shows a change to the round with <paramref name="roundId" /> at once and sends it, taking it back with the reason when it is refused.</summary>
+    private void Change(long roundId, Func<WizardRoundSummary, WizardRoundSummary> make, Func<Task> send) => RunAside(() => ActAsync(
+        () => _changes.MakeAsync(rounds => rounds.Select(round => round.AttachmentId == roundId ? make(round) : round).ToList(), send), shouldReload: false));
 
     /// <summary>Folds the finished or closed round with <paramref name="roundId" /> to its line, or opens it.</summary>
     private void Fold(long roundId)

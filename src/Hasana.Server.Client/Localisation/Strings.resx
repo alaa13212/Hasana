@@ -1851,6 +1851,60 @@
   <data name="Review" xml:space="preserve">
     <value>Review</value>
   </data>
+  <data name="PickPersonOrTeam" xml:space="preserve">
+    <value>Pick a person or team</value>
+  </data>
+  <data name="FindPersonOrTeam" xml:space="preserve">
+    <value>Find a person or team</value>
+  </data>
+  <data name="AskAnother" xml:space="preserve">
+    <value>Ask someone else too</value>
+  </data>
+  <data name="AskToApprove" xml:space="preserve">
+    <value>Ask {0} to approve this by {1}</value>
+  </data>
+  <data name="AskOnGitHub" xml:space="preserve">
+    <value>Ask for approval on GitHub by {0}</value>
+  </data>
+  <data name="AskToDecide" xml:space="preserve">
+    <value>Ask {0} to decide by {1}</value>
+  </data>
+  <data name="AskedTeamHint" xml:space="preserve">
+    <value>The team decides which of its members answers.</value>
+  </data>
+  <data name="MoreOptions" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="SendRequest" xml:space="preserve">
+    <value>Send request</value>
+  </data>
+  <data name="AskApproval" xml:space="preserve">
+    <value>Approval</value>
+  </data>
+  <data name="AskDecision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="AsksYouToApprove" xml:space="preserve">
+    <value>{0} asks you to approve this</value>
+  </data>
+  <data name="AsksYouToApproveBy" xml:space="preserve">
+    <value>{0} asks you to approve this by {1}</value>
+  </data>
+  <data name="RequestChangesReason" xml:space="preserve">
+    <value>What should change?</value>
+  </data>
+  <data name="RejectReason" xml:space="preserve">
+    <value>Why do you reject it?</value>
+  </data>
+  <data name="CannotReviewReason" xml:space="preserve">
+    <value>Why can you not review this?</value>
+  </data>
+  <data name="DecidedByOn" xml:space="preserve">
+    <value>Decided by {0} on {1}</value>
+  </data>
+  <data name="RecordedDecisionMore" xml:space="preserve">
+    <value>Why, tasks and earlier decisions</value>
+  </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>Request approval</value>
   </data>
@@ -2372,9 +2426,6 @@
   </data>
   <data name="Decider" xml:space="preserve">
     <value>Decider</value>
-  </data>
-  <data name="PickDecider" xml:space="preserve">
-    <value>Pick who decides</value>
   </data>
   <data name="AnswerBy" xml:space="preserve">
     <value>Answer by</value>
@@ -3027,8 +3078,8 @@
   <data name="ActivityReviewDeclined" xml:space="preserve">
     <value>declined to review: {0}</value>
   </data>
-  <data name="ReviewerTeam" xml:space="preserve">
-    <value>Team</value>
+  <data name="NobodyAskedToReview" xml:space="preserve">
+    <value>Nobody is asked to review this now.</value>
   </data>
   <data name="WaitingForTeamToRoute" xml:space="preserve">
     <value>Waiting for {0} to route</value>
@@ -3047,12 +3098,6 @@
   </data>
   <data name="HandReview" xml:space="preserve">
     <value>Hand to a teammate</value>
-  </data>
-  <data name="HandAction" xml:space="preserve">
-    <value>Hand</value>
-  </data>
-  <data name="HandTo" xml:space="preserve">
-    <value>Teammate</value>
   </data>
   <data name="DeclineReview" xml:space="preserve">
     <value>Decline to review</value>

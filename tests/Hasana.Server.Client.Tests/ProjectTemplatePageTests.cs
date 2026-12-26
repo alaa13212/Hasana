@@ -309,7 +309,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Server.Answer<IProjectTemplateService, ProjectFromTemplate>(service => service.CreateProjectAsync(default!, default), new ProjectFromTemplate(301, ["Omar"], ["Games"], 1));
         IRenderedComponent<ProjectTemplatePage> page = Show();
         page.Find("#project-name").Change("Release 2");
-        page.Find("#project-owner").Change("1");
+        page.Pick("project-owner", 0);
         page.Find("#use-template-form").Submit();
 
         Assert.NotNull(page.Find("#not-added-private-portfolios"));
@@ -332,7 +332,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         IRenderedComponent<ProjectTemplatePage> page = Show();
         page.Find($"#template-portfolios-remove-{DefaultServerAnswers.PORTFOLIOS[0].Id}").Click();
         Assert.Empty(page.FindAll("#template-portfolios-picked"));
-        page.Find("#template-portfolios").Change("2");
+        page.Pick("template-portfolios", 1);
         page.Find("#template-form").Submit();
 
         Assert.Equal([DefaultServerAnswers.PORTFOLIOS[1].Id], Sent().PortfolioIds);
@@ -427,7 +427,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
 
         page.Find("#project-actions-button").Click();
 
-        Assert.Equal(["Art", "الشخصيات", "Rigging"], page.FindAll("#save-as-template-team option").Skip(1).Select(option => option.TextContent));
+        Assert.Equal(["Art", "الشخصيات", "Rigging"], page.OptionsOf("save-as-template-team"));
     }
 
     [Theory]

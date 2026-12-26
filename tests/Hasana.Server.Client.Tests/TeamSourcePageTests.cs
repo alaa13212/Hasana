@@ -4,6 +4,7 @@ using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -120,7 +121,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
 
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
-        Assert.Equal(["الشخصيات", "Engineering", "Rigging"], page.FindAll("#mapping-team option").Skip(1).Select(option => option.TextContent));
+        Assert.Equal(["الشخصيات", "Engineering", "Rigging"], page.OptionsOf("mapping-team"));
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
         page.Find("#mapping-group").Change("art-leads");
-        page.Find("#mapping-team").Change("4");
+        page.Pick("mapping-team", 3);
         page.Find("#mapping-role").Change("1");
         page.Find("form").Submit();
 

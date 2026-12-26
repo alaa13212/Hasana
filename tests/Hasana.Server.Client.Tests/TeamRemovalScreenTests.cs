@@ -4,6 +4,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -128,7 +129,7 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
 
         page.Find("#team-actions-button").Click();
 
-        Assert.Equal(["Top of the tree", "Art"], page.FindAll("#place-under option").Select(option => option.TextContent));
+        Assert.Equal(["Top of the tree", "Art"], page.OptionsOf("place-under"));
     }
 
     [Theory]

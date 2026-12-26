@@ -9,6 +9,7 @@ using Hasana.Application.RichText;
 using Hasana.Application.Sections;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using System.Text.Json.Serialization;
 
@@ -176,6 +177,29 @@ public sealed record TaskDetail(
 
     /// <summary>The task with <paramref name="likes" />.</summary>
     public TaskDetail Liked(LikesView likes) => this with { Likes = likes };
+
+    /// <summary>The task with <paramref name="review" /> as its Work review, in the status its outcome gives when that changed.</summary>
+    public TaskDetail Reviewed(WorkReviewView review)
+    {
+        TaskDetail reviewed = this with { Review = review, Pause = IsWaitedOnAlike(Review, review) ? Pause : null };
+        if (review.IsWithdrawn)
+            return reviewed.MovedTo(WorkStatus.InProgress);
+
+        return Review is { IsWithdrawn: false } before && before.Outcome == review.Outcome ? reviewed : reviewed.MovedTo(VerdictRule.StatusOf(review.Outcome));
+    }
+
+    /// <summary>The task with what <paramref name="change" /> makes of its deliverable with <paramref name="deliverableId" />.</summary>
+    public TaskDetail Reviewed(long deliverableId, Func<DeliverableView, DeliverableView> change) => Review is { } review ? Reviewed(review.Changing(deliverableId, change)) : this;
+
+    /// <summary>The task waiting for the review of <paramref name="asked" />.</summary>
+    public TaskDetail AskedToReview(IReadOnlyList<DeliverableView> asked) => Reviewed((Review ?? WorkReviewView.Empty).Asking(asked));
+
+    /// <summary>The task waiting for the answer to <paramref name="asked" />.</summary>
+    public TaskDetail AskedToDecide(DecisionRequestView asked) => (DecisionRequests ?? []).Any(own => own.IsOpen && own.Rounds[^1].Question == asked.Rounds[^1].Question) ? this : (this with { DecisionRequests = [.. DecisionRequests ?? [], asked] }).MovedTo(WorkStatus.AwaitingDecision);
+
+    /// <summary>Whether both reviews wait for the same people.</summary>
+    private static bool IsWaitedOnAlike(WorkReviewView? before, WorkReviewView after) =>
+        (before?.Deliverables ?? []).SelectMany(deliverable => deliverable.WaitingOn).SequenceEqual(after.Deliverables.SelectMany(deliverable => deliverable.WaitingOn));
 
     private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 }

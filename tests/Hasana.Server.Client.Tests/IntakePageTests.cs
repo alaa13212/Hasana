@@ -321,8 +321,8 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         pane.Find("#task-actions-button").Click();
         Assert.Equal(title, pane.Find("#hand-off-task-open").TextContent.Trim());
-        Assert.Equal(question, pane.Find("#hand-off-team").ParentElement!.FirstElementChild!.TextContent);
-        pane.Find("#hand-off-team").Change("1");
+        Assert.Equal(question, pane.LabelOf("hand-off-team"));
+        pane.Pick("hand-off-team", 0);
         pane.Find("#hand-off-task-form").Submit();
 
         SendToTeamForm sent = Assert.Single(Server.Sent<ITaskService, SendToTeamForm>(service => service.HandOffAsync(default!, default)));

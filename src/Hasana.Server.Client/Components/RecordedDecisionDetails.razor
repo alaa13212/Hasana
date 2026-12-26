@@ -18,7 +18,7 @@
 <Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide" OnClosed="AskBeforeCancelAsync">
     <div id="@($"{Id}-body")" class="flex flex-col gap-4">
         <RefusalAlert Refusal="Refusal"/>
-        @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
+        @if (Shown is not { } shown || shown.Summary.Id != DecisionId)
         {
             @if (Refusal is null && DecisionId is not null)
             {
@@ -29,7 +29,7 @@
         {
             <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync" OnAnswerChanged="() => _leaving?.Refresh()">
                 <FormSection>
-                    <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
+                    <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="PeopleWith(shown)" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
                                             HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"
                                             Supersedes="shown.Supersedes" DecisionId="shown.Summary.Id"/>
                 </FormSection>
@@ -52,19 +52,27 @@
             }
             <div class="flex flex-col gap-1.5">
                 <p id="@($"{Id}-what")" class="text-lg font-semibold wrap-break-word"><UserText Text="@shown.Summary.What"/></p>
-                <p class="text-muted flex flex-wrap gap-x-3 text-sm">
-                    <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(shown.Summary.DecidedOn, Calendar)]</span>
-                    @if (shown.Summary.Deciders.Count > 0)
-                    {
-                        <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
-                    }
-                    <span><UserText Text="@shown.ProjectName"/></span>
-                </p>
+                @if (shown is { CanEdit: true, Summary.IsWithdrawn: false } && _people.Count > 0)
+                {
+                    <DecidedLine Id="@Id" People="PeopleWith(shown)" DeciderIds="shown.Summary.Deciders.Select(person => person.Id).ToList()" DeciderIdsChanged="DecideBy" Date="shown.Summary.DecidedOn" DateChanged="DateOn"/>
+                    <p class="text-muted text-sm"><UserText Text="@shown.ProjectName"/></p>
+                }
+                else
+                {
+                    <p class="text-muted flex flex-wrap gap-x-3 text-sm">
+                        <span id="@($"{Id}-date")">@Localizer["RecordedDecisionDecidedOn", Localizer.ShortDate(shown.Summary.DecidedOn, Calendar)]</span>
+                        @if (shown.Summary.Deciders.Count > 0)
+                        {
+                            <span id="@($"{Id}-deciders")">@Localizer["RecordedDecisionDecidedBy"] <UserTextList Texts="shown.Summary.Deciders.Select(person => person.Name)"/></span>
+                        }
+                        <span><UserText Text="@shown.ProjectName"/></span>
+                    </p>
+                }
             </div>
             @if (shown.CanEdit)
             {
                 <div class="-ms-3 -mt-2 flex flex-wrap">
-                    <ActionButton Id="@($"{Id}-edit-open")" Class="btn-ghost btn-sm" LeadingIcon="IconName.Pencil" Text="@Localizer["Edit"]" OnClick="StartEditAsync"/>
+                    <ActionButton Id="@($"{Id}-edit-open")" Class="btn-ghost btn-sm" LeadingIcon="IconName.Pencil" Text="@Localizer["Edit"]" OnClick="StartEdit"/>
                     @if (shown.Summary.IsWithdrawn)
                     {
                         <ActionButton Id="@($"{Id}-reinstate")" Class="btn-ghost btn-sm" Text="@Localizer["RecordedDecisionReinstate"]" OnClick="ReinstateAsync"/>
@@ -207,14 +215,17 @@
 @code {
     private readonly Dictionary<long, string> _whysBefore = new();
     private readonly HashSet<long> _whysWanted = new();
-    private RecordedDecisionView? _shown;
+    private ShownWithChanges<RecordedDecisionView> _changes = null!;
     private IReadOnlyList<RecordedDecisionChangeView> _history = [];
     private bool _hasMoreHistory;
     private int _historyPages = 1;
     private readonly LiveGuard<string> _guard = new();
     private LeaveUnsaved? _leaving;
     private RecordedDecisionEditForm? _edit;
-    private bool _isEditing;
+
+    /// <summary>Whether the decision was changed here since it was last read.</summary>
+    private bool _isChangedSinceRead;
+
     private IReadOnlyList<PersonSummary> _people = [];
     private long? _readFor;
 
@@ -238,7 +249,11 @@
     [Parameter]
     public EventCallback<long> OnOpenDecision { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => _shown is { } shown ? [new LiveItem(LiveItemKind.Project, shown.Summary.ProjectId)] : [];
+    private RecordedDecisionView? Shown => _changes.Shown;
+
+    protected override IEnumerable<LiveItem> Watching => Shown is { } shown ? [new LiveItem(LiveItemKind.Project, shown.Summary.ProjectId)] : [];
+
+    protected override void OnInitialized() => _changes = new ShownWithChanges<RecordedDecisionView>(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -248,7 +263,7 @@
 
         _readFor = DecisionId;
         _edit = null;
-        _isEditing = false;
+        _changes.Clear();
         _historyPages = 1;
         _whysWanted.Clear();
         _whysBefore.Clear();
@@ -262,6 +277,12 @@
         if (DecisionId is not { } decisionId)
             return;
 
+        await _changes.ReadAsync(() => ReadAsync(decisionId, cancellationToken));
+        _isChangedSinceRead = false;
+    }
+
+    private async Task<RecordedDecisionView> ReadAsync(long decisionId, CancellationToken cancellationToken)
+    {
         RecordedDecisionView shown = await RecordedDecisions.GetAsync(decisionId, cancellationToken);
         List<RecordedDecisionChangeView> history = [.. shown.History.Items];
         bool hasMore = shown.History.HasMore;
@@ -275,30 +296,47 @@
         foreach (long changeId in _whysWanted.Where(changeId => !_whysBefore.ContainsKey(changeId)).ToList())
             _whysBefore[changeId] = await RecordedDecisions.GetWhyBeforeAsync(changeId, cancellationToken);
 
-        if (_isEditing && _people.Count == 0)
+        if (shown.CanEdit && _people.Count == 0)
             _people = await Teams.GetPeopleAsync(cancellationToken);
 
-        _shown = shown;
         _history = history;
         _hasMoreHistory = hasMore;
+        return shown;
     }
 
     private static IReadOnlyDictionary<long, string> TaskNames(RecordedDecisionView shown) =>
         shown.Tasks.Where(task => task.Id is not null).ToDictionary(task => task.Id!.Value, task => task.Name!);
 
-    private async Task StartEditAsync()
-    {
-        _isEditing = true;
-        await LoadAsync();
-        if (IsMissing || _shown is not { } shown || _people.Count == 0)
-        {
-            _isEditing = false;
-            return;
-        }
+    /// <summary>Everyone who can be named, with those the decision names already.</summary>
+    private IReadOnlyList<PersonSummary> PeopleWith(RecordedDecisionView shown) => _people.Concat(shown.Summary.Deciders).DistinctBy(person => person.Id).ToList();
 
-        _people = [.. _people, .. shown.Summary.Deciders.Where(decider => _people.All(person => person.Id != decider.Id))];
-        _edit = RecordedDecisionEditForm.Of(shown);
+    private void StartEdit()
+    {
+        _edit = RecordedDecisionEditForm.Of(Shown!);
         _guard.Filled(Print(_edit));
+    }
+
+    private void DecideBy(IReadOnlyList<long> deciderIds)
+    {
+        List<PersonSummary> deciders = PeopleWith(Shown!).Where(person => deciderIds.Contains(person.Id)).ToList();
+        Change(summary => summary.DecidedBy(deciders));
+    }
+
+    private void DateOn(DateOnly? date)
+    {
+        if (date is { } picked)
+            Change(summary => summary.DecidedAt(picked));
+    }
+
+    /// <summary>Shows <paramref name="change" /> at once and saves it, taking it back with the reason when it is refused.</summary>
+    private void Change(Func<RecordedDecisionSummary, RecordedDecisionSummary> change) =>
+        RunAside(() => ActAsync(() => _changes.MakeAsync(shown => shown.Changed(change), () => SaveAsync(change))));
+
+    private async Task SaveAsync(Func<RecordedDecisionSummary, RecordedDecisionSummary> change)
+    {
+        RecordedDecisionView latest = _isChangedSinceRead ? await RecordedDecisions.GetAsync(DecisionId!.Value, CancellationToken.None) : _changes.Read!;
+        _isChangedSinceRead = true;
+        await RecordedDecisions.EditAsync(RecordedDecisionEditForm.Of(latest.Changed(change)), CancellationToken.None);
     }
 
     private static string Print(RecordedDecisionEditForm form) => JsonSerializer.Serialize(form);
@@ -311,11 +349,7 @@
         return Task.CompletedTask;
     });
 
-    private void CancelEdit()
-    {
-        _edit = null;
-        _isEditing = false;
-    }
+    private void CancelEdit() => _edit = null;
 
     private Task MoreHistoryAsync()
     {
@@ -339,7 +373,7 @@
         catch (RefusedException refused) when (refused.Reason == Hasana.Application.Refusals.Refusal.RecordedDecisionChanged)
         {
             await ReloadAsync();
-            if (_shown is { } shown && shown.Summary.Id == form.RecordedDecisionId)
+            if (Shown is { } shown && shown.Summary.Id == form.RecordedDecisionId)
                 form.SeenChangeId = shown.LatestChangeId;
 
             throw;

@@ -11,7 +11,7 @@
     <TextField Id="save-task-as-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     @if (Homes.Count > 1)
     {
-        <OptionField TValue="long" Id="save-task-as-template-project" Label="@Localizer["TaskProject"]" Items="Homes.Select(home => home.ProjectId).ToList()"
+        <NamedField TValue="long" Id="save-task-as-template-project" Kind="NamedKind.Project" Label="@Localizer["TaskProject"]" Items="Homes.Select(home => home.ProjectId).ToList()"
                      ItemText="projectId => Homes.First(home => home.ProjectId == projectId).ProjectName" @bind-Value="_form.ProjectId"/>
     }
     <p id="save-task-as-template-hint" class="field-hint">@Localizer["SaveTaskAsTemplateHint"]</p>

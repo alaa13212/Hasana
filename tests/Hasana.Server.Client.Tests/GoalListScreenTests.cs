@@ -135,7 +135,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
 
         Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
         Assert.Equal(statuses.Split(','), Options(page, "#goals-status"));
-        Assert.Equal([anyOwner, DefaultServerAnswers.HUDA.Name], Options(page, "#goals-owner"));
+        Assert.Equal([anyOwner, DefaultServerAnswers.HUDA.Name], page.OptionsOf("goals-owner"));
         Assert.Equal(closed, page.Find("label[for=goals-closed]").TextContent.Trim());
 
         page.Find("#goals-closed").Change(true);
@@ -159,7 +159,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
 
         page.Find("#goals-period").Change("1");
         page.Find("#goals-status").Change("5");
-        page.Find("#goals-owner").Change("1");
+        page.Pick("goals-owner", 1);
 
         GoalPeriod period = FOLDED.Periods[0];
         GoalsQuery asked = Sent()[^1];
@@ -182,12 +182,12 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30&owner=9999");
         IRenderedComponent<GoalsPage> page = Show();
         Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
-        Assert.Equal(owners.Replace("Huda Haddad", DefaultServerAnswers.HUDA.Name, StringComparison.Ordinal).Split(','), Options(page, "#goals-owner"));
+        Assert.Equal(owners.Replace("Huda Haddad", DefaultServerAnswers.HUDA.Name, StringComparison.Ordinal).Split(','), page.OptionsOf("goals-owner"));
         Assert.Equal("3", page.Find("#goals-period").GetAttribute("value"));
-        Assert.Equal("2", page.Find("#goals-owner").GetAttribute("value"));
+        Assert.Equal(owners.Split(',')[^1], page.PickedIn("goals-owner"));
 
         page.Find("#goals-period").Change("0");
-        page.Find("#goals-owner").Change("0");
+        page.Pick("goals-owner", 0);
 
         GoalsQuery asked = Sent()[^1];
         Assert.Equal((null, null, null), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.OwnerId));

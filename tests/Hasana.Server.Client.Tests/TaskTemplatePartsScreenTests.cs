@@ -56,7 +56,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         editor.Find("#template-subtask-3-details").Click();
 
         Assert.Equal(privateProjects, editor.Find("#template-task-private-projects").TextContent);
-        Assert.Equal(picked.Split('|'), editor.FindAll("#template-subtask-3-fields .picked-field > label > .label").Select(label => label.TextContent));
+        Assert.Equal(picked.Split('|'), editor.FindAll("#template-subtask-3-fields .picked-field").Select(field => field.QuerySelector(".label")!).Select(label => label.TextContent));
         Assert.Contains(milestone, editor.Find("#template-subtask-3-fields").TextContent, StringComparison.Ordinal);
         AssertFitsAPhone(editor);
 
@@ -81,7 +81,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find($"#template-task-field-{SIZE}").Change("2");
         page.Find("#template-task-repeat-kind").Change("5");
         page.Find($"#template-task-followers-remove-{DefaultServerAnswers.MONA.Id}").Click();
-        page.Find("#template-task-followers").Change("1");
+        page.Pick("template-task-followers", 0);
         page.Find("#task-template-form").Submit();
 
         TemplateTaskForm task = Sent().Tasks[0];
@@ -99,10 +99,10 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find("#template-subtask-1-details").Click();
         Assert.Empty(page.FindAll($"#template-task-field-{IDEA_VOTES}, #template-subtask-1-field-{IDEA_VOTES}"));
 
-        page.Find("#template-task-projects").Change("1");
+        page.Pick("template-task-projects", 0);
         page.Find($"#template-task-field-{IDEA_VOTES}").Change("3");
         page.Find($"#template-subtask-1-field-{IDEA_VOTES}").Change("4");
-        page.Find("#template-subtask-1-tags").Change("2");
+        page.Pick("template-subtask-1-tags", 1);
         Assert.Contains("فكرة", page.Find("#template-subtask-1-tags-picked").TextContent, StringComparison.Ordinal);
         Assert.Equal(["Launch", "أفكار"], page.FindAll("#template-task-custom-fields > .label").Select(name => name.TextContent));
 
@@ -132,10 +132,10 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find("#template-subtask-add").Click();
         page.Find("#template-subtask-4").Change("Upload");
         page.Find("#template-subtask-4-details").Click();
-        page.Find("#template-subtask-4-blockers").Change("3");
+        page.Pick("template-subtask-4-blockers", 2);
         page.Pick("template-subtask-4-blocker-3-type", 2);
         page.Find("#template-subtask-1-details").Click();
-        page.Find("#template-subtask-1-blockers").Change("2");
+        page.Pick("template-subtask-1-blockers", 1);
         Assert.Contains("Upload", page.Find("#template-subtask-1-blocked-by").TextContent, StringComparison.Ordinal);
         page.Find("#task-template-form").Submit();
 

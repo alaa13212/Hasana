@@ -1,7 +1,8 @@
 @typeparam TValue
-@inherits PickerBase<TValue>
+@inherits FocusablePickerBase<TValue>
 @implements IAsyncDisposable
 @using System.Globalization
+@using Microsoft.JSInterop
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
@@ -10,7 +11,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"dropdown property-picker {(_isOpen ? "dropdown-open" : null)} {Class}")" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="_isOpen || _didCloseOnKey">
-    <button @ref="_trigger" id="@Id" type="button" class="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button"))" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
+    <button @ref="_trigger" id="@Id" type="button" class="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button" : "cell-button"))" disabled="@IsDisabled" autofocus="@IsFocused" aria-haspopup="listbox" aria-expanded="@(_isOpen ? "true" : "false")"
             aria-label="@(ButtonLabel ?? Label)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="ToggleAsync">
         @(Face ?? ValueFace)
     </button>
@@ -24,7 +25,7 @@
                 <label class="picker-search">
                     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
                     <input @ref="_searchBox" id="@($"{Id}-search")" type="search" autocomplete="off" aria-label="@SearchLabel" placeholder="@SearchLabel" aria-controls="@($"{Id}-options")"
-                           value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickFirstAsync"/>
+                           value="@_search" maxlength="@MaxSearchLength" @oninput="SearchAsync" @onkeydown="PickOnEnterAsync"/>
                 </label>
             }
             <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" aria-multiselectable="@(IsPicked is null ? null : "true")" class="picker-list">
@@ -139,6 +140,9 @@
     private bool _isOpen;
     private bool _isOpening;
     private bool _didCloseOnKey;
+
+    /// <summary>Whether Enter was pressed while the options were being read, which picks the first match once they are there.</summary>
+    private bool _isPickAwaited;
 
     /// <summary>The button's element id; each option's id starts with it.</summary>
     [Parameter, EditorRequired]
@@ -310,6 +314,13 @@
             await ReachAsync(_reached);
         }
 
+        if (_isPickAwaited && !IsReading)
+        {
+            _isPickAwaited = false;
+            await PickFirstAsync();
+            StateHasChanged();
+        }
+
         if (!_isOpening)
             return;
 
@@ -320,7 +331,7 @@
         {
             // Enter picks and gives focus back to the button, which the same key press would click open again.
             _listeners.Add(await Keyboard.PreventDefaultsAsync(_searchBox, [ENTER_KEY]));
-            await _searchBox.FocusAsync();
+            await FocusOnAsync(_searchBox);
         }
         else
             await ReachAsync(Math.Max(0, Items.ToList().IndexOf(Value!)));
@@ -408,6 +419,7 @@
         _matches = null;
         _reached = NO_OPTION;
         _drawn = DRAWN_STEP;
+        _isPickAwaited = false;
     }
 
     private Task DrawMoreAsync() => InvokeAsync(() =>
@@ -419,6 +431,7 @@
     private async Task CloseAsync()
     {
         _isOpen = false;
+        _isPickAwaited = false;
         _options.Clear();
         await RemoveListenersAsync();
         await OnClosed.InvokeAsync();
@@ -452,12 +465,19 @@
         await OnNew.InvokeAsync(name);
     }
 
-    /// <summary>Picks the first option left by the words searched for, or makes the item they name, when Enter is pressed in the search box.</summary>
-    private async Task PickFirstAsync(KeyboardEventArgs args)
+    /// <summary>Picks as <see cref="PickFirstAsync" /> does when Enter is pressed in the search box, once the options are read.</summary>
+    private Task PickOnEnterAsync(KeyboardEventArgs args)
     {
-        if (args.Key != ENTER_KEY || _search.Trim().Length == 0 || (OnSearch.HasDelegate && IsReading))
-            return;
+        if (args.Key != ENTER_KEY || _search.Trim().Length == 0)
+            return Task.CompletedTask;
 
+        _isPickAwaited = IsReading;
+        return _isPickAwaited ? Task.CompletedTask : PickFirstAsync();
+    }
+
+    /// <summary>Picks the first option left by the words searched for, or makes the item they name.</summary>
+    private async Task PickFirstAsync()
+    {
         if (Matches.Count > 0)
             await PickAsync(Items[Matches[0].Index]);
         else if (IsNewOffered)
@@ -470,12 +490,24 @@
         if (IsPicked is null && !isStaying)
         {
             await CloseAsync();
-            await _trigger.FocusAsync();
+            await FocusOnAsync(_trigger);
         }
         else if (_search.Length > 0)
         {
             await SearchAsync(string.Empty);
-            await _searchBox.FocusAsync();
+            await FocusOnAsync(_searchBox);
+        }
+    }
+
+    /// <summary>Moves focus to <paramref name="element" />, unless a second press closed the list and took it off the page meanwhile.</summary>
+    private static async Task FocusOnAsync(ElementReference element)
+    {
+        try
+        {
+            await element.FocusAsync();
+        }
+        catch (JSException)
+        {
         }
     }
 
@@ -489,7 +521,7 @@
         _reached = Math.Clamp(place, 0, matches.Count + NewCount - 1);
         if (_reached == matches.Count)
         {
-            await _newOption.FocusAsync();
+            await FocusOnAsync(_newOption);
             return;
         }
 
@@ -502,7 +534,7 @@
         }
 
         if (_options.TryGetValue(matches[_reached].Index, out ElementReference option))
-            await option.FocusAsync();
+            await FocusOnAsync(option);
     }
 
     private async Task HandleKeyAsync(KeyboardEventArgs args)
@@ -515,7 +547,7 @@
         {
             case ESCAPE_KEY:
                 await CloseAsync();
-                await _trigger.FocusAsync();
+                await FocusOnAsync(_trigger);
                 break;
             case ARROW_DOWN_KEY:
                 await ReachAsync(_reached + 1);
@@ -525,11 +557,11 @@
                 break;
             case ARROW_UP_KEY:
                 _reached = NO_OPTION;
-                await _searchBox.FocusAsync();
+                await FocusOnAsync(_searchBox);
                 break;
             case { Length: 1 } when _reached != NO_OPTION && SearchLabel is not null && !string.IsNullOrWhiteSpace(args.Key):
                 _reached = NO_OPTION;
-                await _searchBox.FocusAsync();
+                await FocusOnAsync(_searchBox);
                 break;
         }
     }

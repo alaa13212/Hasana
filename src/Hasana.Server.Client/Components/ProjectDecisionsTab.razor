@@ -10,19 +10,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="project-decisions" class="flex flex-col gap-3">
-    @if (_shown is { CanRecord: true } || CanFilter)
+    @if (Shown is { CanRecord: true } || CanFilter)
     {
         <div class="view-toolbar">
-            @if (_shown is { CanRecord: true })
+            @if (Shown is { CanRecord: true })
             {
-                <RecordDecisionDialog Id="record-decision" Projects="RecordIn" ButtonClass="btn-primary btn-sm" OnRecorded="LoadAsync"/>
+                <ActionButton Id="@(InlineForm<object>.OpenIdOf(RECORD_ID))" Class="btn-primary btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["RecordADecision"]" OnClick="() => _record!.OpenAsync()"/>
             }
             @if (CanFilter)
             {
                 <FilterFold Id="decisions" Count="FilterCount">
                     <input id="decisions-text" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
                            placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
-                    <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
+                    <NamedPicker TValue="long?" Id="decisions-decider" Kind="NamedKind.Person" IsNoneOffered="true" Class="is-filter" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
                                   ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
                     <input id="decisions-source" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
                            placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
@@ -31,8 +31,12 @@
         </div>
     }
 
+    @if (Shown is { CanRecord: true })
+    {
+        <RecordDecision @ref="_record" Id="@RECORD_ID" Projects="RecordIn" IsOpenedElsewhere="true" Record="(recorded, send) => _changes.MakeAsync(shown => shown.Recording(recorded), send)" OnRecorded="LoadAsync"/>
+    }
     <RefusalAlert Refusal="Refusal"/>
-    @if (_shown is not { } shown)
+    @if (Shown is not { } shown)
     {
         <Loading Shape="LoadingShape.Rows"/>
     }
@@ -133,11 +137,14 @@
 </div>
 
 @code {
+    private const string RECORD_ID = "record-decision";
     private const string DETAILS_ID = "recorded-decision-details";
 
     private readonly ProjectDecisionsQuery _query = new();
     private readonly TypingPause _typing = new();
-    private ProjectDecisions? _shown;
+    private ShownWithChanges<ProjectDecisions> _changes = null!;
+    private RecordDecision? _record;
+    private long _readFor;
     private long? _openDecisionId;
 
     /// <summary>The id of the project whose Decisions show.</summary>
@@ -158,17 +165,19 @@
 
     protected override ReadSource LoadsFor => new(Detail, ProjectId);
 
+    private ProjectDecisions? Shown => _changes.Shown;
+
     private int FilterCount => (string.IsNullOrWhiteSpace(_query.Text) ? 0 : 1) + (_query.DeciderId is null ? 0 : 1) + (string.IsNullOrWhiteSpace(_query.Source) ? 0 : 1);
 
     /// <summary>Whether there is a Decision to filter, or a filter to take off.</summary>
-    private bool CanFilter => FilterCount > 0 || (_shown is { } shown && !IsEmpty(shown));
+    private bool CanFilter => FilterCount > 0 || (Shown is { } shown && !IsEmpty(shown));
 
     private IReadOnlyList<ItemColumn> Columns =>
         [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];
 
     private IReadOnlyList<ProjectChoice> RecordIn => [ProjectChoice.From(Detail)];
 
-    private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
+    private IReadOnlyList<long?> DeciderIds => [null, .. Shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 
     public override ValueTask DisposeAsync()
     {
@@ -176,17 +185,23 @@
         return base.DisposeAsync();
     }
 
+    protected override void OnInitialized() => _changes = new ShownWithChanges<ProjectDecisions>(StateHasChanged);
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        if (_readFor != ProjectId)
+            _changes.Clear();
+
+        _readFor = ProjectId;
         _query.ProjectId = ProjectId;
-        _shown = await Decisions.GetAsync(_query, cancellationToken);
+        await _changes.ReadAsync(() => Decisions.GetAsync(_query, cancellationToken));
     }
 
     private static bool IsEmpty(ProjectDecisions shown) => shown.Items.Count == 0 && shown.Withdrawn.Items.Count == 0 && shown.Superseded.Items.Count == 0;
 
     private static string RowIdOf(ProjectDecisionEntry entry) => entry.Asked is { } asked ? $"project-decision-{asked.RequestId}" : $"recorded-decision-{entry.Recorded!.Id}";
 
-    private string DeciderText(long? personId) => _shown?.Deciders.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["DecisionsAnyDecider"];
+    private string DeciderText(long? personId) => Shown?.Deciders.FirstOrDefault(person => person.Id == personId)?.Name ?? Localizer["DecisionsAnyDecider"];
 
     private Task TextAsync(object? typed)
     {

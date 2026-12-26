@@ -78,6 +78,22 @@ public sealed class ReviewerRoutingTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task The_team_lead_is_suggested_until_the_person_asked_someone_and_the_requester_always()
+    {
+        Assert.Equal(_artLead.Id, (await _mona.Reviews.GetRequestOptionsAsync(_task, Ct)).SuggestedId);
+
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_sara.Id] }] }, Ct);
+        long next = await _mona.QuickAddAsync(_project, "Ink the hero");
+        Assert.Equal(_sara.Id, (await _mona.Reviews.GetRequestOptionsAsync(next, Ct)).SuggestedId);
+
+        long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ItemVisibility.Public));
+        long requested = await _omar.QuickAddAsync(engProject, "For Art");
+        await _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = requested, TeamId = _art }, Ct);
+        await _artLead.AssignAsync(requested, _mona.Id);
+        Assert.Equal(_omar.Id, (await _mona.Reviews.GetRequestOptionsAsync(requested, Ct)).SuggestedId);
+    }
+
+    [Fact]
     public async Task Requester_request_chain_predecessor_and_required_reviewer_are_allowed_directly()
     {
         long engProject = await _engLead.CreateProjectAsync("Eng Work", (_engineering, ItemVisibility.Public));

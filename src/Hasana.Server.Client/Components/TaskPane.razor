@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @implements IShortcutTask
+@using Microsoft.AspNetCore.Components.Sections
 @using System.Globalization
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
@@ -76,10 +77,7 @@
                         @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
                     </ActionButton>
                 }
-                @if (!IsAttentionAwaited(acted))
-                {
-                    <RequestApproval Detail="LastRead" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
-                }
+                <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
             }
         </div>
     </Bar>
@@ -96,9 +94,9 @@
                 {
                     <ActionButton Id="pane-complete" Class="btn-ghost btn-sm justify-start" Shortcut="Shortcut.CompleteTask" Text="@Localizer["MarkComplete"]" OnClick="() => MenuStatusAsync(WorkStatus.Done)"/>
                 }
-                @if (IsAttentionAwaited(menued))
+                @if (IsAttentionAwaited(menued) && RequestApproval.IsOfferedFor(menued))
                 {
-                    <RequestApproval Detail="LastRead" ProjectId="MentionProjectId" OnChanged="ReloadFromMenuAsync"/>
+                    <ActionButton Id="@(InlineForm<object>.OpenIdOf(RequestApproval.ID))" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Checks" Text="@Localizer["RequestApproval"]" OnClick="AskFromMenuAsync"/>
                 }
                 @if (standing.CanHandOff)
                 {
@@ -207,6 +205,7 @@
             }
             else
             {
+                <SectionOutlet SectionName="@_requestPlace"/>
                 <RefusalAlert Refusal="Refusal"/>
                 <AssignmentForms @ref="_assignmentForms" OnAssign="asked => Make(TaskAssigned(asked.Form), () => SendAssignmentAsync(asked))" OnSent="ReloadPaneAsync"/>
 
@@ -215,18 +214,18 @@
                     <p id="outside-note" class="outside-note text-muted text-sm" role="note">@Localizer["OutsideRequestNote"]</p>
                 }
                 <TaskTriage @ref="_triage" Detail="LastRead" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
-                @if (task.IsReviewAwaited())
+                @if (IsReviewAwaited(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="LastRead" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
                 @if (task.IsDecisionAwaited())
                 {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="LastRead" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" LastRead="LastRead" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
 
-                @if (!task.IsReviewAwaited() && IsReviewLeading(task))
+                @if (!IsReviewAwaited(task) && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="LastRead" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">
@@ -325,18 +324,18 @@
                                 <TaskDates Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRepeat Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
                                 <TaskRelated Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" IsAdding="true" OnAdding="() => _recordedDecisions!.OpenAsync()"/>
                             </OverflowRow>
                         </div>
                     }
                     <TaskProjects @ref="_projects" Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                 </div>
 
-                @if (!IsReviewLeading(task))
+                @if (!IsReviewAwaited(task) && !IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="LastRead" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
-                <TaskDecisions Detail="LastRead" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                <TaskDecisions Detail="task" LastRead="LastRead" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
 
                 <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
@@ -359,7 +358,7 @@
                 }
 
                 <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
-                <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
+                <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
                 <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
             }
         </div>
@@ -401,6 +400,9 @@
     /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
     private static readonly LiveItemKind[] HOME_KINDS = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
 
+    /// <summary>The section outlet that the form to request an approval stands in, which no other pane has.</summary>
+    private readonly string _requestPlace = $"{RequestApproval.ID}-{Guid.NewGuid():N}";
+
     private readonly TaskRenameForm _name = new();
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
@@ -427,6 +429,8 @@
     private long _shownFetch;
     private DateTimeOffset? _copiedAt;
     private StatusGuard _guard = null!;
+    private RequestApproval? _request;
+    private TaskRecordedDecisions? _recordedDecisions;
     private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
     private bool _isEnterSubmitting;
@@ -552,6 +556,9 @@
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
     private static bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited() || task.Status == WorkStatus.InReview;
 
+    /// <summary>Whether the review stands out before anything else: it waits for the person, or did when the task was last read.</summary>
+    private bool IsReviewAwaited(TaskDetail task) => task.IsReviewAwaited() || LastRead.IsReviewAwaited();
+
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
     private static bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited() || task.IsDecisionAwaited();
 
@@ -600,6 +607,7 @@
                 Make(MadeBy(action, standing), () => QuickActions.RunAsync(action, standing));
                 return true;
             case { ControlId: GiveVerdict.FIELD_ID } when standing.AnswerableDeliverableId is { } deliverableId:
+                await Elements.FocusAsync(GiveVerdict.ApproveIdOf(deliverableId));
                 await Elements.FocusAsync(GiveVerdict.FieldIdOf(deliverableId));
                 await Elements.RevealAsync(GiveVerdict.FormIdOf(deliverableId));
                 return true;
@@ -622,7 +630,7 @@
                 return _projects is not null && await _projects.OpenAsync();
             case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID) || (controlId == ASSIGNEE_ID && standing.Task.Triage.CanTriage):
                 return _triage is not null && await _triage.PressAcceptAsync();
-            case { MenuId: MENU_ID } when action.ControlId != FormDialog<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
+            case { MenuId: MENU_ID } when action.ControlId != InlineForm<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
                 return _menu is not null && await _menu.PressAsync(action.ControlId);
             default:
                 return await Elements.PressAsync(action.ControlId);
@@ -668,6 +676,13 @@
 
     /// <summary>Opens another task in place of this one, as <see cref="LeaveAsync()" /> closes it.</summary>
     private Task LeaveForAsync(long taskId) => AskBeforeAsync(() => OnOpen.InvokeAsync(taskId));
+
+    /// <summary>Closes the pane's menu and opens the form that asks for an approval.</summary>
+    private Task AskFromMenuAsync()
+    {
+        _isMenuOpen = false;
+        return _request?.OpenAsync() ?? Task.CompletedTask;
+    }
 
     /// <summary>Closes the pane's menu and reloads after a change made from it.</summary>
     private Task ReloadFromMenuAsync()

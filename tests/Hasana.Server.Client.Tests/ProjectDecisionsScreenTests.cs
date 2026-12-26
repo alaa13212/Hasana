@@ -8,6 +8,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,7 +57,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
         Assert.Equal("Sketch the hero", page.Find("#project-decision-1 .decision-source").TextContent.Trim());
         Assert.Equal(chip, page.Find("#decisions-filter-chip").TextContent.Trim());
         Assert.Equal(search, page.Find("#decisions-text").GetAttribute("placeholder"));
-        Assert.Equal([anyone, "Sara Nasser"], page.FindAll("#decisions-decider option").Select(option => option.TextContent));
+        Assert.Equal([anyone, "Sara Nasser"], page.OptionsOf("decisions-decider"));
         Assert.Equal(source, page.Find("#decisions-source").GetAttribute("placeholder"));
         Assert.Empty(page.FindAll("#filter-menu, #task-list, #decisions-more"));
         AssertFitsAPhone(page);
@@ -70,7 +71,7 @@ public sealed class ProjectDecisionsScreenTests : LocalisedContextBase
 
         page.Find("#decisions-filter-chip").Click();
         page.Find("#decisions-text").Input("flat");
-        page.Find("#decisions-decider").Change("1");
+        page.Pick("decisions-decider", 1);
         page.Find("#decisions-source").Input("hero");
         _clock.Advance(TimeSpan.FromSeconds(1));
 

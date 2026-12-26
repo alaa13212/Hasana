@@ -168,7 +168,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     {
         Lead(DefaultServerAnswers.CHARACTERS);
         IRenderedComponent<GoalsPage> page = ShowList("teams");
-        page.Find("#goals-team").Change(DefaultServerAnswers.TEAM_LIST.Teams.ToList().FindIndex(team => team.Id == DefaultServerAnswers.ART).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        page.Pick("goals-team", DefaultServerAnswers.TEAM_LIST.Teams.ToList().FindIndex(team => team.Id == DefaultServerAnswers.ART));
 
         Assert.EndsWith(GoalLink.TeamPathOf(DefaultServerAnswers.ART), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
         page.Render(parameters => parameters.Add(shown => shown.List, null).Add(shown => shown.TeamId, DefaultServerAnswers.ART));
@@ -207,8 +207,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
         IRenderedComponent<GoalsPage> page = ShowList("teams");
 
         Assert.Equal((GoalScope.Team, (long?)DefaultServerAnswers.CHARACTERS), Assert.Single(Asked()));
-        Assert.Equal(["Organisation goal", "الشخصيات", "Engineering", "Rigging"], page.FindAll("#goal-team option").Select(option => option.TextContent));
-        Assert.Contains("Art", page.FindAll("#goals-team option").Select(option => option.TextContent));
+        Assert.Equal(["Organisation goal", "الشخصيات", "Engineering", "Rigging"], page.OptionsOf("goal-team"));
+        Assert.Contains("Art", page.OptionsOf("goals-team"));
     }
 
     [Theory]
@@ -222,11 +222,11 @@ public sealed class GoalScreenTests : LocalisedContextBase
         IRenderedComponent<GoalsPage> page = ShowList("organisation");
 
         Assert.Equal(create, page.Find("#create-goal-form button[type=submit]").TextContent);
-        Assert.Equal([organisation, "Art"], page.FindAll("#goal-team option").Select(option => option.TextContent));
+        Assert.Equal([organisation, "Art"], page.OptionsOf("goal-team"));
         Assert.Contains(period, page.FindAll("#goal-period option").Select(option => option.TextContent));
         Assert.Equal(months, page.Find("#goal-period-months").TextContent);
         page.Find("#goal-name").Change("Grow");
-        page.Find("#goal-team").Change("1");
+        page.Pick("goal-team", 1);
         page.Find("#create-goal-form").Submit();
 
         NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
@@ -633,7 +633,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Contains(restricted, page.FindAll(".badge").Select(badge => badge.TextContent));
         Assert.Equal(members, page.Find("#goal-members-section h2").TextContent);
         Assert.Contains(none, page.Find("#goal-members-section").TextContent, StringComparison.Ordinal);
-        page.Find("#new-goal-member").Change("1");
+        page.Pick("new-goal-member", 0);
         page.Find("#add-goal-member-form").Submit();
         GoalMemberForm added = Assert.Single(Server.Sent<IGoalService, GoalMemberForm>(service => service.AddMemberAsync(default!, default)));
         Assert.Equal(DefaultServerAnswers.GROWTH, added.GoalId);
@@ -674,7 +674,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         page.Find("#goal-name").Change("Grow");
         page.Find("#goal-visibility").Change("1");
         Assert.Contains(page.FindAll("#create-goal .field-hint"), hint => hint.TextContent.StartsWith(ofOrganisation, StringComparison.Ordinal));
-        page.Find("#goal-team").Change("1");
+        page.Pick("goal-team", 1);
         Assert.Contains(page.FindAll("#create-goal .field-hint"), hint => hint.TextContent.StartsWith(ofTeam, StringComparison.Ordinal));
         AssertFitsAPhone(page);
         page.Find("#create-goal-form").Submit();

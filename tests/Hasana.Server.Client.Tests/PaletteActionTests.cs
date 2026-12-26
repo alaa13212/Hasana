@@ -159,8 +159,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await PickFirstAsync(action);
 
-        Assert.NotNull(pane.Find("#verdict-comment-5"));
-        Assert.Contains("verdict-comment-5", Elements.Focused);
+        Assert.NotNull(pane.Find("#verdict-5-Approve"));
+        Assert.Contains("verdict-5-Approve", Elements.Focused);
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
     }
 

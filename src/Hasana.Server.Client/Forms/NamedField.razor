@@ -1,0 +1,49 @@
+@typeparam TValue
+@using System.Linq.Expressions
+
+<OptionField TValue="TValue" Id="@Id" Label="@Label" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression">
+    <Control Context="choice">
+        <NamedPicker TValue="TValue" Id="@choice.Id" Kind="Kind" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" IsNoneOffered="IsNoneOffered" IsFocused="IsFocused"
+                     Value="choice.Value" ValueChanged="choice.ValueChanged"/>
+    </Control>
+</OptionField>
+
+@code {
+    /// <summary>The picker's element id, which the refusal id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the answer.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What sort of thing is picked.</summary>
+    [Parameter, EditorRequired]
+    public NamedKind Kind { get; set; }
+
+    /// <summary>The ids offered, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words shown for an id, or for none.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    /// <summary>Whether an item that is no id is listed too, as <see cref="NamedPicker{TValue}.IsNoneOffered" /> tells.</summary>
+    [Parameter]
+    public bool IsNoneOffered { get; set; }
+
+    /// <summary>Whether a dialog that holds the field opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
+
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>The form property the picked id goes to.</summary>
+    [Parameter]
+    public Expression<Func<TValue>> ValueExpression { get; set; } = null!;
+}
