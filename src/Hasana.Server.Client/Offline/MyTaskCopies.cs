@@ -12,7 +12,7 @@ using Hasana.RemoteService;
 namespace Hasana.Server.Client.Offline;
 
 /// <summary><see cref="IMyTaskCopies" />, some tasks at a time, for the ones listed first. The answers are stored as they came, without being read into objects.</summary>
-public sealed class MyTaskCopies(IDeviceCopies copies, IRemoteServiceInvoker server) : IMyTaskCopies
+public sealed class MyTaskCopies(IDeviceCopies copies, IBrowserOffline browser, IRemoteServiceInvoker server) : IMyTaskCopies
 {
     /// <summary>How many tasks are stored at most.</summary>
     public const int MOST_TASKS = 50;
@@ -29,8 +29,11 @@ public sealed class MyTaskCopies(IDeviceCopies copies, IRemoteServiceInvoker ser
         (TASK_ROUTE, NameOf(nameof(CopiedTask.Task))),
     ];
 
+    public bool IsUnfinished { get; private set; }
+
     public async Task RefreshAsync(MyTasks listed)
     {
+        IsUnfinished = false;
         List<long> stale = [];
         foreach (long taskId in listed.YourMove.Concat(listed.WaitingOnOthers).Select(row => row.Task.Id).Distinct().Take(MOST_TASKS))
         {
@@ -39,7 +42,15 @@ public sealed class MyTaskCopies(IDeviceCopies copies, IRemoteServiceInvoker ser
         }
 
         foreach (long[] taskIds in stale.Chunk(CopiedTasksQuery.MAX_COUNT))
+        {
+            if (await browser.IsHiddenAsync())
+            {
+                IsUnfinished = true;
+                return;
+            }
+
             await StoreAsync(taskIds);
+        }
     }
 
     /// <summary>Stores what the task pane shows of each of the tasks, and removes the copies of those that went out of reach since they were listed.</summary>

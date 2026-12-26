@@ -531,6 +531,12 @@ public sealed class ActingComponentBaseTests : BunitContext
 
     private sealed class HoldingWatchFeed : IChangeFeed
     {
+        public event EventHandler? Heard
+        {
+            add { }
+            remove { }
+        }
+
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _watchCalls;
         private int _activeWatches;

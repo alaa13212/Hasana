@@ -248,6 +248,25 @@ public sealed class OfflineShellTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_page_opened_out_of_sight_stores_the_tasks_of_My_Tasks_once_it_is_seen()
+    {
+        await Services.GetRequiredService<IDeviceCopies>().BelongToAsync(DefaultServerAnswers.ADMIN.Id);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([new MyTaskGroup(null, null, [RowOf(11)], [], [], [])]));
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
+        Offline.IsHidden = true;
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        _clock.Advance(OfflineKeeper.STORE_AFTER);
+        shell.WaitForAssertion(() => Assert.Equal(1, StoreCount));
+        await shell.InvokeAsync(Services.GetRequiredService<IDeviceStore>().RefreshAsync);
+        Assert.Empty(TasksRead);
+
+        Offline.IsHidden = false;
+        await shell.InvokeAsync(Offline.Listener!.Seen);
+
+        Assert.Equal([11], TasksRead);
+    }
+
+    [Fact]
     public async Task A_stored_task_opens_without_the_people_it_could_go_to()
     {
         TaskDetail stored = DefaultServerAnswers.BARE_TASK_DETAIL with { CanAssign = true, CanReturn = true };

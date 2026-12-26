@@ -19,12 +19,18 @@ const BLOCKED_EVENTS = ["click", "beforeinput", "submit", "change", "pointerdown
 
 let reason = null;
 
-/** Calls the listener when the browser's network comes or goes, when the person tries what is off, and when a newer version of Hasana is ready. */
+/** Calls the listener when the browser's network comes or goes, when the person tries what is off, when a hidden page is seen again, and when a newer version of Hasana is ready. */
 export function watch(listener) {
     const moved = () => listener.invokeMethodAsync("NetworkChangedAsync");
     const blocked = event => block(event, listener);
     const told = event => event.data?.newest && tellVersion(listener);
-    const shown = () => document.visibilityState === "visible" && check(listener);
+    const shown = () => {
+        if (isHidden())
+            return;
+
+        listener.invokeMethodAsync("SeenAsync");
+        check(listener);
+    };
     window.addEventListener("online", moved);
     window.addEventListener("offline", moved);
     BLOCKED_EVENTS.forEach(name => window.addEventListener(name, blocked, { capture: true, passive: false }));
@@ -55,6 +61,11 @@ export function turn(words) {
     document.documentElement.toggleAttribute("data-offline", words !== null);
     if (words === null)
         document.querySelectorAll("[data-off]").forEach(unmark);
+}
+
+/** Whether nobody can see the page, as in a tab behind another one. */
+export function isHidden() {
+    return document.visibilityState === "hidden";
 }
 
 /** Whether the control goes on without a connection. */

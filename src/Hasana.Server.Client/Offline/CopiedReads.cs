@@ -27,15 +27,19 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
             return true;
         }, cancellationToken);
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
+    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
+        (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
+
+    /// <summary>What the call returned, with the text Hasana sent it as; without text when it is a stored copy.</summary>
+    public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         if (StoredRead.Find(route, arguments) is not { } read)
-            return await AskAsync(route, () => server.InvokeAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
+            return await AskAsync(route, () => server.AskAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
 
         CopyReading? reading = CopyReading.Current;
         DateTimeOffset askedAt = clock.GetUtcNow();
-        Task<TResult>? asked = reading?.Find<TResult>(read);
-        Task<TResult> answer = asked ?? AskAndKeepAsync(read, () => server.AskAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
+        Task<RemoteAnswer<TResult>>? asked = reading?.Find<TResult>(read);
+        Task<RemoteAnswer<TResult>> answer = asked ?? AskAndKeepAsync(read, () => server.AskAsync<TResult>(route, arguments, cancellationToken), cancellationToken);
         reading?.Keep(read, answer);
         try
         {
@@ -44,7 +48,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         catch (RefusedException refused) when (refused.Reason == Refusal.NoConnection)
         {
             if (await FindAsync<TResult>(read) is { } copied)
-                return copied.Take();
+                return new RemoteAnswer<TResult>(copied.Take(), null);
 
             throw;
         }
@@ -55,16 +59,19 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
                 return await AnswerUnlessLostAsync(answer, watching);
 
             reading?.NoteLate(answer);
-            return copied.Take();
+            return new RemoteAnswer<TResult>(copied.Take(), null);
         }
     }
 
     /// <summary>
     ///     How long to wait for the answer to <paramref name="read" />, asked for at <paramref name="askedAt" />: what is left of
-    ///     <see cref="FIRST_PATIENCE" /> until Hasana has answered this page, except for who is signed in when nobody takes a late answer to that.
+    ///     <see cref="FIRST_PATIENCE" /> until Hasana has answered this page, except for who is signed in when nobody takes a late answer to that; no time for a reading that is overdue.
     /// </summary>
     private TimeSpan PatienceFor(StoredRead read, DateTimeOffset askedAt)
     {
+        if (CopyReading.Current is { IsOverdue: true })
+            return TimeSpan.Zero;
+
         DateTimeOffset firstAskedAt = _firstAskedAt ??= askedAt;
         if (connection.AnsweredAt is not null || connection.IsOffline || (read.Route == StoredReads.STATE && CopyReading.Current is null))
             return PATIENCE;
@@ -107,7 +114,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
     private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read) =>
         await copies.FindAsync(read) is { } copy && copy.ReadAnswer<TResult>() is { } answer ? new CopiedAnswer<TResult>(copy.At, answer) : null;
 
-    private async Task<TResult> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<RemoteAnswer<TResult>>> ask, CancellationToken cancellationToken)
+    private async Task<RemoteAnswer<TResult>> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<RemoteAnswer<TResult>>> ask, CancellationToken cancellationToken)
     {
         int clearCount = copies.ClearCount;
         RemoteAnswer<TResult> answer;
@@ -124,7 +131,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         if (clearCount == copies.ClearCount)
             _ = StoreAsync(read, answer);
 
-        return answer.Value;
+        return answer;
     }
 
     /// <summary>Stores <paramref name="answer" /> as what Hasana now answers to <paramref name="read" />, for the person it says is signed in.</summary>

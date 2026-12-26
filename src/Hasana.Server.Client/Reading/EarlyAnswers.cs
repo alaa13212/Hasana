@@ -1,18 +1,11 @@
-using System.Text.Json;
 using Hasana.Application.Refusals;
-using Hasana.Application.Search;
 using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Reading;
 
 /// <summary>Sends calls through <paramref name="server" />, but answers a read with the early answer to it while there is one. A call that may change something forgets them all.</summary>
-public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider clock) : IRemoteServiceInvoker, IEarlyAnswers
+public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider clock) : ForgettingInvokerBase(server), IEarlyAnswers
 {
-    /// <summary>What the names of calls that change nothing start with.</summary>
-    private static readonly string[] READ_PREFIXES = ["Get", "Has"];
-
-    private static readonly string NAME = RemoteRoutes.RouteOf(nameof(ISearchService), nameof(ISearchService.NameAsync));
-
     /// <summary>How long a call waits for its early answer before it asks for itself.</summary>
     public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(5);
 
@@ -35,7 +28,7 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
         answer.ContinueWith(failed => failed.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         return new AskedRead(read, clock.GetUtcNow(), answer);
 
-        async Task<object?> AskAsync() => await server.AskAsync<TResult>(read.Route, read.Arguments, CancellationToken.None);
+        async Task<object?> AskAsync() => await Server.AskAsync<TResult>(read.Route, read.Arguments, CancellationToken.None);
     }
 
     public void Offer(AskedRead asked)
@@ -56,50 +49,23 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
 
     public Task WhenChangedAsync() => _changeCount == 0 ? Task.CompletedTask : _changed.Task;
 
-    public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;
-
-    public async Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
-    {
-        if (!IsRead(route))
-            return await ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
-
-        return await FindAsync(new EarlyRead(route, arguments), cancellationToken) switch
+    protected override async Task<RemoteAnswer<TResult>> ReadAsync<TResult>(EarlyRead read, CancellationToken cancellationToken) =>
+        await FindAsync(read, cancellationToken) switch
         {
             RemoteAnswer<TResult> answer => answer,
             TResult early => new RemoteAnswer<TResult>(early, null),
-            _ => await server.AskAsync<TResult>(route, arguments, cancellationToken),
+            _ => await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken),
         };
-    }
 
-    public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        ForgettingAsync(async () =>
-        {
-            await server.InvokeAsync(route, arguments, cancellationToken);
-            return true;
-        });
-
-    /// <summary>Whether calling <paramref name="route" /> changes nothing, as its name says.</summary>
-    private static bool IsRead(string route) =>
-        route == NAME || READ_PREFIXES.Any(prefix => route[(route.IndexOf('/') + 1)..].StartsWith(prefix, StringComparison.Ordinal));
-
-    private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
+    protected override void BeginChange()
     {
         Forget();
         _changeCount++;
-        try
-        {
-            return await change();
-        }
-        finally
-        {
-            Forget();
-            EndChange();
-        }
     }
 
-    private void EndChange()
+    protected override void EndChange()
     {
+        Forget();
         if (--_changeCount > 0)
             return;
 

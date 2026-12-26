@@ -1,6 +1,7 @@
 using Hasana.Application.Calendar;
 using Hasana.Domain.Calendar;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Reading;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 
@@ -52,7 +53,8 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IDisposable
         WorkingCalendar calendar;
         try
         {
-            calendar = new WorkingCalendar(await _calendars.GetCalendarSettingsAsync(CancellationToken.None), _clock);
+            RecentReading recent = new(_clock.GetTimestamp()) { CanShowOlder = true };
+            calendar = new WorkingCalendar(await recent.RunAsync(() => _calendars.GetCalendarSettingsAsync(CancellationToken.None), newer => TakeIfLast(new WorkingCalendar(newer, _clock), read)), _clock);
         }
         catch (Exception exception)
         {
@@ -63,12 +65,18 @@ internal sealed class OrganisationCalendar : IOrganisationCalendar, IDisposable
             return _current;
         }
 
+        TakeIfLast(calendar, read);
+        return calendar;
+    }
+
+    /// <summary>Hands <paramref name="calendar" /> to every component, unless a later read than <paramref name="read" /> has started.</summary>
+    private void TakeIfLast(WorkingCalendar calendar, long read)
+    {
         if (read != _lastRead)
-            return calendar;
+            return;
 
         _current = calendar;
         _ = Cascade.NotifyChangedAsync(calendar);
-        return calendar;
     }
 
     /// <summary>Starts the read as the first component takes the calendar, and gives it what is known by then.</summary>
