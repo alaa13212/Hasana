@@ -7,6 +7,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 {
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
+    private readonly CancellationTokenSource _end = new();
     private int _opens;
     private int _longestBuffer;
 
@@ -54,6 +55,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         _longestBuffer = 0;
     }
 
+    /// <summary>Gives up every request for content that is not answered yet.</summary>
+    public void End() => _end.Cancel();
+
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
         if (IsFailingSaves)
@@ -70,7 +74,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         if (IsFailing)
             throw new IOException("Open failed.");
         if (IsSilent)
-            return new TaskCompletionSource<Stream?>().Task;
+            return new TaskCompletionSource<Stream?>().Task.WaitAsync(_end.Token);
         if (key == SilentKey)
             return new TaskCompletionSource<Stream?>().Task.WaitAsync(cancellationToken);
 
@@ -100,7 +104,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             storage._longestBuffer = Math.Max(storage._longestBuffer, buffer.Length);
-            return IsSilent ? new ValueTask<int>(new TaskCompletionSource<int>().Task) : base.ReadAsync(buffer, cancellationToken);
+            return IsSilent ? new ValueTask<int>(new TaskCompletionSource<int>().Task.WaitAsync(storage._end.Token)) : base.ReadAsync(buffer, cancellationToken);
         }
     }
 }

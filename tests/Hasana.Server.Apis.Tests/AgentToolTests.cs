@@ -310,7 +310,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "Ship it" }, Ct);
         await using (HasanaDbContext db = _workspace.OpenDatabase())
-            await db.Comments.ExecuteUpdateAsync(rows => rows.SetProperty(comment => comment.AuthorId, (long?)null), Ct);
+            await db.Comments.Where(comment => comment.TaskId == _task).ExecuteUpdateAsync(rows => rows.SetProperty(comment => comment.AuthorId, (long?)null), Ct);
 
         await using McpClient agent = await OpenAsync(_mona);
 

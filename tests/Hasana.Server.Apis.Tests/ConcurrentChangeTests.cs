@@ -72,7 +72,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     {
         long other = await _mona.CreateProjectAsync("Ideas", _art);
         await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = other }, Ct);
-        using FailingWrites failing = FailingWrites.Of(_workspace.Server, "DELETE FROM task_homes ");
+        using FailingWrites failing = FailingWrites.Of(_workspace.Server, "DELETE FROM task_homes");
 
         await Assert.ThrowsAnyAsync<Exception>(() => _mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _project }, Ct));
 

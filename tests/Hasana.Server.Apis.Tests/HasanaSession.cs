@@ -103,6 +103,20 @@ internal sealed class HasanaSession : IAsyncDisposable
             _test!.Interceptors.Enqueue(interceptor);
     }
 
+    /// <summary>Runs <paramref name="work" /> with <paramref name="setting" /> in force for this test.</summary>
+    public async Task WithSettingAsync((string Key, string Value) setting, Func<Task> work)
+    {
+        _test!.Settings[setting.Key] = setting.Value;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            _test.Settings.TryRemove(setting.Key, out _);
+        }
+    }
+
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
     public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test!.Reading, _test.Rows, () => server.DisposeAsync());
 
@@ -208,10 +222,10 @@ internal sealed class HasanaSession : IAsyncDisposable
     public Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>
         _server.RunAdminLinkAsync(new CommandContext(output, Clock), answers);
 
-    /// <summary>Runs <paramref name="work" /> for this test, reading only its own rows in <paramref name="tables" />, or in every table when there are none.</summary>
+    /// <summary>Runs <paramref name="work" /> for this test, reading only its own rows in <paramref name="tables" />, or in every table when there are none or it is one that reads nothing of others.</summary>
     public Task AloneAsync(Func<Task> work, params string[] tables) => _test is null ? work() : _test.RunAsync(() =>
     {
-        if (_test.Reading != Reading.Everything)
+        if (_test.Reading == Reading.WithOthers)
             OwnRows.ReadAlone(tables);
 
         return work();
@@ -224,7 +238,10 @@ internal sealed class HasanaSession : IAsyncDisposable
 
         _clients.Clear();
         if (_test is not null)
+        {
+            _test.World.Files.End();
             await StopWorkersAsync();
+        }
 
         _test?.Dispose();
         if (_onDispose is not null)

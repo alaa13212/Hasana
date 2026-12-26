@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text.RegularExpressions;
+using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -17,12 +18,27 @@ internal sealed partial class OwnRows
     /// <summary>The tables read whole by every test: those with rows no context adds, and tags, which have one name across the install.</summary>
     private static readonly HashSet<string> WHOLE_TABLES = ["agent_authorization_codes", "data_protection_keys", "dependencies", "goal_values", "invites", "my_task_sections", "opened_reports", "seen_groups", "tags", "used_sums", "wrong_password_counts"];
 
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<long, bool>> _ids = new();
+    /// <summary>The highest id any test noted in each table.</summary>
+    private static readonly ConcurrentDictionary<string, long> NEWEST = new();
 
-    private long[] IdsIn(string table) => _ids.TryGetValue(table, out ConcurrentDictionary<long, bool>? ids) ? [.. ids.Keys] : [];
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<object, bool>> _ids = new();
 
-    /// <summary>Counts the row of <paramref name="table" /> with this id among the test's own.</summary>
-    public void Add(string table, long id) => _ids.GetOrAdd(table, _ => new ConcurrentDictionary<long, bool>()).TryAdd(id, true);
+    /// <summary>The ids of the test's own rows of the table that <paramref name="own" /> goes by, as the parameter its condition names.</summary>
+    private NpgsqlParameter IdsFor(OwnColumn own)
+    {
+        IEnumerable<object> ids = _ids.TryGetValue(own.Owner, out ConcurrentDictionary<object, bool>? noted) ? noted.Keys : [];
+        return own.IsGuid ? new NpgsqlParameter<Guid[]>(own.Parameter, ids.Cast<Guid>().ToArray()) : new NpgsqlParameter<long[]>(own.Parameter, ids.Cast<long>().ToArray());
+    }
+
+    /// <summary>Counts the row of <paramref name="table" /> with this id, a number or a <see cref="Guid" />, among the test's own.</summary>
+    public void Add(string table, object id)
+    {
+        _ids.GetOrAdd(table, _ => new ConcurrentDictionary<object, bool>()).TryAdd(id, true);
+        if (id is long number)
+            NEWEST.AddOrUpdate(table, number, (_, newest) => Math.Max(newest, number));
+    }
+
+    private static bool HasId(IReadOnlyEntityType type) => type.FindPrimaryKey() is { Properties: [{ Name: "Id" } id] } && (id.ClrType == typeof(long) || id.ClrType == typeof(Guid));
 
     /// <summary>Has what runs from now on in this flow read only the test's own rows in <paramref name="tables" />, or in every table when there are none.</summary>
     public static void ReadAlone(params string[] tables) => READ_ALONE.Value = tables.ToHashSet();
@@ -51,18 +67,18 @@ internal sealed partial class OwnRows
         private void Note(object? sender, EntityStateChangedEventArgs change)
         {
             if (change is { OldState: EntityState.Added, NewState: EntityState.Unchanged } && (test ?? CallingTest.Current) is { } owner
-                                                                                           && change.Entry.Metadata.GetTableName() is { } table && IdOf(change.Entry.Metadata) is { } id)
-                owner.Rows.Add(table, (long)change.Entry.Property(id).CurrentValue!);
+                                                                                           && change.Entry.Metadata.GetTableName() is { } table && HasId(change.Entry.Metadata))
+                owner.Rows.Add(table, change.Entry.Property("Id").CurrentValue!);
         }
-
-        private static string? IdOf(IReadOnlyEntityType type) =>
-            type.FindPrimaryKey() is { Properties: [{ Name: "Id" } id] } && id.ClrType == typeof(long) ? id.Name : null;
     }
 
     /// <summary>Narrows the statements of a flow that reads alone to the calling test's rows, and every statement on <paramref name="always" /> to those of <paramref name="only" />.</summary>
     internal sealed partial class Narrowing(CallingTest? only = null, params string[] always) : DbCommandInterceptor
     {
-        private static readonly ConcurrentDictionary<IModel, HashSet<string>> TABLES = new();
+        private static readonly ConcurrentDictionary<IModel, Dictionary<string, OwnColumn>> COLUMNS = new();
+
+        /// <summary>The start of a statement that removes the clients of agents that nobody connected, which goes by how many the install has.</summary>
+        private const string CLIENT_REMOVAL = "DELETE FROM agent_clients ";
 
         public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
         {
@@ -84,64 +100,117 @@ internal sealed partial class OwnRows
 
         private void Narrow(DbCommand command, CommandEventData eventData)
         {
-            if ((only is null ? READ_ALONE.Value : always.ToHashSet()) is not { } alone || (only ?? CallingTest.Current) is not { Reading: not Reading.Everything } test || eventData.Context is not { } db)
+            string text = command.CommandText;
+            IReadOnlySet<string>? alone = only is null ? READ_ALONE.Value : always.ToHashSet();
+            if (alone is null && text.StartsWith(CLIENT_REMOVAL, StringComparison.Ordinal))
+                alone = new HashSet<string> { "agent_clients" };
+            if (alone is null || (only ?? CallingTest.Current) is not { Reading: not Reading.Everything } test || eventData.Context is not { } db)
                 return;
 
-            HashSet<string> withIds = TABLES.GetOrAdd(db.Model, TablesWithIds);
-            HashSet<string> read = [];
-            string text = command.CommandText;
-            if (ChangedTable().Match(text) is { Success: true } changed && IsNarrowed(changed) && ConditionStart(text) is { } start)
-                text = $"{text[..start]}{changed.Groups["alias"].Value}.id = ANY(@own_{changed.Groups["table"].Value}) AND {text[start..]}";
+            Dictionary<string, OwnColumn> columns = COLUMNS.GetOrAdd(db.Model, OwnColumns);
+            HashSet<OwnColumn> read = [];
+            bool isBatch = text.Contains(";\n", StringComparison.Ordinal);
+            foreach (Match changed in ChangedTable().Matches(text).Reverse())
+            {
+                if (Find(changed) is { } column)
+                    text = WithCondition(text, changed.Index, column.Condition(changed.Groups["alias"].Value));
+            }
 
-            command.CommandText = ReadTables().Replace(text, match => IsNarrowed(match) ? OwnOf(match) : match.Value);
-            foreach (string table in read)
-                command.Parameters.Add(new NpgsqlParameter<long[]>($"own_{table}", test.Rows.IdsIn(table)));
+            command.CommandText = ReadTables().Replace(text, match => Find(match) is { } own ? OwnOf(match, own) : match.Value);
+            foreach (OwnColumn own in read.DistinctBy(own => own.Parameter))
+            {
+                command.Parameters.Add(test.Rows.IdsFor(own));
+                if (own.IsNewRead)
+                    command.Parameters.Add(new NpgsqlParameter<long>(own.NewestParameter, NEWEST.GetValueOrDefault(own.Owner)));
+            }
 
-            bool IsNarrowed(Match match)
+            OwnColumn? Find(Match match)
             {
                 string table = match.Groups["table"].Value;
-                if (!withIds.Contains(table) || alone.Count > 0 && !alone.Contains(table))
-                    return false;
+                if (alone.Count > 0 && !alone.Contains(table) || !columns.TryGetValue(table, out OwnColumn? own))
+                    return null;
 
-                read.Add(table);
-                return true;
+                own = own with { IsNewRead = isBatch && !own.IsGuid };
+                read.Add(own);
+                return own;
             }
         }
 
         /// <summary>The test's own rows of the table that <paramref name="match" /> reads, under the name the statement gives it.</summary>
-        private static string OwnOf(Match match)
+        private static string OwnOf(Match match, OwnColumn own)
         {
             string table = match.Groups["table"].Value;
             string alias = match.Groups["alias"].Success ? match.Groups["alias"].Value : table;
-            return $"{match.Groups["start"].Value}(SELECT * FROM {table} WHERE id = ANY(@own_{table})) AS {alias}";
+            return $"{match.Groups["start"].Value}(SELECT * FROM {table} WHERE {own.Condition(table)}) AS {alias}";
         }
 
-        /// <summary>Where the condition of the statement itself starts, past those of the queries inside it; null without one.</summary>
-        private static int? ConditionStart(string statement)
+        /// <summary>The statements with <paramref name="condition" /> added to the one that starts at <paramref name="start" />, past the conditions of the queries inside it.</summary>
+        private static string WithCondition(string statements, int start, string condition)
         {
             const string WHERE = "WHERE ";
             int depth = 0;
-            for (int at = 0; at < statement.Length; at++)
+            int? asked = null;
+            int end = start;
+            for (; end < statements.Length && (depth > 0 || statements[end] != ';'); end++)
             {
-                if (statement[at] == '(')
+                if (statements[end] == '(')
                     depth++;
-                else if (statement[at] == ')')
+                else if (statements[end] == ')')
                     depth--;
-                else if (depth == 0 && string.CompareOrdinal(statement, at, WHERE, 0, WHERE.Length) == 0)
-                    return at + WHERE.Length;
+                else if (depth == 0 && asked is null && string.CompareOrdinal(statements, end, WHERE, 0, WHERE.Length) == 0)
+                    asked = end + WHERE.Length;
             }
 
-            return null;
+            return asked is { } at
+                ? $"{statements[..at]}{condition} AND ({statements[at..end]}){statements[end..]}"
+                : $"{statements[..end]} WHERE {condition}{statements[end..]}";
         }
 
-        private static HashSet<string> TablesWithIds(IModel model) => model.GetEntityTypes()
-            .Where(type => type.FindPrimaryKey() is { Properties: [{ Name: "Id" } id] } && id.ClrType == typeof(long))
-            .Select(type => type.GetTableName()!).Where(table => !WHOLE_TABLES.Contains(table)).ToHashSet();
+        private static Dictionary<string, OwnColumn> OwnColumns(IModel model)
+        {
+            Dictionary<string, OwnColumn> columns = new();
+            foreach (IEntityType type in model.GetEntityTypes().Where(type => !type.IsOwned()))
+            {
+                if (type.GetTableName() is { } table && !WHOLE_TABLES.Contains(table) && OwnColumnOf(type) is { } own)
+                    columns[table] = own;
+            }
+
+            return columns;
+        }
+
+        /// <summary>The id of <paramref name="type" />, or the part of its key that names a row of a table with ids, one of a person last; null without either.</summary>
+        private static OwnColumn? OwnColumnOf(IEntityType type)
+        {
+            if (HasId(type))
+                return new OwnColumn("id", type.GetTableName()!, type.FindPrimaryKey()!.Properties[0].ClrType == typeof(Guid));
+
+            IEnumerable<IForeignKey> parts = (type.FindPrimaryKey()?.Properties ?? []).SelectMany(property => property.GetContainingForeignKeys())
+                .Where(key => key.Properties.Count == 1 && HasId(key.PrincipalEntityType) && !WHOLE_TABLES.Contains(key.PrincipalEntityType.GetTableName()!));
+            return parts.OrderBy(key => key.PrincipalEntityType.ClrType == typeof(Person)).FirstOrDefault() is { } part
+                ? new OwnColumn(part.Properties[0].GetColumnName(), part.PrincipalEntityType.GetTableName()!, false)
+                : null;
+        }
 
         [GeneratedRegex(@"(?<start>(?<!DELETE )\bFROM\s+|\bJOIN\s+)(?<table>[a-z_]+)\b(?!\s*\()(?:\s+(?:AS\s+)?(?<alias>[a-z]\w*))?")]
         private static partial Regex ReadTables();
 
-        [GeneratedRegex(@"^(?:DELETE FROM|UPDATE) (?<table>[a-z_]+) AS (?<alias>\w+)\s")]
+        [GeneratedRegex(@"^(?:DELETE FROM|UPDATE) (?<table>[a-z_]+) AS (?<alias>\w+)\b", RegexOptions.Multiline)]
         private static partial Regex ChangedTable();
+    }
+
+    /// <summary>
+    ///     The column that says whose row a row is: it holds an id of a row of <paramref name="Owner" />. Where <see cref="IsNewRead" />, rows added since the statement was sent count
+    ///     as the test's own too, as a batch may have waited for them.
+    /// </summary>
+    private sealed record OwnColumn(string Name, string Owner, bool IsGuid)
+    {
+        public bool IsNewRead { get; init; }
+
+        public string Parameter => $"own_{Owner}";
+
+        public string NewestParameter => $"newest_{Owner}";
+
+        /// <summary>That the row <paramref name="alias" /> names is the test's own.</summary>
+        public string Condition(string alias) => IsNewRead ? $"({alias}.{Name} = ANY(@{Parameter}) OR {alias}.{Name} > @{NewestParameter})" : $"{alias}.{Name} = ANY(@{Parameter})";
     }
 }

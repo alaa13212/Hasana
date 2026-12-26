@@ -104,8 +104,8 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         await PurgeAsync(DeletedKind.Project, own);
 
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        Assert.Empty(await db.RuleGoneNames.ToListAsync(Ct));
-        Assert.Empty(await db.RuleGoneProjects.ToListAsync(Ct));
+        Assert.Empty(await db.RuleGoneNames.Where(name => name.ProjectId == own || name.ProjectId == Cast.ProjectId).ToListAsync(Ct));
+        Assert.Empty(await db.RuleGoneProjects.Where(project => project.ProjectId == own).ToListAsync(Ct));
     }
 
     [Fact]

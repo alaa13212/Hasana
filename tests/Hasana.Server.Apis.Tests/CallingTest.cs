@@ -33,6 +33,9 @@ internal sealed class CallingTest : IDisposable
     /// <summary>What sees each statement the server sends for the test.</summary>
     public ConcurrentQueue<DbCommandInterceptor> Interceptors { get; } = new();
 
+    /// <summary>The settings with another value for this test than for the server.</summary>
+    public ConcurrentDictionary<string, string> Settings { get; } = new();
+
     public Reading Reading { get; }
 
     public CallingTest(OutsideWorld world, Reading reading, OwnRows rows)
@@ -58,7 +61,7 @@ internal sealed class CallingTest : IDisposable
     /// <summary>Runs <paramref name="work" /> for this test.</summary>
     public async Task RunAsync(Func<Task> work)
     {
-        CURRENT.Value = this;
+        Enter();
         await work();
     }
 

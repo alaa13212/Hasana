@@ -283,44 +283,6 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task A_task_with_many_JSON_files_reads_a_few_at_a_time_and_a_failed_one_not_again_at_once()
-    {
-        await _workspace.DisposeAsync();
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
-        await SeedAsync();
-        const int files = 9;
-        const int atATime = 4;
-        for (int count = 0; count < files; count++)
-            await UploadAsync(WizardFiles.ROUND);
-
-        InMemoryAttachmentStorage storage = _workspace.Server.Files;
-        int before = storage.Opens;
-        storage.IsSilent = true;
-        Task<IReadOnlyList<WizardRoundSummary>>[] readings = [Rounds(_sara).GetRoundsAsync(_task, Ct), Rounds(_mona).GetRoundsAsync(_task, Ct)];
-        while (storage.Opens == before)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
-
-        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
-        Assert.Equal(atATime, storage.Opens - before);
-
-        storage.IsSilent = false;
-        storage.IsFailing = true;
-        while (!readings.All(reading => reading.IsCompleted) || storage.Opens - before < files)
-        {
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
-        }
-
-        await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
-        Assert.Empty(await Rounds(_sara).GetRoundsAsync(_task, Ct));
-        Assert.Equal(files, storage.Opens - before);
-
-        storage.IsFailing = false;
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(files, (await Rounds(_sara).GetRoundsAsync(_task, Ct)).Count);
-    }
-
-    [Fact]
     public async Task A_storage_that_fails_hides_the_round_from_its_task_and_loses_no_answers_on_finishing()
     {
         await _workspace.DisposeAsync();

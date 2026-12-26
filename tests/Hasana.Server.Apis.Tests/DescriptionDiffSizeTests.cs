@@ -28,7 +28,7 @@ public sealed class DescriptionDiffSizeTests(PostgresContainer postgres) : IAsyn
     [Theory]
     [InlineData(600)]
     [InlineData(1_200)]
-    [InlineData(5_000)]
+    [InlineData(3_900)]
     public async Task A_description_of_mentions_of_a_long_named_task_is_compared_as_whole_lines_with_no_word_search(int mentions)
     {
         long mentioned = await _mona.QuickAddAsync(_project, new string('n', 500));

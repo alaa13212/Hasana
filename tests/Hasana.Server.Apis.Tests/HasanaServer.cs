@@ -32,6 +32,7 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -343,6 +344,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             }
 
             services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new Connections(null)));
+            ServiceDescriptor settings = services.Last(descriptor => descriptor.ServiceType == typeof(IConfiguration));
+            services.AddSingleton<IConfiguration>(provider => new CallingTestConfiguration((IConfiguration)(settings.ImplementationInstance ?? settings.ImplementationFactory!(provider))));
             services.AddHttpContextAccessor();
             services.AddSingleton<IStartupFilter>(new CallingTest.Filter(() => World));
             services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => World.Clock));

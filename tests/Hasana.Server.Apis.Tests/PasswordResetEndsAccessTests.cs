@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The sessions and Push devices a completed password reset ends, and those that go on.</summary>
+[Collection<OrganisationTests>]
 public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
