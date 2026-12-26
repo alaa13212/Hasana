@@ -33,7 +33,7 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await AllowAsync(BOTH);
     }
 

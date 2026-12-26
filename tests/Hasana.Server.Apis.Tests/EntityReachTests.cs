@@ -55,7 +55,7 @@ public sealed class EntityReachTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_changed_member_capacity_reaches_the_Intakes_and_a_changed_completion_window_the_Backlogs()
     {
-        await using TestWorkspace isolated = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace isolated = await TestWorkspace.StartAloneAsync(postgres);
         long team = await isolated.CreateTeamAsync("Art");
         TestWorkspace.Member sara = await isolated.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));
         long backlog = await sara.CreateBacklogAsync("Chores", team);

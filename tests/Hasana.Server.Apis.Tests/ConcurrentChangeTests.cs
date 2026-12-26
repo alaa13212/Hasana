@@ -37,7 +37,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
         _omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));

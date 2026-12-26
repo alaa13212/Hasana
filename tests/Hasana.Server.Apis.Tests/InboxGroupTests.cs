@@ -71,7 +71,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_day_starts_at_midnight_in_the_organisations_time_zone()
     {
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.TimeZone, "Asia/Riyadh"), Ct);
         DateTimeOffset start = HasanaServer.START;
@@ -415,7 +415,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData(true)]
     public async Task An_arrival_that_waits_while_the_group_is_seen_or_archived_starts_a_row(bool isArchived)
     {
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
         await AssignNewAsync();
         await AssignNewAsync();
         long shown = (await AssignedAsync())[0].Id;
@@ -431,7 +431,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task What_arrives_as_the_queue_is_marked_seen_stays_New()
     {
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
         await AssignNewAsync();
         await AssignNewAsync();
         long arriving = await AddAsync();
@@ -547,7 +547,7 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Assigns three tasks to Huda and takes back the one at <paramref name="renewed" />; that task and the items as Huda then sees them.</summary>
     private async Task<(long Renewed, IReadOnlyList<InboxItemView> Shown)> ShowThreeAsync(int renewed)
     {
-        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
         long[] tasks = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
         await _mona.AssignAsync(tasks[renewed], _mona.Id);
         IReadOnlyList<InboxItemView> shown = await AssignedAsync();

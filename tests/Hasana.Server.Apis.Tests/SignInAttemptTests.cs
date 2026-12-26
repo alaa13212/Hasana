@@ -28,7 +28,7 @@ public sealed class SignInAttemptTests(PostgresContainer postgres) : IAsyncLifet
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Email(_outbox));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Email(_outbox));
         SentInvite sent = await Server.Api<IInviteService>(_workspace.Admin.Browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = _omar }, Ct);
         await Server.Api<IInviteService>().AcceptAsync(InviteTests.Accept(sent.Token), Ct);
     }

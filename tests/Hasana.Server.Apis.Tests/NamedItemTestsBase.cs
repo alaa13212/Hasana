@@ -30,7 +30,7 @@ public abstract class NamedItemTestsBase(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        Workspace = await TestWorkspace.StartAloneAsync(postgres);
         Workspace.Server.Intercept(Queries);
         Engineering = await Workspace.CreateTeamAsync("Engineering");
         Omar = await Workspace.AddPersonToAsync("Omar Haddad", (Engineering, TeamRole.Member));

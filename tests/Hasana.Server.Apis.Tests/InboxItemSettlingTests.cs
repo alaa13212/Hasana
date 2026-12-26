@@ -37,7 +37,7 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _product = await _workspace.CreateTeamAsync("Product");
         _art = await _workspace.CreateTeamAsync("Art", _product);
         _nadia = await _workspace.AddPersonToAsync("Nadia Mansour", (_product, TeamRole.Lead));

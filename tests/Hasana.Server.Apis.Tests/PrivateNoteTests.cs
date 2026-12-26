@@ -328,7 +328,7 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Deleting_a_note_or_taking_a_file_off_one_is_final_content_included()
     {
         await _workspace.DisposeAsync();
-        await SetUpAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
         long note = await AddAsync("Paper", NOTE_TEXT);
         long taken = await UploadAsync(note, "old.pdf");
         long kept = await UploadAsync(note, "prices.pdf");
@@ -353,7 +353,7 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await _workspace.DisposeAsync();
         using FakeClamAv clamAv = new();
-        await SetUpAsync(await TestWorkspace.StartIsolatedAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, clamAv.Address)));
+        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, builder => builder.UseSetting(FakeClamAv.SETTING, clamAv.Address)));
         long note = await AddAsync("Paper", NOTE_TEXT);
         long clean = await UploadAsync(note, ("clean.png", "clean"));
         long virus = await UploadAsync(note, ("virus.png", FakeClamAv.INFECTED));

@@ -32,7 +32,7 @@ public sealed class AuthenticatorCodeEndsAccessTests(PostgresContainer postgres)
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         _huda = await _workspace.AddAdminAsync("Huda Karim");
         _browsers = new AccountBrowsers(_workspace, _huda);
     }

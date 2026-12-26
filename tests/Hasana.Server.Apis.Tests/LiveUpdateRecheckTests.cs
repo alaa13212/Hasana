@@ -32,7 +32,7 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
         long other = await _workspace.CreateTeamAsync("Other");

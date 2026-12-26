@@ -17,7 +17,7 @@ public sealed class DescriptionDiffSizeTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         _project = await _mona.CreateProjectAsync("Spring release", art);

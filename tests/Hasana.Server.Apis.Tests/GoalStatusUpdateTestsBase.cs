@@ -39,7 +39,7 @@ public abstract class GoalStatusUpdateTestsBase(PostgresContainer postgres, bool
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await (isIsolated ? TestWorkspace.StartIsolatedAsync(postgres) : TestWorkspace.StartAsync(postgres));
+        Workspace = await (isIsolated ? TestWorkspace.StartAloneAsync(postgres) : TestWorkspace.StartAsync(postgres));
         Studio = await Workspace.CreateTeamAsync("Studio");
         Art = await Workspace.CreateTeamAsync("Art", Studio);
         long air = await Workspace.CreateTeamAsync("Air");

@@ -119,7 +119,7 @@ public sealed class SlowProviderTests(PostgresContainer postgres)
     /// <summary>A workspace with the provider connected whose requests to it wait <paramref name="timeout" />.</summary>
     private async Task<TestWorkspace> StartAsync(TimeSpan timeout)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
         {
             HasanaServer.WebOnly(builder);
             builder.ConfigureTestServices(services => services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigureHttpClient(http => http.Timeout = timeout));

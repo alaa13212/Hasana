@@ -489,7 +489,7 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Several_items_are_asked_for_without_waiting_for_the_first_to_be_answered()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
         ArtCast cast = await ArtCast.StartAsync(workspace);
         long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
         long first = await cast.Mona.QuickAddAsync(project, "Sketch the hero");

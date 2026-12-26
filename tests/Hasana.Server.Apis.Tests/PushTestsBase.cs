@@ -42,7 +42,7 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        Workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         ArtId = await Workspace.CreateTeamAsync("Art");
         Mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (ArtId, TeamRole.Member));
         Huda = await Workspace.AddPersonToAsync("Huda Karim", (ArtId, TeamRole.Member));

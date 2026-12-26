@@ -21,7 +21,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
 
     private TestWorkspace _workspace = null!;
 
-    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
@@ -145,6 +145,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
             http.Request.Headers["X-Hub-Signature-256"] = delivery.Signature;
             http.Request.ContentLength = delivery.Length;
             http.Request.Body = delivery.Body;
+            _workspace.Server.Mark(http.Request);
         }, Ct);
         return answered.Response.StatusCode;
     }

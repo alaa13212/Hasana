@@ -35,7 +35,6 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     /// <summary>The browser of Mona, no workspace admin, signed in with the password of her invite.</summary>
     private readonly CookieContainer _mona = new();
 
-    private IsolatedDatabase _database = null!;
     private HasanaSession _server = null!;
     private int _askedBefore;
 
@@ -44,8 +43,8 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.TakeIsolatedDatabaseAsync();
-        HasanaServer host = new(_database.ConnectionString, HasanaServer.Email(_outbox));
+        await postgres.EmptyAsync();
+        HasanaServer host = new(postgres.SharedDatabase, HasanaServer.Email(_outbox));
         _server = new HasanaSession(host, host.Clock, () => host.DisposeAsync());
         await _server.Api<ISetupService>(_huda).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _huda);
@@ -57,7 +56,6 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     public async ValueTask DisposeAsync()
     {
         await _server.DisposeAsync();
-        await _database.DisposeAsync();
     }
 
     [Theory]

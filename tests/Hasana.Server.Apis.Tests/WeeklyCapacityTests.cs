@@ -28,7 +28,7 @@ public sealed class WeeklyCapacityTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _admin = Capacity(_workspace.Admin);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));

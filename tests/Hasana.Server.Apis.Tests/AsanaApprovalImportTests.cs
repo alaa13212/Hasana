@@ -30,7 +30,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));

@@ -252,8 +252,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task An_invite_email_carries_the_logo_the_button_colour_and_the_organisation_as_sender()
     {
         Outbox outbox = new();
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer server = new(database.ConnectionString, HasanaServer.Email(outbox));
+        await postgres.EmptyAsync();
+        await using HasanaServer server = new(postgres.SharedDatabase, HasanaServer.Email(outbox));
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form =>
@@ -357,8 +357,8 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task Invites_and_password_resets_go_without_the_logo_when_storage_fails_or_never_answers(bool isSilent)
     {
         Outbox outbox = new();
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer server = new(database.ConnectionString, HasanaServer.Email(outbox));
+        await postgres.EmptyAsync();
+        await using HasanaServer server = new(postgres.SharedDatabase, HasanaServer.Email(outbox));
         CookieContainer browser = new();
         SetupForm setup = SetupTests.Form();
         await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);
@@ -414,14 +414,14 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
     {
         LingeringQueryStop queries = new();
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer server = new(database.ConnectionString, builder =>
+        await postgres.EmptyAsync();
+        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
             HasanaServer.WebOnly(builder);
             builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(queries)));
         });
         await server.Api<ISetupService>(new CookieContainer()).SetUpAsync(SetupTests.Form(), Ct);
-        await using NpgsqlConnection holder = new(database.ConnectionString);
+        await using NpgsqlConnection holder = new(postgres.SharedDatabase);
         await holder.OpenAsync(Ct);
         await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Ct);
         await using NpgsqlCommand hold = new("LOCK TABLE organisations IN ACCESS EXCLUSIVE MODE", holder, transaction);

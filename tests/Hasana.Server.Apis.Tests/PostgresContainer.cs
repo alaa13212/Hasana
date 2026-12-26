@@ -83,7 +83,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     private readonly Outbox _sharedOutbox = new();
     private readonly FakeClamAv _scanner = new();
     private readonly Lazy<HasanaServer> _emailServer;
-    private readonly ConcurrentDictionary<IsolatedServer, Lazy<HasanaServer>> _servers = new();
+    private readonly ConcurrentDictionary<ServerKind, Lazy<HasanaServer>> _servers = new();
     private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
@@ -127,7 +127,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
         _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE, SHARED_POOL_SIZE);
-        _sharedServer = ServerOf(IsolatedServer.WebAndWorkers);
+        _sharedServer = ServerOf(ServerKind.WebAndWorkers);
 
         await SetUpAsync();
         _statistics = new PlannerStatistics(_sharedDatabase);
@@ -188,13 +188,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         await SetUpAsync();
     }
 
-    /// <summary>Checks out a pooled isolated migrated database for a test that builds its own custom server.</summary>
-    internal async Task<IsolatedDatabase> TakeIsolatedDatabaseAsync()
-    {
-        await EmptyAsync();
-        return new IsolatedDatabase(_sharedDatabase, () => { });
-    }
-
     /// <summary>Empties the database for one of the <see cref="OrganisationTests" />, as before the install was set up.</summary>
     internal async Task EmptyAsync()
     {
@@ -210,11 +203,11 @@ public sealed class PostgresContainer : IAsyncLifetime
     internal HasanaSession Session() => new(_sharedServer, HasanaServer.START, Reading.Everything, OwnRows());
 
     /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
-    internal async Task<HasanaSession> TakeSessionAsync(IsolatedServer kind)
+    internal async Task<HasanaSession> TakeSessionAsync(ServerKind kind)
     {
         await StartOverAsync();
-        HasanaSession session = new(ServerOf(kind == IsolatedServer.Web ? IsolatedServer.WebAndWorkers : kind), HasanaServer.START, ReadingOf(Reading.Own), OwnRows());
-        if (kind is IsolatedServer.WebAndWorkers or IsolatedServer.WebAndWorkersWithScanner)
+        HasanaSession session = new(ServerOf(kind == ServerKind.Web ? ServerKind.WebAndWorkers : kind), HasanaServer.START, ReadingOf(Reading.Own), OwnRows());
+        if (kind is ServerKind.WebAndWorkers or ServerKind.WebAndWorkersWithScanner)
             await session.StartWorkersAsync();
 
         return session;
@@ -231,7 +224,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return rows;
     }
 
-    private HasanaServer ServerOf(IsolatedServer kind) => _servers.GetOrAdd(kind, _ => new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
+    private HasanaServer ServerOf(ServerKind kind) => _servers.GetOrAdd(kind, _ => new Lazy<HasanaServer>(() => Track(new HasanaServer(_sharedDatabase, builder =>
     {
         ConfigurationOf(kind)(builder);
         HasanaServer.WorkersStartedByTests(builder);
@@ -288,13 +281,13 @@ public sealed class PostgresContainer : IAsyncLifetime
         }
     }
 
-    private Action<IWebHostBuilder> ConfigurationOf(IsolatedServer kind) => kind switch
+    private Action<IWebHostBuilder> ConfigurationOf(ServerKind kind) => kind switch
     {
-        IsolatedServer.Web => HasanaServer.WebOnly,
-        IsolatedServer.WebOnHttps => HasanaServer.WebOnHttps,
-        IsolatedServer.WebAndWorkers => HasanaServer.AllInOne,
-        IsolatedServer.WebAndWorkersWithScanner => builder => HasanaServer.AllInOne(builder.UseSetting(FakeClamAv.SETTING, _scanner.Address)),
-        IsolatedServer.AgentTools => AgentTestTools.ConfigureWebOnly,
+        ServerKind.Web => HasanaServer.WebOnly,
+        ServerKind.WebOnHttps => HasanaServer.WebOnHttps,
+        ServerKind.WebAndWorkers => HasanaServer.AllInOne,
+        ServerKind.WebAndWorkersWithScanner => builder => HasanaServer.AllInOne(builder.UseSetting(FakeClamAv.SETTING, _scanner.Address)),
+        ServerKind.AgentTools => AgentTestTools.ConfigureWebOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

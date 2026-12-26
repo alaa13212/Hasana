@@ -22,17 +22,17 @@ public sealed class WalkingSkeletonTests(PostgresContainer postgres)
     [Fact]
     public async Task A_server_refuses_to_start_on_a_schema_newer_than_it_knows()
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await TestDatabase.MigrateAsANewerReleaseWouldAsync(database.ConnectionString, Ct);
+        await postgres.EmptyAsync();
+        await TestDatabase.MigrateAsANewerReleaseWouldAsync(postgres.SharedDatabase, Ct);
         try
         {
-            await using HasanaServer older = new(database.ConnectionString, shouldPrepareDatabase: true);
+            await using HasanaServer older = new(postgres.SharedDatabase, shouldPrepareDatabase: true);
             InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => older.CreateClient());
             Assert.Contains("schema is newer than this Hasana release", refusal.Message);
         }
         finally
         {
-            await TestDatabase.ForgetTheNewerReleaseAsync(database.ConnectionString, Ct);
+            await TestDatabase.ForgetTheNewerReleaseAsync(postgres.SharedDatabase, Ct);
         }
     }
 }

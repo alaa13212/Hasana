@@ -57,7 +57,7 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
         Assert.Equal([(PROVIDER_COOKIE, true), (SESSION_COOKIE, true)], CookiesOf(browser));
     }
 
-    private Task<TestWorkspace> StartAsync(string setting, string address) => TestWorkspace.StartIsolatedAsync(postgres, builder =>
+    private Task<TestWorkspace> StartAsync(string setting, string address) => TestWorkspace.StartAloneAsync(postgres, builder =>
     {
         HasanaServer.WebOnly(builder);
         builder.UseSetting(setting, address);

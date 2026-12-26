@@ -24,7 +24,7 @@ public sealed class InvitesOfGoneAdminsTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _noor = await _workspace.AddAdminAsync("Noor Al-Saud");
         _sent = await _workspace.Server.Api<IInviteService>(_noor.Browser).InviteAsync(InviteTests.Form(form => form.Email = _omar), Ct);
     }

@@ -59,7 +59,7 @@ public sealed class BacklogHealthTests(PostgresContainer postgres) : IAsyncLifet
     [Fact]
     public async Task A_changed_Backlog_completion_window_decides_which_completed_tasks_count()
     {
-        await using TestWorkspace isolated = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using TestWorkspace isolated = await TestWorkspace.StartAloneAsync(postgres);
         IOrganisationSettingsService settings = isolated.Server.Api<IOrganisationSettingsService>(isolated.Admin.Browser);
         OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
         form.BacklogCompletionWindowDays = 30;

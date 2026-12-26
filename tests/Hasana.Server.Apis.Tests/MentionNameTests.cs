@@ -40,7 +40,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>Mona may read everything, Huda may change the task and read nothing secret, and Omar may only read the task.</summary>
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         long air = await _workspace.CreateTeamAsync("Air");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));

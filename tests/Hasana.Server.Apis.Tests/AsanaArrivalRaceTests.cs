@@ -22,7 +22,7 @@ public sealed class AsanaArrivalRaceTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         _workspace.Server.Intercept(_usersSaved);
     }
 

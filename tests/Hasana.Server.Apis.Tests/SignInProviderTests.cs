@@ -232,8 +232,8 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Without_the_install_secret_key_no_provider_is_connected()
     {
-        await using IsolatedDatabase database = await postgres.TakeIsolatedDatabaseAsync();
-        await using HasanaServer custom = new(database.ConnectionString, builder =>
+        await postgres.EmptyAsync();
+        await using HasanaServer custom = new(postgres.SharedDatabase, builder =>
         {
             HasanaServer.WebOnly(builder);
             builder.UseSetting(OrganisationSecrets.KEY_SETTING, string.Empty);

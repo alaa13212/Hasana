@@ -34,7 +34,7 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     /// </summary>
     public static async Task<(TestWorkspace Workspace, AsanaCrawlDriver Crawl, TestWorkspace.Member Lead)> StartWithArtTeamAsync(PostgresContainer postgres)
     {
-        TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner);
         AsanaCrawlDriver crawl = new(workspace);
         long team = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));

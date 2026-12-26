@@ -37,7 +37,7 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
         _huda = await _workspace.AddAdminAsync("Huda Karim");
         _browsers = new AccountBrowsers(_workspace, _huda);
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (await _workspace.CreateTeamAsync("Art"), TeamRole.Member));

@@ -36,7 +36,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Email(_outbox, _log));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Email(_outbox, _log));
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         _sara = await SignInAsync(SARA);
     }

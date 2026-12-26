@@ -16,8 +16,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_mid_run_counts_that_attempt_and_retries_later()
     {
-        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
-        string database = lease.ConnectionString;
+        await postgres.EmptyAsync();
+        string database = postgres.SharedDatabase;
         Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(database, MigrateCommand.NAME));
         long crashed = await QueueAsync(database, ClaimedJob(new Greeting("crashed"), attempts: 1));
         GreetingInbox inbox = new() { ShouldFail = true };
@@ -39,8 +39,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_that_fails_its_last_attempt_is_marked_failed()
     {
-        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
-        string database = lease.ConnectionString;
+        await postgres.EmptyAsync();
+        string database = postgres.SharedDatabase;
         long last = await QueueAsync(database, ClaimedJob(new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1));
         GreetingInbox inbox = new() { ShouldFail = true };
 
@@ -58,8 +58,8 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_on_its_last_attempt_fails_without_running_again()
     {
-        await using IsolatedDatabase lease = await postgres.TakeIsolatedDatabaseAsync();
-        string database = lease.ConnectionString;
+        await postgres.EmptyAsync();
+        string database = postgres.SharedDatabase;
         long abandoned = await QueueAsync(database, ClaimedJob(new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS));
         long due = await QueueAsync(database, ClaimedJob(new Greeting("due"), attempts: 0));
         GreetingInbox inbox = new();

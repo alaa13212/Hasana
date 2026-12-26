@@ -44,7 +44,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     /// <summary>Mona leads Art and Air and reads everything; Huda is in Art; Omar is in no team and follows the task.</summary>
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _art = await _workspace.CreateTeamAsync("Art");
         _air = await _workspace.CreateTeamAsync("Air");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));

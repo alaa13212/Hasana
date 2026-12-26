@@ -7,6 +7,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
@@ -153,6 +154,9 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
+
+    /// <summary>Names this test on <paramref name="request" />, which no client of this session sends.</summary>
+    public void Mark(HttpRequest request) => request.Headers[CallingTest.HEADER] = _test!.Key;
 
     /// <summary>An HTTP client that sends this session's clock header on every request.</summary>
     public HttpClient CreateClient() => CreateDefaultClient();

@@ -268,7 +268,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_storage_that_never_answers_only_hides_the_round_from_its_task()
     {
         await _workspace.DisposeAsync();
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await SeedAsync();
         await UploadAsync(WizardFiles.ROUND);
         _workspace.Server.Files.IsSilent = true;
@@ -286,7 +286,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_storage_that_fails_hides_the_round_from_its_task_and_loses_no_answers_on_finishing()
     {
         await _workspace.DisposeAsync();
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await SeedAsync();
         long round = await UploadAsync(WizardFiles.ROUND);
         _workspace.Server.Files.IsFailing = true;

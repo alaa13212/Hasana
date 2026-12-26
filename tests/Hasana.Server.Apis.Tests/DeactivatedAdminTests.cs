@@ -48,7 +48,7 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         _workspace.Server.Intercept(_organisationHeld, _invitesRead, _inviteAdded, _mappingsRead, _connectionsRead, _providerRead, _gitHubRead);
         _sara = await _workspace.AddAdminAsync("Sara Al-Qahtani");
     }

@@ -39,7 +39,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     /// <summary>Mona leads Art, where Huda works, and owns a project of it with a task.</summary>
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
         _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));

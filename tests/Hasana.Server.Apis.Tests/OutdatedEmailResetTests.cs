@@ -34,7 +34,7 @@ public sealed class OutdatedEmailResetTests(PostgresContainer postgres) : IAsync
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Email(_outbox, _log));
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Email(_outbox, _log));
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         await SignInAsync(new ProviderAccount("noor-at-provider", TAKEN));
         _sara = await SignInAsync(SARA);

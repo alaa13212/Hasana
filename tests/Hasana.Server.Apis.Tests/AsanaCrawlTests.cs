@@ -37,7 +37,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
         long team = await _workspace.CreateTeamAsync("Art");
         _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
         _second = await _workspace.AddPersonToAsync("Sara Nasser", (team, TeamRole.Member));

@@ -38,34 +38,32 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     private readonly PostgresContainer _postgres;
     private readonly List<HasanaSession> _others = new();
-    private readonly IsolatedDatabase? _isolatedDatabase;
 
     public HasanaSession Server { get; }
 
     public Member Admin { get; private set; } = null!;
 
-    private TestWorkspace(PostgresContainer postgres, HasanaSession server, IsolatedDatabase? isolatedDatabase = null)
+    private TestWorkspace(PostgresContainer postgres, HasanaSession server)
     {
         _postgres = postgres;
         Server = server;
-        _isolatedDatabase = isolatedDatabase;
     }
 
     /// <summary>Starts a workspace on the shared set-up server and database.</summary>
     public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres) => SignedInAsAdmin(new TestWorkspace(postgres, await postgres.SharedSessionAsync()));
 
     /// <summary>Starts a workspace on the shared set-up server with the extra MCP test tools registered.</summary>
-    public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres) => StartIsolatedAsync(postgres, IsolatedServer.AgentTools);
+    public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres) => StartAloneAsync(postgres, ServerKind.AgentTools);
 
     /// <summary>Starts a custom-configured server against the shared set-up database.</summary>
-    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => StartIsolatedAsync(postgres, configure);
+    public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => StartAloneAsync(postgres, configure);
 
     /// <summary>Starts a workspace on its own isolated database and a pooled server that runs <paramref name="kind" />.</summary>
-    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, IsolatedServer kind = IsolatedServer.Web) =>
+    public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, ServerKind kind = ServerKind.Web) =>
         SignedInAsAdmin(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
 
     /// <summary>Starts a workspace on its own isolated database and a server built for it with <paramref name="configure" />.</summary>
-    public static async Task<TestWorkspace> StartIsolatedAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
+    public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
     {
         await postgres.StartOverAsync();
         HasanaServer server = new(postgres.SharedDatabase, builder =>
@@ -102,8 +100,6 @@ internal sealed class TestWorkspace : IAsyncDisposable
             await other.DisposeAsync();
 
         await Server.DisposeAsync();
-        if (_isolatedDatabase is not null)
-            await _isolatedDatabase.DisposeAsync();
     }
 
     /// <summary>Another web container on this workspace's database, as a second container of the same install.</summary>

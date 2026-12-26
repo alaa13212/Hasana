@@ -37,7 +37,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         _art = await _workspace.CreateTeamAsync("Art");
         _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));

@@ -18,7 +18,6 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
 
     private readonly Outbox _outbox = new();
     private readonly CookieContainer _admin = new();
-    private IsolatedDatabase _database = null!;
     private HasanaServer _host = null!;
     private HasanaSession _server = null!;
 
@@ -26,8 +25,8 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
 
     public async ValueTask InitializeAsync()
     {
-        _database = await postgres.TakeIsolatedDatabaseAsync();
-        _host = new HasanaServer(_database.ConnectionString, HasanaServer.Email(_outbox));
+        await postgres.EmptyAsync();
+        _host = new HasanaServer(postgres.SharedDatabase, HasanaServer.Email(_outbox));
         _server = new HasanaSession(_host, _host.Clock);
         await _server.Api<ISetupService>(_admin).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _admin);
@@ -40,7 +39,6 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     {
         await _server.DisposeAsync();
         await _host.DisposeAsync();
-        await _database.DisposeAsync();
     }
 
     [Fact]

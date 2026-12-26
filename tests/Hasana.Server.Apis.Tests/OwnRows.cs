@@ -38,7 +38,9 @@ internal sealed partial class OwnRows
             NEWEST.AddOrUpdate(table, number, (_, newest) => Math.Max(newest, number));
     }
 
-    private static bool HasId(IReadOnlyEntityType type) => type.FindPrimaryKey() is { Properties: [{ Name: "Id" } id] } && (id.ClrType == typeof(long) || id.ClrType == typeof(Guid));
+    /// <summary>The one property that tells the rows of <paramref name="type" /> apart, a number or a <see cref="Guid" /> of their own; null without one.</summary>
+    private static IReadOnlyProperty? IdOf(IReadOnlyEntityType type) =>
+        type.FindPrimaryKey() is { Properties: [var id] } && !id.IsForeignKey() && (id.ClrType == typeof(long) || id.ClrType == typeof(Guid)) ? id : null;
 
     /// <summary>Has what runs from now on in this flow read only the test's own rows in <paramref name="tables" />, or in every table when there are none.</summary>
     public static void ReadAlone(params string[] tables) => READ_ALONE.Value = tables.ToHashSet();
@@ -67,8 +69,8 @@ internal sealed partial class OwnRows
         private void Note(object? sender, EntityStateChangedEventArgs change)
         {
             if (change is { OldState: EntityState.Added, NewState: EntityState.Unchanged } && (test ?? CallingTest.Current) is { } owner
-                                                                                           && change.Entry.Metadata.GetTableName() is { } table && HasId(change.Entry.Metadata))
-                owner.Rows.Add(table, change.Entry.Property("Id").CurrentValue!);
+                                                                                           && change.Entry.Metadata.GetTableName() is { } table && IdOf(change.Entry.Metadata) is { } id)
+                owner.Rows.Add(table, change.Entry.Property(id.Name).CurrentValue!);
         }
     }
 
@@ -181,11 +183,11 @@ internal sealed partial class OwnRows
         /// <summary>The id of <paramref name="type" />, or the part of its key that names a row of a table with ids, one of a person last; null without either.</summary>
         private static OwnColumn? OwnColumnOf(IEntityType type)
         {
-            if (HasId(type))
-                return new OwnColumn("id", type.GetTableName()!, type.FindPrimaryKey()!.Properties[0].ClrType == typeof(Guid));
+            if (IdOf(type) is { } id)
+                return new OwnColumn(id.GetColumnName(), type.GetTableName()!, id.ClrType == typeof(Guid));
 
             IEnumerable<IForeignKey> parts = (type.FindPrimaryKey()?.Properties ?? []).SelectMany(property => property.GetContainingForeignKeys())
-                .Where(key => key.Properties.Count == 1 && HasId(key.PrincipalEntityType) && !WHOLE_TABLES.Contains(key.PrincipalEntityType.GetTableName()!));
+                .Where(key => key.Properties.Count == 1 && IdOf(key.PrincipalEntityType) is not null && !WHOLE_TABLES.Contains(key.PrincipalEntityType.GetTableName()!));
             return parts.OrderBy(key => key.PrincipalEntityType.ClrType == typeof(Person)).FirstOrDefault() is { } part
                 ? new OwnColumn(part.Properties[0].GetColumnName(), part.PrincipalEntityType.GetTableName()!, false)
                 : null;

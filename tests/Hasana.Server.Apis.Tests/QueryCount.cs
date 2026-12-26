@@ -23,7 +23,7 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     public async Task<TestWorkspace> StartWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAsync(postgres));
 
     /// <summary>The same for a test that reads no rows but its own.</summary>
-    public async Task<TestWorkspace> StartIsolatedWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartIsolatedAsync(postgres));
+    public async Task<TestWorkspace> StartIsolatedWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAloneAsync(postgres));
 
     /// <summary>How many queries <paramref name="call" /> sends.</summary>
     public async Task<int> OfAsync(Func<Task> call)

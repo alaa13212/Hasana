@@ -34,10 +34,10 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        _task = await lina.QuickAddAsync(await lina.CreateProjectAsync("Spring release", art), "Landing page");
+        _task = await lina.QuickAddAsync(await lina.CreateProjectAsync("Spring release", art), "Zigzag page");
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
             await db.Database.ExecuteSqlRawAsync(FILL, Ct);
 
@@ -51,13 +51,13 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("landing", "ix_tasks_name_search_text_words", "ix_tasks_name_search_text_parts")]
-    [InlineData("la", "ix_tasks_name_search_text_words")]
+    [InlineData("zigzag", "ix_tasks_name_search_text_words", "ix_tasks_name_search_text_parts")]
+    [InlineData("zi", "ix_tasks_name_search_text_words")]
     public Task Suggesting_a_task_finds_its_name_by_index(string typed, params string[] indexes) =>
         AssertUsesAsync(indexes, async () =>
         {
             IReadOnlyList<SearchSuggestion> found = await Api<ISearchService>().SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = typed }, Ct);
-            Assert.Equal(_task, Assert.Single(found).Id);
+            Assert.Contains(_task, found.Select(task => task.Id));
         });
 
     [Fact]

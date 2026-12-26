@@ -29,7 +29,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>Mona works on Art's projects, Lina leads Engineering, Dana is in Engineering, Omar is in no team.</summary>
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Changes(_publisher)), new ArtAndEngineeringCast.Seats(Omar: null));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartAloneAsync(postgres, HasanaServer.Changes(_publisher)), new ArtAndEngineeringCast.Seats(Omar: null));
         _dana = await _cast.Workspace.AddPersonToAsync("Dana Omar", (_cast.EngineeringId, TeamRole.Member));
         _release = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ship the spring release");
         _hero = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero");

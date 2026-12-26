@@ -18,7 +18,7 @@ public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) :
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartAloneAsync(postgres);
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         await SetSourceAsync(TeamSource.ProviderGroups);
     }

@@ -197,7 +197,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
         public static async Task<Install> StartAsync(PostgresContainer postgres, Setup setup)
         {
             Install install = new();
-            install._workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+            install._workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
             {
                 HasanaServer.WebOnly(builder);
                 foreach ((string key, string? value) in setup.Settings)
