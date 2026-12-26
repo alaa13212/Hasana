@@ -212,7 +212,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **False empty states.** "Nothing yet" shows only when there is nothing, not when items are hidden, filtered or cut off.
 - **Comments that explain why.** Look for "so that", "because" and "as".
 - **Notices.** Nobody is told twice of one action, or told of a task they can no longer read.
-- **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read.
+- **Visibility.** Names, counts, mentions and live updates reveal only what the reader may read. So does what was set up earlier, such as a Rule on a field of a project its person has left since: check again when it runs or shows.
 - **Helpers that fail or hang.** File storage, the live connection, the scanner or a database read that only dresses a page throws or never answers, and takes the main action down with it. Limit the wait, finish the action without the helper and log it. Test a helper that fails and one that never answers.
 - **Tests that race the server.** A test that moves the clock, runs jobs or changes a database setting while the server's own worker or other tests use them, or that asserts on the first thing it reads, passes on a quiet computer and fails on a busy one. Leave the work to one side only, wait for the outcome itself, and read it again before calling it missing.
 - **Rights.** A right is exactly as wide as the user story's actor: "As an assignee" means every assignee.
