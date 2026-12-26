@@ -15,13 +15,19 @@ export async function find(key) {
     return kept?.text ?? null;
 }
 
+/** The label of the copy under each key; null for none. */
+export async function labels(keys) {
+    const requests = await run("readonly", store => ({ result: keys.map(key => store.get(key)) }));
+    return requests.map(request => request.result?.label ?? null);
+}
+
 /** Keeps a copy of the owner's under its key while the copies belong to that owner, and drops the oldest past the most that stay. */
-export async function keep({ key, text, owner }) {
+export async function keep({ key, text, label, owner }) {
     await run("readwrite", store => {
         const held = store.get(OWNER);
         held.onsuccess = () => {
             if (held.result?.text === owner)
-                store.put({ key, text, at: Date.now() });
+                store.put({ key, text, label, at: Date.now() });
         };
         return null;
     });

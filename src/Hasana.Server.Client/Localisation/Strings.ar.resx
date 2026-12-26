@@ -13740,6 +13740,12 @@
   <data name="RecentActivityRepeatsGoalClosedOther" xml:space="preserve">
     <value>أغلق {0} هدف</value>
   </data>
+  <data name="ShowMoreLeft" xml:space="preserve">
+    <value>عرض المزيد (المتبقي {0})</value>
+  </data>
+  <data name="ShowEarlierLeft" xml:space="preserve">
+    <value>عرض الأقدم (المتبقي {0})</value>
+  </data>
   <data name="PickerMoreZero" xml:space="preserve">
     <value>عرض {0} خيار آخر</value>
   </data>

@@ -294,8 +294,118 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Equal(9, KindsOf(list).Count);
     }
 
+    [Theory]
+    [InlineData("en", "Show earlier (150 left)")]
+    [InlineData("ar", "عرض الأقدم (المتبقي 150)")]
+    public void A_long_feed_draws_its_newest_entries_after_a_control_that_says_how_many_are_left(string code, string more)
+    {
+        UseLanguage(code);
+        AnswerComments(250);
+
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        Assert.Equal(BodiesOf(151, 250), ShownBodiesOf(list));
+        IElement control = list.Find("#task-feed-more");
+        Assert.Equal(more, control.TextContent.Trim());
+        Assert.True(control.HasAttribute("data-works-offline"));
+        Assert.Equal(["task-feed-more", "task-feed"], list.FindAll("#task-feed-more, #task-feed").Select(element => element.Id));
+        AssertFitsAPhone(list);
+    }
+
+    [Fact]
+    public void Showing_earlier_entries_moves_focus_to_the_oldest_shown_until_all_show_in_order_of_time()
+    {
+        UseLanguage("en");
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        AnswerComments(250);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        list.Find("#task-feed-more").Click();
+
+        Assert.Equal(BodiesOf(51, 250), ShownBodiesOf(list));
+        Assert.Equal("Show earlier (50 left)", list.Find("#task-feed-more").TextContent.Trim());
+        list.Find("#task-feed-more").Click();
+        Assert.Equal(BodiesOf(1, 250), ShownBodiesOf(list));
+        Assert.Empty(list.FindAll("#task-feed-more"));
+        Assert.Equal([("task-feed", 0), ("task-feed", 0)], elements.FocusedRows);
+    }
+
+    [Fact]
+    public async Task A_new_comment_joins_a_long_feed_at_once_and_takes_no_entry_away()
+    {
+        UseLanguage("en");
+        AnswerComments(250);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        AnswerComments(251);
+        await list.InvokeAsync(list.Instance.RefreshAsync);
+
+        Assert.Equal(BodiesOf(151, 251), ShownBodiesOf(list));
+        Assert.Equal("Show earlier (150 left)", list.Find("#task-feed-more").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Another_mode_or_task_starts_again_with_the_newest_entries()
+    {
+        UseLanguage("en");
+        AnswerComments(250);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+        list.Find("#task-feed-more").Click();
+
+        list.Find("#feed-mode-All").Change("on");
+        Assert.Equal(BodiesOf(151, 250), ShownBodiesOf(list));
+
+        AnswerComments(20);
+        list.Render(parameters => parameters.Add(component => component.TaskId, TASK + 1));
+        Assert.Equal(BodiesOf(1, 20), ShownBodiesOf(list));
+
+        AnswerComments(400);
+        list.Render(parameters => parameters.Add(component => component.TaskId, TASK + 2));
+        Assert.Equal(BodiesOf(301, 400), ShownBodiesOf(list));
+    }
+
+    [Fact]
+    public async Task A_feed_that_empties_and_fills_again_still_draws_only_its_newest_entries()
+    {
+        UseLanguage("en");
+        AnswerComments(250);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        AnswerComments(0);
+        await list.InvokeAsync(list.Instance.RefreshAsync);
+        AnswerComments(250);
+        await list.InvokeAsync(list.Instance.RefreshAsync);
+
+        Assert.Equal(BodiesOf(151, 250), ShownBodiesOf(list));
+    }
+
+    [Fact]
+    public void A_feed_of_a_hundred_entries_shows_them_all_and_no_control()
+    {
+        UseLanguage("en");
+        AnswerComments(100);
+
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        Assert.Equal(BodiesOf(1, 100), ShownBodiesOf(list));
+        Assert.Empty(list.FindAll("#task-feed-more"));
+    }
+
+    private static IEnumerable<string> BodiesOf(int first, int last) => Enumerable.Range(first, last - first + 1).Select(id => $"Comment {id}.");
+
+    private static IEnumerable<string> ShownBodiesOf(IRenderedComponent<TaskFeed> list) => list.FindAll("#task-feed > li .rich-text").Select(body => body.TextContent);
+
     private static List<string> KindsOf(IRenderedComponent<TaskFeed> list) =>
         list.FindAll("#task-feed > li").Select(row => row.ClassList.Single(name => name.StartsWith("feed-", StringComparison.Ordinal))).ToList();
+
+    /// <summary>Answers a feed of <paramref name="count" /> comments, a second apart, and no changes.</summary>
+    private void AnswerComments(int count)
+    {
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ActivityView>());
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+            Enumerable.Range(1, count).Select(id => DefaultServerAnswers.COMMENTS[0] with { Id = id, BodyHtml = $"<p>Comment {id}.</p>", CreatedAt = DefaultServerAnswers.POSTED.AddSeconds(id) }).ToList());
+    }
 
     private IRenderedComponent<TaskFeed> ShowComments() => Render<TaskFeed>(parameters => parameters.Add(component => component.TaskId, TASK));
 

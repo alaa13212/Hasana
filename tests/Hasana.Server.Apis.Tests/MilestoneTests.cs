@@ -366,6 +366,22 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_notice_of_a_Milestone_that_left_its_project_since_tells_the_id_of_the_project_it_names()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        await Dates(_cast.Mona).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await CheckOnAsync(DUE.AddDays(1));
+        Assert.Null(Assert.Single(await NoticesAsync(_cast.Mona)).TaskProjectId);
+        long other = await _cast.Mona.CreateProjectAsync("Autumn release", _cast.ArtId);
+        await HomeAsync(other);
+
+        await _cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _task, ProjectId = _cast.ProjectId }, Ct);
+
+        InboxItemView notice = Assert.Single(await NoticesAsync(_cast.Mona));
+        Assert.Equal((_cast.ProjectId, other, "Autumn release"), (notice.ProjectId, notice.TaskProjectId, notice.TaskProject));
+    }
+
+    [Fact]
     public async Task The_Project_owner_is_told_once_when_a_Milestone_goes_late_and_its_assignee_sees_it_in_the_Today_strip()
     {
         await _cast.Mona.AssignAsync(_task, _huda.Id);

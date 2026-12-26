@@ -1,9 +1,19 @@
+using Hasana.Application.DeviceCopies;
 using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
+using Hasana.Application.People;
 using Hasana.Application.PrivateNotes;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Offline;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,20 +25,43 @@ namespace Hasana.Server.Client.Tests;
 public sealed class DeviceStoreTests : LocalisedContextBase
 {
     private const int MOST_READ_AGAIN = 20;
+    private const int LIST_COUNT = 10;
+    private const long TASK = 51;
+    private const long BLOCKING_TASK = 52;
+    private const long PROJECT = 53;
+    private const long NOTICE_PROJECT = 54;
+    private const long PAGE_PROJECT = 55;
+    private const long TEAM = 56;
+    private const string INTAKE = "IntakeService/GetIntake";
     private const string MY_TASKS = "MyWorkService/GetMyTasks";
+    private const string INBOX = "InboxService/GetItems";
     private const string SNOOZED = "InboxService/GetSnoozed";
 
+    /// <summary>The reads of the lists stored at each refresh.</summary>
+    private static readonly string[] LISTS =
+        ["InboxService/GetQueues", "ProjectService/GetActiveProjects", "HomePageService/GetArrangement", "WorkingCalendarService/GetCalendarSettings", INBOX, MY_TASKS];
+
+    private static readonly MyTasks LISTED = new([new MyTaskGroup(null, null,
+        [new MyTaskRow(new TaskRow(TASK, "Hero", WorkStatus.ToDo, 0), PROJECT, true) { WaitsOn = [new WaitedOn("Rig", BLOCKING_TASK), new WaitedOn(null)] }], [], [], [])]);
+
+    private readonly StubBrowserCopies _browser = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
 
     private IDeviceStore Device => Services.GetRequiredService<IDeviceStore>();
 
     private IDeviceCopies Copies => Services.GetRequiredService<IDeviceCopies>();
 
+    private IReadOnlyList<string> ListsRead => Server.Routes.Where(LISTS.Contains).ToList();
+
     private IReadOnlyList<long> NotesRead => Server.Sent<IPrivateNoteService, long>(service => service.GetNoteAsync(default, default));
 
     public DeviceStoreTests()
     {
         Services.AddSingleton<TimeProvider>(_clock);
+        Services.AddSingleton<IBrowserCopies>(_browser);
+        DefaultServerAnswers.AnswerInbox(Server, [NoticeOf(NoticeKind.MilestoneLate) with { TaskId = TASK, ProjectId = NOTICE_PROJECT, TaskProjectId = PAGE_PROJECT, Subject = "Hero" }]);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [new ProjectSummary(PROJECT, "Launch", ProjectKind.Delivery, ItemVisibility.Private, 1, "Art")]);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
         Services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(Server, provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), _clock));
     }
 
@@ -38,8 +71,8 @@ public sealed class DeviceStoreTests : LocalisedContextBase
         await OpenAsync();
         StoredRead filtered = StoredRead.Find(MY_TASKS, [RemoteJson.ToElement(new MyTasksQuery { Offset = 7 })])!;
         StoredRead snoozed = StoredRead.Find(SNOOZED, [])!;
-        await Copies.KeepAsync(filtered, "{}");
-        await Copies.KeepAsync(snoozed, "[]");
+        await Copies.KeepAsync(filtered, new StoredAnswer("{}"));
+        await Copies.KeepAsync(snoozed, new StoredAnswer("[]"));
         Server.Refuse<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), Refusal.UnknownProject);
         Server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), []);
         _clock.Advance(TimeSpan.FromMinutes(1));
@@ -55,7 +88,7 @@ public sealed class DeviceStoreTests : LocalisedContextBase
     {
         await OpenAsync();
         for (long projectId = 0; projectId <= MOST_READ_AGAIN; projectId++)
-            await Copies.KeepAsync(ReadOf(projectId), "{}");
+            await Copies.KeepAsync(ReadOf(projectId), new StoredAnswer("{}"));
 
         _clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -111,6 +144,155 @@ public sealed class DeviceStoreTests : LocalisedContextBase
 
         Assert.Single(Server.CallsTo<IHomePageService>(service => service.GetArrangementAsync(default)));
     }
+
+    [Fact]
+    public async Task Fresh_copies_are_not_read_again_until_they_are_a_while_old()
+    {
+        await StoreAsync();
+
+        await Device.RefreshAsync();
+
+        Assert.Empty(ListsRead);
+        Assert.Equal(["DeviceCopyService/GetReadable", "OrganisationBrandingService/Get", "PrivateNoteService/GetNotes", "SignInService/GetState"], Server.Routes.Distinct().Order());
+        _clock.Advance(DeviceCopies.FRESH_FOR);
+        await Device.RefreshAsync();
+        Assert.Equal(LIST_COUNT, ListsRead.Count);
+    }
+
+    [Theory]
+    [InlineData(TASK, new[] { INBOX, MY_TASKS })]
+    [InlineData(BLOCKING_TASK, new[] { MY_TASKS })]
+    [InlineData(PROJECT, new[] { MY_TASKS, "ProjectService/GetActiveProjects" })]
+    [InlineData(NOTICE_PROJECT, new[] { INBOX })]
+    [InlineData(PAGE_PROJECT, new[] { INBOX })]
+    public async Task A_fresh_list_that_names_what_the_person_may_no_longer_read_is_read_again(long lost, string[] lists)
+    {
+        await StoreAsync();
+        Server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default),
+            asked => new CopiedItems { TaskIds = asked.TaskIds.Where(id => id != lost).ToList(), ProjectIds = asked.ProjectIds.Where(id => id != lost).ToList() });
+
+        Assert.True(await Device.CheckAsync());
+        await Device.RefreshAsync();
+
+        Assert.Equal(lists, ListsRead.Distinct().Order());
+    }
+
+    [Fact]
+    public async Task A_visited_Intake_with_member_loads_is_read_again_only_once_the_person_no_longer_triages_it()
+    {
+        await StoreAsync();
+        MemberLoad load = new(new PersonSummary(5, "Huda Nasser", "huda@example.com"), 1, 1, 0, 0);
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [new IntakeGroup(TEAM, "Art", [], [], [load], 5)]);
+        await Services.GetRequiredService<IIntakeService>().GetIntakeAsync(new IntakeQuery { TeamId = TEAM }, TestContext.Current.CancellationToken);
+        Server.ClearCalls();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await Device.RefreshAsync();
+        Assert.DoesNotContain(INTAKE, Server.Routes);
+
+        Server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), asked => new CopiedItems { TaskIds = asked.TaskIds, ProjectIds = asked.ProjectIds });
+        await Device.RefreshAsync();
+
+        Assert.Contains(INTAKE, Server.Routes);
+        Assert.Empty(ListsRead);
+    }
+
+    [Fact]
+    public async Task Every_list_is_read_again_when_access_cannot_be_checked()
+    {
+        await StoreAsync();
+        Server.Fault<IDeviceCopyService, CopiedItems>(service => service.GetReadableAsync(default!, default), new RemoteServiceException("Failed", 500));
+
+        Assert.True(await Device.CheckAsync());
+        await Device.RefreshAsync();
+
+        Assert.Equal(LIST_COUNT, ListsRead.Count);
+    }
+
+    [Fact]
+    public async Task An_Inbox_that_names_a_goal_is_always_read_again()
+    {
+        DefaultServerAnswers.AnswerInbox(Server, [NoticeOf(NoticeKind.NamedGoalOwner) with { GoalId = 3, Subject = "Double installs" }]);
+        await StoreAsync();
+
+        await Device.RefreshAsync();
+
+        Assert.Equal([INBOX], ListsRead);
+    }
+
+    [Fact]
+    public async Task Access_to_more_than_one_call_takes_is_asked_in_pages()
+    {
+        MyTaskRow[] rows = Enumerable.Range(1, CopiedItems.MAX_COUNT + 1).Select(id => new MyTaskRow(new TaskRow(id, "Hero", WorkStatus.ToDo, 0), null, true)).ToArray();
+        await StoreAsync(new MyTasks([new MyTaskGroup(null, null, [], [], rows, [])]));
+
+        Assert.False(await Device.CheckAsync());
+
+        Assert.Equal([CopiedItems.MAX_COUNT, 1], Server.Sent<IDeviceCopyService, CopiedItems>(service => service.GetReadableAsync(default!, default)).Select(asked => asked.TaskIds.Count));
+    }
+
+    [Fact]
+    public async Task Copies_from_a_time_still_to_come_are_read_again()
+    {
+        await StoreAsync();
+        StoredRead queues = StoredRead.Find(LISTS[0], [])!;
+        DeviceCopies movedBack = new(_browser, new FakeTimeProvider(_clock.GetUtcNow() - TimeSpan.FromDays(1)));
+
+        Assert.True(await Copies.IsFreshAsync(queues));
+        Assert.False(await movedBack.IsFreshAsync(queues));
+        Assert.NotNull(await movedBack.FindAsync(queues));
+    }
+
+    [Fact]
+    public async Task A_run_the_connection_cut_short_goes_on_where_it_stopped()
+    {
+        await OpenAsync();
+        Server.Refuse<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), Refusal.NoConnection);
+        await Device.RefreshAsync();
+        Server.ClearCalls();
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), []);
+        Services.GetRequiredService<IConnection>().Answer();
+
+        await Device.RefreshAsync();
+
+        Assert.Equal(["HomePageService/GetArrangement", "ProjectService/GetActiveProjects", "WorkingCalendarService/GetCalendarSettings"], ListsRead.Order());
+    }
+
+    [Fact]
+    public async Task A_second_tab_reads_nothing_the_first_one_just_stored()
+    {
+        await StoreAsync();
+        DeviceCopies second = new(_browser, _clock);
+
+        foreach (string route in LISTS.Except([INBOX, MY_TASKS]))
+            Assert.True(await second.IsFreshAsync(StoredRead.Find(route, [])!));
+
+        await Device.ClearAsync();
+        Assert.False(await new DeviceCopies(_browser, _clock).IsFreshAsync(StoredRead.Find(LISTS[0], [])!));
+    }
+
+    [Fact]
+    public async Task What_signing_out_removed_is_stored_whole_for_the_next_person()
+    {
+        await StoreAsync();
+        await Device.ClearAsync();
+        Assert.Empty(_browser.Labels);
+
+        await StoreAsync();
+
+        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+    }
+
+    /// <summary>Stores everything once, with <paramref name="listed" /> as My Tasks, and forgets the calls for it.</summary>
+    private async Task StoreAsync(MyTasks? listed = null)
+    {
+        await OpenAsync();
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), listed ?? LISTED);
+        await Device.RefreshAsync();
+        Assert.Equal(LIST_COUNT, (await Copies.ListListsAsync()).Count(list => LISTS.Contains(list.Read.Route)));
+        Server.ClearCalls();
+    }
+
+    private static InboxItemView NoticeOf(NoticeKind kind) => new(1, kind, new ActorSummary(2, "Omar Haddad", ActorKind.Person), null, null, "Notice", DefaultServerAnswers.POSTED, true);
 
     private static StoredRead ReadOf(long projectId) => StoredRead.Find(MY_TASKS, [RemoteJson.ToElement(new MyTasksQuery { Offset = (int)projectId + 1 })])!;
 

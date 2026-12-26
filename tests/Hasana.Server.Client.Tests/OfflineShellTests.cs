@@ -165,17 +165,49 @@ public sealed class OfflineShellTests : LocalisedContextBase
         await copies.BelongToAsync(DefaultServerAnswers.ADMIN.Id);
         await copies.ConfirmAsync();
         foreach (long id in new long[] { 12, 13 })
-            await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(id)])!, "{}");
+            await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(id)])!, new StoredAnswer("{}"));
 
         Server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), asked => new CopiedItems { TaskIds = asked.TaskIds.Where(id => id != 13).ToList() });
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        await LoseAsync(shell);
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, false));
-        await shell.InvokeAsync(Connection.Answer);
+        await LetFirstStoringEndAsync(shell);
+        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"));
+        await ReturnAsync(shell);
 
-        shell.WaitForAssertion(() => Assert.Single(Server.CallsTo<IHomePageService>(service => service.GetArrangementAsync(default))));
-        Assert.Equal([new LiveItem(LiveItemKind.Task, 12)], await copies.ListItemsAsync());
+        await shell.WaitForAssertionAsync(async () => Assert.Equal([new LiveItem(LiveItemKind.Task, 12)], await copies.ListItemsAsync()));
+        Assert.Equal(0, StoreCount);
+        _clock.Advance(OfflineKeeper.RETURN_SPREAD);
+        shell.WaitForAssertion(() => Assert.Equal(1, StoreCount));
+    }
+
+    [Fact]
+    public async Task A_list_that_names_what_is_out_of_reach_is_read_again_as_soon_as_the_connection_is_back()
+    {
+        await OpenStoredAsync(new MyTasks([new MyTaskGroup(null, null, [RowOf(12)], [], [], [])]), async shell =>
+        {
+            Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([]));
+            Server.Answer<IDeviceCopyService, CopiedItems, CopiedItems>(service => service.GetReadableAsync(default!, default), _ => new CopiedItems());
+
+            await ReturnAsync(shell);
+
+            shell.WaitForAssertion(() => Assert.Single(Server.CallsTo<IMyWorkService>(service => service.GetMyTasksAsync(default!, default))));
+        });
+    }
+
+    [Fact]
+    public async Task A_connection_that_comes_and_goes_does_not_put_storing_off()
+    {
+        await OpenStoredAsync(new MyTasks([]), async shell =>
+        {
+            int before = AskCount;
+            for (int second = 0; second < OfflineKeeper.RETURN_SPREAD.TotalSeconds; second++)
+            {
+                await ReturnAsync(shell);
+                _clock.Advance(TimeSpan.FromSeconds(1));
+            }
+
+            shell.WaitForAssertion(() => Assert.InRange(AskCount, before + 1, before + OfflineKeeper.RETURN_SPREAD.TotalSeconds));
+        });
     }
 
     [Fact]
@@ -199,14 +231,17 @@ public sealed class OfflineShellTests : LocalisedContextBase
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([group]));
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await LetFirstStoringEndAsync(shell);
 
-        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, "{}");
+        await copies.KeepAsync(StoredRead.Find("TaskService/GetTask", [RemoteJson.ToElement(13L)])!, new StoredAnswer("{}"));
 
         await ReturnAsync(shell);
+        _clock.Advance(OfflineKeeper.RETURN_SPREAD);
         shell.WaitForAssertion(() => Assert.Equal([11, 21], TasksRead));
         Server.ClearCalls();
         _clock.Advance(DeviceCopies.FRESH_FOR);
         await ReturnAsync(shell);
+        _clock.Advance(OfflineKeeper.RETURN_SPREAD);
 
         shell.WaitForAssertion(() => Assert.Contains(13, TasksRead));
         Assert.DoesNotContain(31, TasksRead);
@@ -346,6 +381,27 @@ public sealed class OfflineShellTests : LocalisedContextBase
         new() { Place = PLACE, Name = "Hero", Text = "Ink", Over = new WrittenOver { Version = 1 }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 }, Reason = reason };
 
     private static MyTaskRow RowOf(long taskId) => new(new TaskRow(taskId, "Hero", WorkStatus.ToDo, 0), null, true);
+
+    /// <summary>Runs <paramref name="act" /> on a shell that has stored <paramref name="listed" /> and the rest, with the calls for that forgotten.</summary>
+    private async Task OpenStoredAsync(MyTasks listed, Func<IRenderedComponent<MainLayout>, Task> act)
+    {
+        Services.AddScoped<IRemoteServiceInvoker>(provider => new CopiedReads(Server, provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), _clock));
+        await Services.GetRequiredService<IDeviceCopies>().BelongToAsync(DefaultServerAnswers.ADMIN.Id);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), listed);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.BARE_TASK_DETAIL);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        await LetFirstStoringEndAsync(shell);
+        await act(shell);
+    }
+
+    /// <summary>Has the shell store what is read most as after every opening, and forgets the calls for it.</summary>
+    private async Task LetFirstStoringEndAsync(IRenderedComponent<MainLayout> shell)
+    {
+        _clock.Advance(OfflineKeeper.STORE_AFTER);
+        shell.WaitForAssertion(() => Assert.Equal(1, StoreCount));
+        await shell.InvokeAsync(Services.GetRequiredService<IDeviceStore>().RefreshAsync);
+        Server.ClearCalls();
+    }
 
     /// <summary>Has the connection go and come back.</summary>
     private async Task ReturnAsync(IRenderedComponent<MainLayout> shell)

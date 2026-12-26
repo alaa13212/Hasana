@@ -1,0 +1,50 @@
+using System.Net;
+using Hasana.Application.DependencyInjection;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.DependencyInjection;
+using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Tests;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>A browser that stores what a person reads, as the Blazor client does, with its databases in memory.</summary>
+internal sealed class TestDevice : IAsyncDisposable
+{
+    private readonly StubBrowserCopies _copies = new();
+    private readonly ServiceProvider _services;
+    private readonly AsyncServiceScope _scope;
+
+    public IDeviceStore Store => Api<IDeviceStore>();
+
+    /// <summary>A device whose browser holds <paramref name="cookies" />, on the clock of <paramref name="session" />.</summary>
+    public TestDevice(HasanaSession session, CookieContainer cookies)
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(session.Clock);
+        services.AddSingleton(session.CreateDefaultClient(new CookieContainerHandler(cookies)));
+        services.AddApplicationClient();
+        services.AddServerClient();
+        services.AddSingleton<IBrowserCopies>(_copies);
+        services.AddSingleton<IBrowserStorage, StubBrowserStorage>();
+        services.AddSingleton<IBrowserBranding, StubBrowserBranding>();
+        _services = services.BuildServiceProvider();
+        _scope = _services.CreateAsyncScope();
+    }
+
+    /// <summary>A service as the pages of this device call it.</summary>
+    public T Api<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+
+    /// <summary>The routes of the stored lists that hold <paramref name="text" />, in order.</summary>
+    public IReadOnlyList<string> ListsHolding(string text) =>
+        _copies.Texts.Where(copy => copy.Value.Contains(text, StringComparison.Ordinal)).Select(copy => StoredRead.Parse(copy.Key)).OfType<StoredRead>()
+            .Where(read => read.About is null).Select(read => read.Route).Distinct().Order(StringComparer.Ordinal).ToList();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _scope.DisposeAsync();
+        await _services.DisposeAsync();
+    }
+}

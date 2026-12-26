@@ -47,128 +47,130 @@
                 }
             </div>
         }
-        <ItemList TItem="FeedEntry" Id="task-feed" Items="Shown" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
-                  ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf">
-            <ItemTemplate Context="entry">
-                @if (entry.Change is { } change)
-                {
-                    <span class="feed-mark" aria-hidden="true"></span>
-                    <span class="list-col-grow">
-                        <span id="@($"activity-{change.Id}")"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span> <DescriptionChanges Entry="change" TaskId="TaskId"/>
-                        @if (change.SetOffBy is { } starter)
-                        {
-                            <RuleStarter Id="@($"rule-starter-{change.Id}")" EntryId="@($"activity-{change.Id}")" Actor="starter"/>
-                        }
-                    </span>
-                }
-                else if (entry.Step is { GitHubReview: { } reviewed } answered)
-                {
-                    <span class="feed-mark" aria-hidden="true"></span>
-                    <p class="list-col-grow flex flex-wrap items-center gap-2 text-sm">
-                        <span class="font-medium"><bdi>@reviewed.Login</bdi></span>
-                        <VerdictBadge Verdict="reviewed.Kind"/>
-                        @if (answered.Deliverable.Length > 0)
-                        {
-                            <span><UserText Text="@answered.Deliverable"/></span>
-                        }
-                        <span class="text-muted">@Localizer["GitHub"]@(answered.IsNumbered ? $" · {Localizer["ReviewRound", answered.Round.Number]}" : null)</span>
-                        <RelativeTime At="entry.At"/>
-                    </p>
-                }
-                else if (entry.Step is { } step)
-                {
-                    PersonSummary person = step.Verdict?.Reviewer ?? step.Round.Author;
-                    bool isFromGitHub = step is { Verdict: null, Round.IsStartedByGitHub: true };
-
-                    if (isFromGitHub)
+        <ListWindow TItem="FeedEntry" ListId="task-feed" Items="Shown" IsNewestLast="true" ItemsOf="(_readTaskId, _mode)" Context="drawn">
+            <ItemList TItem="FeedEntry" Id="task-feed" Items="drawn" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
+                      ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf">
+                <ItemTemplate Context="entry">
+                    @if (entry.Change is { } change)
                     {
                         <span class="feed-mark" aria-hidden="true"></span>
+                        <span class="list-col-grow">
+                            <span id="@($"activity-{change.Id}")"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span> <DescriptionChanges Entry="change" TaskId="TaskId"/>
+                            @if (change.SetOffBy is { } starter)
+                            {
+                                <RuleStarter Id="@($"rule-starter-{change.Id}")" EntryId="@($"activity-{change.Id}")" Actor="starter"/>
+                            }
+                        </span>
                     }
-                    else
+                    else if (entry.Step is { GitHubReview: { } reviewed } answered)
                     {
-                        <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                        <span class="feed-mark" aria-hidden="true"></span>
+                        <p class="list-col-grow flex flex-wrap items-center gap-2 text-sm">
+                            <span class="font-medium"><bdi>@reviewed.Login</bdi></span>
+                            <VerdictBadge Verdict="reviewed.Kind"/>
+                            @if (answered.Deliverable.Length > 0)
+                            {
+                                <span><UserText Text="@answered.Deliverable"/></span>
+                            }
+                            <span class="text-muted">@Localizer["GitHub"]@(answered.IsNumbered ? $" · {Localizer["ReviewRound", answered.Round.Number]}" : null)</span>
+                            <RelativeTime At="entry.At"/>
+                        </p>
                     }
-                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <p class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="font-medium">
-                                @if (isFromGitHub)
-                                {
-                                    @Localizer["GitHub"]
-                                }
-                                else
-                                {
-                                    <UserText Text="@person.Name"/>
-                                }
-                            </span>
-                            @if (step.Verdict is { } verdict)
-                            {
-                                <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>
-                            }
-                            else
-                            {
-                                <span>@Localizer["ReviewSubmitted"]</span>
-                            }
-                            @if (step.Deliverable.Length > 0)
-                            {
-                                <span><UserText Text="@step.Deliverable"/></span>
-                            }
-                            @if (step.IsNumbered)
-                            {
-                                <span class="text-muted">@Localizer["ReviewRound", step.Round.Number]</span>
-                            }
-                            <RelativeTime At="entry.At"/>
-                        </p>
-                        @if (step.Verdict is { CommentHtml.Length: > 0 } said)
-                        {
-                            <RichTextView Html="@said.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
-                        }
-                        else if (step.Verdict is null)
-                        {
-                            @if (step.Round.DueDate is { } due)
-                            {
-                                <p class="text-muted text-sm">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
-                            }
-                            <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
-                        }
-                    </div>
-                }
-                else if (entry.Decision is { } asked)
-                {
-                    PersonSummary person = asked.IsAnswer ? asked.Round.Decider! : asked.Round.Author;
+                    else if (entry.Step is { } step)
+                    {
+                        PersonSummary person = step.Verdict?.Reviewer ?? step.Round.Author;
+                        bool isFromGitHub = step is { Verdict: null, Round.IsStartedByGitHub: true };
 
-                    <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
-                    <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                        <p class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="font-medium"><UserText Text="@person.Name"/></span>
-                            <span>@Localizer[asked.IsAnswer ? "DecisionAnswered" : "DecisionAsked"]</span>
-                            @if (asked.IsNumbered)
-                            {
-                                <span class="text-muted">@Localizer["ReviewRound", asked.Round.Number]</span>
-                            }
-                            <RelativeTime At="entry.At"/>
-                        </p>
-                        <UserText Text="@asked.Round.Question" IsBlock="true"/>
-                        @if (asked.IsAnswer)
+                        if (isFromGitHub)
                         {
-                            <DecisionAnswer Result="DecisionResult.From(asked.Round)" IsExplained="true"/>
+                            <span class="feed-mark" aria-hidden="true"></span>
                         }
                         else
                         {
-                            <p class="text-muted text-sm">@Localizer["AnswerByDate", Localizer.ShortDate(asked.Round.AnswerDue.Date, Calendar)]</p>
-                            <DecisionDetails Round="asked.Round"/>
-                            <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
+                            <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
                         }
-                    </div>
-                }
-                else if (entry.Comment is { } comment)
-                {
-                    <CommentEntry Comment="comment" OnLiked="ReloadAsync" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
-                                  OnRestore="id => ActAsync(() => Comments.RestoreCommentAsync(id, CancellationToken.None))">
-                        <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
-                    </CommentEntry>
-                }
-            </ItemTemplate>
-        </ItemList>
+                        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                            <p class="flex flex-wrap items-center gap-2 text-sm">
+                                <span class="font-medium">
+                                    @if (isFromGitHub)
+                                    {
+                                        @Localizer["GitHub"]
+                                    }
+                                    else
+                                    {
+                                        <UserText Text="@person.Name"/>
+                                    }
+                                </span>
+                                @if (step.Verdict is { } verdict)
+                                {
+                                    <VerdictBadge Verdict="verdict.Verdict" Names="step.Names"/>
+                                }
+                                else
+                                {
+                                    <span>@Localizer["ReviewSubmitted"]</span>
+                                }
+                                @if (step.Deliverable.Length > 0)
+                                {
+                                    <span><UserText Text="@step.Deliverable"/></span>
+                                }
+                                @if (step.IsNumbered)
+                                {
+                                    <span class="text-muted">@Localizer["ReviewRound", step.Round.Number]</span>
+                                }
+                                <RelativeTime At="entry.At"/>
+                            </p>
+                            @if (step.Verdict is { CommentHtml.Length: > 0 } said)
+                            {
+                                <RichTextView Html="@said.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
+                            }
+                            else if (step.Verdict is null)
+                            {
+                                @if (step.Round.DueDate is { } due)
+                                {
+                                    <p class="text-muted text-sm">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
+                                }
+                                <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
+                            }
+                        </div>
+                    }
+                    else if (entry.Decision is { } asked)
+                    {
+                        PersonSummary person = asked.IsAnswer ? asked.Round.Decider! : asked.Round.Author;
+
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
+                        <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
+                            <p class="flex flex-wrap items-center gap-2 text-sm">
+                                <span class="font-medium"><UserText Text="@person.Name"/></span>
+                                <span>@Localizer[asked.IsAnswer ? "DecisionAnswered" : "DecisionAsked"]</span>
+                                @if (asked.IsNumbered)
+                                {
+                                    <span class="text-muted">@Localizer["ReviewRound", asked.Round.Number]</span>
+                                }
+                                <RelativeTime At="entry.At"/>
+                            </p>
+                            <UserText Text="@asked.Round.Question" IsBlock="true"/>
+                            @if (asked.IsAnswer)
+                            {
+                                <DecisionAnswer Result="DecisionResult.From(asked.Round)" IsExplained="true"/>
+                            }
+                            else
+                            {
+                                <p class="text-muted text-sm">@Localizer["AnswerByDate", Localizer.ShortDate(asked.Round.AnswerDue.Date, Calendar)]</p>
+                                <DecisionDetails Round="asked.Round"/>
+                                <AttachmentList Id="@($"feed-decision-files-{asked.Round.Number}-{entry.At.Ticks}")" Items="asked.Round.Attachments ?? []" IsReadOnly="true"/>
+                            }
+                        </div>
+                    }
+                    else if (entry.Comment is { } comment)
+                    {
+                        <CommentEntry Comment="comment" OnLiked="ReloadAsync" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
+                                      OnRestore="id => ActAsync(() => Comments.RestoreCommentAsync(id, CancellationToken.None))">
+                            <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
+                        </CommentEntry>
+                    }
+                </ItemTemplate>
+            </ItemList>
+        </ListWindow>
     </ChildContent>
 </PageSection>
 
@@ -176,6 +178,10 @@
     private static readonly IReadOnlyList<FeedMode> MODES = Enum.GetValues<FeedMode>();
 
     private long _loaded;
+
+    /// <summary>The id of the task whose entries were read last.</summary>
+    private long _readTaskId;
+
     private FeedMode _mode = FeedMode.Comments;
     private IReadOnlyList<FeedEntry>? _entries;
 
@@ -230,10 +236,12 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        Task<IReadOnlyList<ActivityView>> changesRead = History.GetActivityAsync(TaskId, cancellationToken);
-        IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(TaskId, cancellationToken);
+        long taskId = TaskId;
+        Task<IReadOnlyList<ActivityView>> changesRead = History.GetActivityAsync(taskId, cancellationToken);
+        IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(taskId, cancellationToken);
         IReadOnlyList<ActivityView> changes = await changesRead;
         _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).ToList();
+        _readTaskId = taskId;
     }
 
     private async Task ChangedAsync()

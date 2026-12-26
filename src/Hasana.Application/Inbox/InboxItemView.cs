@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.People;
 using Hasana.Domain.Inbox;
@@ -21,6 +22,10 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The name of the project whose page shows the task the item is about; null for none the recipient reads and for an item about no task.</summary>
     public string? TaskProject { get; init; }
 
+    /// <summary>The id of the project <see cref="TaskProject" /> names when <c>ProjectId</c> is another; null otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? TaskProjectId { get; init; }
+
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
 
@@ -33,6 +38,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             GoalId = item.GoalId,
             AboutRuleId = NoticeFacts.Of(item.Kind).Opens == InboxPlace.Rule ? item.RuleId : null,
             TaskProject = readout.PageProjectName,
+            TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,
         };
 }
