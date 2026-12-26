@@ -5,7 +5,7 @@ namespace Hasana.Infrastructure.Highlighting;
 internal sealed class CodeHighlighters(Func<ICodeHighlighter> newHighlighter) : ICodeHighlighters
 {
     /// <summary>How long reading one text may take once its language is loaded.</summary>
-    private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(4);
+    internal static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(4);
 
     private readonly ConcurrentStack<ICodeHighlighter> _free = new();
 
