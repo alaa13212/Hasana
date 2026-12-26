@@ -27,6 +27,12 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private const long OTHER = DefaultServerAnswers.REVIEW_TASK;
     private const long SUBTASK = 41;
 
+    /// <summary>The fewest rows with which a list waits for the rights to them.</summary>
+    private const int LONG = ListView.MAX_ROWS_SHOWN_AT_ONCE + 1;
+
+    /// <summary>What the ids of the tasks that only fill a list follow.</summary>
+    private const long FILLER = 100_000;
+
     private static readonly DateOnly DUE = new(2026, 12, 10);
     private static readonly DateOnly NEXT_YEAR = new(2027, 1, 5);
     private static readonly DateTimeOffset IN_NEXT_YEAR = new(2027, 1, 2, 9, 0, 0, TimeSpan.Zero);
@@ -64,6 +70,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private readonly StubChangeFeed _feed = new();
 
     private bool _canEdit = true;
+    private int _rowCount = 2;
     private TaskRowRights _rights = new(CHANGED, true, new TaskDateRights(CHANGED, true, true, "Design"));
     private Func<TaskRow, TaskRow> _change = task => task;
 
@@ -227,9 +234,10 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Opening_the_list_renders_each_row_once_with_the_rights_to_it(bool canEdit)
+    public async Task Opening_a_long_list_renders_each_row_once_with_the_rights_to_it(bool canEdit)
     {
         _canEdit = canEdit;
+        _rowCount = LONG;
         TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForElement(".task-drop-list[aria-busy='true']");
@@ -240,12 +248,30 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         page.WaitForElement($"#task-{CHANGED}");
         Assert.Equal(canEdit ? 1 : 0, page.FindAll($"#assignee-of-{CHANGED}").Count);
         Assert.Empty(page.FindAll("[aria-busy='true']"));
-        Assert.Equal([1, 1], page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
+        Assert.Equal(Enumerable.Repeat(1, LONG), page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
     }
 
     [Fact]
-    public async Task Rows_show_without_rights_that_are_late_and_render_with_them_as_they_come()
+    public async Task A_list_that_is_not_long_shows_its_rows_before_the_rights_to_them()
     {
+        _rowCount = LONG - 1;
+        TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForElement($"#task-{CHANGED}");
+        Assert.Equal(LONG - 1, page.FindComponents<TaskFlags>().Count);
+        Assert.Empty(page.FindAll($"[aria-busy='true'], #assignee-of-{CHANGED}"));
+        RowRenders renders = new(page);
+
+        await page.InvokeAsync(() => held.SetResult([_rights]));
+
+        page.WaitForElement($"#assignee-of-{CHANGED}");
+        Assert.Equal((1, 0), renders.Since());
+    }
+
+    [Fact]
+    public async Task A_long_list_shows_without_rights_that_are_late_and_renders_with_them_as_they_come()
+    {
+        _rowCount = LONG;
         TaskCompletionSource<IReadOnlyList<TaskRowRights>> held = HoldRights();
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForElement(".task-drop-list[aria-busy='true']");
@@ -262,8 +288,9 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     [Fact]
-    public async Task Rows_wait_through_one_long_stall_of_the_browser()
+    public async Task A_long_list_waits_through_one_long_stall_of_the_browser()
     {
+        _rowCount = LONG;
         HoldRights();
         IRenderedComponent<ProjectPage> page = Show();
         page.WaitForElement(".task-drop-list[aria-busy='true']");
@@ -274,8 +301,9 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     [Fact]
-    public void Rows_show_at_once_when_the_rights_cannot_be_read()
+    public void A_long_list_shows_at_once_when_the_rights_cannot_be_read()
     {
+        _rowCount = LONG;
         Server.Fault<ITaskService>(service => service.GetRowRightsAsync(default!, default), new RefusedException(Refusal.NoConnection));
 
         IRenderedComponent<ProjectPage> page = Show();
@@ -372,7 +400,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     {
         TaskRow changed = new(CHANGED, "Set up the rig", WorkStatus.InProgress, 2, MONA with { }, DueDate: DUE, OriginalDueDate: DUE) { Likes = new LikesView(["Huda Karim"], false) };
         TaskRow other = new(OTHER, "Review shots", WorkStatus.ToDo, 1, MONA with { }, DueDate: DUE, OriginalDueDate: DUE) { Likes = new LikesView(["Mona Al-Saud"], true) };
-        return DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = _canEdit, Sections = [new SectionView(null, null, [_change(changed)]), new SectionView(DefaultServerAnswers.SECTION, "Polish", [other])] };
+        IEnumerable<TaskRow> fillers = Enumerable.Range(1, _rowCount - 2).Select(place => new TaskRow(FILLER + place, $"Shot {place}", WorkStatus.ToDo, 0));
+        return DefaultServerAnswers.LAUNCH_DETAIL with { CanEdit = _canEdit, Sections = [new SectionView(null, null, [_change(changed)]), new SectionView(DefaultServerAnswers.SECTION, "Polish", [other, .. fillers])] };
     }
 
     private IRenderedComponent<ProjectPage> ShowRows(bool isBoard)
