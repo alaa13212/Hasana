@@ -157,7 +157,7 @@ public sealed class InboxItem
 
     public Project? Project { get; set; }
 
-    /// <summary>The Form the notice is about, whose deletion takes the item with it.</summary>
+    /// <summary>The Form the notice is about, whose purge takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Form? Form { get; set; }
 

@@ -53,6 +53,7 @@ public sealed class FormDeletionTests(PostgresContainer postgres) : PublicFormTe
 
         await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Forms.Of(Cast.Omar).GetOpenFormAsync(key, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Forms.Of(Cast.Omar).SendAsync(filled, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => new AttachmentCalls(Cast.Workspace, Cast.Omar).UploadAsync(new AttachmentPlace { FormId = form }, "hero.png"));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => Forms.Of(Cast.Dina).GetFormAsync(form, Ct));
         Assert.Empty((await Forms.Of(Cast.Dina).GetFormsAsync(Cast.ProjectId, Ct)).Forms);
         Assert.Empty(await Forms.Of(Cast.Omar).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct));

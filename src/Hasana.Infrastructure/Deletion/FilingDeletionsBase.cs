@@ -55,7 +55,7 @@ internal abstract class FilingDeletionsBase<TItem>(HasanaDbContext db, IWorkChan
     public async Task<IReadOnlyList<long>> ExpiredAsync(DateTimeOffset cutOff, CancellationToken cancellationToken) =>
         await Deleted.Where(item => item.DeletedAt <= cutOff).Select(item => item.Id).ToListAsync(cancellationToken);
 
-    /// <summary>Runs <paramref name="decide" /> while what the item with <paramref name="id" /> belongs to is held; runs nothing when there is no such item.</summary>
+    /// <summary>Runs <paramref name="decide" /> while what the item with <paramref name="id" /> belongs to is held; may run nothing when there is no such item.</summary>
     protected abstract Task HoldAsync(long id, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Restores <paramref name="item" />; refuses with <see cref="Refusal.DeletedWithin" /> while what it belongs to is deleted.</summary>

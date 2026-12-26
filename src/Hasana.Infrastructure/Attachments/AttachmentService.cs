@@ -263,7 +263,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private async Task<AttachmentHolder> FindHolderAsync(AttachmentPlace place, CancellationToken cancellationToken)
     {
         if (place.FormId is { } formId)
-            return new AttachmentHolder(null, null, await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
+            return new AttachmentHolder(null, null, await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(await db.Forms.WhyNoneAsync(formId, cancellationToken)));
 
         if (place.TaskTemplateId is { } templateId)
         {
