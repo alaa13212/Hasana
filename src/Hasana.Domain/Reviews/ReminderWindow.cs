@@ -9,6 +9,9 @@ public readonly record struct ReminderWindow(DateOnly Date, bool IsLate)
     public static ReminderWindow? Of(DateOnly date, WorkingCalendar calendar) =>
         calendar.Today < calendar.WorkingDayBefore(date) ? null : new ReminderWindow(date, calendar.Today > date);
 
+    /// <summary>The latest date with a window today.</summary>
+    public static DateOnly LatestDate(WorkingCalendar calendar) => calendar.WorkingDayAfter(calendar.Today) ?? DateOnly.MaxValue;
+
     /// <summary>Whether <paramref name="waited" /> still has the reminder to get, which is noted as sent.</summary>
     public bool Take(IReminded waited)
     {
