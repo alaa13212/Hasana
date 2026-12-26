@@ -1,3 +1,4 @@
+// ReSharper disable NotAccessedPositionalProperty.Global, UnusedAutoPropertyAccessor.Global -- only the comparison reads the day, the address, the groups and the rights here; the row takes them from the calendar, the page and TaskRowEditing.
 using Hasana.Application.MyWork;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Selecting;
