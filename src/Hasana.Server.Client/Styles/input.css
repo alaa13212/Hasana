@@ -7311,6 +7311,65 @@
         overflow-y: auto;
     }
 
+    /* What the words typed find, one line each, the one Enter follows filled. */
+    .search-finds {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .search-find {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        inline-size: 100%;
+        min-block-size: 2.35rem;
+        padding: 0.25rem 0.6rem;
+        border-radius: var(--radius-field);
+        font-size: 0.9375rem;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .search-find:hover {
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .search-find[aria-current=true] {
+        background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+    }
+
+    .search-find-mark {
+        flex: none;
+        inline-size: 1.6rem;
+        opacity: 0.6;
+    }
+
+    .search-find-name,
+    .search-find-detail {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .search-find.is-closed > .search-find-name {
+        opacity: 0.65;
+    }
+
+    .search-find-detail {
+        flex: 0 1 auto;
+        max-inline-size: 40%;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .search-find-kind {
+        padding: 0.55rem 0.6rem 0.2rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
     /* Filters made ready to use, quiet until one is in force. */
     .ready-filters {
         display: flex;

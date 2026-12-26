@@ -13830,4 +13830,7 @@
   <data name="BacklogOpenCount" xml:space="preserve">
     <value>{0} open</value>
   </data>
+  <data name="SearchSeeAllFor" xml:space="preserve">
+    <value>All results for “{0}”</value>
+  </data>
 </root>
