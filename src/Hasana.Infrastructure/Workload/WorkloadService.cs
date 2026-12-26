@@ -93,7 +93,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
     private async Task<IReadOnlyList<AssignedTask>> ReadTasksAsync(IQueryable<TaskItem> counted, TaskWindow window, CancellationToken cancellationToken)
     {
         ReadScope scope = window.Scope;
-        IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
+        IQueryable<TaskItem> readableTasks = db.Tasks.Where(scope.Tasks);
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
         IQueryable<long> viewed = window.ViewedProjectIds;
         IQueryable<TaskListing> listings = db.TaskListings();
@@ -110,7 +110,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                 task.AssigneeTeamId,
                 task.StartDate,
                 DueDate = task.DueDate!.Value,
-                IsReadable = readable.Contains(task.Id),
+                IsReadable = readableTasks.Any(readable => readable.Id == task.Id),
                 IsInView = listings.Any(listing => listing.TaskId == task.Id && viewed.Contains(listing.ProjectId)),
                 ProjectName = readableProjects
                     .Where(project => listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == project.Id))

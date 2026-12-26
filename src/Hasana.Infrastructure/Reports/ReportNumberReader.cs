@@ -26,7 +26,7 @@ internal sealed class ReportNumberReader(ICurrentSession session, IReportReader 
 
         CountedWork counted = reading.In(window);
         ReportGroup group = condition is { By: { } by, Row: { } row }
-            ? await RowAsync(new GroupedWork(work, window, counted), (by, row), cancellationToken)
+            ? await RowAsync(new GroupedWork(work, counted), (by, row), cancellationToken)
             : new ReportGroup(ReportRowKey.NONE, null, counted.Tasks, counted.Reviews);
         return condition.Number.IsOfReviews
             ? OfReviews(group.Reviews, new NumberIn(condition.Number, window))

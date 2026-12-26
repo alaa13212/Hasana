@@ -1,6 +1,7 @@
 @typeparam TValue
 @inherits PickerBase<TValue>
 @implements IAsyncDisposable
+@using System.Globalization
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
@@ -16,7 +17,7 @@
     @if (_isOpen)
     {
         <MenuBackdrop OnClick="CloseAsync"/>
-        <div @ref="_menu" id="@MenuId" class="dropdown-content picker-menu z-20">
+        <div @ref="_menu" id="@MenuId" class="dropdown-content picker-menu z-20" data-more="@MoreId">
             @if (SearchLabel is not null)
             {
                 <label class="picker-search">
@@ -27,7 +28,7 @@
             }
             <ul id="@($"{Id}-options")" role="listbox" aria-label="@Label" class="picker-list">
                 @{ PickerPlace above = default; }
-                @foreach (PickerPlace place in Matches)
+                @foreach ((int position, PickerPlace place) in Matches.Take(_drawn).Index())
                 {
                     int index = place.Index;
                     TValue item = Items[index];
@@ -43,7 +44,7 @@
                         </li>
                     }
                     above = place;
-                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")">
+                    <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")" aria-posinset="@(position + 1)" aria-setsize="@Matches.Count">
                         <button @ref="_options[index]" id="@($"{Id}-option-{index}")" type="button" class="@($"picker-option {(isCurrent ? "is-current" : null)}")" @onclick="() => PickAsync(item)">
                             @if (Leading is not null && !IsEmpty(item))
                             {
@@ -75,6 +76,12 @@
                     </li>
                 }
             </ul>
+            @if (Matches.Count > _drawn)
+            {
+                <button id="@MoreId" type="button" class="btn btn-ghost btn-sm justify-start px-2" @onfocus="() => _reached = _drawn - 1" @onclick="() => ReachAsync(_drawn)">
+                    @Localizer["PickerMore".PluralKey(Matches.Count - _drawn), (Matches.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]
+                </button>
+            }
             @if (IsReading)
             {
                 <Loading/>
@@ -98,14 +105,21 @@
     private const string ARROW_UP_KEY = "ArrowUp";
     private const int NO_OPTION = -1;
 
+    /// <summary>How many options the open list draws at first, and how many it adds each time.</summary>
+    private const int DRAWN_STEP = 50;
+
     private readonly Dictionary<int, ElementReference> _options = new();
     private ElementReference _trigger;
     private ElementReference _menu;
     private ElementReference _searchBox;
-    private List<IAsyncDisposable> _keyDefaults = [];
+    private List<IAsyncDisposable> _listeners = [];
+    private IReadOnlyList<OptionTexts>? _texts;
+    private IReadOnlyList<PickerPlace>? _matches;
     private PickerRecents<TValue>? _shownRecents;
     private string _search = string.Empty;
     private int _reached = NO_OPTION;
+    private int _drawn = DRAWN_STEP;
+    private bool _isReaching;
     private bool _isOpen;
     private bool _isOpening;
     private bool _didCloseOnKey;
@@ -188,6 +202,8 @@
 
     private string MenuId => $"{Id}-menu";
 
+    private string MoreId => $"{Id}-more";
+
     /// <summary>The option picked, behind its icon and before the arrow that says the button opens a list.</summary>
     private RenderFragment ValueFace =>
         @<text>
@@ -204,24 +220,36 @@
         </text>;
 
     /// <summary>The options the search leaves, in the order they are listed.</summary>
-    private IReadOnlyList<PickerPlace> Matches =>
-        _search.Trim().Length == 0 && _shownRecents is { } recents
-            ? recents.Arrange(Items, GroupText)
-            : Enumerable.Range(0, Items.Count).Where(index => IsMatch(Items[index])).Select(index => new PickerPlace(index, GroupText?.Invoke(Items[index]))).ToList();
+    private IReadOnlyList<PickerPlace> Matches => _matches ??= ListMatches();
 
-    public async ValueTask DisposeAsync() => await RestoreKeyDefaultsAsync();
+    /// <summary>The texts a search looks for words in, in the order of the items.</summary>
+    private IReadOnlyList<OptionTexts> Texts => _texts ??= Items.Select(item => new OptionTexts(PlainWords(item), GroupText?.Invoke(item))).ToList();
+
+    public async ValueTask DisposeAsync() => await RemoveListenersAsync();
+
+    protected override void OnParametersSet()
+    {
+        _texts = null;
+        _matches = null;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_isReaching)
+        {
+            _isReaching = false;
+            await ReachAsync(_reached);
+        }
+
         if (!_isOpening)
             return;
 
         _isOpening = false;
-        _keyDefaults.Add(await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]));
+        _listeners.Add(await Keyboard.PreventDefaultsAsync(_menu, [ARROW_DOWN_KEY, ARROW_UP_KEY]));
         if (SearchLabel is not null)
         {
             // Enter picks and gives focus back to the button, which the same key press would click open again.
-            _keyDefaults.Add(await Keyboard.PreventDefaultsAsync(_searchBox, [ENTER_KEY]));
+            _listeners.Add(await Keyboard.PreventDefaultsAsync(_searchBox, [ENTER_KEY]));
             await _searchBox.FocusAsync();
         }
         else
@@ -229,11 +257,47 @@
 
         if (Face is not null)
             await Elements.ShowMenuAsync(MenuId);
+
+        _listeners.Add(await Elements.WatchMoreAsync(MenuId, DrawMoreAsync));
     }
 
     private static bool IsEmpty(TValue? item) => item is null;
 
-    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || PlainWords(item).HoldsWords(words) || (GroupText?.Invoke(item)).HoldsWords(words);
+    /// <summary>Finds the matches, and has those through the option picked drawn while nothing is searched for.</summary>
+    private IReadOnlyList<PickerPlace> ListMatches()
+    {
+        IReadOnlyList<PickerPlace> matches = FindMatches();
+        if (_search.Trim().Length > 0)
+            return matches;
+
+        int picked = matches.Index().Where(match => EqualityComparer<TValue>.Default.Equals(Items[match.Item.Index], Value)).Select(match => match.Index).FirstOrDefault(NO_OPTION);
+        _drawn = Math.Max(_drawn, DrawnThrough(picked));
+        return matches;
+    }
+
+    /// <summary>How many options are drawn when the one at <paramref name="place" /> is among them.</summary>
+    private static int DrawnThrough(int place) => (place / DRAWN_STEP + 1) * DRAWN_STEP;
+
+    private IReadOnlyList<PickerPlace> FindMatches()
+    {
+        string words = _search.Trim();
+        if (words.Length == 0)
+            return _shownRecents?.Arrange(Items, GroupText) ?? Items.Select((item, index) => new PickerPlace(index, GroupText?.Invoke(item))).ToList();
+
+        Dictionary<string, bool> known = new();
+        return Texts.Index()
+            .Where(option => IsFoundBy(option.Item.Words) || (option.Item.Group is { } group && IsFoundBy(group)))
+            .Select(option => new PickerPlace(option.Index, option.Item.Group))
+            .ToList();
+
+        bool IsFoundBy(string text)
+        {
+            if (!known.TryGetValue(text, out bool isFound))
+                known[text] = isFound = text.HoldsWords(words);
+
+            return isFound;
+        }
+    }
 
     private bool IsYou(TValue item) => !IsEmpty(item) && IsReader?.Invoke(item) == true;
 
@@ -248,7 +312,7 @@
     private void Search(ChangeEventArgs change)
     {
         _search = (string?)change.Value ?? string.Empty;
-        _reached = NO_OPTION;
+        StartList();
     }
 
     private Task ToggleAsync()
@@ -258,25 +322,39 @@
 
         _shownRecents = Recents;
         _search = string.Empty;
-        _reached = NO_OPTION;
+        StartList();
         _isOpen = true;
         _isOpening = true;
         return OnOpening.HasDelegate ? OnOpening.InvokeAsync() : Task.CompletedTask;
     }
 
+    /// <summary>Lists the matches from the first again, with none of them reached.</summary>
+    private void StartList()
+    {
+        _matches = null;
+        _reached = NO_OPTION;
+        _drawn = DRAWN_STEP;
+    }
+
+    private Task DrawMoreAsync() => InvokeAsync(() =>
+    {
+        _drawn += DRAWN_STEP;
+        StateHasChanged();
+    });
+
     private async Task CloseAsync()
     {
         _isOpen = false;
         _options.Clear();
-        await RestoreKeyDefaultsAsync();
+        await RemoveListenersAsync();
     }
 
-    private async Task RestoreKeyDefaultsAsync()
+    private async Task RemoveListenersAsync()
     {
-        List<IAsyncDisposable> keyDefaults = _keyDefaults;
-        _keyDefaults = [];
-        foreach (IAsyncDisposable prevented in keyDefaults)
-            await prevented.DisposeAsync();
+        List<IAsyncDisposable> listeners = _listeners;
+        _listeners = [];
+        foreach (IAsyncDisposable listener in listeners)
+            await listener.DisposeAsync();
     }
 
     private async Task PickAsync(TValue item)
@@ -298,6 +376,14 @@
             return;
 
         _reached = Math.Clamp(place, 0, matches.Count - 1);
+        if (_reached >= _drawn)
+        {
+            _drawn = DrawnThrough(_reached);
+            _isReaching = true;
+            StateHasChanged();
+            return;
+        }
+
         if (_options.TryGetValue(matches[_reached].Index, out ElementReference option))
             await option.FocusAsync();
     }
@@ -329,4 +415,7 @@
                 break;
         }
     }
+
+    /// <summary>An option's own words and those of its group.</summary>
+    private readonly record struct OptionTexts(string Words, string? Group);
 }

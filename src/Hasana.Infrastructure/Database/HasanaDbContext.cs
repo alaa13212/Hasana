@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Agents;
@@ -439,8 +440,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
             .Union(TaskAncestors.Where(above => homes.Any(home => home.TaskId == above.AncestorId)).Select(above => above.TaskId));
 
     /// <summary>The open tasks whose Due date is before <paramref name="today" /> and not paused.</summary>
-    public IQueryable<TaskItem> TasksLateOn(DateOnly today) =>
-        Tasks.Where(task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id));
+    public IQueryable<TaskItem> TasksLateOn(DateOnly today) => Tasks.Where(IsLateOn(today));
+
+    /// <summary>Whether a task is open, with a Due date that is before <paramref name="today" /> and not paused.</summary>
+    public Expression<Func<TaskItem, bool>> IsLateOn(DateOnly today) =>
+        task => task.ClosedAt == null && task.DueDate != null && task.DueDate < today && !OpenDueDatePauses.Any(pause => pause.TaskId == task.Id);
 
     /// <summary>Whether setup has run, recording the organisation.</summary>
     public Task<bool> IsSetUpAsync(CancellationToken cancellationToken) => Organisations.AnyAsync(cancellationToken);

@@ -31,7 +31,6 @@ internal sealed class MyWorkService(
     IVisibility visibility,
     ITaskRows rows,
     IOwedAnswers owedAnswers,
-    IMyTaskListing listing,
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
     IMyTaskWaits waits,
@@ -49,18 +48,16 @@ internal sealed class MyWorkService(
         List<MyTaskSection> sections = await SectionsAsync(scope.PersonId, cancellationToken);
         Board board = (await ReadBoardAsync(scope, owedQuery, cancellationToken)).InGroups(sections);
         Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
-        IQueryable<TaskItem> shown = (await listing.QueryAsync(scope.PersonId, cancellationToken)).Where(scope.Tasks);
+        List<long> completed = board.Completed.OrderByDescending(pair => pair.Value).ThenByDescending(pair => pair.Key).Select(pair => pair.Key).ToList();
+        IEnumerable<long> shown = board.YourMove.Concat(board.Waiting).Concat(completed.OrderBy(board.GroupOf));
         if (passes is not null)
-            shown = shown.Where(passes);
+        {
+            HashSet<long> passing = (await db.Tasks.Where(task => board.Order.Contains(task.Id)).Where(passes).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+            shown = shown.Where(passing.Contains);
+        }
 
-        List<long> completed = await shown.Where(task => task.ClosedAt != null)
-            .OrderByDescending(task => task.ClosedAt).ThenByDescending(task => task.Id)
-            .Select(task => task.Id)
-            .ToListAsync(cancellationToken);
-        HashSet<long> eligible = (await shown.Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        long[] pageIds = board.YourMove.Concat(board.Waiting).Concat(completed.OrderBy(board.GroupOf)).Where(eligible.Contains)
-            .Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
-        Dictionary<long, MyTaskRow> read = await ReadRowsAsync(board, shown.Where(task => pageIds.Contains(task.Id)), cancellationToken);
+        long[] pageIds = shown.Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
+        Dictionary<long, MyTaskRow> read = await ReadRowsAsync(board, pageIds, cancellationToken);
         List<MyTaskFold> folds = await db.MyTaskFolds.AsNoTracking().Where(fold => fold.PersonId == scope.PersonId).ToListAsync(cancellationToken);
         return new MyTasks([GroupOf(null), .. sections.Select(GroupOf)]);
 
@@ -89,7 +86,7 @@ internal sealed class MyWorkService(
         Board board = await ReadBoardAsync(scope, await owedAnswers.QueryAsync(scope.PersonId, cancellationToken), cancellationToken);
         IReadOnlyDictionary<long, DateTimeOffset> since = await waits.ReadSinceAsync(board.Waiting, cancellationToken);
         long[] listed = board.Waiting.Where(since.ContainsKey).OrderBy(taskId => since[taskId]).ThenBy(taskId => taskId).Take(Math.Max(query.Count, 0)).ToArray();
-        Dictionary<long, MyTaskRow> read = await ReadRowsAsync(board, db.Tasks.Where(scope.Tasks).Where(task => listed.Contains(task.Id)), cancellationToken);
+        Dictionary<long, MyTaskRow> read = await ReadRowsAsync(board, listed, cancellationToken);
         return new WaitingTasks(board.Waiting.Count, listed.Where(read.ContainsKey).Select(taskId => new WaitingTask(read[taskId], since[taskId])).ToList());
     }
 
@@ -314,10 +311,11 @@ internal sealed class MyWorkService(
             .ToList();
     }
 
-    /// <summary>The rows of <paramref name="tasks" /> by task, as My Tasks lists them for the person <paramref name="board" /> is of.</summary>
-    private async Task<Dictionary<long, MyTaskRow>> ReadRowsAsync(Board board, IQueryable<TaskItem> tasks, CancellationToken cancellationToken)
+    /// <summary>The rows of those of the tasks with <paramref name="taskIds" /> that the person <paramref name="board" /> is of may read, by task, as My Tasks lists them.</summary>
+    private async Task<Dictionary<long, MyTaskRow>> ReadRowsAsync(Board board, long[] taskIds, CancellationToken cancellationToken)
     {
         ReadScope scope = board.Reader;
+        IQueryable<TaskItem> tasks = db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id));
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IReadOnlyList<TaskRow> read = await rows.ReadRowsAsync(tasks, calendar.Today, cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, tasks, cancellationToken)).ToDictionary(page => page.Id);
@@ -327,7 +325,7 @@ internal sealed class MyWorkService(
         MyTaskReadout ReadoutOf(long taskId)
         {
             TaskPage? page = pages.GetValueOrDefault(taskId);
-            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId) && !board.Completed.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []), waitsOn[taskId].ToList());
+            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId) && !board.Completed.ContainsKey(taskId), board.Owed.GetValueOrDefault(taskId, []), waitsOn[taskId].ToList());
         }
     }
 
@@ -335,8 +333,11 @@ internal sealed class MyWorkService(
     private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedQuery, CancellationToken cancellationToken)
     {
         DateTimeOffset since = CompletedSince();
-        HashSet<long> completed = (await Assigned(scope).Where(task => task.ClosedAt >= since).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        Dictionary<long, DateTimeOffset> arrived = await Assigned(scope).Where(task => task.ClosedAt == null || task.ClosedAt >= since).ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
+        List<AssignedTask> assigned = await Assigned(scope).Where(task => task.ClosedAt == null || task.ClosedAt >= since)
+            .Select(task => new AssignedTask(task.Id, task.AssignedAt ?? task.CreatedAt, task.ClosedAt))
+            .ToListAsync(cancellationToken);
+        Dictionary<long, DateTimeOffset> completed = assigned.Where(task => task.ClosedAt is not null).ToDictionary(task => task.Id, task => task.ClosedAt!.Value);
+        Dictionary<long, DateTimeOffset> arrived = assigned.ToDictionary(task => task.Id, task => task.ArrivedAt);
         HashSet<long> waiting = (await AssignedOpen(scope).Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
         Dictionary<long, IReadOnlyList<OwedOfKind>> owed = OwedAnswer.ByKind(answers.AsQueryable())
@@ -358,7 +359,7 @@ internal sealed class MyWorkService(
         return new Board(
             scope,
             ordered,
-            ordered.Where(taskId => owed.ContainsKey(taskId) || !(waiting.Contains(taskId) || completed.Contains(taskId))).ToList(),
+            ordered.Where(taskId => owed.ContainsKey(taskId) || !(waiting.Contains(taskId) || completed.ContainsKey(taskId))).ToList(),
             ordered.Where(taskId => !owed.ContainsKey(taskId) && waiting.Contains(taskId)).ToList(),
             completed,
             owed,
@@ -368,13 +369,16 @@ internal sealed class MyWorkService(
         long RankOf(long taskId) => Math.Min(kept.TryGetValue(taskId, out MyTaskPlace? place) ? place.Rank : long.MaxValue, MyTaskPlace.RankOf(arrived[taskId]));
     }
 
-    /// <summary>What <paramref name="Reader" /> keeps on their My Tasks: all of it in <paramref name="Order" />, of which the other parts are some.</summary>
+    /// <summary>A task assigned to a person: when it was given to them, or created when that is not known, and when it was closed; null while it is open.</summary>
+    private sealed record AssignedTask(long Id, DateTimeOffset ArrivedAt, DateTimeOffset? ClosedAt);
+
+    /// <summary>What <paramref name="Reader" /> keeps on their My Tasks: all of it in <paramref name="Order" />, of which the other parts are some, <paramref name="Completed" /> by when each was closed.</summary>
     private sealed record Board(
         ReadScope Reader,
         List<long> Order,
         List<long> YourMove,
         List<long> Waiting,
-        HashSet<long> Completed,
+        Dictionary<long, DateTimeOffset> Completed,
         Dictionary<long, IReadOnlyList<OwedOfKind>> Owed,
         HashSet<long> Back,
         Dictionary<long, long?> SectionOf)

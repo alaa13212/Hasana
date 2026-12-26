@@ -68,10 +68,6 @@ else
             else
             {
                 PersonDetail shown = ShownSort == TaskSort.DueDate ? _page.ByDueDate() : _page;
-                foreach (LiveItem item in Holding(_page))
-                {
-                    <LiveWatch @key="item" Item="item" OnChanged="ReloadAsync"/>
-                }
                 @if (shown.Groups.Count == 0)
                 {
                     <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered && shown.CompletedThisWeek.Count == 0 ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
@@ -166,6 +162,8 @@ else
     /// <summary>How the tasks are shown: "board" for columns, anything else for a list.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _page is null ? [] : Holding(_page);
 
     protected override PersonPageAddress Address => new(PersonId, FilterAddress.Write(FilterAddress.Read(Where)));
 

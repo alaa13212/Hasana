@@ -44,7 +44,7 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.DueVersusRequested => Against(condition),
             FilterField.ReviewState => computed.ReviewStates(condition),
             FilterField.WhoMustAct => await computed.WhoMustActAsync(run.PeopleOf(condition), cancellationToken),
-            FilterField.Late => ConditionExpressions.Flag(condition, IsLate(run.Calendar.Today)),
+            FilterField.Late => ConditionExpressions.Flag(condition, db.IsLateOn(run.Calendar.Today)),
             FilterField.StaleApprovals => ConditionExpressions.Flag(condition, computed.StaleApprovals()),
             FilterField.Repeats => ConditionExpressions.Flag<TaskItem>(condition, task => task.Repeat != null),
             FilterField.Blocked => ConditionExpressions.Flag(condition, TaskWaits.IS_BLOCKED),
@@ -54,12 +54,6 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             FilterField.CustomField => fields.CustomField(condition, run),
             _ => fields.Choice(condition, run),
         };
-    }
-
-    private Expression<Func<TaskItem, bool>> IsLate(DateOnly today)
-    {
-        IQueryable<long> late = db.TasksLateOn(today).Select(task => task.Id);
-        return task => late.Contains(task.Id);
     }
 
     private static Expression<Func<TaskItem, bool>>? Words(FilterCondition condition)

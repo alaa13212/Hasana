@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -16,8 +17,8 @@ internal static class TeamQueryExtensions
     /// <summary>The tasks assigned through the teams with <paramref name="teamIds" /> or, through none, in their projects; subtasks with their parent's assignee are left out unless they are Milestones.</summary>
     public static IQueryable<TaskItem> WorkOf(this HasanaDbContext db, long[] teamIds)
     {
-        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
-        return db.Tasks.Where(task => teamIds.Contains(task.AssigneeTeamId ?? task.Project.TeamId) && (task.IsMilestone || ownWorkIds.Contains(task.Id)));
+        Expression<Func<TaskItem, bool>> isMilestone = task => task.IsMilestone;
+        return db.Tasks.Where(task => teamIds.Contains(task.AssigneeTeamId ?? task.Project.TeamId)).Where(isMilestone.Or(TaskItem.IS_WORK_OF_ITS_OWN));
     }
 
     /// <summary>The ids of the retired teams among those with <paramref name="teamIds" />.</summary>
