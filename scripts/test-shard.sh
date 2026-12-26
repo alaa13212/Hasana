@@ -16,6 +16,8 @@ trap 'rm -rf "$work"' EXIT
 jq -r 'map(.ID) | sort | unique | .[]' "$work/tests.json" > "$work/ids"
 awk -v share="$share" -v shares="$shares" 'NR % shares == share % shares { print "-id"; print }' "$work/ids" > "$work/chosen"
 echo "Share $2: $(grep -vc '^-id$' "$work/chosen") of the $(wc -l < "$work/ids") test cases of $1"
+# A project with no tests yet passes.
+[ -s "$work/ids" ] || exit 0
 [ -s "$work/chosen" ]
 export DOTNET_TC_CallCountingDelayMs=0
 xargs -x -s 1000000 -n 100000 "$runner" -noColor -maxThreads $((2 * $(nproc))) < "$work/chosen"

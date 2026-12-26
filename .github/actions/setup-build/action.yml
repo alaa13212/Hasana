@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   tools:
-    description: Whether to restore the tools of dotnet-tools.json. Tests need none, so they go without.
+    description: Whether to restore the tools of dotnet-tools.json. Only the notices need them.
     default: 'true'
 
 outputs:
@@ -36,10 +36,12 @@ runs:
         global-json-file: global.json
     - name: Cache the NuGet packages
       if: steps.affected.outputs.projects
+      id: packages
       uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+        restore-keys: nuget-linux-x64-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-
+        key: nuget-linux-x64-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
     - uses: actions/setup-node@v6
       if: steps.affected.outputs.projects
       with:
@@ -54,7 +56,24 @@ runs:
           src/Hasana.Server.Client/Tools
           src/Hasana.Server.Client/Styles/daisyui*.mjs
         key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
-    # In every build that takes them, so that whichever saves its package cache saves the tools with it.
+    # What a build on this machine never reads is over half of the packages, and every job waits for them to be unpacked.
+    - name: Fill the package cache with what builds need
+      if: steps.affected.outputs.projects && steps.packages.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        dotnet restore Hasana.slnx
+        [ "$TOOLS" = false ] || dotnet tool restore
+        cd ~/.nuget/packages
+        # The tool that lists the licences reads the packages themselves.
+        [ "$TOOLS" = true ] || find . -name '*.nupkg' -delete
+        find . -name '*.pdb' -delete
+        find . -type d -path '*/runtimes/*' -regextype posix-extended \
+          -regex '.*/(win|osx|maccatalyst|ios|tvos|android|linux-(musl|bionic|arm|loongarch|riscv))[^/]*' -prune -exec rm -rf {} +
+        # They list the files that are gone; the build restores again without them.
+        cd "$GITHUB_WORKSPACE"
+        find src tests -name project.assets.json -delete
     - shell: sh
       if: steps.affected.outputs.projects && inputs.tools == 'true'
       run: dotnet tool restore

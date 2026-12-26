@@ -19,6 +19,12 @@ concurrency:
 permissions:
   contents: read
 
+# A build or a test run is too short to earn back what profiling its code costs, and optimises what it calls often at once,
+# not after a pause in new methods, which it hardly has. The builds take two thirds of the time with these.
+env:
+  DOTNET_TieredPGO: 0
+  DOTNET_TC_CallCountingDelayMs: 0
+
 jobs:
   scripts:
     runs-on: ubuntu-latest
@@ -48,11 +54,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # The lint-and-tests job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
+      # The lint job's build enforces code style and analyzers (EnforceCodeStyleInBuild), so only whitespace is left.
       - name: Whitespace
         run: dotnet format whitespace . --folder --verify-no-changes
 
-  lint-and-tests:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -70,9 +76,28 @@ jobs:
       - name: Third-party notices are up to date
         if: contains(steps.setup.outputs.projects, 'src/Hasana.Server/')
         run: sh scripts/third-party-notices.sh --check
-      # Every test but those of the API, on the build that is there already.
+
+  # Every test but those of the API.
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-build
+        id: setup
+        with:
+          tools: 'false'
+      # The lint job runs the analyzers.
+      - name: Build
+        if: contains(steps.setup.outputs.projects, 'tests/')
+        run: dotnet build affected.slnf -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
       - name: Test
-        if: ${{ !cancelled() && contains(steps.setup.outputs.projects, 'tests/') }}
+        if: contains(steps.setup.outputs.projects, 'tests/')
         env:
           PROJECTS: ${{ steps.setup.outputs.projects }}
         run: |
@@ -80,7 +105,7 @@ jobs:
           for tests in $(echo "$PROJECTS" | grep '^tests/'); do
             name=$(basename "$tests" .csproj)
             [ "$name" != Hasana.Server.Apis.Tests ] || continue
-            "tests/$name/bin/Debug/net11.0/$name" -noColor || failed="$failed $name"
+            sh scripts/test-shard.sh "$name" ${{ matrix.share }}/${{ strategy.job-total }} || failed="$failed $name"
           done
           [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 
@@ -89,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4]
+        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers
@@ -104,7 +129,7 @@ jobs:
         id: setup
         with:
           tools: 'false'
-      # The lint-and-tests job runs the analyzers.
+      # The lint job runs the analyzers.
       - name: Build
         if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
         run: dotnet build tests/Hasana.Server.Apis.Tests -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
@@ -114,7 +139,7 @@ jobs:
 
   # One result for the whole run.
   build-and-test:
-    needs: [scripts, lint-and-tests, api-tests]
+    needs: [scripts, lint, tests, api-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
