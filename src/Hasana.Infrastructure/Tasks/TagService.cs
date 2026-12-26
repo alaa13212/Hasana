@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess access, ITaskFacets facets, IVisibility visibility, ITaskTagging tagging) : ITagService
+internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess access, ITaskFacets facets, IVisibility visibility, ITaskTagging tagging, ISharedReads reads) : ITagService
 {
     public async Task<IReadOnlyList<ProjectTagView>> GetProjectTagsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
                 db.FormerProjectTags.Add(new FormerProjectTag { ProjectId = form.ProjectId, TagId = tag.Id });
         }, cancellationToken);
 
-    public async Task<TaskTagChoices> GetTaskTagChoicesAsync(TaskTagQuery query, CancellationToken cancellationToken)
+    public Task<TaskTagChoices> GetTaskTagChoicesAsync(TaskTagQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
     {
         TaskItem task = await tasks.FindForChangeAsync(query.TaskId, cancellationToken);
         IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
@@ -81,7 +81,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
             .ToListAsync(cancellationToken);
         TaskHomeView? target = NewTagHome(homes, [query.OpenedFromProjectId, task.ProjectId]);
         return new TaskTagChoices(offered, target is null ? null : TagProject.From(target));
-    }
+    });
 
     public async Task AddTagAsync(AddTagForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskAsync(form.TaskId, async task =>

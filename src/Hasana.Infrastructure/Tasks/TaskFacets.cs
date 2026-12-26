@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.People;
@@ -31,6 +32,23 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
         }
 
         return views;
+    }
+
+    public async Task<IReadOnlyList<TaskHomeView>> ReadHomesWithSectionsAsync(long taskId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TaskHomeView> homes = await ReadHomesAsync(taskId, cancellationToken);
+        long[] movable = homes.Where(home => home is { CanEdit: true, IsInherited: false }).Select(home => home.ProjectId).ToArray();
+        if (movable.Length == 0)
+            return homes;
+
+        ILookup<long, SectionHeading> sections = (await db.Sections.AsNoTracking()
+                .Where(section => movable.Contains(section.ProjectId))
+                .OrderBy(section => section.Position)
+                .ThenBy(section => section.Id)
+                .Select(section => new { section.ProjectId, section.Id, section.Name })
+                .ToListAsync(cancellationToken))
+            .ToLookup(section => section.ProjectId, section => new SectionHeading(section.Id, section.Name));
+        return homes.Select(home => home.WithSections(sections[home.ProjectId])).ToList();
     }
 
     public async Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken)

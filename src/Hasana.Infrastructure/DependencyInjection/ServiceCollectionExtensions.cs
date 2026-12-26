@@ -344,6 +344,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusOwings, StatusOwings>();
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
+        services.AddScoped<IWatchRights, WatchRights>();
         services.AddScoped<IWorkChanges, WorkChanges>();
         services.AddScoped<ISharedReads, SharedReads>();
         services.AddScoped<ICommentWriter, CommentWriter>();
@@ -364,6 +365,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<IDescriptionHistory, DescriptionHistory>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<ITaskPaneService, TaskPaneService>();
         services.AddScoped<ITaskDateService, TaskDateService>();
         services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();

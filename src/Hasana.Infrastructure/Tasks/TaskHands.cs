@@ -287,7 +287,7 @@ internal sealed class TaskHands(
     /// <summary>The ids of the teams where <paramref name="isAllowed" /> says yes to an attempt of the Actor to assign, with nobody named.</summary>
     private async Task<IReadOnlyList<long>> ReadTeamsWhereAsync(Func<AssignmentAttempt, bool> isAllowed, CancellationToken cancellationToken)
     {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        TeamTree tree = await reads.ReadTeamTreeAsync(db, cancellationToken);
         WorkspaceStanding standing = await actor.ReadStandingAsync(cancellationToken);
         List<long> leadOnly = await db.Teams.Where(team => team.IsLeadOnly).Select(team => team.Id).ToListAsync(cancellationToken);
         return tree.TeamIds.Where(id => isAllowed(new AssignmentAttempt(tree.RightsIn(id, standing), leadOnly.Contains(id), null))).ToArray();

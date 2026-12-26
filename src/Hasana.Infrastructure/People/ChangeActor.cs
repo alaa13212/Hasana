@@ -46,8 +46,7 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session, I
         if (_system is not null)
             return _system.Standing;
 
-        long personId = RequirePersonId();
-        return await reads.OnceAsync(personId, () => db.ReadStandingAsync(personId, cancellationToken));
+        return await reads.ReadStandingAsync(db, RequirePersonId(), cancellationToken);
     }
 
     public async Task<TeamRights> RightsInAsync(long teamId, CancellationToken cancellationToken) =>

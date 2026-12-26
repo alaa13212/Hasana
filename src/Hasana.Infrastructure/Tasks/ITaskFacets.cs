@@ -9,6 +9,9 @@ internal interface ITaskFacets
     /// <summary>The projects the task lives in that the caller may read, a subtask also where the tasks above it do, ordered by name.</summary>
     Task<IReadOnlyList<TaskHomeView>> ReadHomesAsync(long taskId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="ReadHomesAsync" />, with the sections of each project the caller may move the task in.</summary>
+    Task<IReadOnlyList<TaskHomeView>> ReadHomesWithSectionsAsync(long taskId, CancellationToken cancellationToken);
+
     /// <summary>The tags on the task that a project of <paramref name="homes" /> lists, ordered by name.</summary>
     Task<IReadOnlyList<TagSummary>> ReadTagsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken);
 
