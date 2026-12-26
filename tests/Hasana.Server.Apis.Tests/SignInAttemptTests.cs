@@ -5,9 +5,7 @@ using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.AuthenticatorCodes;
-using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.SignIn;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 

@@ -158,14 +158,14 @@ public sealed class TeamPoliciesTests(PostgresContainer postgres) : IAsyncLifeti
     [Fact]
     public async Task Under_group_mapping_a_lead_changes_other_policies_while_dispatchers_follow_the_provider()
     {
-        await using TestWorkspace isolated = await TestWorkspace.StartAloneAsync(postgres);
-        long art = await isolated.Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = "Art" }, Ct);
-        TestWorkspace.Member lead = await isolated.AddPersonAsync("Saad Al-Qahtani");
-        TestWorkspace.Member mona = await isolated.AddPersonAsync("Mona Al-Saud");
-        await isolated.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = lead.Id, Role = TeamRole.Lead }, Ct);
-        await isolated.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = mona.Id, Role = TeamRole.Dispatcher }, Ct);
-        await SignInProviderTests.ConnectAsync(isolated.Server, isolated.Admin.Browser);
-        ITeamSourceService source = isolated.Server.Api<ITeamSourceService>(isolated.Admin.Browser);
+        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
+        long art = await workspace.Admin.Teams.CreateTeamAsync(new NewTeamForm { Name = "Art" }, Ct);
+        TestWorkspace.Member lead = await workspace.AddPersonAsync("Saad Al-Qahtani");
+        TestWorkspace.Member mona = await workspace.AddPersonAsync("Mona Al-Saud");
+        await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = lead.Id, Role = TeamRole.Lead }, Ct);
+        await workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = art, PersonId = mona.Id, Role = TeamRole.Dispatcher }, Ct);
+        await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
+        ITeamSourceService source = workspace.Server.Api<ITeamSourceService>(workspace.Admin.Browser);
         await source.MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct);
         await source.SwitchAsync(new TeamSourceSwitch { Source = TeamSource.ProviderGroups }, Ct);
 

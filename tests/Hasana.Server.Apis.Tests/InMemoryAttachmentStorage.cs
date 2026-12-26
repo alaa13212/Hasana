@@ -41,20 +41,6 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>Whether content is kept under <paramref name="key" />.</summary>
     public bool Contains(string key) => _files.ContainsKey(key);
 
-    /// <summary>Removes every stored file between isolated tests.</summary>
-    public void Clear()
-    {
-        _files.Clear();
-        FailingDeletes = 0;
-        IsFailingSaves = false;
-        IsSilent = false;
-        SilentKey = null;
-        SilentReadKey = null;
-        IsFailing = false;
-        _opens = 0;
-        _longestBuffer = 0;
-    }
-
     /// <summary>Gives up every request for content that is not answered yet.</summary>
     public void End() => _end.Cancel();
 

@@ -12,6 +12,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Push;
@@ -36,7 +37,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
@@ -91,6 +91,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>Per-host metadata document handlers registered on this server.</summary>
     internal RoutedAgentClientDocuments Documents { get; } = new();
 
+    /// <summary>The background workers of a server built with <see cref="WorkersStartedByTests" />.</summary>
+    internal IEnumerable<Type> WorkerTypes => Services.GetServices<BackgroundService>().Select(worker => worker.GetType());
+
     /// <summary>What the calls of a test that has this server for itself meet outside it.</summary>
     internal OutsideWorld Own => _own;
 
@@ -128,31 +131,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         return browser;
     }
 
-    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
-    internal IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null, CallingTest? test = null) => FeedOf(new Listener(cookies, Server.CreateHandler()) { Test = test, OnSessionEnded = onSessionEnded ?? (() => { }) });
-
-    /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
-    internal IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network, CallingTest? test)
-    {
-        network.InnerHandler = Server.CreateHandler();
-        return FeedOf(new Listener(cookies, network) { Test = test, Logger = network.Log });
-    }
-
-    /// <summary>
-    ///     The live updates of a browser holding <paramref name="cookies" /> whose connection negotiates with the hub and
-    ///     then fails on every transport, as behind a proxy that lets none through.
-    /// </summary>
-    internal IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies, CallingTest? test) => FeedOf(new Listener(cookies, new BlockedTransportHandler(Server.CreateHandler())) { Test = test });
-
-    /// <summary>
-    ///     The live updates of a browser holding <paramref name="cookies" /> whose connection starts and then fails on the
-    ///     first request it sends to the hub.
-    /// </summary>
-    internal IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies, CallingTest? test) => FeedOf(new Listener(cookies, new DroppingHandler(Server.CreateHandler())) { Test = test });
-
-    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />, which does not return once closed.</summary>
-    internal HubConnection Connect(CookieContainer cookies, CallingTest? test = null) => HubOf(new Listener(cookies, Server.CreateHandler()) { Test = test }).Build();
-
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
         signIn.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = BROWSER_ADDRESS }, TestContext.Current.CancellationToken);
@@ -168,9 +146,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         await signIn.FinishProviderSignInAsync(answer, TestContext.Current.CancellationToken);
         return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
     }
-
-    /// <summary>The background workers of a server built with <see cref="WorkersStartedByTests" />.</summary>
-    internal IEnumerable<Type> WorkerTypes => Services.GetServices<BackgroundService>().Select(worker => worker.GetType());
 
     /// <summary>An HTTP client that follows redirects and keeps cookies. Tests on several threads may ask for one at once.</summary>
     public new HttpClient CreateClient() => CreateDefaultClient(new RedirectHandler(), new CookieContainerHandler());
@@ -193,6 +168,31 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         ClearClientCache();
         await base.DisposeAsync();
     }
+
+    /// <summary>The live updates <paramref name="listener" /> receives from this server, as the Blazor client receives them.</summary>
+    internal IChangeFeed ChangeFeed(Listener listener) => FeedOf(listener, Server.CreateHandler());
+
+    /// <summary>The live updates of <paramref name="listener" /> that reach this server through <paramref name="network" />.</summary>
+    internal IChangeFeed ChangeFeedThrough(Listener listener, BreakableNetwork network)
+    {
+        network.InnerHandler = Server.CreateHandler();
+        return FeedOf(listener with { Logger = network.Log }, network);
+    }
+
+    /// <summary>
+    ///     The live updates of <paramref name="listener" /> whose connection negotiates with the hub and
+    ///     then fails on every transport, as behind a proxy that lets none through.
+    /// </summary>
+    internal IChangeFeed ChangeFeedWithoutTransport(Listener listener) => FeedOf(listener, new BlockedTransportHandler(Server.CreateHandler()));
+
+    /// <summary>
+    ///     The live updates of <paramref name="listener" /> whose connection starts and then fails on the
+    ///     first request it sends to the hub.
+    /// </summary>
+    internal IChangeFeed ChangeFeedDroppingAfterStart(Listener listener) => FeedOf(listener, new DroppingHandler(Server.CreateHandler()));
+
+    /// <summary>A connection to this server's live updates hub from <paramref name="listener" />, which does not return once closed.</summary>
+    internal HubConnection Connect(Listener listener) => HubOf(listener, Server.CreateHandler()).Build();
 
     /// <summary>A session on the shared server of an install that is not set up yet, or on a server of its own built with <paramref name="configure" />.</summary>
     internal static HasanaSession Start(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null) => postgres.NewInstall(configure);
@@ -323,22 +323,23 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Turnstile));
             services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Slack));
             services.AddSingleton<IStartConfiguration>(provider => new OwnStartConfiguration(() => World, provider.GetRequiredService<IProviderClient>(), provider.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<ITextWorkshop>(provider => new OwnTextWorkshop(() => World, provider.GetRequiredService<ILogger<TextWorkshop>>()));
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });
         configure?.Invoke(builder);
     }
 
-    private ChangeFeed FeedOf(Listener listener) =>
-        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener).Build(), listener.OnSessionEnded, listener.Test?.World.Clock ?? _own.Clock, listener.Logger);
+    private ChangeFeed FeedOf(Listener listener, HttpMessageHandler transport) =>
+        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener, transport).Build(), listener.OnSessionEnded, listener.Test.World.Clock, listener.Logger);
 
-    private IHubConnectionBuilder HubOf(Listener listener) => new HubConnectionBuilder()
+    private IHubConnectionBuilder HubOf(Listener listener, HttpMessageHandler transport) => new HubConnectionBuilder()
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
             options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(listener.Cookies)
             {
-                InnerHandler = new CookieClockHandler(() => _own.Clock) { InnerHandler = listener.Test is null ? OnItsWay(listener.Transport) : new CallingTest.Handler(listener.Test) { InnerHandler = OnItsWay(listener.Transport) } },
+                InnerHandler = new CookieClockHandler(() => _own.Clock) { InnerHandler = new CallingTest.Handler(listener.Test) { InnerHandler = OnItsWay(transport) } },
             };
         });
 
@@ -372,16 +373,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             request.Method == HttpMethod.Post && Interlocked.Increment(ref _posts) > REQUESTS_TO_START
                 ? throw new HttpRequestException("The connection dropped.")
                 : base.SendAsync(request, cancellationToken);
-    }
-
-    /// <summary>A browser holding <paramref name="Cookies" /> that listens for live updates over <paramref name="Transport" />.</summary>
-    private sealed record Listener(CookieContainer Cookies, HttpMessageHandler Transport)
-    {
-        public CallingTest? Test { get; init; }
-
-        public Action OnSessionEnded { get; init; } = () => { };
-
-        public ILogger<ChangeFeed> Logger { get; init; } = NullLogger<ChangeFeed>.Instance;
     }
 
     private sealed class UnreachablePublisher : IChangePublisher

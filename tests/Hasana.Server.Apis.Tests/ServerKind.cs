@@ -1,6 +1,6 @@
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>What a pooled isolated test server runs.</summary>
+/// <summary>What a server that tests share runs.</summary>
 internal enum ServerKind
 {
     /// <summary>Pages and the API, without background workers.</summary>

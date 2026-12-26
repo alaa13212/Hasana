@@ -7,7 +7,6 @@ using Hasana.Application.TeamSources;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;

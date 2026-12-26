@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Data.Common;
 using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -16,7 +15,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
-using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -25,9 +23,6 @@ internal sealed class HasanaSession : IAsyncDisposable
 {
     /// <summary>The longest a call takes to come to the lock it is held up at.</summary>
     private static readonly TimeSpan TURN_TIMEOUT = TimeSpan.FromSeconds(20);
-
-    /// <summary>The tables of what waits to be done, where a test finds only its own.</summary>
-    private static readonly string[] QUEUES = ["jobs", "notice_deliveries", "date_changes", "assignment_changes", "status_changes"];
 
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
@@ -79,14 +74,14 @@ internal sealed class HasanaSession : IAsyncDisposable
     public AgentClientCalls Agents => new(this);
 
     /// <summary>A session of one test on a server that all tests share, whose clock starts at <paramref name="start" />. <paramref name="rows" /> are those the test has added already.</summary>
-    public HasanaSession(HasanaServer server, DateTimeOffset start, Reading reading, OwnRows rows, Func<ValueTask>? onDispose = null)
+    public HasanaSession(HasanaServer server, DateTimeOffset start, OwnRows rows, Func<ValueTask>? onDispose = null)
     {
         _server = server;
         _onDispose = onDispose;
         Clock = new FakeTimeProvider(start);
-        _test = new CallingTest(new OutsideWorld(Clock), reading, rows);
+        _test = new CallingTest(new OutsideWorld(Clock), rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new OwnInstall(_test), new Connections(_test));
+        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
         _database = options.Options;
     }
 
@@ -111,8 +106,11 @@ internal sealed class HasanaSession : IAsyncDisposable
         }
     }
 
+    /// <summary>Has this test read the rows of others too from now on, so that PostgreSQL finds them as it does in an install.</summary>
+    public void ReadAll() => _test.Rows.IsReadingAll = true;
+
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
-    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Reading, _test.Rows, () => server.DisposeAsync());
+    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Rows, () => server.DisposeAsync());
 
     /// <summary>Starts every background worker for this test alone.</summary>
     public async Task StartWorkersAsync()
@@ -121,7 +119,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         {
             BackgroundService worker = (BackgroundService)ActivatorUtilities.CreateInstance(Services, type);
             _workers.Add(worker);
-            await AloneAsync(() => worker.StartAsync(CancellationToken.None), type == typeof(JobWorker) || type == typeof(NoticeDeliveryWorker) ? ["jobs", "notice_deliveries"] : []);
+            await RunAsync(() => worker.StartAsync(CancellationToken.None));
         }
     }
 
@@ -159,19 +157,19 @@ internal sealed class HasanaSession : IAsyncDisposable
         _server.CreateDefaultClient([new TestClockHandler(Clock), .. ForTest(), .. handlers]);
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, which runs <paramref name="onSessionEnded" /> when its session has ended.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => _server.ChangeFeed(cookies, onSessionEnded, _test);
+    public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => _server.ChangeFeed(new Listener(cookies, _test) { OnSessionEnded = onSessionEnded ?? (() => { }) });
 
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
-    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network) => _server.ChangeFeedThrough(cookies, network, _test);
+    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network) => _server.ChangeFeedThrough(new Listener(cookies, _test), network);
 
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> behind a proxy that lets no transport through.</summary>
-    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => _server.ChangeFeedWithoutTransport(cookies, _test);
+    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => _server.ChangeFeedWithoutTransport(new Listener(cookies, _test));
 
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> whose connection drops once started.</summary>
-    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => _server.ChangeFeedDroppingAfterStart(cookies, _test);
+    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => _server.ChangeFeedDroppingAfterStart(new Listener(cookies, _test));
 
     /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
-    public HubConnection Connect(CookieContainer cookies) => _server.Connect(cookies, _test);
+    public HubConnection Connect(CookieContainer cookies) => _server.Connect(new Listener(cookies, _test));
 
     /// <summary>Direct access to the database backing this session.</summary>
     public HasanaDbContext OpenDatabase() => new(_database);
@@ -216,10 +214,10 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>Runs one check of the background worker <typeparamref name="TWorker" /> on this server, as it runs each quarter of an hour.</summary>
     public Task RunCheckAsync<TWorker>() where TWorker : PeriodicWorkerBase =>
-        AloneAsync(() => ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(TestContext.Current.CancellationToken));
+        RunAsync(() => ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(TestContext.Current.CancellationToken));
 
     /// <summary>Sends the notices that are due to Push devices, as the background worker does every second.</summary>
-    public Task SendDueNoticesAsync() => AloneAsync(() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken), "notice_deliveries");
+    public Task SendDueNoticesAsync() => RunAsync(() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken));
 
     /// <summary>Runs <c>admin-link</c> with <paramref name="answers" /> as the image would, for this test's install and with this session's clock.</summary>
     public async Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers)
@@ -228,14 +226,8 @@ internal sealed class HasanaSession : IAsyncDisposable
         return await AdminLinkCommand.RunAsync([.. answers, $"--ConnectionStrings:Hasana={database}"], new CommandContext(output, Clock));
     }
 
-    /// <summary>Runs <paramref name="work" /> for this test, reading only its own rows in <paramref name="tables" />, or in every table when there are none or it is one that reads nothing of others.</summary>
-    public Task AloneAsync(Func<Task> work, params string[] tables) => _test.RunAsync(() =>
-    {
-        if (_test.Reading == Reading.WithOthers)
-            OwnRows.ReadAlone(tables);
-
-        return work();
-    });
+    /// <summary>Runs <paramref name="work" /> for this test.</summary>
+    public Task RunAsync(Func<Task> work) => _test.RunAsync(work);
 
     public async ValueTask DisposeAsync()
     {

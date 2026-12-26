@@ -1,5 +1,4 @@
 using Hasana.Application.SignIn;
-using Hasana.Infrastructure.Agents;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -25,14 +24,9 @@ public sealed class EmailSettingsTests(PostgresContainer postgres)
     [Fact]
     public async Task An_install_with_SMTP_set_up_offers_password_reset()
     {
-        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.UseSetting("Hasana:Email:SmtpHost", "smtp.alnoor.example");
-            builder.UseSetting("Hasana:Email:From", "hasana@alnoor.example");
-            builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
-        });
+        (HasanaSession server, _) = postgres.EmailSession();
+        await using HasanaSession session = server;
 
-        Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
+        Assert.True((await session.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
     }
 }

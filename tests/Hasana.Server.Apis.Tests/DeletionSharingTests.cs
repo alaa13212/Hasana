@@ -353,7 +353,7 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         await _monaDeletion.DeleteTaskAsync(poison, Ct);
         await _monaDeletion.DeleteTaskAsync(fine, Ct);
         await _linaDeletion.DeleteProjectAsync(project, Ct);
-        using FailingWrites failing = FailingWrites.Of(_workspace.Server, "DELETE FROM tasks ", poison);
+        using FailingWrites failing = FailingWrites.Of(_workspace.Server, ("DELETE FROM tasks ", poison));
         ListLogger<PurgeWorker> logger = new();
         FakeTimeProvider clock = _workspace.Server.Clock;
         clock.Advance(TimeSpan.FromDays(31));

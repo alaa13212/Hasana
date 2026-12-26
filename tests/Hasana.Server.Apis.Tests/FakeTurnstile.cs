@@ -39,16 +39,6 @@ internal sealed class FakeTurnstile : HttpMessageHandler
         return pass;
     }
 
-    public void Reset()
-    {
-        _passes.Clear();
-        _asked.Clear();
-        ShouldRefuseKeys = false;
-        IsSilent = false;
-        IsDown = false;
-        WhileAsked = null;
-    }
-
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Assert.Equal("https://challenges.cloudflare.com/turnstile/v0/siteverify", request.RequestUri!.AbsoluteUri);

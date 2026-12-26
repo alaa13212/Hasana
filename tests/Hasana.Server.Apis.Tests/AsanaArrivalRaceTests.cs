@@ -1,8 +1,5 @@
 using Hasana.Application.Import;
 using Hasana.Domain.Import;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 

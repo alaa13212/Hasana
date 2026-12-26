@@ -1,9 +1,6 @@
 using Hasana.Application.Portfolios;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 

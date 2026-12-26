@@ -6,7 +6,6 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Setup;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Localisation;
@@ -27,7 +26,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>A set-up workspace on a shared or isolated database, its workspace admin signed in, with people added and signed in on demand.</summary>
+/// <summary>A set-up workspace, its workspace admin signed in, with people added and signed in on demand.</summary>
 internal sealed class TestWorkspace : IAsyncDisposable
 {
     /// <summary>An entity id guaranteed not to exist in the test database.</summary>
@@ -50,20 +49,20 @@ internal sealed class TestWorkspace : IAsyncDisposable
         Server = server;
     }
 
-    /// <summary>Starts a workspace on the shared set-up server and database.</summary>
+    /// <summary>Starts a workspace with the workspace admin that tests share.</summary>
     public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres) => SignedInAsAdmin(new TestWorkspace(postgres, postgres.SharedSession()));
 
-    /// <summary>Starts a workspace on the shared set-up server with the extra MCP test tools registered.</summary>
+    /// <summary>Starts a workspace on the server with the extra MCP test tools.</summary>
     public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres) => StartAloneAsync(postgres, ServerKind.AgentTools);
 
-    /// <summary>Starts a custom-configured server against the shared set-up database.</summary>
+    /// <summary>Starts a workspace on a server built for it with <paramref name="configure" />.</summary>
     public static Task<TestWorkspace> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => StartAloneAsync(postgres, configure);
 
-    /// <summary>Starts a workspace on its own isolated database and a pooled server that runs <paramref name="kind" />.</summary>
+    /// <summary>Starts a workspace with a workspace admin of its own on the server that runs <paramref name="kind" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, ServerKind kind = ServerKind.Web) =>
         await WithOwnAdminAsync(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
 
-    /// <summary>Starts a workspace on its own isolated database and a server built for it with <paramref name="configure" />.</summary>
+    /// <summary>Starts a workspace with a workspace admin of its own on a server built for it with <paramref name="configure" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
     {
         HasanaServer server = new(postgres.SharedDatabase, builder =>
@@ -71,7 +70,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
             configure(builder);
             HasanaServer.WorkersStartedByTests(builder);
         });
-        HasanaSession session = new(server, HasanaServer.START, Reading.Own, new OwnRows(), () => server.DisposeAsync());
+        HasanaSession session = new(server, HasanaServer.START, new OwnRows(), () => server.DisposeAsync());
         await session.StartWorkersAsync();
         return await WithOwnAdminAsync(new TestWorkspace(postgres, session));
     }

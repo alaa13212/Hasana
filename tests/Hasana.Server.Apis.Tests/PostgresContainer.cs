@@ -5,7 +5,6 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -15,15 +14,15 @@ using Testcontainers.Redis;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
-///     One PostgreSQL 16 container and one Redis container for the whole test run, with a single migrated template
-///     database, a shared set-up database and server for parallel tests, and pooled isolated servers for singleton tests.
+///     One PostgreSQL 16 container and one Redis container for the whole test run, with one migrated and set-up
+///     database, and the servers that tests share on it. <see cref="OwnRows" /> and <see cref="OwnInstall" /> keep the tests apart.
 /// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
-    /// <summary>Connections kept free for creating, cloning and resetting databases outside the test pools.</summary>
+    /// <summary>Connections kept free for work outside the pool of the tests.</summary>
     internal const int ADMIN_CONNECTIONS = 10;
 
-    /// <summary>The pool every parallel test on the shared database draws from.</summary>
+    /// <summary>The pool every test draws from.</summary>
     private const int SHARED_POOL_SIZE = 60;
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
@@ -37,8 +36,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The signal that ends PostgreSQL without writing what it holds in memory to disk.</summary>
     private const string STOP_AT_ONCE = "SIGQUIT";
 
-    private const string TEMPLATE_DATABASE = "hasana_template";
-    private const string SHARED_DATABASE = "hasana_shared";
+    private const string DATABASE = "hasana_shared";
 
     /// <summary>Numbers projects, tasks and attachments in the millions, so none of their ids is found by chance in a response.</summary>
     private const string NUMBER_APART =
@@ -66,7 +64,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
-    private readonly SemaphoreSlim _templateLock = new(1, 1);
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly Outbox _sharedOutbox = new();
     private readonly FakeClamAv _scanner = new();
@@ -104,18 +101,15 @@ public sealed class PostgresContainer : IAsyncLifetime
         SlowStatements = new SlowStatementWatch(_container.GetConnectionString());
         SlowStatements.Start();
 
-        string templateConnection = ConnectionFor(TEMPLATE_DATABASE, SHARED_POOL_SIZE);
-        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {TEMPLATE_DATABASE}");
-        await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
+        _sharedDatabase = ConnectionTo(DATABASE);
+        await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {DATABASE}");
+        await using (HasanaDbContext db = TestDatabase.Open(_sharedDatabase))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
-        await ExecuteAsync(templateConnection, NUMBER_APART);
-        await ExecuteAsync(templateConnection, OwnInstall.Schema);
-
+        await ExecuteAsync(_sharedDatabase, NUMBER_APART);
+        await ExecuteAsync(_sharedDatabase, OwnInstall.Schema);
         NpgsqlConnection.ClearAllPools();
-        await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
-        _sharedDatabase = await CloneFromTemplateAsync(SHARED_DATABASE, SHARED_POOL_SIZE);
         _sharedServer = ServerOf(ServerKind.WebAndWorkers);
 
         await SetUpAsync();
@@ -133,7 +127,6 @@ public sealed class PostgresContainer : IAsyncLifetime
 
         SlowStatements?.Dispose();
         _scanner.Dispose();
-        _templateLock.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
     }
 
@@ -154,30 +147,30 @@ public sealed class PostgresContainer : IAsyncLifetime
     internal HasanaSession SharedSession() => SharedSession(HasanaServer.START);
 
     /// <summary>A lightweight session on the shared server whose clock starts at <paramref name="start" />.</summary>
-    internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, start, Reading.WithOthers, OwnRows());
+    internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, start, OwnRows());
 
     /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
-    internal (HasanaSession Session, Outbox Outbox) EmailSession() => (new HasanaSession(_emailServer.Value, HasanaServer.START, Reading.WithOthers, OwnRows()), _sharedOutbox);
+    internal (HasanaSession Session, Outbox Outbox) EmailSession() => (new HasanaSession(_emailServer.Value, HasanaServer.START, OwnRows()), _sharedOutbox);
 
     /// <summary>A session of an install that nobody has set up yet, on the shared server or on one of its own built with <paramref name="configure" />.</summary>
     internal HasanaSession NewInstall(Action<IWebHostBuilder>? configure)
     {
         OwnRows none = new() { IsSetUp = false };
         if (configure is null)
-            return new HasanaSession(_sharedServer, HasanaServer.START, Reading.Own, none);
+            return new HasanaSession(_sharedServer, HasanaServer.START, none);
 
         HasanaServer server = new(_sharedDatabase, builder =>
         {
             configure(builder);
             HasanaServer.WorkersStartedByTests(builder);
         });
-        return new HasanaSession(server, HasanaServer.START, Reading.Own, none, () => server.DisposeAsync());
+        return new HasanaSession(server, HasanaServer.START, none, () => server.DisposeAsync());
     }
 
     /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
     internal async Task<HasanaSession> TakeSessionAsync(ServerKind kind)
     {
-        HasanaSession session = new(ServerOf(kind == ServerKind.Web ? ServerKind.WebAndWorkers : kind), HasanaServer.START, Reading.Own, new OwnRows());
+        HasanaSession session = new(ServerOf(kind == ServerKind.Web ? ServerKind.WebAndWorkers : kind), HasanaServer.START, new OwnRows());
         if (kind is ServerKind.WebAndWorkers or ServerKind.WebAndWorkersWithScanner)
             await session.StartWorkersAsync();
 
@@ -214,7 +207,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return server;
     }
 
-    private string ConnectionFor(string databaseName, int poolSize)
+    private string ConnectionTo(string databaseName)
     {
         NpgsqlConnectionStringBuilder builder = new(_container.GetConnectionString())
         {
@@ -223,7 +216,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             AutoPrepareMinUsages = 2,
             NoResetOnClose = true,
             Enlist = false,
-            MaxPoolSize = poolSize,
+            MaxPoolSize = SHARED_POOL_SIZE,
             ConnectionIdleLifetime = IDLE_CONNECTION_SECONDS,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))
@@ -235,20 +228,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         return builder.ConnectionString;
     }
 
-    private async Task<string> CloneFromTemplateAsync(string databaseName, int poolSize)
-    {
-        await _templateLock.WaitAsync();
-        try
-        {
-            await ExecuteAsync(_container.GetConnectionString(), $"CREATE DATABASE {databaseName} TEMPLATE {TEMPLATE_DATABASE}");
-            return ConnectionFor(databaseName, poolSize);
-        }
-        finally
-        {
-            _templateLock.Release();
-        }
-    }
-
     private Action<IWebHostBuilder> ConfigurationOf(ServerKind kind) => kind switch
     {
         ServerKind.Web => HasanaServer.WebOnly,
@@ -258,10 +237,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         ServerKind.AgentTools => AgentTestTools.ConfigureWebOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
-
-    private Task TerminateConnectionsAsync(string databaseName) => ExecuteAsync(
-        _container.GetConnectionString(),
-        $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{databaseName}' AND pid <> pg_backend_pid()");
 
     /// <summary>Whether PostgreSQL can be reached at its container's own address, without Docker's proxy.</summary>
     private static async Task<bool> AnswersAsync(string address)

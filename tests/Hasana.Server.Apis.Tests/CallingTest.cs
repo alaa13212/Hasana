@@ -36,12 +36,9 @@ internal sealed class CallingTest : IDisposable
     /// <summary>The settings with another value for this test than for the server.</summary>
     public ConcurrentDictionary<string, string> Settings { get; } = new();
 
-    public Reading Reading { get; }
-
-    public CallingTest(OutsideWorld world, Reading reading, OwnRows rows)
+    public CallingTest(OutsideWorld world, OwnRows rows)
     {
         World = world;
-        Reading = reading;
         Rows = rows;
         RUNNING[Key] = this;
     }
@@ -51,12 +48,7 @@ internal sealed class CallingTest : IDisposable
         request.Headers.TryGetValues(HEADER, out IEnumerable<string>? values) ? RUNNING.GetValueOrDefault(values.Single()) : null;
 
     /// <summary>Names this test as the one that the calling code works for from now on.</summary>
-    public void Enter()
-    {
-        CURRENT.Value = this;
-        if (Reading == Reading.Own)
-            OwnRows.ReadAlone();
-    }
+    public void Enter() => CURRENT.Value = this;
 
     /// <summary>Runs <paramref name="work" /> for this test.</summary>
     public async Task RunAsync(Func<Task> work)
@@ -75,9 +67,6 @@ internal sealed class CallingTest : IDisposable
             app.Use((http, following) =>
             {
                 CURRENT.Value = http.Request.Headers.TryGetValue(HEADER, out StringValues key) ? RUNNING.GetValueOrDefault(key.ToString()) : null;
-                if (Current is { Reading: Reading.Own })
-                    OwnRows.ReadAlone();
-
                 http.Connection.RemoteIpAddress = world().VisitorAddress;
                 return following(http);
             });

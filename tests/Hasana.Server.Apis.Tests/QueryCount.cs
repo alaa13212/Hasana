@@ -2,11 +2,7 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
@@ -23,7 +19,7 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     public async Task<TestWorkspace> StartWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAsync(postgres));
 
     /// <summary>The same for a test that reads no rows but its own.</summary>
-    public async Task<TestWorkspace> StartIsolatedWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAloneAsync(postgres));
+    public async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAloneAsync(postgres));
 
     /// <summary>How many queries <paramref name="call" /> sends.</summary>
     public async Task<int> OfAsync(Func<Task> call)

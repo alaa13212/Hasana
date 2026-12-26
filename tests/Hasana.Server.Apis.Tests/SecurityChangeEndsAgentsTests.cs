@@ -2,9 +2,7 @@ using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
 
 namespace Hasana.Server.Apis.Tests;

@@ -28,6 +28,7 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
         _task = await lina.QuickAddAsync(project, "Zigzag page");
         await FillAsync(project);
         _server = _workspace.Server.On(new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES }.ConnectionString, HasanaServer.WebOnly));
+        _server.ReadAll();
     }
 
     public async ValueTask DisposeAsync()

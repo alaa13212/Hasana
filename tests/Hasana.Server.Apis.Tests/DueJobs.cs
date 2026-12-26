@@ -32,7 +32,7 @@ internal sealed class DueJobs(HasanaSession server, params string[] types) : IDi
     public async Task<bool> TryRunNextAsync()
     {
         bool hasRun = false;
-        await server.AloneAsync(async () => hasRun = await _worker.TryRunNextAsync(_lane, Ct), "jobs").WaitAsync(JOB_TIMEOUT, TimeProvider.System, Ct);
+        await server.RunAsync(async () => hasRun = await _worker.TryRunNextAsync(_lane, Ct)).WaitAsync(JOB_TIMEOUT, TimeProvider.System, Ct);
         if (hasRun)
             return true;
 

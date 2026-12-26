@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.RegularExpressions;
+using Hasana.Infrastructure.Filtering;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 
@@ -41,6 +42,7 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
                  EXECUTE format(CASE WHEN named.is_key THEN 'ALTER TABLE %s DROP CONSTRAINT %s' ELSE 'DROP INDEX %2$s' END, named.table_name, named.name);
                  EXECUTE regexp_replace(named.definition, '\)( NULLS NOT DISTINCT)?$', ', test)\1');
              END LOOP;
+             EXECUTE replace(pg_get_functiondef('{CalendarFunctions.WORKING_DAYS_NAME}'::regproc), 'FROM {ORGANISATIONS} AS', 'FROM (SELECT * FROM {ORGANISATIONS} WHERE test = (SELECT max(test) FROM {ORGANISATIONS} WHERE test IN ('''', current_setting(''hasana.test'', true)))) AS');
          END $$;
          """;
 
@@ -50,12 +52,12 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
     /// <summary>Whether every test finds only its own rows of <paramref name="table" />.</summary>
     public static bool Holds(string table) => SETTINGS.Contains(table);
 
-    /// <summary>That the row <paramref name="alias" /> of <paramref name="table" /> is of the test whose rows are <paramref name="rows" />, which has the organisation of all until it changes it.</summary>
-    public static string Condition(OwnRows rows, string table, string alias) => table switch
+    /// <summary>That the row <paramref name="read" /> names is of the test whose rows are <paramref name="rows" />, which has the organisation of all until it changes it.</summary>
+    public static string Condition(OwnRows rows, (string Table, string Alias) read) => read.Table switch
     {
-        ORGANISATIONS when rows.IsSetUp => $"{alias}.test = (SELECT max(test) FROM {ORGANISATIONS} WHERE test IN ('', @{TEST}))",
-        PEOPLE when rows.HasSharedAdmin => $"{alias}.test IN ('', @{TEST})",
-        _ => $"{alias}.test = @{TEST}",
+        ORGANISATIONS when rows.IsSetUp => $"{read.Alias}.test = (SELECT max(test) FROM {ORGANISATIONS} WHERE test IN ('', @{TEST}))",
+        PEOPLE when rows.HasSharedAdmin => $"{read.Alias}.test IN ('', @{TEST})",
+        _ => $"{read.Alias}.test = @{TEST}",
     };
 
     /// <summary>The parameter of <see cref="Condition" />.</summary>
@@ -79,21 +81,22 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
         if (rows is not null)
             command.CommandText = InstallLock().Replace(command.CommandText, $"$1(({rows.Key}::bigint << 40) + $2)");
 
-        if (NAMED.Any(table => command.CommandText.Contains($"INSERT INTO {table} ", StringComparison.Ordinal)))
+        bool isAdding = NAMED.Any(table => command.CommandText.Contains($"INSERT INTO {table} ", StringComparison.Ordinal));
+        if (isAdding || command.CommandText.Contains(CalendarFunctions.WORKING_DAYS_NAME, StringComparison.Ordinal))
         {
             command.CommandText = NamedConflict().Replace(command.CommandText, "ON CONFLICT ($1, test)");
-            await RunAsync(command, "SELECT set_config('hasana.test', $1, false)", rows?.Key ?? string.Empty, cancellationToken);
+            await RunAsync(command, ("SELECT set_config('hasana.test', $1, false)", rows?.Key ?? string.Empty), cancellationToken);
         }
 
         if (rows is { IsSetUp: true } && OrganisationHeld().IsMatch(command.CommandText))
-            await RunAsync(command, $"INSERT INTO {ORGANISATIONS} SELECT (jsonb_populate_record(shared, jsonb_build_object('test', $1))).* FROM {ORGANISATIONS} AS shared WHERE test = '' ON CONFLICT DO NOTHING", rows.Key, cancellationToken);
+            await RunAsync(command, ($"INSERT INTO {ORGANISATIONS} SELECT (jsonb_populate_record(shared, jsonb_build_object('test', $1))).* FROM {ORGANISATIONS} AS shared WHERE test = '' ON CONFLICT DO NOTHING", rows.Key), cancellationToken);
     }
 
-    /// <summary>Runs <paramref name="statement" /> with <paramref name="key" /> just before <paramref name="command" />.</summary>
-    private static async Task RunAsync(DbCommand command, string statement, string key, CancellationToken cancellationToken)
+    /// <summary>Runs the statement of <paramref name="setup" /> with its key just before <paramref name="command" />.</summary>
+    private static async Task RunAsync(DbCommand command, (string Statement, string Key) setup, CancellationToken cancellationToken)
     {
-        await using NpgsqlCommand first = new(statement, (NpgsqlConnection)command.Connection!, (NpgsqlTransaction?)command.Transaction);
-        first.Parameters.Add(new NpgsqlParameter<string> { TypedValue = key });
+        await using NpgsqlCommand first = new(setup.Statement, (NpgsqlConnection)command.Connection!, (NpgsqlTransaction?)command.Transaction);
+        first.Parameters.Add(new NpgsqlParameter<string> { TypedValue = setup.Key });
         await first.ExecuteNonQueryAsync(cancellationToken);
     }
 

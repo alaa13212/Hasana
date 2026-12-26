@@ -27,8 +27,11 @@ internal sealed class FailingWrites : DbCommandInterceptor, IDisposable
     /// <summary>Fails every Tag added to a task.</summary>
     public static FailingWrites OfTags(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO task_tags "]);
 
-    /// <summary>Fails every write on <paramref name="server" /> that holds <paramref name="write" />, or only those of the row with <paramref name="id" />.</summary>
-    public static FailingWrites Of(HasanaSession server, string write, long? id = null) => new(server, [write], id);
+    /// <summary>Fails every write on <paramref name="server" /> that holds <paramref name="write" />.</summary>
+    public static FailingWrites Of(HasanaSession server, string write) => new(server, [write]);
+
+    /// <summary>Fails every write on <paramref name="server" /> that holds the text of <paramref name="write" /> and is of the row with its id.</summary>
+    public static FailingWrites Of(HasanaSession server, (string Text, long Id) write) => new(server, [write.Text], write.Id);
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
