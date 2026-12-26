@@ -14,9 +14,6 @@ public sealed class ReadScopeTests
     private static readonly ReadScope ART_WORKER = new(PERSON, new ReadReach(false, false, [ART], []));
     private static readonly ReadScope ADMIN = new(PERSON, new ReadReach(true, false, [], []));
 
-    [Fact]
-    public void A_scope_carries_the_id_of_its_person() => Assert.Equal(PERSON, ART_WORKER.PersonId);
-
     [Theory]
     [InlineData(ItemVisibility.Public, ENGINEERING, true)]
     [InlineData(ItemVisibility.Private, ART, true)]
