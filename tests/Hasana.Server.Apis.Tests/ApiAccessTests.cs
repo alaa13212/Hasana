@@ -68,7 +68,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task Every_API_call_needs_a_session_unless_it_is_open_to_anyone_on_purpose()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
 
         RouteEndpoint[] calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith($"/{RemoteRoutes.PREFIX}/", StringComparison.Ordinal))
@@ -82,7 +82,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task Only_answers_of_remote_calls_without_a_secret_may_be_compressed()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
 
         ILookup<bool, string> calls = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .ToLookup(endpoint => endpoint.Metadata.GetMetadata<CompressibleAnswer>() is not null, endpoint => endpoint.RoutePattern.RawText!);
@@ -113,7 +113,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task Every_remote_call_open_to_anyone_refuses_more_than_64_kilobytes()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         using HttpClient anyone = server.CreateClient();
         string body = $"[\"{new string('a', 64 * 1024)}\"]";
 
@@ -129,7 +129,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     [Fact]
     public async Task A_call_too_large_to_take_is_refused_in_words()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         PasswordSignIn signIn = new() { Email = "layla@alnoor.example", Password = new string('a', 64 * 1024) };
 
         await TestWorkspace.AssertRefusedAsync(Refusal.TooMuchSent,

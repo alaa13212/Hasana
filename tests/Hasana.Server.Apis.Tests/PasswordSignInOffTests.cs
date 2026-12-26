@@ -8,7 +8,6 @@ using Hasana.Application.SignIn;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Reset and invite links while a workspace admin has turned password sign-in off.</summary>
-[Collection<OrganisationTests>]
 public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string MEMBER_EMAIL = "mona@alnoor.example";
@@ -18,16 +17,13 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
 
     private readonly Outbox _outbox = new();
     private readonly CookieContainer _admin = new();
-    private HasanaServer _host = null!;
     private HasanaSession _server = null!;
 
     private IInviteService AdminInvites => _server.Api<IInviteService>(_admin);
 
     public async ValueTask InitializeAsync()
     {
-        await postgres.EmptyAsync();
-        _host = new HasanaServer(postgres.SharedDatabase, HasanaServer.Email(_outbox));
-        _server = new HasanaSession(_host, _host.Clock);
+        _server = HasanaServer.Start(postgres, HasanaServer.Email(_outbox));
         await _server.Api<ISetupService>(_admin).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _admin);
         await _server.SignInThroughProviderAsync(_admin, new ProviderAccount("huda", SetupTests.ADMIN_EMAIL));
@@ -35,11 +31,7 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
         await _server.Api<IInviteService>().AcceptAsync(InviteTests.Accept(member.Token), Ct);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _server.DisposeAsync();
-        await _host.DisposeAsync();
-    }
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
 
     [Fact]
     public async Task A_reset_link_neither_signs_in_nor_changes_the_password_until_password_sign_in_is_on_again()

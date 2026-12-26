@@ -33,7 +33,6 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What starts a project's Rules, what they do and what they leave alone.</summary>
-[Collection<OrganisationTests>]
 public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

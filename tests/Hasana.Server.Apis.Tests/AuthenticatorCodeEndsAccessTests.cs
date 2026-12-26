@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The sessions and Push devices of a person that adding or removing their authenticator code ends, and those that go on.</summary>
-[Collection<OrganisationTests>]
 public sealed class AuthenticatorCodeEndsAccessTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);

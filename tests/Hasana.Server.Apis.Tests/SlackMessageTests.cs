@@ -21,7 +21,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed partial class SlackMessageTests(PostgresContainer postgres) : SlackTestsBase(postgres)
 {
     /// <summary>The slot of a task's, a file's, another item's or a Rule's name.</summary>

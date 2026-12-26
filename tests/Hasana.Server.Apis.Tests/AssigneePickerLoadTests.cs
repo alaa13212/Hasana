@@ -12,7 +12,6 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class AssigneePickerLoadTests(PostgresContainer postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

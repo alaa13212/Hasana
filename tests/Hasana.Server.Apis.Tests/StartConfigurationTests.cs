@@ -6,7 +6,6 @@ using Hasana.Infrastructure.SignIn;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>How often the starts of provider sign-ins, which anyone may ask for, reach the provider.</summary>
-[Collection<OrganisationTests>]
 public sealed class StartConfigurationTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);

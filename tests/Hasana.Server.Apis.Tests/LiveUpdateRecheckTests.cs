@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
@@ -167,7 +166,7 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task A_provider_session_kept_only_by_its_open_page_trades_its_refresh_token_once_at_each_re_check_and_goes_on()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignInSaraAsync(server);
         ChangeSignal signal = new();
         await using IAsyncDisposable watch = await server.ChangeFeed(sara).WatchAsync(LiveItem.ProjectList, signal.SignalAsync);
@@ -189,7 +188,7 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
     [InlineData(26, 0)]
     public async Task An_answer_that_arrives_after_an_early_re_check_never_brings_the_traded_refresh_token_back(int askedAt, int minutesUntilReconnect)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer sara = await SignInSaraAsync(server);
         using IServiceScope page = TestApiClientFactory.CreateScope(server.CreateOutsideClient(new FailureDetailHandler(), new CookieContainerHandler(sara)));
         server.Clock.Advance(TimeSpan.FromMinutes(askedAt));

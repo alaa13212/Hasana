@@ -48,18 +48,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         ALTER TABLE attachments ALTER COLUMN id SET START WITH 9530001 RESTART;
         """;
 
-    private const string FIND_FILLED_TABLES =
-        """
-        SELECT format('%I', relname) FROM pg_class
-        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname NOT IN ('__EFMigrationsHistory', @kept) AND pg_relation_size(oid) > 0
-        """;
-
-    private const string RESTART_SEQUENCES =
-        """
-        SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) FROM pg_sequences
-        WHERE last_value IS NOT NULL AND sequencename <> @kept || '_id_seq'
-        """;
-
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
         .WithCreateParameterModifier(TestContainers.RunInit)
         .WithCreateParameterModifier(container => container.StopSignal = STOP_AT_ONCE)
@@ -122,7 +110,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
         await ExecuteAsync(templateConnection, NUMBER_APART);
-        await ExecuteAsync(templateConnection, OwnNames.Schema);
+        await ExecuteAsync(templateConnection, OwnInstall.Schema);
 
         NpgsqlConnection.ClearAllPools();
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
@@ -163,64 +151,43 @@ public sealed class PostgresContainer : IAsyncLifetime
     }
 
     /// <summary>A lightweight session on the shared server with its own clock.</summary>
-    internal Task<HasanaSession> SharedSessionAsync() => SharedSessionAsync(HasanaServer.START);
+    internal HasanaSession SharedSession() => SharedSession(HasanaServer.START);
 
     /// <summary>A lightweight session on the shared server whose clock starts at <paramref name="start" />.</summary>
-    internal async Task<HasanaSession> SharedSessionAsync(DateTimeOffset start)
-    {
-        await StartOverAsync();
-        return new HasanaSession(_sharedServer, start, ReadingOf(Reading.WithOthers), OwnRows());
-    }
+    internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, start, Reading.WithOthers, OwnRows());
 
     /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
-    internal async Task<(HasanaSession Session, Outbox Outbox)> EmailSessionAsync()
+    internal (HasanaSession Session, Outbox Outbox) EmailSession() => (new HasanaSession(_emailServer.Value, HasanaServer.START, Reading.WithOthers, OwnRows()), _sharedOutbox);
+
+    /// <summary>A session of an install that nobody has set up yet, on the shared server or on one of its own built with <paramref name="configure" />.</summary>
+    internal HasanaSession NewInstall(Action<IWebHostBuilder>? configure)
     {
-        await StartOverAsync();
-        return (new HasanaSession(_emailServer.Value, HasanaServer.START, ReadingOf(Reading.WithOthers), OwnRows()), _sharedOutbox);
+        OwnRows none = new() { IsSetUp = false };
+        if (configure is null)
+            return new HasanaSession(_sharedServer, HasanaServer.START, Reading.Own, none);
+
+        HasanaServer server = new(_sharedDatabase, builder =>
+        {
+            configure(builder);
+            HasanaServer.WorkersStartedByTests(builder);
+        });
+        return new HasanaSession(server, HasanaServer.START, Reading.Own, none, () => server.DisposeAsync());
     }
-
-    /// <summary>Empties the database and sets the install up again for one of the <see cref="OrganisationTests" />; other tests share the install as it is.</summary>
-    internal async Task StartOverAsync()
-    {
-        if (!OrganisationTests.IsRunning)
-            return;
-
-        await EmptyAsync();
-        await SetUpAsync();
-    }
-
-    /// <summary>Empties the database for one of the <see cref="OrganisationTests" />, as before the install was set up.</summary>
-    internal async Task EmptyAsync()
-    {
-        if (!OrganisationTests.IsRunning)
-            throw new InvalidOperationException($"Only a test of the {nameof(OrganisationTests)} collection may empty the database that all tests share.");
-
-        await EmptyAsync(_sharedDatabase, "data_protection_keys");
-        foreach (HasanaServer server in _ownedServers)
-            server.Forget();
-    }
-
-    /// <summary>A session on the shared server with the database as it is.</summary>
-    internal HasanaSession Session() => new(_sharedServer, HasanaServer.START, Reading.Everything, OwnRows());
 
     /// <summary>A session on the shared database's server of <paramref name="kind" />, with workers of its own when that kind runs them.</summary>
     internal async Task<HasanaSession> TakeSessionAsync(ServerKind kind)
     {
-        await StartOverAsync();
-        HasanaSession session = new(ServerOf(kind == ServerKind.Web ? ServerKind.WebAndWorkers : kind), HasanaServer.START, ReadingOf(Reading.Own), OwnRows());
+        HasanaSession session = new(ServerOf(kind == ServerKind.Web ? ServerKind.WebAndWorkers : kind), HasanaServer.START, Reading.Own, new OwnRows());
         if (kind is ServerKind.WebAndWorkers or ServerKind.WebAndWorkersWithScanner)
             await session.StartWorkersAsync();
 
         return session;
     }
 
-    /// <summary>What a test that asks for <paramref name="reading" /> reads: everything when it is one of the <see cref="OrganisationTests" />.</summary>
-    internal static Reading ReadingOf(Reading reading) => OrganisationTests.IsRunning ? Reading.Everything : reading;
-
-    /// <summary>The rows of a test at its start: only the workspace admin.</summary>
-    internal OwnRows OwnRows()
+    /// <summary>The rows at its start of a test that shares the workspace admin with others.</summary>
+    private OwnRows OwnRows()
     {
-        OwnRows rows = new();
+        OwnRows rows = new() { HasSharedAdmin = true };
         rows.Add("people", AdminId);
         return rows;
     }
@@ -295,37 +262,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     private Task TerminateConnectionsAsync(string databaseName) => ExecuteAsync(
         _container.GetConnectionString(),
         $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{databaseName}' AND pid <> pg_backend_pid()");
-
-    /// <summary>
-    ///     Empties the few tables a test filled, but for <paramref name="keptTable" />, which is many times quicker than truncating all.
-    ///     The replica role turns foreign keys off, so any order works. The vacuum gives the pages back, so the next test's rows lie in order.
-    /// </summary>
-    private static async Task EmptyAsync(string database, string keptTable)
-    {
-        await using NpgsqlConnection connection = new(database);
-        await connection.OpenAsync();
-        List<string> filled = new();
-        await using (NpgsqlCommand find = new(FIND_FILLED_TABLES, connection))
-        {
-            find.Parameters.AddWithValue("kept", keptTable);
-            await using NpgsqlDataReader reader = await find.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-                filled.Add(reader.GetString(0));
-        }
-
-        if (filled.Count > 0)
-        {
-            string deletes = string.Concat(filled.Select(table => $"DELETE FROM {table};"));
-            await using NpgsqlCommand delete = new($"BEGIN; SET LOCAL session_replication_role = replica; {deletes} COMMIT", connection);
-            await delete.ExecuteNonQueryAsync();
-            await using NpgsqlCommand vacuum = new($"VACUUM {string.Join(", ", filled)}", connection);
-            await vacuum.ExecuteNonQueryAsync();
-        }
-
-        await using NpgsqlCommand restart = new(RESTART_SEQUENCES, connection);
-        restart.Parameters.AddWithValue("kept", keptTable);
-        await restart.ExecuteNonQueryAsync();
-    }
 
     /// <summary>Whether PostgreSQL can be reached at its container's own address, without Docker's proxy.</summary>
     private static async Task<bool> AnswersAsync(string address)

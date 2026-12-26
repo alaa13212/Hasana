@@ -10,7 +10,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class ProcessRoleTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromSeconds(30);
@@ -20,29 +19,33 @@ public sealed class ProcessRoleTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_queued_on_a_web_server_waits_through_a_restart_and_runs_on_a_worker()
     {
-        await postgres.EmptyAsync();
         GreetingInbox onWeb = new();
         GreetingInbox onWorker = new();
 
-        await using (HasanaServer web = new(postgres.SharedDatabase, HasanaServer.Greeting(ProcessRole.Web, onWeb)))
-        {
-            Assert.Contains("_framework/blazor.webassembly.js", await web.CreateClient().GetStringAsync("/", Ct));
-            Assert.Empty(web.Services.GetServices<IHostedService>().OfType<JobWorker>());
-            await using AsyncServiceScope scope = web.Services.CreateAsyncScope();
+        await using HasanaSession web = HasanaServer.Start(postgres, HasanaServer.Greeting(ProcessRole.Web, onWeb));
+        await web.StartWorkersAsync();
+        Assert.Contains("_framework/blazor.webassembly.js", await web.CreateClient().GetStringAsync("/", Ct));
+        Assert.Empty(web.Services.GetServices<BackgroundService>().OfType<JobWorker>());
+        await using (AsyncServiceScope scope = web.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<IJobQueue>().EnqueueAsync(new Greeting("web"), Ct);
-        }
 
+        await web.StopWorkersAsync();
         Assert.False(onWeb.Received.Task.IsCompleted);
-        await using (HasanaServer worker = new(postgres.SharedDatabase, HasanaServer.Greeting(ProcessRole.Worker, onWorker)))
-        {
-            HttpClient client = worker.CreateClient();
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/", Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/{RemoteRoutes.PREFIX}/About/GetAbout", null, Ct)).StatusCode);
-            Assert.Null(worker.Services.GetService<RemoteDispatcher>());
-            Assert.Equal("web", await onWorker.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
-        }
 
-        await using HasanaDbContext db = TestDatabase.Open(postgres.SharedDatabase);
+        await using HasanaSession worker = web.On(new HasanaServer(postgres.SharedDatabase, builder =>
+        {
+            HasanaServer.Greeting(ProcessRole.Worker, onWorker)(builder);
+            HasanaServer.WorkersStartedByTests(builder);
+        }));
+        HttpClient client = worker.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/{RemoteRoutes.PREFIX}/About/GetAbout", null, Ct)).StatusCode);
+        Assert.Null(worker.Services.GetService<RemoteDispatcher>());
+        await worker.StartWorkersAsync();
+        Assert.Equal("web", await onWorker.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        await worker.StopWorkersAsync();
+
+        await using HasanaDbContext db = worker.OpenDatabase();
         Assert.Empty(await db.Jobs.ToListAsync(Ct));
     }
 }

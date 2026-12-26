@@ -19,7 +19,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>When the goals of <see cref="GoalStatusUpdateTestsBase" />, made in December 2026 for the year 2027, remind their owners, and how their Status cadence changes.</summary>
-[Collection<OrganisationTests>]
 public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUpdateTestsBase(postgres, isIsolated: true)
 {
     private static readonly DateOnly JANUARY_DUE = new(2027, 1, 31);

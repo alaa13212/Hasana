@@ -7,7 +7,6 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Agents allowed from a password session while the provider's groups are the Team source.</summary>
-[Collection<OrganisationTests>]
 public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -70,9 +69,7 @@ public sealed class PasswordAgentsUnderGroupsTests(PostgresContainer postgres) :
         Server.Provider.WhileConfigurationIsRead = async () =>
         {
             asked++;
-            await using HasanaDbContext db = Server.OpenDatabase();
-            held += await db.Database.SqlQueryRaw<int>(
-                "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'").SingleAsync(Ct);
+            held += await Server.CountIdleTransactionsAsync();
         };
 
         Assert.Equal(HttpStatusCode.OK, (await Server.Agents.PostTokenAsync(form)).Status);

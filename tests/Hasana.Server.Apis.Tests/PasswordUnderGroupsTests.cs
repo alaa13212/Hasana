@@ -14,7 +14,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Whose password signs them in, and keeps a session going, while the provider's groups are the Team source.</summary>
-[Collection<OrganisationTests>]
 public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string MEMBER_EMAIL = "mona@alnoor.example";
@@ -43,9 +42,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
     public async ValueTask InitializeAsync()
     {
-        await postgres.EmptyAsync();
-        HasanaServer host = new(postgres.SharedDatabase, HasanaServer.Email(_outbox));
-        _server = new HasanaSession(host, host.Clock, () => host.DisposeAsync());
+        _server = HasanaServer.Start(postgres, HasanaServer.Email(_outbox));
         await _server.Api<ISetupService>(_huda).SetUpAsync(SetupTests.Form(), Ct);
         await SignInProviderTests.ConnectAsync(_server, _huda);
         await _server.Api<ITeamSourceService>(_huda).MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);

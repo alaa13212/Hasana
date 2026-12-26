@@ -15,7 +15,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class NoticeChoiceTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
     public static readonly TheoryData<NoticeTopic> TOPICS = new(Enum.GetValues<NoticeTopic>());

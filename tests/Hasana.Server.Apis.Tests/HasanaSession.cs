@@ -33,11 +33,11 @@ internal sealed class HasanaSession : IAsyncDisposable
     private readonly Func<ValueTask>? _onDispose;
     private readonly ConcurrentDictionary<(CookieContainer Cookies, DelegatingHandler? Language), IServiceScope> _clients = new();
 
-    private readonly CallingTest? _test;
-    private readonly DbContextOptions<HasanaDbContext>? _database;
+    private readonly CallingTest _test;
+    private readonly DbContextOptions<HasanaDbContext> _database;
     private readonly List<BackgroundService> _workers = new();
 
-    private OutsideWorld World => _test?.World ?? _server.Own;
+    private OutsideWorld World => _test.World;
 
     public FakeTimeProvider Clock { get; }
 
@@ -71,19 +71,12 @@ internal sealed class HasanaSession : IAsyncDisposable
     {
         get
         {
-            _test?.Enter();
+            _test.Enter();
             return _server.Services;
         }
     }
 
     public AgentClientCalls Agents => new(this);
-
-    public HasanaSession(HasanaServer server, FakeTimeProvider clock, Func<ValueTask>? onDispose = null)
-    {
-        _server = server;
-        Clock = clock;
-        _onDispose = onDispose;
-    }
 
     /// <summary>A session of one test on a server that all tests share, whose clock starts at <paramref name="start" />. <paramref name="rows" /> are those the test has added already.</summary>
     public HasanaSession(HasanaServer server, DateTimeOffset start, Reading reading, OwnRows rows, Func<ValueTask>? onDispose = null)
@@ -93,7 +86,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         Clock = new FakeTimeProvider(start);
         _test = new CallingTest(new OutsideWorld(Clock), reading, rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new OwnNames(_test), new Connections(_test));
+        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test, reading == Reading.Own ? [] : QUEUES), new OwnInstall(_test), new Connections(_test));
         _database = options.Options;
     }
 
@@ -101,13 +94,13 @@ internal sealed class HasanaSession : IAsyncDisposable
     public void Intercept(params DbCommandInterceptor[] interceptors)
     {
         foreach (DbCommandInterceptor interceptor in interceptors)
-            _test!.Interceptors.Enqueue(interceptor);
+            _test.Interceptors.Enqueue(interceptor);
     }
 
     /// <summary>Runs <paramref name="work" /> with <paramref name="setting" /> in force for this test.</summary>
     public async Task WithSettingAsync((string Key, string Value) setting, Func<Task> work)
     {
-        _test!.Settings[setting.Key] = setting.Value;
+        _test.Settings[setting.Key] = setting.Value;
         try
         {
             await work();
@@ -119,7 +112,7 @@ internal sealed class HasanaSession : IAsyncDisposable
     }
 
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
-    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test!.Reading, _test.Rows, () => server.DisposeAsync());
+    public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Reading, _test.Rows, () => server.DisposeAsync());
 
     /// <summary>Starts every background worker for this test alone.</summary>
     public async Task StartWorkersAsync()
@@ -135,9 +128,6 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Stops the server's background workers, so the test runs the jobs it needs itself; they start afresh for the next test.</summary>
     public async Task StopWorkersAsync()
     {
-        if (_test is null)
-            await _server.StopWorkersAsync();
-
         await Task.WhenAll(_workers.Select(worker => worker.StopAsync(CancellationToken.None)));
         _workers.Clear();
     }
@@ -156,7 +146,7 @@ internal sealed class HasanaSession : IAsyncDisposable
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
 
     /// <summary>Names this test on <paramref name="request" />, which no client of this session sends.</summary>
-    public void Mark(HttpRequest request) => request.Headers[CallingTest.HEADER] = _test!.Key;
+    public void Mark(HttpRequest request) => request.Headers[CallingTest.HEADER] = _test.Key;
 
     /// <summary>An HTTP client that sends this session's clock header on every request.</summary>
     public HttpClient CreateClient() => CreateDefaultClient();
@@ -184,13 +174,22 @@ internal sealed class HasanaSession : IAsyncDisposable
     public HubConnection Connect(CookieContainer cookies) => _server.Connect(cookies, _test);
 
     /// <summary>Direct access to the database backing this session.</summary>
-    public HasanaDbContext OpenDatabase() => _database is null ? TestDatabase.Open(_server.ConnectionString) : new HasanaDbContext(_database);
+    public HasanaDbContext OpenDatabase() => new(_database);
 
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
     public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count);
 
     /// <summary>Waits until no call of this test waits for a lock.</summary>
     public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0);
+
+    /// <summary>How many transactions the calls of this test hold open without a statement running.</summary>
+    public async Task<int> CountIdleTransactionsAsync()
+    {
+        int[] connections = [.. _test.Connections.Keys];
+        await using HasanaDbContext db = OpenDatabase();
+        return await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE pid = ANY({connections}) AND state LIKE 'idle in transaction%'")
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
 
     /// <summary>Sends the two calls while <paramref name="stall" /> holds up the first and the first the second; what each was refused for.</summary>
     public async Task<(Refusal? First, Refusal? Second)> InTurnAsync(FormattableString stall, (Func<Task> First, Func<Task> Second) calls)
@@ -222,12 +221,15 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Sends the notices that are due to Push devices, as the background worker does every second.</summary>
     public Task SendDueNoticesAsync() => AloneAsync(() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken), "notice_deliveries");
 
-    /// <summary>Runs <c>admin-link</c> against this session's database using this session's clock.</summary>
-    public Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>
-        _server.RunAdminLinkAsync(new CommandContext(output, Clock), answers);
+    /// <summary>Runs <c>admin-link</c> with <paramref name="answers" /> as the image would, for this test's install and with this session's clock.</summary>
+    public async Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers)
+    {
+        string database = await _test.Rows.ShowInstallAsync(Database, TestContext.Current.CancellationToken);
+        return await AdminLinkCommand.RunAsync([.. answers, $"--ConnectionStrings:Hasana={database}"], new CommandContext(output, Clock));
+    }
 
     /// <summary>Runs <paramref name="work" /> for this test, reading only its own rows in <paramref name="tables" />, or in every table when there are none or it is one that reads nothing of others.</summary>
-    public Task AloneAsync(Func<Task> work, params string[] tables) => _test is null ? work() : _test.RunAsync(() =>
+    public Task AloneAsync(Func<Task> work, params string[] tables) => _test.RunAsync(() =>
     {
         if (_test.Reading == Reading.WithOthers)
             OwnRows.ReadAlone(tables);
@@ -241,13 +243,9 @@ internal sealed class HasanaSession : IAsyncDisposable
             scope.Dispose();
 
         _clients.Clear();
-        if (_test is not null)
-        {
-            _test.World.Files.End();
-            await StopWorkersAsync();
-        }
-
-        _test?.Dispose();
+        World.Files.End();
+        await StopWorkersAsync();
+        _test.Dispose();
         if (_onDispose is not null)
             await _onDispose();
     }
@@ -255,18 +253,15 @@ internal sealed class HasanaSession : IAsyncDisposable
     private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough)
     {
         await using HasanaDbContext db = OpenDatabase();
-        while (!isEnough(await (_database is null ? AllBlocked(db) : BlockedAmong(db, [.. _test!.Connections.Keys])).SingleAsync(TestContext.Current.CancellationToken)))
+        while (!isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(TestContext.Current.CancellationToken)))
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
     }
-
-    private static IQueryable<int> AllBlocked(HasanaDbContext db) =>
-        db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
 
     /// <summary>How many of <paramref name="connections" /> wait for a lock.</summary>
     private static IQueryable<int> BlockedAmong(HasanaDbContext db, int[] connections) =>
         db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE pid = ANY({connections}) AND wait_event_type = 'Lock'");
 
-    private DelegatingHandler[] ForTest() => _test is null ? [] : [new CallingTest.Handler(_test)];
+    private DelegatingHandler[] ForTest() => [new CallingTest.Handler(_test)];
 
     private IServiceScope BuildClientScope((CookieContainer Cookies, DelegatingHandler? Language) client)
     {

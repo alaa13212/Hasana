@@ -17,7 +17,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task Without_email_the_workspace_admin_copies_the_link_and_the_invited_person_sets_a_password()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
 
@@ -37,7 +37,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task The_invited_person_signs_in_with_their_new_password()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         string email = UniqueEmail();
         SentInvite sent = await AdminInvites(server).InviteAsync(Form(form => form.Email = email), Ct);
         ISignInService signIn = server.Api<ISignInService>(new CookieContainer());
@@ -52,7 +52,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task With_email_the_invite_is_emailed_in_the_workspace_default_language()
     {
-        (HasanaSession server, Outbox outbox) = await postgres.EmailSessionAsync();
+        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
         await using HasanaSession lease = server;
         IInviteService admin = AdminInvites(server);
         string emailAddress = UniqueEmail();
@@ -70,7 +70,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task When_the_email_cannot_be_sent_the_link_can_still_be_copied()
     {
-        (HasanaSession server, Outbox outbox) = await postgres.EmailSessionAsync();
+        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
         await using HasanaSession lease = server;
         string email = UniqueEmail();
         using IDisposable failing = outbox.FailFor(email);
@@ -84,7 +84,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task An_invite_expires_unused_after_7_days()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
         SentInvite sent = await admin.InviteAsync(Form(form => form.Email = email), Ct);
@@ -105,7 +105,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task A_resent_invite_gets_a_fresh_link_good_for_7_more_days_and_the_old_link_stops_working()
     {
-        (HasanaSession server, Outbox outbox) = await postgres.EmailSessionAsync();
+        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
         await using HasanaSession lease = server;
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
@@ -126,7 +126,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task Inviting_the_same_email_again_resends_the_one_invite()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
         SentInvite first = await admin.InviteAsync(Form(form => form.Email = email), Ct);
@@ -140,7 +140,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task Inviting_someone_again_keeps_the_name_they_already_have()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
         SentInvite first = await admin.InviteAsync(Form(form => form.Email = email), Ct);
@@ -154,7 +154,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task An_accepted_invite_link_cannot_be_used_again()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = UniqueEmail();
         SentInvite sent = await admin.InviteAsync(Form(form => form.Email = email), Ct);
@@ -170,7 +170,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task The_new_password_needs_14_characters_and_no_other_rule()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         string email = UniqueEmail();
         SentInvite sent = await AdminInvites(server).InviteAsync(Form(form => form.Email = email), Ct);
         IInviteService invite = server.Api<IInviteService>();
@@ -184,7 +184,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task Inviting_someone_who_already_has_a_password_account_is_refused()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
@@ -196,7 +196,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [Fact]
     public async Task Only_a_workspace_admin_invites()
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         string email = UniqueEmail();
         SentInvite sent = await AdminInvites(server).InviteAsync(Form(form => form.Email = email), Ct);
         CookieContainer omarsBrowser = new();
@@ -214,7 +214,7 @@ public sealed class InviteTests(PostgresContainer postgres)
     [InlineData("Omar Haddad", false, Refusal.InvalidEmail)]
     public async Task An_invite_needs_a_name_and_an_email(string name, bool hasValidEmail, Refusal expected)
     {
-        await using HasanaSession server = await postgres.SharedSessionAsync();
+        await using HasanaSession server = postgres.SharedSession();
         IInviteService admin = AdminInvites(server);
         string email = hasValidEmail ? UniqueEmail() : "omar at alnoor";
 

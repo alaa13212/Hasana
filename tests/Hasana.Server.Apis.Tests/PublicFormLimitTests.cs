@@ -19,7 +19,6 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What keeps spam out of Public forms: the hidden question, the sum, and the limits by connection and by Form.</summary>
-[Collection<OrganisationTests>]
 public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private const string FORWARDED_HEADER = "X-Forwarded-For";

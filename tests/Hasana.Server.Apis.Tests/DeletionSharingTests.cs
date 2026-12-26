@@ -335,7 +335,7 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct);
         Task purge = PurgeExpiredAsync();
-        await WaitForBlockedStatementAsync();
+        await _workspace.WaitForBlockedAsync(1);
         await db.Database.ExecuteSqlAsync($"UPDATE tasks SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {task}", Ct);
         await transaction.CommitAsync(Ct);
         await purge;
@@ -481,7 +481,7 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
         await race.HoldRows(db);
         Task purge = IgnoringRefusalAsync(() => _adminDeletion.PurgeAsync(race.Form, Ct));
-        await WaitForBlockedStatementAsync();
+        await _workspace.WaitForBlockedAsync(1);
         await race.Restore(db);
         await transaction.CommitAsync(Ct);
         await purge;
@@ -491,15 +491,6 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
     {
         await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IPurges>().PurgeExpiredAsync(Ct);
-    }
-
-    private async Task WaitForBlockedStatementAsync()
-    {
-        await WaitUntilAsync(async () =>
-        {
-            await using HasanaDbContext db = _workspace.OpenDatabase();
-            return await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").SingleAsync(Ct) > 0;
-        }, () => { });
     }
 
     private static async Task WaitUntilAsync(Func<Task<bool>> isDone, Action poke)

@@ -11,7 +11,6 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What an admin who removes an allowed email domain ends, and whom it leaves alone.</summary>
-[Collection<OrganisationTests>]
 public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string KEPT = "alnoor.example";

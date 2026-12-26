@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class SecureCookieTests(PostgresContainer postgres)
 {
     private const string BROWSER_COOKIE = "hasana.browser";

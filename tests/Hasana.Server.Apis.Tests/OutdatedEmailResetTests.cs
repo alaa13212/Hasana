@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Password resets of Sara, whose sign-in provider gives another email than the one Hasana keeps because somebody else has it.</summary>
-[Collection<OrganisationTests>]
 public sealed class OutdatedEmailResetTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string KEPT = "sara@alnoor.example";

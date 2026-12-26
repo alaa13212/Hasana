@@ -10,7 +10,6 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Files and links that answer a Form, from their upload to the task they end on.</summary>
-[Collection<OrganisationTests>]
 public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(postgres)
 {
     private const int MEGABYTE = 1024 * 1024;

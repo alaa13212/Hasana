@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What the address GitHub delivers webhooks to reads, and how much of it at a time.</summary>
-[Collection<OrganisationTests>]
 public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifetime
 {
     /// <summary>A well-formed signature of nothing the app signed.</summary>
@@ -65,7 +64,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         Assert.False(unread.Asked.IsCompleted);
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task A_delivery_waits_for_a_place_and_is_taken_when_one_comes_free()
     {
         await ConnectAsync();
@@ -86,7 +85,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         Assert.All(await Task.WhenAll(held).WaitAsync(PATIENCE, Ct), status => Assert.Equal(StatusCodes.Status401Unauthorized, status));
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task A_delivery_no_place_comes_free_for_fails_unread()
     {
         await ConnectAsync();
@@ -110,7 +109,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         await Task.WhenAll(held).WaitAsync(PATIENCE, Ct);
     }
 
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task Senders_that_never_finish_lose_their_places()
     {
         await ConnectAsync();

@@ -25,7 +25,6 @@ namespace Hasana.Server.Apis.Tests;
 ///     Changes whose caller loses the right to them while the change waits for a lock: Sara leads Studio, Lina leads Art below it, where Dina dispatches, Omar belongs to
 ///     no team and Noor is a workspace admin.
 /// </summary>
-[Collection<OrganisationTests>]
 public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     /// <summary>The advisory lock a change of the GitHub connection holds.</summary>

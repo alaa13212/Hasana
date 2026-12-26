@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class JobWorkerTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromSeconds(30);
@@ -16,19 +15,16 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_mid_run_counts_that_attempt_and_retries_later()
     {
-        await postgres.EmptyAsync();
-        string database = postgres.SharedDatabase;
-        Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(database, MigrateCommand.NAME));
-        long crashed = await QueueAsync(database, ClaimedJob(new Greeting("crashed"), attempts: 1));
+        Assert.Equal(ExitCodes.SUCCESS, await HasanaImage.RunAsync(postgres.SharedDatabase, MigrateCommand.NAME));
         GreetingInbox inbox = new() { ShouldFail = true };
+        await using HasanaSession worker = HasanaServer.Start(postgres, HasanaServer.Greeting(ProcessRole.Worker, inbox));
+        long crashed = await QueueAsync(worker, ClaimedJob(new Greeting("crashed"), attempts: 1));
 
-        await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
-        {
-            worker.StartServer();
-            Assert.Equal("crashed", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
-        }
+        await worker.StartWorkersAsync();
+        Assert.Equal("crashed", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        await worker.StopWorkersAsync();
 
-        Job job = await ReadAsync(database, crashed);
+        Job job = await ReadAsync(worker, crashed);
         Assert.Equal(2, job.Attempts);
         Assert.Null(job.LeasedUntil);
         Assert.Equal(HasanaServer.START + JobLeases.RetryDelay(2), job.RunAt);
@@ -39,18 +35,15 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_that_fails_its_last_attempt_is_marked_failed()
     {
-        await postgres.EmptyAsync();
-        string database = postgres.SharedDatabase;
-        long last = await QueueAsync(database, ClaimedJob(new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1));
         GreetingInbox inbox = new() { ShouldFail = true };
+        await using HasanaSession worker = HasanaServer.Start(postgres, HasanaServer.Greeting(ProcessRole.Worker, inbox));
+        long last = await QueueAsync(worker, ClaimedJob(new Greeting("last"), attempts: JobLeases.MAX_ATTEMPTS - 1));
 
-        await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
-        {
-            worker.StartServer();
-            Assert.Equal("last", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
-        }
+        await worker.StartWorkersAsync();
+        Assert.Equal("last", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        await worker.StopWorkersAsync();
 
-        Job job = await ReadAsync(database, last);
+        Job job = await ReadAsync(worker, last);
         Assert.Equal(JobLeases.MAX_ATTEMPTS, job.Attempts);
         Assert.Equal(HasanaServer.START, job.FailedAt);
     }
@@ -58,22 +51,19 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
     [Fact]
     public async Task A_job_whose_worker_stopped_on_its_last_attempt_fails_without_running_again()
     {
-        await postgres.EmptyAsync();
-        string database = postgres.SharedDatabase;
-        long abandoned = await QueueAsync(database, ClaimedJob(new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS));
-        long due = await QueueAsync(database, ClaimedJob(new Greeting("due"), attempts: 0));
         GreetingInbox inbox = new();
+        await using HasanaSession worker = HasanaServer.Start(postgres, HasanaServer.Greeting(ProcessRole.Worker, inbox));
+        long abandoned = await QueueAsync(worker, ClaimedJob(new Greeting("abandoned"), attempts: JobLeases.MAX_ATTEMPTS));
+        long due = await QueueAsync(worker, ClaimedJob(new Greeting("due"), attempts: 0));
 
-        await using (HasanaServer worker = new(database, HasanaServer.Greeting(ProcessRole.Worker, inbox)))
-        {
-            worker.StartServer();
-            Assert.Equal("due", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
-        }
+        await worker.StartWorkersAsync();
+        Assert.Equal("due", await inbox.Received.Task.WaitAsync(JOB_TIMEOUT, Ct));
+        await worker.StopWorkersAsync();
 
-        Job job = await ReadAsync(database, abandoned);
+        Job job = await ReadAsync(worker, abandoned);
         Assert.Equal(JobLeases.MAX_ATTEMPTS, job.Attempts);
         Assert.Equal(HasanaServer.START, job.FailedAt);
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = worker.OpenDatabase();
         Assert.False(await db.Jobs.AnyAsync(queued => queued.Id == due, Ct));
     }
 
@@ -87,17 +77,17 @@ public sealed class JobWorkerTests(PostgresContainer postgres)
         LeasedUntil = attempts == 0 ? null : HasanaServer.START - TimeSpan.FromMinutes(1),
     };
 
-    private static async Task<long> QueueAsync(string database, Job job)
+    private static async Task<long> QueueAsync(HasanaSession worker, Job job)
     {
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = worker.OpenDatabase();
         db.Jobs.Add(job);
         await db.SaveChangesAsync(Ct);
         return job.Id;
     }
 
-    private static async Task<Job> ReadAsync(string database, long id)
+    private static async Task<Job> ReadAsync(HasanaSession worker, long id)
     {
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = worker.OpenDatabase();
         return await db.Jobs.SingleAsync(job => job.Id == id, Ct);
     }
 }

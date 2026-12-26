@@ -169,25 +169,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         return (await signIn.GetStateAsync(TestContext.Current.CancellationToken)).Person;
     }
 
-    /// <summary>Has the server forget what it read from the database at its start.</summary>
-    public void Forget() => Services.GetRequiredService<IStartConfiguration>().Forget();
-
     /// <summary>The background workers of a server built with <see cref="WorkersStartedByTests" />.</summary>
     internal IEnumerable<Type> WorkerTypes => Services.GetServices<BackgroundService>().Select(worker => worker.GetType());
-
-    /// <summary>Starts the background workers of a server built with <see cref="WorkersStartedByTests" />, as a fresh server starts them.</summary>
-    public async Task StartWorkersAsync()
-    {
-        foreach (BackgroundService worker in Services.GetServices<BackgroundService>())
-            await worker.StartAsync(CancellationToken.None);
-    }
-
-    /// <summary>Stops the background workers of a server built with <see cref="WorkersStartedByTests" />, cancelling whatever they run.</summary>
-    public async Task StopWorkersAsync()
-    {
-        foreach (BackgroundService worker in Services.GetServices<BackgroundService>())
-            await worker.StopAsync(CancellationToken.None);
-    }
 
     /// <summary>An HTTP client that follows redirects and keeps cookies. Tests on several threads may ask for one at once.</summary>
     public new HttpClient CreateClient() => CreateDefaultClient(new RedirectHandler(), new CookieContainerHandler());
@@ -211,26 +194,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         await base.DisposeAsync();
     }
 
-    /// <summary>A session on the shared server of an install that is not set up yet.</summary>
-    internal static async Task<HasanaSession> StartAsync(PostgresContainer postgres)
-    {
-        await postgres.EmptyAsync();
-        return postgres.Session();
-    }
-
-    /// <summary>
-    ///     Runs <c>admin-link</c> with <paramref name="answers" /> against this server's database as the image would,
-    ///     using <paramref name="context" />.
-    /// </summary>
-    internal Task<int> RunAdminLinkAsync(CommandContext context, params string[] answers)
-    {
-        string[] args = [.. answers, $"--ConnectionStrings:Hasana={connectionString}"];
-        return AdminLinkCommand.RunAsync(args, context);
-    }
-
-    /// <summary>Runs <c>admin-link</c> using this server's clock.</summary>
-    internal Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>
-        RunAdminLinkAsync(new CommandContext(output, Clock), answers);
+    /// <summary>A session on the shared server of an install that is not set up yet, or on a server of its own built with <paramref name="configure" />.</summary>
+    internal static HasanaSession Start(PostgresContainer postgres, Action<IWebHostBuilder>? configure = null) => postgres.NewInstall(configure);
 
     /// <summary>Configuration for a server in <paramref name="role" /> that runs <see cref="Greeting" /> jobs into <paramref name="inbox" />.</summary>
     internal static Action<IWebHostBuilder> Greeting(ProcessRole role, GreetingInbox inbox) => builder =>
@@ -343,7 +308,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
-            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new OwnNames(null), new Connections(null)));
+            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new OwnInstall(null), new Connections(null)));
             ServiceDescriptor settings = services.Last(descriptor => descriptor.ServiceType == typeof(IConfiguration));
             services.AddSingleton<IConfiguration>(provider => new CallingTestConfiguration((IConfiguration)(settings.ImplementationInstance ?? settings.ImplementationFactory!(provider))));
             services.AddHttpContextAccessor();
@@ -357,6 +322,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Push));
             services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = FakeTurnstile.ANSWER_TIMEOUT).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Turnstile));
             services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Slack));
+            services.AddSingleton<IStartConfiguration>(provider => new OwnStartConfiguration(() => World, provider.GetRequiredService<IProviderClient>(), provider.GetRequiredService<TimeProvider>()));
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });

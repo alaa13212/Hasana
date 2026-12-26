@@ -9,6 +9,7 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
@@ -50,7 +51,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     /// <summary>Starts a workspace on the shared set-up server and database.</summary>
-    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres) => SignedInAsAdmin(new TestWorkspace(postgres, await postgres.SharedSessionAsync()));
+    public static async Task<TestWorkspace> StartAsync(PostgresContainer postgres) => SignedInAsAdmin(new TestWorkspace(postgres, postgres.SharedSession()));
 
     /// <summary>Starts a workspace on the shared set-up server with the extra MCP test tools registered.</summary>
     public static Task<TestWorkspace> StartWithAgentToolsAsync(PostgresContainer postgres) => StartAloneAsync(postgres, ServerKind.AgentTools);
@@ -60,20 +61,19 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     /// <summary>Starts a workspace on its own isolated database and a pooled server that runs <paramref name="kind" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, ServerKind kind = ServerKind.Web) =>
-        SignedInAsAdmin(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
+        await WithOwnAdminAsync(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
 
     /// <summary>Starts a workspace on its own isolated database and a server built for it with <paramref name="configure" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
     {
-        await postgres.StartOverAsync();
         HasanaServer server = new(postgres.SharedDatabase, builder =>
         {
             configure(builder);
             HasanaServer.WorkersStartedByTests(builder);
         });
-        HasanaSession session = new(server, HasanaServer.START, PostgresContainer.ReadingOf(Reading.Own), postgres.OwnRows(), () => server.DisposeAsync());
+        HasanaSession session = new(server, HasanaServer.START, Reading.Own, new OwnRows(), () => server.DisposeAsync());
         await session.StartWorkersAsync();
-        return SignedInAsAdmin(new TestWorkspace(postgres, session));
+        return await WithOwnAdminAsync(new TestWorkspace(postgres, session));
     }
 
     /// <summary>Fails unless <paramref name="call" /> is refused with <paramref name="expected" />.</summary>
@@ -265,8 +265,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     private async Task<Member> AddAccountAsync(AccountSpec account)
     {
-        string slug = account.Name.Replace(' ', '.').ToLowerInvariant();
-        string email = $"{slug}.{_postgres.NextUniqueId()}@alnoor.example";
+        string email = account.Email ?? $"{account.Name.Replace(' ', '.').ToLowerInvariant()}.{_postgres.NextUniqueId()}@alnoor.example";
         Person person = new()
         {
             Name = account.Name,
@@ -275,6 +274,9 @@ internal sealed class TestWorkspace : IAsyncDisposable
             IsWorkspaceAdmin = account.IsAdmin,
             CreatedAt = HasanaServer.START,
         };
+        if (account.Language is { } language)
+            person.Language = language;
+
         await using (HasanaDbContext db = Server.OpenDatabase())
         {
             db.People.Add(person);
@@ -291,6 +293,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
     private Member SignedIn(CookieContainer browser, (long Id, string Email) account) =>
         new(account.Id, account.Email, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser), Server.Api<ITaskDateService>(browser), Server.Api<ITaskUndoService>(browser));
 
+    /// <summary><paramref name="workspace" /> with a workspace admin of its own, like the one all share.</summary>
+    private static async Task<TestWorkspace> WithOwnAdminAsync(TestWorkspace workspace)
+    {
+        SetupForm form = SetupTests.Form();
+        workspace.Admin = await workspace.AddAccountAsync(new AccountSpec(form.AdminName, IsAdmin: true) { Email = form.AdminEmail.ToLowerInvariant(), Language = form.AdminLanguage });
+        return workspace;
+    }
+
     private static TestWorkspace SignedInAsAdmin(TestWorkspace workspace)
     {
         workspace.Admin = workspace.SignedIn(workspace._postgres.NewAdminBrowser(), (workspace._postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
@@ -303,7 +313,13 @@ internal sealed class TestWorkspace : IAsyncDisposable
         return hasher.HashPassword(new Person(), SetupTests.PASSWORD);
     }
 
-    private readonly record struct AccountSpec(string Name, bool IsAdmin, (long TeamId, TeamRole Role)? Seat = null);
+    private readonly record struct AccountSpec(string Name, bool IsAdmin, (long TeamId, TeamRole Role)? Seat = null)
+    {
+        /// <summary>The account's email; one no other has when it is null.</summary>
+        public string? Email { get; init; }
+
+        public Language? Language { get; init; }
+    }
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
     internal sealed record Member(long Id, string Email, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests, ITaskDateService Dates, ITaskUndoService Undo)

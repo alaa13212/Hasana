@@ -12,7 +12,6 @@ using Hasana.Application.Reviews;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Every entity of the model says what its change reaches, and the ones whose change once left a watched screen stale reach it.</summary>
-[Collection<OrganisationTests>]
 public sealed class EntityReachTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

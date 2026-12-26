@@ -16,7 +16,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What a project's Report counts. The clock starts on Tuesday 8 December 2026 at noon, and Friday and Saturday are outside the work week.</summary>
-[Collection<OrganisationTests>]
 public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

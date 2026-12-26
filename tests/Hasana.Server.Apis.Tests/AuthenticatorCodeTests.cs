@@ -18,7 +18,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -411,7 +410,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task A_password_reset_does_not_replace_the_code_so_the_member_still_signs_in_with_one()
     {
-        (HasanaSession server, Outbox outbox) = await postgres.EmailSessionAsync();
+        (HasanaSession server, Outbox outbox) = postgres.EmailSession();
         await using Install install = await InviteOmarAsync(server, postgres.NewAdminBrowser());
         string secret = await install.OmarAddsACodeAsync();
         await install.Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = install.OmarEmail }, Ct);
@@ -499,11 +498,11 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     private static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
         Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
-    private async Task<Install> SharedInstallAsync() => await InviteOmarAsync(await postgres.SharedSessionAsync(), postgres.NewAdminBrowser());
+    private async Task<Install> SharedInstallAsync() => await InviteOmarAsync(postgres.SharedSession(), postgres.NewAdminBrowser());
 
     private async Task<Install> IsolatedInstallAsync()
     {
-        HasanaSession server = await HasanaServer.StartAsync(postgres);
+        HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
         return await InviteOmarAsync(server, adminBrowser);

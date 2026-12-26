@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text.RegularExpressions;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -15,19 +16,42 @@ internal sealed partial class OwnRows
 {
     private static readonly AsyncLocal<IReadOnlySet<string>?> READ_ALONE = new();
 
-    /// <summary>The tables read whole by every test: those with rows no context adds, and tags, which have one name across the install.</summary>
-    private static readonly HashSet<string> WHOLE_TABLES = ["agent_authorization_codes", "data_protection_keys", "dependencies", "goal_values", "invites", "my_task_sections", "opened_reports", "seen_groups", "tags", "used_sums", "wrong_password_counts"];
+    /// <summary>The tables read whole by every test: those with rows no context adds.</summary>
+    private static readonly HashSet<string> WHOLE_TABLES = ["admin_sign_in_links", "agent_authorization_codes", "data_protection_keys", "goal_values", "invites", "my_task_sections", "opened_reports"];
 
     /// <summary>The highest id any test noted in each table.</summary>
     private static readonly ConcurrentDictionary<string, long> NEWEST = new();
 
+    private static long _count;
+
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<object, bool>> _ids = new();
+
+    /// <summary>What names the test in the rows of its <see cref="OwnInstall" />.</summary>
+    public string Key { get; } = Interlocked.Increment(ref _count).ToInvariantString();
+
+    /// <summary>Whether the test starts on the install that is set up for all, rather than on one nobody has set up.</summary>
+    public bool IsSetUp { get; init; } = true;
+
+    /// <summary>Whether the workspace admin of all is the test's too.</summary>
+    public bool HasSharedAdmin { get; init; }
 
     /// <summary>The ids of the test's own rows of the table that <paramref name="own" /> goes by, as the parameter its condition names.</summary>
     private NpgsqlParameter IdsFor(OwnColumn own)
     {
         IEnumerable<object> ids = _ids.TryGetValue(own.Owner, out ConcurrentDictionary<object, bool>? noted) ? noted.Keys : [];
         return own.IsGuid ? new NpgsqlParameter<Guid[]>(own.Parameter, ids.Cast<Guid>().ToArray()) : new NpgsqlParameter<long[]>(own.Parameter, ids.Cast<long>().ToArray());
+    }
+
+    /// <summary>Shows a program that does not know tests this test's people alone; the address of <paramref name="database" /> it finds them at.</summary>
+    public async Task<string> ShowInstallAsync(string database, CancellationToken cancellationToken)
+    {
+        string schema = $"install_{Key}";
+        string shared = HasSharedAdmin ? "''" : $"'{Key}'";
+        await using NpgsqlConnection connection = new(database);
+        await connection.OpenAsync(cancellationToken);
+        await using NpgsqlCommand show = new($"CREATE SCHEMA IF NOT EXISTS {schema}; CREATE OR REPLACE VIEW {schema}.people AS SELECT * FROM public.people WHERE test IN ({shared}, '{Key}')", connection);
+        await show.ExecuteNonQueryAsync(cancellationToken);
+        return new NpgsqlConnectionStringBuilder(database) { SearchPath = $"{schema},public", Pooling = false }.ConnectionString;
     }
 
     /// <summary>Counts the row of <paramref name="table" /> with this id, a number or a <see cref="Guid" />, among the test's own.</summary>
@@ -106,19 +130,24 @@ internal sealed partial class OwnRows
             IReadOnlySet<string>? alone = only is null ? READ_ALONE.Value : always.ToHashSet();
             if (alone is null && text.StartsWith(CLIENT_REMOVAL, StringComparison.Ordinal))
                 alone = new HashSet<string> { "agent_clients" };
-            if (alone is null || (only ?? CallingTest.Current) is not { Reading: not Reading.Everything } test || eventData.Context is not { } db)
+            bool isOnInstall = OwnInstall.IsNamedIn(text);
+            if (alone is null && !isOnInstall || (only ?? CallingTest.Current) is not { } test || eventData.Context is not { } db)
                 return;
 
             Dictionary<string, OwnColumn> columns = COLUMNS.GetOrAdd(db.Model, OwnColumns);
             HashSet<OwnColumn> read = [];
+            bool isVersioned = text.Contains("xmin", StringComparison.Ordinal);
             bool isBatch = text.Contains(";\n", StringComparison.Ordinal);
             foreach (Match changed in ChangedTable().Matches(text).Reverse())
             {
-                if (Find(changed) is { } column)
-                    text = WithCondition(text, changed.Index, column.Condition(changed.Groups["alias"].Value));
+                if (ConditionOf(changed) is { } condition)
+                    text = WithCondition(text, changed.Index, condition);
             }
 
-            command.CommandText = ReadTables().Replace(text, match => Find(match) is { } own ? OwnOf(match, own) : match.Value);
+            command.CommandText = ReadTables().Replace(text, match => ConditionOf(match) is { } condition ? OwnOf(match, condition, isVersioned) : match.Value);
+            if (isOnInstall)
+                command.Parameters.Add(OwnInstall.Parameter(test.Rows));
+
             foreach (OwnColumn own in read.DistinctBy(own => own.Parameter))
             {
                 command.Parameters.Add(test.Rows.IdsFor(own));
@@ -126,34 +155,41 @@ internal sealed partial class OwnRows
                     command.Parameters.Add(new NpgsqlParameter<long>(own.NewestParameter, NEWEST.GetValueOrDefault(own.Owner)));
             }
 
-            OwnColumn? Find(Match match)
+            string? ConditionOf(Match match)
             {
                 string table = match.Groups["table"].Value;
-                if (alone.Count > 0 && !alone.Contains(table) || !columns.TryGetValue(table, out OwnColumn? own))
+                bool isChange = match.Groups["change"].Success;
+                string alias = isChange && match.Groups["alias"].Success ? match.Groups["alias"].Value : table;
+                if (OwnInstall.Holds(table))
+                    return OwnInstall.Condition(test.Rows, table, alias);
+
+                if (alone is null || isChange && !match.Groups["alias"].Success || alone.Count > 0 && !alone.Contains(table) || !columns.TryGetValue(table, out OwnColumn? own))
                     return null;
 
                 own = own with { IsNewRead = isBatch && !own.IsGuid };
                 read.Add(own);
-                return own;
+                return own.Condition(alias);
             }
         }
 
-        /// <summary>The test's own rows of the table that <paramref name="match" /> reads, under the name the statement gives it.</summary>
-        private static string OwnOf(Match match, OwnColumn own)
+        /// <summary>The rows with <paramref name="condition" /> of the table that <paramref name="match" /> reads, under the name the statement gives it, with the version of each when <paramref name="isVersioned" />.</summary>
+        private static string OwnOf(Match match, string condition, bool isVersioned)
         {
             string table = match.Groups["table"].Value;
             string alias = match.Groups["alias"].Success ? match.Groups["alias"].Value : table;
-            return $"{match.Groups["start"].Value}(SELECT * FROM {table} WHERE {own.Condition(table)}) AS {alias}";
+            string columns = isVersioned ? "xmin, *" : "*";
+            return $"{match.Groups["start"].Value}(SELECT {columns} FROM {table} WHERE {condition}) AS {alias}";
         }
 
         /// <summary>The statements with <paramref name="condition" /> added to the one that starts at <paramref name="start" />, past the conditions of the queries inside it.</summary>
         private static string WithCondition(string statements, int start, string condition)
         {
             const string WHERE = "WHERE ";
+            const string RETURNING = "RETURNING ";
             int depth = 0;
             int? asked = null;
             int end = start;
-            for (; end < statements.Length && (depth > 0 || statements[end] != ';'); end++)
+            for (; end < statements.Length && (depth > 0 || statements[end] != ';' && string.CompareOrdinal(statements, end, RETURNING, 0, RETURNING.Length) != 0); end++)
             {
                 if (statements[end] == '(')
                     depth++;
@@ -164,8 +200,8 @@ internal sealed partial class OwnRows
             }
 
             return asked is { } at
-                ? $"{statements[..at]}{condition} AND ({statements[at..end]}){statements[end..]}"
-                : $"{statements[..end]} WHERE {condition}{statements[end..]}";
+                ? $"{statements[..at]}{condition} AND ({statements[at..end]}) {statements[end..]}"
+                : $"{statements[..end]} WHERE {condition} {statements[end..]}";
         }
 
         private static Dictionary<string, OwnColumn> OwnColumns(IModel model)
@@ -196,7 +232,7 @@ internal sealed partial class OwnRows
         [GeneratedRegex(@"(?<start>(?<!DELETE )\bFROM\s+|\bJOIN\s+)(?<table>[a-z_]+)\b(?!\s*\()(?:\s+(?:AS\s+)?(?<alias>[a-z]\w*))?")]
         private static partial Regex ReadTables();
 
-        [GeneratedRegex(@"^(?:DELETE FROM|UPDATE) (?<table>[a-z_]+) AS (?<alias>\w+)\b", RegexOptions.Multiline)]
+        [GeneratedRegex(@"^(?<change>DELETE FROM|UPDATE) (?<table>[a-z_]+)(?: AS (?<alias>\w+))?\b", RegexOptions.Multiline)]
         private static partial Regex ChangedTable();
     }
 

@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A sign-in provider that takes a request and does not answer it.</summary>
-[Collection<OrganisationTests>]
 public sealed class SlowProviderTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
@@ -21,7 +20,7 @@ public sealed class SlowProviderTests(PostgresContainer postgres)
     [Fact]
     public async Task Hasana_waits_10_seconds_for_an_answer()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
 
         using HttpClient http = server.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ProviderClient.HTTP_CLIENT_NAME);
 

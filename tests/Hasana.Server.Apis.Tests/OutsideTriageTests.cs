@@ -13,7 +13,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What a team may do with an Outside request, who becomes its Requester, and what it leaves out.</summary>
-[Collection<OrganisationTests>]
 public sealed class OutsideTriageTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private static readonly DateOnly TODAY = new(2026, 12, 14);

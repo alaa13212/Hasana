@@ -17,7 +17,6 @@ using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class OrganisationSettingsTests(PostgresContainer postgres)
 {
     private const string MEMBER_EMAIL = "sara@alnoor.example";
@@ -291,32 +290,25 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
     /// </summary>
     private async Task<Install> SetUpAsync(int? uploadCeilingMegabytes = null)
     {
-        HasanaSession server;
-        if (uploadCeilingMegabytes is { } ceiling)
-        {
-            await postgres.EmptyAsync();
-            HasanaServer custom = new(postgres.SharedDatabase, builder =>
+        HasanaSession server = HasanaServer.Start(postgres, uploadCeilingMegabytes is { } ceiling
+            ? builder =>
             {
                 HasanaServer.WebOnly(builder);
                 builder.UseSetting(UploadCeiling.KEY, ceiling.ToInvariantString());
-            });
-            server = new HasanaSession(custom, custom.Clock, () => custom.DisposeAsync());
-        }
-        else
-            server = await HasanaServer.StartAsync(postgres);
-
+            }
+            : null);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
-        await AddMemberAsync(server.Database);
+        await AddMemberAsync(server);
         CookieContainer memberBrowser = new();
         await server.Api<ISignInService>(memberBrowser).SignInAsync(new PasswordSignIn { Email = MEMBER_EMAIL, Password = SetupTests.PASSWORD }, Ct);
         return new Install(server, adminBrowser, server.Api<IOrganisationSettingsService>(adminBrowser), server.Api<IOrganisationSettingsService>(memberBrowser));
     }
 
     /// <summary>Adds a person with a password account who is not a workspace admin, as an accepted invite would.</summary>
-    private static async Task AddMemberAsync(string database)
+    private static async Task AddMemberAsync(HasanaSession server)
     {
-        await using HasanaDbContext db = TestDatabase.Open(database);
+        await using HasanaDbContext db = server.OpenDatabase();
         Person member = new() { Name = "Sara Al-Qahtani", Email = MEMBER_EMAIL, CreatedAt = HasanaServer.START };
         member.PasswordHash = new PasswordHasher<Person>(Options.Create(new PasswordHasherOptions { IterationCount = 1 })).HashPassword(member, SetupTests.PASSWORD);
         db.People.Add(member);

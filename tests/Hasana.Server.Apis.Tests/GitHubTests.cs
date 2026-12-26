@@ -27,7 +27,6 @@ using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Pull request deliverables against a GitHub faked at the edge, its webhooks delivered in recorded payloads.</summary>
-[Collection<OrganisationTests>]
 public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static readonly ActorSummary BY_GITHUB = new(null, "GitHub", ActorKind.GitHub);

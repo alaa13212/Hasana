@@ -12,7 +12,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>When push to a browser stops though nobody turned it off there, and how it starts again.</summary>
-[Collection<OrganisationTests>]
 public sealed class PushQuietTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
     private static readonly TimeSpan LIMIT = TimeSpan.FromDays(3);

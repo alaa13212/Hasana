@@ -16,7 +16,6 @@ using ModelContextProtocol.Client;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Which Inbox items show as one row, how it is worded and counted, and what putting it away does.</summary>
-[Collection<OrganisationTests>]
 public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

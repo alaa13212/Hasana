@@ -17,7 +17,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Files someone without an account adds to a Public form, on an install with a malware scanner unless a test says otherwise.</summary>
-[Collection<OrganisationTests>]
 public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private const int MEGABYTE = 1024 * 1024;

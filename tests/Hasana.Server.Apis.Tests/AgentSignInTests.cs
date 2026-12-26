@@ -9,7 +9,6 @@ using static Hasana.Server.Apis.Tests.TestWorkspace;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What the person's way of signing in asks of an agent connection.</summary>
-[Collection<OrganisationTests>]
 public sealed class AgentSignInTests(PostgresContainer postgres)
 {
     private static readonly ProviderAccount HUDA = new("huda-at-provider", "huda@alnoor.example", Name: "Huda at the provider");

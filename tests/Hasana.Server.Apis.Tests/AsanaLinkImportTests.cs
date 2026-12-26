@@ -17,14 +17,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Recurring Asana tasks and the links between Asana tasks, as a load brings them in.</summary>
 public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    /// <summary>Makes every new link of Related tasks fail, as a broken link step would.</summary>
-    private const string REFUSE_RELATING = """
-        CREATE FUNCTION test_refuse_relating() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'relating refused'; END $$;
-        CREATE TRIGGER test_refuse_relating BEFORE INSERT ON related_tasks FOR EACH ROW EXECUTE FUNCTION test_refuse_relating();
-        """;
-
-    private const string ALLOW_RELATING = "DROP TRIGGER IF EXISTS test_refuse_relating ON related_tasks; DROP FUNCTION IF EXISTS test_refuse_relating();";
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -148,7 +140,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         await rival.Database.ExecuteSqlAsync($"INSERT INTO related_tasks (task_id, related_id) VALUES ({crowded}, {last}), ({last}, {crowded})", Ct);
 
         Task linking = _crawl.RunSliceAsync(load);
-        await Task.WhenAny(linking, WaitForBlockedAsync());
+        await Task.WhenAny(linking, _workspace.WaitForBlockedAsync(1));
         await relating.CommitAsync(Ct);
         await linking;
 
@@ -169,7 +161,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         await rival.Database.ExecuteSqlAsync($"UPDATE tasks SET description = {"Copy: https://app.asana.com/0/1001/2002 is checked"} WHERE id = {hero}", Ct);
 
         Task linking = _crawl.RunSliceAsync(load);
-        await Task.WhenAny(linking, WaitForBlockedAsync());
+        await Task.WhenAny(linking, _workspace.WaitForBlockedAsync(1));
         await editing.CommitAsync(Ct);
         await linking;
 
@@ -183,18 +175,8 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         OfferHeroLinkingCopy();
         long load = await _crawl.LoadUntilLinkingAsync();
         Dictionary<string, long> ids = await TaskIdsAsync();
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-            await db.Database.ExecuteSqlRawAsync(REFUSE_RELATING, Ct);
-
-        try
-        {
+        using (FailRelating())
             await Assert.ThrowsAnyAsync<Exception>(() => _crawl.RunSliceAsync(load));
-        }
-        finally
-        {
-            await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-            await db.Database.ExecuteSqlRawAsync(ALLOW_RELATING, Ct);
-        }
 
         await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
         {
@@ -321,22 +303,15 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     /// <summary>Runs the link step of the load with every new link of Related tasks failing, as often as it is tried.</summary>
     private async Task FailLinkingEveryTryAsync(long load)
     {
-        await using (HasanaDbContext db = _workspace.Server.OpenDatabase())
-            await db.Database.ExecuteSqlRawAsync(REFUSE_RELATING, Ct);
+        using FailingWrites failing = FailRelating();
+        for (int tried = 1; tried < IImportProgress.STEP_TRIES; tried++)
+            await Assert.ThrowsAnyAsync<Exception>(() => _crawl.RunSliceAsync(load));
 
-        try
-        {
-            for (int tried = 1; tried < IImportProgress.STEP_TRIES; tried++)
-                await Assert.ThrowsAnyAsync<Exception>(() => _crawl.RunSliceAsync(load));
-
-            await _crawl.RunSliceAsync(load);
-        }
-        finally
-        {
-            await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-            await db.Database.ExecuteSqlRawAsync(ALLOW_RELATING, Ct);
-        }
+        await _crawl.RunSliceAsync(load);
     }
+
+    /// <summary>Has every new link of Related tasks fail, as a broken link step would.</summary>
+    private FailingWrites FailRelating() => FailingWrites.Of(_workspace.Server, "INSERT INTO related_tasks ");
 
     private async Task<Dictionary<string, long>> TaskIdsAsync()
     {
@@ -352,12 +327,5 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
             INSERT INTO related_tasks (task_id, related_id)
             SELECT {taskId}, other FROM unnest({otherIds}) AS other UNION ALL SELECT other, {taskId} FROM unnest({otherIds}) AS other
             """, Ct);
-    }
-
-    private async Task WaitForBlockedAsync()
-    {
-        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync(Ct) == 0)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
     }
 }

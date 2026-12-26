@@ -18,7 +18,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The Rules that start on a day counted from a date of a task. The cast starts on Tuesday 8 December 2026 and works from Sunday to Thursday.</summary>
-[Collection<OrganisationTests>]
 public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBase(postgres)
 {
     private static readonly RuleTriggerForm ON_DUE_DATE = RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE);

@@ -21,7 +21,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Deleting Forms, bringing them back and removing them for good.</summary>
-[Collection<OrganisationTests>]
 public sealed class FormDeletionTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
     private IDeletionService Deletions => Of<IDeletionService>(Cast.Workspace.Admin);

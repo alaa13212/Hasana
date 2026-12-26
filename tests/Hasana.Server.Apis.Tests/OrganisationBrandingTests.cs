@@ -18,7 +18,6 @@ using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
-[Collection<OrganisationTests>]
 public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 {
     private const string SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>""";
@@ -31,7 +30,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task A_visitor_who_is_not_signed_in_sees_the_name_logo_and_colours()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         await admin.ChangeAsync(Form(form =>
@@ -52,7 +51,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task An_SVG_logo_is_served_so_that_it_can_run_nothing()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
         await admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(SVG))), Ct);
         long id = (await admin.GetAsync(Ct)).LogoId!.Value;
@@ -73,7 +72,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task A_replaced_logo_is_kept_for_workspace_admins_alone()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
         IOrganisationBrandingService admin = server.Api<IOrganisationBrandingService>(adminBrowser);
@@ -94,7 +93,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task Removing_the_logo_removes_the_dark_one_and_keeps_the_name()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
         await admin.ChangeAsync(Form(form =>
         {
@@ -111,7 +110,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task Each_changed_part_is_listed_with_its_old_and_new_value()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer adminBrowser = new();
         await server.Api<ISetupService>(adminBrowser).SetUpAsync(SetupTests.Form(), Ct);
         IOrganisationBrandingService admin = server.Api<IOrganisationBrandingService>(adminBrowser);
@@ -149,7 +148,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [InlineData("blue", "#8ab4f8", Refusal.InvalidBrandColour)]
     public async Task A_colour_that_does_not_read_or_stands_alone_is_refused(string? colour, string? darkColour, Refusal expected)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => admin.ChangeAsync(Form(form =>
@@ -168,7 +167,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [InlineData("GIF89a")]
     public async Task A_file_that_is_no_PNG_or_SVG_is_refused_and_not_kept(string content)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(
@@ -181,7 +180,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task A_logo_over_1_MB_and_a_dark_logo_without_a_logo_are_refused()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
         byte[] large = [.. PNG, .. new byte[LogoUpload.SIZE_LIMIT]];
 
@@ -196,7 +195,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task Removing_the_logo_while_another_adds_a_dark_one_never_leaves_a_dark_logo_alone()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
         for (int attempt = 0; attempt < 5; attempt++)
         {
@@ -214,7 +213,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task A_visitor_cannot_change_the_branding()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         await SetUpAsync(server);
 
         await Assert.ThrowsAnyAsync<Exception>(() => server.Api<IOrganisationBrandingService>().ChangeAsync(Form(), Ct));
@@ -223,7 +222,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task The_page_arrives_with_the_brand_colours_and_icons_and_without_a_logo_keeps_Hasanas()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
         using HttpClient visitor = server.CreateClient();
         string plain = await visitor.GetStringAsync("/sign-in", Ct);
@@ -252,8 +251,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task An_invite_email_carries_the_logo_the_button_colour_and_the_organisation_as_sender()
     {
         Outbox outbox = new();
-        await postgres.EmptyAsync();
-        await using HasanaServer server = new(postgres.SharedDatabase, HasanaServer.Email(outbox));
+        await using HasanaSession server = HasanaServer.Start(postgres, HasanaServer.Email(outbox));
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form =>
@@ -281,7 +279,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [InlineData(100_000, 1)]
     public async Task A_PNG_with_no_sane_size_or_a_cut_header_is_refused(int width, int height)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         foreach (byte[] broken in new[] { Png(width, height), PNG[..24] })
@@ -302,7 +300,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
                                    ]>
                                    <svg version="1.1" xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>
                                    """;
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         await admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(illustrator))), Ct);
@@ -315,7 +313,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task An_SVG_that_expands_without_bound_is_refused(string entities)
     {
         string svg = $"""<!DOCTYPE svg [{entities}]><svg xmlns="http://www.w3.org/2000/svg"><text>&x;</text></svg>""";
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(svg))), Ct));
@@ -327,7 +325,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task An_SVG_never_reads_what_its_entities_point_at()
     {
         const string svg = """<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///no/such/file">]><svg xmlns="http://www.w3.org/2000/svg"><text>&x;</text></svg>""";
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         IOrganisationBrandingService admin = await SetUpAsync(server);
 
         await admin.ChangeAsync(Form(form => form.Logo = Logo(Encoding.UTF8.GetBytes(svg))), Ct);
@@ -340,7 +338,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [InlineData("Al-Noor\tStudio")]
     public async Task A_name_with_a_control_character_is_refused_here_and_at_setup(string name)
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         SetupForm setup = SetupTests.Form();
         setup.OrganisationName = name;
         RefusedException atSetup = await Assert.ThrowsAsync<RefusedException>(() => server.Api<ISetupService>().SetUpAsync(setup, Ct));
@@ -357,8 +355,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     public async Task Invites_and_password_resets_go_without_the_logo_when_storage_fails_or_never_answers(bool isSilent)
     {
         Outbox outbox = new();
-        await postgres.EmptyAsync();
-        await using HasanaServer server = new(postgres.SharedDatabase, HasanaServer.Email(outbox));
+        await using HasanaSession server = HasanaServer.Start(postgres, HasanaServer.Email(outbox));
         CookieContainer browser = new();
         SetupForm setup = SetupTests.Form();
         await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);
@@ -379,7 +376,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     [Fact]
     public async Task An_invite_on_an_install_without_email_never_asks_storage_for_the_logo()
     {
-        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        await using HasanaSession server = HasanaServer.Start(postgres);
         CookieContainer browser = new();
         await server.Api<ISetupService>(browser).SetUpAsync(SetupTests.Form(), Ct);
         await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form => form.Logo = Logo(PNG)), Ct);
@@ -410,12 +407,11 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     ///     The read is over before the page is served: a query still running when its request ends puts its connection back in
     ///     the pool mid-read, and the next user of it waits for ever.
     /// </summary>
-    [Fact]
+    [Fact(DisableParallelization = true)]
     public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
     {
         LingeringQueryStop queries = new();
-        await postgres.EmptyAsync();
-        await using HasanaServer server = new(postgres.SharedDatabase, builder =>
+        await using HasanaSession server = HasanaServer.Start(postgres, builder =>
         {
             HasanaServer.WebOnly(builder);
             builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(queries)));
