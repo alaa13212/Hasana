@@ -446,30 +446,31 @@
         long? asked = NamedId;
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
-        await Task.WhenAll(queues, intake);
+        Task<IReadOnlyList<InboxItemView>> items = ReadItemsAsync(cancellationToken);
+        await Task.WhenAll(queues, intake, items);
         _queues = await queues;
         _intake = await intake;
-        _items = Shown switch
-        {
-            InboxView.Snoozed => await Inbox.GetSnoozedAsync(cancellationToken),
-            InboxView.Archived => await Inbox.GetArchivedAsync(cancellationToken),
-            InboxView.Intake => [],
-            InboxView.All => await ReadEverythingAsync(cancellationToken),
-            _ => await Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
-        };
+        _items = await items;
         Fold();
         _itemsView = _listedView;
         _itemsReadFor = asked;
     }
 
+    /// <summary>The items of the view shown; none for the Intakes.</summary>
+    private Task<IReadOnlyList<InboxItemView>> ReadItemsAsync(CancellationToken cancellationToken) => Shown switch
+    {
+        InboxView.Snoozed => Inbox.GetSnoozedAsync(cancellationToken),
+        InboxView.Archived => Inbox.GetArchivedAsync(cancellationToken),
+        InboxView.Intake => Task.FromResult<IReadOnlyList<InboxItemView>>([]),
+        InboxView.All => ReadEverythingAsync(cancellationToken),
+        _ => Inbox.GetItemsAsync(Queue!.Value, cancellationToken),
+    };
+
     /// <summary>Every queue's items in one feed.</summary>
     private async Task<IReadOnlyList<InboxItemView>> ReadEverythingAsync(CancellationToken cancellationToken)
     {
-        List<InboxItemView> items = [];
-        foreach (InboxQueueSummary summary in _queues!)
-            items.AddRange(await Inbox.GetItemsAsync(summary.Queue, cancellationToken));
-
-        return items.DistinctBy(item => item.Id).ToList();
+        IReadOnlyList<InboxItemView>[] queues = await Task.WhenAll(Enum.GetValues<InboxQueue>().Select(queue => Inbox.GetItemsAsync(queue, cancellationToken)));
+        return queues.SelectMany(items => items).DistinctBy(item => item.Id).ToList();
     }
 
     /// <summary>Puts the items read in rows: in a feed those with something new since the view was opened first, then the latest.</summary>

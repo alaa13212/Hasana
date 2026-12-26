@@ -17,6 +17,8 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
 
     private readonly Dictionary<LiveItem, List<Func<Task>>> _watchers = new();
+    /// <summary>What the hub answers to being asked for each watched item.</summary>
+    private readonly Dictionary<LiveItem, Task> _joins = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _disposal = new();
     private HubConnection? _connection;
@@ -26,21 +28,25 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
 
     public async Task<IAsyncDisposable> WatchAsync(LiveItem item, Func<Task> onChanged)
     {
+        Task joined;
         await _gate.WaitAsync();
         try
         {
             bool isNew = Add(item, onChanged);
             bool isAlreadyOpen = _connection?.State == HubConnectionState.Connected;
             if (isAlreadyOpen && isNew)
-                await TryInvokeAsync(LiveUpdateMessages.WATCH, item);
+                _joins[item] = TryInvokeAsync(LiveUpdateMessages.WATCH, item);
             else if (!isAlreadyOpen && !_isReturning && await TryOpenAsync() == Opening.Failed)
                 _ = ReturnAsync(null);
+
+            joined = _joins.GetValueOrDefault(item, Task.CompletedTask);
         }
         finally
         {
             _gate.Release();
         }
 
+        await joined;
         return new Watch(this, item, onChanged);
     }
 
@@ -57,16 +63,22 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     /// <summary>Stops running <paramref name="onChanged" /> for <paramref name="item" />, and stops the hub sending its updates once nobody here watches it.</summary>
     internal async Task StopAsync(LiveItem item, Func<Task> onChanged)
     {
+        Task left = Task.CompletedTask;
         await _gate.WaitAsync();
         try
         {
             if (Remove(item, onChanged))
-                await TryInvokeAsync(LiveUpdateMessages.UNWATCH, item);
+            {
+                _joins.Remove(item);
+                left = TryInvokeAsync(LiveUpdateMessages.UNWATCH, item);
+            }
         }
         finally
         {
             _gate.Release();
         }
+
+        await left;
     }
 
     /// <summary>Opens the connection when it is not open and asks the hub for every watched item.</summary>
@@ -160,7 +172,9 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
     private async Task WatchAllAsync()
     {
         foreach (LiveItem item in WatchedItems())
-            await TryInvokeAsync(LiveUpdateMessages.WATCH, item);
+            _joins[item] = TryInvokeAsync(LiveUpdateMessages.WATCH, item);
+
+        await Task.WhenAll(_joins.Values);
     }
 
     /// <summary>Adds a callback for an item; true when nobody watched the item before.</summary>

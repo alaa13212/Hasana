@@ -128,8 +128,9 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
-        await base.ReadAsync(cancellationToken);
+        Task<PortfolioDetail> detail = PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken);
+        await Task.WhenAll(detail, OrganisationCalendar.ReadAsync(cancellationToken));
+        Detail = await detail;
     }
 
     /// <summary>The portfolio with <paramref name="parentId" /> as the reader may read it, or null when they may not.</summary>

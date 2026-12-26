@@ -18,7 +18,7 @@ public abstract class PortfolioPageBase : ActingComponentBase
     protected IPortfolioService PortfolioService { get; set; } = null!;
 
     /// <summary>The portfolio as the caller may read it; null until it is read or when it cannot be.</summary>
-    protected PortfolioDetail? Detail { get; private set; }
+    protected PortfolioDetail? Detail { get; set; }
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.PortfolioList]

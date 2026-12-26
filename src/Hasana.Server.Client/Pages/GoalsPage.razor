@@ -270,9 +270,9 @@
     protected override async Task OnInitializedAsync()
     {
         DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
-        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
-        await OrganisationCalendar.ReadAsync(CancellationToken.None);
-        await ReadChoicesAsync();
+        Task<TeamList> teams = TeamService.GetTeamsAsync(CancellationToken.None);
+        await Task.WhenAll(teams, OrganisationCalendar.ReadAsync(CancellationToken.None), ReadChoicesAsync());
+        _teams = await teams;
     }
 
     protected override async Task OnParametersSetAsync()

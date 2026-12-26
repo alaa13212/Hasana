@@ -30,6 +30,9 @@ internal sealed class QueryCount : DbCommandInterceptor
     /// <summary>How many queries of the last <see cref="OfAsync" /> read <paramref name="table" />.</summary>
     public int OfTable(string table) => _sent.Count(query => query.Contains($"FROM {table} AS ", StringComparison.Ordinal));
 
+    /// <summary>How many queries of the last <see cref="OfAsync" /> hold <paramref name="text" />.</summary>
+    public int OfText(string text) => _sent.Count(query => query.ReplaceLineEndings("\n").Contains(text, StringComparison.Ordinal));
+
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         if (eventData.CommandSource != CommandSource.SaveChanges)

@@ -92,7 +92,6 @@
 
     private readonly AddHomeForm _form = new();
     private readonly HashSet<long> _folded = [];
-    private readonly Dictionary<long, IReadOnlyList<SectionView>> _homeSections = new();
     private IReadOnlyList<ProjectSummary> _candidates = [];
     private IReadOnlyList<SectionView> _sections = [];
 
@@ -139,26 +138,18 @@
             : [];
         if (_form.ProjectId is { } picked && _candidates.All(project => project.Id != picked))
             await PickProjectAsync(null);
-
-        foreach (TaskHomeView home in Detail.Homes.Where(home => home is { CanEdit: true, IsInherited: false } && IsStale(home)))
-            _homeSections[home.ProjectId] = await ProjectService.GetSectionChoicesAsync(home.ProjectId, cancellationToken);
     }
-
-    /// <summary>Whether the sections read for <paramref name="home" /> are missing, or lack or misname the one the task is in now.</summary>
-    private bool IsStale(TaskHomeView home) =>
-        !_homeSections.TryGetValue(home.ProjectId, out IReadOnlyList<SectionView>? sections)
-        || sections.FirstOrDefault(section => section.Id == home.SectionId) is not { } current
-        || current.Name != home.SectionName;
 
     /// <summary>
     ///     The sections the task may be moved between in <paramref name="home" />, no section first, and always the one it is in; null where the
     ///     person may not move it or there is no other section.
     /// </summary>
-    private IReadOnlyList<SectionView>? SectionsOf(TaskHomeView home)
+    private static IReadOnlyList<SectionView>? SectionsOf(TaskHomeView home)
     {
-        if (home is not { CanEdit: true, IsInherited: false } || !_homeSections.TryGetValue(home.ProjectId, out IReadOnlyList<SectionView>? sections))
+        if (home is not { CanEdit: true, IsInherited: false })
             return null;
 
+        IReadOnlyList<SectionView> sections = [SectionView.None, .. home.Sections];
         IReadOnlyList<SectionView> offered = sections.Any(section => section.Id == home.SectionId) ? sections : [.. sections, SectionView.From(home)];
         return offered.Count > 1 ? offered : null;
     }

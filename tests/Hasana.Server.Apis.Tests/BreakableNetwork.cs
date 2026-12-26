@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Hasana.Server.Client.LiveUpdates;
 
 namespace Hasana.Server.Apis.Tests;
@@ -6,6 +7,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class BreakableNetwork : DelegatingHandler
 {
     private readonly ChangeSignal _failures = new();
+    private readonly ConcurrentQueue<string> _sent = new();
 
     /// <summary>Whether requests fail before they reach the server.</summary>
     public bool IsBroken { get; set; }
@@ -19,8 +21,18 @@ public sealed class BreakableNetwork : DelegatingHandler
     /// <summary>Fails when a request that opens a connection fails within a short quiet time.</summary>
     public Task AssertNoFailureAsync() => _failures.AssertNoneAsync();
 
+    /// <summary>Waits until <paramref name="texts" /> were all sent to the server.</summary>
+    public async Task WaitForSentAsync(params string[] texts)
+    {
+        while (!texts.All(text => _sent.Any(sent => sent.Contains(text, StringComparison.Ordinal))))
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.Content is { } content)
+            _sent.Enqueue(await content.ReadAsStringAsync(cancellationToken));
+
         if (!IsBroken)
             return await base.SendAsync(request, cancellationToken);
 

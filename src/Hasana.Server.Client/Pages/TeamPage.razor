@@ -242,24 +242,22 @@ else
     /// <summary>The page of the team with <paramref name="teamId" />.</summary>
     public static string RouteOf(long teamId) => $"{TeamsPage.ROUTE}/{teamId}";
 
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-        await OrganisationCalendar.ReadAsync(CancellationToken.None);
-    }
-
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        Task calendar = OrganisationCalendar.ReadAsync(cancellationToken);
         _list = await TeamService.GetTeamsAsync(cancellationToken);
         if (Team is not { } team)
             return;
 
-        _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
-        _projects = (await ProjectService.GetActiveProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId).ToList();
-        _capacities = CanSetCapacity
-            ? (await CapacityService.GetForTeamAsync(TeamId, cancellationToken)).ToDictionary(capacities => capacities.PersonId)
-            : new Dictionary<long, MemberWeeklyCapacities>();
-        _people = CanManage ? await TeamService.GetPeopleAsync(cancellationToken) : [];
+        Task<IReadOnlyList<TeamMember>> members = TeamService.GetMembersAsync(TeamId, cancellationToken);
+        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetActiveProjectsAsync(cancellationToken);
+        Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = CanSetCapacity ? CapacityService.GetForTeamAsync(TeamId, cancellationToken) : Task.FromResult<IReadOnlyList<MemberWeeklyCapacities>>([]);
+        Task<IReadOnlyList<PersonSummary>> people = CanManage ? TeamService.GetPeopleAsync(cancellationToken) : Task.FromResult<IReadOnlyList<PersonSummary>>([]);
+        await Task.WhenAll(members, projects, capacities, people, calendar);
+        _members = await members;
+        _projects = (await projects).Where(project => project.TeamId == TeamId).ToList();
+        _capacities = (await capacities).ToDictionary(own => own.PersonId);
+        _people = await people;
         _subTeam.Name = string.Empty;
         _subTeam.ParentId = TeamId;
         _membership.TeamId = TeamId;

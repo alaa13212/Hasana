@@ -16,9 +16,10 @@ public sealed record AssigneeCandidates(IReadOnlyList<PersonSummary> People, IRe
         if (!task.CanAssign && !task.CanReturn)
             return NONE;
 
+        Task<IReadOnlyList<TeamChoice>> destinationsRead = tasks.GetDestinationsAsync(task.Id, CancellationToken.None).OrIfOfflineAsync([]);
         IReadOnlyList<PersonSummary> people = task.CanAssign ? await tasks.GetAssignableAsync(task.Id, CancellationToken.None).OrIfOfflineAsync([]) : [];
         bool isAssigneeAdded = task.CanAssign && task.Assignee is not null && !people.Contains(task.Assignee);
-        IReadOnlyList<TeamChoice> destinations = await tasks.GetDestinationsAsync(task.Id, CancellationToken.None).OrIfOfflineAsync([]);
+        IReadOnlyList<TeamChoice> destinations = await destinationsRead;
         return new AssigneeCandidates(isAssigneeAdded ? [task.Assignee!, .. people] : people, destinations);
     }
 

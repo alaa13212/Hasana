@@ -19,9 +19,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, ISharedReads reads, TimeProvider clock) : ICommentService
 {
-    public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken) => reads.ReadTogetherAsync<IReadOnlyList<CommentView>>(async () =>
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         long me = session.RequirePersonId();
@@ -40,7 +40,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             IsRuleKnown = comment.RuleId is { } ruleId && known.Contains(ruleId),
             IsOfTheirRule = comment.RuleId is { } theirs && theirRules.Contains(theirs),
         })).ToList();
-    }
+    });
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
     {

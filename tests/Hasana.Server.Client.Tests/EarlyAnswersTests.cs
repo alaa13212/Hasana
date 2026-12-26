@@ -1,0 +1,92 @@
+using System.Text.Json;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.RemoteService;
+using Hasana.Server.Client.Reading;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>When a call takes the answer asked for ahead of it, and when it asks for itself.</summary>
+public sealed class EarlyAnswersTests
+{
+    private const long TASK = DefaultServerAnswers.SETUP_TASK;
+    private const string EARLY = "Early";
+
+    private static readonly string READ_TASK = RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetTaskAsync));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly FakeRemoteServer _server = new();
+    private readonly FakeTimeProvider _clock = new();
+    private readonly EarlyAnswers _early;
+
+    public EarlyAnswersTests()
+    {
+        _early = new EarlyAnswers(_server, _clock);
+        DefaultServerAnswers.Configure(_server);
+    }
+
+    [Fact]
+    public async Task An_early_answer_is_given_once()
+    {
+        Offer(TASK);
+
+        Assert.Equal(EARLY, await ReadNameAsync(TASK));
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
+    [Fact]
+    public async Task An_early_answer_is_not_given_to_a_call_about_something_else()
+    {
+        Offer(DefaultServerAnswers.SKELETON_TASK_DETAIL.Id);
+
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
+    [Fact]
+    public async Task An_early_answer_is_no_longer_given_after_its_lifetime()
+    {
+        Offer(TASK);
+
+        _clock.Advance(EarlyAnswers.LIFETIME + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
+    [Fact]
+    public async Task A_change_forgets_what_was_asked_for_before_it_and_while_it_ran()
+    {
+        TaskCompletionSource<object?> renaming = _server.Hold<ITaskService>(service => service.RenameTaskAsync(default!, default));
+        Offer(TASK);
+        Task change = _early.InvokeAsync(RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.RenameTaskAsync)), [RemoteJson.ToElement(new TaskRenameForm())], Ct);
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+        Offer(TASK);
+
+        renaming.SetResult(null);
+        await change;
+
+        Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, await ReadNameAsync(TASK));
+    }
+
+    [Fact]
+    public async Task An_early_refusal_is_given_as_the_call_s_own()
+    {
+        _early.Start().Offer(ReadOf(TASK), () => Task.FromException<object?>(new RefusedException(Refusal.UnknownTask)));
+
+        RefusedException refused = await Assert.ThrowsAsync<RefusedException>(() => ReadNameAsync(TASK));
+
+        Assert.Equal(Refusal.UnknownTask, refused.Reason);
+    }
+
+    private static EarlyRead ReadOf(long taskId) => new(READ_TASK, RemoteJson.ToElement(taskId));
+
+    private void Offer(long taskId) =>
+        _early.Start().Offer(ReadOf(taskId), () => Task.FromResult<object?>(DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = EARLY }));
+
+    private async Task<string> ReadNameAsync(long taskId)
+    {
+        JsonElement[] arguments = [RemoteJson.ToElement(taskId)];
+        return (await _early.InvokeAsync<TaskDetail>(READ_TASK, arguments, Ct)).Name;
+    }
+}

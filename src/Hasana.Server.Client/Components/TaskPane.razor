@@ -21,10 +21,12 @@
 @using Hasana.Server.Client.Offline
 @using Hasana.Server.Client.LiveUpdates
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Reading
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
+@inject ITaskPaneOpening Opening
 @inject IUndoOffers UndoOffers
 @inject IQuickTaskActions QuickActions
 @inject IShortcuts Shortcuts
@@ -405,6 +407,10 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
+
+    /// <summary>The read of the organisation's calendar, which the task waits for before it shows.</summary>
+    private Task _calendarRead = Task.CompletedTask;
+
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
@@ -418,6 +424,8 @@
     private TaskDetail? _parent;
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
+    private long _fetchCount;
+    private long _shownFetch;
     private DateTimeOffset? _copiedAt;
     private StatusGuard _guard = null!;
     private AssignmentForms _assignmentForms = null!;
@@ -502,9 +510,9 @@
 
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
-        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
-
-        await OrganisationCalendar.ReadAsync(CancellationToken.None);
+        await WatchAsync();
+        Opening.Begin(new TaskPaneQuery { TaskId = TaskId, OpenedFromProjectId = ProjectId });
+        _calendarRead = OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
             return;
 
@@ -641,6 +649,7 @@
     /// <summary>Shows what another person changed, leaving alone a name or description being typed.</summary>
     private async Task RefreshAsync()
     {
+        Opening.Forget();
         bool wasMissing = _isMissing;
         if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(_task!.Name, _name.Name)))
             ResetName();
@@ -677,18 +686,39 @@
         return ReloadPaneAsync();
     }
 
+    /// <summary>Watches the task, and the person's drafts until the pane has read them.</summary>
+    private async Task WatchAsync()
+    {
+        Task task = _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), new EventCallback(null, Opening.Forget));
+
+        await task;
+    }
+
     private Task ReloadFeedAsync() => _feed?.RefreshAsync() ?? Task.CompletedTask;
 
-    /// <summary>Fetches the task and its parent; false, with the task marked missing, when it is refused.</summary>
+    /// <summary>Fetches the task and its parent, unless a later fetch showed them already; false, with the task marked missing, when it is refused.</summary>
     private async Task<bool> FetchAsync()
     {
+        long fetch = ++_fetchCount;
         CopyReading reading = StartReading();
         try
         {
             TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
+            Task<AssigneeCandidates> candidatesRead = AssigneeCandidates.ReadAsync(TaskService, task);
             TaskDetail? parent = await FetchParentAsync(task);
-            _candidates = await AssigneeCandidates.ReadAsync(TaskService, task);
+            AssigneeCandidates candidates = await candidatesRead;
+            await _calendarRead;
+            if (fetch < _shownFetch)
+            {
+                reading.End();
+                return !_isMissing;
+            }
+
+            _shownFetch = fetch;
             _parent = parent;
+            _candidates = candidates;
             _task = task;
             _copiedAt = reading.CopiedAt;
             AwaitNewer(reading);
@@ -704,6 +734,10 @@
         }
         catch (RefusedException)
         {
+            if (fetch < _shownFetch)
+                return !_isMissing;
+
+            _shownFetch = fetch;
             _copiedAt = null;
             _task = null;
             _parent = null;

@@ -2,13 +2,14 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
+internal sealed class ReviewTypes(HasanaDbContext db, ISharedReads reads) : IReviewTypes
 {
     public async Task<TypeOffering?> ReadOfferingAsync(TaskItem task, CancellationToken cancellationToken)
     {
@@ -79,7 +80,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
 
     private async Task<TypeOffering> OfferingOfAsync(IReadOnlyList<long> sources, long beforeId, CancellationToken cancellationToken)
     {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        TeamTree tree = await reads.ReadTeamTreeAsync(db, cancellationToken);
         Dictionary<long, long> sourceOf = new();
         foreach (long source in sources)
         {
