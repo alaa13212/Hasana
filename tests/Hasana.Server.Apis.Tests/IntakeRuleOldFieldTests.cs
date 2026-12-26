@@ -210,7 +210,7 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     {
         AgentClientCalls.Connected connected = await Cast.Workspace.Server.Agents.ConnectAsync(person.Browser);
         await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync(connected.AccessToken);
-        return McpClientCalls.TextOf(await agent.CallToolAsync("test_read_intake_rules", McpClientCalls.Args(new { teamId = Cast.ArtId }), cancellationToken: Ct));
+        return McpClientCalls.TextOf(await agent.CallToolAsync("list_rules", McpClientCalls.Args(new { teamId = Cast.ArtId }), cancellationToken: Ct));
     }
 
     /// <summary>The name of the Custom field as <paramref name="reader" /> reads it in the only Rule's condition and in its fault.</summary>
@@ -268,9 +268,6 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         if (loss is Loss.ProjectPurged or Loss.RenamedThenPurged)
             await Deletions.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = held.ProjectId }, Ct);
     }
-
-    /// <inheritdoc />
-    private protected override Task<ArtTeamCast> StartAsync(PostgresContainer container) => ArtTeamCast.StartAsync(container, AgentTestTools.ConfigureWebOnly);
 
     /// <summary>What becomes of a Custom field.</summary>
     public enum Loss

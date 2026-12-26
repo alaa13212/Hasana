@@ -9,6 +9,9 @@ public sealed class RuleRunsQuery
     /// <summary>The most pages one read may ask for.</summary>
     public const int MAX_PAGES = 20;
 
+    /// <summary>The most runs that can be read.</summary>
+    public const int MAX_RUNS = MAX_PAGES * PAGE_SIZE;
+
     public long RuleId { get; set; }
 
     /// <summary>How many pages of the newest runs to read.</summary>

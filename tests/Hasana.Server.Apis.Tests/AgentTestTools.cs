@@ -108,10 +108,6 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     public Task<SavedRule> SaveRuleAsync(long projectId, long? ruleId, CancellationToken cancellationToken) =>
         rules.SaveRuleAsync(new RuleForm { Holder = RuleHolder.OfProject(projectId), RuleId = ruleId, Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] }, cancellationToken);
 
-    [McpServerTool(Name = "test_read_intake_rules", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Reads the Rules of a team's Intake.")]
-    public Task<ProjectRules> ReadIntakeRulesAsync(long teamId, CancellationToken cancellationToken) => rules.GetIntakeRulesAsync(teamId, cancellationToken);
-
     [McpServerTool(Name = "test_switch_rule", ReadOnly = false)]
     [Description("Switches a Rule off.")]
     public Task SwitchRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.SetOnAsync(new RuleSwitchForm { RuleId = ruleId }, cancellationToken);

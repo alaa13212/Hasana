@@ -1,3 +1,5 @@
+using Hasana.Application.Agents;
+using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Rules;
 
@@ -11,4 +13,7 @@ public sealed record RuleRunActionView(int Position, bool IsSkipped, RuleEffect?
     /// <summary>The view of <paramref name="action" />, only numbered unless <paramref name="isTold" />.</summary>
     public static RuleRunActionView From(RuleRunAction action, bool isTold) =>
         new(action.Position, action.SkippedFor is not null, isTold ? action.Effect : null, isTold && Enum.TryParse(action.SkippedFor, out Refusal reason) ? reason : null);
+
+    /// <summary>This as an agent reads it, whose person knows what it names by <paramref name="names" />, with <paramref name="namedComments" /> for its comment.</summary>
+    public RuleRunActionView ForAgent(IReadOnlyList<AgentRuleName> names, IReadOnlyDictionary<string, string> namedComments) => this with { Effect = Effect?.ForAgent(names, namedComments) };
 }

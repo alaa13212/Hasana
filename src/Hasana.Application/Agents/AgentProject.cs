@@ -1,3 +1,4 @@
+using Hasana.Application.Goals;
 using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
@@ -50,4 +51,7 @@ public sealed record AgentProject(long Id, string Name, string TeamName, ItemVis
 
     /// <summary>The portfolios listing the project that the agent's person may read, by name.</summary>
     public IReadOnlyList<AgentNamed> Portfolios { get; init; } = [];
+
+    /// <summary>The goals the project is connected to that the agent's person may read, each with how far it is, the period that ends first leading, then by name.</summary>
+    public IReadOnlyList<GoalRow> Goals { get; init; } = [];
 }
