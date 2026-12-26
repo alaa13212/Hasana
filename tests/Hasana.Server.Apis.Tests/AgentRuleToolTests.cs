@@ -164,7 +164,10 @@ public sealed class AgentRuleToolTests(PostgresContainer postgres) : RuleTestsBa
     {
         long mine = await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            Holder = RuleHolder.OfPerson(Cast.Mona.Id), Name = "Sort", Trigger = new RuleTriggerForm { Kind = RuleTriggerKind.NewlyMine }, Actions = [new RuleActionForm { Kind = RuleActionKind.MoveToRecent }],
+            Holder = RuleHolder.OfPerson(Cast.Mona.Id),
+            Name = "Sort",
+            Trigger = new RuleTriggerForm { Kind = RuleTriggerKind.NewlyMine },
+            Actions = [new RuleActionForm { Kind = RuleActionKind.MoveToRecent }],
         });
         await using McpClient mona = await OpenAsync(Cast.Mona);
 
