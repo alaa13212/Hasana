@@ -224,11 +224,13 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     private async Task<IEnumerable<string?>> FaultNamesAsync(TestWorkspace.Member reader) =>
         Assert.Single((await Rules.Of(reader).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules).Faults.Select(fault => fault.Name);
 
-    /// <summary>The ids of the Custom fields kept with the only name a Rule asks for.</summary>
+    /// <summary>The ids of this test's Custom fields kept with the only name a Rule asks for. A test that runs beside it adds its own fields of that name, as tracing changes every Rule in the shared database.</summary>
     private async Task<IReadOnlyList<long>> TracedAsync()
     {
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        return await db.RuleFieldNamings.Select(naming => naming.FieldIds).SingleAsync(Ct);
+        long[] traced = await db.RuleFieldNamings.Select(naming => naming.FieldIds).SingleAsync(Ct);
+        HashSet<long> own = await db.CustomFields.Select(field => field.Id).ToHashSetAsync(Ct);
+        return traced.Where(own.Contains).ToList();
     }
 
     /// <summary>Has Dina copy the Rule with <paramref name="ruleId" />.</summary>
