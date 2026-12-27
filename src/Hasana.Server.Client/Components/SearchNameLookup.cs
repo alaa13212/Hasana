@@ -22,6 +22,14 @@ public sealed class SearchNameLookup(ISearchService searching)
 
         _key = key;
         Names = null;
+        return await ReadAsync(wanted);
+    }
+
+    /// <summary>Asks again for the names of what <paramref name="wanted" /> points at, keeping the ones it has meanwhile.</summary>
+    public Task ReloadAsync(SearchNameForm wanted) => ReadAsync(wanted);
+
+    private async Task<bool> ReadAsync(SearchNameForm wanted)
+    {
         long version = ++_version;
         if (wanted is { Where: null, Scope: null, Report: null })
             return false;

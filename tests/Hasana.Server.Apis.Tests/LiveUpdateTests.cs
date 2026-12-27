@@ -534,6 +534,22 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Renaming_a_team_reaches_the_lists_that_say_its_name()
+    {
+        long team = await _workspace.CreateTeamAsync("Mobile");
+        ChangeSignal projects = new();
+        ChangeSignal goals = new();
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
+        await using IAsyncDisposable projectWatch = await feed.WatchAsync(LiveItem.ProjectList, projects.SignalAsync);
+        await using IAsyncDisposable goalWatch = await feed.WatchAsync(LiveItem.GoalList, goals.SignalAsync);
+
+        await _workspace.Server.Api<ITeamService>(_workspace.Admin.Browser).RenameTeamAsync(new TeamNameForm { TeamId = team, Name = "Apps" }, Ct);
+
+        await projects.WaitAsync();
+        await goals.WaitAsync();
+    }
+
+    [Fact]
     public async Task Team_changes_reach_the_project_list_and_private_projects_in_that_team_tree()
     {
         long parentTeam = await _workspace.CreateTeamAsync("Product");

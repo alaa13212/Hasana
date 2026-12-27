@@ -7,7 +7,6 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
-@using Hasana.Application.Teams
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
@@ -47,16 +46,10 @@ else
                 <SectionName Id="goal-name" Name="@goal.Name" Rename="@(goal.CanEdit ? name => EditAsync(new GoalEditBase.ToName(GoalId, name)) : null)" BoxLabel="@Localizer["GoalName"]" RenameLabel="@Localizer["RenameGoal"]" @bind-IsRenaming="_isRenaming"/>
             </Title>
             <Facts>
-                <span id="goal-of">
-                    @if (goal is { TeamId: { } teamId, TeamName: { } team })
-                    {
-                        <a class="link link-hover" href="@TeamLink.PathOf(teamId)"><UserText Text="@team"/></a>
-                    }
-                    else
-                    {
-                        @Localizer["OrganisationGoal"]
-                    }
-                </span>
+                @if (goal.TeamId is null)
+                {
+                    <span id="goal-of">@Localizer["OrganisationGoal"]</span>
+                }
                 @if (goal.IsOverdue)
                 {
                     <LateBadge Id="goal-overdue" Text="@Localizer["GoalOverdue"]"/>

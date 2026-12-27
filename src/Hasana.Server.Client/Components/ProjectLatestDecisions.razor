@@ -1,7 +1,5 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.Projects
-@using Hasana.Domain.Calendar
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-decisions-card" Heading="@Localizer["ProjectDecisionsHeading"]" Class="@Class">
@@ -26,7 +24,7 @@
                     <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <DecisionTag IsRecorded="true"/>
                         <UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/>
-                        <span>@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
+                        <span><WrittenDates Range="new DateRange(null, recorded.DecidedOn)"/></span>
                     </div>
                 }
             </div>
@@ -42,10 +40,6 @@
     /// <summary>The id of the project whose Decisions show.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
-
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The newest Decisions, newest first.</summary>
     [Parameter, EditorRequired]

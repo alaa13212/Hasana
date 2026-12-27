@@ -432,6 +432,16 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         Assert.Empty(Show().FindAll("#project-members-card"));
     }
 
+    [Fact]
+    public void Only_counts_that_need_someone_show()
+    {
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Counts = new OverviewCounts(0, 3, 0, 0) });
+        Assert.Equal(["overview-count-review"], Show().FindAll("#overview-counts-card a").Select(count => count.Id));
+
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Counts = new OverviewCounts(0, 0, 0, 0) });
+        Assert.Empty(Show().FindAll("#overview-counts-card"));
+    }
+
     private static int PhoneOrderOf(IElement section) => int.Parse(section.ClassList.Single(name => name.StartsWith("order-", StringComparison.Ordinal) && char.IsDigit(name[^1]))[6..]);
 
     private static string FilterOf(string href) => Uri.UnescapeDataString(href[(href.IndexOf("filter=", StringComparison.Ordinal) + "filter=".Length)..]);

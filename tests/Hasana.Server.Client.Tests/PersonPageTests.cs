@@ -107,9 +107,9 @@ public sealed class PersonPageTests : LocalisedContextBase
         Navigation.NavigateTo("/people/7");
         IRenderedComponent<PersonPage> page = Show();
         page.Find("#sort-menu").Click();
-        Assert.Equal(lastAssigned, page.Find("#task-sort-Position").GetAttribute("aria-label"));
+        Assert.Equal(lastAssigned, page.Find("#task-sort-Position").TextContent.Trim());
 
-        page.Find("#task-sort-DueDate").Change("on");
+        page.Find("#task-sort-DueDate").Click();
 
         Assert.EndsWith("/people/7?sort=DueDate", Navigation.Uri);
         Assert.Equal([11L, 13, 12, 14, 15], Shown(Show()));

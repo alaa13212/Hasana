@@ -23,6 +23,11 @@
             @foreach (ViewListing view in Listed ?? [])
             {
                 bool isActive = view.Id == Shown.Active?.Id;
+                @if (isActive && _isRenaming)
+                {
+                    <SectionName Id="rename-view" Name="@view.Name" Rename="RenameAsync" MaxLength="SavedView.MAX_NAME_LENGTH" BoxLabel="@Localizer["ViewName"]" IsRenaming="true" IsRenamingChanged="isRenaming => _isRenaming = isRenaming"/>
+                    continue;
+                }
                 @if (isActive || Target.IsPersonal)
                 {
                     <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
@@ -44,15 +49,10 @@
                 <PageDefaultBar Default="Shown.Default" Active="Shown.Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnSave="SaveAsync"/>
                 @if (Shown.Default?.CanSave == true)
                 {
-                    <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" ButtonClass="@MENU_BUTTON" Model="_new" Send="_ => Task.CompletedTask" OnAccepted="CreateAsync">
-                        <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
-                    </FormDialog>
+                    <InlineAdd Id="new-view-name" Text="@Localizer["SaveAsNewView"]" MaxLength="SavedView.MAX_NAME_LENGTH" Typed="@_refusedName" Add="CreateAsync"/>
                     @if (Shown.Active is { IsBeingSaved: false })
                     {
-                        <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="@MENU_BUTTON"
-                                    Model="_rename" Send="_ => Task.CompletedTask" OnAccepted="RenameAsync">
-                            <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
-                        </FormDialog>
+                        <ActionButton Id="rename-view-button" Class="@MENU_BUTTON" Text="@Localizer["RenameView"]" OnClick="() => _isRenaming = true"/>
                         @if (!Shown.Active.IsDefault)
                         {
                             <ActionButton Id="make-default-view" Class="@MENU_BUTTON" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
@@ -75,10 +75,10 @@
 @code {
     private const string MENU_BUTTON = "btn-ghost btn-sm w-full justify-start";
 
-    private readonly NewViewForm _new = new();
     private IReadOnlyList<ViewListing>? _listed;
     private readonly ShownWithChanges<PageViews> _views;
-    private RenameViewForm _rename = new();
+    private string? _refusedName;
+    private bool _isRenaming;
     private bool _isListing;
 
     /// <summary>The page the views belong to.</summary>
@@ -174,16 +174,12 @@
         PageViews given = new(Default, Active);
         if (!given.IsOf(_views.Read))
             _views.Take(given);
-
-        if (Active is null || _rename.ViewId == Active.Id)
-            return;
-
-        _rename = new RenameViewForm { ViewId = Active.Id, Name = Active.Name };
     }
 
     private async Task ToggleAsync(bool isOpen)
     {
         IsOpen = isOpen;
+        _isRenaming = false;
         if (!isOpen)
             return;
 
@@ -220,25 +216,29 @@
         return OnPickActive.InvokeAsync();
     }
 
-    /// <summary>Shows the page as the view named in the form at once and saves it, keeping its name until that is accepted.</summary>
-    private Task CreateAsync()
+    /// <summary>Shows the page as a view called <paramref name="name" /> at once and saves it, whether it was accepted; the menu keeps a name that is refused.</summary>
+    private async Task<bool> CreateAsync(string name)
     {
-        NewViewForm form = new() { Target = Target, Settings = Current, Name = _new.Name };
-        return MakeAsync(views => views.Showing(SavedViewSummary.BeingSaved(form.Name.Trim(), form.Settings)), async () =>
+        NewViewForm form = new() { Target = Target, Settings = Current, Name = name };
+        await MakeAsync(views => views.Showing(SavedViewSummary.BeingSaved(form.Name, form.Settings)), async () =>
         {
             long createdId = await SavedViews.CreateViewAsync(form, CancellationToken.None);
-            _new.Name = string.Empty;
             if (form.Target.IsPersonal)
                 RunAside(() => OnPick.InvokeAsync(createdId));
             else
                 Navigation.NavigateTo(AddressOf!(createdId));
         });
+        bool isAccepted = Refusal is null;
+        _refusedName = isAccepted ? null : name;
+        IsOpen = !isAccepted;
+        StateHasChanged();
+        return isAccepted;
     }
 
-    private Task RenameAsync()
+    private Task RenameAsync(string name)
     {
-        RenameViewForm form = new() { Target = Target, ViewId = _rename.ViewId, Name = _rename.Name };
-        return MakeAsync(views => views.Showing(views.Active?.Renamed(form.Name.Trim())), () => SavedViews.RenameViewAsync(form, CancellationToken.None));
+        RenameViewForm form = new() { Target = Target, ViewId = Active!.Id, Name = name };
+        return MakeAsync(views => views.Showing(views.Active?.Renamed(name)), () => SavedViews.RenameViewAsync(form, CancellationToken.None));
     }
 
     /// <summary>Saves what the page holds as the view it shows, or as its default when it shows none.</summary>

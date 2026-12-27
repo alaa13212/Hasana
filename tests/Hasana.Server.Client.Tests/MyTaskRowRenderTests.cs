@@ -178,7 +178,7 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
         page.Find($"#my-task-actions-{CHANGED}-button").Click();
         page.Find("#sort-menu").Click();
 
-        page.Find("#task-sort-DueDate").Change("on");
+        page.Find("#task-sort-DueDate").Click();
 
         page.WaitForAssertion(() => Assert.All([CHANGED, OTHER], id => Assert.Contains("sort=", page.Find($"#{RowId(id, isBoard)} a.row-link").GetAttribute("href"))));
         Assert.True(page.Find($"#my-task-actions-{CHANGED}-down").HasAttribute("disabled"));

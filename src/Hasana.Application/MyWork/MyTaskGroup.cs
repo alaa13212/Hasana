@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
@@ -19,6 +20,10 @@ public sealed record MyTaskGroup(
     /// <summary>Whether the section is still being added.</summary>
     [JsonIgnore]
     public bool IsBeingAdded => SectionId < 0;
+
+    /// <summary>When the tasks of the group are due, for one of those My Tasks fall into by themselves; null for Recently assigned as a whole and for a section.</summary>
+    [JsonIgnore]
+    public MyTaskSpan? Span { get; private init; }
 
     /// <summary>Whether the person folded the whole group.</summary>
     public bool IsFolded { get; init; }
@@ -63,8 +68,26 @@ public sealed record MyTaskGroup(
         CompletedThisWeek = CompletedThisWeek.Where(row => row.Task.Id != taskId).ToList(),
     };
 
+    /// <summary>The groups the tasks of this one fall into by when they are due, read today by <paramref name="calendar" />, each in the order it has them; those not the person's move come last, in their folds.</summary>
+    public IReadOnlyList<MyTaskGroup> BySpan(WorkingCalendar calendar)
+    {
+        IEnumerable<MyTaskGroup> spans = YourMove.GroupBy(row => SpanOf(row.Task.DueDate, calendar)).OrderBy(rows => rows.Key).Select(rows => new MyTaskGroup(null, null, rows.ToList(), [], [], []) { Span = rows.Key });
+        return WaitingOnOthers.Count + CompletedThisWeek.Count == 0 ? spans.ToList() : [.. spans, this with { YourMove = [], Span = MyTaskSpan.Folded }];
+    }
+
     /// <summary>The group with each of its parts in order of Due date, tasks without one last and those of one day as they stood.</summary>
     public MyTaskGroup ByDueDate() => this with { YourMove = Sorted(YourMove), WaitingOnOthers = Sorted(WaitingOnOthers), CompletedThisWeek = Sorted(CompletedThisWeek) };
+
+    private static MyTaskSpan SpanOf(DateOnly? dueDate, WorkingCalendar calendar)
+    {
+        if (dueDate is not { } due)
+            return MyTaskSpan.NoDueDate;
+
+        if (due <= calendar.Today)
+            return MyTaskSpan.Today;
+
+        return due <= WorkingCalendar.EndOfWeek(calendar.StartOfWeek(calendar.Today)) ? MyTaskSpan.ThisWeek : MyTaskSpan.Later;
+    }
 
     private static List<MyTaskRow> Sorted(IEnumerable<MyTaskRow> rows) => rows.OrderBy(row => row.Task.DueDate ?? DateOnly.MaxValue).ToList();
 }

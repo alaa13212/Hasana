@@ -86,7 +86,7 @@
             @Narrowed
             @if (Source is { } source)
             {
-                <CalendarView Source="source" IsReading="IsReadingDays" AddForm="ADD_FORM" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+                <CalendarView Source="source" IsReading="IsReadingDays" AddForm="MyCalendarAdd.FORM" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                               OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
@@ -100,7 +100,7 @@
         }
         else
         {
-            IReadOnlyList<MyTaskGroup> groups = GroupsOf(_mine);
+            IReadOnlyList<MyTaskGroup> groups = GroupsOf(_grouped!);
             @if (groups.Count == 0)
             {
                 <EmptyLine Id="nothing-matches" Text="@Localizer["FilterHidesTasks"]">
@@ -141,7 +141,7 @@
                 @if (_isPhone && groups.Count > 1)
                 {
                     string picked = IsOnePicked(groups) ? _pickedKey! : EVERY_GROUP;
-                    <ChoiceChips TValue="string" Id="my-groups" Class="group-chips" Label="@Localizer["GroupsShown"]" Items="@([EVERY_GROUP, .. groups.Select(KeyOf)])"
+                    <ChoiceChips TValue="string" Id="my-groups" Class="group-chips" Label="@Localizer["GroupsShown"]" Items="@([EVERY_GROUP, .. groups.Where(group => group.Span != MyTaskSpan.Folded).Select(KeyOf)])"
                                  ItemText="key => ChipText(groups, key)" IsPicked="key => key == picked" ValueChanged="Pick"/>
                 }
                 @if (!CanArrange && _mine.YourMove.Count > 0)
@@ -196,8 +196,6 @@
 
     private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
 
-    private static readonly RenderFragment<CalendarAdding> ADD_FORM = adding => @<MyCalendarAdd Adding="adding"/>;
-
     private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
     private RowHighlight _highlight = null!;
@@ -206,6 +204,12 @@
     /// <summary>The id told to the last section added here, until the server gave it one of its own.</summary>
     private long _lastAddingId;
     private MyTasks? _mine;
+
+    /// <summary>My Tasks in the groups the page shows them in.</summary>
+    private MyTasks? _grouped;
+
+    /// <summary>The groups by when tasks are due the person folded.</summary>
+    private readonly HashSet<MyTaskSpan> _foldedSpans = [];
     private HashSet<long> _waitingIds = [];
     private TaskRowEditing? _editing;
     private WorkingCalendar? _workingCalendar;
@@ -266,7 +270,8 @@
     /// <summary>Whether the page shows every task in the person's own order, which they may then change.</summary>
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
 
-    private bool CanDrag => CanArrange && !_isPhone;
+    /// <summary>Whether tasks are dragged into order, which they are not between groups they fall into by when they are due.</summary>
+    private bool CanDrag => CanArrange && !_isPhone && _grouped?.Groups.Any(group => group.Span is not null) != true;
 
     /// <summary>The page as a Selection on it moves between the groups.</summary>
     private SelectionPlace Place => new(_sections);
@@ -357,8 +362,9 @@
             return;
 
         _mine = mine;
+        _grouped = _workingCalendar is { } calendar ? mine.BySpan(calendar) : mine;
         _waitingIds = mine.WaitingOnOthers.Select(row => row.Task.Id).ToHashSet();
-        List<List<long>> arranged = mine.Groups.SelectMany(ArrangedLists).ToList();
+        List<List<long>> arranged = _grouped.Groups.SelectMany(ArrangedLists).ToList();
         _belowAnother = arranged.SelectMany(ids => ids.Skip(1)).ToHashSet();
         _aboveAnother = arranged.SelectMany(ids => ids.SkipLast(1)).ToHashSet();
         List<PlaceSection> sections = mine.Groups.Where(group => !group.IsBeingAdded).Select(group => new PlaceSection(group.SectionId, NameOf(group))).ToList();
@@ -409,7 +415,7 @@
     }
 
     private string ChipText(IReadOnlyList<MyTaskGroup> groups, string key) =>
-        key == EVERY_GROUP ? Localizer["EveryGroup"] : groups.First(group => KeyOf(group) == key).Name?.Isolated() ?? Localizer["RecentlyAssigned"];
+        key == EVERY_GROUP ? Localizer["EveryGroup"] : groups.Where(group => KeyOf(group) == key).Select(group => group.Name?.Isolated() ?? NameOf(group)).First();
 
     /// <summary>The tasks that show, group by group with those of each group's open folds last, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> VisibleRows(IReadOnlyList<MyTaskGroup> groups) => (IsBoard ? groups : ListedOf(groups).Where(group => IsOpen(group, MyTaskFoldKind.WholeGroup)))
@@ -441,6 +447,12 @@
     private RenderFragment ListGroup(MyTaskGroup group) => __builder =>
     {
         string id = IdOf(group);
+        if (group.Span == MyTaskSpan.Folded)
+        {
+            <section @key="id" id="@id" class="task-section" aria-label="@NameOf(group)">@Folds(group, fold => Rows(group, new MyRows($"{fold.Id}-tasks", fold.Rows, false)))</section>
+            return;
+        }
+
         bool isFolded = !IsOpen(group, MyTaskFoldKind.WholeGroup);
         <section @key="id" id="@id" class="task-section" data-drag-id="@group.SectionId">
             <TaskGroupHeading Id="@id" Text="@NameOf(group)" IsTyped="group.SectionId is not null" Count="group.YourMove.Count" IsFolded="isFolded" OnFold="() => TurnAsync(group, MyTaskFoldKind.WholeGroup)"
@@ -531,7 +543,7 @@
         <section @key="key" id="@($"my-column-{key}")" class="board-column snap-start" aria-labelledby="@($"my-column-heading-{key}")" data-drag-id="@group.SectionId">
             <div class="section-heading">
                 @SectionHandle(group)
-                <h2 id="@($"my-column-heading-{key}")" class="section-title"><SectionName Id="@($"my-column-title-{key}")" Name="@NameOf(group)" Rename="RenameOf(group)" IsRenaming="IsRenaming(group)" IsRenamingChanged="isRenaming => ShowRenaming(group.SectionId!.Value, isRenaming)"/><span class="section-count">@group.YourMove.Count</span></h2>
+                <h2 id="@($"my-column-heading-{key}")" class="section-title"><SectionName Id="@($"my-column-title-{key}")" Name="@NameOf(group)" Rename="RenameOf(group)" IsRenaming="IsRenaming(group)" IsRenamingChanged="isRenaming => ShowRenaming(group.SectionId!.Value, isRenaming)"/>@(group.Span == MyTaskSpan.Folded ? null : CountOf(group))</h2>
                 @ToolsOf(group)
             </div>
             <div class="my-column-body">
@@ -623,7 +635,7 @@
     private bool IsWaiting(MyTaskRow row) => _waitingIds.Contains(row.Task.Id);
 
     /// <summary>What tells a group from the others in element ids.</summary>
-    private static string KeyOf(MyTaskGroup group) => group.SectionId is { } sectionId ? $"section-{sectionId}" : "recently-assigned";
+    private static string KeyOf(MyTaskGroup group) => group.SectionId is { } sectionId ? $"section-{sectionId}" : group.Span is { } span ? $"due-{span}" : "recently-assigned";
 
     private static string IdOf(MyTaskGroup group) => $"my-{KeyOf(group)}";
 
@@ -632,7 +644,9 @@
     /// <summary>What renames a section of the person's own; null for Recently assigned.</summary>
     private Func<string, Task>? RenameOf(MyTaskGroup group) => group.SectionId is { } sectionId ? name => RenameSectionAsync(sectionId, name) : null;
 
-    private string NameOf(MyTaskGroup group) => group.Name ?? Localizer["RecentlyAssigned"];
+    private string NameOf(MyTaskGroup group) => group.Name ?? (group.Span is { } span ? Localizer.Name(span) : Localizer["RecentlyAssigned"]);
+
+    private static RenderFragment CountOf(MyTaskGroup group) => @<span class="section-count">@group.YourMove.Count</span>;
 
     /// <summary>The folds of <paramref name="group" /> that hold a task.</summary>
     private static IEnumerable<MyFold> FoldsOf(MyTaskGroup group) => new MyFold[]
@@ -644,6 +658,9 @@
     /// <summary>Whether a fold or a whole group shows its tasks: as the person left it, or by itself while a filter is on or its chip is picked.</summary>
     private bool IsOpen(MyTaskGroup group, MyTaskFoldKind kind)
     {
+        if (kind == MyTaskFoldKind.WholeGroup && group.Span is { } span)
+            return IsPicked(group) || !_foldedSpans.Contains(span);
+
         if (IsOpenByItself(group, kind))
             return !_closedHere.Contains((group.SectionId, kind));
 
@@ -655,6 +672,14 @@
     /// <summary>Opens or closes a fold, which without a connection is not kept.</summary>
     private Task TurnAsync(MyTaskGroup group, MyTaskFoldKind kind)
     {
+        if (kind == MyTaskFoldKind.WholeGroup && group.Span is { } span)
+        {
+            if (!_foldedSpans.Remove(span))
+                _foldedSpans.Add(span);
+
+            return Task.CompletedTask;
+        }
+
         FoldMyTasksForm form = new() { SectionId = group.SectionId, Fold = kind, IsOpen = !IsOpen(group, kind) };
         bool isHereOnly = IsOpenByItself(group, kind);
         HashSet<(long? SectionId, MyTaskFoldKind Kind)> changed = isHereOnly ? _closedHere : _turned;
@@ -680,7 +705,7 @@
     /// <summary>The task right above or below a task among those it is ordered with, leaving out the others of <paramref name="movingIds" />; null at that end of them.</summary>
     private long? NeighbourOf(long taskId, bool isUp, IReadOnlyList<long> movingIds)
     {
-        List<long> ids = (_mine!.Groups.Select(group => ArrangedWith(group, taskId)).FirstOrDefault(found => found.Count > 0) ?? []).Where(id => id == taskId || !movingIds.Contains(id)).ToList();
+        List<long> ids = (_grouped!.Groups.Select(group => ArrangedWith(group, taskId)).FirstOrDefault(found => found.Count > 0) ?? []).Where(id => id == taskId || !movingIds.Contains(id)).ToList();
         int place = ids.IndexOf(taskId) + (isUp ? -1 : 1);
         return ids.Count > 0 && place >= 0 && place < ids.Count ? ids[place] : null;
     }
@@ -844,7 +869,7 @@
     private Task MoveWithinColumnsAsync(IReadOnlyList<long> movingIds, bool isUp)
     {
         List<SelectionMyTasksMoveForm> moves = [];
-        foreach (MyTaskGroup group in _mine!.Groups)
+        foreach (MyTaskGroup group in _grouped!.Groups)
         {
             foreach (IReadOnlyList<MyTaskRow> rows in new[] { group.YourMove, group.WaitingOnOthers })
             {

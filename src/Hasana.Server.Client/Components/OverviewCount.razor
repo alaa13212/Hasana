@@ -1,7 +1,7 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<a id="@Id" class="@($"overview-fact {(Count == 0 ? "is-none" : IsProblem ? "is-problem" : null)}".TrimEnd())" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
+<a id="@Id" class="@($"overview-fact {(IsProblem ? "is-problem" : null)}".TrimEnd())" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
     <span class="fact-name">@Text</span>
     <span class="fact-value" aria-hidden="true">@Count</span>
 </a>
@@ -23,7 +23,7 @@
     [Parameter, EditorRequired]
     public string Href { get; set; } = string.Empty;
 
-    /// <summary>Whether any task counted is one that needs a remedy, so a count above none stands out.</summary>
+    /// <summary>Whether each task counted needs a remedy, so the count stands out.</summary>
     [Parameter]
     public bool IsProblem { get; set; }
 }

@@ -1,5 +1,6 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Application.Filtering
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Reports
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
@@ -9,6 +10,11 @@
 @inject TimeProvider Clock
 @inject IShortcuts Shortcuts
 @implements IDisposable
+
+@if (Scope is not null)
+{
+    <LiveWatch Item="LiveItem.ProjectList" OnChanged="RenameChipsAsync"/>
+}
 
 <div class="relative flex w-full max-w-xl" @onkeydown="OnKeyDown">
     <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
@@ -113,6 +119,9 @@
         if (await _names.LoadAsync(new SearchNameForm { Scope = Scope, Report = Report }))
             StateHasChanged();
     }
+
+    /// <summary>Calls what the chips point at what it is called now.</summary>
+    private Task RenameChipsAsync() => _names.ReloadAsync(new SearchNameForm { Scope = Scope, Report = Report });
 
     /// <summary>Searches once typing has paused, lists what plain words find on every page but the search page, or suggests values while an operator is being typed.</summary>
     private async Task Typed(ChangeEventArgs args)

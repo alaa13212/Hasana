@@ -18,9 +18,15 @@ public abstract record ProjectEditBase(long ProjectId)
         public DateOnly? TargetFinishFrom(DateOnly? targetFinish) => TargetFinish is null ? targetFinish : TargetFinish.Date;
     }
 
+    /// <summary>The project is renamed to <paramref name="Name" />.</summary>
+    public sealed record ToName(long ProjectId, string Name) : ProjectEditBase(ProjectId);
+
     /// <summary>Another Project owner is named; null for nobody.</summary>
     public sealed record ToOwner(long ProjectId, PersonSummary? Owner) : ProjectEditBase(ProjectId);
 
     /// <summary>A Status update says how the project is going.</summary>
     public sealed record ToStatus(long ProjectId, StatusUpdateValue Status) : ProjectEditBase(ProjectId);
+
+    /// <summary>Another team owns the project.</summary>
+    public sealed record ToTeam(long ProjectId, long TeamId, string TeamName) : ProjectEditBase(ProjectId);
 }

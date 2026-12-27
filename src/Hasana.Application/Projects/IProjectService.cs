@@ -21,6 +21,15 @@ public interface IProjectService
     /// </summary>
     Task<long> CreateProjectAsync(NewProjectForm form, CancellationToken cancellationToken);
 
+    /// <summary>Renames a project, recording it in its Project activity, under the same rule as <see cref="CreateProjectAsync" />; a name it already has changes nothing.</summary>
+    Task RenameAsync(ProjectNameForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Hands a project to another team, recording it in its Project activity; a Project owner who does not work on that team's projects is cleared. The caller needs the right
+    ///     of <see cref="CreateProjectAsync" /> in both teams; refuses with <see cref="Refusal.UnknownTeam" /> and, for a retired team, with <see cref="Refusal.TeamRetired" />.
+    /// </summary>
+    Task SetTeamAsync(ProjectTeamForm form, CancellationToken cancellationToken);
+
     /// <summary>A project's List view; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken);
 

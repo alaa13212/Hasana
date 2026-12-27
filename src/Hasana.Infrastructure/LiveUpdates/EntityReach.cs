@@ -586,6 +586,7 @@ internal static class EntityReach
             reach.PersonIds.Add(deciderId);
     }
 
+    /// <summary>Adds what a changed team seats, and the lists that say its name when that changes.</summary>
     private static void AddTeam(PendingChange change, SaveReach reach)
     {
         if (change.State == EntityState.Added)
@@ -596,6 +597,9 @@ internal static class EntityReach
         reach.ReseatedTeamIds.Add(team.Id);
         if (change.OriginalTeamId is { } oldParentId)
             reach.ReseatedTeamIds.Add(oldParentId);
+
+        if (change.HasChanged(nameof(Team.Name)))
+            reach.Items.UnionWith([LiveItem.ProjectList, LiveItem.PortfolioList, LiveItem.GoalList, new LiveItem(LiveItemKind.Intake, team.Id)]);
     }
 
     private static void AddTeamMembership(TeamMembership membership, SaveReach reach)

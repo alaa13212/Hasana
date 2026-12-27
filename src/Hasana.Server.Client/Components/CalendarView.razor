@@ -20,6 +20,16 @@
 }
 
 <div class="view-toolbar calendar-tools">
+    @if (AddForm is { } addAnywhere)
+    {
+        <div class="calendar-add-anywhere">
+            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="ToggleAddingAnywhere" aria-expanded="@(_newTaskDay is null ? "false" : "true")"/>
+            @if (_newTaskDay is { } newTaskDay)
+            {
+                @addAnywhere(new CalendarAdding(newTaskDay, false, EventCallback.Factory.Create(this, CloseAddedAsync), EventCallback.Factory.Create(this, CloseAddingAsync)) { OnDay = EventCallback.Factory.Create<DateOnly?>(this, day => _newTaskDay = day ?? newTaskDay) })
+            }
+        </div>
+    }
     <div class="calendar-turn">
         <span data-calendar-turn="-1"><ChevronButton AriaLabel="@Localizer[IsWeek ? "PreviousWeek" : "PreviousMonth"]" OnClick="() => TurnAsync(-1)"/></span>
         <span data-calendar-turn="1"><ChevronButton IsForward="true" AriaLabel="@Localizer[IsWeek ? "NextWeek" : "NextMonth"]" OnClick="() => TurnAsync(1)"/></span>
@@ -119,6 +129,7 @@
 
 @code {
     private const string DAY_DIALOG_ID = "calendar-day-list";
+    private const string ADD_ID = "calendar-add";
     private const string UNSCHEDULED_ID = "calendar-unscheduled";
 
     private static readonly IReadOnlyList<CalendarSpan> SPANS = Enum.GetValues<CalendarSpan>();
@@ -131,6 +142,9 @@
     private bool _isUnscheduledOpen;
     private bool _isDraggable;
     private DateOnly? _addingOn;
+
+    /// <summary>The day of the task being added from the toolbar; null for none.</summary>
+    private DateOnly? _newTaskDay;
     private CalendarLanding? _landing;
     private CalendarDragger? _dragger;
     private ElementReference _main;
@@ -224,15 +238,24 @@
     /// <summary>Moves <paramref name="count" /> months or weeks on, or back when negative.</summary>
     private Task TurnAsync(int count) => MoveAsync(_place.Turn(count, Calendar!.Today));
 
-    private void ToggleAdding(DateOnly day) => _addingOn = _addingOn == day ? null : day;
+    private void ToggleAdding(DateOnly day)
+    {
+        _newTaskDay = null;
+        _addingOn = _addingOn == day ? null : day;
+    }
+
+    private void ToggleAddingAnywhere()
+    {
+        _addingOn = null;
+        _newTaskDay = _newTaskDay is null ? _place.Day : null;
+    }
 
     private async Task CloseAddingAsync()
     {
-        if (_addingOn is not { } day)
-            return;
-
+        string openerId = _addingOn is { } day ? AddIdOf(day) : ADD_ID;
         _addingOn = null;
-        await Elements.FocusAsync(AddIdOf(day));
+        _newTaskDay = null;
+        await Elements.FocusAsync(openerId);
     }
 
     private async Task CloseAddedAsync()

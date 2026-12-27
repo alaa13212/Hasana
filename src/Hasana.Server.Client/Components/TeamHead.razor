@@ -1,11 +1,16 @@
+@inherits ActingComponentBase
 @using Hasana.Application.Intake
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 @inject NavigationManager Navigation
 
-<PageHeading Text="@Team.Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs" Menu="Menu">
+<PageHeading Text="@Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs" Menu="Menu">
+    <Title>
+        <SectionName Id="team-name" Name="@Name" Rename="@(Team.Rights.Has(TeamRight.ManageMembers) ? RenameAsync : null)" BoxLabel="@Localizer["TeamName"]" RenameLabel="@Localizer["RenameTeam"]" @bind-IsRenaming="_isRenaming"/>
+    </Title>
     <Facts>
         @if (Standing is { } standing)
         {
@@ -21,6 +26,7 @@
         <RetiredBadge Team="Team"/>
     </Facts>
 </PageHeading>
+<RefusalAlert Refusal="Refusal"/>
 <div class="view-bar">
     <ViewTabs Id="team-views">
         <ViewTab Id="team-overview" IsSelected="Selected == TeamView.Overview" Href="@TeamPage.RouteOf(Team.Id)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
@@ -41,6 +47,9 @@
 @code {
     /// <summary>How many tabs a team has for someone who may open all of them.</summary>
     public const int TAB_COUNT = 5;
+
+    private readonly ShownWithChanges<TeamSummary> _team;
+    private bool _isRenaming;
 
     /// <summary>The team the page is about.</summary>
     [Parameter, EditorRequired]
@@ -66,6 +75,8 @@
     [Parameter]
     public RenderFragment? Tools { get; set; }
 
+    private string Name => _team.Shown!.Name;
+
     /// <summary>The team tree, then the teams above this one, the top of the tree first; null at the top of the tree.</summary>
     private IReadOnlyList<Crumb>? Crumbs => Team.ParentId is null
         ? null
@@ -88,4 +99,23 @@
         { } rights when rights.Has(TeamRight.Dispatch) => Localizer["YouDispatchAbove"].Value,
         _ => null,
     };
+
+    public TeamHead() => _team = new ShownWithChanges<TeamSummary>(StateHasChanged);
+
+    protected override void OnParametersSet()
+    {
+        if (_team.Read?.Id != Team.Id)
+        {
+            _team.Clear();
+            _isRenaming = false;
+        }
+
+        _team.Take(Team);
+    }
+
+    private Task RenameAsync(string name)
+    {
+        TeamNameForm form = new() { TeamId = Team.Id, Name = name };
+        return ActAsync(() => _team.MakeAsync(team => team.Renamed(name), () => TeamService.RenameTeamAsync(form, CancellationToken.None)), shouldReload: false);
+    }
 }

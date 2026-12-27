@@ -20,6 +20,9 @@
 </CalendarAddCard>
 
 @code {
+    /// <summary>Adds a task of the reader's own on a day of a Calendar view.</summary>
+    public static readonly RenderFragment<CalendarAdding> FORM = adding => @<MyCalendarAdd Adding="adding"/>;
+
     private const string NAME_ID = "calendar-own-name";
 
     private readonly NewTaskForm _form = new();

@@ -57,6 +57,8 @@ public sealed record ProjectDetail(
     public ProjectDetail With(ProjectEditBase edit) => edit switch
     {
         ProjectEditBase.ToDates dates => this with { Dates = Dates.With(dates, IsCompleted) },
+        ProjectEditBase.ToName renamed => this with { Name = renamed.Name },
+        ProjectEditBase.ToTeam handed => this with { TeamId = handed.TeamId, TeamName = handed.TeamName },
         ProjectEditBase.ToStatus said => this with { IsCompleted = said.Status == StatusUpdateValue.Complete },
         _ => this,
     };

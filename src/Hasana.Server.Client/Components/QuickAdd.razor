@@ -15,7 +15,7 @@
     </FormSection>
     @if (OwnDueDate is null)
     {
-        <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog?.Open(template)"/>
+        <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" Words="@Localizer["UseTemplate"]" ButtonClass="btn-ghost quick-add-template" OnPick="template => _dialog?.Open(template)"/>
     }
 </RefusalForm>
 <PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>

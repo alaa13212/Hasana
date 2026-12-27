@@ -1,0 +1,55 @@
+@inherits FilterTasksBase
+@using System.Globalization
+@using Hasana.Application.Refusals
+@using Hasana.Application.Search
+
+<SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Items="Offered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
+              IsPicked="item => Condition.Values.Contains(item.Key)" OnSearch="SearchAsync" IsReading="_isReading" OnPick="ToggleAsync" OnBack="OnBack"/>
+
+@code {
+    private List<string> _first = [];
+    private IReadOnlyList<SearchSuggestion> _found = [];
+    private string _words = string.Empty;
+    private long _version;
+    private bool _isReading;
+
+    /// <summary>The tasks found, after those picked as the list opened while nothing is searched for.</summary>
+    private IReadOnlyList<ChecklistItem> Offered
+    {
+        get
+        {
+            IEnumerable<string> first = _words.Length == 0 ? _first : [];
+            return first.Select(value => new ChecklistItem(value, NameOf(value))).Concat(_found.Select(task => new ChecklistItem(ValueOf(task.Id), task.Name))).DistinctBy(item => item.Key).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        _first = [.. Condition.Values];
+        return SearchAsync(string.Empty);
+    }
+
+    private Task ToggleAsync(ChecklistItem item) =>
+        Condition.Values.Contains(item.Key) ? RemoveAsync(item.Key) : AddAsync(long.Parse(item.Key, CultureInfo.InvariantCulture), item.Text);
+
+    private async Task SearchAsync(string words)
+    {
+        long version = ++_version;
+        _words = words;
+        _isReading = true;
+        try
+        {
+            IReadOnlyList<SearchSuggestion> found = await FindAsync(words);
+            if (version == _version)
+                _found = found;
+        }
+        catch (RefusedException)
+        {
+        }
+        finally
+        {
+            if (version == _version)
+                _isReading = false;
+        }
+    }
+}

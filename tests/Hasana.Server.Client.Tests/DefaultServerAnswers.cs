@@ -469,6 +469,7 @@ internal static class DefaultServerAnswers
             teamId => teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>());
         server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SAAD, MONA]);
         server.Answer<ITeamService, long>(service => service.CreateTeamAsync(default!, default), 101L);
+        server.Answer<ITeamService>(service => service.RenameTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.MoveTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
@@ -561,6 +562,8 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
         server.Answer<IProjectService, long>(service => service.AddSectionAsync(default!, default), 201L);
         server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RenameAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetTeamAsync(default!, default));
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));

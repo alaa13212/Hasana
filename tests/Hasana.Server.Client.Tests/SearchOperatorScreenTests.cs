@@ -1,9 +1,11 @@
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Search;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     private const long ART = 3;
 
     private readonly FakeTimeProvider _clock = new();
+    private readonly StubChangeFeed _feed = new();
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -27,6 +30,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     public SearchOperatorScreenTests()
     {
         Services.AddSingleton<TimeProvider>(_clock);
+        Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
@@ -260,6 +264,20 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         box.WaitForAssertion(() => Assert.Equal(new SearchQuery("rig", Scope: SearchScope.Read(scope)), Address with { Kind = null }));
         box.WaitForAssertion(() => Assert.Equal(chip, box.Find("#search-chip-scope").TextContent));
+    }
+
+    [Fact]
+    public async Task A_place_chip_says_the_new_name_once_its_project_is_renamed()
+    {
+        UseLanguage("en");
+        Navigation.NavigateTo("/projects/5");
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        box.WaitForAssertion(() => Assert.Equal("In project: Spring release", box.Find("#search-chip-scope").TextContent));
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Project, SPRING, "Summer release")]));
+
+        await box.InvokeAsync(() => _feed.RaiseAsync(LiveItem.ProjectList));
+
+        box.WaitForAssertion(() => Assert.Equal("In project: Summer release", box.Find("#search-chip-scope").TextContent));
     }
 
     [Fact]
