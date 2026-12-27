@@ -118,6 +118,25 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task The_menu_of_selected_tasks_leaves_out_at_once_what_a_row_tells_is_not_allowed()
+    {
+        Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(
+            service => service.GetRowRightsAsync(default!, default),
+            [
+                new TaskRowRights(11, true, new TaskDateRights(11, true, true, "Design")),
+                new TaskRowRights(12, true, new TaskDateRights(12, false, false, "Design")),
+            ]);
+        Server.Hold<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        _ = page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        page.WaitForAssertion(() => Assert.Contains("Pick the assignee", page.Find("#row-menu").TextContent));
+        Assert.DoesNotContain("Set the dates", page.Find("#row-menu").TextContent);
+    }
+
+    [Fact]
     public async Task Shift_and_click_takes_the_range_and_another_one_takes_its_place()
     {
         ShowProject();

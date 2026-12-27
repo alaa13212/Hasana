@@ -319,13 +319,13 @@
         SelectionProject? project = Place?.ProjectId is { } projectId ? StandingIn(projectId) : null;
         return
         [
-            OptionOf(SelectionAction.MarkComplete, "MarkComplete", IconName.Check) with { Shortcut = areCompleted ? null : Shortcut.CompleteTask, IsOffered = !areCompleted, IsListedAtOnce = true },
-            OptionOf(SelectionAction.SetInProgress, "MarkInProgress", IconName.Clock) with { IsOffered = !AreAll(standing => standing.InProgressCount), IsListedAtOnce = true },
+            OptionOf(SelectionAction.MarkComplete, "MarkComplete", IconName.Check) with { Shortcut = areCompleted ? null : Shortcut.CompleteTask, IsOffered = !areCompleted, IsListedAtOnce = MayAllow(told => told.CanChange) },
+            OptionOf(SelectionAction.SetInProgress, "MarkInProgress", IconName.Clock) with { IsOffered = !AreAll(standing => standing.InProgressCount), IsListedAtOnce = MayAllow(told => told.CanChange) },
             OptionOf(SelectionAction.SetToDo, "MarkNotStarted", IconName.ArrowBackUp) with { Shortcut = areCompleted ? Shortcut.CompleteTask : null, IsOffered = !AreAll(standing => standing.NotStartedCount) },
-            OptionFor(Shortcut.AssignTask, IconName.Person, SelectionAction.Assign) with { ActAsync = PickAssigneeAsync, IsListedAtOnce = true },
+            OptionFor(Shortcut.AssignTask, IconName.Person, SelectionAction.Assign) with { ActAsync = PickAssigneeAsync, IsListedAtOnce = MayAllow(told => told.Rights!.CanAssign) },
             OptionOf(SelectionAction.Claim, "Claim", IconName.Person) with { Shortcut = isToClaim ? Shortcut.AssignToMe : null, IsOffered = IsAllowedBySome(SelectionAction.Claim) },
-            new SelectionOption("AssignToMe", IconName.Person, AssignToMeAsync) { Shortcut = isToClaim ? null : Shortcut.AssignToMe, Blocking = BlockingOf(SelectionAction.Assign), IsOffered = !isToClaim, IsListedAtOnce = true },
-            OptionFor(Shortcut.SetTaskDates, IconName.Calendar, SelectionAction.ChangeDates) with { ActAsync = PickDueDateAsync, IsListedAtOnce = true },
+            new SelectionOption("AssignToMe", IconName.Person, AssignToMeAsync) { Shortcut = isToClaim ? null : Shortcut.AssignToMe, Blocking = BlockingOf(SelectionAction.Assign), IsOffered = !isToClaim, IsListedAtOnce = MayAllow(told => told.Rights!.CanAssign) },
+            OptionFor(Shortcut.SetTaskDates, IconName.Calendar, SelectionAction.ChangeDates) with { ActAsync = PickDueDateAsync, IsListedAtOnce = MayAllow(told => told.Rights!.CanChangeDates) },
             OptionOf(SelectionAction.ChangeDates, "StartDate", IconName.Calendar),
             new SelectionOption("SelectionClearDueDate", IconName.Close, ClearDueDateAsync) { ButtonId = "selection-clear-due-date", Blocking = BlockingOf(SelectionAction.ChangeDates) },
             OptionOf(SelectionAction.SetRequestedDate, "RequestedDate", IconName.Calendar),
@@ -349,6 +349,9 @@
 
     /// <summary>What the key of <paramref name="shortcut" /> does, by the name of the Shortcut.</summary>
     private SelectionOption OptionFor(Shortcut shortcut, IconName icon, SelectionAction action) => OptionOf(action, EnumStringExtensions.KeyOf(shortcut), icon) with { Shortcut = shortcut };
+
+    /// <summary>Whether no selected row tells that its task is against it, by <paramref name="isAllowed" />; a row that does not tell the rights to its task counts as allowing it.</summary>
+    private bool MayAllow(Func<ToldTask, bool> isAllowed) => Selection.Rows.All(row => row.Told is not { Rights: not null } told || isAllowed(told));
 
     /// <summary>Whether <paramref name="count" /> is known to count every task.</summary>
     private bool AreAll(Func<SelectionStanding, int> count) => _standing is { } standing && count(standing) == Count;
