@@ -65,6 +65,20 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.False(sara?.IsWorkspaceAdmin);
     }
 
+    [Theory]
+    [InlineData("  Sara\u001b[2J Al-\u009bQahtani\r\n", "sara@alnoor.example", "Sara[2J Al-Qahtani")]
+    [InlineData("\u001b\u0007 \u009b", "sara@alnoor.example", "sara@alnoor.example")]
+    [InlineData("\u001b", "sa\u009bra@alnoor.example", "sara@alnoor.example")]
+    public async Task A_new_member_gets_the_providers_name_without_control_characters_or_else_their_email(string given, string email, string expected)
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+
+        SignedInPerson? sara = await server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Name = given, Email = email });
+
+        Assert.Equal(expected, sara?.Name);
+    }
+
     [Fact]
     public async Task A_verified_email_sent_as_the_text_true_signs_in()
     {
