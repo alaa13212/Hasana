@@ -1677,4 +1677,10 @@ public enum Refusal
 
     /// <summary>A device asked about more copied items than there may be.</summary>
     TooManyCopiedItems,
+
+    /// <summary>The task has more subtasks than are duplicated with it.</summary>
+    TooManySubtasksToDuplicate,
+
+    /// <summary>The task moved to another place while it was being duplicated.</summary>
+    TaskChangedMeanwhile,
 }

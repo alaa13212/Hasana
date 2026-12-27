@@ -19,6 +19,7 @@
 @inject IBrowserDocument Document
 @inject IChangeFeed LiveFeed
 @inject IBrowserElements Elements
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="@(_keeper.Shown is { IsTaskClosedSince: true })" IsUnread="_keeper.IsUnread" UnreadKey="DraftUnreadNote"/>
@@ -105,6 +106,18 @@
     public void Focus()
     {
         _isToFocus = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Quotes <paramref name="comment" /> after what is written in the box, and moves focus there to answer it, once the person's draft is in it.</summary>
+    public async Task QuoteAsync(CommentView comment)
+    {
+        if (!_keeper.CanTakeTyping)
+            return;
+
+        await Elements.FocusAsync(FIELD_ID);
+        await _editor!.FlushAsync();
+        _form.Body = _form.Body.FollowedBy(Navigation.QuoteOf(comment));
         StateHasChanged();
     }
 

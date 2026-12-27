@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Deletion;
 using Hasana.Application.Likes;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -150,6 +151,50 @@ public sealed class RowMenuTests : ShortcutContextBase
         page.WaitForAssertion(() => Assert.Contains("1", page.Find($"#{ROW} .like").TextContent, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_task_duplicated_shows_its_copy_after_it_before_the_server_answers_and_Undo_deletes_the_copy()
+    {
+        Answer(MINE_TO_CHANGE with { CanDuplicate = true });
+        TaskCompletionSource<long> copying = Server.Hold<ITaskCopyService, long>(service => service.DuplicateAsync(default!, default));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+        IReadOnlyList<string> before = NamesOf(page);
+
+        _ = page.InvokeAsync(() => page.Find("#row-menu-act-DuplicateTask").Click());
+
+        page.WaitForAssertion(() => Assert.Equal(before.Count + 1, NamesOf(page).Count));
+        int place = page.FindAll(".task-item").ToList().FindIndex(row => row.QuerySelector($"#check-{TASK}") is not null);
+        string copy = NamesOf(page)[place + 1];
+        Assert.EndsWith("(copy)", copy, StringComparison.Ordinal);
+        Assert.Empty(message.FindAll("#undo-button"));
+
+        copying.SetResult(98);
+        message.WaitForElement("#undo-button").Click();
+
+        DuplicateTaskForm sent = Assert.Single(Server.Sent<ITaskCopyService, DuplicateTaskForm>(service => service.DuplicateAsync(default!, default)));
+        Assert.Equal((TASK, copy), (sent.TaskId, sent.Name));
+        message.WaitForAssertion(() => Assert.Equal([98L], Server.Sent<IDeletionService, long>(service => service.DeleteTaskAsync(0, default))));
+    }
+
+    [Fact]
+    public async Task A_refused_copy_leaves_the_list_and_only_who_may_is_offered_one()
+    {
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+        Assert.DoesNotContain("act-DuplicateTask", KeysOf(page));
+        await page.Find("[data-menu-backdrop]").ClickAsync();
+        Answer(MINE_TO_CHANGE with { CanDuplicate = true });
+        Server.Refuse<ITaskCopyService>(service => service.DuplicateAsync(default!, default), Refusal.TooManySubtasksToDuplicate);
+        await AskAsync(page);
+        IReadOnlyList<string> before = NamesOf(page);
+
+        await page.InvokeAsync(() => page.Find("#row-menu-act-DuplicateTask").Click());
+
+        page.WaitForAssertion(() => Assert.Contains("too many subtasks", Said, StringComparison.Ordinal));
+        Assert.Equal(before, NamesOf(page));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -180,6 +225,8 @@ public sealed class RowMenuTests : ShortcutContextBase
     private static IReadOnlyList<string> KeysOf(IRenderedComponent<ProjectPage> page) => page.FindAll($"#{RowMenu.ID} > .btn").Select(line => line.Id!["row-menu-".Length..]).ToList();
 
     private static string NameOf(IElement line) => line.QuerySelector("span:not(.palette-keys)")?.TextContent ?? line.TextContent.Trim();
+
+    private static IReadOnlyList<string> NamesOf(IRenderedComponent<ProjectPage> page) => page.FindAll(".task-item .task-name").Select(name => name.TextContent.Trim()).ToList();
 
     private static string? StatusOf(IRenderedComponent<ProjectPage> page) => page.Find($"#check-{TASK}").GetAttribute("data-status");
 

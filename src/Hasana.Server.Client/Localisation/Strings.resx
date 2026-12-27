@@ -14865,4 +14865,25 @@
   <data name="FilterWordsUnassigned" xml:space="preserve">
     <value>unassigned, nobody, no one</value>
   </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>Duplicate task</value>
+  </data>
+  <data name="DuplicatingTask" xml:space="preserve">
+    <value>Making a copy…</value>
+  </data>
+  <data name="DuplicatedNamed" xml:space="preserve">
+    <value>Made a copy of {0}.</value>
+  </data>
+  <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
+    <value>This task has too many subtasks to duplicate at once.</value>
+  </data>
+  <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
+    <value>The task changed while it was being duplicated. Try again.</value>
+  </data>
+  <data name="QuoteComment" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="QuoteCommentLabel" xml:space="preserve">
+    <value>Quote and answer {0}</value>
+  </data>
 </root>

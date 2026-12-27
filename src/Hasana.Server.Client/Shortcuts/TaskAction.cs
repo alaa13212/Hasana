@@ -16,6 +16,9 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
     /// <summary>Marks the task as a milestone, or takes the mark off.</summary>
     public static readonly TaskAction MARK_MILESTONE = new(standing => standing.Task.IsMilestone ? "UnmarkMilestone" : "MarkMilestone", standing => standing.Task.CanMarkMilestone) { Icon = IconName.Milestone };
 
+    /// <summary>Makes a copy of the task right after it.</summary>
+    public static readonly TaskAction DUPLICATE = new("DuplicateTask", standing => standing.Task.CanDuplicate) { Icon = IconName.Copy };
+
     /// <summary>Opens the form for a verdict on the review that waits for the person.</summary>
     public static readonly TaskAction GIVE_VERDICT = new("GiveVerdict", standing => standing.AnswerableDeliverableId is not null) { Icon = IconName.Checks, ControlId = GiveVerdict.FIELD_ID };
 
@@ -63,6 +66,7 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
         new("ReturnToIntake", standing => standing.Task.CanReturn) { Icon = IconName.ArrowBackUp, ControlId = OpenerOf(TaskPane.RETURN_ID), MenuId = TaskPane.MENU_ID },
         MARK_MILESTONE,
         COPY_LINK,
+        DUPLICATE,
         new("SaveAsTemplate", standing => SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0) { Icon = IconName.Copy, ControlId = OpenerOf(SaveTaskAsTemplateDialog.ID), MenuId = TaskPane.MENU_ID },
         new("DeleteTask", standing => standing.Task.CanDelete) { Icon = IconName.Trash, ControlId = TaskPane.DELETE_ID, MenuId = TaskPane.MENU_ID },
     ];

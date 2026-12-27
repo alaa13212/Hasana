@@ -67,6 +67,9 @@ public sealed record TaskDetailReadout
 
     public required bool CanFollow { get; init; }
 
+    /// <summary>Whether the caller works on the projects of the owning team.</summary>
+    public required bool CanDuplicate { get; init; }
+
     public required LikesView Likes { get; init; }
 
     /// <summary>Why the task is not completed by hand, or taken back to To do once it is closed; null when it is.</summary>

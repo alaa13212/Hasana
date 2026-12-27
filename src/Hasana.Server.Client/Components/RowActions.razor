@@ -6,8 +6,10 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject ITaskService Tasks
 @inject IQuickTaskActions QuickActions
+@inject IUndoableCopies Copies
 @inject IShownBefore Before
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
@@ -117,6 +119,7 @@
         { Shortcut: Shortcut.AssignToMe } when Me is { } me && !standing.Task.Triage.CanClaim && !standing.Task.IsTriageAwaited() => new RowChange(standing.Task.Id, row => row.AssignedTo(PersonSummary.Named(me.Id, me.Name), null)),
         { Shortcut: Shortcut.LikeTask } when Me is { } me => new RowChange(standing.Task.Id, row => row.LikedBy(me.Name, !standing.Task.Likes.IsLiked)),
         _ when action.Is(TaskAction.MARK_MILESTONE) => new RowChange(standing.Task.Id, row => row.Marked(!standing.Task.IsMilestone)),
+        _ when action.Is(TaskAction.DUPLICATE) => Copies.ChangeOf(standing.Task),
         _ => null,
     };
 

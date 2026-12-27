@@ -20,8 +20,14 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
     /// <summary>Whether the change reaches no other task, whose changes then need not wait for it.</summary>
     public bool IsAlone { get; private init; }
 
+    /// <summary>The row of the task's copy, which goes right after it; null for a change that makes none.</summary>
+    public TaskRow? Copy { get; private init; }
+
     /// <summary>The task with <paramref name="taskId" /> leaving the list.</summary>
     public static RowChange RemovalOf(long taskId) => new(taskId, row => row) { IsRemoval = true };
+
+    /// <summary>The making of <paramref name="copy" />, the row of a copy of the task with <paramref name="taskId" />.</summary>
+    public static RowChange CopyOf(long taskId, TaskRow copy) => new(taskId, row => row) { Copy = copy };
 
     /// <summary>The move of a task to the status <paramref name="request" /> asks for.</summary>
     public static RowChange From(StatusRequest request) => new(request.TaskId, row => row.MovedTo(request.Status)) { IsAlone = true, IsClosing = request.Status.IsClosed() };
@@ -47,6 +53,18 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
             .. made.Before.IsDecisionAwaited() && !made.After.IsDecisionAwaited() ? [OwedKind.Decision] : Array.Empty<OwedKind>(),
         ],
     };
+
+    /// <summary>The <paramref name="rows" /> of one section with the change made.</summary>
+    public IReadOnlyList<TaskRow> MadeTo(IReadOnlyList<TaskRow> rows)
+    {
+        RowChange change = this;
+        return change switch
+        {
+            { IsRemoval: true } => rows.Where(row => row.Id != change.TaskId).ToList(),
+            { Copy: { } copy } => rows.SelectMany(row => row.Id == change.TaskId ? new[] { row, copy } : [row]).ToList(),
+            _ => rows.Select(change.MadeTo).ToList(),
+        };
+    }
 
     /// <summary><paramref name="row" /> with the change made, when it is of the task that changed.</summary>
     public TaskRow MadeTo(TaskRow row) => row.Id == TaskId ? Make(row) : row;

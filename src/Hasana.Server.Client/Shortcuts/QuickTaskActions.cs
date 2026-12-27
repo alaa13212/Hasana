@@ -20,6 +20,7 @@ internal sealed class QuickTaskActions(
     ILikeService likes,
     IUndoOffers undoOffers,
     IUndoableAssignments assignments,
+    IUndoableCopies copies,
     IBrowserClipboard clipboard,
     IShortcuts shortcuts,
     NavigationManager navigation,
@@ -59,6 +60,7 @@ internal sealed class QuickTaskActions(
             { Shortcut: Shortcut.FollowTask } => followers.FollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.LikeTask } => likes.SetLikeAsync(new LikeForm { Kind = LikedKind.Task, ItemId = task.Id, IsLiked = !task.Likes.IsLiked }, CancellationToken.None),
             _ when action.Is(TaskAction.MARK_MILESTONE) => tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = !task.IsMilestone }, CancellationToken.None),
+            _ when action.Is(TaskAction.DUPLICATE) => copies.DuplicateAsync(task),
             _ when action.Is(TaskAction.COPY_LINK) => CopyLinkAsync(task),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };

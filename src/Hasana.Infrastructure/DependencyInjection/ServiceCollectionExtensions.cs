@@ -302,6 +302,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITemplateTasks, TemplateTasks>();
         services.AddScoped<ITemplateCopies, TemplateCopies>();
         services.AddScoped<ITasksAsTemplates, TasksAsTemplates>();
+        services.AddScoped<ITaskCopyService, TaskCopyService>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IGoalConnectionService, GoalConnectionService>();
