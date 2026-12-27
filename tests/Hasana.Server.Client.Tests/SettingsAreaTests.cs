@@ -1,0 +1,76 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.SignIn;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>The one place of every setting: its first page, and what stands beside each of its pages.</summary>
+public sealed class SettingsAreaTests : LocalisedContextBase
+{
+    private static readonly SignedInPerson OMAR = new(2, "Omar Haddad", false, HasLetterShortcuts: true);
+
+    private static readonly string[] YOURS = ["settings-preferences", "settings-notice-channels", "settings-authenticator-code", "settings-connected-agents"];
+
+    private static readonly string[] FOR_ADMINS =
+    [
+        "settings-organisation", "settings-import", "settings-deleted", "settings-people", "settings-invites", "settings-sign-in-provider", "settings-team-source", "settings-github", "settings-slack",
+        "settings-agent-connections",
+    ];
+
+    [Theory]
+    [InlineData("en", "Yours", "Workspace", "People and access", "Connections")]
+    [InlineData("ar", "إعداداتك", "مساحة العمل", "الأشخاص والوصول", "الارتباطات")]
+    public void The_first_page_gathers_every_setting_of_an_admin_in_groups(string code, params string[] groups)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SettingsPage> page = RenderSignedIn<SettingsPage>(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal(groups, page.FindAll("#settings-groups h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal([.. YOURS, .. FOR_ADMINS], page.FindAll(".settings-card").Select(card => card.Id));
+        Assert.All(page.FindAll(".settings-card-hint"), hint => Assert.DoesNotContain("SettingsAbout", hint.TextContent, StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Somebody_else_finds_only_their_own_settings()
+    {
+        UseLanguage("en");
+
+        IRenderedComponent<SettingsPage> page = RenderSignedIn<SettingsPage>(OMAR);
+
+        Assert.Equal(YOURS, page.FindAll(".settings-card").Select(card => card.Id));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Every_settings_page_stands_beside_the_others_with_a_way_back(string code)
+    {
+        UseLanguage(code);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(PeoplePage.ROUTE);
+
+        IRenderedComponent<SettingsArea> area = RenderSignedIn<SettingsArea>(DefaultServerAnswers.ADMIN, parameters => parameters.Add(layout => layout.Body, "<p id=\"open-page\"></p>"));
+
+        Assert.Single(area.FindAll("#open-page"));
+        Assert.Equal(SettingsPage.ROUTE, area.Find("#settings-back").GetAttribute("href"));
+        IElement open = Assert.Single(area.FindAll(".settings-nav .menu-active"));
+        Assert.Equal("settings-people", open.Id);
+    }
+
+    [Theory]
+    [InlineData("en", "Language", "Appearance", "Keyboard shortcuts")]
+    [InlineData("ar", "اللغة", "المظهر", "اختصارات لوحة المفاتيح")]
+    public void Preferences_hold_what_a_person_picks_about_the_look_and_the_language(string code, params string[] sections)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<PreferencesPage> page = RenderSignedIn<PreferencesPage>(OMAR);
+
+        Assert.Equal(sections, page.FindAll("h2").Select(heading => heading.TextContent.Trim()));
+        AssertFitsAPhone(page);
+    }
+}

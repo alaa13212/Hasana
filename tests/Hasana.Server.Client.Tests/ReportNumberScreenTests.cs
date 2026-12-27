@@ -9,6 +9,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -95,9 +96,9 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowReport("&period=4w");
-        Assert.Equal(["Review type", "Tag", "Size"], page.FindAll("#report-group option").Select(option => option.TextContent));
+        Assert.Equal(["Review type", "Tag", "Size"], page.OptionsOf("report-group"));
 
-        page.Find("#report-group").Change("2");
+        page.Pick("report-group", 2);
 
         Assert.EndsWith("&period=4w&group=field%3ASize", Address);
         page.WaitForAssertion(() => Assert.Equal((ReportPeriod.FourWeeks, new ReportGroupBy(ReportGrouping.Field, "Size")), Asked()));

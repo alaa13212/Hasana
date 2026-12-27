@@ -1,0 +1,44 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Row.Headline.Backlog is not null)
+{
+    <td class="portfolio-summary" colspan="@PortfolioTableShape.HEADLINE_COLUMN_COUNT">
+        <ProjectHeadlineLine ProjectId="Row.ProjectId" Headline="Row.Headline"/>
+    </td>
+    return;
+}
+
+<td class="portfolio-fact" data-fact="status">
+    <span class="portfolio-label">@Localizer["Status"]</span>
+    <div class="portfolio-cell">
+        <ProjectStatusField Id="@($"{IdPrefix}-status-{Row.ProjectId}")" ProjectId="Row.ProjectId" ProjectName="@Row.Name" Status="Row.Headline.Status" IsCompleted="Row.Headline.IsCompleted" CanEdit="Row.CanEdit" OnEdit="OnEdit"/>
+    </div>
+</td>
+<td class="portfolio-fact" data-fact="progress">
+    <span class="portfolio-label">@Localizer["Progress"]</span>
+    <div class="portfolio-cell">
+        <a class="headline-progress" href="@ProjectLink.PathOf(Row.ProjectId)"><ProgressFigure DoneCount="Row.Headline.CompletedTaskCount" Count="Row.Headline.TaskCount" Text="@Localizer["ProgressTasks", Row.Headline.CompletedTaskCount, Row.Headline.TaskCount]"/></a>
+    </div>
+</td>
+<td class="portfolio-fact" data-fact="dates">
+    <span class="portfolio-label">@Localizer["ProjectDatesColumn"]</span>
+    <div class="portfolio-cell">
+        <ProjectDatesField Id="@($"{IdPrefix}-dates-{Row.ProjectId}")" ProjectId="Row.ProjectId" ProjectName="@Row.Name" Dates="new DateRange(Row.Facts.StartDate, Row.Headline.TargetFinish)" IsLate="Row.Headline.IsLate" CanEdit="Row.CanEdit" OnEdit="OnEdit"/>
+    </div>
+</td>
+
+@code {
+    /// <summary>The project whose headline the cells say: a Delivery project's status, progress and dates, or a Backlog's Backlog health.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioProjectRow Row { get; set; } = null!;
+
+    /// <summary>What the element ids of the cells' controls start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Runs with what the person changes of the project.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
+}

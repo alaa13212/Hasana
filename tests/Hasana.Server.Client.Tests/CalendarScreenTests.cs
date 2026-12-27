@@ -182,7 +182,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
 
     [Theory]
     [InlineData("&day=2027-02-10", "February 2027")]
-    [InlineData("&day=2027-02-10&span=week", "7 – 13 Feb 2027")]
+    [InlineData("&day=2027-02-10&span=week", "7 – 13 Feb")]
     [InlineData("&day=nonsense&span=year", "December 2026")]
     [InlineData("&day=0001-01-01", "March 0001")]
     [InlineData("&day=9999-12-31", "October 9999")]
@@ -205,7 +205,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         ProjectQuery first = ProjectLoads()[^1];
         Assert.Equal((ViewLayout.Calendar, null, TaskSort.Position, true), (first.Layout, first.Filter, first.Sort, first.ShouldReadDependencies));
 
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
         Assert.Empty(page.FindAll("#group-done, #completion-window, #sort-menu"));
         TaskFilter other = own == TaskFilter.All ? TaskFilter.Incomplete : TaskFilter.All;
@@ -494,9 +494,9 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("", 0)]
-    [InlineData(" .timeline-task-name", 1)]
-    public void A_task_opens_and_its_name_opens_it_with_the_name_selected(string target, int selections)
+    [InlineData("")]
+    [InlineData(" .timeline-task-name")]
+    public void A_task_and_its_name_open_it_without_selecting_the_name(string target)
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowCalendar();
@@ -504,7 +504,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         page.Find($"#{THIS_WEEK}-task-21{target}").Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal(selections, Elements.Selections);
+        Assert.Equal(0, Elements.Selections);
         Assert.Equal("true", page.Find($"#{THIS_WEEK}-task-21").GetAttribute("aria-current"));
     }
 

@@ -372,6 +372,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskDateService, TaskDateService>();
         services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, MergeChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, StatusChangeUndoPart>();
         services.AddScoped<ITaskUndoService, TaskUndoService>();
         services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();

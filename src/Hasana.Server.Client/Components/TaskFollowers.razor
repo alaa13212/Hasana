@@ -1,6 +1,7 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using System.Globalization
 @using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @inject IFollowerService Followers
 @inject IStringLocalizer<Strings> Localizer
@@ -36,7 +37,7 @@
         }
         @if (Detail.IsFollowing || Detail.CanFollow)
         {
-            <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" Shortcut="Shortcut.FollowTask" OnClick="ToggleAsync"/>
+            <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" Shortcut="Shortcut.FollowTask" OnClick="Toggle"/>
         }
         else if (Detail.Followers.Count == 0)
         {
@@ -51,12 +52,15 @@
 
     private bool _isListed;
 
-    /// <summary>The task whose followers are shown.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
-    private Task ToggleAsync() =>
-        ActAsync(() => Detail.IsFollowing
-            ? Followers.UnfollowTaskAsync(Detail.Id, CancellationToken.None)
-            : Followers.FollowTaskAsync(Detail.Id, CancellationToken.None));
+    private void Toggle()
+    {
+        long taskId = Detail.Id;
+        if (Detail.IsFollowing)
+            Change(task => Me is { } me ? task.LeftBy(me.Id) : task, () => Followers.UnfollowTaskAsync(taskId, CancellationToken.None));
+        else
+            Change(task => Me is { } me ? task.FollowedBy(PersonSummary.Named(me.Id, me.Name)) : task, () => Followers.FollowTaskAsync(taskId, CancellationToken.None));
+    }
 }

@@ -2,6 +2,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
 using Hasana.Domain.People;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -13,11 +14,12 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
     public async Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        return await db.People.AsNoTracking()
-            .OrderBy(person => person.Name)
-            .ThenBy(person => person.Id)
-            .Select(ListedPerson.FROM_PERSON)
+        List<Person> people = await db.People.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken);
+        List<TeamMembership> roles = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Team)
+            .Where(membership => membership.Team.RetiredAt == null)
+            .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
             .ToListAsync(cancellationToken);
+        return ListedPerson.ListOf(people, roles.ToLookup(membership => membership.PersonId));
     }
 
     public async Task DeactivateAsync(long personId, CancellationToken cancellationToken)

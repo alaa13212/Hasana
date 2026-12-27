@@ -71,7 +71,7 @@ Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and 
 
 ## Push messages
 
-Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Notice channels** in the account menu. An install needs four things for it:
+Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Notice channels** in the settings. An install needs four things for it:
 
 - **HTTPS.** Browsers allow push only on an `https` address. See [Put it behind HTTPS](#put-it-behind-https).
 - **Its address.** Set `Hasana__PublicUrl` to that `https` address, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). While neither is an `https` address, Hasana offers no push and sends none. It reads the address as it sends, so a device that has push on needs nothing turned on again once it is set.
@@ -105,10 +105,10 @@ It needs:
 
 To connect it:
 
-1. In Hasana, open **Slack** in the admin menu and choose **Create the app in Slack**. Slack opens with a manifest that holds your install's address and lets the app do two things: write messages and sign people in. If Slack opens without it, choose **From a manifest** there and paste the one the page shows.
+1. In Hasana, open **Slack** in the settings and choose **Create the app in Slack**. Slack opens with a manifest that holds your install's address and lets the app do two things: write messages and sign people in. If Slack opens without it, choose **From a manifest** there and paste the one the page shows.
 2. In Slack, install the app to your Slack workspace. Use an account that will last, such as one your admins share for such apps: Slack may stop the app when the person who installed it leaves. Add a second person under **Collaborators**, so that the app never has a single owner. A workspace that approves its apps asks one of its admins first.
 3. Copy the **Bot User OAuth Token** from **OAuth & Permissions**, and the **Client ID** and **Client Secret** from **Basic Information**, into the page in Hasana. They are stored encrypted and never shown again.
-4. Tell people to open **Notice channels** in the account menu, choose **Connect Slack** and sign in once.
+4. Tell people to open **Notice channels** in the settings, choose **Connect Slack** and sign in once.
 
 If you move the install to another address, change the redirect URL of the app in Slack, under **OAuth & Permissions**, to the new address with `/notice-channels` after it.
 

@@ -49,7 +49,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL with { Status = GoalStatus.AtRisk });
 
-        Assert.Equal(status, page.Find(".page-facts [data-update=AtRisk]").TextContent);
+        Assert.Equal(status, page.Find("#goal-status [data-update=AtRisk]").TextContent.Trim());
         IElement latest = page.Find($"#goal-status-update #status-update-{LATEST}");
         Assert.Equal(("Week two", edited), (latest.QuerySelector("[role=heading]")!.TextContent.Trim(), latest.QuerySelector(".status-update-edited")!.TextContent));
         Assert.Equal((figure, amount), (Words(page.Find($"#status-update-progress-{LATEST} .sr-only")), Words(page.Find($"#status-update-progress-{LATEST} .goal-standing-amount"))));
@@ -97,15 +97,17 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void On_a_phone_the_latest_update_stands_between_the_progress_and_its_line()
+    public void On_a_phone_the_latest_update_stands_before_what_the_goal_holds_and_the_earlier_ones_last()
     {
         Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default),
             PROGRESS with { Values = [new GoalValueRow(1, HOURS.AmountOf(50), DefaultServerAnswers.HUDA, DefaultServerAnswers.POSTED)] });
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
 
-        string[] ids = page.FindAll(".overview-main > section").Select(section => section.Id!).ToArray();
-        Assert.Equal(["goal-progress", "goal-status-update", "goal-progress-line"], ids.Take(3));
+        string[] ids = page.FindAll("#goal section[class*=order-]").OrderBy(OrderOf).Select(section => section.Id!).ToArray();
+        Assert.Equal(["goal-status-update", "goal-progress", "goal-progress-line"], ids.Take(3));
         Assert.Equal(["goal-status-updates", "goal-activity-section"], ids.TakeLast(2));
+
+        static string OrderOf(IElement section) => section.ClassList.Single(name => name.StartsWith("order-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -148,8 +150,8 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL with { Status = GoalStatus.PartlyAchieved, IsClosed = true });
 
         Assert.Equal(result, page.Find($"#status-update-{LATEST} [role=heading]").TextContent.Trim());
-        Assert.Empty(page.FindAll("#new-status-update, #close-goal-button, #set-goal-value-open, #change-goal-measure-open, #sub-goals .dialog-link, #connected-work .dialog-link"));
-        Assert.NotEmpty(page.FindAll("#rename-goal-open, #change-goal-period-open"));
+        Assert.Empty(page.FindAll("#new-status-update, #close-goal-button, #goal-value, #change-goal-measure-open, #sub-goals .dialog-link, #connected-work .dialog-link"));
+        Assert.Equal(2, page.FindAll("button#goal-name, button#goal-period").Count);
         page.Find($"#status-update-actions-{LATEST}-button").Click();
         Assert.Contains(deleting, page.Markup, StringComparison.Ordinal);
         AssertFitsAPhone(page);

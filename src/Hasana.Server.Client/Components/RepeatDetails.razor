@@ -1,0 +1,65 @@
+@using System.Globalization
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="repeat-details">
+    @if (Pattern.HasInterval)
+    {
+        <div class="repeat-every">
+            <label for="@($"{Id}-interval")">@Localizer["RepeatInterval"]</label>
+            <input id="@($"{Id}-interval")" type="number" inputmode="numeric" min="1" max="@RepeatPattern.MAX_INTERVAL" class="input input-sm" value="@Pattern.Interval" @onchange="SetIntervalAsync"/>
+            @if (Pattern.Kind != RepeatKind.Custom)
+            {
+                <span>@Localizer.Name(Pattern.Kind == RepeatKind.AfterCompletion ? RepeatUnit.Day : RepeatUnit.Month)</span>
+            }
+        </div>
+        @if (Pattern.Kind == RepeatKind.Custom)
+        {
+            <SegmentedTabs Class="picker-sides" role="group" aria-label="@Localizer["RepeatUnit"]">
+                @foreach (RepeatUnit unit in Enum.GetValues<RepeatUnit>())
+                {
+                    <SegmentedTab @key="unit" Id="@($"{Id}-unit-{unit}")" IsActive="unit == Pattern.Unit" OnClick="() => PatternChanged.InvokeAsync(Pattern with { Unit = unit })">@Localizer.Name(unit)</SegmentedTab>
+                }
+            </SegmentedTabs>
+        }
+    }
+    @if (Pattern.ShouldHaveWeekdays)
+    {
+        <div class="repeat-days" role="group" aria-label="@Localizer["RepeatWeekdays"]">
+            @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
+            {
+                bool isPicked = Pattern.Weekdays.Contains(day);
+                <button @key="day" id="@($"{Id}-weekday-{day}")" type="button" class="repeat-day" aria-pressed="@(isPicked ? "true" : "false")" aria-label="@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)"
+                        title="@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)" disabled="@(isPicked && Pattern.Weekdays.Count == 1)" @onclick="() => ToggleAsync(day)">
+                    @CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day)
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>What the ids of the controls start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The pattern whose interval, unit and weekdays are shown.</summary>
+    [Parameter, EditorRequired]
+    public RepeatPattern Pattern { get; set; }
+
+    /// <summary>Runs with the pattern as the person changes it.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<RepeatPattern?> PatternChanged { get; set; }
+
+    private Task SetIntervalAsync(ChangeEventArgs change) =>
+        int.TryParse((string?)change.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int interval)
+            ? PatternChanged.InvokeAsync(Pattern with { Interval = Math.Clamp(interval, 1, RepeatPattern.MAX_INTERVAL) })
+            : Task.CompletedTask;
+
+    private Task ToggleAsync(DayOfWeek day)
+    {
+        IEnumerable<DayOfWeek> days = Pattern.Weekdays.Contains(day) ? Pattern.Weekdays.Where(picked => picked != day) : Pattern.Weekdays.Append(day);
+        return PatternChanged.InvokeAsync(Pattern with { Weekdays = days.Order().ToList() });
+    }
+}

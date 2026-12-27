@@ -309,7 +309,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((2, 0), (await CountAsync(_mona, portfolio), await CountAsync(_mona, empty)));
         Assert.Equal(1, await CountAsync(_omar, portfolio));
 
-        async Task<int?> CountAsync(TestWorkspace.Member reader, long id) => (await Portfolios(reader).GetPortfoliosAsync(Ct)).Single(item => item.Id == id).ProjectCount;
+        async Task<int?> CountAsync(TestWorkspace.Member reader, long id) => (await Portfolios(reader).GetPortfoliosAsync(Ct)).Single(item => item.Id == id).Rollup?.ProjectCount;
     }
 
     [Fact]
@@ -417,13 +417,76 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         PortfolioRollup seenByOmar = Assert.Single((await Portfolios(_omar).GetPortfolioAsync(programme, Ct)).Portfolios).Rollup;
         PortfolioRollup seenByMona = Assert.Single((await Portfolios(_mona).GetPortfolioAsync(programme, Ct)).Portfolios).Rollup;
 
-        Assert.Equal(new PortfolioRollup(1, 1, 0, today.AddDays(40)), seenByOmar);
-        Assert.Equal(new PortfolioRollup(1, 1, 2, today.AddDays(120)), seenByMona);
+        Assert.Equal((1, 1, 0, today.AddDays(40)), Said(seenByOmar));
+        Assert.Equal((1, 1, 2, today.AddDays(120)), Said(seenByMona));
         PortfolioDetail launchesForOmar = await Portfolios(_omar).GetPortfolioAsync(launches, Ct);
         Assert.Equal([spring], launchesForOmar.Portfolios.Select(row => row.PortfolioId));
         Assert.Equal(1, launchesForOmar.HiddenItemCount);
         Assert.Equal(1, (await Portfolios(_omar).GetPortfolioAsync(spring, Ct)).HiddenItemCount);
         Assert.Equal(0, (await Portfolios(_mona).GetPortfolioAsync(launches, Ct)).HiddenItemCount);
+
+        static (int, int, int, DateOnly?) Said(PortfolioRollup rollup) => (rollup.OnTrackCount, rollup.AtRiskCount, rollup.OffTrackCount, rollup.LatestFinish);
+    }
+
+    [Fact]
+    public async Task An_item_moves_among_projects_and_portfolios_for_every_reader_and_whoever_may_not_change_the_portfolio_is_refused()
+    {
+        long portfolio = await CreateAsync("Launches");
+        long autumn = await _mona.CreateProjectAsync("Autumn release", _art);
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release), Ct);
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, autumn), Ct);
+        PortfolioDetail before = await Portfolios(_mona).GetPortfolioAsync(portfolio, Ct);
+        long last = before.Projects.Single(row => row.ProjectId == before.Projects[^1].ProjectId).ItemId;
+        MovePortfolioItemForm toTop = new() { PortfolioId = portfolio, ItemId = last, BeforeItemId = before.Projects[0].ItemId };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PortfolioChangeNotAllowed, () => Portfolios(_omar).MoveItemAsync(toTop, Ct));
+        await Portfolios(_mona).MoveItemAsync(toTop, Ct);
+
+        Assert.Equal(before.Projects.Reverse().Select(row => row.ProjectId), (await Portfolios(_omar).GetPortfolioAsync(portfolio, Ct)).Projects.Select(row => row.ProjectId));
+        await Portfolios(_mona).MoveItemAsync(new MovePortfolioItemForm { PortfolioId = portfolio, ItemId = last }, Ct);
+        Assert.Equal(before.Projects.Select(row => row.ProjectId), (await Portfolios(_omar).GetPortfolioAsync(portfolio, Ct)).Projects.Select(row => row.ProjectId));
+    }
+
+    [Fact]
+    public async Task The_list_says_which_portfolios_are_the_readers_own_and_a_row_who_may_change_its_project()
+    {
+        long portfolio = await CreateAsync("Launches");
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release), Ct);
+
+        Assert.Equal((true, false), (await IsYoursAsync(_mona), await IsYoursAsync(_huda)));
+        Assert.Equal((true, false), (await CanEditAsync(_mona), await CanEditAsync(_omar)));
+
+        async Task<bool> IsYoursAsync(TestWorkspace.Member reader) => (await Portfolios(reader).GetPortfoliosAsync(Ct)).Single(item => item.Id == portfolio).IsYours;
+
+        async Task<bool> CanEditAsync(TestWorkspace.Member reader) => Assert.Single((await Portfolios(reader).GetPortfolioAsync(portfolio, Ct)).Projects).CanEdit;
+    }
+
+    [Fact]
+    public async Task The_timeline_reads_the_dated_Milestones_of_the_listed_projects_a_reader_may_read()
+    {
+        DateOnly due = DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime).AddDays(20);
+        long portfolio = await CreateAsync("Launches");
+        long hidden = await _mona.CreateProjectAsync("Hidden art", (_art, ItemVisibility.Private));
+        await Portfolios(_mona).ChangeItemsAsync(Adding(portfolio, _release, hidden), Ct);
+        long beta = await MilestoneAsync(_release, due);
+        await MilestoneAsync(_release, null);
+        long gold = await MilestoneAsync(hidden, due.AddDays(1));
+
+        Assert.Equal([(_release, beta), (hidden, gold)], await SeenByAsync(_mona));
+        Assert.Equal([(_release, beta)], await SeenByAsync(_omar));
+
+        async Task<IEnumerable<(long, long)>> SeenByAsync(TestWorkspace.Member reader) =>
+            (await Portfolios(reader).GetMilestonesAsync(portfolio, Ct)).Select(found => (found.ProjectId, found.Milestone.TaskId));
+
+        async Task<long> MilestoneAsync(long projectId, DateOnly? date)
+        {
+            long task = await _mona.QuickAddAsync(projectId, "Beta");
+            await _workspace.Server.Api<ITaskService>(_mona.Browser).SetMilestoneAsync(new MilestoneForm { TaskId = task, IsMilestone = true }, Ct);
+            if (date is { } day)
+                await _workspace.Server.Api<ITaskDateService>(_mona.Browser).ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, day), Ct);
+
+            return task;
+        }
     }
 
     [Fact]

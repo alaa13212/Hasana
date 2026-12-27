@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Undo
@@ -22,8 +22,8 @@ else
         <PageSection Heading="@Localizer[DateKey]" HeadingLevel="3" Class="task-property">
             <div class="due-date-line">
                 <DateField Id="@DUE_DATE_ID" Shortcut="Shortcut.SetTaskDates" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsIconShown="true" HasShortcuts="true"
-                           Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
-                           HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync" Notes="DateNotes.From(Detail, Me?.Id)"/>
+                           Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDate"
+                           HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDates" Notes="DateNotes.From(Detail, Me?.Id)"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
                 {
                     <span id="task-due-paused" class="text-muted text-sm">@Localizer["DueDatePaused"]</span>
@@ -66,10 +66,6 @@ else
 
     private const string REQUESTED_DATE_ID = "task-requested-date";
 
-    /// <summary>The task whose dates this section shows and changes.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
-
     /// <summary>Whether only the button that sets a Requested date shows, and only while the task has none.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
@@ -81,22 +77,22 @@ else
 
     private RenderFragment RequestedPicker =>
         @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
-                     Placeholder="@Localizer["RequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>;
+                     Placeholder="@Localizer["RequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDate"/>;
 
     /// <summary>The name of the date: a Milestone's plain date, or the Due date.</summary>
     private string DateKey => Detail.IsMilestone ? "MilestoneDate" : "DueDate";
 
-    private Task SetDueDateAsync(DateOnly? date) => ChangeAsync(ChangeDatesForm.ForDueDate(Detail.Id, date));
+    private void SetDueDate(DateOnly? date) => Send(ChangeDatesForm.ForDueDate(Detail.Id, date), new DateRange(Detail.StartDate, date));
 
-    private Task SetDatesAsync(DateRange dates) => ChangeAsync(Dated.FormFor(dates));
+    private void SetDates(DateRange dates) => Send(Dated.FormFor(dates), dates);
 
-    private Task SetRequestedDateAsync(DateOnly? date) =>
-        ActAsync(() => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
+    private void SetRequestedDate(DateOnly? date) =>
+        Change(task => task.Requested(date), () => TaskService.SetRequestedDateAsync(new TaskDateForm { TaskId = Detail.Id, Date = date }, CancellationToken.None));
 
-    /// <summary>Saves a change at once and offers to undo it.</summary>
-    private Task ChangeAsync(ChangeDatesForm form)
+    /// <summary>Shows <paramref name="dates" /> at once, saves them as <paramref name="form" /> asks and offers to undo it.</summary>
+    private void Send(ChangeDatesForm form, DateRange dates)
     {
         string taskName = Detail.Name;
-        return ActAsync(() => UndoableDates.ChangeAsync(taskName, form));
+        Change(task => task.Dated(dates.End is null ? null : dates.Start, dates.End), () => UndoableDates.ChangeAsync(taskName, form));
     }
 }

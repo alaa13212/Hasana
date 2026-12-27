@@ -12,6 +12,7 @@ public sealed class ReadRoutesTests
     private static readonly string[] OTHER_READS =
     [
         "DependencyService/FindLinkable",
+        "IntakeService/FindOriginals",
         "InviteService/List",
         "MentionService/Find",
         "MentionService/Suggest",

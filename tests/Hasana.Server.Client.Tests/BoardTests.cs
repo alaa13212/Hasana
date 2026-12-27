@@ -125,7 +125,7 @@ public sealed class BoardTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Clicking_a_cards_name_opens_the_pane_with_the_name_selected()
+    public void Clicking_a_cards_name_opens_the_pane_without_selecting_the_name()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -133,7 +133,7 @@ public sealed class BoardTests : LocalisedContextBase
         page.Find("#board-task-name-22").Click();
 
         Assert.Equal("Review shots", page.Find("#task-pane #task-name").GetAttribute("value"));
-        Assert.Equal(1, _elements.Selections);
+        Assert.Equal(0, _elements.Selections);
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class BoardTests : LocalisedContextBase
 
     private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
     {
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         return page;
     }
 

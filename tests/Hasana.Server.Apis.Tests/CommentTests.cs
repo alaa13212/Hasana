@@ -1,8 +1,10 @@
 using Hasana.Application.Comments;
+using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -63,8 +65,8 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await _monaComments.GetCommentsAsync(_task, Ct)).Single().BodyHtml;
         Assert.Equal(
-            $"<p dir=\"ltr\"><a href=\"/people/{_omar.Id}\" class=\"mention\" dir=\"auto\">Omar Haddad</a> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a> " +
-            $"<a href=\"/teams/{_art}\" class=\"mention\" dir=\"auto\">Art</a> <a href=\"/projects/{project}\" class=\"mention\" dir=\"auto\">Spring release</a></p>\n",
+            $"<p dir=\"ltr\"><a href=\"/people/{_omar.Id}\" class=\"mention\" data-kind=\"person\" dir=\"auto\">Omar Haddad</a> <a href=\"/projects/{project}?task={_task}\" class=\"mention\" data-kind=\"task\" dir=\"auto\">#{_task} Sketch the hero</a> " +
+            $"<a href=\"/teams/{_art}\" class=\"mention\" data-kind=\"team\" dir=\"auto\">Art</a> <a href=\"/projects/{project}\" class=\"mention\" data-kind=\"project\" dir=\"auto\">Spring release</a></p>\n",
             html);
     }
 
@@ -107,7 +109,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains($"#{secretTask} Merge teams", asMember);
         Assert.Contains("Reorganisation", asMember);
         Assert.Equal(
-            $"<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}\" class=\"mention\" dir=\"auto\">#{_task} Sketch the hero</a></p>\n",
+            $"<p dir=\"ltr\"><span class=\"mention mention-private\" data-kind=\"task\"></span> <span class=\"mention mention-private\" data-kind=\"project\"></span> <a href=\"/projects/{(await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId}?task={_task}\" class=\"mention\" data-kind=\"task\" dir=\"auto\">#{_task} Sketch the hero</a></p>\n",
             asOutsider);
     }
 
@@ -124,7 +126,7 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
         CommentView comment = Assert.Single(await _omarComments.GetCommentsAsync(secretTask, Ct));
         Assert.Equal(id, comment.Id);
         Assert.Equal(
-            $"<p dir=\"ltr\">See <a href=\"/projects/{open}\" class=\"mention\" dir=\"auto\">#{secretTask} Merge teams</a> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n",
+            $"<p dir=\"ltr\">See <a href=\"/projects/{open}?task={secretTask}\" class=\"mention\" data-kind=\"task\" dir=\"auto\">#{secretTask} Merge teams</a> in <span class=\"mention mention-private\" data-kind=\"project\"></span></p>\n",
             comment.BodyHtml);
     }
 
@@ -181,6 +183,51 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_author_edits_their_comment_and_everyone_reads_the_new_words_and_when()
+    {
+        long comment = await CommentAsync(_monaComments, "Looks **good**");
+        CommentView own = Assert.Single(await _monaComments.GetCommentsAsync(_task, Ct));
+        Assert.Equal(("Looks **good**", null), (own.Markdown, own.EditedAt));
+        Assert.Null(Assert.Single(await _omarComments.GetCommentsAsync(_task, Ct)).Markdown);
+
+        await _monaComments.EditCommentAsync(To(comment, "Looks **good**"), Ct);
+        Assert.Null(Assert.Single(await _monaComments.GetCommentsAsync(_task, Ct)).EditedAt);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(5));
+        await _monaComments.EditCommentAsync(To(comment, "Looks _better_"), Ct);
+
+        CommentView read = Assert.Single(await _omarComments.GetCommentsAsync(_task, Ct));
+        Assert.Equal(("<p dir=\"ltr\">Looks <em>better</em></p>\n", HasanaServer.START.AddMinutes(5)), (read.BodyHtml, read.EditedAt!.Value));
+        Assert.Equal(HasanaServer.START, read.CreatedAt);
+    }
+
+    [Fact]
+    public async Task An_edit_tells_only_whom_the_comment_did_not_mention_before()
+    {
+        TestWorkspace.Member huda = await _workspace.AddPersonAsync("Huda Karim");
+        long comment = await CommentAsync(_monaComments, $"[Omar](hasana:person/{_omar.Id})");
+
+        await _monaComments.EditCommentAsync(To(comment, $"[Omar](hasana:person/{_omar.Id}) and [Huda](hasana:person/{huda.Id})"), Ct);
+
+        Assert.Equal([(MentionKind.Person, _omar.Id), (MentionKind.Person, huda.Id)], await MentionsOfAsync(comment));
+        Assert.Single(await MentionsToldAsync(_omar));
+        Assert.Single(await MentionsToldAsync(huda));
+        await _monaComments.EditCommentAsync(To(comment, "Nobody"), Ct);
+        Assert.Empty(await MentionsOfAsync(comment));
+    }
+
+    [Fact]
+    public async Task Only_the_author_edits_a_comment_that_stands_and_never_to_nothing()
+    {
+        long comment = await CommentAsync(_monaComments, "Mine");
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.CommentChangeNotAllowed, () => _omarComments.EditCommentAsync(To(comment, "Theirs"), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MissingComment, () => _monaComments.EditCommentAsync(To(comment, "  "), Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownComment, () => _monaComments.EditCommentAsync(To(comment + 100, "What"), Ct));
+        await _monaComments.DeleteCommentAsync(comment, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownComment, () => _monaComments.EditCommentAsync(To(comment, "Back"), Ct));
+    }
+
+    [Fact]
     public async Task Only_the_author_deletes_or_restores_a_comment()
     {
         long id = await CommentAsync(_monaComments, "Mine");
@@ -192,6 +239,11 @@ public sealed class CommentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private Task<long> CommentAsync(ICommentService author, string body) => author.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = body }, Ct);
+
+    private static EditCommentForm To(long id, string body) => new() { CommentId = id, Body = body };
+
+    private async Task<List<InboxItemView>> MentionsToldAsync(TestWorkspace.Member member) =>
+        (await _workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.Kind == NoticeKind.MentionedYou).ToList();
 
     private async Task<IReadOnlyList<(MentionKind Kind, long TargetId)>> MentionsOfAsync(long commentId)
     {

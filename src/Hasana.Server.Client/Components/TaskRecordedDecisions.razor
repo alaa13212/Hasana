@@ -9,18 +9,16 @@
 {
     @if (RecordIn.Count > 0)
     {
-        <RecordDecisionDialog Id="task-record-decision" Projects="RecordIn" TaskId="Detail.Id" TaskNames="@(new Dictionary<long, string> { [Detail.Id] = Detail.Name })" OnRecorded="OnChanged">
-            <ButtonContent>@Localizer["RecordedDecision"]</ButtonContent>
-        </RecordDecisionDialog>
+        <ActionButton Id="@(InlineForm<object>.OpenIdOf(RECORD_ID))" Class="btn-ghost btn-sm" Text="@Localizer["RecordedDecision"]" OnClick="OnAdding"/>
     }
 }
 else
 {
     <RefusalAlert Refusal="Refusal"/>
-    @if (_linked.Count > 0)
+    @if (Linked.Count > 0)
     {
         <PageSection Id="task-recorded-decisions" Heading="@Localizer["RecordedDecisions"]" HeadingLevel="3">
-            <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="_linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
+            <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="Linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
                       ItemKey="@(decision => decision.Id)">
                 <ItemTemplate Context="decision">
                     <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
@@ -28,13 +26,21 @@ else
             </ItemList>
         </PageSection>
     }
+    @if (RecordIn.Count > 0)
+    {
+        <RecordDecision @ref="_record" Id="@RECORD_ID" Projects="RecordIn" TaskId="Detail.Id" TaskNames="@(new Dictionary<long, string> { [Detail.Id] = Detail.Name })" IsOpenedElsewhere="true" Record="RecordAsync" OnRecorded="LoadAsync"/>
+    }
     <RecordedDecisionDetails Id="@DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="OnOpen" OnOpenDecision="decisionId => _openDecisionId = decisionId" OnChanged="LoadAsync"/>
 }
 
 @code {
     private const string DETAILS_ID = "task-recorded-decision-details";
 
-    private IReadOnlyList<RecordedDecisionSummary> _linked = [];
+    private const string RECORD_ID = "task-record-decision";
+
+    private ShownWithChanges<IReadOnlyList<RecordedDecisionSummary>> _changes = null!;
+    private RecordDecision? _record;
+    private long _readFor;
     private long? _openDecisionId;
 
     /// <summary>The task whose Recorded decisions show.</summary>
@@ -49,14 +55,36 @@ else
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>Runs when the person asks to record a decision with the button that shows in place of the list.</summary>
+    [Parameter]
+    public EventCallback OnAdding { get; set; }
+
     /// <summary>Whether only the button that records a decision shows, in place of the list.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
 
     protected override ReadSource? LoadsFor => IsAdding ? null : new ReadSource(Detail);
 
+    private IReadOnlyList<RecordedDecisionSummary> Linked => _changes.Shown ?? [];
+
     /// <summary>The task's projects the person may change, the one viewed first.</summary>
     private IReadOnlyList<ProjectChoice> RecordIn => Detail.Homes.Where(home => home.CanEdit).OrderBy(home => home.ProjectId != ViewedProjectId).Select(ProjectChoice.From).ToList();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _linked = await RecordedDecisions.GetForTaskAsync(Detail.Id, cancellationToken);
+    /// <summary>Opens the form that records a decision, or moves focus to it when it is open.</summary>
+    public Task OpenAsync() => _record?.OpenAsync() ?? Task.CompletedTask;
+
+    protected override void OnInitialized() => _changes = new ShownWithChanges<IReadOnlyList<RecordedDecisionSummary>>(StateHasChanged);
+
+    protected override Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_readFor != Detail.Id)
+            _changes.Clear();
+
+        _readFor = Detail.Id;
+        return _changes.ReadAsync(() => RecordedDecisions.GetForTaskAsync(Detail.Id, cancellationToken));
+    }
+
+    /// <summary>Lists <paramref name="recorded" /> while <paramref name="send" /> sends it.</summary>
+    private Task RecordAsync(RecordedDecisionSummary recorded, Func<Task> send) =>
+        _changes.MakeAsync(linked => linked.Any(known => known.IsSavedFrom(recorded)) ? linked : [recorded, .. linked], send);
 }

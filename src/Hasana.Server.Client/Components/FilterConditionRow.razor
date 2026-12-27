@@ -1,3 +1,4 @@
+@inherits FilterConditionBase
 @using Hasana.Application.Filtering
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -7,8 +8,8 @@
         <OptionPicker TValue="FilterFieldOption" Id="@($"{Id}-field")" Label="@Localizer["FilterFieldLabel"]" IsLabelHidden="true" Items="Fields" ItemText="FieldText"
                       Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
         <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
-                      ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
-        <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" HasReader="Setup.HasReader" Roles="Setup.Roles" OnChanged="ChangedAsync"/>
+                      ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="CompareAsync" Class="select-sm w-auto"/>
+        <FilterValueEditor Id="@Id" Condition="Condition" Setup="Setup" OnChanged="ChangedAsync"/>
         @if (Condition.IsUnavailable)
         {
             <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
@@ -19,58 +20,16 @@
 </div>
 
 @code {
-    /// <summary>The row's element id.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    [Parameter, EditorRequired]
-    public FilterCondition Condition { get; set; } = null!;
-
-    [Parameter, EditorRequired]
-    public FilterEditorSetup Setup { get; set; } = null!;
-
-    /// <summary>Runs once the condition was changed.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
-
     /// <summary>Runs when the person takes the condition out.</summary>
     [Parameter]
     public EventCallback OnRemove { get; set; }
 
-    private FilterFieldOption Current => Condition.Field == FilterField.CustomField
-        ? Fields.FirstOrDefault(option => option.CustomKind == Condition.CustomKind && string.Equals(option.CustomName, Condition.CustomName, StringComparison.OrdinalIgnoreCase))
-          ?? new FilterFieldOption(FilterField.CustomField, Condition.CustomName, Condition.CustomKind)
-        : new FilterFieldOption(Condition.Field);
+    private FilterFieldOption Current => Setup.Fields.FirstOrDefault(option => option.IsOf(Condition)) ?? FilterFieldOption.Of(Condition);
 
-    private IReadOnlyList<FilterFieldOption> Fields
-    {
-        get
-        {
-            if (Setup.Of == FilterOf.Projects)
-                return FilterFields.FieldsOf(FilterOf.Projects).Select(built => new FilterFieldOption(built)).ToList();
+    /// <summary>The fields offered, with the one the condition is on when it is offered no more.</summary>
+    private IReadOnlyList<FilterFieldOption> Fields => Setup.Fields.Any(option => option.IsOf(Condition)) || Setup.Of == FilterOf.Projects ? Setup.Fields : [.. Setup.Fields, Current];
 
-            List<FilterFieldOption> fields = FilterFields.FieldsOf(FilterOf.Tasks).Where(built => built != (Setup.IsInProject ? FilterField.Project : FilterField.Section))
-                .Select(built => new FilterFieldOption(built))
-                .Concat(Setup.Choices.Fields.Select(custom => new FilterFieldOption(FilterField.CustomField, custom.Name, custom.Kind)))
-                .ToList();
-            if (Condition.Field == FilterField.CustomField && !fields.Any(option => option.CustomKind == Condition.CustomKind && string.Equals(option.CustomName, Condition.CustomName, StringComparison.OrdinalIgnoreCase)))
-                fields.Add(new FilterFieldOption(FilterField.CustomField, Condition.CustomName, Condition.CustomKind));
-
-            return fields;
-        }
-    }
-
-    private string FieldText(FilterFieldOption option)
-    {
-        if (option.Field != FilterField.CustomField)
-            return Localizer.Name(option.Field);
-
-        if (option.CustomName is not { } name)
-            return Localizer[Condition.IsHidden ? "RuleSomethingPrivate" : "RuleSomethingRemoved"];
-
-        bool isShared = Setup.Choices.Fields.Count(field => string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase)) > 1;
-        return isShared && option.CustomKind is { } kind ? Localizer.OptionText(new OptionWords("FilterFieldOfKind", name), Localizer.Name(kind)) : name;
-    }
+    private string FieldText(FilterFieldOption option) => option == FilterFieldOption.Of(Condition) ? Localizer.FieldText(Condition, Setup.Choices) : Localizer.FieldText(option, Setup.Choices);
 
     private Task PickFieldAsync(FilterFieldOption option)
     {
@@ -84,21 +43,5 @@
         Condition.IsNo = false;
         Condition.Date = FilterFields.KindOf(Condition) == FilterFieldKind.Date ? new FilterDate() : null;
         return ChangedAsync();
-    }
-
-    private Task PickOperatorAsync(FilterOperator filterOperator)
-    {
-        Condition.Operator = filterOperator;
-        if (FilterFields.IsUnary(filterOperator))
-            Condition.Values = [];
-
-        return ChangedAsync();
-    }
-
-    private Task ChangedAsync()
-    {
-        Condition.IsUnavailable = false;
-        Condition.GoneOptions = null;
-        return OnChanged.InvokeAsync();
     }
 }

@@ -203,7 +203,7 @@ public sealed class PersonPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<PersonPage> page = Show();
-        Assert.True(page.Find("#check-11").HasAttribute("disabled"));
+        Assert.True(page.Find("#check-11").HasAttribute("aria-disabled"));
 
         page.Find("#check-12").Click();
 

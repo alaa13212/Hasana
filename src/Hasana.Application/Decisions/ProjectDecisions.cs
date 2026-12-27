@@ -10,4 +10,15 @@ public sealed record ProjectDecisions(
     bool HasMore,
     bool CanRecord,
     FoldedPage<ProjectDecisionEntry> Superseded,
-    FoldedPage<RecordedDecisionSummary> Withdrawn);
+    FoldedPage<RecordedDecisionSummary> Withdrawn)
+{
+    /// <summary>The Decisions with <paramref name="recorded" />, which is being recorded, in its place by date.</summary>
+    public ProjectDecisions Recording(RecordedDecisionSummary recorded)
+    {
+        if (Items.Any(entry => entry.Recorded?.IsSavedFrom(recorded) == true))
+            return this;
+
+        int newer = Items.TakeWhile(entry => entry.DecidedOn > recorded.DecidedOn).Count();
+        return this with { Items = [.. Items.Take(newer), ProjectDecisionEntry.From(recorded), .. Items.Skip(newer)] };
+    }
+}

@@ -1,16 +1,22 @@
 @inherits ActingComponentBase
+@implements ITriageList
 @using System.Globalization
 @using Hasana.Application.Intake
+@using Hasana.Application.People
+@using Hasana.Application.Search
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@using Hasana.Server.Client.Undo
+@using Hasana.Server.Client.Triage
 @inject IIntakeService Intake
 @inject ITaskService TaskService
-@inject IUndoOffers UndoOffers
+@inject ITriage Triage
+@inject IShortcuts Shortcuts
 @inject TimeProvider Clock
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
@@ -95,36 +101,26 @@
                             }
                         </span>
                     </span>
-                    @if (group.Members is { Count: > 0 } people)
+                    @if (CanTriage(group))
                     {
-                        AskRequesterForm ask = AskFor(row.Id);
-                        DeclineForm decline = DeclineFor(row.Id);
+                        TriagedTask task = new(row.Id, row.Name);
                         <span class="item-cell intake-actions">
-                            <PropertyPicker TValue="long?" Id="@($"intake-assign-{row.Id}")" Label="@Localizer["AssignMember"]" Class="intake-assign"
-                                            Items="AssignChoices(people)" ItemText="id => AssignText(group, id)" Value="null"
-                                            ValueChanged="id => AssignAsync(row.Id, group.TeamId, id)"/>
-                            <MoreActionsMenu Id="@($"intake-actions-{row.Id}")" IsOpen="_menuTaskId == row.Id" IsOpenChanged="isOpen => _menuTaskId = isOpen ? row.Id : null">
-                                <FormDialog Id="@($"intake-ask-{row.Id}")" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-ghost btn-sm justify-start"
-                                            OffReason="@(row.Requester is null ? Localizer["NobodyToAsk"].Value : null)" Model="ask" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="ChangedAsync">
-                                    <TextField Id="@($"intake-question-{row.Id}")" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true"
-                                               @bind-Value="ask.Question"/>
-                                </FormDialog>
-                                <a id="@($"intake-more-{row.Id}")" class="btn btn-ghost btn-sm justify-start" href="@LinkOf(row.Id)" @onclick="() => _menuTaskId = null">
-                                    <Icon Name="IconName.Exchange" Class="size-4"/>
-                                    @Localizer["MergeOrForward"]
-                                </a>
-                                <FormDialog Id="@($"intake-decline-{row.Id}")" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger"
-                                            Model="decline" Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(row.Name, form))" OnAccepted="() => LeaveAsync(row.Id, ChangedAsync)">
-                                    <TextField Id="@($"intake-decline-reason-{row.Id}")" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true"
-                                               @bind-Value="decline.Reason"/>
-                                </FormDialog>
+                            <MemberPicker Id="@AssignIdOf(row.Id)" Label="@Localizer["AssignMember"]" ButtonLabel="@Localizer["AssignMemberTo", row.Name.Isolated()]" Placeholder="@Localizer["AssignShort"]" Shortcut="Shortcut.AssignTask" Class="intake-assign"
+                                          People="PeopleOf(group)" TeamName="@group.TeamName" Loads="LoadsOf(group)" SuggestedId="row.SuggestedAssignee?.Id" ValueChanged="id => Triage.AcceptAsync(task, AssignmentTo(row, group, id))"/>
+                            <ForwardPicker Id="@ForwardIdOf(row.Id)" ButtonLabel="@Localizer["ForwardNamed", row.Name.Isolated()]" Teams="_teams" FromTeamId="group.TeamId" OnPick="teamId => Triage.ForwardAsync(task, teamId)"/>
+                            <MergePicker Id="@MergeIdOf(row.Id)" TaskId="row.Id" Label="@Localizer["MergeNamed", row.Name.Isolated()]" ButtonClass="cell-button" OnPick="original => Triage.MergeAsync(task, original)">
+                                <Face><Icon Name="IconName.Copy" Class="size-4"/></Face>
+                            </MergePicker>
+                            <MoreActionsMenu Id="@($"intake-actions-{row.Id}")" Name="@row.Name" IsOpen="_menuTaskId == row.Id" IsOpenChanged="isOpen => _menuTaskId = isOpen ? row.Id : null">
+                                <ActionButton Id="@($"intake-ask-{row.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Quote" Text="@Localizer["AskRequester"]" Shortcut="Shortcut.AskRequester" OnClick="() => AskAboutAsync(row)"/>
+                                <ActionButton Id="@($"intake-decline-{row.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Close" Text="@Localizer["Decline"]" Shortcut="Shortcut.DeclineTask" OnClick="() => BeginDeclineAsync(row)"/>
                             </MoreActionsMenu>
                         </span>
                     }
                 </ItemTemplate>
             </ItemTable>
         }
-        @if (IsLoadShown && group.Members is { Count: > 0 } members)
+        @if (group.Members is { Count: > 0 } members)
         {
             <div id="@($"load-team-{group.TeamId}")" class="intake-load">
                 <h3 class="intake-subheading">@Localizer["MemberLoad"]</h3>
@@ -157,13 +153,40 @@
         }
     </p>
 }
-<RowHighlight Rows="Rows" IsPaneOpen="OpenTaskId is not null" OnChanged="OnChanged"/>
+<FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" IsOpenedElsewhere="true" Model="_question" Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
+    <Header>
+        <p class="text-muted text-sm"><UserText Text="@_asked?.Name"/></p>
+    </Header>
+    <ChildContent>
+        <TextField Id="intake-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
+    </ChildContent>
+</FormDialog>
+<FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" IsOpenedElsewhere="true" Model="_decline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
+    <Header>
+        <p class="text-muted text-sm"><UserText Text="@_declined?.Name"/></p>
+    </Header>
+    <ChildContent>
+        <TextField Id="intake-decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
+    </ChildContent>
+</FormDialog>
+<RowHighlight @ref="_highlight" Rows="Rows" IsPaneOpen="OpenTaskId is not null" OnChanged="OnChanged"/>
 
 @code {
     private const string EMPTY_ID = "intake-empty";
-    private readonly Dictionary<long, AskRequesterForm> _asks = new();
-    private readonly Dictionary<long, DeclineForm> _declines = new();
+    private const string ASK_ID = "intake-ask";
+    private const string DECLINE_ID = "intake-decline";
+    private RowHighlight _highlight = null!;
+    private IReadOnlyList<TeamChoice>? _teams;
+    private bool _areTeamsAsked;
     private long? _menuTaskId;
+
+    /// <summary>The request whose Requester is being asked, and the question.</summary>
+    private IntakeRow? _asked;
+    private AskRequesterForm _question = new();
+
+    /// <summary>The request being declined, and the reason.</summary>
+    private IntakeRow? _declined;
+    private DeclineForm _decline = new();
 
     /// <summary>The Intakes shown, each with its members' load when the caller may triage it.</summary>
     [Parameter, EditorRequired]
@@ -185,9 +208,13 @@
     [Parameter]
     public bool AreQuietTeamsNamedOnly { get; set; }
 
-    /// <summary>Whether what each member of a team has in hand is listed under its requests.</summary>
+    /// <summary>Shows a change of the Intakes at once and sends it, taking it back when it is refused.</summary>
+    [Parameter, EditorRequired]
+    public Func<IntakeChange, Task> Change { get; set; } = null!;
+
+    /// <summary>Runs with the id of the request to open once the open one was triaged; null to close the pane.</summary>
     [Parameter]
-    public bool IsLoadShown { get; set; }
+    public EventCallback<long?> OnOpenNext { get; set; }
 
     /// <summary>What an Intake with nothing waiting says.</summary>
     [Parameter]
@@ -197,6 +224,9 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     private static string TasksIdOf(long teamId) => $"intake-tasks-{teamId}";
 
     private IReadOnlyList<IntakeGroup> Quiet => AreQuietTeamsNamedOnly ? Groups.Where(group => group.Tasks.Count == 0 && group.ToReassign.Count == 0).ToList() : [];
@@ -205,14 +235,66 @@
 
     /// <summary>The tasks listed, in the order they stand on the page.</summary>
     private List<ShortcutTarget> Rows => Listed
-        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id))).Select(row => row with { Group = GroupOf(group) }))
+        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id) with { Actions = ActionsOf(group, row) })).Select(row => row with { Group = GroupOf(group) }))
         .ToList();
 
     /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
     public static string LinkIdOf(long taskId) => $"intake-open-{taskId}";
 
-    /// <summary>The members a request can be assigned to from its row; the picker names no one until one is picked.</summary>
-    private static IReadOnlyList<long?> AssignChoices(IReadOnlyList<MemberLoad> members) => members.Select(member => (long?)member.Member.Id).ToList();
+    public override ValueTask DisposeAsync()
+    {
+        Triage.Leave(this);
+        return base.DisposeAsync();
+    }
+
+    public async Task TakeOffAsync(long taskId, IntakeChange change)
+    {
+        IntakeGroup left = Groups.First(group => group.Tasks.Any(row => row.Id == taskId));
+        List<long> ids = Listed.SelectMany(group => group.Tasks).Select(row => row.Id).ToList();
+        int place = ids.IndexOf(taskId);
+        long? nextId = ids.Count > 1 ? ids[place + 1 < ids.Count ? place + 1 : place - 1] : null;
+        bool wasOpen = taskId == OpenTaskId;
+        _menuTaskId = null;
+        Task sending = ActAsync(() => Change(change));
+        if (wasOpen)
+            await OnOpenNext.InvokeAsync(nextId);
+
+        await Task.Yield();
+        if (!wasOpen || nextId is null)
+        {
+            await _highlight.GoOnAsync();
+            await Elements.FocusIfLostAsync(nextId is { } next ? LinkIdOf(next) : AreQuietTeamsNamedOnly ? EMPTY_ID : TasksIdOf(left.TeamId));
+        }
+        else
+        {
+            await Elements.FocusAsync(TaskPane.PANE_ID);
+        }
+
+        await sending;
+        if (Refusal is not null && wasOpen && OpenTaskId == nextId)
+            await OnOpenNext.InvokeAsync(taskId);
+    }
+
+    public async Task PutBackAsync(long taskId, IntakeChange change)
+    {
+        Task sending = Change(change);
+        await Task.Yield();
+        await _highlight.GoToAsync(IntakeRowId(taskId));
+        await sending;
+        await OnChanged.InvokeAsync();
+    }
+
+    protected override void OnInitialized() => Triage.Follow(this);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_areTeamsAsked || Groups.Where(CanTriage).SelectMany(group => group.Tasks).FirstOrDefault() is not { } row)
+            return;
+
+        _areTeamsAsked = true;
+        _teams = await TaskService.GetDestinationsAsync(row.Id, CancellationToken.None).OrIfRefusedAsync([]);
+        StateHasChanged();
+    }
 
     private static string ReassignRowId(long taskId) => $"reassign-task-{taskId}";
 
@@ -232,7 +314,7 @@
         new(Localizer["RequestedByColumn"]),
         new(Localizer["NeededByColumn"]),
         new(Localizer["WaitingColumn"]),
-        .. CanTriage(group) ? [new ItemColumn(Localizer["AssignMember"])] : Array.Empty<ItemColumn>(),
+        .. CanTriage(group) ? [new ItemColumn(Localizer["Triage"])] : Array.Empty<ItemColumn>(),
     ];
 
     /// <summary>How long the task has waited in the Intake: minutes in its first hour, hours on its first day, days after.</summary>
@@ -251,62 +333,74 @@
         };
     }
 
-    private string AssignText(IntakeGroup group, long? personId)
+    private static string AssignIdOf(long taskId) => $"intake-assign-{taskId}";
+
+    private static string ForwardIdOf(long taskId) => $"intake-forward-{taskId}";
+
+    private static string MergeIdOf(long taskId) => $"intake-merge-{taskId}";
+
+    private static IReadOnlyList<PersonSummary> PeopleOf(IntakeGroup group) => group.Members!.Select(load => load.Member).ToList();
+
+    private static AssigneeLoads LoadsOf(IntakeGroup group) => new(group.MemberCapacity, group.Members!.ToDictionary(load => load.Member.Id, load => load.OpenTasks));
+
+    private static AssignTaskForm AssignmentTo(IntakeRow row, IntakeGroup group, long? personId) => new() { TaskId = row.Id, PersonId = personId, TeamId = group.TeamId };
+
+    /// <summary>What Shortcuts do to <paramref name="row" /> itself, where the person triages; one that asks something presses the button the row shows for it.</summary>
+    private IReadOnlyList<RowAction> ActionsOf(IntakeGroup group, IntakeRow row) => !CanTriage(group)
+        ? []
+        :
+        [
+            new(Shortcut.AssignTask, () => Elements.PressAsync(AssignIdOf(row.Id))),
+            .. PeopleOf(group).Any(person => person.Id == Me?.Id) ? [new RowAction(Shortcut.AssignToMe, () => InvokeAsync(() => Triage.AcceptAsync(new TriagedTask(row.Id, row.Name), AssignmentTo(row, group, Me!.Id))))] : Array.Empty<RowAction>(),
+            new(Shortcut.ForwardTask, () => Elements.PressAsync(ForwardIdOf(row.Id))),
+            new(Shortcut.MergeTask, () => Elements.PressAsync(MergeIdOf(row.Id))),
+            new(Shortcut.AskRequester, () => InvokeAsync(() => AskAboutAsync(row))),
+            new(Shortcut.DeclineTask, () => InvokeAsync(() => BeginDeclineAsync(row))),
+        ];
+
+    private Task AskAboutAsync(IntakeRow row)
     {
-        if (personId is null)
-            return Localizer["AssignMember"];
-
-        MemberLoad member = group.Members!.First(load => load.Member.Id == personId);
-        int room = group.MemberCapacity - member.OpenTasks;
-        return room <= 0 ? Localizer.OptionText(new OptionWords("PersonFull", member.Member.Name)) : Localizer.OptionText(new OptionWords("PersonRoomFor", member.Member.Name), room);
-    }
-
-    private AskRequesterForm AskFor(long taskId)
-    {
-        if (!_asks.TryGetValue(taskId, out AskRequesterForm? form))
-            _asks[taskId] = form = new AskRequesterForm { TaskId = taskId };
-
-        return form;
-    }
-
-    private DeclineForm DeclineFor(long taskId)
-    {
-        if (!_declines.TryGetValue(taskId, out DeclineForm? form))
-            _declines[taskId] = form = new DeclineForm { TaskId = taskId };
-
-        return form;
-    }
-
-    private Task AssignAsync(long taskId, long teamId, long? personId)
-    {
-        if (personId is not { } person)
-            return Task.CompletedTask;
-
-        string taskName = Groups.SelectMany(group => group.Tasks).First(row => row.Id == taskId).Name;
-        return LeaveAsync(taskId, () => ActAsync(async () =>
+        if (row.Requester is null)
         {
-            AssignmentChangeResult assigned = await TaskService.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = person, TeamId = teamId, IsNoticeHeld = true }, CancellationToken.None);
-            if (assigned.UndoToken is not null)
-                UndoOffers.Offer(UndoOffer.OfAssignment(taskName, assigned));
-        }));
+            Shortcuts.Say(Localizer["NobodyToAsk"]);
+            return Task.CompletedTask;
+        }
+
+        if (_asked?.Id != row.Id)
+            _question = new AskRequesterForm { TaskId = row.Id };
+
+        _asked = row;
+        return ShowDialogAsync(ASK_ID);
     }
 
-    /// <summary>Runs <paramref name="change" />, which takes the request <paramref name="taskId" /> off the list, and moves focus to the request after it, else the one before, else to what an empty Intake says.</summary>
-    private async Task LeaveAsync(long taskId, Func<Task> change)
+    private Task BeginDeclineAsync(IntakeRow row)
     {
-        IntakeGroup left = Groups.First(group => group.Tasks.Any(row => row.Id == taskId));
-        List<long> ids = Groups.SelectMany(group => group.Tasks).Select(row => row.Id).ToList();
-        int place = ids.IndexOf(taskId);
-        await change();
-        if (Refusal is null)
-            await Elements.FocusIfLostAsync(ids.Count > 1 ? LinkIdOf(ids[place + 1 < ids.Count ? place + 1 : place - 1]) : AreQuietTeamsNamedOnly ? EMPTY_ID : TasksIdOf(left.TeamId));
+        if (_declined?.Id != row.Id)
+            _decline = new DeclineForm { TaskId = row.Id, Reason = Triage.ReasonFor(row.Id) };
+
+        _declined = row;
+        return ShowDialogAsync(DECLINE_ID);
     }
 
-    private Task ChangedAsync()
+    private async Task ShowDialogAsync(string dialogId)
     {
         _menuTaskId = null;
-        _asks.Clear();
-        _declines.Clear();
+        StateHasChanged();
+        await Task.Yield();
+        await Elements.ShowDialogAsync(dialogId);
+    }
+
+    private Task AskedAsync()
+    {
+        Shortcuts.Say(Localizer["QuestionSent", _asked!.Requester!.Name.Isolated()]);
+        _asked = null;
         return OnChanged.InvokeAsync();
+    }
+
+    private Task DeclineAsync()
+    {
+        IntakeRow row = _declined!;
+        _declined = null;
+        return Triage.DeclineAsync(new TriagedTask(row.Id, row.Name), _decline.Reason);
     }
 }

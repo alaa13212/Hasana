@@ -1,5 +1,6 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
@@ -7,17 +8,19 @@
 
 @if (IsAdding)
 {
-    @if (Detail is { CanEditRepeat: true, Repeat: null })
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Detail.CanEditRepeat && (Detail.Repeat is null || _isPicking))
     {
-        @Editor
+        @Picker
     }
 }
-else if (Detail.Repeat is not null)
+else if (Detail.Repeat is not null || Refusal is not null || _isPicking)
 {
     <PageSection Heading="@Localizer["Repeat"]" HeadingLevel="3" Class="task-property">
+        <RefusalAlert Refusal="Refusal"/>
         @if (Detail.CanEditRepeat)
         {
-            @Editor
+            @Picker
         }
         else
         {
@@ -28,46 +31,62 @@ else if (Detail.Repeat is not null)
 
 @code {
     private const string REPEAT_ID = "task-repeat";
+    private const string ADD_ID = "add-repeat";
 
-    private readonly RepeatForm _form = new();
-    private TaskDetail? _shown;
+    private static readonly IReadOnlyList<RepeatKind?> KINDS = [null, .. Enum.GetValues<RepeatKind>().Cast<RepeatKind?>()];
 
-    /// <summary>The task whose Repeat this section shows and changes.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    private bool _isPicking;
 
-    /// <summary>Whether only the button that makes a task repeat shows, and only while the task does not.</summary>
+    /// <summary>Whether only the button that makes a task repeat shows, and only while the task does not or its Repeat is being picked with it.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
 
-    private string Summary => Detail.Repeat is { } repeat ? Localizer.Describe(repeat.Pattern) : Localizer["Repeat"];
+    private RepeatPattern? Pattern => Detail.Repeat?.Pattern;
 
-    private RenderFragment Editor =>
-        @<FormDialog Id="change-repeat" Title="@Localizer["ChangeRepeat"]" ButtonClass="@($"btn-ghost btn-sm {(IsAdding ? null : "property-button")}")" Model="_form"
-                     Send="form => TaskService.ChangeRepeatAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
-            <ButtonContent>
-                @if (!IsAdding)
+    private string Summary => Pattern is { } pattern ? Localizer.Describe(pattern) : Localizer["NoRepeat"];
+
+    /// <summary>The button that opens the ways to repeat, with the details of the one picked below them.</summary>
+    private RenderFragment Picker =>
+        @<PropertyPicker TValue="RepeatKind?" Id="@(IsAdding ? ADD_ID : REPEAT_ID)" Class="repeat-picker" Label="@Localizer["ChangeRepeat"]" ButtonLabel="@(IsAdding ? null : Localizer["SettingValue", Localizer["Repeat"], Summary.Isolated()].Value)"
+                         ButtonClass="@(IsAdding ? "btn btn-ghost btn-sm" : "btn btn-ghost btn-sm property-button")" Items="KINDS" ItemText="TextOf" Value="Pattern?.Kind" ValueChanged="PickKind"
+                         KeepsOpen="HasDetails" OnOpening="() => _isPicking = true" OnClosed="() => _isPicking = false">
+            <Face>
+                @if (IsAdding)
+                {
+                    @Localizer["Repeat"]
+                }
+                else
                 {
                     <Icon Name="IconName.Repeat" Class="property-icon size-4"/>
+                    <span class="truncate">@Summary</span>
+                    <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
                 }
-                <span id="@REPEAT_ID" class="truncate">@Summary</span>
-            </ButtonContent>
-            <ChildContent>
-                <RepeatFields Id="repeat" Label="@Localizer["RepeatPattern"]" Answer="_form"/>
-            </ChildContent>
-        </FormDialog>;
+            </Face>
+            <Footer>
+                @if (Pattern is { } pattern && HasDetails(pattern.Kind))
+                {
+                    <RepeatDetails Id="repeat" Pattern="pattern" PatternChanged="Set"/>
+                }
+            </Footer>
+        </PropertyPicker>;
 
-    protected override void OnParametersSet()
+    /// <summary>Whether a Repeat of <paramref name="kind" /> asks for more than its kind.</summary>
+    private static bool HasDetails(RepeatKind? kind) => kind is RepeatKind.Weekly or RepeatKind.Monthly or RepeatKind.MonthlyWeekday or RepeatKind.AfterCompletion or RepeatKind.Custom;
+
+    private string TextOf(RepeatKind? kind) => kind is { } named ? Localizer.Name(named) : Localizer["NoRepeat"];
+
+    /// <summary>Repeats the task by <paramref name="kind" /> with the details it had, or the weekday it is due on.</summary>
+    private void PickKind(RepeatKind? kind) =>
+        Set(kind is { } picked
+            ? new RepeatPattern(picked, Pattern?.Unit ?? RepeatUnit.Day, Pattern?.Interval ?? 1, Pattern?.Weekdays is [_, ..] weekdays ? weekdays : [Detail.DueDate?.DayOfWeek ?? DayOfWeek.Sunday])
+            : null);
+
+    private void Set(RepeatPattern? pattern)
     {
-        if (ReferenceEquals(_shown, Detail))
-            return;
+        RepeatForm form = new() { TaskId = Detail.Id, Kind = pattern?.Kind };
+        if (pattern is { } chosen)
+            (form.Unit, form.Interval, form.Weekdays) = (chosen.Unit, chosen.Interval, chosen.Weekdays);
 
-        _shown = Detail;
-        _form.TaskId = Detail.Id;
-        RepeatPattern? pattern = Detail.Repeat?.Pattern;
-        _form.Kind = pattern?.Kind;
-        _form.Unit = pattern?.Unit ?? RepeatUnit.Day;
-        _form.Interval = pattern?.Interval ?? 1;
-        _form.Weekdays = pattern?.Weekdays ?? (Detail.DueDate is { } due ? [due.DayOfWeek] : []);
+        Change(task => task.Repeating(pattern), () => TaskService.ChangeRepeatAsync(form, CancellationToken.None));
     }
 }

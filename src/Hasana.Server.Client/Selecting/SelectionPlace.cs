@@ -12,7 +12,7 @@ public sealed record SelectionPlace(IReadOnlyList<PlaceSection> Sections)
 
     /// <summary>The page of the project <paramref name="detail" />, whose tasks in no section are under <paramref name="noSection" />.</summary>
     public static SelectionPlace Of(ProjectDetail detail, string noSection) =>
-        new([new PlaceSection(null, noSection), .. detail.Sections.Where(section => section.Id is not null).Select(PlaceSectionOf)]) { ProjectId = detail.Id };
+        new([new PlaceSection(null, noSection), .. detail.Sections.Where(section => section is { Id: not null, IsBeingAdded: false }).Select(PlaceSectionOf)]) { ProjectId = detail.Id };
 
     private static PlaceSection PlaceSectionOf(SectionView section) => new(section.Id, section.Name!);
 }

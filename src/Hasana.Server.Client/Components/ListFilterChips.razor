@@ -1,0 +1,77 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Shown.Count > 0)
+{
+    <div id="@($"{Id}-chips")" class="filter-chips" role="group" aria-label="@Localizer["FilterActive"]">
+        @foreach (ListFilterField field in Shown)
+        {
+            string id = $"{Id}-chip-{field.Key}";
+            string words = Localizer["FilterFieldValue", field.Name.Isolated(), ValuesOf(field).Isolated()];
+            <span @key="field.Key" class="filter-chip">
+                <MoreActionsMenu Id="@id" ButtonText="@words" ButtonClass="filter-chip-open" MenuClass="filter-menu is-from-start" IsOpen="_openKey == field.Key" IsOpenChanged="isOpen => Turn(field.Key, isOpen)">
+                    <ButtonContent><span class="truncate">@words</span></ButtonContent>
+                    <ChildContent><ListFilterStep Id="@id" Field="field" OnPick="OnPick"/></ChildContent>
+                </MoreActionsMenu>
+                <ActionButton Id="@($"{id}-remove")" Class="btn-ghost btn-circle btn-xs filter-chip-remove" Icon="IconName.Close" Text="@Localizer["SearchChipRemove", words.Isolated()]" AriaLabel="@Localizer["SearchChipRemove", words.Isolated()]"
+                              OnClick="() => TakeOffAsync(field)"/>
+            </span>
+        }
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>The most values a chip names; it counts the others.</summary>
+    private const int MAX_NAMED = 2;
+
+    /// <summary>The key of the field whose menu is open, whose chip stays until that closes; null for none.</summary>
+    private string? _openKey;
+
+    /// <summary>The id of the list's filter, whose button focus returns to.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the list can be narrowed by; those that narrow it have a chip.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ListFilterField> Fields { get; set; } = [];
+
+    /// <summary>Runs with a field whose values were picked or taken off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ListFilterField> OnPick { get; set; }
+
+    /// <summary>Takes every filter off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClear { get; set; }
+
+    private IReadOnlyList<ListFilterField> Shown => Fields.Where(offered => offered.Picked.Count > 0 || offered.Key == _openKey).ToList();
+
+    private void Turn(string key, bool isOpen)
+    {
+        if (isOpen)
+            _openKey = key;
+        else if (_openKey == key)
+            _openKey = null;
+    }
+
+    private string ValuesOf(ListFilterField field)
+    {
+        IReadOnlyList<string> texts = field.PickedTexts;
+        return texts.Count > MAX_NAMED ? Localizer["FilterValuesMore", texts[0].Isolated(), texts.Count - 1] : Localizer.ListOfWords(texts.Select(text => text.Isolated()));
+    }
+
+    private async Task TakeOffAsync(ListFilterField field)
+    {
+        await OnPick.InvokeAsync(field with { Picked = [] });
+        await Elements.FocusIfLostAsync(MoreActionsMenu.ButtonIdOf(Id));
+    }
+
+    private async Task ClearAsync()
+    {
+        await OnClear.InvokeAsync();
+        await Elements.FocusIfLostAsync(MoreActionsMenu.ButtonIdOf(Id));
+    }
+}

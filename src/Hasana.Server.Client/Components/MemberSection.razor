@@ -13,13 +13,13 @@
         @if (CanEdit)
         {
             <FormDialog Id="@($"add-{Kind}-member")" Title="@Localizer["AddPerson"]" SubmitText="@SubmitText" Model="_form" Send="Add" OnAccepted="ReloadAsync">
-                <OptionField TValue="long?" Id="@($"new-{Kind}-member")" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
+                <NamedField TValue="long?" Id="@($"new-{Kind}-member")" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
             </FormDialog>
         }
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
-        <ItemList TItem="TMember" Id="@($"{Kind}-members")" Items="_members" EmptyText="@EmptyText" IsPlain="true">
+        <ItemList TItem="TMember" Id="@($"{Kind}-members")" Items="_members.Shown" EmptyText="@EmptyText" IsPlain="true">
             <ItemTemplate Context="member">
                 <PersonAvatar PersonId="PersonIdOf(member)" Name="@NameOf(member)" IsSmall="true"/>
                 <span class="list-col-grow"><UserText Text="@NameOf(member)"/></span>
@@ -35,7 +35,7 @@
 
 @code {
     private TForm _form = null!;
-    private IReadOnlyList<TMember> _members = [];
+    private readonly ShownWithChanges<IReadOnlyList<TMember>> _members;
     private IReadOnlyList<PersonSummary> _people = [];
 
     /// <summary>What the members belong to, such as <c>project</c>, which names the section's elements.</summary>
@@ -92,13 +92,15 @@
 
     /// <summary>No one yet, then every active person who is not a member.</summary>
     private IReadOnlyList<long?> Candidates =>
-        [null, .. _people.Where(person => _members.All(member => PersonIdOf(member) != person.Id)).Select(person => (long?)person.Id)];
+        [null, .. _people.Where(person => (_members.Shown ?? []).All(member => PersonIdOf(member) != person.Id)).Select(person => (long?)person.Id)];
+
+    public MemberSection() => _members = new ShownWithChanges<IReadOnlyList<TMember>>(StateHasChanged);
 
     protected override void OnInitialized() => _form = NewForm();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _members = await Read(cancellationToken);
+        await _members.ReadAsync(() => Read(cancellationToken));
         _people = CanEdit ? await TeamService.GetPeopleAsync(cancellationToken) : [];
         _form = NewForm();
     }
@@ -109,6 +111,6 @@
     {
         TForm form = NewForm();
         form.PersonId = PersonIdOf(member);
-        return ActAsync(() => Remove(form));
+        return ActAsync(() => _members.MakeAsync(members => members.Without(other => PersonIdOf(other) == form.PersonId), () => Remove(form)));
     }
 }

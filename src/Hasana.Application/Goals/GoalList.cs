@@ -9,6 +9,12 @@ namespace Hasana.Application.Goals;
 /// <param name="Owners">The Goal owners of the same goals and the person the list is narrowed to, by name.</param>
 public sealed record GoalList(IReadOnlyList<GoalListRow> Goals, IReadOnlyList<OpenedGoal> Opened, IReadOnlyList<GoalPeriod> Periods, IReadOnlyList<PersonSummary> Owners)
 {
+    /// <summary>How many goals of the list, folded or not, are going each way once every filter but the one by status is applied; a way no goal is going is left out.</summary>
+    public IReadOnlyList<GoalStatusCount> Counts { get; init; } = [];
+
+    /// <summary>How many goals those are, each counted once.</summary>
+    public int Total => Counts.Where(count => count.Status != GoalStatusFilter.Overdue).Sum(count => count.Count);
+
     /// <summary>Whether the list has any goal the caller may read, shown or not.</summary>
     public bool HasGoals => Periods.Count > 0;
 
@@ -20,8 +26,22 @@ public sealed record GoalList(IReadOnlyList<GoalListRow> Goals, IReadOnlyList<Op
     {
         ILookup<long, long?> subgoalIds = readout.Connections.ToLookup(connection => connection.GoalId, connection => connection.SubgoalId);
         return new GoalList(readout.Goals, readout.OpenedIds.Select(goalId => OpenedGoal.From(goalId, readout.Subgoals.IntersectBy(subgoalIds[goalId], row => row.Goal.Id))).ToList(),
-            readout.Periods, PersonSummary.ByName(readout.Owners));
+            readout.Periods, PersonSummary.ByName(readout.Owners))
+        { Counts = readout.Counts };
     }
+
+    /// <summary>How many of those goals are going the way <paramref name="status" /> says.</summary>
+    public int CountOf(GoalStatusFilter status) => Counts.FirstOrDefault(count => count.Status == status)?.Count ?? 0;
+
+    /// <summary>The list once <paramref name="goal" /> is made at its end.</summary>
+    public GoalList With(GoalSummary goal) => this with { Goals = [.. Goals, GoalListRow.From(goal, default)] };
+
+    /// <summary>The list once <paramref name="edit" /> is made to a goal of it.</summary>
+    public GoalList With(GoalEditBase edit) => this with
+    {
+        Goals = Goals.Select(row => row.With(edit)).ToList(),
+        Opened = Opened.Select(opened => opened with { Subgoals = opened.Subgoals.Select(row => row.With(edit)).ToList() }).ToList(),
+    };
 }
 
 /// <summary>What a list of goals is made of: its top goals, those folded open with what connects them to the goals under them, and what it can be narrowed to.</summary>
@@ -33,4 +53,8 @@ public sealed record GoalListReadout(
     IReadOnlyList<GoalConnection> Connections,
     IReadOnlyList<GoalListRow> Subgoals,
     IReadOnlyList<GoalPeriod> Periods,
-    IReadOnlyList<Person> Owners);
+    IReadOnlyList<Person> Owners)
+{
+    /// <summary>How many of its goals are going each way.</summary>
+    public IReadOnlyList<GoalStatusCount> Counts { get; init; } = [];
+}

@@ -19,13 +19,17 @@ else if (Actor.Kind == ActorKind.Rule)
 {
     @Localizer.WithUserText("RuleQuoted", Actor.Path is { } path ? new LinkedText(Actor.Name, path) : Actor.Name)
 }
+else if (Actor.Id is { } personId)
+{
+    <PersonName PersonId="personId" Name="@Actor.Name"/>
+}
 else
 {
     <UserText Text="@Actor.Name"/>
 }
 
 @code {
-    /// <summary>Who is named: a Rule by its name and page, or as a rule when the reader may not know it, someone without an account as someone outside, and somebody Asana did not name as a Former Asana user.</summary>
+    /// <summary>Who is named: a person by a link to their page, a Rule by its name and page, or as a rule when the reader may not know it, someone without an account as someone outside, and somebody Asana did not name as a Former Asana user.</summary>
     [Parameter, EditorRequired]
     public ActorSummary Actor { get; set; } = null!;
 }

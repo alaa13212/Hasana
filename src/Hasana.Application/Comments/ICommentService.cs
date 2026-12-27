@@ -15,6 +15,12 @@ public interface ICommentService
     /// <summary>Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text.</summary>
     Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Changes the words of a comment the caller wrote, telling only the people it did not mention before; refuses with
+    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, or <see cref="Refusal.CommentChangeNotAllowed" />.
+    /// </summary>
+    Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken);
+
     /// <summary>Deletes a comment the caller wrote, or one that a Rule of a team whose projects they work on added; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>
     Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken);
 

@@ -97,16 +97,13 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         Answer(RelatedTasksView.None, canEdit: true);
         IRenderedComponent<TaskPane> editor = OpenPane();
         Assert.Empty(editor.FindAll("#related-tasks-section"));
-        editor.Find("#add-related").Click();
-        Assert.Equal("No related tasks yet.", editor.Find("#related-tasks-none").TextContent);
-        Assert.Empty(editor.FindAll("#related-progress"));
-        Assert.Single(editor.FindAll("#related-picker"));
+        Assert.Single(editor.FindAll("#task-addable #add-related"));
     }
 
     [Theory]
-    [InlineData("en", "Add related task…")]
-    [InlineData("ar", "أضف مهمة مرتبطة…")]
-    public void Typing_in_the_picker_lists_tasks_to_relate_and_picking_one_relates_it(string code, string placeholder)
+    [InlineData("en", "Add a related task")]
+    [InlineData("ar", "إضافة مهمة مرتبطة")]
+    public void Typing_in_the_picker_lists_tasks_to_relate_and_picking_one_relates_it(string code, string label)
     {
         UseLanguage(code);
         Answer(RELATED, canEdit: true);
@@ -114,41 +111,39 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
             [new SearchSuggestion(31, "Sew the cape", "Spring release"), new SearchSuggestion(32, "Cape study")]);
         IRenderedComponent<TaskPane> pane = OpenPane();
 
-        Assert.Equal(placeholder, pane.Find("#related-picker-text").GetAttribute("placeholder"));
-        pane.Find("#related-picker-text").Input("cape");
+        Assert.Equal(label, pane.Find("#related-picker").GetAttribute("aria-label"));
+        pane.SearchFor("related-picker", "cape");
 
         pane.WaitForAssertion(() =>
         {
-            RelatableQuery asked = Assert.Single(Server.Sent<IRelatedTaskService, RelatableQuery>(service => service.FindRelatableAsync(default!, default)));
+            RelatableQuery asked = Server.Sent<IRelatedTaskService, RelatableQuery>(service => service.FindRelatableAsync(default!, default))[^1];
             Assert.Equal((1L, "cape"), (asked.TaskId, asked.Text));
-            Assert.Equal(["Sew the cape", "Cape study"], pane.FindAll("#related-picker-results .font-medium").Select(name => name.TextContent));
+            Assert.Equal(["Sew the cape", "Cape study"], pane.FindAll("#related-picker-options .picker-option > .truncate").Select(name => name.TextContent));
         });
-        pane.Find("#related-picker-pick-31").Click();
+        pane.Find("#related-picker-option-0").Click();
 
         pane.WaitForAssertion(() =>
         {
             RelateTaskForm sent = Assert.Single(Server.Sent<IRelatedTaskService, RelateTaskForm>(service => service.RelateAsync(default!, default)));
             Assert.Equal((1L, 31L), (sent.TaskId, sent.RelatedId));
-            Assert.Empty(pane.FindAll("#related-picker-results"));
+            Assert.Empty(pane.FindAll("#related-picker-menu"));
         });
     }
 
     [Theory]
-    [InlineData("#related-picker-text")]
-    [InlineData("#related-picker-pick-31")]
+    [InlineData("#related-picker-search")]
+    [InlineData("#related-picker-option-0")]
     public void Escape_in_the_open_results_closes_only_them(string pressedIn)
     {
         Answer(RELATED, canEdit: true);
         Server.Answer<IRelatedTaskService, IReadOnlyList<SearchSuggestion>>(service => service.FindRelatableAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
         IRenderedComponent<TaskPane> pane = OpenPane();
-        Assert.False(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
-        pane.Find("#related-picker-text").Input("cape");
-        Assert.True(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
+        pane.SearchFor("related-picker", "cape");
+        Assert.True(pane.Find("#related-picker-menu").HasAttribute("data-closes-on-escape"));
 
         pane.Find(pressedIn).KeyDown("Escape");
 
-        Assert.Empty(pane.FindAll("#related-picker-results"));
-        Assert.False(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
+        Assert.Empty(pane.FindAll("#related-picker-menu"));
         Assert.Single(pane.FindAll("#task-pane"));
     }
 
@@ -159,8 +154,9 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         Answer(RELATED, canEdit: true);
         IRenderedComponent<TaskPane> pane = OpenPane();
 
-        pane.Find("#related-picker-text").Input("zzz");
+        pane.SearchFor("related-picker", "zzz");
         pane.WaitForAssertion(() => Assert.Equal("No task matches “zzz”.", pane.Find("#related-picker-none").TextContent));
+        pane.Find("#related-picker").Click();
 
         pane.Find("#related-remove-108").Click();
         pane.WaitForAssertion(() =>
@@ -228,9 +224,9 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
 
         Assert.Contains(field, editor.Find("#f-field").TextContent);
         Assert.Equal("Rig the cape", editor.Find("#f-tasks .badge .truncate").TextContent.Trim());
-        editor.Find("#f-tasks-picker-text").Input("mask");
-        Assert.Equal(SearchOperator.Related, Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))).Operator);
-        editor.Find("#f-tasks-picker-pick-8").Click();
+        editor.SearchFor("f-tasks-picker", "mask");
+        Assert.All(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default)), asked => Assert.Equal(SearchOperator.Related, asked.Operator));
+        editor.Find("#f-tasks-picker-option-0").Click();
 
         Assert.Equal(["7", "8"], condition.Values);
         Assert.Equal(1, changes);

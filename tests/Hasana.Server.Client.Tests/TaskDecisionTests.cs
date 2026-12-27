@@ -32,13 +32,14 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Work review", "Decision request", "Question", "Context", "Decider", "Answer by", "Required: the task cannot be completed while this is open", "Add option")]
-    [InlineData("ar", "مراجعة العمل", "طلب قرار", "السؤال", "السياق", "صاحب القرار", "الرد بحلول", "مطلوب: لا يمكن إكمال المهمة ما دام هذا الطلب مفتوحًا", "إضافة خيار")]
+    [InlineData("en", "Approval", "Decision", "Question", "Context", "Decider", "to decide by", "Required: the task cannot be completed while this is open", "Add option")]
+    [InlineData("ar", "موافقة", "قرار", "السؤال", "السياق", "صاحب القرار", "اتخاذ القرار في موعد أقصاه", "مطلوب: لا يمكن إكمال المهمة ما دام هذا الطلب مفتوحًا", "إضافة خيار")]
     public void Request_approval_offers_a_Work_review_and_a_Decision_request(
         string code, string work, string decision, string question, string context, string decider, string answerBy, string required, string addOption)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
 
         Assert.Equal([work, decision], pane.FindAll("#review-kind input").Select(choice => choice.GetAttribute("aria-label")));
         pane.Find("#review-kind-DecisionRequest").Change(true);
@@ -46,7 +47,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#review-reviewers-0"));
         Assert.Equal(question, pane.Find("label[for=decision-question]").TextContent);
         Assert.Equal(context, pane.Find("#decision-context-label").TextContent);
-        Assert.Equal(decider, pane.Find("label:has(> #decision-decider) > span").TextContent);
+        Assert.Equal(decider, pane.Find("#decision-decider").GetAttribute("aria-label"));
         Assert.Contains(answerBy, pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
         Assert.Contains(required, pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
         Assert.Equal(addOption, pane.Find("#decision-add-option").TextContent.Trim());
@@ -59,13 +60,14 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         pane.Find("#decision-question").Change(QUESTION);
         pane.Find("#decision-context").Input("Two quotes came in.");
         pane.Find("#decision-add-option").Click();
         pane.Find("#decision-option-name-0").Change("Vendor A");
         pane.Find("#decision-option-trade-off-0").Change("Cheaper, slower.");
-        pane.Find("#decision-decider").Change("1");
+        pane.Pick("decision-decider", 0);
         pane.Find("#request-approval-form").Submit();
 
         DecisionRequestForm sent = Assert.Single(Server.Sent<IDecisionRequestService, DecisionRequestForm>(service => service.AskAsync(default!, default)));
@@ -81,6 +83,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         pane.Find("#request-approval-form").Submit();
 
@@ -100,7 +103,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         string card = pane.Find($"#decision-{DECISION}").TextContent;
-        Assert.Contains(heading, pane.Find("#task-decisions").TextContent, StringComparison.Ordinal);
+        Assert.Contains(heading, pane.Find("#task-other-decisions").TextContent, StringComparison.Ordinal);
         Assert.Contains(QUESTION, card, StringComparison.Ordinal);
         Assert.Contains("Two quotes came in.", card, StringComparison.Ordinal);
         Assert.Contains("Cheaper, slower.", card, StringComparison.Ordinal);
@@ -218,7 +221,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains(answered, pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Contains("Two quotes came in.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
         Assert.Contains("Cheaper, slower.", pane.Find("#task-feed").TextContent, StringComparison.Ordinal);
-        Assert.Empty(pane.FindAll("#task-decisions"));
+        Assert.Empty(pane.FindAll("#task-decisions, #task-other-decisions"));
         AssertFitsAPhone(pane);
     }
 
@@ -282,7 +285,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Contains("Design", card, StringComparison.Ordinal);
         Assert.Contains(routeText, pane.Find($"#route-decision-{DECISION}-open").TextContent, StringComparison.Ordinal);
 
-        pane.Find($"#route-decision-target-{DECISION}").Change("1");
+        pane.Pick($"route-decision-target-{DECISION}", 0);
         pane.Find($"#route-decision-{DECISION}-form").Submit();
         Assert.Single(Server.Sent<IDecisionRequestService, RouteDecisionForm>(service => service.RouteAsync(default!, default)));
     }

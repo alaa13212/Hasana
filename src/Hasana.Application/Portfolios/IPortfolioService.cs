@@ -11,7 +11,7 @@ namespace Hasana.Application.Portfolios;
 [RemoteService]
 public interface IPortfolioService
 {
-    /// <summary>Every portfolio the caller may read, ordered by name.</summary>
+    /// <summary>Every portfolio the caller may read, ordered by name, with its rollup and whether the caller has to do with it.</summary>
     Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -21,11 +21,16 @@ public interface IPortfolioService
     Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order they were added, each nested portfolio
+    ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order the portfolio lists them, each nested portfolio
     ///     with its rollup and each project with what the table's columns say, its Portfolio fields, how many items the caller may not read, and the goals the caller may read that it
     ///     and each item in it are connected to; refuses with <see cref="Refusal.UnknownPortfolio" />.
     /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The dated Milestones the caller may read of the projects the portfolio lists itself, by date; refuses with <see cref="Refusal.UnknownPortfolio" />.
+    /// </summary>
+    Task<IReadOnlyList<PortfolioMilestone>> GetMilestonesAsync(long portfolioId, CancellationToken cancellationToken);
 
     /// <summary>A portfolio as a list of portfolios shows it; refuses with <see cref="Refusal.UnknownPortfolio" />.</summary>
     Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken);
@@ -36,6 +41,12 @@ public interface IPortfolioService
     ///     for a portfolio that is this one or lists it at any depth. Adding an item listed already, or removing one not listed, changes nothing.
     /// </summary>
     Task ChangeItemsAsync(PortfolioItemsForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Moves an item to another place in the portfolio, under the same rule as <see cref="ChangeItemsAsync" />; refuses with
+    ///     <see cref="Refusal.PortfolioItemNotListed" /> for an item, or one to go before, that the portfolio does not list.
+    /// </summary>
+    Task MoveItemAsync(MovePortfolioItemForm form, CancellationToken cancellationToken);
 
     /// <summary>Renames a portfolio, under the same rule as <see cref="ChangeItemsAsync" />.</summary>
     Task RenameAsync(PortfolioNameForm form, CancellationToken cancellationToken);

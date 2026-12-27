@@ -10,7 +10,7 @@
     <h2 class="section-title">
         @if (IsTyped)
         {
-            <UserText Text="@Text"/>
+            <SectionName Id="@($"{Id}-title")" Name="@Text" Rename="Rename" IsRenaming="IsRenaming" IsRenamingChanged="IsRenamingChanged"/>
         }
         else
         {
@@ -34,6 +34,18 @@
     /// <summary>Whether a person typed the group's name.</summary>
     [Parameter]
     public bool IsTyped { get; set; }
+
+    /// <summary>Gives a group a person named a new name; null for one that keeps its name.</summary>
+    [Parameter]
+    public Func<string, Task>? Rename { get; set; }
+
+    /// <summary>Whether the group's name is being changed in place.</summary>
+    [Parameter]
+    public bool IsRenaming { get; set; }
+
+    /// <summary>Runs with whether the group's name is being changed, as the person begins or ends it.</summary>
+    [Parameter]
+    public EventCallback<bool> IsRenamingChanged { get; set; }
 
     /// <summary>The number beside the group's name.</summary>
     [Parameter, EditorRequired]

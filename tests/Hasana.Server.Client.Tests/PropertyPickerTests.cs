@@ -35,6 +35,17 @@ public sealed class PropertyPickerTests : LocalisedContextBase
     public PropertyPickerTests() => Services.AddSingleton<IBrowserElements>(_elements);
 
     [Fact]
+    public void A_list_that_closed_before_focus_reached_it_breaks_nothing()
+    {
+        JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true).SetException(new JSException("Unable to focus an invalid element."));
+
+        IRenderedComponent<PropertyPicker<string>> picker = Open(isSearched: true);
+        picker.Find("#person").Click();
+
+        Assert.Empty(picker.FindAll("#person-options"));
+    }
+
+    [Fact]
     public void Typing_narrows_the_options_by_their_words_and_their_group_and_Enter_picks_the_first()
     {
         UseLanguage("en");
@@ -252,6 +263,92 @@ public sealed class PropertyPickerTests : LocalisedContextBase
         picker.Find("#person-search").Input("pe");
 
         Assert.InRange(reads.Count, 1, 100);
+    }
+
+    [Fact]
+    public void Where_several_may_be_picked_the_list_stays_open_and_a_new_name_can_be_made()
+    {
+        UseLanguage("en");
+        List<string> picked = ["Sara Nasser"];
+        string? made = null;
+        IRenderedComponent<PropertyPicker<string>> picker = Render<PropertyPicker<string>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "People")
+            .Add(shown => shown.Items, PEOPLE)
+            .Add(shown => shown.ItemText, person => person)
+            .Add(shown => shown.SearchLabel, "Find a person")
+            .Add(shown => shown.IsPicked, picked.Contains)
+            .Add(shown => shown.ValueChanged, picked.Add)
+            .Add(shown => shown.NewText, name => $"Add {name}")
+            .Add(shown => shown.OnNew, name => made = name));
+        picker.Find("#person").Click();
+
+        picker.Find("#person-search").Input("huda");
+        picker.Find("#person-search").KeyDown("Enter");
+        Assert.Equal(["Sara Nasser", "Huda Karim"], picked);
+        Assert.Equal(PEOPLE, Offered(picker));
+        Assert.Equal(["Sara Nasser", "Huda Karim"], picker.FindAll("[aria-selected=true]").Select(option => option.TextContent.Trim()));
+
+        picker.Find("#person-search").Input("huda karim");
+        Assert.Empty(picker.FindAll("#person-new"));
+        picker.Find("#person-search").Input("Mona");
+        Assert.Equal("Add Mona", picker.Find("#person-new").TextContent.Trim());
+        picker.Find("#person-search").KeyDown("Enter");
+
+        Assert.Equal("Mona", made);
+        Assert.NotEmpty(picker.FindAll("#person-options"));
+    }
+
+    [Fact]
+    public void Enter_picks_the_first_match_once_the_options_for_the_words_searched_for_are_read()
+    {
+        UseLanguage("en");
+        List<string> asked = [];
+        IRenderedComponent<PropertyPicker<string>> picker = Render<PropertyPicker<string>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "Task")
+            .Add(shown => shown.Items, PEOPLE)
+            .Add(shown => shown.ItemText, person => person)
+            .Add(shown => shown.SearchLabel, "Search")
+            .Add(shown => shown.OnSearch, asked.Add)
+            .Add(shown => shown.IsReading, true)
+            .Add(shown => shown.ValueChanged, person => _picked = person));
+        picker.Find("#person").Click();
+        picker.Find("#person-search").Input("omar");
+
+        picker.Find("#person-search").KeyDown("Enter");
+        Assert.Null(_picked);
+
+        picker.Render(parameters => parameters.Add(shown => shown.IsReading, false).Add(shown => shown.Items, ["Omar Salem"]));
+        picker.WaitForAssertion(() => Assert.Equal("Omar Salem", _picked));
+        Assert.Equal([string.Empty, "omar"], asked);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Enter_still_waiting_for_options_picks_nothing_once_the_words_change_or_the_list_closes(bool isTypingOn)
+    {
+        UseLanguage("en");
+        IRenderedComponent<PropertyPicker<string>> picker = Render<PropertyPicker<string>>(parameters => parameters
+            .Add(shown => shown.Id, "person")
+            .Add(shown => shown.Label, "Person")
+            .Add(shown => shown.Items, PEOPLE)
+            .Add(shown => shown.ItemText, person => person)
+            .Add(shown => shown.SearchLabel, "Search")
+            .Add(shown => shown.IsReading, true)
+            .Add(shown => shown.ValueChanged, person => _picked = person));
+        picker.Find("#person").Click();
+        picker.Find("#person-search").Input("omar");
+        picker.Find("#person-search").KeyDown("Enter");
+
+        if (isTypingOn)
+            picker.Find("#person-search").Input("huda");
+        else
+            picker.Find("#person").Click();
+        picker.Render(parameters => parameters.Add(shown => shown.IsReading, false));
+
+        Assert.Null(_picked);
     }
 
     /// <summary>Whether <paramref name="text" /> holds <paramref name="search" /> in any case and with or without marks over letters.</summary>

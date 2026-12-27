@@ -11,4 +11,7 @@ public sealed class SendToTeamForm
     /// <summary>The id of the team; null until one is picked.</summary>
     [Chosen(Refusal.UnknownTeam)]
     public long? TeamId { get; set; }
+
+    /// <summary>Whether the notices of forwarding wait until the person closes the offer to undo it; handing off offers none.</summary>
+    public bool IsNoticeHeld { get; set; }
 }

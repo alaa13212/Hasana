@@ -1,6 +1,7 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Portfolios
 @using Hasana.Server.Client.Extensions
@@ -9,22 +10,19 @@
 @switch (Column)
 {
     case PortfolioColumn.OwningTeam:
-        <UserText Text="@Row.TeamName"/>
+        <a class="link link-hover" href="@TeamLink.PathOf(Row.TeamId)"><UserText Text="@Row.TeamName"/></a>
         break;
-    case PortfolioColumn.ProjectOwner when Facts.Owner is { } owner:
-        <span class="flex items-center gap-2">
-            <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
-            <UserText Text="@owner.Name"/>
-        </span>
+    case PortfolioColumn.ProjectOwner:
+        <ProjectOwnerField Id="@($"{IdPrefix}-owner-{Row.ProjectId}")" ProjectId="Row.ProjectId" ProjectName="@Row.Name" Owner="Facts.Owner" CanEdit="Row.CanEdit" OnEdit="OnEdit"/>
         break;
     case PortfolioColumn.MilestoneProgress when Facts.Milestones is { Count: > 0 } milestones:
-        <ProgressFigure DoneCount="milestones.ReachedCount" Count="milestones.Count" Text="@Localizer["ProgressMilestones", milestones.ReachedCount, milestones.Count]"/>
+        <a href="@ProjectLink.PathOf(Row.ProjectId).WithFilter(FilterAddress.Write(ProjectMilestones.Filter()))"><ProgressFigure DoneCount="milestones.ReachedCount" Count="milestones.Count" Text="@Localizer["ProgressMilestones", milestones.ReachedCount, milestones.Count]"/></a>
         break;
     case PortfolioColumn.LateTasks:
         <PortfolioTaskCount Text="@Localizer.Name(Column)" Count="Facts.LateTaskCount" ProjectId="Row.ProjectId" Filter="ReadyFilters.Of(ReadyFilter.Late)" Class="text-error"/>
         break;
     case PortfolioColumn.LastStatusUpdate when Facts.LastStatusUpdateAt is { } postedAt:
-        <span class="whitespace-nowrap"><RelativeTime At="postedAt"/></span>
+        <a class="link link-hover whitespace-nowrap" href="@($"{ProjectLink.OverviewPathOf(Row.ProjectId)}#project-status-updates")"><RelativeTime At="postedAt"/></a>
         break;
     case PortfolioColumn.StartDate when Facts.StartDate is { } start:
         <span class="whitespace-nowrap">@ShortOf(start)</span>
@@ -58,6 +56,14 @@
     /// <summary>What the cell tells of it; it is empty when the project has nothing to tell.</summary>
     [Parameter, EditorRequired]
     public PortfolioColumn Column { get; set; }
+
+    /// <summary>What the element ids of the cell's controls start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Runs with what the person changes of the project.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
 
     private PortfolioProjectFacts Facts => Row.Facts;
 

@@ -7,17 +7,17 @@
 @inject IGoalConnectionService Connections
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@Id" Heading="@Heading" Class="@($"is-tabled {Class}")">
+<PageSection Id="@Id" Heading="@Heading" Class="@($"is-tabled widget {(Rows.Count == 0 && AddInPlace is null ? "is-empty" : null)} {Class}")">
     <Actions>
         @if (CanEdit)
         {
-            <div class="flex flex-wrap items-center">
+            <div class="goal-connects flex flex-wrap items-center">
                 @foreach (GoalChoiceKind kind in Kinds)
                 {
                     <PropertyPicker @key="kind" TValue="long?" Id="@($"connect-{kind.ToString().ToLowerInvariant()}")" Class="goal-item-picker" Label="@Localizer[$"ConnectToGoal{kind}"]" Items="ChoiceIds"
                                     ItemText="@(id => ChoiceOf(id)?.Name ?? Localizer[$"ConnectToGoal{kind}"].Value)" GroupText="@(id => ChoiceOf(id)?.TeamName ?? Localizer["OrganisationGoal"].Value)"
                                     EmptyIcon="IconName.Plus" SearchLabel="@Localizer[$"FindToConnect{kind}"]" EmptyText="@Localizer["NothingToConnect"]" IsReading="IsReading" Value="null"
-                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind.ToItemKind(), id!.Value))"/>
+                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(kind.ToItemKind(), id!.Value)"/>
                 }
             </div>
         }
@@ -35,7 +35,14 @@
                         {
                             <NameTile ItemId="line.Item.Id" Name="@line.Name" IsSmall="true"/>
                         }
-                        <a class="row-link truncate font-medium" href="@line.Href" title="@line.Name"><UserText Text="@line.Name"/></a>
+                        @if (line.Item.Id > 0)
+                        {
+                            <a class="row-link font-medium" href="@line.Href" title="@line.Name"><UserText Text="@line.Name"/></a>
+                        }
+                        else
+                        {
+                            <span class="item-words font-medium"><UserText Text="@line.Name"/></span>
+                        }
                         @Badges(row)
                     </span>
                     @CardCells?.Invoke(row)
@@ -72,6 +79,7 @@
                 </ItemTemplate>
             </ItemTable>
         }
+        @AddInPlace
     </ChildContent>
 </PageSection>
 
@@ -89,6 +97,14 @@
     /// <summary>The id of the goal the items are connected to.</summary>
     [Parameter, EditorRequired]
     public long GoalId { get; set; }
+
+    /// <summary>What the goal's page shows, which the person's changes to the items are made to at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<GoalView> Changes { get; set; } = null!;
+
+    /// <summary>What adds a new item under the others; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? AddInPlace { get; set; }
 
     /// <summary>The items connected, in the order they are listed.</summary>
     [Parameter, EditorRequired]
@@ -168,12 +184,17 @@
 
     private GoalItemChoice? ChoiceOf(long? itemId) => _choices?.FirstOrDefault(choice => choice.Id == itemId);
 
-    private Task ConnectAsync(GoalItem item) =>
-        ActAsync(() => Connections.ConnectAsync(new GoalItemForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id }, CancellationToken.None), shouldReload: false);
+    private Task ConnectAsync(GoalItemKind kind, long itemId)
+    {
+        GoalItemChoice choice = ChoiceOf(itemId)!;
+        return ChangeAsync(view => view.Connected(kind, choice), () => Connections.ConnectAsync(new GoalItemForm { GoalId = GoalId, Kind = kind, ItemId = itemId }, CancellationToken.None));
+    }
 
     private Task DisconnectAsync(GoalItem item) =>
-        ActAsync(() => Connections.DisconnectAsync(new GoalItemForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id }, CancellationToken.None), shouldReload: false);
+        ChangeAsync(view => view.Disconnected(item), () => Connections.DisconnectAsync(new GoalItemForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id }, CancellationToken.None));
 
     private Task WeighAsync(GoalItem item, int weight) =>
-        ActAsync(() => Connections.SetWeightAsync(new GoalItemWeightForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id, Weight = weight }, CancellationToken.None), shouldReload: false);
+        ChangeAsync(view => view.Weighed(item, weight), () => Connections.SetWeightAsync(new GoalItemWeightForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id, Weight = weight }, CancellationToken.None));
+
+    private Task ChangeAsync(Func<GoalView, GoalView> make, Func<Task> send) => ActAsync(() => Changes.MakeAsync(make, send), shouldReload: false);
 }

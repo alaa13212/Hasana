@@ -4,12 +4,19 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"{IdPrefix}check-{Task.Id}")" type="button" class="@($"check-circle {(Task.IsMilestone ? "is-milestone" : null)}")" data-status="@Task.Status" title="@(Task.IsMilestone ? Localizer["Milestone"].Value : null)" disabled="@(!CanToggle)"
-        aria-description="@(Task.IsMilestone ? Localizer["Milestone"].Value : null)" aria-label="@Localizer[NameKey, Task.Name.Isolated(), Task.StatusName is { } named ? named.Isolated() : Localizer.Name(Task.Status)]" @onclick:stopPropagation @onclick="ClickAsync">
-    <Icon Name="IconOf(Task.Status)" Class="stroke-3"/>
+<button id="@CheckId" type="button" class="@($"check-circle {(Task.IsMilestone ? "is-milestone" : null)}")" data-status="@Shown" title="@(Reason ?? MilestoneText)" aria-disabled="@(Reason is null ? null : "true")"
+        popovertarget="@(Reason is null ? null : ReasonId)" aria-description="@Description" aria-label="@Localizer[NameKey, Task.Name.Isolated(), ShownName is { } named ? named.Isolated() : Localizer.Name(Shown)]" @onclick:stopPropagation @onclick="ClickAsync">
+    <Icon Name="IconOf(Shown)" Class="stroke-3"/>
 </button>
+@if (Reason is not null)
+{
+    <span id="@ReasonId" class="check-reason" popover role="status" @onclick:stopPropagation>@Reason</span>
+}
 
 @code {
+    /// <summary>The status the last click asked for, shown until it was dealt with; null for none.</summary>
+    private WorkStatus? _asked;
+
     /// <summary>The task whose status the checkbox shows.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;
@@ -29,10 +36,33 @@
     /// <summary>The status a click that completes, or reopens, a task moves it to: Done, or To do.</summary>
     public static WorkStatus StatusOf(bool isDone) => isDone ? WorkStatus.Done : WorkStatus.ToDo;
 
-    /// <summary>Whether a click may move the task: it has no review and is not on the review path, so the server accepts the move.</summary>
-    private bool CanToggle => CanEdit && !Task.IsReviewed && !Task.Status.IsOnReviewPath();
+    private string CheckId => $"{IdPrefix}check-{Task.Id}";
 
-    private string NameKey => !CanToggle ? "CheckStatus" : Task.Status.IsClosed() ? "CheckReopen" : "CheckMarkDone";
+    private string ReasonId => $"{CheckId}-reason";
+
+    private WorkStatus Shown => _asked ?? Task.Status;
+
+    /// <summary>The name a person gave the status shown; null for one of Hasana's own.</summary>
+    private string? ShownName => Shown == Task.Status ? Task.StatusName : null;
+
+    private string? MilestoneText => Task.IsMilestone ? Localizer["Milestone"].Value : null;
+
+    private string? Description => Reason is null ? MilestoneText : string.Join(". ", new[] { MilestoneText, Reason }.OfType<string>());
+
+    /// <summary>Why a click cannot move the task; null when the server accepts the move.</summary>
+    private string? Reason => ReasonKey is { } key ? Localizer[key].Value : null;
+
+    private string? ReasonKey => Task switch
+    {
+        { IsBeingAdded: true } => "CheckWhileAdding",
+        { Status: WorkStatus.Approved or WorkStatus.Rejected } => "CheckClosedByReview",
+        { IsReviewed: true } => "CheckLeftToReview",
+        { Status: WorkStatus.AwaitingDecision } => "CheckLeftToDecision",
+        _ when Task.Status.IsOnReviewPath() => "CheckLeftToReview",
+        _ => CanEdit ? null : "CheckNotAllowed",
+    };
+
+    private string NameKey => Reason is not null ? "CheckStatus" : Shown.IsClosed() ? "CheckReopen" : "CheckMarkDone";
 
     private static IconName IconOf(WorkStatus status) => status switch
     {
@@ -44,5 +74,24 @@
         _ => IconName.Check,
     };
 
-    private Task ClickAsync() => OnToggle.InvokeAsync(!Task.Status.IsClosed());
+    /// <summary>Shows the status asked for at once, and the task's own again after it was moved or was not.</summary>
+    private async Task ClickAsync()
+    {
+        bool isUnderWay = _asked is { } earlier && Task.Status != earlier;
+        if (Reason is not null || isUnderWay)
+            return;
+
+        bool isDone = !Task.Status.IsClosed();
+        WorkStatus asked = StatusOf(isDone);
+        _asked = asked;
+        try
+        {
+            await OnToggle.InvokeAsync(isDone);
+        }
+        finally
+        {
+            if (_asked == asked)
+                _asked = null;
+        }
+    }
 }

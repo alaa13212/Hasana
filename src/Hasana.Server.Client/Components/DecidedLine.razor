@@ -1,0 +1,40 @@
+@using Hasana.Application.People
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="ask-sentence">
+    @Localizer.WithUserText("DecidedByOn", Deciders, DecidedOn)
+</div>
+
+@code {
+    /// <summary>What the element ids of the pickers start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Everyone who can be named as having decided.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The ids of the people who decided.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<long> DeciderIds { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<long>> DeciderIdsChanged { get; set; }
+
+    /// <summary>The date it was decided; null until one is picked.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly? Date { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> DateChanged { get; set; }
+
+    private RenderFragment Deciders =>
+        @<AskedParties Id="@($"{Id}-deciders")" Label="@Localizer["RecordedDecisionDeciders"]" IsNobodyAllowed="true" Parties="People.Select(AskedParty.From).ToList()"
+                       Value="Named" ValueChanged="asked => DeciderIdsChanged.InvokeAsync(asked.Select(party => party.Id).ToList())"/>;
+
+    private RenderFragment DecidedOn =>
+        @<div><DatePicker Id="@($"{Id}-date")" Label="@Localizer["RecordedDecisionDate"]" IsLabelHidden="true" TriggerClass="input-sm" IsIconShown="true" Value="Date" ValueChanged="DateChanged"/></div>;
+
+    private IReadOnlyList<AskedParty> Named => DeciderIds.Select(id => People.FirstOrDefault(person => person.Id == id)).OfType<PersonSummary>().Select(AskedParty.From).ToList();
+}

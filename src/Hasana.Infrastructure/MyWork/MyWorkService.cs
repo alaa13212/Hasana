@@ -30,6 +30,7 @@ internal sealed class MyWorkService(
     HasanaDbContext db,
     IVisibility visibility,
     ITaskRows rows,
+    ITaskAccess access,
     IOwedAnswers owedAnswers,
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
@@ -321,12 +322,13 @@ internal sealed class MyWorkService(
         IReadOnlyList<TaskRow> read = await rows.ReadRowsAsync(tasks, calendar.Today, cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadPagesOfReadableTasksAsync(scope, taskIds, cancellationToken)).ToDictionary(page => page.Id);
         ILookup<long, WaitedOn> waitsOn = await waits.ReadAsync(scope, read.Select(row => row.Id).Intersect(board.Waiting).ToList(), cancellationToken);
+        IReadOnlySet<long> changeable = await access.FindChangeableAsync(tasks, cancellationToken);
         return read.ToDictionary(row => row.Id, row => MyTaskRow.From(row, ReadoutOf(row.Id)));
 
         MyTaskReadout ReadoutOf(long taskId)
         {
             TaskPage? page = pages.GetValueOrDefault(taskId);
-            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId) && !board.Completed.ContainsKey(taskId), board.Owed.GetValueOrDefault(taskId, []), waitsOn[taskId].ToList());
+            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId) && !board.Completed.ContainsKey(taskId), board.Owed.GetValueOrDefault(taskId, []), waitsOn[taskId].ToList()) { CanChange = changeable.Contains(taskId) };
         }
     }
 

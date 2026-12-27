@@ -40,7 +40,7 @@ public sealed class WrittenDatesTests : LocalisedContextBase
     {
         IRenderedComponent<TaskDue> dates = Render<TaskDue>(parameters => parameters.Add(shown => shown.Task, LATE with { StartDate = DUE, IsLate = false }));
 
-        Assert.Equal("7 Dec", dates.Find("bdi").TextContent);
+        Assert.Equal("Yesterday", dates.Find("bdi").TextContent);
         Assert.Empty(RedIn(dates));
     }
 
@@ -64,7 +64,7 @@ public sealed class WrittenDatesTests : LocalisedContextBase
 
     [Theory]
     [InlineData(true, "1 – 7 Dec", "7 Dec")]
-    [InlineData(false, "Target finish 7 Dec", "7 Dec")]
+    [InlineData(false, "Target finish Yesterday", "Yesterday")]
     public void A_late_projects_dates_show_what_has_passed_red(bool hasStart, string words, string red)
     {
         ProjectSummary project = new(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.CHARACTERS, "Characters") { StartDate = hasStart ? START : null, TargetFinish = DUE, IsLate = true };

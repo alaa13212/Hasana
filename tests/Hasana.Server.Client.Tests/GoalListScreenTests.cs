@@ -2,11 +2,13 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Goals;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +17,7 @@ namespace Hasana.Server.Client.Tests;
 public sealed class GoalListScreenTests : LocalisedContextBase
 {
     private const string LAST_LIST = "hasana.goal-list";
+    private const string FILTER = "goals-filter";
     private const long PARENT = 12;
     private const long CHILD = 34;
     private const long GRANDCHILD = 56;
@@ -124,72 +127,83 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Any period,Q3 2026,2027", "Any status,No status,On track,At risk,Off track,Overdue", "Any owner", "Show closed", "Achieved,Partly achieved,Missed,Dropped")]
-    [InlineData("ar", "أي فترة,الربع الثالث 2026,2027", "أي حالة,بلا حالة,على المسار,معرّض للخطر,خارج المسار,انتهت فترته", "أي مالك", "إظهار المغلقة", "تحقق,تحقق جزئيًا,لم يتحقق,متروك")]
-    public void The_filters_offer_the_periods_statuses_and_owners_of_the_list_and_results_with_Show_closed(string code, string periods, string statuses, string anyOwner, string closed, string results)
+    [InlineData("en", "Q3 2026,2026,Q4 2026,2027", "No status,On track,At risk,Off track,Overdue,Achieved,Partly achieved,Missed,Dropped", "No owner", "This quarter,This year,Show closed")]
+    [InlineData("ar", "الربع الثالث 2026,2026,الربع الرابع 2026,2027", "بلا حالة,على المسار,معرّض للخطر,خارج المسار,انتهت فترته,تحقق,تحقق جزئيًا,لم يتحقق,متروك", "بلا مالك", null)]
+    public void The_filter_offers_the_periods_statuses_and_owners_of_the_list(string code, string periods, string statuses, string noOwner, string? quick)
     {
         UseLanguage(code);
         Answer(FOLDED);
         IRenderedComponent<GoalsPage> page = Show();
 
-        Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
-        Assert.Equal(statuses.Split(','), Options(page, "#goals-status"));
-        Assert.Equal([anyOwner, DefaultServerAnswers.HUDA.Name], Options(page, "#goals-owner"));
-        Assert.Equal(closed, page.Find("label[for=goals-closed]").TextContent.Trim());
+        Assert.Equal(periods.Split(',').Order(), page.OpenFilter($"{FILTER}-period").Order());
+        Assert.Equal(statuses.Split(','), page.OpenFilter($"{FILTER}-status"));
+        Assert.Equal([noOwner, DefaultServerAnswers.HUDA.Name], page.OpenFilter($"{FILTER}-owner"));
+        if (quick is not null)
+            Assert.Equal(quick.Split(','), page.FindAll(".quick-filter").Select(button => button.TextContent));
 
-        page.Find("#goals-closed").Change(true);
-
-        Assert.True(Sent()[^1].IsClosedShown);
-        Assert.Equal([.. statuses.Split(','), .. results.Split(',')], Options(page, "#goals-status"));
         AssertFitsAPhone(page);
     }
 
     [Theory]
-    [InlineData("en", "Filter", "Filters: 3")]
-    [InlineData("ar", "تصفية", "عوامل التصفية: 3")]
-    public void Filters_narrow_the_list_stay_in_the_address_and_fold_into_one_chip(string code, string chip, string set)
+    [InlineData("en", "On track", "Overdue", "Status: On track, Overdue")]
+    [InlineData("ar", "على المسار", "انتهت فترته", "الحالة: على المسار، انتهت فترته")]
+    public void Several_values_narrow_the_list_at_once_stay_in_the_address_and_show_as_chips(string code, string onTrack, string overdue, string chip)
     {
         UseLanguage(code);
         Answer(FOLDED);
         IRenderedComponent<GoalsPage> page = Show();
         GoalsQuery opened = Assert.Single(Sent());
-        Assert.Equal((null, null, null, null, false), (opened.PeriodStartsOn, opened.PeriodEndsOn, opened.Status, opened.OwnerId, opened.IsClosedShown));
-        Assert.Equal(chip, page.Find("#goals-filter-chip").TextContent.Trim());
+        Assert.Equal((0, 0, 0, false), (opened.Periods.Count, opened.Statuses.Count, opened.OwnerIds.Count, opened.IsClosedShown));
 
-        page.Find("#goals-period").Change("1");
-        page.Find("#goals-status").Change("5");
-        page.Find("#goals-owner").Change("1");
+        page.PickFilter($"{FILTER}-status", onTrack);
+        page.PickFilter($"{FILTER}-status", overdue);
+        page.PickFilter($"{FILTER}-owner", DefaultServerAnswers.HUDA.Name);
 
-        GoalPeriod period = FOLDED.Periods[0];
         GoalsQuery asked = Sent()[^1];
-        Assert.Equal((period.StartsOn, period.EndsOn, GoalStatusFilter.Overdue, DefaultServerAnswers.HUDA.Id), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.Status, asked.OwnerId));
-        Assert.Equal(set, page.Find("#goals-filter-chip").TextContent.Trim());
-        Assert.Contains("status=Overdue", Navigation.Uri, StringComparison.Ordinal);
-        Assert.DoesNotContain("is-open", page.Find("#goals-filters").ClassList);
-        page.Find("#goals-filter-chip").Click();
-        Assert.Contains("is-open", page.Find("#goals-filters").ClassList);
+        Assert.Equal([GoalStatusFilter.OnTrack, GoalStatusFilter.Overdue], asked.Statuses);
+        Assert.Equal([DefaultServerAnswers.HUDA.Id], asked.OwnerIds);
+        Assert.Contains("status=OnTrack&status=Overdue", Navigation.Uri, StringComparison.Ordinal);
+        Assert.Equal(chip, page.FilterChips(FILTER)[0]);
         AssertFitsAPhone(page);
+
+        page.Find($"#{FILTER}-clear").Click();
+
+        Assert.Equal((0, 0), (Sent()[^1].Statuses.Count, Sent()[^1].OwnerIds.Count));
+        Assert.Empty(page.FilterChips(FILTER));
+    }
+
+    [Fact]
+    public void Quick_filters_narrow_the_list_in_one_press_and_let_go_in_another()
+    {
+        Answer(FOLDED with { Counts = [new GoalStatusCount(GoalStatusFilter.AtRisk, 2)] });
+        IRenderedComponent<GoalsPage> page = Show();
+
+        page.Find("#quick-goals-quarter").Click();
+        GoalPeriodDates quarter = Assert.Single(Sent()[^1].Periods);
+        Assert.Equal(new GoalPeriodDates(new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 31)), quarter);
+        Assert.Equal("true", page.Find("#quick-goals-quarter").GetAttribute("aria-pressed"));
+        page.Find("#quick-goals-quarter").Click();
+        Assert.Empty(Sent()[^1].Periods);
+
+        page.Find("#goals-standing-AtRisk").Click();
+        Assert.Equal([GoalStatusFilter.AtRisk], Sent()[^1].Statuses);
     }
 
     [Theory]
-    [InlineData("en", "Any period,Q3 2026,2027,Q2 2025", "Any owner,Huda Haddad,Unknown person")]
-    [InlineData("ar", "أي فترة,الربع الثالث 2026,2027,الربع الثاني 2025", "أي مالك,Huda Haddad,شخص غير معروف")]
-    public void A_filter_no_goal_of_the_list_has_shows_in_its_picker_and_is_cleared_there(string code, string periods, string owners)
+    [InlineData("en", "Goal period: Q2 2025", "Goal owner: Unknown person")]
+    [InlineData("ar", "فترة الهدف: الربع الثاني 2025", "مالك الهدف: شخص غير معروف")]
+    public void A_filter_no_goal_of_the_list_has_shows_as_a_chip_and_is_taken_off_there(string code, string period, string owner)
     {
         UseLanguage(code);
         Answer(FOLDED with { Goals = [] });
-        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30&owner=9999");
+        Navigation.NavigateTo("/goals/organisation?period=2025-04-01_2025-06-30&owner=9999");
         IRenderedComponent<GoalsPage> page = Show();
-        Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
-        Assert.Equal(owners.Replace("Huda Haddad", DefaultServerAnswers.HUDA.Name, StringComparison.Ordinal).Split(','), Options(page, "#goals-owner"));
-        Assert.Equal("3", page.Find("#goals-period").GetAttribute("value"));
-        Assert.Equal("2", page.Find("#goals-owner").GetAttribute("value"));
+        Assert.Equal([period, owner], page.FilterChips(FILTER));
 
-        page.Find("#goals-period").Change("0");
-        page.Find("#goals-owner").Change("0");
+        page.Find($"#{FILTER}-chip-period-remove").Click();
+        page.Find($"#{FILTER}-chip-owner-remove").Click();
 
-        GoalsQuery asked = Sent()[^1];
-        Assert.Equal((null, null, null), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.OwnerId));
+        Assert.Equal((0, 0), (Sent()[^1].Periods.Count, Sent()[^1].OwnerIds.Count));
         AssertFitsAPhone(page);
     }
 
@@ -197,25 +211,65 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void A_filter_can_be_cleared_where_the_reader_has_no_goal_to_see()
     {
         Answer(new GoalList([], [], [], []));
-        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30");
+        Navigation.NavigateTo("/goals/organisation?period=2025-04-01_2025-06-30");
         IRenderedComponent<GoalsPage> page = Show();
 
-        page.Find("#goals-period").Change("0");
+        page.Find($"#{FILTER}-chip-period-remove").Click();
 
-        Assert.Null(Sent()[^1].PeriodStartsOn);
-        Assert.Empty(page.FindAll("#goals-filters"));
+        Assert.Empty(Sent()[^1].Periods);
+        Assert.Empty(page.FindAll($"#{FILTER}-button"));
+    }
+
+    [Theory]
+    [InlineData("2025-04-01")]
+    [InlineData("2025-04-01_")]
+    [InlineData("2025-06-30_2025-04-01")]
+    public void What_is_no_whole_period_in_the_address_filters_nothing(string period)
+    {
+        Answer(FOLDED);
+        Navigation.NavigateTo($"/goals/organisation?period={period}");
+
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.Empty(Assert.Single(Sent()).Periods);
+        Assert.Empty(page.FilterChips(FILTER));
     }
 
     [Fact]
-    public void Half_a_period_in_the_address_filters_nothing()
+    public void A_goal_is_added_by_its_name_alone_and_shows_before_the_server_answers()
     {
         Answer(FOLDED);
-        Navigation.NavigateTo("/goals/organisation?from=2025-04-01");
-
+        Server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(true, DefaultServerAnswers.GOAL_CALENDAR));
+        TaskCompletionSource<long> made = Server.Hold<IGoalService, long>(service => service.CreateGoalAsync(default!, default));
         IRenderedComponent<GoalsPage> page = Show();
 
-        Assert.Null(Assert.Single(Sent()).PeriodStartsOn);
-        Assert.Equal("Filter", page.Find("#goals-filter-chip").TextContent.Trim());
+        page.Find("#add-goal").Input("  Plant a forest ");
+        page.Find("#add-goal").KeyDown("Enter");
+
+        Assert.Contains("Plant a forest", page.Find("#goals").TextContent, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, page.Find("#add-goal").GetAttribute("value") ?? string.Empty);
+        page.InvokeAsync(() => made.SetException(new RefusedException(Refusal.GoalChangeNotAllowed)));
+        page.WaitForAssertion(() => Assert.DoesNotContain("Plant a forest", page.Find("#goals").TextContent, StringComparison.Ordinal));
+        Assert.Equal("Plant a forest", page.Find("#add-goal").GetAttribute("value"));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+        NewGoalForm sent = Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default)));
+        Assert.Equal(("Plant a forest", null, new DateOnly(2026, 10, 1)), (sent.Name, sent.TeamId, sent.Period!.StartsOn));
+    }
+
+    [Fact]
+    public void A_goals_status_is_set_in_its_row_by_who_may_change_it()
+    {
+        Answer(FOLDED);
+        Assert.Empty(Show().FindAll($"button#goal-status-{PARENT}"));
+        Answer(FOLDED with { Goals = [FOLDED.Goals[0] with { CanEdit = true }] });
+        Server.Hold<IGoalStatusUpdateService, long>(service => service.PostAsync(default!, default));
+        IRenderedComponent<GoalsPage> page = Show();
+
+        page.Find($"#goal-status-{PARENT}").Click();
+        page.Find($"#goal-status-{PARENT}-option-2").Click();
+
+        Assert.Equal("Off track", page.Find($"#goal-{PARENT} .goal-status").TextContent.Trim());
+        Assert.Equal(GoalStatus.OffTrack, Assert.Single(Server.Sent<IGoalStatusUpdateService, NewGoalStatusUpdateForm>(service => service.PostAsync(default!, default))).Value);
     }
 
     [Fact]
@@ -270,17 +324,17 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_result_is_no_longer_filtered_by_once_closed_goals_are_hidden_again()
+    public void A_result_shows_closed_goals_and_is_no_longer_filtered_by_once_they_are_hidden_again()
     {
         Answer(FOLDED);
         IRenderedComponent<GoalsPage> page = Show();
-        page.Find("#goals-closed").Change(true);
-        page.Find("#goals-status").Change("8");
-        Assert.Equal(GoalStatusFilter.Missed, Sent()[^1].Status);
+        page.PickFilter($"{FILTER}-status", "Missed");
+        Assert.Equal([GoalStatusFilter.Missed], Sent()[^1].Statuses);
+        Assert.True(Sent()[^1].IsClosedShown);
 
-        page.Find("#goals-closed").Change(false);
+        page.Find("#quick-goals-closed").Click();
 
-        Assert.Equal((null, false), (Sent()[^1].Status, Sent()[^1].IsClosedShown));
+        Assert.Equal((0, false), (Sent()[^1].Statuses.Count, Sent()[^1].IsClosedShown));
         Assert.DoesNotContain("status=", Navigation.Uri, StringComparison.Ordinal);
     }
 
@@ -294,14 +348,15 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         IRenderedComponent<GoalsPage> page = Show();
         Assert.Contains(onlyClosed, page.Markup, StringComparison.Ordinal);
 
-        page.Find("#goals-status").Change("2");
+        Navigation.NavigateTo($"{GoalLink.ORGANISATION}?status=AtRisk");
+        page = Show();
         Assert.Contains(filtered, page.Markup, StringComparison.Ordinal);
 
         Navigation.NavigateTo(GoalLink.ORGANISATION);
         Answer(new GoalList([], [], [], []));
         page = Show();
         Assert.Contains(none, page.Markup, StringComparison.Ordinal);
-        Assert.Empty(page.FindAll("#goals-filters"));
+        Assert.Empty(page.FindAll($"#{FILTER}-button"));
     }
 
     [Fact]
@@ -311,8 +366,9 @@ public sealed class GoalListScreenTests : LocalisedContextBase
 
         IRenderedComponent<GoalsPage> page = Render<GoalsPage>(parameters => parameters.Add(shown => shown.List, "mine"));
 
-        Assert.NotEmpty(page.FindAll("#goals-status"));
-        Assert.Empty(page.FindAll("#goals-owner"));
+        page.Find($"#{FILTER}-button").Click();
+        Assert.Equal(["Status", "Goal period"], page.FindAll($"#{FILTER}-field-options button").Select(option => option.TextContent.Trim()));
+        Assert.Empty(page.FindAll("#quick-goals-owned"));
     }
 
     [Theory]
@@ -355,12 +411,10 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         Assert.Empty(Overview(overview with { Goals = [] }).FindAll("#overview-goals-card"));
     }
 
-    private static IEnumerable<string> Options(IRenderedComponent<GoalsPage> page, string picker) => page.FindAll($"{picker} option").Select(option => option.TextContent);
-
     private IRenderedComponent<GoalsPage> Show() => Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
 
     private IRenderedComponent<ProjectOverviewTab> Overview(ProjectOverview overview) =>
-        Render<ProjectOverviewTab>(parameters => parameters.Add(tab => tab.ProjectId, DefaultServerAnswers.LAUNCH).Add(tab => tab.Overview, overview));
+        Render<ProjectOverviewTab>(parameters => parameters.Add(tab => tab.ProjectId, DefaultServerAnswers.LAUNCH).Add(tab => tab.Changes, overview.Shown()));
 
     private void Answer(GoalList list) => Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), list);
 

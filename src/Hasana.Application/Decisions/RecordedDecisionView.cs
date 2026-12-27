@@ -18,6 +18,9 @@ public sealed record RecordedDecisionView(
     IReadOnlyList<SupersededDecisionView> Supersedes,
     long LatestChangeId)
 {
+    /// <summary>The view with what <paramref name="change" /> makes of its summary.</summary>
+    public RecordedDecisionView Changed(Func<RecordedDecisionSummary, RecordedDecisionSummary> change) => this with { Summary = change(Summary) };
+
     /// <summary>The view of <paramref name="decision" />, read with its project and as <see cref="RecordedDecisionSummary.From(RecordedDecision)" /> needs, and what <paramref name="readout" /> holds.</summary>
     public static RecordedDecisionView From(RecordedDecision decision, RecordedDecisionReadout readout) =>
         new(RecordedDecisionSummary.From(decision), decision.Project.Name, readout.CanEdit, readout.Why, readout.WhyHtml, readout.Tasks, readout.Attachments, readout.History, readout.Supersedes, readout.History.Items[0].Id);

@@ -6,6 +6,7 @@ using Hasana.Application.TaskTemplates;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,11 +38,12 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<TaskTemplatePage> page = ShowTemplate();
         Assert.Equal((title, project, submit),
-            (page.Find("#copy-task-template-open").TextContent.Trim(), page.Find("#copy-task-template-form label .label").TextContent, page.Find("#copy-task-template-form button[type=submit]").TextContent.Trim()));
-        Assert.Equal([choose, "أفكار"], page.FindAll("#copy-task-template-project option").Select(option => option.TextContent));
+            (page.Find("#copy-task-template-open").TextContent.Trim(), page.LabelOf("copy-task-template-project"), page.Find("#copy-task-template-form button[type=submit]").TextContent.Trim()));
+        Assert.Equal(choose, page.PickedIn("copy-task-template-project"));
+        Assert.Equal(["أفكار"], page.OptionsOf("copy-task-template-project"));
         AssertFitsAPhone(page);
 
-        page.Find("#copy-task-template-project").Change("1");
+        page.Pick("copy-task-template-project", 0);
         page.Find("#copy-task-template-form").Submit();
 
         CopyTaskTemplateForm sent = Assert.Single(Server.Sent<ITaskTemplateService, CopyTaskTemplateForm>(service => service.CopyTemplateAsync(default!, default)));
@@ -58,7 +60,7 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
         Server.Answer<ITaskTemplateService, SavedTaskTemplate>(service => service.CopyTemplateAsync(default!, default), new SavedTaskTemplate(COPY, TemplateLeftOut.NONE with { Milestones = ["Beta"], PrivateProjectCount = 1 }));
         IRenderedComponent<TaskTemplatePage> page = ShowTemplate();
         string before = Services.GetRequiredService<NavigationManager>().Uri;
-        page.Find("#copy-task-template-project").Change("1");
+        page.Pick("copy-task-template-project", 0);
 
         page.Find("#copy-task-template-form").Submit();
 
@@ -82,7 +84,7 @@ public sealed class TaskTemplateCopyScreenTests : LocalisedContextBase
         Assert.Equal((title, name), (pane.Find("#save-task-as-template-open").TextContent.Trim(), pane.Find("#save-task-as-template-form label").TextContent.Trim()));
         Assert.StartsWith(hint, pane.Find("#save-task-as-template-hint").TextContent, StringComparison.Ordinal);
         Assert.Equal("Set up the rig", pane.Find("#save-task-as-template-name").GetAttribute("value"));
-        Assert.Equal(["أفكار", "Launch"], pane.FindAll("#save-task-as-template-project option").Select(option => option.TextContent));
+        Assert.Equal(["أفكار", "Launch"], pane.OptionsOf("save-task-as-template-project"));
         AssertFitsAPhone(pane);
         pane.Find("#save-task-as-template-name").Change("Rig");
         pane.Find("#save-task-as-template-form").Submit();

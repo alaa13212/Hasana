@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoSave, openOnClick } from "../../wwwroot/js/elements.js";
+import { autoSave, focusIfLost, openOnClick } from "../../wwwroot/js/elements.js";
 
 /** A form in the page whose answer saves as focus leaves it, with what it was sent and told. */
 function open() {
@@ -86,4 +86,16 @@ test("a click opens nothing while the section names no button, as while the pers
     click(null);
 
     assert.deepEqual(pressed, []);
+});
+
+test("focus that nothing holds goes to an element without moving the page, and focus held elsewhere stays", () => {
+    const body = {};
+    const asked = [];
+    globalThis.document = { body, activeElement: body, getElementById: id => ({ focus: how => asked.push([id, how]) }) };
+    focusIfLost("edit");
+    assert.deepEqual(asked, [["edit", { preventScroll: true }]]);
+
+    document.activeElement = {};
+    focusIfLost("edit");
+    assert.equal(asked.length, 1);
 });

@@ -10,6 +10,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -227,7 +228,7 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         Assert.Contains("is-highlighted", page.Find("#timeline-link-20-23").ClassList);
         Assert.Contains("timeline-link-card", _elements.Focused);
 
-        page.Find("select#timeline-link-type").Change("2");
+        page.Pick("timeline-link-type", 2);
 
         DependencyForm sent = Assert.Single(Sent());
         Assert.Equal((SKETCH, (long?)REVIEW, DependencyDirection.Blocking, DependencyType.FinishToFinish, true), (sent.TaskId, sent.OtherTaskId, sent.Direction, sent.Type, sent.IsNoticeHeld));

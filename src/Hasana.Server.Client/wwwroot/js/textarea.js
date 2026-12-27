@@ -31,6 +31,11 @@ export function flush(textArea) {
     editorOf(textArea)?.flush();
 }
 
+/** The HTML that a page shows for the text of textArea; null while the person writes in the text box itself. */
+export function readHtml(textArea) {
+    return editorOf(textArea)?.html() ?? null;
+}
+
 /** The words of the link at the cursor of textArea and its address, or the selected words and an empty address. */
 export async function readLink(textArea) {
     const editor = await editorFor(textArea);

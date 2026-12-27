@@ -76,7 +76,23 @@ public sealed class LikeScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_second_click_waits_for_the_first_like_and_a_refusal_shows_beside_the_button()
+    public void A_like_shows_at_once_and_goes_again_with_the_reason_when_it_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> held = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
+        IRenderedComponent<LikeButton> button = RenderButton(BY_SARA_AND_HUDA);
+
+        button.Find("button").Click();
+
+        Assert.Equal(("true", "3"), (button.Find("button").GetAttribute("aria-pressed"), button.Find(".like-count").TextContent));
+        Assert.Contains(DefaultServerAnswers.ADMIN.Name, button.Find("#like-names").TextContent);
+        held.SetException(new RefusedException(Refusal.UnknownTask));
+        button.WaitForAssertion(() => Assert.NotEmpty(button.FindAll("[role=alert]")));
+        Assert.Equal(("false", "2"), (button.Find("button").GetAttribute("aria-pressed"), button.Find(".like-count").TextContent));
+    }
+
+    [Fact]
+    public void A_second_click_shows_at_once_and_is_sent_after_the_first()
     {
         UseLanguage("en");
         TaskCompletionSource<object?> held = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
@@ -85,11 +101,10 @@ public sealed class LikeScreenTests : LocalisedContextBase
         button.Find("button").Click();
         button.Find("button").Click();
 
+        Assert.Equal("false", button.Find("button").GetAttribute("aria-pressed"));
         Assert.Single(Sent());
-        held.SetException(new RefusedException(Refusal.UnknownTask));
-        button.WaitForAssertion(() => Assert.NotEmpty(button.FindAll("[role=alert]")));
-        button.Find("button").Click();
-        Assert.Equal(2, Sent().Count);
+        held.SetResult(null);
+        button.WaitForAssertion(() => Assert.Equal([true, false], Sent().Select(sent => sent.IsLiked)));
     }
 
     [Fact]
@@ -185,7 +200,7 @@ public sealed class LikeScreenTests : LocalisedContextBase
 
         Assert.Equal(author, feed.Find(".comment-block .font-medium").TextContent.Trim());
         Assert.StartsWith(label, feed.Find("#like-comment-1").GetAttribute("aria-label"));
-        Assert.Empty(feed.FindAll(".comment-delete"));
+        Assert.Empty(feed.FindAll(".comment-actions"));
         Assert.Single(feed.FindAll(".feed-comment .avatar-initials svg"));
         AssertFitsAPhone(feed);
     }
@@ -294,7 +309,8 @@ public sealed class LikeScreenTests : LocalisedContextBase
         string.Join(' ', names.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace(" ,", ",").Replace(" ،", "،");
 
     private IRenderedComponent<LikeButton> RenderButton(LikesView likes) => Render<LikeButton>(parameters => parameters
-        .Add(shown => shown.Id, "like").Add(shown => shown.Kind, LikedKind.Comment).Add(shown => shown.ItemId, 7).Add(shown => shown.Label, "Like it").Add(shown => shown.Likes, likes));
+        .Add(shown => shown.Id, "like").Add(shown => shown.Kind, LikedKind.Comment).Add(shown => shown.ItemId, 7).Add(shown => shown.Label, "Like it").Add(shown => shown.Likes, likes)
+        .AddCascadingValue(DefaultServerAnswers.ADMIN));
 
     private IReadOnlyList<(LikedKind Kind, long ItemId, bool IsLiked)> Sent() =>
         Server.Sent<ILikeService, LikeForm>(service => service.SetLikeAsync(default!, default)).Select(form => (form.Kind, form.ItemId, form.IsLiked)).ToList();

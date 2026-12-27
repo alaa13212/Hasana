@@ -17,6 +17,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -245,7 +246,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         await OpenAsync(page, "move");
         await page.Find("#selection-add-to-project").ClickAsync();
 
-        Assert.Equal(["Choose a project", DefaultServerAnswers.PROJECTS[0].Name], page.FindAll("#selection-project option").Select(option => option.TextContent.Trim()));
+        Assert.Equal([DefaultServerAnswers.PROJECTS[0].Name], page.OptionsOf("selection-project"));
     }
 
     [Theory]
@@ -265,7 +266,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         await page.Find("#selection-remove-from-project").ClickAsync();
         await OpenAsync(page, "move");
         await page.Find("#selection-add-to-project").ClickAsync();
-        await page.Find("#selection-project").ChangeAsync("1");
+        page.Pick("selection-project", 0);
         await page.Find("#selection-form-project-form").SubmitAsync();
         await OpenAsync(page, "more");
         Assert.Contains(fieldsOf, page.Find("#selection-more-menu").TextContent, StringComparison.Ordinal);
@@ -295,7 +296,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#selection-handoff, #selection-returntointake"));
 
         await page.Find("#selection-forward").ClickAsync();
-        await page.Find("#selection-forward-team").ChangeAsync("2");
+        page.Pick("selection-forward-team", 1);
         await page.Find("#selection-form-forward-form").SubmitAsync();
         await OpenAsync(page, "more");
         await page.Find("#selection-claim").ClickAsync();
@@ -322,7 +323,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         await page.Find("#selection-form-returntointake-form").SubmitAsync();
         await OpenAsync(page, "more");
         await page.Find("#selection-handoff").ClickAsync();
-        await page.Find("#selection-hand-off-team").ChangeAsync("2");
+        page.Pick("selection-hand-off-team", 1);
         await page.Find("#selection-form-handoff-form").SubmitAsync();
 
         Assert.Equal("We lack the brief", Assert.Single(Server.Sent<ISelectionService, SelectionReturnForm>(service => service.ReturnToIntakeAsync(default!, default))).Note);

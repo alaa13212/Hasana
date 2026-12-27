@@ -184,7 +184,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
 
         page.Find("#record-decision-open").Click();
 
-        Assert.Equal(title, page.Find("#record-decision-title").TextContent.Trim());
+        Assert.Equal(title, page.Find("#record-decision").GetAttribute("aria-label"));
         Assert.Equal(mention, page.Find("#record-decision-fields-why-field .editor-bar #record-decision-fields-why-mention-open").GetAttribute("aria-label"));
         page.WaitForElement("#record-decision-fields-date");
         page.Find("#record-decision-fields-what").Change("Print on recycled paper");
@@ -294,12 +294,12 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         Assert.Equal(["Ship in May", "Add a mascot"], pane.FindAll("#task-recorded-decision-list button[id^=task-recorded-decision-]").Select(button => button.TextContent.Trim()));
         Assert.Contains("line-through", pane.Find("#task-recorded-decision-6").ClassList);
         Assert.Equal(record, pane.Find("#task-record-decision-open").TextContent.Trim());
+        pane.Find("#task-record-decision-open").Click();
         Assert.Contains(project, pane.Find("#task-record-decision").TextContent);
-        Assert.Equal(["Ideas", "Launch"], pane.FindAll("#task-record-decision-project option").Select(option => option.TextContent.Trim()));
+        Assert.Equal(["Ideas", "Launch"], pane.OptionsOf("task-record-decision-project"));
         Assert.Contains("Ship feature", pane.Find("#task-record-decision-fields-tasks").TextContent);
         AssertFitsAPhone(pane);
 
-        pane.Find("#task-record-decision-open").Click();
         pane.WaitForElement("#task-record-decision-fields-date");
         pane.Find("#task-record-decision-fields-what").Change("Ship in June");
         pane.Find("#task-record-decision-form").Submit();
@@ -466,11 +466,11 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         page.Find("#record-decision-open").Click();
         page.WaitForElement("#record-decision-fields-date");
 
-        Assert.Equal(label, page.Find("#record-decision-fields-supersede-text").GetAttribute("aria-label"));
-        page.Find("#record-decision-fields-supersede-text").Input("ship");
-        page.WaitForElement("#record-decision-fields-supersede-pick-decision-5").Click();
-        page.Find("#record-decision-fields-supersede-text").Input("style");
-        page.WaitForElement("#record-decision-fields-supersede-pick-request-3").Click();
+        Assert.Equal(label, page.Find("#record-decision-fields-supersede").GetAttribute("aria-label"));
+        page.SearchFor("record-decision-fields-supersede", "ship");
+        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
+        page.SearchFor("record-decision-fields-supersede", "style");
+        page.WaitForElement("#record-decision-fields-supersede-option-0").Click();
         Assert.Equal(2, page.FindAll("#record-decision-fields-supersedes li").Count);
         page.Find("#record-decision-fields-what").Change("Ship in June");
         page.Find("#record-decision-form").Submit();

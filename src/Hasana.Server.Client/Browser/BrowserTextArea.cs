@@ -16,6 +16,7 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string OFFER_FILES = "offerFiles";
     private const string PICK_FILES = "pickFiles";
     private const string PUT_FILE = "putFile";
+    private const string READ_HTML = "readHtml";
     private const string READ_LINK = "readLink";
     private const string REFRESH_FILES = "refreshFiles";
     private const string REMOVE_FILE = "removeFile";
@@ -59,6 +60,8 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     public Task<string?> RemoveFileAsync(ElementReference textArea, string address) => AskAsync<string>(REMOVE_FILE, textArea, address);
 
     public Task FlushAsync(ElementReference textArea) => TellAsync(FLUSH, textArea);
+
+    public Task<string?> ReadHtmlAsync(ElementReference textArea) => AskAsync<string>(READ_HTML, textArea);
 
     public Task PickFilesAsync(ElementReference textArea) => TellAsync(PICK_FILES, textArea);
 

@@ -43,6 +43,9 @@ public sealed record WizardProgress(PersonSummary Person)
     /// <summary>As <see cref="Of" />, to the person themselves.</summary>
     public static WizardProgress OfMine(WizardAnswerSet set, WizardAnswersFile? file) => Of(set, file) with { Answered = set.Answered, IsMine = true, IsChangedSince = set.IsChangedSince };
 
+    /// <summary>The progress of <paramref name="person" /> before they answer anything.</summary>
+    public static WizardProgress NotBegun(PersonSummary person) => new(person);
+
     /// <summary>The progress of someone who has an answer or a note saved when <paramref name="hasSaved" />.</summary>
     public WizardProgress Begun(bool hasSaved) => this with { HasBegun = hasSaved || FinishedAt is not null };
 

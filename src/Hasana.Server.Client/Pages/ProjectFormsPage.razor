@@ -16,7 +16,7 @@
 {
     <PageHeading Text="@Localizer["ProjectNotFound"]"/>
 }
-else if (_forms is not { } forms)
+else if (_changes.Shown is not { } forms)
 {
     <Loading HasHeading="true"/>
 }
@@ -56,7 +56,7 @@ else
     /// <summary>Where a project's Forms are listed.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.FORMS_SEGMENT;
 
-    private ProjectForms? _forms;
+    private readonly ShownWithChanges<ProjectForms> _changes;
     private NewFormForm _newForm = new();
     private CopyFormDialog? _copying;
     private long _createdId;
@@ -68,15 +68,17 @@ else
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
-        : _forms is not null ? [new(LiveItemKind.Project, ProjectId), new(LiveItemKind.ProjectFields, ProjectId)]
+        : _changes.Shown is not null ? [new(LiveItemKind.Project, ProjectId), new(LiveItemKind.ProjectFields, ProjectId)]
         : [];
+
+    public ProjectFormsPage() => _changes = new ShownWithChanges<ProjectForms>(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
         if (_shownProjectId != ProjectId)
         {
             _shownProjectId = ProjectId;
-            _forms = null;
+            _changes.Clear();
             _newForm = new NewFormForm { ProjectId = ProjectId };
         }
 
@@ -84,7 +86,7 @@ else
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _forms = await FormService.GetFormsAsync(ProjectId, cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => FormService.GetFormsAsync(ProjectId, cancellationToken));
 
     private IReadOnlyList<Crumb> Crumbs(FormProject project) =>
     [
@@ -102,13 +104,18 @@ else
     /// <summary>Opens <paramref name="form" />, or closes it when it is open.</summary>
     private async Task SetOpenAsync(FormSummary form)
     {
-        await ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = form.Id, Audience = form.IsOpen ? FormAudience.Nobody : FormAudience.Organisation }, CancellationToken.None));
+        FormAudienceForm asked = new() { FormId = form.Id, Audience = form.IsOpen ? FormAudience.Nobody : FormAudience.Organisation };
+        await ChangeAsync(forms => forms.Changing(other => other.Id == form.Id, other => other.OpenTo(asked.Audience)), () => FormService.SetAudienceAsync(asked, CancellationToken.None));
         _ = Offered.LoadAsync();
     }
 
     private async Task DeleteAsync(FormSummary form)
     {
-        await ActAsync(() => FormService.DeleteFormAsync(form.Id, CancellationToken.None));
+        await ChangeAsync(forms => forms.Without(other => other.Id == form.Id), () => FormService.DeleteFormAsync(form.Id, CancellationToken.None));
         _ = Offered.LoadAsync();
     }
+
+    /// <summary>Shows what <paramref name="make" /> makes of the Forms at once and runs <paramref name="send" />.</summary>
+    private Task ChangeAsync(Func<IReadOnlyList<FormSummary>, IReadOnlyList<FormSummary>> make, Func<Task> send) =>
+        ActAsync(() => _changes.MakeAsync(shown => shown.Holding(make(shown.Forms)), send));
 }

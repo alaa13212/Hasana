@@ -4,8 +4,8 @@
 @using Hasana.Server.Client.Reports
 @inject IReportService Reports
 
-<div id="project-report" class="report">
-    <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+<div id="project-report" class="flex flex-col gap-4">
+    <ReportSheet Picked="Picked" Dates="Report?.Dates" IsReading="IsReading" Refusal="Refusal">
         <ReportBody Report="Report!" Counted="Counted"/>
     </ReportSheet>
 </div>

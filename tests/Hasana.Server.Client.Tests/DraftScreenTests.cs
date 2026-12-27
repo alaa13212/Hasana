@@ -460,7 +460,8 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
 
     private IRenderedComponent<CommentComposer> ShowComposer() =>
-        Render<CommentComposer>(parameters => parameters.Add(composer => composer.TaskId, DefaultServerAnswers.SETUP_TASK).Add(composer => composer.ProjectId, 1L).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        Render<CommentComposer>(parameters => parameters.Add(composer => composer.TaskId, DefaultServerAnswers.SETUP_TASK).Add(composer => composer.ProjectId, 1L)
+            .Add(composer => composer.Add, (_, send) => send()).AddCascadingValue(DefaultServerAnswers.ADMIN));
 
     private IRenderedComponent<Home> ShowHome() => Render<Home>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
 }

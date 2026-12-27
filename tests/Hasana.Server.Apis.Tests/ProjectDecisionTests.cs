@@ -113,9 +113,11 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(["Which style?"], await QuestionsAsync(new() { Text = "style sooner" }));
         Assert.Equal(["Which instrument?"], await QuestionsAsync(new() { Text = "strings" }));
         Assert.Empty(await QuestionsAsync(new() { Text = "painted" }));
-        Assert.Equal(["Which instrument?"], await QuestionsAsync(new() { DeciderId = lina.Id }));
+        Assert.Equal(["Which instrument?"], await QuestionsAsync(new() { DeciderIds = [lina.Id] }));
+        Assert.Equal(["Which instrument?", "Which style?"], await QuestionsAsync(new() { DeciderIds = [lina.Id, _sara.Id] }));
+        Assert.Equal(["Which instrument?"], await QuestionsAsync(new() { Text = "compose" }));
         Assert.Equal(["Which instrument?"], await QuestionsAsync(new() { Source = "theme" }));
-        Assert.Empty(await QuestionsAsync(new() { Source = "theme", DeciderId = _sara.Id }));
+        Assert.Empty(await QuestionsAsync(new() { Source = "theme", DeciderIds = [_sara.Id] }));
         Assert.Equal(["Lina Farouk", "Sara Nasser"], (await ListAsync(_mona, new() { ProjectId = _project, Text = "flat" })).Deciders.Select(person => person.Name));
     }
 

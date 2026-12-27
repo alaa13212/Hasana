@@ -14,6 +14,10 @@ public sealed record ProjectDecisionEntry
     /// <summary>What sets the entry apart from every other entry of the list.</summary>
     public string Key => Asked is { } asked ? $"asked-{asked.RequestId}" : $"recorded-{Recorded!.Id}";
 
+    /// <summary>The day it was decided.</summary>
+    [JsonIgnore]
+    public DateOnly DecidedOn => Recorded?.DecidedOn ?? DateOnly.FromDateTime(Asked!.DecidedAt.UtcDateTime);
+
     [JsonConstructor]
     private ProjectDecisionEntry(ProjectDecision? asked, RecordedDecisionSummary? recorded)
     {

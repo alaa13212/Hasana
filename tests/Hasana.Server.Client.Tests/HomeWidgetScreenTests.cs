@@ -65,8 +65,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "My numbers", "Today", "Up next", "Team numbers", "Finished work", "Upcoming deadlines", "Waiting on others", "Projects", "Private notes", "Drafts" }, "More actions for \u2068Today\u2069")]
-    [InlineData("ar", new[] { "أرقامي", "اليوم", "التالي", "أرقام الفريق", "العمل المنجز", "المواعيد القادمة", "بانتظار الآخرين", "المشاريع", "ملاحظات خاصة", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
+    [InlineData("en", new[] { "Today", "Up next", "My numbers", "Waiting on others", "Upcoming deadlines", "Projects", "Team numbers", "Finished work", "Private notes", "Drafts" }, "More actions for \u2068Today\u2069")]
+    [InlineData("ar", new[] { "اليوم", "التالي", "أرقامي", "بانتظار الآخرين", "المواعيد القادمة", "المشاريع", "أرقام الفريق", "العمل المنجز", "ملاحظات خاصة", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
     public void Home_starts_with_all_Widgets_but_Recent_activity_under_a_chip_for_each_and_the_wide_ones_at_full_width(string code, string[] names, string actions)
     {
         UseLanguage(code);
@@ -74,10 +74,10 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, FINISHED_WORK, DEADLINES, WAITING, PROJECTS, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
         Assert.Equal(names, home.FindAll(".widget h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(names, home.FindAll("#widget-chips button").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal([MY_NUMBERS, TEAM_NUMBERS, FINISHED_WORK, PROJECTS], Wide(home));
+        Assert.Equal([MY_NUMBERS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK], Wide(home));
         Assert.Equal(actions, home.Find($"#{TODAY}-actions-button").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
@@ -235,7 +235,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         Reset(home);
 
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, FINISHED_WORK, DEADLINES, WAITING, PROJECTS, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
         message.WaitForAssertion(() => Assert.Contains(words, message.Markup));
 
         message.Find("#undo-button").Click();
@@ -248,7 +248,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         message.Find("#undo-button").Click();
 
         Assert.Contains(refused, message.Find("#undo-message").TextContent);
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, FINISHED_WORK, DEADLINES, WAITING, PROJECTS, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         home.Find("#add-widget-drafts").Click();
 
-        Assert.Equal([MY_NUMBERS, UP_NEXT, TEAM_NUMBERS, FINISHED_WORK, DEADLINES, WAITING, PROJECTS, PRIVATE_NOTES, "widget-recentactivity", DRAFTS], Order(home));
+        Assert.Equal([UP_NEXT, MY_NUMBERS, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, "widget-recentactivity", DRAFTS], Order(home));
         Assert.Contains("is-marked", home.Find($"#{DRAFTS}").ClassList);
         Assert.Equal([DRAFTS], _elements.ScrolledInto);
 
@@ -378,7 +378,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     [Fact]
     public async Task A_waiting_task_is_completed_from_its_row_and_opens_beside_Home()
     {
-        AnswerWaiting(1, Waiting(7, TimeSpan.FromHours(2)));
+        WaitingTask waiting = Waiting(7, TimeSpan.FromHours(2));
+        AnswerWaiting(1, waiting with { Row = waiting.Row with { Task = waiting.Row.Task with { Status = WorkStatus.InProgress } } });
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(Home.PathOf(7), home.Find("#waiting-task-7-open").GetAttribute("href"));
         AnswerWaiting(0);
@@ -388,6 +389,23 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Empty(home.FindAll("#waiting-task-7")));
         TaskStatusForm sent = Assert.Single(Server.Sent<ITaskService, TaskStatusForm>(service => service.SetStatusAsync(default!, default)));
         Assert.Equal((7, WorkStatus.Done), (sent.TaskId, sent.Status));
+    }
+
+    [Fact]
+    public async Task A_waiting_task_ticked_leaves_before_the_server_answers_and_comes_back_when_it_is_refused()
+    {
+        WaitingTask waiting = Waiting(7, TimeSpan.FromHours(2));
+        AnswerWaiting(1, waiting with { Row = waiting.Row with { Task = waiting.Row.Task with { Status = WorkStatus.InProgress } } });
+        TaskCompletionSource<StatusChangeResult> completing = Server.Hold<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Task ticking = home.Find("#waiting-list-check-7").ClickAsync(new MouseEventArgs());
+
+        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#waiting-task-7")));
+        completing.SetException(new RefusedException(Refusal.UnknownTask));
+        await ticking;
+        home.WaitForAssertion(() => Assert.Single(home.FindAll("#waiting-task-7")));
+        Assert.NotEmpty(home.FindAll("[role=alert]"));
     }
 
     [Theory]

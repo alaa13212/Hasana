@@ -47,5 +47,5 @@ else
 
     private string DatesText => Task.DueDate is null ? Localizer["NoDueDate"] : Localizer.ShortDates(Dated.Dates, Calendar);
 
-    private Task ChangeAsync(DateRange dates) => Editing!.ChangeDatesAsync(Task, Dated.FormFor(dates));
+    private Task ChangeAsync(DateRange dates) => Editing!.ChangeDatesAsync(Task, Dated.FormFor(dates), dates);
 }

@@ -1,38 +1,38 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Search
+@using Hasana.Domain.Extensions
 @typeparam TItem
+@inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="search-picker flex flex-col gap-1" data-closes-on-escape="@(_found is not null)" @onkeydown="CloseOnEscape" @onkeydown:stopPropagation="_found is not null || _didCloseOnKey">
-    <input id="@($"{Id}-text")" type="text" class="input input-sm w-full" dir="auto" role="combobox" aria-expanded="@(_found is null ? "false" : "true")" aria-controls="@($"{Id}-results")"
-           aria-label="@Label" placeholder="@Placeholder" maxlength="@MaxLength" value="@_text" @oninput="TypeAsync" @onfocus="SearchAsync"/>
-    @if (_found is { } found)
-    {
-        <div id="@($"{Id}-results")" class="rounded-box border border-base-300 bg-base-100 p-1">
-            @if (found.Count == 0)
+<PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_found" ItemText="NameOf"
+                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_isReading" NothingFound="NoMatch" IsSamePickTold="true"
+                ValueChanged="OnPick">
+    <Face>
+        @if (Face is not null)
+        {
+            @Face
+        }
+        else
+        {
+            @if (ChosenName is null)
             {
-                <p id="@($"{Id}-none")" class="text-muted px-2 py-1 text-sm">@NoMatch(_text.Trim())</p>
+                <span class="text-muted truncate font-normal">@Placeholder</span>
             }
             else
             {
-                <ItemList TItem="TItem" Items="found" Label="@Label" IsPlain="true" EmptyText="@string.Empty">
-                    <ItemTemplate Context="item">
-                        <ActionButton Id="@($"{Id}-pick-{KeyOf(item)}")" Text="@NameOf(item)" Class="btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start" OnClick="() => PickAsync(item)">
-                            <NameAndDetail Name="@NameOf(item)" Detail="@DetailOf(item)"/>
-                        </ActionButton>
-                    </ItemTemplate>
-                </ItemList>
+                <UserText Text="@ChosenName" Class="truncate"/>
             }
-        </div>
-    }
-</div>
+            <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+        }
+    </Face>
+</PropertyPicker>
 
 @code {
-    private string _text = string.Empty;
-    private IReadOnlyList<TItem>? _found;
+    private IReadOnlyList<TItem> _found = [];
     private long _version;
-    private bool _didCloseOnKey;
+    private bool _isReading;
 
-    /// <summary>The element id of the picker; its parts start with it.</summary>
+    /// <summary>The element id of the picker's button, which the ids of its parts start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
@@ -40,7 +40,7 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
-    /// <summary>The words shown in the empty input.</summary>
+    /// <summary>The words shown in the empty search box, and on the button while nothing is picked.</summary>
     [Parameter, EditorRequired]
     public string Placeholder { get; set; } = string.Empty;
 
@@ -52,50 +52,51 @@
     [Parameter, EditorRequired]
     public EventCallback<TItem> OnPick { get; set; }
 
+    /// <summary>The words people wrote that name what is picked; null while nothing is.</summary>
+    [Parameter]
+    public string? ChosenName { get; set; }
+
+    /// <summary>What the button shows; null for the name of what is picked, in a box as wide as its form.</summary>
+    [Parameter]
+    public RenderFragment? Face { get; set; }
+
+    /// <summary>Classes of the button where it has its own <see cref="Face" />.</summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
+
+    /// <summary>The Shortcut that opens the picker, whose key the button's hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
+    /// <summary>What the open list shows above the search; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
     /// <summary>The most characters that may be typed.</summary>
     [Parameter]
     public int MaxLength { get; set; } = SearchForm.MAX_TEXT_LENGTH;
 
-    private Task TypeAsync(ChangeEventArgs args)
-    {
-        _text = args.Value?.ToString() ?? string.Empty;
-        return SearchAsync();
-    }
+    private string? Class => Face is null ? "assignee-field-picker" : null;
 
-    private async Task SearchAsync()
+    private string ButtonLabel => ChosenName is null ? Label : Localizer["SettingValue", Label.Isolated(), ChosenName.Isolated()];
+
+    private async Task SearchAsync(string text)
     {
         long version = ++_version;
-        IReadOnlyList<TItem> found;
+        _isReading = true;
         try
         {
-            found = await Find(_text);
+            IReadOnlyList<TItem> found = await Find(text);
+            if (version == _version)
+                _found = found;
         }
         catch (RefusedException)
         {
-            return;
         }
-
-        if (version == _version)
-            _found = found;
-    }
-
-    private async Task PickAsync(TItem item)
-    {
-        Close();
-        await OnPick.InvokeAsync(item);
-    }
-
-    private void CloseOnEscape(KeyboardEventArgs args)
-    {
-        _didCloseOnKey = _found is not null && args.Key == KeyNames.ESCAPE;
-        if (_didCloseOnKey)
-            Close();
-    }
-
-    private void Close()
-    {
-        _version++;
-        _text = string.Empty;
-        _found = null;
+        finally
+        {
+            if (version == _version)
+                _isReading = false;
+        }
     }
 }

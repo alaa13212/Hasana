@@ -11,7 +11,7 @@
 @inject ILogger<TaskRowEditing> Logger
 
 <RefusalAlert Refusal="Refusal"/>
-<AssignmentForms @ref="_forms" OnAssign="AssignAsync" OnSent="OnChanged"/>
+<AssignmentForms @ref="_forms" OnAssign="MakeAsync" OnSent="OnChanged"/>
 <CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
 
 @code {
@@ -48,6 +48,10 @@
     [Parameter]
     public bool ShouldAwaitRights { get; set; }
 
+    /// <summary>Shows a change of a row at once and sends the change; null for rows that change once they are read again.</summary>
+    [Parameter]
+    public Func<RowChange, Func<Task>, Task>? MakeAtOnce { get; set; }
+
     /// <summary>Whether the rows wait for the reader's rights now.</summary>
     private bool IsAwaitingRights { get; set; }
 
@@ -77,11 +81,12 @@
         return rows.Where(row => first.Contains(idOf(row))).ToList();
     }
 
-    /// <summary>Assigns <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it, unless the person fills in a Form of the team it goes to or cancels.</summary>
-    public Task AssignAsync(TaskRow task, AssignTaskForm form) => _forms.AssignAsync(new TaskAssignment(task.Name, form));
+    /// <summary>Makes the assignment <paramref name="asked" /> and offers to undo it, unless the person fills in a Form of the team it goes to or cancels.</summary>
+    public Task AssignAsync(TaskAssignment asked) => _forms.AssignAsync(asked);
 
-    /// <summary>Changes the dates of <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
-    public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form), shouldReload: false);
+    /// <summary>Changes the dates of <paramref name="task" /> to <paramref name="dates" /> as <paramref name="form" /> asks and offers to undo it.</summary>
+    public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form, DateRange dates) =>
+        ActAsync(() => ShowAndSendAsync(new RowChange(task.Id, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(task.Name, form)), shouldReload: false);
 
     protected override void OnInitialized() => IsAwaitingRights = ShouldAwaitRights;
 
@@ -91,12 +96,14 @@
         return firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
     }
 
-    private Task AssignAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form)), shouldReload: false);
+    private Task MakeAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => ShowAndSendAsync(new RowChange(asked.Form.TaskId, asked.RowOnceMade ?? (row => row)), () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form))), shouldReload: false);
+
+    private Task ShowAndSendAsync(RowChange change, Func<Task> send) => MakeAtOnce is null ? send() : MakeAtOnce(change, send);
 
     /// <summary>Reads what the reader may change of the rows; the rows stay as they read when that fails.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        TaskRowRightsQuery query = new() { TaskIds = Tasks.Select(task => task.Id).Distinct().ToList() };
+        TaskRowRightsQuery query = new() { TaskIds = Tasks.Where(task => !task.IsBeingAdded).Select(task => task.Id).Distinct().ToList() };
         if (query.TaskIds.Count == 0)
         {
             IsAwaitingRights = false;

@@ -6,4 +6,7 @@ namespace Hasana.Application.Projects;
 public sealed class NewStatusUpdateForm : StatusUpdateContentBase<StatusUpdateValue>
 {
     public long ProjectId { get; set; }
+
+    /// <summary>Whether the update the caller is still writing for the project stays a draft.</summary>
+    public bool ShouldKeepDraft { get; set; }
 }

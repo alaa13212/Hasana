@@ -20,6 +20,10 @@ public sealed class FilterGroup
     [JsonIgnore]
     public bool IsEmpty => Conditions.Count == 0 && Groups.Count == 0;
 
+    /// <summary>Whether each condition and group of the outermost group has to hold.</summary>
+    [JsonIgnore]
+    public bool IsEvery => !IsAny || Conditions.Count + Groups.Count < 2;
+
     /// <summary>A filter like this one that can be changed on its own.</summary>
     public FilterGroup Copy() => new() { Of = Of, IsAny = IsAny, Conditions = Conditions.Select(condition => condition.Copy()).ToList(), Groups = Groups.Select(inner => inner.Copy()).ToList() };
 
@@ -36,9 +40,14 @@ public sealed class FilterGroup
     /// <summary>A filter of the same kind in which this one and <paramref name="more" /> all have to hold.</summary>
     public FilterGroup With(IReadOnlyList<FilterCondition> more)
     {
-        bool isMixed = IsAny && Conditions.Count + Groups.Count > 1;
-        return isMixed ? new FilterGroup { Of = Of, Conditions = [.. more], Groups = [this] } : new FilterGroup { Of = Of, Conditions = [.. Conditions, .. more], Groups = Groups };
+        return IsEvery ? new FilterGroup { Of = Of, Conditions = [.. Conditions, .. more], Groups = Groups } : new FilterGroup { Of = Of, Conditions = [.. more], Groups = [this] };
     }
+
+    /// <summary>A filter of the same kind with <paramref name="condition" /> beside its outermost ones, holding as they do.</summary>
+    public FilterGroup Joined(FilterCondition condition) => new() { Of = Of, IsAny = !IsEvery, Conditions = [.. Conditions, condition], Groups = Groups };
+
+    /// <summary>A filter of the same kind with <paramref name="inner" /> of the outermost group taken out.</summary>
+    public FilterGroup WithoutGroup(FilterGroup inner) => new() { Of = Of, IsAny = IsAny, Conditions = Conditions, Groups = Groups.Where(existing => existing != inner).ToList() };
 
     /// <summary>A filter of the same kind with the condition at <paramref name="index" /> of the outermost group taken out.</summary>
     public FilterGroup Without(int index) => new() { Of = Of, IsAny = IsAny, Conditions = Conditions.Where((_, at) => at != index).ToList(), Groups = Groups };

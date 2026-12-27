@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Reports;
 using Hasana.Domain.Reports;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,17 +24,17 @@ public sealed class ReportsPageTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Reports", "My report", new[]
     {
+        "For you|My report: Only you see it > /reports/me|Spring release: Project in Art > /projects/1?view=report|Art: Team > /teams/1/report",
         "My teams|Art: Team > /teams/1/report|Characters: Team in Art > /teams/2/report",
         "Pinned projects|Spring release: Project in Art > /projects/1?view=report",
         "Portfolios of my teams|إطلاقات: Portfolio in Art > /portfolios/1/report",
-        "Opened lately|Spring release: Project in Art > /projects/1?view=report|Art: Team > /teams/1/report",
     })]
     [InlineData("ar", "التقارير", "تقريري", new[]
     {
+        "لك|تقريري: لا يراه أحد سواك > /reports/me|Spring release: مشروع في Art > /projects/1?view=report|Art: فريق > /teams/1/report",
         "فرقي|Art: فريق > /teams/1/report|Characters: فريق في Art > /teams/2/report",
         "المشاريع المثبتة|Spring release: مشروع في Art > /projects/1?view=report",
         "محافظ فرقي|إطلاقات: محفظة في Art > /portfolios/1/report",
-        "فُتحت مؤخرًا|Spring release: مشروع في Art > /projects/1?view=report|Art: فريق > /teams/1/report",
     })]
     public void My_report_comes_first_then_each_list_with_what_every_Report_is_on(string code, string title, string mine, string[] sections)
     {
@@ -42,12 +43,11 @@ public sealed class ReportsPageTests : LocalisedContextBase
         IRenderedComponent<ReportsPage> page = Show();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal((mine, "/reports/me", "my-report"), (page.Find("#my-report").TextContent, page.Find("#my-report").GetAttribute("href"), page.FindAll(".row-link")[0].Id));
-        Assert.Equal(mine, page.FindAll("ul.list")[0].GetAttribute("aria-label"));
+        Assert.Equal((mine, "/reports/me", "my-report"), (page.Find("#my-report a").TextContent, page.Find("#my-report a").GetAttribute("href"), page.FindAll(".report-card")[0].Id));
         Assert.Equal(sections, page.FindAll("section").Select(section => string.Join('|',
         [
             section.QuerySelector("h2")!.TextContent,
-            .. section.QuerySelectorAll("li").Select(row => $"{row.QuerySelector("a")!.TextContent}: {Plain(row.QuerySelector(".item-cell")!.TextContent)} > {row.QuerySelector("a")!.GetAttribute("href")}"),
+            .. section.QuerySelectorAll("li").Select(row => $"{row.QuerySelector("a")!.TextContent}: {Plain(row.QuerySelector("a ~ span")!.TextContent)} > {row.QuerySelector("a")!.GetAttribute("href")}"),
         ])));
         AssertFitsAPhone(page);
     }
@@ -60,9 +60,8 @@ public sealed class ReportsPageTests : LocalisedContextBase
 
         IRenderedComponent<ReportsPage> page = Show();
 
-        Assert.Empty(page.FindAll("section"));
-        Assert.NotNull(page.Find("#my-report"));
-        Assert.NotNull(page.Find("#find-report-text"));
+        Assert.Equal("my-report", Assert.Single(page.FindAll(".report-card")).Id);
+        Assert.NotNull(page.Find("#find-report"));
     }
 
     [Theory]
@@ -74,11 +73,11 @@ public sealed class ReportsPageTests : LocalisedContextBase
         Server.Answer<IReportListService, FindReportForm, IReadOnlyList<ReportLink>>(service => service.FindAsync(default!, default), form => form.Text == "إطلاق" ? [LAUNCHES] : []);
         IRenderedComponent<ReportsPage> page = Show();
 
-        page.Find("#find-report-text").Input("Launch");
+        page.SearchFor("find-report", "Launch");
         page.WaitForAssertion(() => Assert.Equal(none, Plain(page.Find("#find-report-none").TextContent)));
-        page.Find("#find-report-text").Input("إطلاق");
-        page.WaitForAssertion(() => Assert.Contains(detail, Plain(page.Find("#find-report-pick-portfolio-1").TextContent), StringComparison.Ordinal));
-        page.Find("#find-report-pick-portfolio-1").Click();
+        page.Find("#find-report-search").Input("إطلاق");
+        page.WaitForAssertion(() => Assert.Contains(detail, Plain(page.Find("#find-report-option-0").TextContent), StringComparison.Ordinal));
+        page.Find("#find-report-option-0").Click();
 
         Assert.EndsWith("/portfolios/1/report", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }

@@ -1,3 +1,5 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Validation
 @using Hasana.Application.Goals
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
@@ -39,20 +41,26 @@
             }
         </Actions>
         <ChildContent>
+            <RefusalAlert Refusal="Refusal"/>
             @if (Measure.IsMeasured)
             {
                 <div class="goal-standing">
                     @if (Progress.Current is { } current)
                     {
                         <div class="goal-standing-head">
-                            <span id="goal-current" class="goal-current" title="@Localizer["GoalCurrentValue"]"><span class="sr-only">@Localizer["GoalCurrentValue"] </span>@AmountText(current)</span>
                             @if (Progress.CanSetValue && Measure.Kind.IsByHand())
                             {
-                                <FormDialog Id="set-goal-value" Title="@Localizer["SetGoalValue"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-primary btn-sm" Model="_value" Send="SetValueAsync" OnOpening="FillValue"
-                                            OnAccepted="OnChanged" OnRefused="ShowValueAsync">
-                                    <NumberField TValue="decimal?" Id="goal-value" Label="@Localizer.FieldName("GoalCurrentValue", Measure.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true"
-                                                 @bind-Value="_value.Number"/>
-                                </FormDialog>
+                                <span class="goal-current">
+                                    <CommitField Id="goal-value" Class="goal-value-box" Label="@Localizer.FieldName("GoalCurrentValue", Measure.AmountOf(0))" InputMode="decimal" Direction="TextDirection.Ltr" MaxLength="MAX_VALUE_LENGTH"
+                                                 Saved="@current.ToInvariantString()" SaveOf="SaveOf">
+                                        <Refused><div class="goal-weight-refusal"><RefusalAlert Refusal="Application.Refusals.Refusal.InvalidGoalNumber" IsSmall="true"/></div></Refused>
+                                    </CommitField>
+                                    <span class="goal-value-unit">@(Measure.Kind.HasUnit() ? Measure.Unit : "%")</span>
+                                </span>
+                            }
+                            else
+                            {
+                                <span id="goal-current" class="goal-current" title="@Localizer["GoalCurrentValue"]"><span class="sr-only">@Localizer["GoalCurrentValue"] </span>@AmountText(current)</span>
                             }
                         </div>
                         decimal percent = Measure.PercentAt(current);
@@ -86,11 +94,11 @@
 
 @code {
     private const string MEASURE_DIALOG = "change-goal-measure";
+    private const int MAX_VALUE_LENGTH = 30;
 
     private static readonly IReadOnlyList<GoalMeasureKind> KINDS = Enum.GetValues<GoalMeasureKind>();
 
     private readonly GoalMeasureForm _measure = new();
-    private readonly GoalValueForm _value = new();
 
     /// <summary>The goal whose progress is shown.</summary>
     [Parameter, EditorRequired]
@@ -100,9 +108,9 @@
     [Parameter, EditorRequired]
     public GoalProgress Progress { get; set; } = null!;
 
-    /// <summary>Runs after a change was made, so the page reads the goal again.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
+    /// <summary>What the goal's page shows, which a new current value changes at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<GoalView> Changes { get; set; } = null!;
 
     /// <summary>Classes added to the section.</summary>
     [Parameter]
@@ -139,22 +147,12 @@
     /// <summary>Shows the goal's measure as it is now in the dialog when someone else changed it.</summary>
     private async Task ShowMeasureAsync(Refusal refusal)
     {
-        if (refusal != Refusal.GoalMeasureChanged)
+        if (refusal != Application.Refusals.Refusal.GoalMeasureChanged)
             return;
 
         await ReadCurrentAsync();
         FillSeen();
         PickKind(Measure.Kind);
-    }
-
-    /// <summary>Shows the goal's value as it is now in the dialog when someone else changed the measure.</summary>
-    private async Task ShowValueAsync(Refusal refusal)
-    {
-        if (refusal != Refusal.GoalMeasureChanged)
-            return;
-
-        await ReadCurrentAsync();
-        FillValue();
     }
 
     /// <summary>Has the page read the goal again and waits until its progress is handed down.</summary>
@@ -173,9 +171,15 @@
         _measure.Target = isKept ? Measure.Target : kind == GoalMeasureKind.Percentage ? GoalMeasure.WHOLE : null;
     }
 
-    private void FillValue() => (_value.GoalId, _value.Line, _value.Number) = (Goal.Id, Progress.Line, Progress.Current);
-
     private Task SetMeasureAsync(GoalMeasureForm form) => ProgressService.SetMeasureAsync(form, CancellationToken.None);
 
-    private Task SetValueAsync(GoalValueForm form) => ProgressService.SetValueAsync(form, CancellationToken.None);
+    /// <summary>The save of the number typed; null for what is no number a goal can be at.</summary>
+    private Func<Task>? SaveOf(string text)
+    {
+        GoalValueForm form = new() { GoalId = Goal.Id, Line = Progress.Line, Number = text.ReadTyped<decimal>() };
+        return RefusalRules.Check(form).Count == 0 ? () => SetValueAsync(form) : null;
+    }
+
+    private Task SetValueAsync(GoalValueForm form) =>
+        form.Number == Progress.Current ? Task.CompletedTask : ActAsync(() => Changes.MakeAsync(view => view.At(form.Number!.Value), () => ProgressService.SetValueAsync(form, CancellationToken.None)), shouldReload: false);
 }

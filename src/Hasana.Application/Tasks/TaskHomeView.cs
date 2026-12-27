@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 
 namespace Hasana.Application.Tasks;
@@ -15,6 +16,12 @@ public sealed record TaskHomeView(long ProjectId, string ProjectName, long? Sect
         home.IsInherited
             ? new TaskHomeView(home.ProjectId, home.ProjectName, null, null, canEdit, true)
             : new TaskHomeView(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName, canEdit);
+
+    /// <summary>The home the task is being given in <paramref name="project" />, in no section.</summary>
+    public static TaskHomeView BeingAdded(ProjectChoice project) => new(project.Id, project.Name, null, null, true);
+
+    /// <summary>This home with the task in the section with <paramref name="sectionId" />, or in none.</summary>
+    public TaskHomeView MovedTo(long? sectionId) => this with { SectionId = sectionId, SectionName = Sections.FirstOrDefault(section => section.Id == sectionId)?.Name };
 
     /// <summary>This home with the project's named sections.</summary>
     public TaskHomeView WithSections(IEnumerable<SectionHeading> sections) => this with { Sections = sections.Select(section => SectionView.From(section, [])).ToList() };

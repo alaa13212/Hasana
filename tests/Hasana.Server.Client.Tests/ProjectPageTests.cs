@@ -171,7 +171,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
         IElement check = page.Find("#task-21 .check-circle");
 
-        Assert.Equal((name, true), (check.GetAttribute("aria-label"), check.HasAttribute("disabled")));
+        Assert.Equal((name, true), (check.GetAttribute("aria-label"), check.HasAttribute("aria-disabled")));
         Assert.Empty(page.FindAll("#status-menu-21"));
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetStatusAsync(default!, default)));
     }
@@ -183,7 +183,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         ShowSetupAs(WorkStatus.InProgress);
         AnswerLaunch(DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", WorkStatus.InProgress, 0, IsReviewed: true)])] });
 
-        Assert.True(Show().Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.True(Show().Find("#task-21 .check-circle").HasAttribute("aria-disabled"));
     }
 
     [Theory]
@@ -197,7 +197,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("disabled"));
+        Assert.True(page.Find("#task-21 .check-circle").HasAttribute("aria-disabled"));
         Assert.Empty(page.FindAll("#status-menu-21"));
     }
 
@@ -406,6 +406,38 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_quick_added_task_shows_and_its_box_is_empty_before_the_server_answers()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        TaskCompletionSource<long> held = Server.HoldNext<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+
+        page.Find("#quick-add-31").Change("Grade the reel");
+        Task adding = page.Find("#quick-add-form-31").SubmitAsync();
+
+        Assert.Contains("Grade the reel", page.Find(".is-being-added").TextContent);
+        Assert.Equal(string.Empty, page.Find("#quick-add-31").GetAttribute("value"));
+        await page.InvokeAsync(() => held.SetResult(77));
+        await adding;
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".is-being-added")));
+    }
+
+    [Fact]
+    public void A_refused_quick_add_takes_the_task_away_and_gives_its_name_back()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = Show();
+        Server.Refuse<ITaskService, long>(service => service.QuickAddAsync(default!, default), Refusal.UnknownSection);
+
+        page.Find("#quick-add-31").Change("Grade the reel");
+        page.Find("#quick-add-form-31").Submit();
+
+        Assert.Empty(page.FindAll(".is-being-added"));
+        Assert.Equal("Grade the reel", page.Find("#quick-add-31").GetAttribute("value"));
+        Assert.Contains("This section no longer exists.", page.Markup);
+    }
+
+    [Fact]
     public void Quick_add_in_the_group_with_no_section_sends_no_section()
     {
         UseLanguage("en");
@@ -465,7 +497,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Clicking_a_tasks_name_opens_the_pane_with_the_name_selected()
+    public void Clicking_a_tasks_name_opens_the_pane_without_selecting_the_name()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -473,7 +505,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name-21").Click();
 
         Assert.Equal("Set up the rig", page.Find("#task-pane #task-name").GetAttribute("value"));
-        Assert.Equal(1, _elements.Selections);
+        Assert.Equal(0, _elements.Selections);
     }
 
     [Fact]
@@ -489,8 +521,8 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name", "Assignee", "Due date", "Status", "9 Dec")]
-    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "9 ديسمبر")]
+    [InlineData("en", "Name", "Assignee", "Due date", "Status", "Tomorrow")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "غدًا")]
     public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string date)
     {
         UseLanguage(code);
@@ -594,7 +626,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal("Rig the **hero**", page.Find("#task-description").GetAttribute("value"));
         Assert.Equal("TEXTAREA", page.Find("#task-description").TagName);
         Assert.Equal(
-            ["Heading 1", "Heading 2", "Heading 3", "Bold", "Italic", "Strikethrough", "Link", "Bulleted list", "Numbered list", "Quote", "Code", "Code block", "Table", "Divider"],
+            ["Bold", "Italic", "Link", "Bulleted list", "Numbered list", "Heading 1", "Heading 2", "Heading 3", "Strikethrough", "Quote", "Code", "Code block", "Table", "Divider", "More formatting"],
             page.FindAll("#task-description-toolbar button").Select(button => button.GetAttribute("aria-label")));
         Assert.All(page.FindAll("#task-description-toolbar button"), button =>
         {
@@ -897,7 +929,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
 
         page.Find("#subtask-name").Change("Facial rig");
-        page.Find("#subtask-form").Submit();
+        page.Find("#subtask-form-none").Submit();
 
         NewSubtaskForm sent = Assert.Single(Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Facial rig"), (sent.ParentId, sent.Name));
@@ -977,8 +1009,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(heading, page.Find("#project-members-section h2").TextContent.Trim());
         Assert.Equal([DefaultServerAnswers.SAAD.Name], page.FindAll("#project-members li bdi").Select(name => name.TextContent));
         Assert.Equal(add, page.Find("#add-project-member-form button[type=submit]").TextContent);
-        Assert.Equal(2, page.Find("#new-project-member").QuerySelectorAll("option").Length - 1);
-        Assert.DoesNotContain(DefaultServerAnswers.SAAD.Email, page.Find("#new-project-member").InnerHtml);
+        IReadOnlyList<string> offered = page.OptionsOf("new-project-member");
+        Assert.Equal(2, offered.Count);
+        Assert.DoesNotContain(offered, name => name.Contains(DefaultServerAnswers.SAAD.Name, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -993,7 +1026,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
             [new ProjectMemberSummary(DefaultServerAnswers.SAAD.Id, DefaultServerAnswers.SAAD.Name)]);
         IRenderedComponent<ProjectSettingsPage> page = ShowSettings();
 
-        page.Find("#new-project-member").Change("1");
+        page.Pick("new-project-member", 0);
         page.Find("#add-project-member-form").Submit();
         page.Find($"#remove-project-member-{DefaultServerAnswers.SAAD.Id}").Click();
 
@@ -1239,7 +1272,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
     {
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         return page;
     }
 

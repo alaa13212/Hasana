@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Reports
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@Id" Heading="@Heading" Hint="@Hint">
+<PageSection Id="@Id" Heading="@Heading" Hint="@Hint" Class="widget">
     @if (Table.Rows.Count == 0)
     {
         <EmptyLine Id="@($"{Id}-empty")" Text="@Localizer["ReviewersEmpty"]"/>

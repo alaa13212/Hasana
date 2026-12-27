@@ -64,6 +64,24 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_goal_made_under_another_is_its_sub_goal_and_is_not_made_where_the_one_above_may_not_be_changed()
+    {
+        long growth = await Goals(_lina).CreateGoalAsync(New("Growth", _art), Ct);
+        long whole = await Goals(_sara).CreateGoalAsync(New("Whole", null), Ct);
+        Assert.Equal((true, false), ((await Goals(_lina).GetGoalAsync(growth, Ct)).CanAddSubgoals, (await Goals(_omar).GetGoalAsync(growth, Ct)).CanAddSubgoals));
+
+        NewGoalForm form = New("Installs", _art);
+        form.ParentId = growth;
+        long installs = await Goals(_lina).CreateGoalAsync(form, Ct);
+
+        IGoalConnectionService connections = _workspace.Server.Api<IGoalConnectionService>(_lina.Browser);
+        Assert.Equal([installs], (await connections.GetConnectionsAsync(growth, Ct)).Subgoals.Select(row => row.Goal.Id));
+        form.ParentId = whole;
+        await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => Goals(_lina).CreateGoalAsync(form, Ct));
+        Assert.Equal([growth], (await Goals(_lina).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Goals.Select(row => row.Goal.Id));
+    }
+
+    [Fact]
     public async Task Whoever_works_on_the_teams_projects_changes_its_goal_and_others_are_refused()
     {
         long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);

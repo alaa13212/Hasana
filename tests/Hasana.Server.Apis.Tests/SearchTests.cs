@@ -70,6 +70,15 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_found_tells_whether_the_reader_may_complete_it()
+    {
+        await _mona.QuickAddAsync(_public, "Orion step");
+
+        Assert.True(Assert.Single((await SearchAsync(_lina, "orion")).Tasks.Items).CanChange);
+        Assert.False(Assert.Single((await SearchAsync(_omar, "orion")).Tasks.Items).CanChange);
+    }
+
+    [Fact]
     public async Task Results_are_grouped_by_kind_with_the_first_few_of_each_and_the_whole_count()
     {
         for (int number = 1; number <= 7; number++)

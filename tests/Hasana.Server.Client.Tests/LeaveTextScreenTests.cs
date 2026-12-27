@@ -5,6 +5,7 @@ using Hasana.Application.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,19 +38,21 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         pane.Find("#decision-context").Input("Two quotes came in.");
 
-        Close(pane, "request-approval");
+        pane.Find("#request-approval-cancel").Click();
 
         Assert.Equal(["request-approval-leave-dialog"], _elements.OpenedDialogs);
         Assert.Equal(asks, pane.Find("#request-approval-leave-dialog-title").TextContent);
         Assert.Equal(stay, pane.Find("#request-approval-leave-stay").TextContent.Trim());
         pane.Find("#request-approval-leave-stay").Click();
-        Assert.Equal(["request-approval-leave-dialog", "request-approval"], _elements.OpenedDialogs);
+        Assert.Equal(["request-approval-leave-dialog"], _elements.OpenedDialogs);
         Assert.Equal("Two quotes came in.", pane.Find("#decision-context").GetAttribute("value"));
-        Close(pane, "request-approval");
+        pane.Find("#request-approval-cancel").Click();
         pane.Find("#request-approval-leave").Click();
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         Assert.Empty(pane.Find("#decision-context").GetAttribute("value") ?? string.Empty);
     }
@@ -59,16 +62,17 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
-        Close(pane, "request-approval");
+        pane.Find("#request-approval-cancel").Click();
         Assert.Empty(_elements.OpenedDialogs);
 
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-kind-DecisionRequest").Change(true);
         pane.Find("#decision-question").Change("Which vendor?");
-        pane.Find("#decision-decider").Change("1");
+        pane.Pick("decision-decider", 0);
         pane.Find("#request-approval-form").Submit();
-        pane.WaitForAssertion(() => Assert.Equal(["request-approval"], _elements.ClosedDialogs));
-        Close(pane, "request-approval");
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#request-approval-form")));
 
         Navigation.NavigateTo(ELSEWHERE);
         Assert.Empty(_elements.OpenedDialogs);
@@ -172,18 +176,22 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
     public void Closing_an_unsaved_Recorded_decision_asks_first(string code, string asks)
     {
         UseLanguage(code);
-        IRenderedComponent<RecordDecisionDialog> dialog = Render<RecordDecisionDialog>(parameters => parameters.Add(shown => shown.Id, "record").Add(shown => shown.Projects, [new ProjectChoice(1, "Launch")]));
-        dialog.Find("#record-open").Click();
-        Close(dialog, "record");
+        IRenderedComponent<RecordDecision> form = Render<RecordDecision>(parameters => parameters.Add(shown => shown.Id, "record").Add(shown => shown.Projects, [new ProjectChoice(1, "Launch")])
+            .Add(shown => shown.Record, (_, send) => send()));
+        form.Find("#record-open").Click();
+        form.Find("#record-cancel").Click();
         Assert.Empty(_elements.OpenedDialogs);
-        dialog.Find("#record-fields-why").Input("It is cheaper");
+        form.Find("#record-open").Click();
+        form.Find("#record-fields-why").Input("It is cheaper");
 
-        Close(dialog, "record");
+        form.Find("#record-cancel").Click();
 
         Assert.Equal(["record-leave-dialog"], _elements.OpenedDialogs);
-        Assert.Equal(asks, dialog.Find("#record-leave-dialog-title").TextContent);
-        dialog.Find("#record-leave").Click();
-        Assert.Empty(dialog.Find("#record-fields-why").GetAttribute("value") ?? string.Empty);
+        Assert.Equal(asks, form.Find("#record-leave-dialog-title").TextContent);
+        form.Find("#record-leave").Click();
+        Assert.Empty(form.FindAll("#record-form"));
+        form.Find("#record-open").Click();
+        Assert.Empty(form.Find("#record-fields-why").GetAttribute("value") ?? string.Empty);
     }
 
     [Fact]
@@ -206,9 +214,6 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
         details.Find("#details-leave").Click();
         Assert.Empty(details.FindAll("#details-edit-fields-why"));
     }
-
-    private static void Close<TComponent>(IRenderedComponent<TComponent> screen, string dialogId) where TComponent : IComponent =>
-        screen.Find($"dialog#{dialogId}").TriggerEvent("onclose", EventArgs.Empty);
 
     private static DecisionRequestView Asked(long id) => new(id, 3, true, true, true, false,
         [new DecisionRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA, "Which vendor?", string.Empty, new(new DateOnly(2026, 12, 3), 2), [], DefaultServerAnswers.POSTED)], true);

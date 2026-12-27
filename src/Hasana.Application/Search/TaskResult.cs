@@ -11,6 +11,9 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
     /// <summary>The task as every task list shows it; null where the search did not read it.</summary>
     public TaskRow? Row { get; init; }
 
+    /// <summary>Whether the searcher may change the task, and so complete it.</summary>
+    public bool CanChange { get; init; }
+
     /// <summary>What a number of a Report counted the task for; null for a search from no Report.</summary>
     public ReportedTask? Reported { get; init; }
 
@@ -19,9 +22,17 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
         new(task.Id, task.Name, task.Status, readout.Page?.Id, readout.Page?.Name, task.PendingTypeName)
         {
             Row = readout.Row,
+            CanChange = readout.CanChange,
             Reported = readout.Reported,
         };
+
+    /// <summary>The result with what <paramref name="change" /> makes of its task.</summary>
+    public TaskResult Changing(Func<TaskRow, TaskRow> change)
+    {
+        TaskRow changed = change(Row ?? TaskRow.Of(this));
+        return this with { Name = changed.Name, Status = changed.Status, StatusName = changed.StatusName, Row = Row is null ? null : changed };
+    }
 }
 
-/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, and what a number of a Report counted it for, or null for a search from no Report.</summary>
-public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, ReportedTask? Reported);
+/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, whether the searcher may change it, and what a number of a Report counted it for, or null for a search from no Report.</summary>
+public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, bool CanChange, ReportedTask? Reported);

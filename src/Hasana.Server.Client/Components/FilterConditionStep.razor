@@ -1,0 +1,66 @@
+@inherits FilterConditionBase
+@using Hasana.Application.Filtering
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="filter-step">
+    <div class="filter-step-head">
+        @if (OnBack.HasDelegate)
+        {
+            <button id="@($"{Id}-back")" type="button" class="btn btn-ghost btn-sm btn-square" aria-label="@Localizer["FilterBackToFields"]" title="@Localizer["FilterBackToFields"]" @onclick="OnBack">
+                <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:-scale-x-100"/>
+            </button>
+        }
+        <h2 class="filter-step-name"><UserText Text="@FieldName"/></h2>
+        @if (Operators.Count > 1)
+        {
+            <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="Operators" ItemText="Localizer.Name" Value="Condition.Operator"
+                          ValueChanged="CompareAsync" Class="select-xs w-auto"/>
+        }
+    </div>
+    @if (Condition.IsUnavailable)
+    {
+        <p id="@($"{Id}-unavailable")" class="alert alert-warning alert-soft" role="status">@Localizer["FilterUnavailable"]</p>
+    }
+    @if (!FilterFields.IsUnary(Condition.Operator))
+    {
+        switch (FilterFields.KindOf(Condition))
+        {
+            case FilterFieldKind.Text or FilterFieldKind.Number:
+                <FilterTypedValue Id="@($"{Id}-value")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync"/>
+                break;
+            case FilterFieldKind.Date:
+                <FilterDateList Id="@($"{Id}-day")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync" OnBack="OnBack"/>
+                break;
+            case FilterFieldKind.Flag:
+                <ChoiceChips TValue="bool" Id="@($"{Id}-value")" Label="@FieldName" Items="FLAGS" ItemText="FlagText" IsPicked="isNo => isNo == Condition.IsNo" ValueChanged="SetFlagAsync"/>
+                break;
+            case FilterFieldKind.Choice when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task:
+                <FilterTaskValues Id="@($"{Id}-tasks")" Condition="Condition" OnChanged="ChangedAsync"/>
+                break;
+            default:
+                <FilterValueList Id="@($"{Id}-values")" Label="@FieldName" Condition="Condition" Setup="Setup" OnChanged="ChangedAsync" OnBack="OnBack"/>
+                break;
+        }
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<bool> FLAGS = [false, true];
+
+    /// <summary>Goes back to the fields; left out where the person did not come from them.</summary>
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+
+    private string FieldName => Localizer.FieldText(Condition, Setup.Choices);
+
+    private IReadOnlyList<FilterOperator> Operators => FilterFields.OperatorsOf(Condition);
+
+    private string FlagText(bool isNo) => Localizer[isNo ? "FilterNo" : "FilterYes"];
+
+    private Task SetFlagAsync(bool isNo)
+    {
+        Condition.IsNo = isNo;
+        return ChangedAsync();
+    }
+}

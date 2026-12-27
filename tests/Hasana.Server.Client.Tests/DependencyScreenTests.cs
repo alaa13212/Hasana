@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Settings;
 using Hasana.Application.Tasks;
@@ -8,10 +9,10 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
-using Microsoft.Extensions.DependencyInjection;
 using Hasana.Server.Client.Tests.Extensions;
+using Hasana.Server.Client.Undo;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -63,7 +64,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Answer(Detail(TaskDependencies.None));
         IRenderedComponent<TaskPane> empty = ShowPane();
         Assert.Empty(empty.FindAll("#task-dependencies-section"));
-        Assert.Single(empty.FindAll("#task-addable #add-dependency-open"));
+        Assert.Single(empty.FindAll("#task-addable #add-dependency"));
     }
 
     [Fact]
@@ -74,9 +75,9 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        Assert.Empty(pane.FindAll("#add-dependency-open"));
+        Assert.Empty(pane.FindAll("#add-dependency"));
         Assert.Empty(pane.FindAll("#blocked-by-remove-7"));
-        Assert.Empty(pane.FindAll("select#blocked-by-type-7"));
+        Assert.Empty(pane.FindAll("button#blocked-by-type-7"));
         Assert.Contains("Finish to start", pane.Find("#task-blocked-by").TextContent);
     }
 
@@ -88,9 +89,9 @@ public sealed class DependencyScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        Assert.Empty(pane.FindAll("#add-dependency-open"));
+        Assert.Empty(pane.FindAll("#add-dependency"));
         Assert.NotEmpty(pane.FindAll("#blocked-by-remove-7"));
-        Assert.NotEmpty(pane.FindAll("select#blocked-by-type-7"));
+        Assert.NotEmpty(pane.FindAll("button#blocked-by-type-7"));
         Assert.Empty(pane.FindAll("#blocked-by-remove-9"));
     }
 
@@ -101,7 +102,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Answer(Detail(new TaskDependencies([SKETCH], [COLOUR], 1)));
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        pane.Find("select#blocked-by-type-7").Change("2");
+        pane.Pick("blocked-by-type-7", 2);
         pane.Find("#blocking-remove-9").Click();
 
         pane.WaitForAssertion(() =>
@@ -114,28 +115,25 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Adding_a_dependency_searches_for_the_other_task_and_sends_the_side_and_type_picked()
+    public void Adding_a_dependency_lists_the_other_tasks_and_adds_the_one_picked_on_the_side_picked()
     {
         UseLanguage("en");
         Answer(Detail(TaskDependencies.None));
         Server.Answer<IDependencyService, IReadOnlyList<SearchSuggestion>>(service => service.FindLinkableAsync(default!, default), [new SearchSuggestion(7, "Sketch the hero", "Release")]);
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        pane.Find("#dependency-direction").Change("1");
-        pane.Find("input#dependency-task-text").Focus();
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-pick-7")));
-        Assert.Empty(pane.FindAll("#dependency-task-none"));
+        pane.Find("#add-dependency").Click();
+        pane.Find("#add-dependency-Blocking").Click();
+        pane.WaitForElement("#add-dependency-option-0");
+        Assert.Empty(pane.FindAll("#add-dependency-none"));
         LinkableQuery asked = Assert.Single(Server.Sent<IDependencyService, LinkableQuery>(service => service.FindLinkableAsync(default!, default)));
         Assert.Equal((1L, string.Empty), (asked.TaskId, asked.Text));
-        pane.Find("#dependency-task-pick-7").Click();
-        Assert.Equal("Sketch the hero", pane.Find("#dependency-task-chosen").TextContent.Replace("Chosen:", string.Empty).Trim());
-        pane.Find("#dependency-type").Change("1");
-        pane.Find("#add-dependency-form").Submit();
+        pane.Find("#add-dependency-option-0").Click();
 
         pane.WaitForAssertion(() =>
         {
             DependencyForm sent = Assert.Single(Server.Sent<IDependencyService, DependencyForm>(service => service.SetDependencyAsync(default!, default)));
-            Assert.Equal((1L, (long?)7, DependencyDirection.Blocking, DependencyType.StartToStart), (sent.TaskId, sent.OtherTaskId, sent.Direction, sent.Type));
+            Assert.Equal((1L, (long?)7, DependencyDirection.Blocking, DependencyType.FinishToStart), (sent.TaskId, sent.OtherTaskId, sent.Direction, sent.Type));
         });
     }
 
@@ -166,15 +164,22 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Adding_a_dependency_without_picking_a_task_is_refused_before_anything_is_sent()
+    public async Task A_dependency_shows_before_the_server_answers_and_is_taken_back_with_the_reason_when_refused()
     {
         UseLanguage("en");
         Answer(Detail(TaskDependencies.None));
+        Server.Answer<IDependencyService, IReadOnlyList<SearchSuggestion>>(service => service.FindLinkableAsync(default!, default), [new SearchSuggestion(7, "Sketch the hero", "Release")]);
+        TaskCompletionSource<DateChangeResult> answer = Server.HoldNext<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        pane.Find("#add-dependency-form").Submit();
+        pane.Find("#add-dependency").Click();
+        pane.WaitForElement("#add-dependency-option-0").Click();
+        Assert.Contains("Sketch the hero", pane.Find("#task-blocked-by").TextContent);
 
-        Assert.Empty(Server.CallsTo<IDependencyService>(service => service.SetDependencyAsync(default!, default)));
+        await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.DependencyCycle)));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#task-blocked-by")));
+        Assert.NotEmpty(pane.FindAll("#task-addable [role=alert]"));
     }
 
     [Fact]
@@ -261,10 +266,8 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Services.GetRequiredService<IUndoOffers>().Offered += RecordOffer;
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        pane.Find("input#dependency-task-text").Focus();
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#dependency-task-pick-7")));
-        pane.Find("#dependency-task-pick-7").Click();
-        pane.Find("#add-dependency-form").Submit();
+        pane.Find("#add-dependency").Click();
+        pane.WaitForElement("#add-dependency-option-0").Click();
 
         pane.WaitForAssertion(() => Assert.Single(_offers));
         Services.GetRequiredService<IUndoOffers>().Offered -= RecordOffer;
@@ -274,7 +277,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
     private IRenderedComponent<TaskPane> ShowPane()
     {
         IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)));
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-dependencies-section, #add-dependency-open")));
+        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-dependencies-section, #add-dependency")));
         return pane;
     }
 

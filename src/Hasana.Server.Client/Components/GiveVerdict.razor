@@ -1,28 +1,52 @@
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
 @using Hasana.Domain.Drafts
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" About="@About" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
-    <RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
-        <ChildContent>
-            <RichTextField @ref="_editor" Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]"
-                           CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_verdict.Comment"/>
-        </ChildContent>
-        <Buttons Context="isSending">
-            @foreach (Verdict verdict in Offered)
-            {
-                <button @key="verdict" id="verdict-@DeliverableId-@verdict" type="submit" class="btn @ButtonClassOf(verdict)" disabled="@isSending" @onclick="() => _verdict.Verdict = verdict">
-                    <UserText Text="@VerdictText(verdict)"/>
-                </button>
-            }
-        </Buttons>
-    </RefusalForm>
-</KeptDraft>
+<div hidden="@_isSending">
+    <KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" About="@About" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
+        <RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
+            <ChildContent>
+                @if (IsWriting)
+                {
+                    <RichTextField @ref="_editor" Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer[PlaceholderKey]"
+                                   CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_verdict.Comment"/>
+                }
+            </ChildContent>
+            <Buttons Context="isSending">
+                @foreach (Verdict verdict in _chosen is { } chosen ? [chosen] : Offered)
+                {
+                    @if (IsWriting || verdict == Verdict.Approve)
+                    {
+                        <button @key="verdict" id="@ButtonIdOf(verdict)" type="submit" class="btn @(_chosen is null ? ButtonClassOf(verdict) : "btn-primary")" disabled="@isSending" @onclick="() => _verdict.Verdict = verdict">
+                            <UserText Text="@VerdictText(verdict)"/>
+                        </button>
+                    }
+                    else
+                    {
+                        <button @key="(verdict, true)" id="@ButtonIdOf(verdict)" type="button" class="btn @ButtonClassOf(verdict)" @onclick="() => Write(verdict)">
+                            <UserText Text="@VerdictText(verdict)"/>
+                        </button>
+                    }
+                }
+                @if (_isWriting)
+                {
+                    <button id="@($"verdict-{DeliverableId}-cancel")" type="button" class="btn btn-ghost" @onclick="StopWriting">@Localizer["Cancel"]</button>
+                }
+            </Buttons>
+        </RefusalForm>
+    </KeptDraft>
+</div>
 
 @code {
     /// <summary>What the element id of the box for the person's comment starts with.</summary>
@@ -36,6 +60,13 @@
     private KeptDraft _draft = null!;
     private RichTextField? _editor;
     private string _sent = string.Empty;
+
+    /// <summary>The verdict the person writes the reason for; null for any.</summary>
+    private Verdict? _chosen;
+
+    private bool _isWriting;
+    private bool _isSending;
+    private bool _isFocusing;
 
     /// <summary>The team's words for the verdicts; null for Hasana's.</summary>
     [Parameter]
@@ -67,15 +98,44 @@
     [Parameter]
     public int Revision { get; set; }
 
+    /// <summary>What shows the verdict at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
+
     /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>Whether the box for the person's words is open: they asked for it, or a draft holds some.</summary>
+    private bool IsWriting => _isWriting || _verdict.Comment.Length > 0;
+
+    private string PlaceholderKey => _chosen switch
+    {
+        Verdict.RequestChanges => "RequestChangesReason",
+        Verdict.Reject => "RejectReason",
+        _ => "VerdictCommentPlaceholder",
+    };
+
+    /// <summary>The element id of the button that approves the deliverable with <paramref name="deliverableId" />.</summary>
+    public static string ApproveIdOf(long deliverableId) => $"verdict-{deliverableId}-{Verdict.Approve}";
 
     /// <summary>The element id of the form for a verdict on the deliverable with <paramref name="deliverableId" />.</summary>
     public static string FormIdOf(long deliverableId) => $"verdict-form-{deliverableId}";
 
     /// <summary>The element id of the box for the comment on the deliverable with <paramref name="deliverableId" />.</summary>
     public static string FieldIdOf(long deliverableId) => $"{FIELD_ID}-{deliverableId}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusing)
+            return;
+
+        _isFocusing = false;
+        await Elements.FocusAsync(FieldIdOf(DeliverableId));
+    }
 
     /// <summary>How a verdict's button looks: approving leads, the other verdicts stand beside it, and a comment that decides nothing sits apart.</summary>
     private static string ButtonClassOf(Verdict verdict) => verdict switch
@@ -88,18 +148,53 @@
 
     private string VerdictText(Verdict verdict) => verdict == Verdict.Comment ? Localizer["VerdictCommentOnly"] : Localizer.Name(verdict, Names?.Of(verdict));
 
-    private Task SendAsync(VerdictForm verdict)
+    private string ButtonIdOf(Verdict verdict) => $"verdict-{DeliverableId}-{verdict}";
+
+    /// <summary>Opens the box for the reason of <paramref name="verdict" />, or for words any verdict may go with when it is a comment.</summary>
+    private void Write(Verdict verdict)
+    {
+        _chosen = verdict == Verdict.Comment ? null : verdict;
+        _isWriting = true;
+        _isFocusing = true;
+    }
+
+    /// <summary>Goes back to every verdict; the box closes when it holds no words.</summary>
+    private void StopWriting()
+    {
+        _chosen = null;
+        _isWriting = false;
+    }
+
+    /// <summary>Sends the verdict, shown as given meanwhile and taken back when it is refused.</summary>
+    private async Task SendAsync(VerdictForm verdict)
     {
         verdict.TaskId = TaskId;
         verdict.DeliverableId = DeliverableId;
         verdict.Round = Round;
         verdict.Revision = Revision;
         _sent = verdict.Comment;
-        return _draft.PostAsync(() => Reviews.GiveVerdictAsync(verdict, CancellationToken.None));
+        long deliverableId = DeliverableId;
+        VerdictView given = VerdictView.Given(verdict, new VerdictGiving(PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty), Clock.GetUtcNow()));
+        _isSending = true;
+        try
+        {
+            await _draft.PostAsync(() => Changes.MakeAsync(task => task.Reviewed(deliverableId, deliverable => deliverable.Answered(given)), () => Reviews.GiveVerdictAsync(verdict, CancellationToken.None)));
+        }
+        catch (RefusedException)
+        {
+            _isSending = false;
+            StateHasChanged();
+            throw;
+        }
     }
 
-    /// <summary>Shows the attachments as they are now, keeping what was chosen and written.</summary>
-    private Task RefusedAsync(Refusal refusal) => refusal == Refusal.ReviewAttachmentsChanged ? OnAccepted.InvokeAsync() : Task.CompletedTask;
+    /// <summary>Brings the form back in sight, with the attachments as they are now when those changed, keeping what was chosen and written.</summary>
+    private async Task RefusedAsync(Refusal refusal)
+    {
+        await Elements.RevealAsync(FormIdOf(DeliverableId));
+        if (refusal == Refusal.ReviewAttachmentsChanged)
+            await OnAccepted.InvokeAsync();
+    }
 
     /// <summary>Starts another verdict, with what was typed since the last was sent.</summary>
     private async Task AcceptedAsync()
@@ -108,8 +203,11 @@
             await _editor.FlushAsync();
 
         DraftContent left = new(DraftContent.TypedSince(_verdict.Comment, _sent));
+        _isSending = _verdict.Verdict != Verdict.Comment;
         _verdict = new VerdictForm();
+        StopWriting();
         await _draft.FinishAsync(left);
         await OnAccepted.InvokeAsync();
+        _isSending = false;
     }
 }

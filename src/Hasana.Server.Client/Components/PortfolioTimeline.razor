@@ -1,0 +1,243 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IPortfolioService PortfolioService
+@inject IBrowserElements Elements
+@inject IBrowserDragging Dragging
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_scale is { } scale)
+{
+    <div class="view-toolbar portfolio-timeline-tools">
+        @Lead
+        <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
+        <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
+        <div class="view-tools">@Tools</div>
+    </div>
+    <div id="portfolio-timeline" class="timeline is-portfolio">
+        @if (_bars.Count == 0)
+        {
+            <EmptyLine Id="timeline-empty" Text="@Localizer["PortfolioTimelineEmpty"]"/>
+        }
+        <div @ref="_main" class="timeline-main" hidden="@(_bars.Count == 0)">
+            <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@OpeningOf(scale).ToInvariantString()"
+                 style="@($"--timeline-width: {scale.Width.ToPixels()}; --timeline-day: {scale.DayWidth.ToPixels()}; --timeline-row: {TimelineRow.HEIGHT.ToPixels()}; --timeline-rows: {_bars.Count.ToInvariantString()}; --timeline-least-bar: {TimelineTask.LEAST_BAR_WIDTH.ToPixels()}; --timeline-diamond: {TimelineTask.DIAMOND_WIDTH.ToPixels()}")">
+                <div class="timeline-grid">
+                    <div id="timeline-grid" role="table" aria-label="@Localizer["ViewTimeline"]" dir="@Language.Current.HtmlDirection">
+                        <div class="timeline-grid-head" role="row">
+                            <span role="columnheader">@Localizer["Name"]</span>
+                            <span role="columnheader">@Localizer["Status"]</span>
+                            <span role="columnheader">@Localizer["ProjectDatesColumn"]</span>
+                        </div>
+                        <div class="timeline-body" role="rowgroup">
+                            @foreach ((PortfolioBar bar, int index) in _bars.Select((bar, index) => (bar, index)))
+                            {
+                                <div @key="bar.Key" class="timeline-row" role="row" style="@PlaceOfRow(index)">
+                                    <span role="cell" class="timeline-grid-name"><a class="timeline-task-name" href="@bar.Href" title="@bar.Name"><UserText Text="@bar.Name"/></a></span>
+                                    <span role="cell">
+                                        @if (bar.Project is { } project)
+                                        {
+                                            <ProjectStatusField Id="@($"timeline-status-{bar.Id}")" ProjectId="bar.Id" ProjectName="@bar.Name" Status="project.Headline.Status" IsCompleted="project.Headline.IsCompleted" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">@Localizer["PortfolioCardKind"]</span>
+                                        }
+                                    </span>
+                                    <span role="cell"><ProjectDatesText Range="Moved(bar).Dates" IsLate="bar.Project is { Headline.IsLate: true }"/></span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="timeline-canvas" data-first-day="@scale.First.DayNumber.ToInvariantString()" data-day-width="@scale.DayWidth.ToInvariantString()">
+                    <TimelineHeader Scale="scale" Lines="[]"/>
+                    <div class="timeline-body">
+                        @foreach (int day in scale.DaysOff)
+                        {
+                            <i @key="@($"off-{day}")" class="timeline-day-off" aria-hidden="true" style="@($"--day: {day.ToInvariantString()}")"></i>
+                        }
+                        @foreach ((PortfolioBar bar, int index) in _bars.Select((bar, index) => (bar, index)))
+                        {
+                            <div @key="bar.Key" class="timeline-row" style="@PlaceOfRow(index)">
+                                <PortfolioTimelineBar Bar="Moved(bar)" Scale="scale" IsMoving="_moved?.Key == bar.Key"/>
+                                <button type="button" class="timeline-away" tabindex="-1" aria-hidden="true" title="@Localizer["ShowOnTimeline", bar.Name.Isolated()]" @onclick="() => ShowBarAsync(bar)">
+                                    <Icon Name="IconName.ChevronLeft" Class="timeline-away-before size-4"/>
+                                    <span class="timeline-task-name"><UserText Text="@bar.Name"/></span>
+                                    <Icon Name="IconName.ChevronRight" Class="timeline-away-after size-4"/>
+                                </button>
+                            </div>
+                        }
+                        <i id="timeline-today-line" class="timeline-line is-today" aria-hidden="true" style="@($"--x: {scale.Today.ToPixels()}")"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <TimelineNote @ref="_note"/>
+    </div>
+    @if (Undated.Count > 0)
+    {
+        <section id="portfolio-undated" class="portfolio-undated" aria-labelledby="portfolio-undated-heading">
+            <h2 id="portfolio-undated-heading" class="section-title">@Localizer["PortfolioUndated"]</h2>
+            <ItemList TItem="PortfolioProjectRow" Id="portfolio-undated-projects" Items="Undated" EmptyText="@string.Empty" IsPlain="true" ItemKey="row => row.ProjectId">
+                <ItemTemplate>
+                <a class="link link-hover" href="@ProjectLink.OverviewPathOf(context.ProjectId)"><UserText Text="@context.Name"/></a>
+                <ProjectDatesField Id="@($"undated-{context.ProjectId}")" ProjectId="context.ProjectId" ProjectName="@context.Name" Dates="default" CanEdit="context.CanEdit" OnEdit="OnEdit"/>
+                </ItemTemplate>
+            </ItemList>
+        </section>
+    }
+}
+else
+{
+    <Loading Shape="LoadingShape.Timeline" RowCount="8" HasToolbar="true"/>
+}
+
+@code {
+    /// <summary>How many pixels of the chart are left before a bar that is scrolled to.</summary>
+    private const int ROOM_BEFORE_BAR = 48;
+
+    /// <summary>How many pixels of the days before today the chart opens on, where the starts of projects under way stand.</summary>
+    private const int ROOM_BEFORE_TODAY = 280;
+
+    /// <summary>The most pixels before today that the chart opens on to show the start of the earliest bar.</summary>
+    private const int MOST_ROOM_BEFORE_TODAY = 640;
+
+    private const string SCROLL_ID = "timeline-scroll";
+    private static readonly IReadOnlyList<TimelineZoom> ZOOMS = Enum.GetValues<TimelineZoom>();
+
+    private TimelineZoom _zoom = TimelineZoom.Months;
+    private TimelineScale? _scale;
+    private TimelineScale? _shownScale;
+    private IReadOnlyList<PortfolioBar> _bars = [];
+    private IReadOnlyList<PortfolioMilestone>? _milestones;
+    private PortfolioBar? _held;
+    private PortfolioBar? _moved;
+    private TimelineNote? _note;
+    private ElementReference _main;
+
+    /// <summary>The portfolio whose projects and nested portfolios are laid out in time.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioDetail Detail { get; set; } = null!;
+
+    /// <summary>What the page lists of the portfolio.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioTableShape Shape { get; set; } = null!;
+
+    /// <summary>What stands first in the toolbar; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>What picks the projects shown, at the end of the toolbar; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>Runs with the dates or status the person gives a project.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    protected override ReadSource LoadsFor => new(this, Detail.Id);
+
+    /// <summary>The Delivery projects listed that have neither a start date nor a Target finish.</summary>
+    private IReadOnlyList<PortfolioProjectRow> Undated =>
+        Shape.ProjectsOf(Detail).Where(row => row.Headline is { Backlog: null, TargetFinish: null } && row.Facts.StartDate is null).ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        LayOut();
+        await base.OnParametersSetAsync();
+        LayOut();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _milestones = await PortfolioService.GetMilestonesAsync(Detail.Id, cancellationToken);
+
+    /// <summary>Lets the bars be dragged, opens the chart around today, there again at each zoom, and keeps the days in sight where they are when the chart comes to start on another day.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        TimelineScale? shown = _shownScale;
+        if (_scale is not { } scale || scale == shown)
+            return;
+
+        _shownScale = scale;
+        if (shown is null)
+        {
+            await Elements.ScrollToOpeningAsync(SCROLL_ID);
+            DisposeWithComponent(await Dragging.EnableTimelineAsync(_main, new TimelineGestures(DragAsync, _ => Task.CompletedTask, _ => Task.CompletedTask, _ => Task.CompletedTask)));
+        }
+        else if (shown.Zoom != scale.Zoom)
+            await ShowTodayAsync();
+        else if (shown.First != scale.First)
+            await Elements.ScrollSidewaysByAsync(SCROLL_ID, scale.ShiftFrom(shown));
+    }
+
+    /// <summary>Lays out the bars once their Milestones are read, on the scale that is there while it shows the same days.</summary>
+    private void LayOut()
+    {
+        if (Calendar is not { } calendar || (_milestones is null && !IsMissing))
+            return;
+
+        _bars = PortfolioBar.ListOf(Detail, new PortfolioBarsShown(Shape, _milestones ?? []));
+        TimelineScale scale = new(calendar, _zoom, _bars.SelectMany(bar => bar.Days));
+        if (_scale is null || _scale.Zoom != scale.Zoom || _scale.First != scale.First || _scale.Width != scale.Width)
+            _scale = scale;
+    }
+
+    /// <summary>The bar where it is dragged to while it is, else <paramref name="bar" /> itself.</summary>
+    private PortfolioBar Moved(PortfolioBar bar) => _moved is { } moved && moved.Key == bar.Key ? moved : bar;
+
+    /// <summary>Draws a dragged bar on the days it comes to, gives the project those dates once it is dropped, and says why a bar stays still.</summary>
+    private async Task DragAsync(TimelineDrag drag)
+    {
+        if (_bars.FirstOrDefault(bar => bar.Project?.ProjectId == drag.TaskId) is not { } bar)
+            return;
+
+        _note?.Hide();
+        if (drag.Stage == TimelineDragStage.Moved)
+        {
+            _held ??= bar;
+            _moved = _held.MovedBy(drag, _scale!);
+            StateHasChanged();
+            return;
+        }
+
+        if (drag.Stage == TimelineDragStage.Refused)
+            _note?.ShowWhyDateStill(bar.Project!.CanEdit, drag.Point);
+
+        PortfolioBar? moved = _moved;
+        _held = null;
+        _moved = null;
+        StateHasChanged();
+        if (drag.Stage == TimelineDragStage.Dropped && moved is not null && moved.Dates != bar.Dates)
+            await OnEdit.InvokeAsync(bar.Dates.EditTo(moved.Dates, (bar.Id, Calendar!.Today)));
+    }
+
+    private void ZoomTo(TimelineZoom zoom)
+    {
+        _zoom = zoom;
+        LayOut();
+    }
+
+    private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, OpeningOf(_scale!));
+
+    private Task ShowBarAsync(PortfolioBar bar) => Elements.ScrollSidewaysToAsync(SCROLL_ID, Math.Max(0, bar.EdgesOn(_scale!).Left - ROOM_BEFORE_BAR));
+
+    /// <summary>Where the chart opens on <paramref name="scale" />: at the start of the earliest bar when it is near enough to today, else shortly before today.</summary>
+    private int OpeningOf(TimelineScale scale)
+    {
+        int usual = Math.Max(0, scale.Today - ROOM_BEFORE_TODAY);
+        int earliest = _bars.Select(bar => Math.Max(0, bar.EdgesOn(scale).Left - ROOM_BEFORE_BAR)).DefaultIfEmpty(usual).Min();
+        return earliest >= scale.Today - MOST_ROOM_BEFORE_TODAY ? Math.Min(usual, earliest) : usual;
+    }
+
+    private static string PlaceOfRow(int index) => $"--top: {(index * TimelineRow.HEIGHT).ToPixels()}";
+}

@@ -19,6 +19,6 @@ internal static partial class MentionedItems
         texts.OfType<string>().SelectMany(text => Mention().Matches(text)).Where(mention => mention.Groups[part].Success)
             .Select(mention => long.TryParse(mention.Groups[part].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out long id) ? id : (long?)null);
 
-    [GeneratedRegex($"""<(?:a href="/projects/(?<{PROJECT}>[0-9]+)"|span) class="mention" dir="auto">(?:#(?<{TASK}>[0-9]+) )?""", RegexOptions.CultureInvariant)]
+    [GeneratedRegex($"""<(?:a href="/projects/(?<{PROJECT}>[0-9]+)(?:[?][^"]*)?"|span) class="mention" data-kind="[a-z]+" dir="auto">(?:#(?<{TASK}>[0-9]+) )?""", RegexOptions.CultureInvariant)]
     private static partial Regex Mention();
 }

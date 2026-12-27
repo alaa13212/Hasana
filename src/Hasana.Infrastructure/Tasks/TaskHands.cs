@@ -225,12 +225,15 @@ internal sealed class TaskHands(
             : !placed.Task.IsMilestone;
     }
 
+    public Task<AssignmentChangeResult> ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
+        ForwardAsync(form, actor.Kind == ActorKind.Person ? shifts.IssueTicket(form.IsNoticeHeld) : null, cancellationToken);
+
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>
         intention switch
         {
             TaskHandIntentionBase.HandOff handOff => HandOffAsync(handOff.Form, cancellationToken),
             TaskHandIntentionBase.Return returned => ReturnAsync(returned.Form, cancellationToken),
-            TaskHandIntentionBase.Forward forward => ForwardAsync(forward.Form, cancellationToken),
+            TaskHandIntentionBase.Forward forward => ForwardAsync(forward.Form, null, cancellationToken),
             TaskHandIntentionBase.Claim claim => ClaimAsync(claim.TaskId, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(intention)),
         };
@@ -415,10 +418,12 @@ internal sealed class TaskHands(
         }, cancellationToken);
     }
 
-    private async Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken)
+    /// <summary>Moves an Intake item to the Intake of the team <paramref name="form" /> names, offering Undo when <paramref name="ticket" /> is given.</summary>
+    private async Task<AssignmentChangeResult> ForwardAsync(SendToTeamForm form, DateChangeTicket? ticket, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
+        AssignmentChangeResult result = AssignmentChangeResult.NONE;
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             if (!task.IsInIntake)
@@ -431,10 +436,14 @@ internal sealed class TaskHands(
                 throw new RefusedException(Refusal.AlreadyInThatIntake);
 
             await RequireTeamInUseAsync(teamId, cancellationToken);
-            await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
+            AssignmentTrace? trace = ticket is { } issued ? StartTrace(task, issued) : null;
+            await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId), trace), cancellationToken);
             if (actor.Rule is not null)
                 await gathered.TakeBackArrivalAsync(task.Id, cancellationToken);
+
+            result = await FinishAssignmentAsync(new AssignmentOutcome(task, trace, null, false), cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
     private async Task ClaimAsync(long taskId, CancellationToken cancellationToken)

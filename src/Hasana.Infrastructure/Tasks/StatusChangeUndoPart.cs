@@ -47,14 +47,14 @@ internal sealed class StatusChangeUndoPart(
         if (await FindTrackedAsync(token, cancellationToken) is not { } change)
             return;
 
-        TaskItem task = change.IsDecline
+        TaskItem task = change.IsTriage
             ? await tasks.RequireReadAsync(change.TaskId, cancellationToken)
             : await tasks.FindForChangeAsync(change.TaskId, cancellationToken);
         TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
         if (!change.IsUntouchedOn(task) || await HasLaterStatusAsync(change, cancellationToken) || !new ReviewedTask(task, state).Undo(change, clock.GetUtcNow()))
             throw new RefusedException(Refusal.UndoChangedSince);
 
-        if (change.IsDecline && !await triage.MayTriageAsync(task, cancellationToken))
+        if (change.IsTriage && !await triage.MayTriageAsync(task, cancellationToken))
             throw new RefusedException(Refusal.TriageNotAllowed);
 
         if (change.DidDropStartDate && change.StartDateBefore is { } start && task.CheckStartDate(start, task.DueDate) != StartDateFault.None)
@@ -115,6 +115,9 @@ internal sealed class StatusChangeUndoPart(
         change.IsNoticeHeld = false;
         if (change.IsDecline)
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
+
+        if (change.IsMerge)
+            await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
 
         await dependencies.TellReleasedAsync(change, cancellationToken);
     }

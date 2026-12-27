@@ -1,5 +1,6 @@
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.Filtering
+@using Hasana.Application.People
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
@@ -9,7 +10,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="project-overview" class="overview">
-    <div class="overview-strip">
+    <div class="overview-strip widget">
         @if (Overview.Headline is { } headline)
         {
             @if (Kind == ProjectKind.Delivery)
@@ -18,18 +19,7 @@
                     <div class="overview-fact headline-status">
                         <span class="fact-name">@Localizer["Status"]</span>
                         <span class="fact-value">
-                            @if (headline.IsCompleted)
-                            {
-                                <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
-                            }
-                            else if (headline.Status is { } status)
-                            {
-                                <StatusUpdateValueBadge Value="status"/>
-                            }
-                            else
-                            {
-                                <span class="text-muted">@Localizer["NoStatusYet"]</span>
-                            }
+                            <ProjectStatusField Id="overview-status" ProjectId="ProjectId" ProjectName="@Name" Status="headline.Status" IsCompleted="headline.IsCompleted" CanEdit="Overview.CanEdit" OnEdit="OnEdit"/>
                         </span>
                     </div>
                     <div class="overview-fact headline-progress">
@@ -45,6 +35,10 @@
                 <ProjectHeadlineLine Id="overview-headline" ProjectId="ProjectId" Headline="headline"/>
             }
         }
+        <div class="overview-fact">
+            <span class="fact-name">@Localizer["ProjectOwner"]</span>
+            <span class="fact-value"><ProjectOwnerField Id="project-owner" ProjectId="ProjectId" ProjectName="@Name" Owner="Overview.Owner" CanEdit="Overview.CanEdit" OnEdit="OnEdit"/></span>
+        </div>
         <div id="overview-counts-card" class="contents" role="group" aria-label="@Localizer["OverviewTaskCounts"]">
             <OverviewCount Id="overview-count-late" Text="@Localizer["Late"]" Count="Overview.Counts.Late" Href="@LinkOf(OverviewCounts.LateFilter())" IsProblem="true"/>
             <OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/>
@@ -53,41 +47,51 @@
         </div>
     </div>
     <div class="overview-main">
+        <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Name="@Name" Overview="Overview" OnChanged="OnChanged" Class="widget order-1"/>
         @if (Kind == ProjectKind.Delivery)
         {
-            <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" Class="order-1"/>
+            <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Changes.Read ?? Overview" OnChanged="OnChanged" Class="widget order-1"/>
         }
-        @if (Overview.Milestones is { } milestones)
+        @if (Overview.Milestones is { Listed.Count: > 0 } or { Progress.Count: > 0 })
         {
-            <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
+            <ProjectMilestonesCard Milestones="Overview.Milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="widget order-1"/>
         }
         @if (Overview.Sections.Count > 0)
         {
-            <ProjectSectionsCard ProjectId="ProjectId" Sections="Overview.Sections" Class="order-1"/>
+            <ProjectSectionsCard ProjectId="ProjectId" Sections="Overview.Sections" Class="widget order-1"/>
         }
-        <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Name="@Name" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
-        <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
-        <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="order-7"/>
-        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>
+        @if (Overview.Decisions.Count > 0)
+        {
+            <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="widget order-5"/>
+        }
+    </div>
+    <div class="overview-more">
+        <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="widget order-7"/>
+        <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="widget order-8"/>
     </div>
     <div class="overview-side">
-        <ProjectOwner ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-2"/>
-        <ProjectRoles ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-3"/>
-        <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-4"/>
-        @if (Overview.Members is { } members)
+        @if (Overview.CanEdit || Overview.Roles.Count > 0)
         {
-            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="order-6">
+            <ProjectRoles ProjectId="ProjectId" Overview="Overview" Changes="Changes" OnChanged="OnChanged" Class="@SideClass(Overview.Roles.Count, "order-3")"/>
+        }
+        @if (Overview.CanEdit || Overview.KeyResources.Count > 0)
+        {
+            <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" Changes="Changes" OnChanged="OnChanged" Class="@SideClass(Overview.KeyResources.Count, "order-4")"/>
+        }
+        @if (Overview.Members is { Count: > 0 } members)
+        {
+            <PageSection Id="project-members-card" Heading="@Localizer["ProjectMembers"]" Class="widget order-6">
                 <ItemList TItem="ProjectMemberSummary" Id="overview-members" Items="members" IsPlain="true" EmptyText="@Localizer["NoProjectMembers"]">
                     <ItemTemplate Context="member">
                         <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
-                        <span class="list-col-grow"><UserText Text="@member.Name"/></span>
+                        <a class="list-col-grow link link-hover" href="@PersonLink.PathOf(member.PersonId)"><UserText Text="@member.Name"/></a>
                     </ItemTemplate>
                 </ItemList>
             </PageSection>
         }
         @if (Overview.Portfolios.Count > 0)
         {
-            <PageSection Id="overview-portfolios-card" Heading="@Localizer["Portfolios"]" Class="order-6">
+            <PageSection Id="overview-portfolios-card" Heading="@Localizer["Portfolios"]" Class="widget order-6">
                 <ItemList TItem="PortfolioSummary" Id="overview-portfolios" Items="Overview.Portfolios" IsPlain="true" EmptyText="@Localizer["NoProjectPortfolios"]"
                           ItemClass="@(_ => "row-linked")">
                     <ItemTemplate Context="portfolio">
@@ -100,7 +104,7 @@
         }
         @if (Overview.Goals.Count > 0)
         {
-            <PageSection Id="overview-goals-card" Heading="@Localizer["Goals"]" Class="order-6">
+            <PageSection Id="overview-goals-card" Heading="@Localizer["Goals"]" Class="widget order-6">
                 <ConnectedGoalList Id="overview-goals" Goals="Overview.Goals"/>
             </PageSection>
         }
@@ -120,9 +124,13 @@
     [Parameter, EditorRequired]
     public ProjectKind Kind { get; set; }
 
-    /// <summary>What the Overview shows of the project.</summary>
+    /// <summary>What the Overview shows of the project once it is read, with the person's changes made to it at once.</summary>
     [Parameter, EditorRequired]
-    public ProjectOverview Overview { get; set; } = null!;
+    public ShownWithChanges<ProjectOverview> Changes { get; set; } = null!;
+
+    /// <summary>Runs with the status or owner the person gives the project.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
 
     /// <summary>Runs with the id of a task to open.</summary>
     [Parameter]
@@ -131,6 +139,11 @@
     /// <summary>Runs after a change, so the page reads the Overview again.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    private ProjectOverview Overview => Changes.Shown!;
+
+    /// <summary>The classes of a card beside the others in its place, one low line while it holds nothing.</summary>
+    private static string SideClass(int count, string place) => count == 0 ? $"widget is-empty {place}" : $"widget {place}";
 
     private string LinkOf(FilterGroup filter) => ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(filter));
 }

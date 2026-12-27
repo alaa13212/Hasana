@@ -1,11 +1,15 @@
 using Bunit;
+using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Application.Views;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
@@ -215,7 +219,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_taken_name_is_refused_in_the_dialog()
+    public void A_refused_new_view_is_taken_back_and_the_menu_says_why_with_its_name_kept()
     {
         UseLanguage("en");
         Server.Answer<ISavedViewService, long>(service => service.CreateViewAsync(default!, default), () => throw new RefusedException(Refusal.ViewNameTaken));
@@ -225,7 +229,10 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         page.Find("#new-view-name").Change("plain");
         page.Find("#new-view-form").Submit();
 
-        Assert.Contains("Another view of this page has that name.", page.Find("#new-view-form").TextContent);
+        Assert.Contains("Another view of this page has that name.", page.Find("[role=alert]").TextContent);
+        Assert.Equal("Views", page.Find("#view-menu-toggle").TextContent.Trim());
+        OpenViewMenu(page);
+        Assert.Equal("plain", page.Find("#new-view-name").GetAttribute("value"));
     }
 
     [Fact]
@@ -414,8 +421,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "The view Plain is deleted. The tasks stay as they are.")]
-    [InlineData("ar", "يُحذف العرض Plain. وتبقى المهام كما هي.")]
+    [InlineData("en", "The view Plainer is deleted. The tasks stay as they are.")]
+    [InlineData("ar", "يُحذف العرض Plainer. وتبقى المهام كما هي.")]
     public void The_shown_My_Tasks_view_is_renamed_made_default_and_deleted(string code, string intro)
     {
         UseLanguage(code);
@@ -453,25 +460,82 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task The_My_Tasks_board_picked_while_the_defaults_rows_load_stays_with_one_load()
+    public async Task The_My_Tasks_board_picked_while_the_defaults_rows_load_stays_with_one_more_load()
     {
         UseLanguage("en");
         TaskCompletionSource<PageDefault> reading = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
         Server.HoldNext<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default));
+        Server.HoldNext<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default));
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        Assert.Single(MyTasksLoads());
         reading.SetResult(new PageDefault(new SavedViewSummary(BOARD, "Late", true, new SavedViewSettings { Where = LATE }), true));
-        page.WaitForAssertion(() => Assert.Single(MyTasksLoads()));
+        page.WaitForAssertion(() => Assert.Equal(2, MyTasksLoads().Count));
 
         await page.InvokeAsync(() => Navigation.NavigateTo(page.Find("#view-board").GetAttribute("href")!));
 
         page.WaitForAssertion(() => Assert.Single(page.FindAll("#my-board")));
         Assert.EndsWith("?view=board", Navigation.Uri);
-        Assert.Equal(2, MyTasksLoads().Count);
+        Assert.Equal(3, MyTasksLoads().Count);
         Assert.Null(LastMyTasks().Where);
     }
 
     [Fact]
-    public void My_Tasks_keeps_the_sort_and_the_quick_filter_in_a_view_and_shows_them_again()
+    public void My_Tasks_asked_for_beside_a_default_that_filters_shows_only_the_rows_of_that_filter()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<PageDefault> reading = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Server.HoldNext<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default)).SetResult(new MyTasks([MyTaskLists.Group(new MyTaskRow(new TaskRow(71, "Not late", WorkStatus.ToDo, 0), null, true))]));
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        Assert.Empty(page.FindAll("#my-task-71"));
+
+        reading.SetResult(new PageDefault(new SavedViewSummary(BOARD, "Late", true, new SavedViewSettings { Where = LATE }), true));
+
+        page.WaitForAssertion(() => Assert.NotNull(LastMyTasks().Where));
+        Assert.Empty(page.FindAll("#my-task-71"));
+    }
+
+    [Fact]
+    public void My_Tasks_and_the_Inbox_are_asked_for_before_the_calendar_and_the_default_are_known()
+    {
+        UseLanguage("en");
+        Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
+        Server.Hold<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+
+        Render<MyTasksPage>();
+        Render<InboxPage>();
+
+        Assert.Single(MyTasksLoads());
+        Assert.NotEmpty(Server.CallsTo<IInboxService>(service => service.GetQueuesAsync(default)));
+    }
+
+    [Fact]
+    public void The_Inbox_lists_its_items_while_the_Intakes_are_read()
+    {
+        UseLanguage("en");
+        Server.Hold<ITeamService, TeamList>(service => service.GetTeamsAsync(default));
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.NotEmpty(page.FindAll("#inbox-All"));
+        Assert.Empty(page.FindAll("#inbox-Intake"));
+    }
+
+    [Fact]
+    public void My_Tasks_asked_for_beside_a_default_that_changes_nothing_is_asked_for_once()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<PageDefault> reading = Server.HoldNext<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([MyTaskLists.Group(new MyTaskRow(new TaskRow(71, "Rig", WorkStatus.ToDo, 0), null, true))]));
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+
+        reading.SetResult(new PageDefault(null, true));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#my-task-71")));
+        Assert.Single(MyTasksLoads());
+    }
+
+    [Fact]
+    public void My_Tasks_keeps_the_sort_and_adds_the_quick_filter_to_a_view_and_shows_them_again()
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
@@ -479,12 +543,12 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Contains("sort=DueDate", Navigation.Uri);
         Assert.Equal("Sort: Due date", page.Find("#sort-menu").TextContent.Trim());
 
-        page.Find("#filter-menu").Click();
         page.Find("#quick-WaitingOnOthers").Click();
         OpenViewMenu(page);
         page.Find("#save-view").Click();
         ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
-        Assert.Equal((TaskSort.DueDate, FilterAddress.Write(ReadyFilters.WaitingOnOthers())), (form.Settings.Sort, FilterAddress.Write(form.Settings.Where)));
+        Assert.Equal(TaskSort.DueDate, form.Settings.Sort);
+        Assert.Equal([FilterField.Late, .. ReadyFilters.WaitingOnOthers().Conditions.Select(condition => condition.Field)], form.Settings.Where!.Conditions.Select(condition => condition.Field));
 
         PickView(page, PLAIN);
         Assert.DoesNotContain("sort=", Navigation.Uri);

@@ -30,7 +30,7 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
     private const long SECTION = 5;
 
     private static readonly DateOnly DUE = new(2026, 12, 10);
-    private static readonly DateOnly NEXT_YEAR = new(2027, 1, 5);
+    private static readonly DateOnly NEXT_YEAR = new(2027, 7, 5);
 
     /// <summary>A change of each property a row of My Tasks holds, by the property's name.</summary>
     private static readonly Dictionary<string, Func<MyTaskRow, MyTaskRow>> CHANGES = new()
@@ -39,6 +39,7 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
         [nameof(MyTaskRow.ProjectId)] = row => row with { ProjectId = 9 },
         [nameof(MyTaskRow.ProjectName)] = row => row with { ProjectName = "Autumn release" },
         [nameof(MyTaskRow.IsAssigned)] = row => row with { IsAssigned = false },
+        [nameof(MyTaskRow.CanChange)] = row => row with { CanChange = !row.CanChange },
         [nameof(MyTaskRow.IsBack)] = row => row with { IsBack = true },
         [nameof(MyTaskRow.Owed)] = row => row with { Owed = [new OwedOfKind(OwedKind.Review, 2, DUE)] },
         [nameof(MyTaskRow.WaitsOn)] = row => row with { WaitsOn = [new WaitedOn("Huda Karim")] },
@@ -204,18 +205,18 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LAYOUTS))]
-    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_of_its_year_without_one(bool isBoard)
+    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_that_came_near_without_their_year(bool isBoard)
     {
         _change = row => row with { Task = row.Task with { DueDate = NEXT_YEAR } };
         IRenderedComponent<MyTasksPage> page = ShowRows(isBoard);
-        Assert.Contains("5 Jan 2027", page.Find($"#{RowId(CHANGED, isBoard)}").TextContent);
+        Assert.Contains("5 Jul 2027", page.Find($"#{RowId(CHANGED, isBoard)}").TextContent);
         RowRenders renders = new(page);
 
-        _clock.SetUtcNow(new DateTimeOffset(NEXT_YEAR.AddDays(-3), new TimeOnly(9, 0), TimeSpan.Zero));
+        _clock.SetUtcNow(new DateTimeOffset(NEXT_YEAR.AddDays(-30), new TimeOnly(9, 0), TimeSpan.Zero));
         await ReadAgainAsync(page);
 
         Assert.Equal((1, 1), renders.Since());
-        Assert.Contains("5 Jan", page.Find($"#{RowId(CHANGED, isBoard)}").TextContent);
+        Assert.Contains("5 Jul", page.Find($"#{RowId(CHANGED, isBoard)}").TextContent);
         Assert.DoesNotContain("2027", page.Find($"#{RowId(CHANGED, isBoard)}").TextContent);
     }
 

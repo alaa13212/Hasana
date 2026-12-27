@@ -151,14 +151,14 @@
     [
         .. MenuPlace.EVERYONE.Select(place => PaletteEntry.OfPage(Localizer, place)),
         .. INBOX_VIEWS.Select(view => PaletteEntry.OfInboxView(Localizer, view)),
-        .. (Me.IsWorkspaceAdmin ? MenuPlace.ADMIN : []).Select(place => PaletteEntry.OfPage(Localizer, place)),
+        PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE },
+        .. SettingsGroup.For(Me).SelectMany(group => group.Places).Select(place => PaletteEntry.OfPage(Localizer, place)),
     ];
 
     private IEnumerable<PaletteEntry> AccountEntries =>
     [
         PaletteEntry.OfWords(Localizer, "KeyboardShortcuts") with { Icon = IconName.Keyboard, Shortcut = Shortcut.ShowList, ActAsync = () => Elements.ShowDialogAsync(ShortcutList.ID) },
         PaletteEntry.OfWords(Localizer, "Language") with { Icon = IconName.Language, ActAsync = () => Elements.ShowDialogAsync(LanguageDialog.ID) },
-        PaletteEntry.OfWords(Localizer, "ConnectedAgents") with { Icon = IconName.PlugConnected, Href = ConnectedAgentsPage.ROUTE },
         PaletteEntry.OfWords(Localizer, "SignOut") with { Icon = IconName.Logout, ActAsync = Leaving.SignOutAsync },
     ];
 

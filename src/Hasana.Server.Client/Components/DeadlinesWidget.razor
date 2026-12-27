@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="Read?.Items" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" OnShowAll="ReadAllAsync">
+<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="OpenItems" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" OnShowAll="ReadAllAsync">
     <ChildContent Context="shown">
         <RefusalAlert Refusal="Refusal"/>
         @if (Read is { LateCount: > 0 and var late })
@@ -12,7 +12,7 @@
                           aria-expanded="@(_isLateOpen ? "true" : "false")" OnClick="() => _isLateOpen = !_isLateOpen"/>
             @if (_isLateOpen)
             {
-                <LateDeadlines @ref="_late" OpenTaskId="OpenTaskId" OnOpenTask="OnOpenTask" OnStatus="OnStatus"/>
+                <LateDeadlines @ref="_late" ClosedTaskIds="ClosedTaskIds" OpenTaskId="OpenTaskId" OnOpenTask="OnOpenTask" OnStatus="OnStatus"/>
             }
         }
         @if (shown is null ? !IsMissing : shown.Count > 0 || Read is not { PrivateCount: > 0 })
