@@ -155,7 +155,7 @@ internal sealed class AgentTokenService(
         if (code.ExpiresAt <= now || await clients.IsBlockedAsync(code.AgentClient, cancellationToken))
             return null;
 
-        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, code.SessionVersion, HeldToken(code.ProviderIssuer, code.EncryptedProviderToken, SecretPlace.ProviderTokenOfCode(code.Hash)), code.GroupsReadAt), cancellationToken);
+        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, code.SessionVersion, HeldToken(code.ProviderIssuer, Decrypted(code.EncryptedProviderToken, SecretPlace.ProviderTokenOfCode(code.Hash))), code.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
             return null;
 
@@ -205,7 +205,7 @@ internal sealed class AgentTokenService(
 
         SessionRecheck recheck = await clients.IsBlockedAsync(connection.AgentClient, cancellationToken)
             ? SessionRecheck.ENDED
-            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, HeldToken(connection.ProviderIssuer, connection.EncryptedProviderToken, SecretPlace.ProviderTokenOfConnection(connection.RefreshFamilyHash)), connection.GroupsReadAt), cancellationToken);
+            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, HeldToken(connection.ProviderIssuer, Decrypted(connection.EncryptedProviderToken, SecretPlace.ProviderTokenOfConnection(connection.RefreshFamilyHash))), connection.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
         {
             connection.End(now);
@@ -229,9 +229,10 @@ internal sealed class AgentTokenService(
     private Task<SessionRecheck> RecheckAsync(long personId, SessionSignIn signIn, CancellationToken cancellationToken) =>
         rechecks.RecheckAsync(new SessionToRecheck(personId, signIn), cancellationToken);
 
-    /// <summary>The refresh token kept as <paramref name="encrypted" /> in <paramref name="place" /> that the provider with <paramref name="issuer" /> gave, or null when none is kept.</summary>
-    private ProviderRefreshToken? HeldToken(string? issuer, string? encrypted, SecretPlace place) =>
-        encrypted is null ? null : new ProviderRefreshToken(issuer ?? string.Empty, secrets.Decrypt(encrypted, place));
+    /// <summary>The refresh token <paramref name="token" /> that the provider with <paramref name="issuer" /> gave, or null when none is kept.</summary>
+    private static ProviderRefreshToken? HeldToken(string? issuer, string? token) => token is null ? null : new ProviderRefreshToken(issuer ?? string.Empty, token);
+
+    private string? Decrypted(string? encryptedProviderToken, SecretPlace place) => encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken, place);
 
     private readonly record struct RefreshAttempt(string Family, string Secret, TokenRefresh Request);
 
