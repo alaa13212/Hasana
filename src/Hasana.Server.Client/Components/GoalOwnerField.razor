@@ -1,0 +1,17 @@
+@inherits GoalFieldBase
+@using Hasana.Application.Goals
+@using Hasana.Application.People
+@using Hasana.Domain.Extensions
+@inject IGoalService Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<OwnerField Id="@Id" Label="@Localizer["GoalOwner"]" ButtonLabel="@Localizer["GoalOwnerOf", GoalName.Isolated(), (Owner?.Name ?? NoneText).Isolated()]" NoneText="@NoneText" Owner="Owner" CanEdit="CanEdit"
+            ReadCandidates="token => Goals.GetOwnerCandidatesAsync(GoalId, token)" OnNamed="owner => OnEdit.InvokeAsync(new GoalEditBase.ToOwner(GoalId, owner))"/>
+
+@code {
+    /// <summary>The Goal owner; null for none.</summary>
+    [Parameter, EditorRequired]
+    public PersonSummary? Owner { get; set; }
+
+    private string NoneText => Localizer["NoGoalOwner"];
+}

@@ -28,9 +28,13 @@
     [Parameter, EditorRequired]
     public GoalProgress Progress { get; set; } = null!;
 
+    /// <summary>What the goal's page shows, which a value taken off leaves at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<GoalView> Changes { get; set; } = null!;
+
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
 
-    private Task RemoveAsync(long valueId) => ActAsync(() => ProgressService.RemoveValueAsync(Goal.Id, valueId, CancellationToken.None), shouldReload: false);
+    private Task RemoveAsync(long valueId) => ActAsync(() => Changes.MakeAsync(view => view.WithoutValue(valueId), () => ProgressService.RemoveValueAsync(Goal.Id, valueId, CancellationToken.None)), shouldReload: false);
 }

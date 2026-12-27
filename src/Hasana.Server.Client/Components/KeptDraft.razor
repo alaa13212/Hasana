@@ -17,7 +17,7 @@
     <div class="draft-place">
         @if (_keeper.IsKeptOrRefused)
         {
-            <DraftBar Id="@Id" HasDraft="_keeper.Version > 0" About="@About" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="DiscardAsync"/>
+            <DraftBar Id="@Id" HasDraft="_keeper.Version > 0" About="@About" KeptKey="DraftKept" NotKept="_keeper.NotKept" IsCompact="IsCompact" OnDiscard="DiscardAsync"/>
         }
     </div>
 </fieldset>
@@ -54,6 +54,10 @@
     /// <summary>What the editor holds as it opens, given the stored draft, or what it held before when none is stored; null for just that.</summary>
     [Parameter]
     public Func<DraftContent, DraftContent>? Restored { get; set; }
+
+    /// <summary>Whether the bar is one icon, as <see cref="DraftBar.IsCompact" /> tells.</summary>
+    [Parameter]
+    public bool IsCompact { get; set; }
 
     /// <summary>Classes for the box around the editor.</summary>
     [Parameter]

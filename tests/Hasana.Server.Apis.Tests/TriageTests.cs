@@ -4,6 +4,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
@@ -49,7 +50,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         foreach (TestWorkspace.Member member in new[] { _cast.Mona, _cast.Omar, sara, _cast.Workspace.Admin })
         {
             Assert.False((await member.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
-            Assert.Empty(await Intake(member).GetOriginalsAsync(_task, Ct));
+            Assert.Empty(await FindOriginalsAsync(member, string.Empty));
             await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => AskAsync(member, "When?"));
             await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => DeclineAsync(member, (_task, "No")));
             await TestWorkspace.AssertRefusedAsync(Refusal.TriageNotAllowed, () => MergeAsync(member, (_task, other)));
@@ -169,7 +170,7 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_likely_originals_are_the_readable_open_tasks_of_the_project_and_the_team()
+    public async Task The_likely_originals_are_the_readable_open_tasks_of_the_project_and_the_team_those_named_most_like_it_first()
     {
         long sibling = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Ink the hero");
         long done = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Done already");
@@ -179,9 +180,58 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
         TestWorkspace.Member dana = await _cast.Workspace.AddPersonToAsync("Dana Omar", (_design, TeamRole.Lead));
         await dana.QuickAddAsync(await dana.CreateProjectAsync("Site", _design), "Unrelated");
 
-        IReadOnlyList<OriginalChoice> originals = await Intake(_cast.Lina).GetOriginalsAsync(_task, Ct);
+        long twin = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch the hero again");
+        long newest = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Book a room");
 
-        Assert.Equal([engine, sibling], originals.Select(choice => choice.Id));
+        IReadOnlyList<SearchSuggestion> originals = await FindOriginalsAsync(_cast.Lina, string.Empty);
+
+        Assert.Equal(twin, originals[0].Id);
+        Assert.Equal(newest, originals[^1].Id);
+        Assert.Equal([sibling, engine, twin, newest], originals.Select(choice => choice.Id).Order());
+    }
+
+    [Fact]
+    public async Task Typed_words_find_an_original_anywhere_the_triager_reads_open_ones_first_and_no_Rejected_or_hidden_one()
+    {
+        long elsewhere = await _cast.Lina.QuickAddAsync(await _cast.Lina.CreateProjectAsync("Engine", _cast.EngineeringId), "Rig the hero");
+        long done = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch hero");
+        await _cast.Workspace.SetStatusDirectlyAsync(done, WorkStatus.Done);
+        long rejected = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Colour the hero");
+        await _cast.Workspace.SetStatusDirectlyAsync(rejected, WorkStatus.Rejected);
+        long secret = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
+        await _cast.Mona.QuickAddAsync(secret, "Hide the hero");
+
+        IReadOnlyList<SearchSuggestion> found = await FindOriginalsAsync(_cast.Lina, "hero");
+
+        Assert.Equal([(elsewhere, "Engine"), (done, found[1].Detail)], found.Select(choice => (choice.Id, choice.Detail)));
+    }
+
+    [Fact]
+    public async Task Undoing_a_Forward_puts_the_task_back_in_the_Intake_with_its_age_and_tells_nobody_of_the_other_team()
+    {
+        TestWorkspace.Member dana = await _cast.Workspace.AddPersonToAsync("Dana Omar", (_design, TeamRole.Lead));
+        IReadOnlyList<ActivityView> before = await ActivityAsync(_cast.Mona, _task);
+
+        AssignmentChangeResult forwarded = await Intake(_cast.Lina).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = _design, IsNoticeHeld = true }, Ct);
+        Assert.Equal(("Design", true), (forwarded.TeamName, forwarded.IsInIntake));
+        Assert.Empty(await WaitingAsync(_cast.EngineeringId));
+        await _cast.Lina.Undo.UndoAsync(forwarded.UndoToken!.Value, Ct);
+
+        Assert.Equal([_task], await WaitingAsync(_cast.EngineeringId));
+        Assert.Equal(before, await ActivityAsync(_cast.Mona, _task));
+        Assert.Empty(await Inbox(dana).GetItemsAsync(InboxQueue.TeamIntake, Ct));
+    }
+
+    [Fact]
+    public async Task A_held_Forward_tells_the_other_team_once_the_offer_to_undo_it_closes()
+    {
+        TestWorkspace.Member dana = await _cast.Workspace.AddPersonToAsync("Dana Omar", (_design, TeamRole.Lead));
+
+        AssignmentChangeResult forwarded = await Intake(_cast.Lina).ForwardAsync(new SendToTeamForm { TaskId = _task, TeamId = _design, IsNoticeHeld = true }, Ct);
+        Assert.Empty(await Inbox(dana).GetItemsAsync(InboxQueue.TeamIntake, Ct));
+        await _cast.Lina.Undo.CloseAsync(forwarded.UndoToken!.Value, Ct);
+
+        Assert.Equal(_task, Assert.Single(await Inbox(dana).GetItemsAsync(InboxQueue.TeamIntake, Ct)).TaskId);
     }
 
     [Fact]
@@ -336,6 +386,9 @@ public sealed class TriageTests(PostgresContainer postgres) : IAsyncLifetime
 
     private async Task<IEnumerable<long>> WaitingAsync(long teamId) =>
         (await Intake(_cast.Mona).GetIntakeAsync(new IntakeQuery { TeamId = teamId }, Ct))[0].Tasks.Select(row => row.Id).ToList();
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindOriginalsAsync(TestWorkspace.Member member, string text) =>
+        Intake(member).FindOriginalsAsync(new LinkableQuery { TaskId = _task, Text = text }, Ct);
 
     private Task AskAsync(TestWorkspace.Member member, string question) =>
         Intake(member).AskRequesterAsync(new AskRequesterForm { TaskId = _task, Question = question }, Ct);

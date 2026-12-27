@@ -52,4 +52,24 @@ public sealed record ProjectDetail(
             FoldedSectionIds = facts.FoldedSectionIds,
             Dependencies = facts.Dependencies,
         };
+
+    /// <summary>The view once <paramref name="edit" /> is made to the project.</summary>
+    public ProjectDetail With(ProjectEditBase edit) => edit switch
+    {
+        ProjectEditBase.ToDates dates => this with { Dates = Dates.With(dates, IsCompleted) },
+        ProjectEditBase.ToStatus said => this with { IsCompleted = said.Status == StatusUpdateValue.Complete },
+        _ => this,
+    };
+
+    /// <summary>The view of a project pinned, or not when not <paramref name="isPinned" />.</summary>
+    public ProjectDetail Pinned(bool isPinned) => this with { IsPinned = isPinned };
+
+    /// <summary>The view of a project archived, or not when not <paramref name="isArchived" />.</summary>
+    public ProjectDetail Archived(bool isArchived) => this with { IsArchived = isArchived };
+
+    /// <summary>The view of a completed project that is open again.</summary>
+    public ProjectDetail Reopened() => this with { IsCompleted = false };
+
+    /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
+    public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };
 }

@@ -76,6 +76,16 @@ public sealed class PlacedDraftTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_status_said_in_place_leaves_a_half_written_update()
+    {
+        await SaveAsync(_mona, (DraftPlace.OfStatusUpdate(_project), "Half"));
+
+        await Updates(_mona).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.AtRisk, Title = "Status on 1 Dec", ShouldKeepDraft = true }, Ct);
+
+        Assert.Single(await ListAsync(_mona));
+    }
+
+    [Fact]
     public async Task Posting_a_Status_update_takes_its_draft_and_leaves_the_others()
     {
         await SaveAsync(_mona, (DraftPlace.OfStatusUpdate(_project), "Half"));

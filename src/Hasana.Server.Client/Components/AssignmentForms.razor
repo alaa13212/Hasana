@@ -117,14 +117,14 @@
 
     /// <summary>
     ///     Makes the assignment <paramref name="asked" />, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one unless the
-    ///     team requires one, or cancel; after the dialog of an earlier assignment, if that is open.
+    ///     team requires one, or cancel; after the dialog of an earlier assignment, if that is open. With <paramref name="assign" />, that makes it where no Form is offered.
     /// </summary>
-    public async Task AssignAsync(TaskAssignment asked)
+    public async Task AssignAsync(TaskAssignment asked, Func<Task>? assign = null)
     {
         Offering offering = new(asked);
         if (!await ReadOfferedAsync(offering))
         {
-            await OnAssign.InvokeAsync(asked);
+            await (assign?.Invoke() ?? OnAssign.InvokeAsync(asked));
             return;
         }
 

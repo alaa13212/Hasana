@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="card-name">
@@ -102,5 +103,5 @@
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);
 
-    private string SubtaskWords => Localizer["SubtaskCount", Task.SubtaskCount];
+    private string SubtaskWords => Localizer["SubtaskCount".PluralKey(Task.SubtaskCount), Task.SubtaskCount];
 }

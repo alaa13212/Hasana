@@ -113,6 +113,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
         DecisionRoundView round = new(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA, "Which colour?", string.Empty, new(DUE, 2), [], SUBMITTED);
         IRenderedComponent<TaskPane> pane = Show(Detail() with { DecisionRequests = [new DecisionRequestView(7, 1, false, true, true, false, [round], IsLate: true)] });
 
+        pane.Find("#request-approval-open").Click();
         Assert.Contains(label, pane.Find("#request-approval-form").TextContent);
         Assert.Equal(late, pane.Find("#decision-late-7").TextContent);
     }
@@ -191,6 +192,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(elements);
         IRenderedComponent<TaskPane> pane = Show(Detail());
 
+        pane.Find("#request-approval-open").Click();
         pane.Find("#review-due-0").Click();
 
         Assert.Contains("review-due-0-menu", elements.Shown);

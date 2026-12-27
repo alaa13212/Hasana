@@ -1,0 +1,115 @@
+@inherits ActingComponentBase
+@using System.Text.Json
+@using Hasana.Application.Decisions
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Calendar
+@inject IRecordedDecisionService RecordedDecisions
+@inject ITeamService Teams
+@inject IOrganisationCalendar OrganisationCalendar
+@inject IStringLocalizer<Strings> Localizer
+
+<InlineForm @ref="_opened" Id="@Id" Class="request-form" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" IsOpenedElsewhere="IsOpenedElsewhere" FocusId="@($"{Id}-fields-what")"
+            OnOpening="LoadAsync" OnAccepted="RecordedAsync" OnClosed="Start" IsUnsaved="() => _guard.IsChanged(Print(_form))">
+    <RefusalAlert Refusal="Refusal"/>
+    <RecordedDecisionFields @key="_form" Id="@($"{Id}-fields")" Form="_form" People="_people" ProjectId="_form.ProjectId" TaskNames="TaskNames"/>
+    @if (Projects.Count > 1)
+    {
+        <NamedField TValue="long" Id="@($"{Id}-project")" Kind="NamedKind.Project" Label="@Localizer["RecordDecisionProject"]" Items="ProjectIds" ItemText="ProjectText"
+                    Value="_form.ProjectId" ValueChanged="projectId => _form.ProjectId = projectId" ValueExpression="() => _form.ProjectId"/>
+    }
+</InlineForm>
+
+@code {
+    private readonly LiveGuard<string> _guard = new();
+    private InlineForm<RecordDecisionForm> _opened = null!;
+    private RecordDecisionForm _form = new();
+    private IReadOnlyList<PersonSummary> _people = [];
+    private long _sentCount;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The form's element id, which its button and field ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The projects it may be recorded on; the first is picked until another is, and a choice shows only when there are several.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectChoice> Projects { get; set; } = [];
+
+    /// <summary>Shows a decision being recorded at once and runs what sends it, failing as that does.</summary>
+    [Parameter, EditorRequired]
+    public Func<RecordedDecisionSummary, Func<Task>, Task> Record { get; set; } = null!;
+
+    /// <summary>The task the decision links from the start; null for none.</summary>
+    [Parameter]
+    public long? TaskId { get; set; }
+
+    /// <summary>The names of the tasks the decision links from the start.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<long, string> TaskNames { get; set; } = new Dictionary<long, string>();
+
+    /// <summary>The classes of the button that opens the form.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>Whether something other than a button of its own opens the form.</summary>
+    [Parameter]
+    public bool IsOpenedElsewhere { get; set; }
+
+    /// <summary>Runs once a decision was recorded.</summary>
+    [Parameter]
+    public EventCallback OnRecorded { get; set; }
+
+    private IReadOnlyList<long> ProjectIds => Projects.Select(project => project.Id).ToList();
+
+    /// <summary>Opens the form, or moves focus to it when it is open.</summary>
+    public Task OpenAsync() => _opened.OpenAsync();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (!Projects.Any(project => project.Id == _form.ProjectId))
+            Start();
+    }
+
+    /// <summary>Reads who can be named, once the form first opens, and dates a new decision today.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_people.Count == 0)
+            _people = await Teams.GetPeopleAsync(cancellationToken);
+
+        DateOnly? today = (await OrganisationCalendar.ReadAsync(cancellationToken))?.Today;
+        _guard.Prefill(() => Print(_form), () => _form.DecidedOn ??= today);
+    }
+
+    private string ProjectText(long projectId) => Projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? string.Empty;
+
+    private static string Print(RecordDecisionForm form) => JsonSerializer.Serialize(form);
+
+    private void Start()
+    {
+        _form = new RecordDecisionForm
+        {
+            ProjectId = Projects.FirstOrDefault()?.Id ?? 0,
+            DeciderIds = Me is { } me ? [me.Id] : [],
+            TaskIds = TaskId is { } taskId ? [taskId] : [],
+        };
+        _guard.Filled(Print(_form));
+    }
+
+    private Task SendAsync(RecordDecisionForm form)
+    {
+        List<PersonSummary> deciders = _people.Where(person => form.DeciderIds.Contains(person.Id)).ToList();
+        return Record(RecordedDecisionSummary.Unsent(form, new UnsentDecision(--_sentCount, deciders)), () => RecordedDecisions.RecordAsync(form, CancellationToken.None));
+    }
+
+    private Task RecordedAsync()
+    {
+        Start();
+        return OnRecorded.InvokeAsync();
+    }
+}

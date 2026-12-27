@@ -1,0 +1,41 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Application.LiveUpdates
+@inject IGoalService GoalService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_goals is { Count: > 0 } goals)
+{
+    <PageSection Id="team-goals" Heading="@Localizer["Goals"]" Class="@($"is-tabled {Class}")">
+        <Actions><a id="team-goals-all" class="btn btn-ghost btn-sm" href="@GoalLink.TeamPathOf(TeamId)">@Localizer["SeeAll"]</a></Actions>
+        <ChildContent>
+            <ItemTable TItem="GoalListRow" Id="team-goals-list" Class="side-table is-headless" Columns="[]" Items="goals" ItemKey="row => row.Goal.Id" EmptyText="@string.Empty">
+                <ItemTemplate Context="row">
+                    <span class="item-name">
+                        <a class="row-link font-medium" href="@GoalLink.PathOf(row.Goal.Id)"><UserText Text="@row.Goal.Name"/></a>
+                    </span>
+                    <span class="item-cell"><GoalStatusBadges Goal="row.Goal"/></span>
+                </ItemTemplate>
+            </ItemTable>
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private IReadOnlyList<GoalListRow>? _goals;
+
+    /// <summary>The id of the team whose open goals are listed.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.GoalList];
+
+    protected override ReadSource LoadsFor => new(TeamId);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _goals = (await GoalService.GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = TeamId }, cancellationToken)).Goals;
+}

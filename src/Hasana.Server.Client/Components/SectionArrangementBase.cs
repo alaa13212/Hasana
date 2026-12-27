@@ -68,10 +68,7 @@ public abstract class SectionArrangementBase : ActingComponentBase
     protected Task MoveSectionAsync(long sectionId, int places) =>
         ActAsync(() => Calls.Move(new MoveSectionForm { OwnerId = OwnerId, SectionId = sectionId, Places = places }, CancellationToken.None));
 
-    protected Task RenameSectionAsync(RenameSectionForm form) => Calls.Rename(form, CancellationToken.None);
-
-    protected Task RemoveSectionAsync(long sectionId) =>
-        ActAsync(() => Calls.Remove(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None));
+    protected Task RenameSectionAsync(RenameSectionForm form) => ActAsync(() => Calls.Rename(form, CancellationToken.None));
 
     /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
     protected async Task NudgeSectionAsync(long sectionId, int places)

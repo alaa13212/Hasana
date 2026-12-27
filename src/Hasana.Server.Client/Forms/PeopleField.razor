@@ -3,7 +3,7 @@
 @inherits PickedFieldBase
 @inject IStringLocalizer<Strings> Localizer
 
-<PickedField TItem="PersonSummary" Id="@Id" Label="@Label" Items="People" ItemText="PersonText" Value="Value" ValueChanged="ValueChanged" IsFocused="IsFocused" Locked="Locked" LockedText="@LockedText">
+<PickedField TItem="PersonSummary" Id="@Id" Label="@Label" Items="People" ItemText="PersonText" Value="Value" ValueChanged="ValueChanged" IsFocused="IsFocused" Locked="Locked" LockedText="@LockedText" SearchLabel="@Localizer["FindPerson"]">
     <ItemIcon Context="person"><PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/></ItemIcon>
 </PickedField>
 

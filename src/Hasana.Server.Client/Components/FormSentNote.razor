@@ -1,10 +1,8 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@ID" class="form-sent" tabindex="-1" role="status">
-    <h2 class="section-title flex items-center gap-2">
-        <Icon Name="IconName.Check" Class="size-5"/>
-        @Localizer["FormSent"]
-    </h2>
+    <span class="form-sent-mark"><Icon Name="IconName.Check" Class="size-6"/></span>
+    <h2 class="section-title">@Localizer["FormSent"]</h2>
     @if (AfterSending.Length > 0)
     {
         <UserText Text="@AfterSending" IsBlock="true"/>

@@ -16,4 +16,11 @@ public sealed record ProjectDates(DateOnly? Start, DateOnly? TargetFinish, DateO
     /// <summary>The dates of <paramref name="project" /> as they stand on <paramref name="today" />.</summary>
     public static ProjectDates From(Project project, DateOnly today) =>
         new(project.StartDate, project.TargetFinish, project.FirstTargetFinish, project.IsLateOn(today));
+
+    /// <summary>The dates of an open project, or of one that is not when <paramref name="isCompleted" />, once <paramref name="edit" /> is made.</summary>
+    public ProjectDates With(ProjectEditBase.ToDates edit, bool isCompleted)
+    {
+        DateOnly? targetFinish = edit.TargetFinishFrom(TargetFinish);
+        return new ProjectDates(edit.StartFrom(Start), targetFinish, FirstTargetFinish ?? targetFinish, !isCompleted && targetFinish < edit.Today);
+    }
 }

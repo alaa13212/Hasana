@@ -31,7 +31,14 @@ else
     [Parameter, EditorRequired]
     public GoalDetail Goal { get; set; } = null!;
 
-    private Task CloseAsync(GoalStatus result) => ActAsync(() => StatusUpdates.CloseAsync(new GoalClosingForm { GoalId = Goal.Id, Result = result }, CancellationToken.None), shouldReload: false);
+    /// <summary>What the goal's page shows, which closing and reopening change at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<GoalView> Changes { get; set; } = null!;
 
-    private Task ReopenAsync() => ActAsync(() => StatusUpdates.ReopenAsync(Goal.Id, CancellationToken.None), shouldReload: false);
+    private Task CloseAsync(GoalStatus result) => MakeAsync(result, () => StatusUpdates.CloseAsync(new GoalClosingForm { GoalId = Goal.Id, Result = result }, CancellationToken.None));
+
+    private Task ReopenAsync() => MakeAsync(null, () => StatusUpdates.ReopenAsync(Goal.Id, CancellationToken.None));
+
+    /// <summary>Shows the goal closed with <paramref name="result" />, or reopened for null, and sends the change.</summary>
+    private Task MakeAsync(GoalStatus? result, Func<Task> send) => ActAsync(() => Changes.MakeAsync(view => view.Closed(result), send), shouldReload: false);
 }

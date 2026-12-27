@@ -42,9 +42,9 @@ internal sealed class StatusUpdateCommentService(
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         Dictionary<long, IReadOnlyList<CommentView>> views = ids.ToDictionary(id => id, _ => (IReadOnlyList<CommentView>)new List<CommentView>());
-        IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
-        foreach ((StatusUpdateComment comment, string html) in comments.Zip(htmls))
-            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(html, me)));
+        IReadOnlyList<ShownText> bodies = await richText.ShowAllAsync(comments.Select(comment => comment.Body).ToList(), canEdit: true, cancellationToken);
+        foreach ((StatusUpdateComment comment, ShownText body) in comments.Zip(bodies))
+            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(body.Html, me) { Markdown = body.Markdown }));
 
         return views;
     }
@@ -70,11 +70,29 @@ internal sealed class StatusUpdateCommentService(
         return added.Id;
     }
 
+    public Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdownText, cancellationToken);
+        return ChangeOwnAsync(form.CommentId, async comment =>
+        {
+            if (comment.IsDeleted)
+                throw new RefusedException(Refusal.UnknownComment);
+
+            IReadOnlyList<MentionLink> added = body.Value.Mentions(cancellationToken).Except(comment.Body.Mentions(cancellationToken)).ToList();
+            comment.Edit(body, clock.GetUtcNow());
+            if (added.Count > 0)
+                await notices.ProduceStatusUpdateCommentMentionsAsync(comment, added, cancellationToken);
+        }, cancellationToken);
+    }
+
     public Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>
         ChangeOwnAsync(commentId, comment =>
         {
             if (!comment.IsDeleted)
                 comment.Delete(actor.RequirePersonId(), clock.GetUtcNow());
+
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public Task RestoreCommentAsync(long commentId, CancellationToken cancellationToken) =>
@@ -82,6 +100,8 @@ internal sealed class StatusUpdateCommentService(
         {
             if (comment.IsDeleted)
                 comment.Restore();
+
+            return Task.CompletedTask;
         }, cancellationToken);
 
     /// <summary>The Status updates of the projects the caller may read.</summary>
@@ -91,7 +111,7 @@ internal sealed class StatusUpdateCommentService(
     ///     Changes a comment the caller wrote; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and
     ///     <see cref="Refusal.CommentChangeNotAllowed" /> for another's.
     /// </summary>
-    private async Task ChangeOwnAsync(long commentId, Action<StatusUpdateComment> change, CancellationToken cancellationToken)
+    private async Task ChangeOwnAsync(long commentId, Func<StatusUpdateComment, Task> change, CancellationToken cancellationToken)
     {
         long projectId = await db.StatusUpdateComments.Where(comment => comment.Id == commentId).Select(comment => (long?)comment.StatusUpdate.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(Refusal.UnknownComment);
@@ -104,7 +124,7 @@ internal sealed class StatusUpdateCommentService(
             if (comment.AuthorId != actor.RequirePersonId())
                 throw new RefusedException(comment.IsDeleted ? Refusal.UnknownComment : Refusal.CommentChangeNotAllowed);
 
-            change(comment);
+            await change(comment);
         }, cancellationToken);
     }
 }

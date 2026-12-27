@@ -204,7 +204,7 @@ A named collection of projects and other portfolios, belonging to one team; Publ
 _Avoid_: Program, folder
 
 **Portfolio rollup**:
-What a nested portfolio's row in its parent sums up for a reader, over the projects they may read in it at any depth: how many are On track, At risk and Off track, and the latest Target finish.
+What a portfolio sums up for a reader, on its own page, in the list of portfolios and in its row in a parent, over the projects they may read in it at any depth: how many stand at each status, have said none or are late, and the earliest start and latest Target finish.
 _Avoid_: Aggregate, totals
 
 **Access request**:
@@ -332,7 +332,7 @@ A link in a text that names a person, task, team, project or portfolio and shows
 _Avoid_: Tag, @-name
 
 **Comment**:
-What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
+What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Its author may edit it, which shows as "edited". Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
 _Avoid_: Reply, Note
 
 **Like**:

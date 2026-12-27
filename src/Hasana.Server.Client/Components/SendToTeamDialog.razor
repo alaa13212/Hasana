@@ -2,7 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <FormDialog Id="@Id" Title="@Title" ButtonIcon="IconName.Exchange" ButtonClass="@ButtonClass" Shortcut="Shortcut" Model="_form" Send="Send" OnAccepted="SentAsync">
-    <OptionField TValue="long?" Id="@TeamFieldId" Label="@TeamLabel" Items="OtherTeams" ItemText="TeamText" @bind-Value="_form.TeamId"/>
+    <NamedField TValue="long?" Id="@TeamFieldId" Kind="NamedKind.Team" Label="@TeamLabel" Items="OtherTeams" ItemText="TeamText" @bind-Value="_form.TeamId"/>
 </FormDialog>
 
 @code {

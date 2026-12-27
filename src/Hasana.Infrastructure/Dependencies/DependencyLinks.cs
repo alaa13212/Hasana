@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -91,15 +92,16 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
         await changes.DeleteInBulkAsync(links, [.. tasks, .. await reach.ProjectsListingAsync(db, blockedIds, cancellationToken)], cancellationToken);
     }
 
-    public async Task MoveAsync(long fromTaskId, long toTaskId, CancellationToken cancellationToken)
+    public async Task MoveAsync(MergeChange merge, CancellationToken cancellationToken)
     {
+        (long fromTaskId, long toTaskId) = (merge.TaskId, merge.OriginalId);
         List<Dependency> moving = await db.Dependencies.AsNoTracking().Where(link => link.BlockingTaskId == fromTaskId || link.BlockedTaskId == fromTaskId)
             .OrderBy(link => link.BlockingTaskId).ThenBy(link => link.BlockedTaskId).ToListAsync(cancellationToken);
         if (moving.Count == 0)
             return;
 
         await RemoveOfAsync([fromTaskId], cancellationToken);
-        List<long> gainedIds = new();
+        merge.RemovedDependencies.AddRange(moving.Select(MovedDependency.From));
         foreach (Dependency link in moving)
         {
             long blockingId = link.BlockingTaskId == fromTaskId ? toTaskId : link.BlockingTaskId;
@@ -108,14 +110,33 @@ internal sealed class DependencyLinks(HasanaDbContext db, IWorkChanges changes, 
             if (await CanKeepAsync(moved, cancellationToken))
             {
                 db.Dependencies.Add(moved);
-                gainedIds.Add(blockedId);
+                merge.AddedDependencies.Add(MovedDependency.From(moved));
             }
 
             await changes.SaveSoFarAsync(cancellationToken);
         }
 
+        long[] gainedIds = merge.AddedDependencies.Select(link => link.BlockedTaskId).ToArray();
         IQueryable<TaskItem> nowBlocked = db.Tasks.AsNoTracking().Where(task => gainedIds.Contains(task.Id)).Where(TaskWaits.IS_BLOCKED);
-        await places.ForgetBackAsync(await nowBlocked.OrderBy(task => task.Id).ToListAsync(cancellationToken), cancellationToken);
+        merge.MovedPlaces.AddRange(await places.ForgetBackAsync(await nowBlocked.OrderBy(task => task.Id).ToListAsync(cancellationToken), cancellationToken));
+    }
+
+    public async Task MoveBackAsync(MergeChange merge, CancellationToken cancellationToken)
+    {
+        List<Dependency> ofOriginal = await db.Dependencies.Where(link => link.BlockingTaskId == merge.OriginalId || link.BlockedTaskId == merge.OriginalId).ToListAsync(cancellationToken);
+        db.Dependencies.RemoveRange(ofOriginal.Where(link => merge.AddedDependencies.Any(added => added.BlockingTaskId == link.BlockingTaskId && added.BlockedTaskId == link.BlockedTaskId)));
+        await changes.SaveSoFarAsync(cancellationToken);
+        long[] linkedIds = merge.InvolvedTaskIds;
+        HashSet<long> kept = (await db.Tasks.IgnoreQueryFilters().Where(task => linkedIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (MovedDependency removed in merge.RemovedDependencies.Where(link => kept.Contains(link.BlockingTaskId) && kept.Contains(link.BlockedTaskId)))
+        {
+            Dependency link = new() { BlockingTaskId = removed.BlockingTaskId, BlockedTaskId = removed.BlockedTaskId, Type = removed.Type };
+            if (!await CanKeepAsync(link, cancellationToken))
+                throw new RefusedException(Refusal.UndoChangedSince);
+
+            db.Dependencies.Add(link);
+            await changes.SaveSoFarAsync(cancellationToken);
+        }
     }
 
     private IQueryable<TaskItem> OpenDependentsOf(long blockingTaskId) =>

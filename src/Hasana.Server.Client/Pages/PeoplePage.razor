@@ -1,48 +1,70 @@
 @attribute [Route(PeoplePage.ROUTE)]
+@layout SettingsArea
 @inherits AdminPageBase
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Rules
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
 @inject IPersonService PersonService
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["People"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeactivateIntro"].Value : null)" IsWide="true">
-    <AdminOnly Refused="Refusal">
-        <ListWindow TItem="ListedPerson" ListId="people" Items="_people" Context="shown">
-            <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@Localizer["NoPeople"]" ItemId="@(person => $"person-{person.Id}")"
-                       ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
-                <ItemTemplate Context="person">
-                    <span class="item-name">
-                        <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
-                        <span class="item-words font-medium" title="@person.Name"><UserText Text="@person.Name"/></span>
-                        @if (person.IsDeactivated)
-                        {
-                            <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
-                        }
-                    </span>
-                    <span class="item-cell person-email"><span class="truncate" title="@person.Email"><UserText Text="@person.Email"/></span></span>
-                    <span class="item-cell">
-                        @if (!person.IsDeactivated && _capacities.GetValueOrDefault(person.Id) is { } capacities)
-                        {
-                            <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
-                        }
-                    </span>
-                    <span class="item-cell is-tool row-tools">
-                        @if (!person.IsDeactivated && person.Id != Person.Id)
-                        {
-                            <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
-                                <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
-                                              OnClick="() => DeactivateAsync(person)"/>
-                            </MoreActionsMenu>
-                        }
-                    </span>
-                </ItemTemplate>
-            </ItemTable>
-        </ListWindow>
-        <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
-    </AdminOnly>
+    <Actions>
+        @if (Person.IsWorkspaceAdmin)
+        {
+            <a id="invite-people" class="btn btn-primary btn-sm" href="@InvitesPage.ROUTE"><Icon Name="IconName.Plus" Class="size-4"/>@Localizer["InvitePeople"]</a>
+        }
+    </Actions>
+    <ChildContent>
+        <AdminOnly Refused="Refusal">
+            <FindBox Id="find-person" Label="@Localizer["FindListedPerson"]" Count="_people?.Count ?? 0" @bind-Text="_search"/>
+            <ListWindow TItem="ListedPerson" ListId="people" Items="Found" Context="shown">
+                <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@(IsSearching ? Localizer["NoPersonFound", _search.Trim().Isolated()] : Localizer["NoPeople"])" ItemId="@(person => $"person-{person.Id}")"
+                           ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
+                    <ItemTemplate Context="person">
+                        <span class="item-name">
+                            <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                            <a class="row-link item-words font-medium" href="@PersonLink.PathOf(person.Id)" title="@person.Name"><UserText Text="@person.Name"/></a>
+                            @if (person.IsWorkspaceAdmin)
+                            {
+                                <span class="person-admin badge badge-soft badge-sm">@Localizer["WorkspaceAdminMark"]</span>
+                            }
+                            @if (person.IsDeactivated)
+                            {
+                                <span class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
+                            }
+                        </span>
+                        <span class="item-cell person-teams">
+                            @if (person.Teams.Count > 0)
+                            {
+                                <span class="truncate" title="@Localizer.ListOf(TeamNamesOf(person))"><UserTextList Texts="TeamNamesOf(person)"/></span>
+                            }
+                        </span>
+                        <span class="item-cell person-email"><span class="truncate" title="@person.Email"><UserText Text="@person.Email"/></span></span>
+                        <span class="item-cell">
+                            @if (!person.IsDeactivated && _capacities.GetValueOrDefault(person.Id) is { } capacities)
+                            {
+                                <MemberWeeklyCapacityDialog Id="@($"capacity-{person.Id}")" Name="@person.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
+                            }
+                        </span>
+                        <span class="item-cell is-tool row-tools">
+                            @if (!person.IsDeactivated && person.Id != Person.Id)
+                            {
+                                <MoreActionsMenu Id="@($"person-actions-{person.Id}")" IsOpen="_menuPersonId == person.Id" IsOpenChanged="isOpen => _menuPersonId = isOpen ? person.Id : null">
+                                    <ActionButton Id="@($"deactivate-{person.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.PersonOff" Text="@Localizer["Deactivate"]"
+                                                  OnClick="() => DeactivateAsync(person)"/>
+                                </MoreActionsMenu>
+                            }
+                        </span>
+                    </ItemTemplate>
+                </ItemTable>
+            </ListWindow>
+            <RuleUseGuard @ref="_uses" Id="person-rules" ConfirmText="@Localizer["Deactivate"]"/>
+        </AdminOnly>
+    </ChildContent>
 </SettingsLayout>
 
 @code {
@@ -50,11 +72,17 @@
     public const string ROUTE = PersonLink.ROOT;
 
     private IReadOnlyList<ListedPerson>? _people;
+    private string _search = string.Empty;
     private long? _menuPersonId;
     private RuleUseGuard _uses = null!;
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
 
-    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["WeeklyCapacity"]), new(string.Empty, "is-tool")];
+    private bool IsSearching => _search.Trim().Length > 0;
+
+    /// <summary>The people whose name, email or team holds what the admin typed, those deactivated last.</summary>
+    private IReadOnlyList<ListedPerson>? Found => _people?.Where(IsFound).OrderBy(person => person.IsDeactivated).ToList();
+
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Teams"], "person-teams"), new(Localizer["Email"], "person-email"), new(Localizer["WeeklyCapacity"]), new(string.Empty, "is-tool")];
 
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
@@ -62,9 +90,15 @@
         _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
     }
 
+    private static IReadOnlyList<string> TeamNamesOf(ListedPerson person) => person.Teams.Select(team => team.Name).ToList();
+
+    private bool IsFound(ListedPerson person) =>
+        TeamNamesOf(person).Append(person.Name).Append(person.Email).Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
     private Task DeactivateAsync(ListedPerson person)
     {
         _menuPersonId = null;
-        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name, () => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None))));
+        return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name,
+            ifUnused => ifUnused(() => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None)))));
     }
 }

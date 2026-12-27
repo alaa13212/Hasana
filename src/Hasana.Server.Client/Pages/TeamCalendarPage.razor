@@ -27,17 +27,14 @@
             <TeamHead Team="team" Teams="_teams" Selected="TeamView.Calendar">
                 <Tools>
                     <div class="view-tools">
-                        <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@Localizer.Name(CompletionFilter)"
-                                       ToggleLabel="@Localizer["FilterTasks", Localizer.Name(CompletionFilter)]">
-                            <div id="filter-panel" class="filter-panel">
-                                <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
-                            </div>
-                        </FilterBuilder>
+                        <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                        <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter"/>
                         <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                   OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                     </div>
                 </Tools>
             </TeamHead>
+            <FilterBar QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>
             <PageTitle>@Localizer["CalendarOf", team.Name.Isolated()]</PageTitle>
             @if (!IsDayListed)
             {
@@ -48,7 +45,7 @@
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -87,9 +84,10 @@
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
-        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
         await ReadCalendarAsync(cancellationToken);
+        _teams = (await teams).Teams;
+        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
     }
 
     protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>

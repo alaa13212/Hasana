@@ -1,3 +1,4 @@
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -8,7 +9,7 @@
 {
     <span class="cell-edit" @onclick:stopPropagation>
         <AssigneePicker Id="@($"assignee-of-{Task.Id}")" Detail="_detail" Candidates="_candidates" IsReading="_isReading" ButtonLabel="@ButtonLabel" EmptyText="@Localizer["NobodyToAssign"]"
-                        OnOpening="ReadAsync" OnAssign="form => Editing.AssignAsync(Task, form)">
+                        OnOpening="ReadAsync" OnAssign="AssignAsync">
             <Face>
                 @if (IsEmpty)
                 {
@@ -43,6 +44,14 @@ else
 
     private string ButtonLabel =>
         Localizer["AssigneeOfTask", Task.Name.Isolated(), (Task.Assignee?.Name ?? Task.AssigneeTeamName ?? Localizer["Unassigned"].Value).Isolated()];
+
+    /// <summary>Assigns the task as <paramref name="form" /> asks, showing whom it goes to at once.</summary>
+    private Task AssignAsync(AssignTaskForm form)
+    {
+        PersonSummary? person = form.PersonId is { } personId ? PersonSummary.Named(personId, _candidates.NameOf(new AssigneeChoice(personId, form.TeamId))) : null;
+        string? teamName = _candidates.TeamNameOf(form.TeamId);
+        return Editing!.AssignAsync(new TaskAssignment(Task.Name, form) { RowOnceMade = row => row.AssignedTo(person, teamName) });
+    }
 
     /// <summary>Reads the task and whom it can go to as the picker opens.</summary>
     private async Task ReadAsync()

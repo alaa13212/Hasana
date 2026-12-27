@@ -3,6 +3,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -11,7 +12,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Inbox;
+using Hasana.Domain.Search;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -118,26 +119,33 @@ internal sealed class IntakeService(
         return result;
     }
 
-    public async Task<IReadOnlyList<OriginalChoice>> GetOriginalsAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SearchSuggestion>> FindOriginalsAsync(LinkableQuery query, CancellationToken cancellationToken)
     {
-        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+        RefusalRules.Enforce(query);
+        TaskItem task = await tasks.RequireReadAsync(query.TaskId, cancellationToken);
         if (!await triage.MayTriageAsync(task, cancellationToken))
             return [];
 
         long teamId = task.AssigneeTeamId!.Value;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.Tasks.Where(scope.Tasks)
-            .Where(other => other.Id != taskId && other.ClosedAt == null
-                                               && (other.ProjectId == task.ProjectId || other.Project.TeamId == teamId || other.AssigneeTeamId == teamId))
-            .OrderByDescending(other => other.CreatedAt).ThenByDescending(other => other.Id)
-            .Select(OriginalChoice.FROM_TASK)
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IQueryable<TaskItem> others = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id);
+        IQueryable<TaskItem> found = terms.Count > 0
+            ? others.Where(other => other.Status != WorkStatus.Rejected).MatchingAll(other => other.NameSearchText, terms)
+            : others.Where(other => other.ClosedAt == null && (other.ProjectId == task.ProjectId || other.Project.TeamId == teamId || other.AssigneeTeamId == teamId));
+        IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
+        return await found.OrderBy(other => other.ClosedAt != null).ThenByDescending(other => EF.Functions.TrigramsSimilarity(other.Name, task.Name))
+            .ThenByDescending(other => other.CreatedAt).ThenByDescending(other => other.Id)
+            .Take(LinkableQuery.MAX_COUNT)
+            .Select(SearchSuggestion.FromTaskIn(readableProjects))
             .ToListAsync(cancellationToken);
     }
 
-    public async Task MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken)
+    public async Task<StatusChangeResult> MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         long originalId = form.OriginalId!.Value;
+        StatusChangeResult result = StatusChangeResult.NONE;
         await changes.ChangeTasksAsync([form.TaskId, originalId], async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
@@ -151,15 +159,16 @@ internal sealed class IntakeService(
 
             activity.Record(task, new ActivityChange(ActivityKind.MergedInto, To: original.Name, TargetId: original.Id));
             activity.Record(original, new ActivityChange(ActivityKind.MergedFrom, To: task.Name, TargetId: task.Id));
-            await relatedTasks.MergeAsync(task.Id, original.Id, cancellationToken);
-            await likes.MergeAsync(task.Id, original.Id, cancellationToken);
-            await RejectMovingDependenciesAsync(task, original, cancellationToken);
-            await notices.ProduceToRequesterAsync(task, NoticeKind.MergedAsDuplicate, cancellationToken);
+            MergeChange merge = new() { TaskId = task.Id, OriginalId = original.Id };
+            await relatedTasks.MergeAsync(merge, cancellationToken);
+            await likes.MergeAsync(merge, cancellationToken);
+            result = await RejectMovingDependenciesAsync(new DuplicateMerge(task, original, merge, form.IsNoticeHeld), cancellationToken);
+            await KeepForUndoAsync(merge, result, cancellationToken);
         }, cancellationToken);
+        return result;
     }
 
-    public Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken) =>
-        hands.ChangeAsync(new TaskHandIntentionBase.Forward(form), cancellationToken);
+    public Task<AssignmentChangeResult> ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken) => hands.ForwardAsync(form, cancellationToken);
 
     public Task ClaimAsync(long taskId, CancellationToken cancellationToken) =>
         hands.ChangeAsync(new TaskHandIntentionBase.Claim(taskId), cancellationToken);
@@ -183,24 +192,36 @@ internal sealed class IntakeService(
     ///     Rejects a duplicate and gives its dependencies to the original: tasks it blocked are released by the rejection when the original
     ///     is closed, and wait on the original when it is open.
     /// </summary>
-    private async Task RejectMovingDependenciesAsync(TaskItem duplicate, TaskItem original, CancellationToken cancellationToken)
+    private async Task<StatusChangeResult> RejectMovingDependenciesAsync(DuplicateMerge merge, CancellationToken cancellationToken)
     {
-        if (original.IsClosed)
+        if (!merge.Original.IsClosed)
         {
-            await RejectAsync(duplicate, cancellationToken);
-            await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
-            return;
+            await dependencies.MoveAsync(merge.Change, cancellationToken);
+            return await RejectAsync(merge, cancellationToken);
         }
 
-        await dependencies.MoveAsync(duplicate.Id, original.Id, cancellationToken);
-        await RejectAsync(duplicate, cancellationToken);
+        StatusChangeResult result = await RejectAsync(merge, cancellationToken);
+        await dependencies.MoveAsync(merge.Change, cancellationToken);
+        return result;
     }
 
-    /// <summary>Makes the task Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
-    private async Task RejectAsync(TaskItem task, CancellationToken cancellationToken)
+    /// <summary>Makes the duplicate Rejected, ending the round of a review of it and withdrawing its open Decision requests.</summary>
+    private async Task<StatusChangeResult> RejectAsync(DuplicateMerge merge, CancellationToken cancellationToken)
     {
-        TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
-        await statuses.SetByHandAsync(new StatusByHand(task, state, WorkStatus.Rejected), cancellationToken);
+        TaskReviewState state = await reviews.FindStateAsync(merge.Duplicate, cancellationToken);
+        return await statuses.SetByHandAsync(new StatusByHand(merge.Duplicate, state, WorkStatus.Rejected) { IsMerge = true, IsNoticeHeld = merge.IsNoticeHeld }, cancellationToken);
+    }
+
+    /// <summary>Keeps what <paramref name="merge" /> moved under the token <paramref name="rejection" /> answers, when it can be undone.</summary>
+    private async Task KeepForUndoAsync(MergeChange merge, StatusChangeResult rejection, CancellationToken cancellationToken)
+    {
+        if (rejection is not { UndoToken: { } token, UndoExpiresAt: { } expiresAt })
+            return;
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        (merge.Token, merge.ExpiresAt, merge.ActorId) = (token, expiresAt, actor.RequirePersonId());
+        merge.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId != merge.TaskId).Select(entry => entry.Id).ToArray();
+        db.MergeChanges.Add(merge);
     }
 
     private async Task<TeamLoads> ReadTeamLoadsAsync(IReadOnlyList<Team> shown, WorkingCalendar calendar, CancellationToken cancellationToken)
@@ -270,6 +291,9 @@ internal sealed class IntakeService(
 
         return waiting;
     }
+
+    /// <summary>A duplicate being merged into the original, with what that moves.</summary>
+    private readonly record struct DuplicateMerge(TaskItem Duplicate, TaskItem Original, MergeChange Change, bool IsNoticeHeld);
 
     private sealed record TeamLoads(Dictionary<long, IReadOnlyList<MemberLoad>> ByTeam, int MemberCapacity);
 }

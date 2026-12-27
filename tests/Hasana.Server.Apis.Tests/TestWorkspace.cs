@@ -188,7 +188,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await jobs.RunUntilAsync(async () =>
         {
             await using HasanaDbContext db = OpenDatabase();
-            return !await db.DateChanges.AnyAsync(Ct) && !await db.AssignmentChanges.AnyAsync(Ct) && !await db.StatusChanges.AnyAsync(Ct);
+            return !await db.DateChanges.AnyAsync(Ct) && !await db.AssignmentChanges.AnyAsync(Ct) && !await db.StatusChanges.AnyAsync(Ct) && !await db.MergeChanges.AnyAsync(Ct);
         }, "The expiry job did not run.");
     }
 

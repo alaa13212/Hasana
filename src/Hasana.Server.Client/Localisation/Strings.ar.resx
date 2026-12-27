@@ -150,9 +150,6 @@
   <data name="TeamName" xml:space="preserve">
     <value>اسم الفريق</value>
   </data>
-  <data name="CreateTeam" xml:space="preserve">
-    <value>إنشاء فريق</value>
-  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>لا توجد فرق بعد.</value>
   </data>
@@ -291,12 +288,6 @@
   <data name="NoSubTeams" xml:space="preserve">
     <value>لا توجد فرق فرعية بعد.</value>
   </data>
-  <data name="SubTeamName" xml:space="preserve">
-    <value>اسم الفريق الفرعي</value>
-  </data>
-  <data name="CreateSubTeam" xml:space="preserve">
-    <value>إنشاء فريق فرعي</value>
-  </data>
   <data name="Members" xml:space="preserve">
     <value>الأعضاء</value>
   </data>
@@ -317,9 +308,6 @@
   </data>
   <data name="Role" xml:space="preserve">
     <value>الدور</value>
-  </data>
-  <data name="AddToTeam" xml:space="preserve">
-    <value>إضافة إلى الفريق</value>
   </data>
   <data name="RemoveMember" xml:space="preserve">
     <value>إزالة {0}</value>
@@ -677,9 +665,6 @@
   </data>
   <data name="TopOfTree" xml:space="preserve">
     <value>أعلى الشجرة</value>
-  </data>
-  <data name="MoveTeam" xml:space="preserve">
-    <value>نقل الفريق</value>
   </data>
   <data name="RefusalMissingTeamName" xml:space="preserve">
     <value>أدخل اسم الفريق.</value>
@@ -1065,14 +1050,29 @@
   <data name="Subtasks" xml:space="preserve">
     <value>المهام الفرعية</value>
   </data>
-  <data name="SubtaskCount" xml:space="preserve">
+  <data name="SubtaskCountOne" xml:space="preserve">
+    <value>مهمة فرعية واحدة</value>
+  </data>
+  <data name="SubtaskCountTwo" xml:space="preserve">
+    <value>مهمتان فرعيتان</value>
+  </data>
+  <data name="SubtaskCountFew" xml:space="preserve">
     <value>{0} مهام فرعية</value>
+  </data>
+  <data name="SubtaskCountMany" xml:space="preserve">
+    <value>{0} مهمة فرعية</value>
+  </data>
+  <data name="SubtaskCountOther" xml:space="preserve">
+    <value>{0} مهمة فرعية</value>
   </data>
   <data name="NoSubtasks" xml:space="preserve">
     <value>لا توجد مهام فرعية بعد.</value>
   </data>
   <data name="SubtaskNameLabel" xml:space="preserve">
     <value>إضافة مهمة فرعية</value>
+  </data>
+  <data name="SubtaskNameLabelIn" xml:space="preserve">
+    <value>إضافة مهمة فرعية إلى {0}</value>
   </data>
   <data name="TaskNotFound" xml:space="preserve">
     <value>هذه المهمة غير موجودة.</value>
@@ -1190,9 +1190,6 @@
   </data>
   <data name="Deactivate" xml:space="preserve">
     <value>تعطيل</value>
-  </data>
-  <data name="WorkspaceAdminMenu" xml:space="preserve">
-    <value>إدارة مساحة العمل</value>
   </data>
   <data name="TaskNameColumn" xml:space="preserve">
     <value>الاسم</value>
@@ -1351,7 +1348,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يحذف التعليق إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
+    <value>لا يعدّل التعليق ولا يحذفه إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
   </data>
   <data name="StatusUpdateCommentsHeading" xml:space="preserve">
     <value>التعليقات</value>
@@ -1373,6 +1370,12 @@
   </data>
   <data name="RestoreComment" xml:space="preserve">
     <value>استعادة</value>
+  </data>
+  <data name="CommentEdited" xml:space="preserve">
+    <value>معدَّل</value>
+  </data>
+  <data name="EditCommentLabel" xml:space="preserve">
+    <value>تعديل التعليق</value>
   </data>
   <data name="CommentDeleted" xml:space="preserve">
     <value>حُذف هذا التعليق.</value>
@@ -1542,9 +1545,6 @@
   <data name="TaskPickerNoMatch" xml:space="preserve">
     <value>لا توجد مهمة تطابق «{0}».</value>
   </data>
-  <data name="DependencyTask" xml:space="preserve">
-    <value>المهمة الأخرى</value>
-  </data>
   <data name="DependencyType" xml:space="preserve">
     <value>النوع</value>
   </data>
@@ -1580,9 +1580,6 @@
   </data>
   <data name="FindTask" xml:space="preserve">
     <value>ابحث عن مهمة</value>
-  </data>
-  <data name="ChosenTask" xml:space="preserve">
-    <value>المختارة:</value>
   </data>
   <data name="ActivityBlockingTaskAdded" xml:space="preserve">
     <value>جعل هذه المهمة تنتظر «{0}»</value>
@@ -1719,9 +1716,6 @@
   <data name="SharedWithEveryone" xml:space="preserve">
     <value>كل من في مساحة العمل. اجعله خاصًا لتختار الأشخاص.</value>
   </data>
-  <data name="FilterTasks" xml:space="preserve">
-    <value>تصفية المهام. المعروض: {0}</value>
-  </data>
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}، {1}</value>
   </data>
@@ -1785,9 +1779,6 @@
   <data name="RestoreItem" xml:space="preserve">
     <value>إعادة إلى الوارد: {0}</value>
   </data>
-  <data name="LedBy" xml:space="preserve">
-    <value>يقوده</value>
-  </data>
   <data name="ListSeparator" xml:space="preserve">
     <value>، </value>
   </data>
@@ -1841,6 +1832,60 @@
   </data>
   <data name="Review" xml:space="preserve">
     <value>المراجعة</value>
+  </data>
+  <data name="PickPersonOrTeam" xml:space="preserve">
+    <value>اختر شخصًا أو فريقًا</value>
+  </data>
+  <data name="FindPersonOrTeam" xml:space="preserve">
+    <value>ابحث عن شخص أو فريق</value>
+  </data>
+  <data name="AskAnother" xml:space="preserve">
+    <value>اطلب من شخص آخر أيضًا</value>
+  </data>
+  <data name="AskToApprove" xml:space="preserve">
+    <value>اطلب من {0} الموافقة على هذا في موعد أقصاه {1}</value>
+  </data>
+  <data name="AskOnGitHub" xml:space="preserve">
+    <value>اطلب الموافقة على GitHub في موعد أقصاه {0}</value>
+  </data>
+  <data name="AskToDecide" xml:space="preserve">
+    <value>اطلب من {0} اتخاذ القرار في موعد أقصاه {1}</value>
+  </data>
+  <data name="AskedTeamHint" xml:space="preserve">
+    <value>يحدد الفريق مَن يجيب من أعضائه.</value>
+  </data>
+  <data name="MoreOptions" xml:space="preserve">
+    <value>خيارات أخرى</value>
+  </data>
+  <data name="SendRequest" xml:space="preserve">
+    <value>إرسال الطلب</value>
+  </data>
+  <data name="AskApproval" xml:space="preserve">
+    <value>موافقة</value>
+  </data>
+  <data name="AskDecision" xml:space="preserve">
+    <value>قرار</value>
+  </data>
+  <data name="AsksYouToApprove" xml:space="preserve">
+    <value>يطلب منك {0} الموافقة على هذا</value>
+  </data>
+  <data name="AsksYouToApproveBy" xml:space="preserve">
+    <value>يطلب منك {0} الموافقة على هذا في موعد أقصاه {1}</value>
+  </data>
+  <data name="RequestChangesReason" xml:space="preserve">
+    <value>ما الذي ينبغي تغييره؟</value>
+  </data>
+  <data name="RejectReason" xml:space="preserve">
+    <value>لماذا ترفضه؟</value>
+  </data>
+  <data name="CannotReviewReason" xml:space="preserve">
+    <value>لماذا لا يمكنك مراجعة هذا؟</value>
+  </data>
+  <data name="DecidedByOn" xml:space="preserve">
+    <value>قرّره {0} بتاريخ {1}</value>
+  </data>
+  <data name="RecordedDecisionMore" xml:space="preserve">
+    <value>السبب والمهام والقرارات السابقة</value>
   </data>
   <data name="RequestApproval" xml:space="preserve">
     <value>طلب الموافقة</value>
@@ -2061,6 +2106,15 @@
   <data name="NewTag" xml:space="preserve">
     <value>وسم جديد</value>
   </data>
+  <data name="FindOrCreateTag" xml:space="preserve">
+    <value>ابحث عن وسم أو أنشئه</value>
+  </data>
+  <data name="CreateTagNamed" xml:space="preserve">
+    <value>إنشاء الوسم «{0}»</value>
+  </data>
+  <data name="NoTagsYet" xml:space="preserve">
+    <value>لا وسوم بعد. اكتب اسمًا لإنشاء وسم.</value>
+  </data>
   <data name="NoProjectTags" xml:space="preserve">
     <value>لا وسوم في هذا المشروع بعد.</value>
   </data>
@@ -2159,9 +2213,6 @@
   </data>
   <data name="DuplicateOf" xml:space="preserve">
     <value>مكررة من المهمة</value>
-  </data>
-  <data name="PickTask" xml:space="preserve">
-    <value>اختر مهمة</value>
   </data>
   <data name="Forward" xml:space="preserve">
     <value>تحويل إلى فريق آخر</value>
@@ -2358,9 +2409,6 @@
   <data name="Decider" xml:space="preserve">
     <value>صاحب القرار</value>
   </data>
-  <data name="PickDecider" xml:space="preserve">
-    <value>اختر صاحب القرار</value>
-  </data>
   <data name="AnswerBy" xml:space="preserve">
     <value>الرد بحلول</value>
   </data>
@@ -2519,6 +2567,9 @@
   </data>
   <data name="RemoveAttachment" xml:space="preserve">
     <value>إزالة {0}</value>
+  </data>
+  <data name="DeletingTask" xml:space="preserve">
+    <value>جارٍ حذف المهمة…</value>
   </data>
   <data name="Uploading" xml:space="preserve">
     <value>جارٍ الرفع…</value>
@@ -3012,8 +3063,8 @@
   <data name="ActivityReviewDeclined" xml:space="preserve">
     <value>اعتذر عن المراجعة: {0}</value>
   </data>
-  <data name="ReviewerTeam" xml:space="preserve">
-    <value>الفريق</value>
+  <data name="NobodyAskedToReview" xml:space="preserve">
+    <value>لا أحد مطلوب منه مراجعة هذا الآن.</value>
   </data>
   <data name="WaitingForTeamToRoute" xml:space="preserve">
     <value>بانتظار توجيه {0}</value>
@@ -3032,12 +3083,6 @@
   </data>
   <data name="HandReview" xml:space="preserve">
     <value>تحويل إلى زميل</value>
-  </data>
-  <data name="HandAction" xml:space="preserve">
-    <value>تحويل</value>
-  </data>
-  <data name="HandTo" xml:space="preserve">
-    <value>الزميل</value>
   </data>
   <data name="DeclineReview" xml:space="preserve">
     <value>الاعتذار عن المراجعة</value>
@@ -4149,9 +4194,6 @@
   <data name="FilterBuilder" xml:space="preserve">
     <value>تصفية</value>
   </data>
-  <data name="FilterBuilderCount" xml:space="preserve">
-    <value>عوامل التصفية: {0}</value>
-  </data>
   <data name="FilterClear" xml:space="preserve">
     <value>مسح التصفية</value>
   </data>
@@ -4335,6 +4377,12 @@
   <data name="RelativeDayOn" xml:space="preserve">
     <value>تاريخ محدد</value>
   </data>
+  <data name="EarlierThisWeek" xml:space="preserve">
+    <value>في وقت سابق من هذا الأسبوع</value>
+  </data>
+  <data name="LastWeek" xml:space="preserve">
+    <value>الأسبوع الماضي</value>
+  </data>
   <data name="RelativeDayToday" xml:space="preserve">
     <value>اليوم</value>
   </data>
@@ -4437,12 +4485,6 @@
   <data name="ClearFilterToReorder" xml:space="preserve">
     <value>امسح عامل التصفية لإعادة الترتيب.</value>
   </data>
-  <data name="FilterShowResults" xml:space="preserve">
-    <value>عرض النتائج</value>
-  </data>
-  <data name="FilterSummaryCount" xml:space="preserve">
-    <value>{0} ({1})</value>
-  </data>
   <data name="SaveAsDefault" xml:space="preserve">
     <value>حفظ كافتراضي</value>
   </data>
@@ -4520,9 +4562,6 @@
   </data>
   <data name="SearchOperatorNotPicked" xml:space="preserve">
     <value>بُحث عن «{0}» ككلمات. اختر نتيجة من القائمة لتصفية بها.</value>
-  </data>
-  <data name="SearchHintOperators" xml:space="preserve">
-    <value>جرّب assignee:me أو is:open أو due:today أو find:projects.</value>
   </data>
   <data name="CopySearchLink" xml:space="preserve">
     <value>نسخ الرابط</value>
@@ -4974,9 +5013,6 @@
   <data name="NoStartDate" xml:space="preserve">
     <value>لا يوجد تاريخ بدء</value>
   </data>
-  <data name="AddNew" xml:space="preserve">
-    <value>إضافة جديد</value>
-  </data>
   <data name="DeliverableType" xml:space="preserve">
     <value>النوع</value>
   </data>
@@ -4985,9 +5021,6 @@
   </data>
   <data name="Filters" xml:space="preserve">
     <value>عوامل التصفية</value>
-  </data>
-  <data name="AllFilters" xml:space="preserve">
-    <value>كل عوامل التصفية</value>
   </data>
   <data name="AddFilter" xml:space="preserve">
     <value>إضافة عامل تصفية</value>
@@ -5021,9 +5054,6 @@
   </data>
   <data name="PersonRoomFor" xml:space="preserve">
     <value>{0} (متسع لـ {1})</value>
-  </data>
-  <data name="MergeOrForward" xml:space="preserve">
-    <value>دمج أو تحويل</value>
   </data>
   <data name="InIntake" xml:space="preserve">
     <value>في الوارد</value>
@@ -5184,14 +5214,8 @@
   <data name="RelatedTasksCompleted" xml:space="preserve">
     <value>{0} من {1} مكتملة</value>
   </data>
-  <data name="NoRelatedTasks" xml:space="preserve">
-    <value>لا توجد مهام مرتبطة بعد.</value>
-  </data>
   <data name="AddRelatedTask" xml:space="preserve">
     <value>إضافة مهمة مرتبطة</value>
-  </data>
-  <data name="AddRelatedTaskPlaceholder" xml:space="preserve">
-    <value>أضف مهمة مرتبطة…</value>
   </data>
   <data name="RemoveRelatedTask" xml:space="preserve">
     <value>إزالة ارتباط «{0}»</value>
@@ -5234,9 +5258,6 @@
   </data>
   <data name="NoRepeat" xml:space="preserve">
     <value>لا تتكرر</value>
-  </data>
-  <data name="RepeatPattern" xml:space="preserve">
-    <value>كم مرة</value>
   </data>
   <data name="RepeatUnit" xml:space="preserve">
     <value>الوحدة</value>
@@ -5453,9 +5474,6 @@
   </data>
   <data name="KeyResources" xml:space="preserve">
     <value>الموارد الأساسية</value>
-  </data>
-  <data name="NoKeyResources" xml:space="preserve">
-    <value>لا توجد موارد أساسية بعد.</value>
   </data>
   <data name="ProjectActivityStatusUpdatePosted" xml:space="preserve">
     <value>نشر تحديث الحالة «{0}»</value>
@@ -5680,10 +5698,7 @@
     <value>كل القرارات</value>
   </data>
   <data name="DecisionsSearchText" xml:space="preserve">
-    <value>ابحث في القرارات وأسبابها</value>
-  </data>
-  <data name="DecisionsAnyDecider" xml:space="preserve">
-    <value>كل أصحاب القرار</value>
+    <value>ابحث في القرارات ومهامها</value>
   </data>
   <data name="DecisionsSource" xml:space="preserve">
     <value>المهمة المصدر</value>
@@ -6504,8 +6519,59 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>إظهار ما تدرجه {0}</value>
   </data>
-  <data name="LatestFinish" xml:space="preserve">
-    <value>آخر موعد انتهاء</value>
+  <data name="PortfolioProjectsOne" xml:space="preserve">
+    <value>مشروع واحد</value>
+  </data>
+  <data name="PortfolioProjectsTwo" xml:space="preserve">
+    <value>مشروعان</value>
+  </data>
+  <data name="PortfolioProjectsFew" xml:space="preserve">
+    <value>{0} مشاريع</value>
+  </data>
+  <data name="PortfolioProjectsMany" xml:space="preserve">
+    <value>{0} مشروعًا</value>
+  </data>
+  <data name="PortfolioProjectsOther" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="PortfolioAtAGlance" xml:space="preserve">
+    <value>كيف تسير المشاريع</value>
+  </data>
+  <data name="PortfolioRuns" xml:space="preserve">
+    <value>من أبكر بداية إلى آخر انتهاء</value>
+  </data>
+  <data name="ShowOnlyThese" xml:space="preserve">
+    <value>عرض هذه المشاريع فقط</value>
+  </data>
+  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
+    <value>لا يوجد هنا مشروع على هذه الحال.</value>
+  </data>
+  <data name="PortfolioTimelineEmpty" xml:space="preserve">
+    <value>ليس لأي من المشاريع المعروضة تاريخ بداية أو انتهاء مستهدف.</value>
+  </data>
+  <data name="PortfolioUndated" xml:space="preserve">
+    <value>مشاريع بلا تواريخ</value>
+  </data>
+  <data name="PortfolioStandingOnTrack" xml:space="preserve">
+    <value>على المسار</value>
+  </data>
+  <data name="PortfolioStandingAtRisk" xml:space="preserve">
+    <value>معرّض للخطر</value>
+  </data>
+  <data name="PortfolioStandingOffTrack" xml:space="preserve">
+    <value>خارج المسار</value>
+  </data>
+  <data name="PortfolioStandingOnHold" xml:space="preserve">
+    <value>معلّق</value>
+  </data>
+  <data name="PortfolioStandingEnded" xml:space="preserve">
+    <value>منتهٍ</value>
+  </data>
+  <data name="PortfolioStandingUnsaid" xml:space="preserve">
+    <value>لا حالة بعد</value>
+  </data>
+  <data name="PortfolioStandingLate" xml:space="preserve">
+    <value>متأخر</value>
   </data>
   <data name="RefusalPortfolioCycle" xml:space="preserve">
     <value>لا يمكن أن تدرج المحفظة نفسها، مباشرة أو عبر المحافظ التي فيها.</value>
@@ -6536,9 +6602,6 @@
   </data>
   <data name="RefusalUnknownWorkloadScope" xml:space="preserve">
     <value>هذا ليس فريقًا ولا محفظة، فليس له عبء عمل.</value>
-  </data>
-  <data name="PortfolioSummaryColumn" xml:space="preserve">
-    <value>الملخص</value>
   </data>
   <data name="PortfolioColumnOwningTeam" xml:space="preserve">
     <value>الفريق المالك</value>
@@ -6644,6 +6707,9 @@
   </data>
   <data name="FindAssignee" xml:space="preserve">
     <value>ابحث عن شخص أو فريق</value>
+  </data>
+  <data name="FindPortfolio" xml:space="preserve">
+    <value>ابحث عن محفظة</value>
   </data>
   <data name="FindTeam" xml:space="preserve">
     <value>ابحث عن فريق</value>
@@ -6959,6 +7025,24 @@
   </data>
   <data name="ProjectDatesOf" xml:space="preserve">
     <value>تواريخ المشروع: {0}</value>
+  </data>
+  <data name="ShortStatusUpdateTitle" xml:space="preserve">
+    <value>الحالة في {0}</value>
+  </data>
+  <data name="OpenPerson" xml:space="preserve">
+    <value>فتح {0}</value>
+  </data>
+  <data name="ProjectOwnerOf" xml:space="preserve">
+    <value>مالك مشروع {0}: {1}</value>
+  </data>
+  <data name="ProjectStatusOf" xml:space="preserve">
+    <value>حالة {0}: {1}</value>
+  </data>
+  <data name="SetProjectStatus" xml:space="preserve">
+    <value>تحديد الحالة</value>
+  </data>
+  <data name="ProjectDatesOfNamed" xml:space="preserve">
+    <value>تواريخ {0}: {1}</value>
   </data>
   <data name="ProjectFinishBy" xml:space="preserve">
     <value>الانتهاء المستهدف {0}</value>
@@ -7686,9 +7770,6 @@
   <data name="OrganisationGoal" xml:space="preserve">
     <value>هدف المنظمة</value>
   </data>
-  <data name="GoalOfTeam" xml:space="preserve">
-    <value>هدف فريق {0}</value>
-  </data>
   <data name="GoalOwner" xml:space="preserve">
     <value>مالك الهدف</value>
   </data>
@@ -7751,15 +7832,6 @@
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>لا تملك أي هدف بعد.</value>
-  </data>
-  <data name="GoalsAnyPeriod" xml:space="preserve">
-    <value>أي فترة</value>
-  </data>
-  <data name="GoalsAnyStatus" xml:space="preserve">
-    <value>أي حالة</value>
-  </data>
-  <data name="GoalsAnyOwner" xml:space="preserve">
-    <value>أي مالك</value>
   </data>
   <data name="GoalsUnknownOwner" xml:space="preserve">
     <value>شخص غير معروف</value>
@@ -7916,9 +7988,6 @@
   </data>
   <data name="NoGoalMembers" xml:space="preserve">
     <value>لا يوجد أعضاء في الهدف بعد.</value>
-  </data>
-  <data name="AddToGoal" xml:space="preserve">
-    <value>إضافة إلى الهدف</value>
   </data>
   <data name="RelatedWork" xml:space="preserve">
     <value>العمل ذو الصلة</value>
@@ -8111,9 +8180,6 @@
   </data>
   <data name="GoalMeasureEnding" xml:space="preserve">
     <value>تزول القيمة الحالية وشريط التقدم والخط، وتبقى القيم حتى الآن ضمن القيم السابقة.</value>
-  </data>
-  <data name="SetGoalValue" xml:space="preserve">
-    <value>تحديد القيمة الحالية</value>
   </data>
   <data name="GoalValueLegend" xml:space="preserve">
     <value>القيمة</value>
@@ -8400,12 +8466,6 @@
   <data name="ReportPeriodOwnDates" xml:space="preserve">
     <value>تواريخ محددة</value>
   </data>
-  <data name="ReportFrom" xml:space="preserve">
-    <value>من</value>
-  </data>
-  <data name="ReportTo" xml:space="preserve">
-    <value>إلى</value>
-  </data>
   <data name="ReportDates" xml:space="preserve">
     <value>{0}، مقارنةً بـ {1}</value>
   </data>
@@ -8645,9 +8705,6 @@
   </data>
   <data name="ReportMyTeamsPortfolios" xml:space="preserve">
     <value>محافظ فرقي</value>
-  </data>
-  <data name="ReportOpenedLately" xml:space="preserve">
-    <value>فُتحت مؤخرًا</value>
   </data>
   <data name="FindReport" xml:space="preserve">
     <value>البحث عن تقرير</value>
@@ -12258,6 +12315,9 @@
   <data name="Formatting" xml:space="preserve">
     <value>التنسيق</value>
   </data>
+  <data name="MoreFormatting" xml:space="preserve">
+    <value>مزيد من التنسيق</value>
+  </data>
   <data name="WritingTools" xml:space="preserve">
     <value>أدوات الكتابة</value>
   </data>
@@ -13763,5 +13823,464 @@
   </data>
   <data name="PickerMoreOther" xml:space="preserve">
     <value>عرض {0} خيار آخر</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>المظهر</value>
+  </data>
+  <data name="AppearanceDevice" xml:space="preserve">
+    <value>الجهاز</value>
+  </data>
+  <data name="AppearanceLight" xml:space="preserve">
+    <value>فاتح</value>
+  </data>
+  <data name="AppearanceDark" xml:space="preserve">
+    <value>داكن</value>
+  </data>
+  <data name="ShowSideNav" xml:space="preserve">
+    <value>إظهار القائمة الجانبية</value>
+  </data>
+  <data name="HideSideNav" xml:space="preserve">
+    <value>إخفاء القائمة الجانبية</value>
+  </data>
+  <data name="PhonePlaces" xml:space="preserve">
+    <value>الأماكن الرئيسية</value>
+  </data>
+  <data name="Menu" xml:space="preserve">
+    <value>القائمة</value>
+  </data>
+  <data name="CreateMenuNone" xml:space="preserve">
+    <value>يمكنك إنشاء المهام والمشاريع حين يتيح لك أحد الفرق العمل على مشاريعه. اسأل قائد الفريق.</value>
+  </data>
+  <data name="CreateMenuFailed" xml:space="preserve">
+    <value>تعذّرت قراءة ما يمكنك إنشاؤه. أغلق هذه القائمة وحاول مرة أخرى.</value>
+  </data>
+  <data name="ShortcutCreateTask" xml:space="preserve">
+    <value>إنشاء مهمة</value>
+  </data>
+  <data name="NoTasksOfMine" xml:space="preserve">
+    <value>ليست لديك مهام مفتوحة</value>
+  </data>
+  <data name="NoTasksOfMineHint" xml:space="preserve">
+    <value>يظهر هنا العمل المسند إليك، وفي أوله ما ينتظر ردك. يمكنك أيضًا إضافة مهمة لنفسك.</value>
+  </data>
+  <data name="YourProjects" xml:space="preserve">
+    <value>مشاريعك</value>
+  </data>
+  <data name="OtherProjects" xml:space="preserve">
+    <value>مشاريع أخرى</value>
+  </data>
+  <data name="YourPortfolios" xml:space="preserve">
+    <value>محافظك</value>
+  </data>
+  <data name="OtherPortfolios" xml:space="preserve">
+    <value>محافظ أخرى</value>
+  </data>
+  <data name="FindPortfolioOrTeam" xml:space="preserve">
+    <value>ابحث عن محفظة أو فريق</value>
+  </data>
+  <data name="NoPortfolioFound" xml:space="preserve">
+    <value>لا توجد محفظة تطابق «{0}».</value>
+  </data>
+  <data name="GroupByTeam" xml:space="preserve">
+    <value>تجميع حسب الفريق</value>
+  </data>
+  <data name="PortfolioLateOne" xml:space="preserve">
+    <value>{0} متأخر</value>
+  </data>
+  <data name="PortfolioLateTwo" xml:space="preserve">
+    <value>{0} متأخران</value>
+  </data>
+  <data name="PortfolioLateFew" xml:space="preserve">
+    <value>{0} متأخرة</value>
+  </data>
+  <data name="PortfolioLateMany" xml:space="preserve">
+    <value>{0} متأخرًا</value>
+  </data>
+  <data name="PortfolioLateOther" xml:space="preserve">
+    <value>{0} متأخر</value>
+  </data>
+  <data name="FindProject" xml:space="preserve">
+    <value>ابحث عن مشروع أو فريق أو مالك</value>
+  </data>
+  <data name="NoProjectFound" xml:space="preserve">
+    <value>لا يوجد مشروع يطابق «{0}».</value>
+  </data>
+  <data name="BacklogOpenCount" xml:space="preserve">
+    <value>{0} مفتوحة</value>
+  </data>
+  <data name="SearchSeeAllFor" xml:space="preserve">
+    <value>كل النتائج عن «{0}»</value>
+  </data>
+  <data name="InboxArchivedZero" xml:space="preserve">
+    <value>أُرشف {0} عنصر.</value>
+  </data>
+  <data name="InboxArchivedOne" xml:space="preserve">
+    <value>أُرشف عنصر واحد.</value>
+  </data>
+  <data name="InboxArchivedTwo" xml:space="preserve">
+    <value>أُرشف عنصران.</value>
+  </data>
+  <data name="InboxArchivedFew" xml:space="preserve">
+    <value>أُرشفت {0} عناصر.</value>
+  </data>
+  <data name="InboxArchivedMany" xml:space="preserve">
+    <value>أُرشف {0} عنصرًا.</value>
+  </data>
+  <data name="InboxArchivedOther" xml:space="preserve">
+    <value>أُرشف {0} عنصر.</value>
+  </data>
+  <data name="ArchiveAll" xml:space="preserve">
+    <value>أرشفة الكل</value>
+  </data>
+  <data name="ArchiveAllHint" xml:space="preserve">
+    <value>أرشفة كل ما في هذه القائمة عدا ما ينتظر ردّك</value>
+  </data>
+  <data name="AssignShort" xml:space="preserve">
+    <value>إسناد</value>
+  </data>
+  <data name="AssignMemberTo" xml:space="preserve">
+    <value>إسناد {0} إلى عضو</value>
+  </data>
+  <data name="MergeNamed" xml:space="preserve">
+    <value>دمج {0} كمهمة مكررة</value>
+  </data>
+  <data name="ForwardNamed" xml:space="preserve">
+    <value>تحويل {0} إلى فريق آخر</value>
+  </data>
+  <data name="NoOtherTeam" xml:space="preserve">
+    <value>لا يوجد فريق آخر</value>
+  </data>
+  <data name="SuggestedPick" xml:space="preserve">
+    <value>مقترح</value>
+  </data>
+  <data name="QuestionSent" xml:space="preserve">
+    <value>أُرسل السؤال إلى {0}</value>
+  </data>
+  <data name="TaskMergedInto" xml:space="preserve">
+    <value>دُمجت في {0}</value>
+  </data>
+  <data name="ShortcutAskRequester" xml:space="preserve">
+    <value>سؤال مقدّم الطلب</value>
+  </data>
+  <data name="ShortcutForwardTask" xml:space="preserve">
+    <value>تحويل إلى فريق آخر</value>
+  </data>
+  <data name="ShortcutMergeTask" xml:space="preserve">
+    <value>دمج كمهمة مكررة</value>
+  </data>
+  <data name="ShortcutDeclineTask" xml:space="preserve">
+    <value>رفض الطلب</value>
+  </data>
+  <data name="InboxSnoozedZero" xml:space="preserve">
+    <value>أُجّل {0} عنصر.</value>
+  </data>
+  <data name="InboxSnoozedOne" xml:space="preserve">
+    <value>أُجّل عنصر واحد.</value>
+  </data>
+  <data name="InboxSnoozedTwo" xml:space="preserve">
+    <value>أُجّل عنصران.</value>
+  </data>
+  <data name="InboxSnoozedFew" xml:space="preserve">
+    <value>أُجّلت {0} عناصر.</value>
+  </data>
+  <data name="InboxSnoozedMany" xml:space="preserve">
+    <value>أُجّل {0} عنصرًا.</value>
+  </data>
+  <data name="InboxSnoozedOther" xml:space="preserve">
+    <value>أُجّل {0} عنصر.</value>
+  </data>
+  <data name="InboxStayingZero" xml:space="preserve">
+    <value>بقي {0} عنصر ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingOne" xml:space="preserve">
+    <value>بقي عنصر واحد ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingTwo" xml:space="preserve">
+    <value>بقي عنصران ينتظران ردّك.</value>
+  </data>
+  <data name="InboxStayingFew" xml:space="preserve">
+    <value>بقيت {0} عناصر تنتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingMany" xml:space="preserve">
+    <value>بقي {0} عنصرًا ينتظر ردّك.</value>
+  </data>
+  <data name="InboxStayingOther" xml:space="preserve">
+    <value>بقي {0} عنصر ينتظر ردّك.</value>
+  </data>
+  <data name="WizardFinishing" xml:space="preserve">
+    <value>جارٍ الإنهاء…</value>
+  </data>
+  <data name="FilterFindField" xml:space="preserve">
+    <value>تصفية حسب…</value>
+  </data>
+  <data name="FilterFindValue" xml:space="preserve">
+    <value>ابحث عن قيمة</value>
+  </data>
+  <data name="FilterFindDay" xml:space="preserve">
+    <value>اختر وقتًا أو اكتب عدد أيام</value>
+  </data>
+  <data name="FilterOnDate" xml:space="preserve">
+    <value>في تاريخ</value>
+  </data>
+  <data name="FilterTypeNumber" xml:space="preserve">
+    <value>اكتب رقمًا</value>
+  </data>
+  <data name="FilterTypeWords" xml:space="preserve">
+    <value>اكتب كلمات</value>
+  </data>
+  <data name="FilterBackToFields" xml:space="preserve">
+    <value>العودة إلى الحقول</value>
+  </data>
+  <data name="FilterAdvanced" xml:space="preserve">
+    <value>تصفية متقدمة</value>
+  </data>
+  <data name="FilterActive" xml:space="preserve">
+    <value>عوامل التصفية السارية</value>
+  </data>
+  <data name="FilterMatchesAny" xml:space="preserve">
+    <value>أيٌّ من</value>
+  </data>
+  <data name="FilterMatchesEvery" xml:space="preserve">
+    <value>كل من</value>
+  </data>
+  <data name="FilterMatchesAnyHint" xml:space="preserve">
+    <value>يعرض ما يطابق أيًّا من هذه العوامل. اضغط لاشتراطها جميعًا.</value>
+  </data>
+  <data name="FilterMatchesEveryHint" xml:space="preserve">
+    <value>يعرض ما يطابق كل هذه العوامل. اضغط للاكتفاء بأيٍّ منها.</value>
+  </data>
+  <data name="FilterAnyValue" xml:space="preserve">
+    <value>أي قيمة</value>
+  </data>
+  <data name="FilterFieldValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="FilterNameContains" xml:space="preserve">
+    <value>الاسم يحتوي على {0}</value>
+  </data>
+  <data name="FilterFieldGroupCommon" xml:space="preserve">
+    <value>الأكثر استخدامًا</value>
+  </data>
+  <data name="FilterFieldGroupPeople" xml:space="preserve">
+    <value>الأشخاص</value>
+  </data>
+  <data name="FilterFieldGroupDates" xml:space="preserve">
+    <value>التواريخ</value>
+  </data>
+  <data name="FilterFieldGroupReviews" xml:space="preserve">
+    <value>المراجعات والموافقات</value>
+  </data>
+  <data name="FilterFieldGroupDetails" xml:space="preserve">
+    <value>التفاصيل</value>
+  </data>
+  <data name="FilterFieldGroupCustom" xml:space="preserve">
+    <value>الحقول المخصصة</value>
+  </data>
+  <data name="QuickFilterMine" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="QuickFilterUnassigned" xml:space="preserve">
+    <value>غير مُسنَدة</value>
+  </data>
+  <data name="QuickFilterRequestedByMe" xml:space="preserve">
+    <value>طلبتُها</value>
+  </data>
+  <data name="SearchExamples" xml:space="preserve">
+    <value>أو اكتب ما تريد</value>
+  </data>
+  <data name="CheckWhileAdding" xml:space="preserve">
+    <value>ما زالت هذه المهمة قيد الإضافة.</value>
+  </data>
+  <data name="CheckClosedByReview" xml:space="preserve">
+    <value>أغلقت المراجعة هذه المهمة، فلا يمكن إعادة فتحها من هنا.</value>
+  </data>
+  <data name="CheckLeftToReview" xml:space="preserve">
+    <value>تُنجَز هذه المهمة من خلال مراجعتها.</value>
+  </data>
+  <data name="CheckLeftToDecision" xml:space="preserve">
+    <value>تنتظر هذه المهمة قرارًا.</value>
+  </data>
+  <data name="CheckNotAllowed" xml:space="preserve">
+    <value>لا يستطيع إنجازها إلا من أُسندت إليه ومن يعملون على مشروعها.</value>
+  </data>
+  <data name="AccountMenu" xml:space="preserve">
+    <value>حسابك</value>
+  </data>
+  <data name="SettingsYours" xml:space="preserve">
+    <value>إعداداتك</value>
+  </data>
+  <data name="SettingsWorkspace" xml:space="preserve">
+    <value>مساحة العمل</value>
+  </data>
+  <data name="SettingsAccess" xml:space="preserve">
+    <value>الأشخاص والوصول</value>
+  </data>
+  <data name="SettingsConnections" xml:space="preserve">
+    <value>الارتباطات</value>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>التفضيلات</value>
+  </data>
+  <data name="PreferencesShortcutsHint" xml:space="preserve">
+    <value>اطّلع على كل الاختصارات، وشغّل اختصارات الحرف الواحد أو أوقفها.</value>
+  </data>
+  <data name="SettingsAboutPreferences" xml:space="preserve">
+    <value>لغة Hasana ومظهره لديك.</value>
+  </data>
+  <data name="SettingsAboutNoticeChannels" xml:space="preserve">
+    <value>أين تصلك الإشعارات خارج Hasana.</value>
+  </data>
+  <data name="SettingsAboutAuthenticatorCode" xml:space="preserve">
+    <value>خطوة ثانية عند تسجيل دخولك.</value>
+  </data>
+  <data name="SettingsAboutConnectedAgents" xml:space="preserve">
+    <value>وكلاء ذكاء اصطناعي يعملون نيابةً عنك.</value>
+  </data>
+  <data name="SettingsAboutOrganisationSettings" xml:space="preserve">
+    <value>السعة والأهداف والمرفقات والقواعد للجميع.</value>
+  </data>
+  <data name="SettingsAboutImportFromAsana" xml:space="preserve">
+    <value>انقل المشاريع والمهام من Asana.</value>
+  </data>
+  <data name="SettingsAboutDeletedItems" xml:space="preserve">
+    <value>استعد ما حُذف.</value>
+  </data>
+  <data name="SettingsAboutPeople" xml:space="preserve">
+    <value>كل من لديه حساب وما يحق له.</value>
+  </data>
+  <data name="SettingsAboutInvitePeople" xml:space="preserve">
+    <value>أرسل الدعوات واعرف من لم ينضم بعد.</value>
+  </data>
+  <data name="SettingsAboutSignInProvider" xml:space="preserve">
+    <value>اسمح بتسجيل الدخول بحسابات شركتك.</value>
+  </data>
+  <data name="SettingsAboutTeamSource" xml:space="preserve">
+    <value>اجعل الفرق مطابقة لمجموعات دليلك.</value>
+  </data>
+  <data name="SettingsAboutGitHub" xml:space="preserve">
+    <value>تابع طلبات السحب من المهام التي تخصها.</value>
+  </data>
+  <data name="SettingsAboutSlack" xml:space="preserve">
+    <value>أرسل الإشعارات إلى الأشخاص في Slack.</value>
+  </data>
+  <data name="SettingsAboutAgentConnections" xml:space="preserve">
+    <value>اطّلع على الوكلاء المرتبطين بمساحة العمل وأنهِ وصولهم.</value>
+  </data>
+  <data name="PreferencesShowShortcuts" xml:space="preserve">
+    <value>اعرض الاختصارات</value>
+  </data>
+  <data name="QuickFilterInMyTeamsIntake" xml:space="preserve">
+    <value>في وارد فريقي</value>
+  </data>
+  <data name="QuickFilterStaleApprovals" xml:space="preserve">
+    <value>موافقات قديمة</value>
+  </data>
+  <data name="RefusalUnknownDecisionOrigin" xml:space="preserve">
+    <value>تأتي القرارات من طلب قرار أو تُسجَّل.</value>
+  </data>
+  <data name="FilterValuesMore" xml:space="preserve">
+    <value>{0} +{1}</value>
+  </data>
+  <data name="OwnedByMe" xml:space="preserve">
+    <value>أملكها</value>
+  </data>
+  <data name="ThisQuarter" xml:space="preserve">
+    <value>هذا الربع</value>
+  </data>
+  <data name="ThisYear" xml:space="preserve">
+    <value>هذه السنة</value>
+  </data>
+  <data name="GoalsOfTeam" xml:space="preserve">
+    <value>أهداف {0}</value>
+  </data>
+  <data name="AddGoalPlaceholder" xml:space="preserve">
+    <value>أضف هدفًا…</value>
+  </data>
+  <data name="AddSubgoalPlaceholder" xml:space="preserve">
+    <value>أضف هدفًا فرعيًا…</value>
+  </data>
+  <data name="GoalOwnerOf" xml:space="preserve">
+    <value>مالك هدف {0}: {1}</value>
+  </data>
+  <data name="GoalStatusOf" xml:space="preserve">
+    <value>حالة {0}: {1}</value>
+  </data>
+  <data name="SetGoalStatus" xml:space="preserve">
+    <value>تحديد الحالة</value>
+  </data>
+  <data name="GoalPeriodOf" xml:space="preserve">
+    <value>فترة هدف {0}: {1}</value>
+  </data>
+  <data name="FindGoalPeriod" xml:space="preserve">
+    <value>ابحث عن فترة</value>
+  </data>
+  <data name="GoalsAtAGlance" xml:space="preserve">
+    <value>الأهداف بنظرة سريعة</value>
+  </data>
+  <data name="ShowOnlyTheseGoals" xml:space="preserve">
+    <value>إظهار هذه الأهداف وحدها</value>
+  </data>
+  <data name="NobodyToAdd" xml:space="preserve">
+    <value>الجميع مضافون بالفعل</value>
+  </data>
+  <data name="DecidedByMe" xml:space="preserve">
+    <value>قررتها</value>
+  </data>
+  <data name="DecisionOriginLabel" xml:space="preserve">
+    <value>المصدر</value>
+  </data>
+  <data name="DecisionOriginRequest" xml:space="preserve">
+    <value>طُلب في مهمة</value>
+  </data>
+  <data name="DecisionOriginRecorded" xml:space="preserve">
+    <value>مسجَّل</value>
+  </data>
+  <data name="AddTeamPlaceholder" xml:space="preserve">
+    <value>أضف فريقًا…</value>
+  </data>
+  <data name="AddSubTeamPlaceholder" xml:space="preserve">
+    <value>أضف فريقًا فرعيًا…</value>
+  </data>
+  <data name="NoTeamsFound" xml:space="preserve">
+    <value>لا يوجد فريق مطابق.</value>
+  </data>
+  <data name="TeamUnder" xml:space="preserve">
+    <value>تحت {0}</value>
+  </data>
+  <data name="ReportsForYou" xml:space="preserve">
+    <value>لك</value>
+  </data>
+  <data name="FindListedPerson" xml:space="preserve">
+    <value>ابحث عن شخص أو بريد أو فريق</value>
+  </data>
+  <data name="NoPersonFound" xml:space="preserve">
+    <value>لا يطابق "{0}" أي شخص أو بريد أو فريق.</value>
+  </data>
+  <data name="WorkspaceAdminMark" xml:space="preserve">
+    <value>مسؤول</value>
+  </data>
+  <data name="NoLongerLate" xml:space="preserve">
+    <value>لم يعد متأخرًا</value>
+  </data>
+  <data name="ArchiveSettled" xml:space="preserve">
+    <value>أرشفتها</value>
+  </data>
+  <data name="InboxSettledZero" xml:space="preserve">
+    <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledOne" xml:space="preserve">
+    <value>عنصر واحد لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledTwo" xml:space="preserve">
+    <value>عنصران لم يعودا ينتظران شيئًا.</value>
+  </data>
+  <data name="InboxSettledFew" xml:space="preserve">
+    <value>{0} عناصر لم تعد تنتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledMany" xml:space="preserve">
+    <value>{0} عنصرًا لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="InboxSettledOther" xml:space="preserve">
+    <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
   </data>
 </root>

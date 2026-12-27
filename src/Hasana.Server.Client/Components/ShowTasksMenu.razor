@@ -1,0 +1,45 @@
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="show-tasks" ButtonIcon="IconName.Check" ButtonText="@Summary" ButtonClass="btn btn-ghost btn-sm" MenuClass="filter-menu show-menu" @bind-IsOpen="_isOpen">
+    @if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        <div id="filter-panel" class="filter-panel">
+            <ShowTasksChoice Filters="Filters" Value="Value" ValueChanged="PickAsync"/>
+        </div>
+    }
+</MoreActionsMenu>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>Which tasks the page shows by their completion, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Summary { get; set; } = string.Empty;
+
+    /// <summary>The completion filters offered where the menu has no content of its own.</summary>
+    [Parameter]
+    public IReadOnlyList<TaskFilter> Filters { get; set; } = [];
+
+    /// <summary>The completion filter the page shows its tasks by.</summary>
+    [Parameter]
+    public TaskFilter Value { get; set; }
+
+    /// <summary>Runs with the completion filter the person picks.</summary>
+    [Parameter]
+    public EventCallback<TaskFilter> ValueChanged { get; set; }
+
+    /// <summary>What the menu holds in place of the completion filters alone; null for those.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private Task PickAsync(TaskFilter filter)
+    {
+        _isOpen = false;
+        return ValueChanged.InvokeAsync(filter);
+    }
+}

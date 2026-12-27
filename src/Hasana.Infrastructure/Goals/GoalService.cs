@@ -26,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, IGoalConnectionService connections, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -71,6 +71,9 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
             if (memberIds.Count > 0)
                 await notices.ProduceAddedToGoalAsync(made.Id, memberIds, cancellationToken);
 
+            if (form.ParentId is { } parentId)
+                await connections.ConnectAsync(new GoalItemForm { GoalId = parentId, Kind = GoalItemKind.Goal, ItemId = made.Id }, cancellationToken);
+
             await changes.SaveSoFarAsync(cancellationToken);
         });
         return made!.Id;
@@ -86,7 +89,8 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         GoalCalendar calendar = await ReadCalendarAsync(cancellationToken);
         GoalStatus? status = await db.Goals.Where(item => item.Id == goalId).Select(GoalSummary.ReadOn(calendar.Today)).Select(summary => summary.Status).SingleOrDefaultAsync(cancellationToken);
         return GoalDetail.From(goal, new GoalReadout(canEdit, await access.CanDeleteAsync(goal.TeamId, cancellationToken), description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
-            calendar, status));
+            calendar, status)
+        { CanAddSubgoals = canEdit && !goal.IsClosed && (await access.ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanMake(goal.TeamId) });
     }
 
     public async Task<IReadOnlyList<GoalActivityView>> GetActivityAsync(long goalId, CancellationToken cancellationToken)

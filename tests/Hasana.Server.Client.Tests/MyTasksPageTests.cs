@@ -297,7 +297,6 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Show();
 
-        page.Find("#filter-menu").Click();
         page.Find("#quick-Late").Click();
         Assert.Contains("filter=", Navigation.Uri);
 
@@ -339,8 +338,9 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.False(page.Find("#my-task-11 button").HasAttribute("disabled"));
-        Assert.Empty(page.FindAll("#my-task-12 button:not([disabled]):not([data-drag-handle], .sheet-menu-button)"));
+        Assert.False(page.Find("#check-11").HasAttribute("aria-disabled"));
+        Assert.Equal("true", page.Find("#check-12").GetAttribute("aria-disabled"));
+        Assert.Empty(page.FindAll("#my-task-12 button:not([aria-disabled]):not([data-drag-handle], .sheet-menu-button)"));
     }
 
     [Fact]
@@ -353,6 +353,31 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.MyWork, ME)));
 
         page.WaitForAssertion(() => Assert.Empty(page.FindAll("#my-recently-assigned-tasks > li[data-drag-id]")));
+    }
+
+    [Theory]
+    [InlineData("en", "You have no open tasks", "Add task")]
+    [InlineData("ar", "ليست لديك مهام مفتوحة", "إضافة مهمة")]
+    public void Without_any_task_the_list_says_what_shows_there_and_a_task_can_be_added(string code, string heading, string add)
+    {
+        UseLanguage(code);
+        AnswerMine(MyTaskLists.Group());
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#no-tasks-of-mine h2").TextContent);
+        Assert.Empty(page.FindAll(".my-task-table"));
+        Assert.Equal(add, page.Find("#add-my-task").TextContent.Trim());
+        page.Find("#add-my-task").Click();
+        Assert.NotEmpty(page.FindAll("#new-task-pane"));
+    }
+
+    [Fact]
+    public void A_section_the_person_made_shows_while_it_holds_no_task()
+    {
+        AnswerMine(MyTaskLists.Group(), MyTaskLists.Group() with { SectionId = 5, Name = "Later" });
+
+        Assert.Empty(Show().FindAll("#no-tasks-of-mine"));
     }
 
     [Theory]
@@ -393,11 +418,12 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         OpenMenu(page, "my-section-actions-5");
         Assert.Equal(actions, page.FindAll("#my-section-actions-5-menu button").Select(button => button.TextContent.Trim()));
         Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));
-        Assert.Equal("my-section-edit-5", page.Find("#my-section-rename-5").GetAttribute("commandfor"));
 
         page.Find("#my-section-down-5").Click();
-        page.Find("#my-section-edit-5-name").Change("Soon");
-        page.Find("#my-section-edit-5-form").Submit();
+        OpenMenu(page, "my-section-actions-5");
+        page.Find("#my-section-rename-5").Click();
+        page.Find(".section-name-box").Input("Soon");
+        page.Find(".section-name-box").KeyDown("Enter");
 
         Assert.Equal([(5L, 1)], SectionMoves());
         Assert.Equal([(5L, "Soon")], Server.Sent<IMyWorkService, RenameMyTaskSectionForm>(service => service.RenameSectionAsync(default!, default)).Select(form => (form.SectionId, form.Name)));
@@ -507,7 +533,6 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<MyTasksPage> page = Show();
-        page.Find("#filter-menu").Click();
         Assert.Equal((yourMove, waiting), (page.Find("#quick-YourMove").TextContent.Trim(), page.Find("#quick-WaitingOnOthers").TextContent.Trim()));
 
         page.Find("#quick-YourMove").Click();

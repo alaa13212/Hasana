@@ -63,18 +63,19 @@ public sealed class DialogAbandonTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_section_dialog_closed_unsaved_shows_the_name_the_section_has()
+    public void A_section_name_left_with_Escape_shows_the_name_the_section_has()
     {
         IRenderedComponent<SectionHeading> heading = Render<SectionHeading>(parameters => parameters
             .Add(section => section.IdPrefix, "section-").Add(section => section.SectionId, 31).Add(section => section.Name, "Buff")
             .Add(section => section.OwnerId, 1).Add(section => section.CanEdit, true).Add(section => section.Rename, _ => Task.CompletedTask));
-        heading.Find("#section-edit-31-name").Change("Abandoned");
+        heading.Find("#section-edit-31").Click();
+        heading.Find("#section-edit-31-name").Input("Abandoned");
         heading.Render(parameters => parameters.Add(section => section.Name, "Shine"));
         Assert.Equal("Abandoned", ValueOf(heading, "#section-edit-31-name"));
 
-        Close(heading, "section-edit-31");
+        heading.Find("#section-edit-31-name").KeyDown("Escape");
 
-        Assert.Equal("Shine", ValueOf(heading, "#section-edit-31-name"));
+        Assert.Equal("Shine", heading.Find("#section-edit-31").TextContent.Trim());
     }
 
     [Fact]
@@ -115,13 +116,18 @@ public sealed class DialogAbandonTests : LocalisedContextBase
             new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR], [], [], []));
         Review("Video");
         IRenderedComponent<TaskPane> pane = ShowPane();
+        pane.Find("#change-review-open").Click();
         if (isAbandoned)
             pane.Find("#review-name-0").Change("Abandoned");
 
         Review("Audio");
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
         if (isAbandoned)
-            Close(pane, "change-review");
+        {
+            pane.Find("#change-review-cancel").Click();
+            pane.Find("#change-review-leave").Click();
+            pane.Find("#change-review-open").Click();
+        }
 
         Assert.Equal("Audio", ValueOf(pane, "#review-name-0"));
     }

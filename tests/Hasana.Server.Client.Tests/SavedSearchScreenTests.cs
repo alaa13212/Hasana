@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.SavedSearches;
 using Hasana.Server.Client.Browser;
@@ -107,6 +108,22 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
 
         RenameSavedSearchForm sent = Assert.Single(Server.Sent<ISavedSearchService, RenameSavedSearchForm>(service => service.RenameSavedSearchAsync(default!, default)));
         Assert.Equal((LOGO, "Logos"), (sent.SavedSearchId, sent.Name));
+    }
+
+    [Fact]
+    public void A_renamed_saved_search_shows_its_new_name_at_once_until_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> renaming = Server.Hold<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find($"#saved-search-actions-{LOGO}-button").Click();
+        shell.Find($"#rename-saved-search-{LOGO}-name").Change("Logos");
+
+        shell.Find($"#rename-saved-search-{LOGO}-form").Submit();
+
+        Assert.Equal("Logos", shell.Find($"#saved-search-{LOGO}").TextContent.Trim());
+        renaming.SetException(new RefusedException(Refusal.UnknownSavedSearch));
+        shell.WaitForAssertion(() => Assert.Equal("Logo work", shell.Find($"#saved-search-{LOGO}").TextContent.Trim()));
     }
 
     [Fact]

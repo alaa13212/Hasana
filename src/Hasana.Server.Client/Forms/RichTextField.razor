@@ -1,6 +1,7 @@
 @inherits LabelledFieldBase
 @implements IAsyncDisposable
 @using System.Linq.Expressions
+@using System.Net
 @using System.Text.Json
 @using System.Text.RegularExpressions
 @using Hasana.Application.Attachments
@@ -12,6 +13,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IBrowserTextArea TextArea
 @inject IBrowserDocument Document
+@inject IBrowserElements Elements
 @inject IAttachmentService Attachments
 @inject IMentionService Mentions
 @inject NavigationManager Navigation
@@ -30,6 +32,10 @@
             <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
                       value="@Value" @oninput="InputAsync"></textarea>
             <div class="editor-host"></div>
+            @if (Cover is not null)
+            {
+                <div class="editor-cover" inert>@Cover</div>
+            }
         </div>
         @if (_link is not null)
         {
@@ -70,12 +76,18 @@
 @code {
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
+    /// <summary>The formats of words in a line rather than of whole lines.</summary>
+    private static readonly IReadOnlyList<EditorFormat> WORD_FORMATS = [EditorFormat.Bold, EditorFormat.Italic, EditorFormat.Strikethrough, EditorFormat.Code];
+
     private IReadOnlyList<EditorTool> _barTools = [];
+    private IReadOnlyList<EditorTool> _menuTools = [];
     private EditorTool _mentionTool = null!;
     private EditorTool _fileTool = null!;
     private EditorTool _undoTool = null!;
     private IAsyncDisposable? _phoneWatch;
     private bool _isPhone;
+    private bool _isBarFolding;
+    private bool _isMoreOpen;
     private TableAtCursor? _table;
     private EditorFiles _files = null!;
     private PictureSize? _pictureSize;
@@ -109,6 +121,10 @@
     /// <summary>The words that show in an empty text box.</summary>
     [Parameter]
     public string? Placeholder { get; set; }
+
+    /// <summary>The text as it was read, which shows until the editor does; null for a text that was not read in the same place.</summary>
+    [Parameter]
+    public RenderFragment? Cover { get; set; }
 
     /// <summary>Where files pasted, dropped or chosen while writing go, which takes pictures only when they become Text pictures; null for a text that takes none.</summary>
     [Parameter]
@@ -181,17 +197,11 @@
 
     private string TextAreaClass => $"textarea editor-text rich-text {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
-    /// <summary>What the / menu offers: all that the bar does.</summary>
-    private IReadOnlyList<EditorTool> Tools => [.. _barTools, .. CanMention ? [_mentionTool] : Array.Empty<EditorTool>(), .. FilePlace is null ? [] : new[] { _fileTool }];
+    /// <summary>What the / menu offers: all that the bar does, first what gives a line its form or adds a piece, since no word is selected.</summary>
+    private IReadOnlyList<EditorTool> Tools => [.. _menuTools, .. CanMention ? [_mentionTool] : Array.Empty<EditorTool>(), .. FilePlace is null ? [] : new[] { _fileTool }];
 
     private RenderFragment Bar =>
         @<div class="editor-bar">
-            <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-label="@Localizer["Formatting"]" aria-labelledby="@ToolbarId @LabelId">
-                @foreach (EditorTool tool in _barTools)
-                {
-                    <EditorButton @key="tool.EnglishName" Tool="tool"/>
-                }
-            </div>
             @if (CanMention)
             {
                 <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="IsMentioning"/>
@@ -200,6 +210,23 @@
             {
                 <EditorButton Id="@($"{Id}-file-pick")" Tool="_fileTool"/>
             }
+            <div id="@ToolbarId" class="editor-toolbar overflow-row" role="toolbar" aria-label="@Localizer["Formatting"]" aria-labelledby="@ToolbarId @LabelId" @onmousedown:preventDefault>
+                @foreach (EditorTool tool in _barTools)
+                {
+                    <EditorButton @key="tool.EnglishName" Tool="tool"/>
+                }
+                <MoreActionsMenu Id="@($"{Id}-more")" ButtonText="@Localizer["MoreFormatting"]" ButtonClass="btn btn-ghost btn-sm btn-square overflow-more" MenuClass="editor-more" @bind-IsOpen="_isMoreOpen">
+                    <ButtonContent>
+                        <Icon Name="IconName.Dots" Class="size-4"/>
+                    </ButtonContent>
+                    <ChildContent>
+                        @foreach (EditorTool tool in _barTools)
+                        {
+                            <ActionButton @key="tool.EnglishName" Class="btn-ghost btn-sm" LeadingIcon="tool.Icon" Text="@tool.Name" OnClick="() => UseMoreAsync(tool)"/>
+                        }
+                    </ChildContent>
+                </MoreActionsMenu>
+            </div>
         </div>;
 
     public async ValueTask DisposeAsync()
@@ -223,6 +250,9 @@
     /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
     public Task FlushAsync() => TextArea.FlushAsync(_textArea);
 
+    /// <summary>The text as a page shows it, before the server has made its own HTML of it.</summary>
+    public async Task<string> ReadHtmlAsync() => await TextArea.ReadHtmlAsync(_textArea) ?? $"<p>{WebUtility.HtmlEncode(Value).ReplaceLineEndings("<br>")}</p>";
+
     /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
     public async Task RemoveFileAsync(long id)
     {
@@ -237,7 +267,8 @@
     {
         base.OnInitialized();
         EditorTool link = ToolOf("Link", IconName.Link, OpenLinkAsync) with { Format = "link" };
-        _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
+        _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Italic ? new[] { ToolOf(format), link } : [ToolOf(format)])];
+        _menuTools = [.. FORMATS.Except(WORD_FORMATS).Concat(WORD_FORMATS).Select(ToolOf), link];
         _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync) with { IsOnlineOnly = true };
         _fileTool = ToolOf(IsForPicturesOnly ? "TextPicture" : "PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea)) with { IsOnlineOnly = true };
         _undoTool = ToolOf("Undo", IconName.ArrowBackUp, () => ChangeWithAsync(TextArea.UndoAsync(_textArea)));
@@ -256,6 +287,12 @@
         {
             await DisposeAsync();
             return;
+        }
+
+        if (!_isPhone && !_isBarFolding)
+        {
+            _isBarFolding = true;
+            await Elements.FoldOverflowAsync(ToolbarId);
         }
 
         EditorBox? box = _menuBox ?? BoxAtCursor();
@@ -357,6 +394,7 @@
     private Task FitAsync(bool isPhone) => InvokeAsync(() =>
     {
         _isPhone = isPhone;
+        _isBarFolding &= !isPhone;
         StateHasChanged();
     });
 
@@ -424,6 +462,13 @@
     {
         await ChangeWithAsync(TextArea.ReplaceTypedAsync(_textArea, string.Empty));
         await tool.Run();
+    }
+
+    /// <summary>Does what <paramref name="tool" /> of the menu at the end of the bar does.</summary>
+    private Task UseMoreAsync(EditorTool tool)
+    {
+        _isMoreOpen = false;
+        return tool.Run();
     }
 
     private Task OpenMentionsAsync() => ChangeWithAsync(TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN));

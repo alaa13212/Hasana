@@ -1,30 +1,84 @@
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Palette
 @implements IDisposable
 @inject IOfferedForms Offered
+@inject IPaletteActions Actions
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
+@inject ILogger<CreateMenu> Logger
 
-@if (Offered.HasAny)
-{
-    <Dropdown ButtonId="create-menu" ContentId="create-menu-content" Title="@Localizer["CreateMenu"]" AriaLabel="@Localizer["CreateMenu"]" ButtonClass="btn-circle btn-ghost"
-              ContentClass="action-menu" @bind-IsOpen="_isOpen">
-        <ButtonContent>
-            <Icon Name="IconName.Plus" Class="size-5"/>
-        </ButtonContent>
-        <ChildContent>
-            <a id="create-request-work" class="btn btn-ghost btn-sm justify-start" href="@RequestWorkPage.ROUTE" @onclick="Close">
-                <Icon Name="IconName.File" Class="size-4"/>
-                @Localizer["RequestWork"]
-            </a>
-        </ChildContent>
-    </Dropdown>
-}
+<Dropdown ButtonId="@BUTTON_ID" ContentId="create-menu-content" Title="@Localizer["CreateMenu"]" AriaLabel="@Localizer["CreateMenu"]" ButtonClass="btn-primary btn-sm"
+          ContentClass="action-menu" IsOpen="_isOpen" IsOpenChanged="TurnAsync">
+    <ButtonContent>
+        <Icon Name="IconName.Plus" Class="size-4"/>
+        <span class="hidden sm:inline">@Localizer["CreateMenu"]</span>
+    </ButtonContent>
+    <ChildContent>
+        @if (_creates is null)
+        {
+            <Loading Shape="LoadingShape.Lines" RowCount="2"/>
+        }
+        else
+        {
+            @foreach (PaletteEntry entry in _creates)
+            {
+                <ActionButton @key="entry.Key" Id="@($"create-{entry.Key}")" Class="btn-ghost btn-sm" Text="@entry.Names[0]" LeadingIcon="entry.Icon" Shortcut="entry.Shortcut" OnClick="() => PickAsync(entry)"/>
+            }
+            @if (Offered.HasAny)
+            {
+                <a id="create-request-work" class="btn btn-ghost btn-sm justify-start" href="@RequestWorkPage.ROUTE" @onclick="Close">
+                    <Icon Name="IconName.File" Class="size-4"/>
+                    @Localizer["RequestWork"]
+                </a>
+            }
+            else if (_creates.Count == 0)
+            {
+                <p id="create-none" class="create-menu-none text-muted">@Localizer[_didFail ? "CreateMenuFailed" : "CreateMenuNone"]</p>
+            }
+        }
+    </ChildContent>
+</Dropdown>
 
 @code {
+    private const string BUTTON_ID = "create-menu";
+
+    /// <summary>What the person may create; null until it is read.</summary>
+    private IReadOnlyList<PaletteEntry>? _creates;
+
     private bool _isOpen;
+    private bool _didFail;
 
     protected override void OnInitialized() => Offered.Changed += Refresh;
 
     public void Dispose() => Offered.Changed -= Refresh;
+
+    private async Task TurnAsync(bool isOpen)
+    {
+        _isOpen = isOpen;
+        if (!isOpen)
+            return;
+
+        try
+        {
+            _creates = await Actions.ReadCreatesAsync(CancellationToken.None);
+            _didFail = false;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Create menu: reading what the person may create failed; keeping what was read before.");
+            _creates ??= [];
+            _didFail = _creates.Count == 0;
+        }
+    }
+
+    private async Task PickAsync(PaletteEntry entry)
+    {
+        _isOpen = false;
+        if (entry.Href is { } href)
+            Navigation.NavigateTo(href);
+        else
+            await entry.ActAsync();
+    }
 
     private void Close() => _isOpen = false;
 

@@ -24,6 +24,9 @@ public sealed record ActivityView(
     /// <summary>The value of a Custom field that the change replaced; null for none and for any other kind.</summary>
     public string? Replaced { get; init; }
 
+    /// <summary>The id of the team, project or task the entry names, when the reader may open its page; null otherwise.</summary>
+    public long? OpenTargetId { get; init; }
+
     /// <summary>The id of the project it names; null for none.</summary>
     public long? ProjectId { get; init; }
 
@@ -47,6 +50,7 @@ public sealed record ActivityView(
         {
             Id = entry.Id,
             Replaced = entry.Replaced,
+            OpenTargetId = readout.IsTargetOpen ? entry.TargetId : null,
             ProjectId = entry.Kind.Target() == ActivityTarget.Project ? entry.TargetId : null,
             RelatedTaskId = entry.Kind.Target() == ActivityTarget.RelatedTask && entry.To is not null ? entry.TargetId : null,
             SetOffBy = readout.IsRuleKnown && entry.SetOffByKind is { } kind ? ActorSummary.Of(entry.SetOffBy, kind) : null,

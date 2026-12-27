@@ -36,6 +36,16 @@ public sealed record AttachmentView(
         .Select(attachment => From(attachment, canRemove(attachment)))
         .ToList();
 
+    /// <summary>The file <paramref name="uploaded" /> on a comment that is being sent, before Hasana has read it with the others.</summary>
+    public static AttachmentView BeingAdded(UploadedFile uploaded, DateTimeOffset now) => new(uploaded.Id, uploaded.Name, Url: null, uploaded.Size, HasSmallCopy: false, AddedBy: null, now);
+
+    /// <summary>The <paramref name="links" /> of a comment that is being sent, with ids below zero until Hasana gives them theirs.</summary>
+    public static IEnumerable<AttachmentView> BeingAdded(IEnumerable<NewLinkForm> links, DateTimeOffset now) =>
+        links.Select((link, index) => new AttachmentView(-1 - index, link.Name.Length > 0 ? link.Name : link.Url, link.Url, Size: 0, HasSmallCopy: false, AddedBy: null, now));
+
+    /// <summary>The attachment told from others by <paramref name="id" /> and added by <paramref name="adder" />.</summary>
+    public AttachmentView Told(long id, PersonSummary? adder) => this with { Id = id, AddedBy = adder };
+
     /// <summary>The view of <paramref name="attachment" />, which needs whoever added it loaded.</summary>
     public static AttachmentView From(Attachment attachment, bool canRemove) =>
         new(attachment.Id, attachment.Name, attachment.Url, attachment.Size,

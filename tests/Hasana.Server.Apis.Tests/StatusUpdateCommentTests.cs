@@ -165,6 +165,25 @@ public sealed class StatusUpdateCommentTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task Only_the_author_edits_a_comment_and_only_whom_it_newly_mentions_is_told()
+    {
+        long comment = await CommentAsync(_omar, On(_update, "Mine."));
+        int before = (await ToldAsync(_sami)).Count;
+        EditCommentForm form = new() { CommentId = comment, Body = $"Ours, [Sami](hasana:person/{_sami.Id})" };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.CommentChangeNotAllowed, () => Comments(_mona).EditCommentAsync(form, Ct));
+        await Comments(_omar).EditCommentAsync(form, Ct);
+        await Comments(_omar).EditCommentAsync(new EditCommentForm { CommentId = comment, Body = form.Body + "!" }, Ct);
+
+        Assert.Equal(before + 1, (await ToldAsync(_sami)).Count);
+        CommentView read = Assert.Single(await ReadAsync(_mona, _update));
+        Assert.Contains("Ours", read.BodyHtml);
+        Assert.NotNull(read.EditedAt);
+        Assert.Null(read.Markdown);
+        Assert.NotNull(Assert.Single(await ReadAsync(_omar, _update)).Markdown);
+    }
+
+    [Fact]
     public async Task A_workspace_admin_restores_anyone_s_deleted_comment_from_the_deleted_list()
     {
         long comment = await CommentAsync(_omar, On(_update, "Gone for now."));

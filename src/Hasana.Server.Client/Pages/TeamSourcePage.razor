@@ -1,4 +1,5 @@
 @attribute [Route(TeamSourcePage.ROUTE)]
+@layout SettingsArea
 @inherits ActingComponentBase
 @using Hasana.Application.Teams
 @using Hasana.Application.TeamSources
@@ -39,7 +40,7 @@
                     <ToggleField Id="mapping-is-admin" Label="@Localizer["GroupIsWorkspaceAdmin"]" @bind-Value="_form.IsWorkspaceAdmin"/>
                     @if (!_form.IsWorkspaceAdmin)
                     {
-                        <OptionField TValue="long?" Id="mapping-team" Label="@Localizer["Team"]" Items="TeamChoices" ItemText="TeamText" @bind-Value="_form.TeamId"/>
+                        <NamedField TValue="long?" Id="mapping-team" Kind="NamedKind.Team" Label="@Localizer["Team"]" Items="TeamChoices" ItemText="TeamText" @bind-Value="_form.TeamId"/>
                         <EnumField TEnum="TeamRole" Id="mapping-role" Label="@Localizer["Role"]" @bind-Value="_form.Role"/>
                     }
                 </FormDialog>

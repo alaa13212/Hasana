@@ -15,18 +15,15 @@ public sealed class GoalsQuery
     /// <summary>The id of the team, for <see cref="GoalScope.Team" />.</summary>
     public long? TeamId { get; set; }
 
-    /// <summary>The first day of the Goal period the goals run for; null for any.</summary>
-    public DateOnly? PeriodStartsOn { get; set; }
+    /// <summary>The Goal periods the goals run for, any of them; empty for every period.</summary>
+    public IReadOnlyList<GoalPeriodDates> Periods { get; set; } = [];
 
-    /// <summary>The last day of the Goal period the goals run for; null for any.</summary>
-    public DateOnly? PeriodEndsOn { get; set; }
+    /// <summary>How the goals are going, any of these ways; empty for every way.</summary>
+    [DefinedValues(Refusal.UnknownStatusUpdateValue)]
+    public IReadOnlyList<GoalStatusFilter> Statuses { get; set; } = [];
 
-    /// <summary>How the goals are going; null for any way.</summary>
-    [DefinedValue(Refusal.UnknownStatusUpdateValue)]
-    public GoalStatusFilter? Status { get; set; }
-
-    /// <summary>The id of the Goal owner; null for any or none.</summary>
-    public long? OwnerId { get; set; }
+    /// <summary>The ids of the Goal owners, any of them, null for a goal without one; empty for every goal.</summary>
+    public IReadOnlyList<long?> OwnerIds { get; set; } = [];
 
     /// <summary>Whether closed goals are listed with the open ones.</summary>
     public bool IsClosedShown { get; set; }

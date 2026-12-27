@@ -6,6 +6,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
@@ -14,13 +15,13 @@
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.ProjectEdits
 @using Hasana.Server.Client.ProjectTemplates
-@using Hasana.Server.Client.Reading
-@using Hasana.RemoteService
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
+@inject IProjectEditor Editor
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
 @inject ISelection Selection
@@ -38,7 +39,7 @@ else
 {
     <PaneLayout @key="ProjectId">
         <ChildContent>
-            @if (_detail is not { } detail)
+            @if (Loaded is not { } detail)
             {
                 <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
                 return;
@@ -49,7 +50,7 @@ else
                     <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                 </Beside>
                 <Facts>
-                    <p id="owned-by">@Localizer.WithUserText("OwnedBy", detail.TeamName)</p>
+                    <a id="owned-by" class="link link-hover" href="@TeamLink.PathOf(detail.TeamId)">@Localizer.WithUserText("OwnedBy", detail.TeamName)</a>
                     <span aria-hidden="true">·</span>
                     <span>@Localizer.Name(detail.Kind)</span>
                     <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
@@ -59,10 +60,10 @@ else
                     }
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
-                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnChanged="ReloadAsync"/>
+                        <ProjectDateRange @key="ProjectId" ProjectId="ProjectId" Dates="detail.Dates" CanEdit="detail.CanEdit" OnEdit="EditAsync"/>
                     }
                 </Facts>
-                <Actions>
+                <Menu>
                     <MoreActionsMenu Id="project-actions" @bind-IsOpen="_isMenuOpen">
                         <a id="project-settings" class="btn btn-ghost btn-sm justify-start" href="@ProjectSettingsPage.RouteOf(ProjectId)">
                             <Icon Name="IconName.Settings" Class="size-4"/>
@@ -104,7 +105,7 @@ else
                             </ActionButton>
                         }
                     </MoreActionsMenu>
-                </Actions>
+                </Menu>
             </PageHeading>
 
             @if (!IsDayListed)
@@ -143,13 +144,18 @@ else
                 <div class="view-toolbar">
                     @if (detail.CanEdit)
                     {
-                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
+                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
                     }
+                    @Narrowed
                     <div class="view-tools">
                         @FilterOf(detail)
                         <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                     </div>
                 </div>
+            }
+            else if (IsTimeline || IsCalendar)
+            {
+                @Narrowed
             }
 
             @if (!IsDayListed)
@@ -158,9 +164,9 @@ else
             }
             @if (IsOverview)
             {
-                @if (_overview is { } overview)
+                @if (_overview.Shown is not null)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Name="@detail.Name" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Name="@detail.Name" Kind="detail.Kind" Changes="_overview" OnEdit="EditAsync" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
                 }
                 else
                 {
@@ -169,7 +175,7 @@ else
             }
             else if (IsDecisions)
             {
-                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenFromPageAsync(id, false)"/>
+                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenFromPageAsync(id)"/>
             }
             else if (IsReport)
             {
@@ -177,28 +183,28 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
-                <CalendarView Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
+                <CalendarView Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
+                <Board @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
         </ChildContent>
         <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" IsNameSelected="_isNameSelected" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
-                          OnChanged="ReloadAsync">
+            <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id)"
+                          OnMade="made => _changes.FollowAsync(detail => detail.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync">
                 <Otherwise>
                     <LinkedFile/>
                 </Otherwise>
@@ -213,14 +219,12 @@ else
 
     private const int PROJECT_TAB_COUNT = 7;
 
-    private static readonly string PROJECT = RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetProjectAsync));
-
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
 
-    private ProjectDetail? _detail;
+    private readonly ShownWithChanges<ProjectDetail> _changes;
+    private readonly ShownWithChanges<ProjectOverview> _overview;
     private WorkingCalendar? _calendar;
-    private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
     private int? _windowDays;
@@ -229,7 +233,6 @@ else
     private bool _isDoneGrouped;
     private long? _openTaskId;
     private long? _namedTaskId;
-    private bool _isNameSelected;
     private int _opening;
     private OpenTaskPane? _pane;
     private bool _isMenuOpen;
@@ -251,7 +254,10 @@ else
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    public ProjectDetail? Detail => IsMissing ? null : _detail;
+    /// <summary>The project as last read, with the changes made here since; null until it is read.</summary>
+    private ProjectDetail? Loaded => _changes.Shown;
+
+    public ProjectDetail? Detail => IsMissing ? null : Loaded;
 
     public IReadOnlyList<ProjectTab> Tabs =>
     [
@@ -259,16 +265,22 @@ else
         new("view-list", "ViewList", IconName.LayoutList, WithPageState(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
         new("view-board", "ViewBoard", IconName.LayoutBoard, WithPageState(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
         new("view-calendar", "ViewCalendar", IconName.Calendar, WithPageState(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan)).WithShow(PickedCompletionFilter)) { IsSelected = IsCalendar },
-        .. _detail?.Kind == ProjectKind.Delivery
+        .. Loaded?.Kind == ProjectKind.Delivery
             ? [new ProjectTab("view-timeline", "ViewTimeline", IconName.Timeline, WithPageState(ProjectLink.TimelinePathOf(ProjectId))) { IsSelected = IsTimeline }]
             : Array.Empty<ProjectTab>(),
         new("view-decisions", "ViewDecisions", IconName.Decision, ProjectLink.DecisionsPathOf(ProjectId)) { IsSelected = IsDecisions },
         new("view-report", "ViewReport", IconName.Report, ProjectLink.ReportPathOf(ProjectId)) { IsSelected = IsReport },
     ];
 
+    public ProjectPage()
+    {
+        _changes = new ShownWithChanges<ProjectDetail>(StateHasChanged);
+        _overview = new ShownWithChanges<ProjectOverview>(StateHasChanged);
+    }
+
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
-        : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : Loaded is not null ? [new(LiveItemKind.Project, ProjectId)]
         : [];
 
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
@@ -278,6 +290,13 @@ else
     {
         Page.Leave(this);
         return base.DisposeAsync();
+    }
+
+    /// <summary>Shows <paramref name="edit" /> on the header and the Overview at once and sends it.</summary>
+    private Task EditAsync(ProjectEditBase edit)
+    {
+        Lazy<Task> sending = new(() => Editor.SendAsync(edit));
+        return ActAsync(() => Task.WhenAll(_changes.MakeAsync(detail => detail.With(edit), () => sending.Value), _overview.MakeAsync(overview => overview.With(edit), () => sending.Value)));
     }
 
     public Task PinAsync(bool isPinned) => ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
@@ -292,7 +311,7 @@ else
     {
         base.TakeUpAddress();
         if (OpenTask != _namedTaskId && OpenTask is { } taskId)
-            Open(taskId, false);
+            Open(taskId);
 
         _namedTaskId = OpenTask;
         TakeUpShow();
@@ -315,23 +334,35 @@ else
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
-        ViewLayout layout = Layout;
-        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(layout), cancellationToken);
-        if (layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog)
-            detail = await ProjectService.GetProjectAsync(QueryFor(ViewLayout.List), cancellationToken);
+        Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
+        Task overview = IsOverview ? _overview.ReadAsync(() => OverviewService.GetOverviewAsync(ProjectId, cancellationToken)) : Task.CompletedTask;
+        await _changes.ReadAsync(async () =>
+        {
+            ProjectDetail detail = await ReadDetailAsync(cancellationToken);
+            _calendar = await calendar;
+            await WhenSettledAsync(cancellationToken);
+            return detail;
+        });
+        StateHasChanged();
+        await overview;
+        if (!IsOverview)
+            _overview.Clear();
 
-        _detail = detail;
-        _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
         if (IsHeaderOnly)
             return;
 
-        if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
-            _ownWindowDays = _detail.WindowDays;
+        if (_windowDays is null && _since is null && Loaded?.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
+            _ownWindowDays = Loaded.WindowDays;
     }
 
-    protected override AskedRead? AskEarly(IEarlyAnswers early) =>
-        OpenTask is null && NamedView is null ? early.Ask<ProjectDetail>(new EarlyRead(PROJECT, RemoteJson.ToElement(QueryFor(Layout)))) : null;
+    private async Task<ProjectDetail> ReadDetailAsync(CancellationToken cancellationToken)
+    {
+        ViewLayout layout = Layout;
+        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(layout), cancellationToken);
+        return layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog
+            ? await ProjectService.GetProjectAsync(QueryFor(ViewLayout.List), cancellationToken)
+            : detail;
+    }
 
     /// <summary>The shape of what the address names, before it is read.</summary>
     private LoadingShape ShapeShown =>
@@ -367,7 +398,7 @@ else
         };
     }
 
-    protected override TaskFilter? OwnCompletionFilter => _detail is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
+    protected override TaskFilter? OwnCompletionFilter => Loaded is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
 
     /// <summary>The layout named by the address that is read from the server otherwise than the List and the Board are; null for one of those.</summary>
     private ViewLayout? NamedDateLayout => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
@@ -376,8 +407,8 @@ else
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
-        _detail = null;
-        _overview = null;
+        _changes.Clear();
+        _overview.Clear();
         _openTaskId = null;
         _namedTaskId = null;
         _takenShow = null;
@@ -394,6 +425,8 @@ else
         _expandedHere.Clear();
         _foldedHere.Clear();
     }
+
+    protected override bool IsReadAhead => NamedView is null;
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
 
@@ -433,7 +466,7 @@ else
     /// <summary>Keeps the project among those opened last.</summary>
     protected override async Task OnLoadedAsync()
     {
-        if (Me is not null && _detail is not null && _keptProjectId != ProjectId)
+        if (Me is not null && Loaded is not null && _keptProjectId != ProjectId)
         {
             _keptProjectId = ProjectId;
             await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Project, ProjectId));
@@ -443,7 +476,7 @@ else
     }
 
     /// <summary>The layout the address names, or the List in place of the Timeline a Backlog has none of.</summary>
-    private ViewLayout Layout => LayoutAddress.Read(View) is var named && named == ViewLayout.Timeline && _detail?.Kind == ProjectKind.Backlog ? ViewLayout.List : named;
+    private ViewLayout Layout => LayoutAddress.Read(View) is var named && named == ViewLayout.Timeline && Loaded?.Kind == ProjectKind.Backlog ? ViewLayout.List : named;
 
     private bool IsBoard => Layout == ViewLayout.Board;
 
@@ -464,18 +497,18 @@ else
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+        ActAsync(() => _pane!.FollowAsync(request, _changes.MakeAsync(detail => detail.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     private Task SetArchivedAsync(bool isArchived)
     {
         _isMenuOpen = false;
-        return ActAsync(() => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None));
+        return ActAsync(() => _changes.MakeAsync(detail => detail.Archived(isArchived), () => ProjectService.SetArchivedAsync(new ProjectArchiveForm { ProjectId = ProjectId, IsArchived = isArchived }, CancellationToken.None)));
     }
 
     private Task ReopenAsync()
     {
         _isMenuOpen = false;
-        return ActAsync(() => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None));
+        return ActAsync(() => _changes.MakeAsync(detail => detail.Reopened(), () => ProjectService.SetCompletedAsync(new ProjectCompletionForm { ProjectId = ProjectId, IsCompleted = false }, CancellationToken.None)));
     }
 
     /// <summary>Expands or folds a task's subtasks on this screen alone, until the reader leaves the Timeline.</summary>
@@ -515,22 +548,21 @@ else
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
 
     /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>
-    private Task OpenFromPageAsync(long taskId, bool isNameSelected)
+    private Task OpenFromPageAsync(long taskId)
     {
         return _pane?.AskBeforeAsync(OpenAsync) ?? OpenAsync();
 
         Task OpenAsync()
         {
-            Open(taskId, isNameSelected);
+            Open(taskId);
             StateHasChanged();
             return Task.CompletedTask;
         }
     }
 
-    private void Open(long taskId, bool isNameSelected)
+    private void Open(long taskId)
     {
         _openTaskId = taskId;
-        _isNameSelected = isNameSelected;
         _opening++;
     }
 
@@ -556,15 +588,20 @@ else
 
     private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 
-    private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
-        @if (IsTimeline || IsCalendar)
-        {
-            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
-        }
-        else
-        {
-            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
-        }
-    </FilterBuilder>;
+    private RenderFragment Narrowed => @<FilterBar @key="@($"bar-{ProjectId}")" ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>;
+
+    private RenderFragment FilterOf(ProjectDetail detail) =>
+        @<text>
+            <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)">
+                @if (IsTimeline || IsCalendar)
+                {
+                    <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
+                }
+                else
+                {
+                    <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+                }
+            </ShowTasksMenu>
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+        </text>;
 }

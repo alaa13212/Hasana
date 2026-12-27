@@ -15,6 +15,9 @@ public sealed record TaskPaneReading
 
     public required TaskDetail? Parent { get; init; }
 
+    /// <summary>What the caller may change of each subtask.</summary>
+    public required IReadOnlyList<TaskRowRights>? SubtaskRights { get; init; }
+
     /// <summary>The people of the task's team it can be assigned to.</summary>
     public required IReadOnlyList<PersonSummary>? Assignable { get; init; }
 

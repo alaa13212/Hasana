@@ -80,7 +80,7 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_match_whose_parent_is_not_in_the_list_shows_at_the_top_and_a_goal_folds_open_on_matches_alone()
     {
         GoalsQuery firstQuarter = OfArt();
-        (firstQuarter.PeriodStartsOn, firstQuarter.PeriodEndsOn, firstQuarter.OpenedIds) = (new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31), [_installs]);
+        (firstQuarter.Periods, firstQuarter.OpenedIds) = ([GoalPeriodDates.From(YEAR.PeriodOf(GoalPeriodKind.Quarter, 1))], [_installs]);
         GoalList filtered = await ReadAsync(_omar, firstQuarter);
         Assert.Equal([_installs], IdsOf(filtered.Goals));
         Assert.Equal([_android], IdsOf(filtered.SubgoalsOf(_installs)));
@@ -88,7 +88,7 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
         await Goals(_lina).SetOwnerAsync(new GoalOwnerForm { GoalId = _growth }, Ct);
         Assert.Equal([_installs], IdsOf((await ReadAsync(_lina, new GoalsQuery { Scope = GoalScope.Mine })).Goals));
         GoalsQuery ofLina = OfArt();
-        ofLina.OwnerId = _lina.Id;
+        ofLina.OwnerIds = [_lina.Id];
         Assert.Equal([_installs], IdsOf((await ReadAsync(_omar, ofLina)).Goals));
 
         await CloseAsync(_growth);
@@ -119,7 +119,50 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([_installs, _airFirst], await WithStatusAsync(GoalStatusFilter.NoStatus));
         Assert.Equal([lateButClosed], await WithStatusAsync(GoalStatusFilter.Achieved));
         Assert.Empty(await WithStatusAsync(GoalStatusFilter.OffTrack));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdateValue, () => ReadAsync(_omar, new GoalsQuery { Status = (GoalStatusFilter)99 }));
+        Assert.Equal(new[] { late, _growth, lateButClosed }.Order(), (await WithStatusAsync(GoalStatusFilter.Overdue, GoalStatusFilter.OnTrack, GoalStatusFilter.Achieved)).Order());
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdateValue, () => ReadAsync(_omar, new GoalsQuery { Statuses = [GoalStatusFilter.OnTrack, (GoalStatusFilter)99] }));
+    }
+
+    [Fact]
+    public async Task Any_of_several_periods_and_owners_narrow_the_list_no_owner_among_them()
+    {
+        await Goals(_lina).SetOwnerAsync(new GoalOwnerForm { GoalId = _android }, Ct);
+        GoalsQuery query = OfArt();
+        query.OwnerIds = [null, _huda.Id];
+        Assert.Equal(new[] { _android, _airFirst }.Order(), IdsOf((await ReadAsync(_omar, query)).Goals).Order());
+
+        query.Periods = [GoalPeriodDates.From(YEAR.PeriodOf(GoalPeriodKind.Half, 1)), GoalPeriodDates.From(YEAR.PeriodOf(GoalPeriodKind.Year, 1))];
+        Assert.Equal([_airFirst], IdsOf((await ReadAsync(_omar, query)).Goals));
+    }
+
+    [Fact]
+    public async Task A_list_counts_how_its_goals_are_going_whatever_status_it_is_narrowed_to()
+    {
+        await PostAsync((_growth, GoalStatus.OnTrack));
+        await PostAsync((_android, GoalStatus.AtRisk));
+        await PostAsync((_installs, GoalStatus.AtRisk));
+        GoalsQuery query = OfArt();
+        query.Statuses = [GoalStatusFilter.OnTrack];
+
+        GoalList list = await ReadAsync(_omar, query);
+
+        Assert.Equal((1, 2, 1, 0, 4), (list.CountOf(GoalStatusFilter.OnTrack), list.CountOf(GoalStatusFilter.AtRisk), list.CountOf(GoalStatusFilter.NoStatus), list.CountOf(GoalStatusFilter.OffTrack), list.Total));
+        query.OwnerIds = [_huda.Id];
+        Assert.Equal([new GoalStatusCount(GoalStatusFilter.NoStatus, 1)], (await ReadAsync(_omar, query)).Counts);
+    }
+
+    [Fact]
+    public async Task Each_goal_says_whether_the_reader_may_change_it()
+    {
+        GoalsQuery query = OfArt();
+        query.OpenedIds = [_growth];
+
+        GoalList ofLina = await ReadAsync(_lina, query);
+        GoalList ofOmar = await ReadAsync(_omar, query);
+
+        Assert.True(Assert.Single(ofLina.Goals).CanEdit);
+        Assert.Equal([(_installs, true), (_airFirst, false)], ofLina.SubgoalsOf(_growth).Select(row => (row.Goal.Id, row.CanEdit)));
+        Assert.DoesNotContain(ofOmar.Goals.Concat(ofOmar.SubgoalsOf(_growth)), row => row.CanEdit);
     }
 
     [Fact]
@@ -143,10 +186,10 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
         await Connections(_workspace.Admin).ConnectAsync(new GoalItemForm { GoalId = whole, Kind = GoalItemKind.Goal, ItemId = _installs }, Ct);
         await PostAsync((_android, GoalStatus.AtRisk));
 
-        GoalsQuery atRisk = new() { Status = GoalStatusFilter.AtRisk, OwnerId = _lina.Id };
+        GoalsQuery atRisk = new() { Statuses = [GoalStatusFilter.AtRisk], OwnerIds = [_lina.Id] };
         Assert.Equal([_android], IdsOf((await ReadAsync(_omar, atRisk)).Goals));
         GoalsQuery ofHuda = OfArt();
-        ofHuda.OwnerId = _huda.Id;
+        ofHuda.OwnerIds = [_huda.Id];
         Assert.Equal([_airFirst], IdsOf((await ReadAsync(_omar, ofHuda)).Goals));
         GoalList unfiltered = await ReadAsync(_omar, new GoalsQuery());
         Assert.Contains(whole, IdsOf(unfiltered.Goals));
@@ -182,14 +225,14 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await Goals(_huda).SetVisibilityAsync(new GoalVisibilityForm { GoalId = _airFirst, Visibility = ItemVisibility.Private }, Ct);
         GoalsQuery ofHuda = OfArt();
-        ofHuda.OwnerId = _huda.Id;
+        ofHuda.OwnerIds = [_huda.Id];
 
         GoalList list = await ReadAsync(_omar, ofHuda);
 
         Assert.Empty(list.Goals);
         Assert.Equal([_huda.Id, _lina.Id], list.Owners.Select(owner => owner.Id));
         Assert.DoesNotContain(YEAR.PeriodOf(GoalPeriodKind.Half, 1), list.Periods);
-        ofHuda.OwnerId = _omar.Id;
+        ofHuda.OwnerIds = [_omar.Id];
         Assert.Equal([_lina.Id, _omar.Id], (await ReadAsync(_omar, ofHuda)).Owners.Select(owner => owner.Id));
         Assert.Equal([_lina.Id], (await ReadAsync(_omar, OfArt())).Owners.Select(owner => owner.Id));
     }
@@ -226,11 +269,11 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
 
     private Task<GoalList> ReadAsync(TestWorkspace.Member member, GoalsQuery query) => Goals(member).GetGoalsAsync(query, Ct);
 
-    /// <summary>The ids of the goals at the top of Art's list, closed ones shown, that <paramref name="status" /> leaves.</summary>
-    private async Task<IEnumerable<long>> WithStatusAsync(GoalStatusFilter status)
+    /// <summary>The ids of the goals at the top of Art's list, closed ones shown, that <paramref name="statuses" /> leaves.</summary>
+    private async Task<IEnumerable<long>> WithStatusAsync(params GoalStatusFilter[] statuses)
     {
         GoalsQuery query = OfArt();
-        (query.Status, query.IsClosedShown) = (status, true);
+        (query.Statuses, query.IsClosedShown) = (statuses, true);
         return IdsOf((await ReadAsync(_omar, query)).Goals);
     }
 

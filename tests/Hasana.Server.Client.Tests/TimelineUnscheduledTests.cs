@@ -193,9 +193,9 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("#timeline-unscheduled-task-22", 0)]
-    [InlineData("#timeline-unscheduled-task-22 .timeline-task-name", 1)]
-    public void A_click_opens_the_task_with_its_name_selected_when_it_lands_there(string target, int selections)
+    [InlineData("#timeline-unscheduled-task-22")]
+    [InlineData("#timeline-unscheduled-task-22 .timeline-task-name")]
+    public void A_click_opens_the_task_without_selecting_its_name(string target)
     {
         UseLanguage("en");
         StubBrowserElements elements = new();
@@ -206,7 +206,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
 
         Assert.Single(page.FindAll("#task-pane-heading"));
         Assert.Equal("true", page.Find("#timeline-unscheduled-task-22").GetAttribute("aria-current"));
-        Assert.Equal(selections, elements.Selections);
+        Assert.Equal(0, elements.Selections);
     }
 
     private static IEnumerable<string> Names(IRenderedComponent<ProjectPage> page, string listId) => page.FindAll($"#{listId} .timeline-task-name").Select(name => name.TextContent.Trim());

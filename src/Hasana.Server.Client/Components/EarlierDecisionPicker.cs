@@ -12,8 +12,6 @@ public sealed class EarlierDecisionPicker : SearchPickerBase<SupersededDecisionV
     [Inject]
     private IStringLocalizer<Strings> Localizer { get; set; } = null!;
 
-    protected override string KeyOf(SupersededDecisionView item) => item.Key.ToString();
-
     protected override string NameOf(SupersededDecisionView item) => item.What ?? string.Empty;
 
     protected override string? DetailOf(SupersededDecisionView item) => item.TaskName;

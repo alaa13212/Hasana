@@ -12,6 +12,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -122,14 +123,13 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
             .Add(component => component.Detail, waiting)
+            .Add(component => component.Changes, waiting.Shown())
             .Add(component => component.Teams, []));
 
-        triage.Find("#triage-more-button").Click();
         triage.Find("#decline-reason").Change("Out of scope");
         triage.Find("#decline-task-form").Submit();
 
         AssertDeclineOffered(message, headline);
-        triage.WaitForAssertion(() => Assert.Equal("false", triage.Find("#triage-more-button").GetAttribute("aria-expanded")));
     }
 
     [Theory]
@@ -143,11 +143,13 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
+            .Add(component => component.Change, change => change.Send())
             .Add(component => component.LinkOf, id => $"/tasks/{id}"));
 
         triage.Find("#intake-actions-21-button").Click();
-        triage.Find("#intake-decline-reason-21").Change("Out of scope");
-        triage.Find("#intake-decline-21-form").Submit();
+        triage.Find("#intake-decline-21").Click();
+        triage.Find("#intake-decline-reason").Change("Out of scope");
+        triage.Find("#intake-decline-form").Submit();
 
         AssertDeclineOffered(message, headline);
     }

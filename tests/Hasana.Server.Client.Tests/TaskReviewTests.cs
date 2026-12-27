@@ -15,6 +15,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -33,21 +34,23 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Request approval", "Reviewers", "Approval rule", "All reviewers", "Any one reviewer", "A number of reviewers", "Approvals needed")]
-    [InlineData("ar", "طلب الموافقة", "المراجعون", "قاعدة الموافقة", "جميع المراجعين", "أي مراجع واحد", "عدد من المراجعين", "عدد الموافقات المطلوبة")]
+    [InlineData("en", "Request approval", "Ask Reviewers to approve this by", "Approval rule", "All reviewers", "Any one reviewer", "A number of reviewers", "Approvals needed")]
+    [InlineData("ar", "طلب الموافقة", "اطلب من المراجعون الموافقة على هذا في موعد أقصاه", "قاعدة الموافقة", "جميع المراجعين", "أي مراجع واحد", "عدد من المراجعين", "عدد الموافقات المطلوبة")]
     public void Request_approval_asks_for_reviewers_and_the_rule_with_no_default_reviewer(
-        string code, string title, string reviewers, string rule, string all, string any, string number, string needed)
+        string code, string title, string sentence, string rule, string all, string any, string number, string needed)
     {
         UseLanguage(code);
 
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(title, pane.Find("#request-approval-open").TextContent.Trim());
-        Assert.Equal(reviewers, pane.Find("label:has(> #review-reviewers-0) > span").TextContent);
-        Assert.Empty(pane.FindAll("#review-reviewers-0-picked li"));
-        Assert.Empty(pane.FindAll("#review-rule-0"));
-        pane.Find("#review-reviewers-0").Change("2");
-        pane.Find("#review-reviewers-0").Change("1");
+        Assert.Empty(pane.FindAll("#request-approval-form"));
+        pane.Find("#request-approval-open").Click();
+        string label = pane.Find("#review-reviewers-0").GetAttribute("aria-label")!;
+        Assert.StartsWith(sentence.Split(label)[0], pane.Find(".ask-sentence").TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Contains(sentence.Split(label)[1].Trim(), pane.Find(".ask-sentence").TextContent, StringComparison.Ordinal);
+        Assert.Empty(pane.FindAll(".asked-party, #review-rule-0"));
+        PickBoth(pane);
         Assert.Equal(rule, pane.Find("label:has(> #review-rule-0) > span").TextContent);
         Assert.Equal([all, any, number], pane.FindAll("#review-rule-0 option").Select(option => option.TextContent));
         Assert.Empty(pane.FindAll("#review-approvals-0"));
@@ -57,13 +60,24 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Request_approval_opens_on_the_reviewer_when_nobody_is_suggested()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#request-approval-open").Click();
+
+        StubBrowserElements elements = (StubBrowserElements)Services.GetRequiredService<IBrowserElements>();
+        pane.WaitForAssertion(() => Assert.Equal("review-reviewers-0", elements.Focused[^1]));
+    }
+
+    [Fact]
     public void Request_approval_sends_the_reviewers_picked_and_the_rule()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
-        pane.Find("#review-reviewers-0").Change("2");
-        pane.Find("#review-reviewers-0").Change("1");
+        pane.Find("#request-approval-open").Click();
+        PickBoth(pane);
         pane.Find("#review-rule-0").Change("2");
         pane.Find("#review-approvals-0").Change("1");
         pane.Find("#request-approval-form").Submit();
@@ -80,6 +94,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show();
 
+        pane.Find("#request-approval-open").Click();
         pane.Find("#request-approval-form").Submit();
 
         Assert.Equal("Pick at least one reviewer.", pane.Find("#review-reviewers-0-refusal").TextContent);
@@ -226,9 +241,10 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR], [], [], []));
         IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#request-approval-open").Click();
 
         Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0"));
-        Assert.Equal(required, pane.Find("#review-reviewers-0-picked .badge").TextContent);
+        Assert.Equal(required, pane.Find("#review-reviewers-0-asked .is-locked .text-muted").TextContent);
         Assert.Empty(pane.FindAll($"#review-reviewers-0-remove-{DefaultServerAnswers.OMAR.Id}"));
         Assert.Equal(add, pane.Find("#add-deliverable").TextContent.Trim());
         pane.Find("#add-deliverable").Click();
@@ -240,8 +256,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         pane.Find("#review-name-0").Change("video");
         pane.Find("#review-name-1").Change("poster");
         pane.Find("#review-optional-1").Change(true);
-        pane.Find($"#review-reviewers-1-remove-{DefaultServerAnswers.OMAR.Id}").Click();
-        pane.Find("#review-reviewers-1").Change("2");
+        pane.Pick("review-reviewers-1", 1);
         pane.Find("#request-approval-form").Submit();
 
         IReadOnlyList<DeliverableForm> sent = Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables;
@@ -320,7 +335,11 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Reviewed(Deliverable(ReviewOutcome.Pending) with { CanAnswer = true });
         IRenderedComponent<TaskPane> pane = Show();
 
-        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-form-5 button[type=submit]").Select(button => button.TextContent.Trim()));
+        Assert.Equal([approve, changes, reject, comment], pane.FindAll("#verdict-form-5 button").Select(button => button.TextContent.Trim()));
+        Assert.Empty(pane.FindAll("#verdict-comment-5"));
+        pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
+        Assert.Equal([changes], pane.FindAll("#verdict-form-5 button[type=submit]").Select(button => button.TextContent.Trim()));
+        AssertFitsAPhone(pane);
         pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
         Assert.Equal(missing, pane.Find("#verdict-comment-5-refusal").TextContent);
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
@@ -406,12 +425,12 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Equal(edit, pane.Find("#change-review-open").TextContent.Trim());
+        pane.Find("#change-review-open").Click();
         Assert.Equal(save, pane.Find("#change-review-form button[type=submit]").TextContent.Trim());
         Assert.Equal(cancel, pane.Find("#cancel-review").TextContent.Trim());
         Assert.Equal("1", pane.Find("#review-approvals-0").GetAttribute("value"));
         AssertFitsAPhone(pane);
-        pane.Find("#review-reviewers-0").Change("1");
-        pane.Find($"#review-reviewers-0-remove-{DefaultServerAnswers.SARA.Id}").Click();
+        pane.Pick("review-reviewers-0", 0);
         pane.Find("#review-rule-0").Change("0");
         pane.Find("#change-review-form").Submit();
 
@@ -492,17 +511,23 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Contains(waitingText, pane.Find($"#deliverable-team-{DELIVERABLE}").TextContent, StringComparison.Ordinal);
-        Assert.Contains(routeText, pane.Find($"#route-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
-        Assert.Contains(handText, pane.Find($"#hand-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
+        Assert.Contains(routeText, pane.Find($"#route-review-{DELIVERABLE}").TextContent, StringComparison.Ordinal);
+        Assert.Contains(handText, pane.Find($"#hand-review-{DELIVERABLE}").TextContent, StringComparison.Ordinal);
         Assert.Contains(declineText, pane.Find($"#decline-review-{DELIVERABLE}-open").TextContent, StringComparison.Ordinal);
 
-        pane.Find($"#route-review-target-{DELIVERABLE}").Change("1");
-        pane.Find($"#route-review-{DELIVERABLE}-form").Submit();
+        pane.Pick($"route-review-{DELIVERABLE}", 0);
         Assert.Single(Server.Sent<IReviewService, RouteDeliverableForm>(service => service.RouteDeliverableAsync(default!, default)));
     }
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhiteSpace();
+
+    /// <summary>Asks Sara, then Omar too, in the form that is open.</summary>
+    private static void PickBoth(IRenderedComponent<TaskPane> pane)
+    {
+        pane.Pick("review-reviewers-0", 1);
+        pane.Pick("review-reviewers-0-add", 0);
+    }
 
     private static string HeaderOf(IRenderedComponent<TaskPane> pane) => WhiteSpace().Replace(pane.Find("#task-review-status").TextContent, " ").Trim();
 

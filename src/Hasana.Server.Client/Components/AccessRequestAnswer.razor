@@ -1,5 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.AccessRequests
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Domain.AccessRequests
 @using Hasana.Domain.Inbox
 @using Hasana.Server.Client.Extensions
@@ -7,11 +9,11 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="flex flex-col gap-1">
-    @if (Request.State == AccessRequestState.Open && Kind == NoticeKind.AccessRequested)
+    @if (Shown.State == AccessRequestState.Open && Kind == NoticeKind.AccessRequested)
     {
         <div class="flex flex-wrap items-center gap-2">
             <ActionButton Id="@($"grant-access-{Request.Id}")" Class="btn-primary btn-sm" Text="@Localizer["GrantAccess"]" OnClick="GrantAsync"/>
-            <FormDialog Id="@($"decline-access-{Request.Id}")" Title="@Localizer["DeclineAccessTitle"]" SubmitText="@Localizer["DeclineAccess"]" ButtonClass="btn-ghost btn-sm" Model="_decline" OnOpening="StartDecline" Send="DeclineAsync" OnAccepted="() => OnChanged.InvokeAsync()">
+            <FormDialog Id="@($"decline-access-{Request.Id}")" Title="@Localizer["DeclineAccessTitle"]" SubmitText="@Localizer["DeclineAccess"]" ButtonClass="btn-ghost btn-sm" Model="_decline" OnOpening="StartDecline" Send="_ => Task.CompletedTask" OnAccepted="DeclineAsync">
                 <ButtonContent><Icon Name="IconName.Close" Class="size-4"/>@Localizer["DeclineAccess"]</ButtonContent>
                 <ChildContent>
                     <TextField Id="@($"decline-access-reason-{Request.Id}")" Label="@Localizer["DeclineAccessReason"]" MaxLength="AccessRequest.MAX_REASON_LENGTH" IsWrapping="true"
@@ -25,7 +27,7 @@
     {
         <p id="@($"access-state-{Request.Id}")" class="text-muted text-sm">@state</p>
     }
-    @if (Request.Reason is { } reason)
+    @if (Shown.Reason is { } reason)
     {
         <p class="text-muted text-sm">@Localizer.WithUserText("AccessDeclineReasonShown", reason)</p>
     }
@@ -33,6 +35,7 @@
 
 @code {
     private readonly AccessDeclineForm _decline = new();
+    private readonly ShownWithChanges<AccessRequestView> _changes;
 
     /// <summary>The kind of the Inbox item the request shows in.</summary>
     [Parameter, EditorRequired]
@@ -42,8 +45,16 @@
     [Parameter, EditorRequired]
     public AccessRequestView Request { get; set; } = null!;
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>Where the request stands with the answer given here.</summary>
+    private AccessRequestView Shown => _changes.Shown!;
+
+    private PersonSummary? Answerer => Me is { } me ? PersonSummary.Named(me.Id, me.Name) : null;
+
     /// <summary>Who answered the request, or that it is no longer needed; null for an open request or on the requester's own notice.</summary>
-    private RenderFragment? StateText => Kind != NoticeKind.AccessRequested ? null : Request switch
+    private RenderFragment? StateText => Kind != NoticeKind.AccessRequested ? null : Shown switch
     {
         { State: AccessRequestState.Granted, AnsweredBy: { } answerer } => Localizer.WithUserText("AccessGrantedBy", answerer.Name),
         { State: AccessRequestState.Declined, AnsweredBy: { } answerer } => Localizer.WithUserText("AccessDeclinedBy", answerer.Name),
@@ -51,13 +62,22 @@
         _ => null,
     };
 
-    private Task GrantAsync() => ActAsync(() => AccessRequests.GrantAsync(Request.Id, CancellationToken.None));
+    public AccessRequestAnswer() => _changes = new ShownWithChanges<AccessRequestView>(StateHasChanged);
 
+    protected override void OnParametersSet() => _changes.Take(Request);
+
+    private Task GrantAsync() => ActAsync(() => _changes.MakeAsync(request => request.GrantedBy(Answerer), () => AccessRequests.GrantAsync(Request.Id, CancellationToken.None)));
+
+    /// <summary>Names the request in the form, whose reason stays while the request is the same one.</summary>
     private void StartDecline()
     {
+        if (_decline.RequestId == Request.Id)
+            return;
+
         _decline.RequestId = Request.Id;
         _decline.Reason = string.Empty;
     }
 
-    private Task DeclineAsync(AccessDeclineForm form) => AccessRequests.DeclineAsync(form, CancellationToken.None);
+    private Task DeclineAsync() =>
+        ActAsync(() => _changes.MakeAsync(request => request.DeclinedBy(Answerer, _decline.Reason), () => AccessRequests.DeclineAsync(_decline, CancellationToken.None)));
 }

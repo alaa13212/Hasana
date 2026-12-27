@@ -30,6 +30,9 @@ public abstract class ReportScreenBase : ActingComponentBase
     /// <summary>The Report shown; null while the first is read and after one was refused.</summary>
     protected WorkReport? Report { get; private set; }
 
+    /// <summary>Whether a Report is being read, while the one before it still shows.</summary>
+    protected bool IsReading { get; private set; }
+
     /// <summary>What the Report is on; null for the reader's own.</summary>
     protected virtual ReportSubject? Subject => null;
 
@@ -55,7 +58,16 @@ public abstract class ReportScreenBase : ActingComponentBase
             Report = null;
 
         _loaded = (Subject, Period, From, To, Group);
-        await LoadAsync();
+        IsReading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            IsReading = _loaded != (Subject, Period, From, To, Group);
+        }
+
         if (IsMissing)
             Report = null;
     }

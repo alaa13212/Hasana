@@ -217,7 +217,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         OpenViewMenu(page);
         Assert.Empty(page.FindAll("#reset-view, #sort-menu"));
 
-        page.Find("#filter-menu").Click();
+        page.Find("#show-tasks-button").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
         Assert.Empty(page.FindAll("#group-done, #completion-window"));
         page.Find("#task-filter-Incomplete").Change(true);
@@ -298,10 +298,10 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("#timeline-task-21", 0)]
-    [InlineData("#timeline-task-21 .timeline-task-name", 1)]
-    [InlineData("#timeline-grid-task-21 button", 1)]
-    public void A_bar_opens_its_task_and_a_name_opens_it_with_the_name_selected(string target, int selections)
+    [InlineData("#timeline-task-21")]
+    [InlineData("#timeline-task-21 .timeline-task-name")]
+    [InlineData("#timeline-grid-task-21 button")]
+    public void A_bar_and_a_name_open_their_task_without_selecting_its_name(string target)
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = ShowTimeline();
@@ -309,7 +309,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         page.Find(target).Click();
 
         Assert.Single(page.FindAll("#task-pane-heading"));
-        Assert.Equal(selections, Elements.Selections);
+        Assert.Equal(0, Elements.Selections);
         Assert.Equal("true", page.Find("#timeline-task-21").GetAttribute("aria-current"));
     }
 
@@ -360,7 +360,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [longRunning])] });
 
         Assert.Equal(["is-beyond"], States(page, 44));
-        Assert.Equal($"{start:d} – {Written(due)}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
+        Assert.Equal($"{start:d} – {due:d}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
     }
 
     [Theory]

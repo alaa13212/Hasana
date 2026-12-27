@@ -12,6 +12,6 @@ public enum InboxAnswerer
     /// <summary>That of a team the reader triages and routes for.</summary>
     Team,
 
-    /// <summary>That of whoever the reader asked.</summary>
+    /// <summary>That of somebody else, such as whoever the reader asked.</summary>
     Others,
 }

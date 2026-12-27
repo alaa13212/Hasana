@@ -1,0 +1,49 @@
+@inherits ProjectFieldBase
+@using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<StatusPicker TValue="StatusUpdateValue?" Id="@Id" Label="@Localizer["SetProjectStatus"]" ButtonLabel="@Localizer["ProjectStatusOf", ProjectName.Isolated(), StatusText.Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status" ValueChanged="SayAsync" CanEdit="CanEdit">@Shown</StatusPicker>
+
+@code {
+    private static readonly IReadOnlyList<StatusUpdateValue?> VALUES = Enum.GetValues<StatusUpdateValue>().Select(value => (StatusUpdateValue?)value).ToList();
+
+    /// <summary>The element id of the status or of the button that changes it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ProjectName { get; set; } = string.Empty;
+
+    /// <summary>How the latest Status update says the project is going; null before the first.</summary>
+    [Parameter, EditorRequired]
+    public StatusUpdateValue? Status { get; set; }
+
+    /// <summary>Whether the project is completed, which shows in place of its status.</summary>
+    [Parameter]
+    public bool IsCompleted { get; set; }
+
+    private string StatusText => IsCompleted ? Localizer["ProjectCompleted"] : TextOf(Status);
+
+    private RenderFragment Shown =>
+        @<text>
+            @if (IsCompleted)
+            {
+                <span class="headline-completed badge badge-success badge-soft badge-sm">@Localizer["ProjectCompleted"]</span>
+            }
+            else if (Status is { } status)
+            {
+                <StatusUpdateValueBadge Value="status"/>
+            }
+            else
+            {
+                <span class="text-muted">@Localizer["NoStatusYet"]</span>
+            }
+        </text>;
+
+    private string TextOf(StatusUpdateValue? value) => value is { } named ? Localizer.Name(named) : Localizer["NoStatusYet"];
+
+    private Task SayAsync(StatusUpdateValue? value) => value is { } said ? OnEdit.InvokeAsync(new ProjectEditBase.ToStatus(ProjectId, said)) : Task.CompletedTask;
+}

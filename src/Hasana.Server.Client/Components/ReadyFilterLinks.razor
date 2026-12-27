@@ -6,10 +6,7 @@
 <div id="ready-filters" class="ready-filters" role="group" aria-label="@Localizer["ReadyFilters"]">
     @foreach (ReadyFilter ready in READY_FILTERS)
     {
-        string? written = FilterAddress.Write(ReadyFilters.Of(ready));
-        bool isShown = written == Shown;
-        <a id="@($"ready-{ready}")" class="@(isShown ? "ready-filter is-shown" : "ready-filter")" aria-current="@(isShown ? "true" : null)"
-           href="@SearchAddress.Write(Search.WithFilter(ReadyFilters.Of(ready)).OfKind(null))">@Localizer.Name(ready)</a>
+        <a id="@($"ready-{ready}")" class="ready-filter" href="@SearchAddress.Write(Search.WithFilter(ReadyFilters.Of(ready)).OfKind(null))">@Localizer.Name(ready)</a>
     }
 </div>
 
@@ -19,8 +16,4 @@
     /// <summary>The search whose filter each ready-made filter replaces.</summary>
     [Parameter]
     public SearchQuery Search { get; set; } = SearchQuery.EMPTY;
-
-    /// <summary>The filter now shown, as an address writes it; null for none.</summary>
-    [Parameter]
-    public string? Shown { get; set; }
 }

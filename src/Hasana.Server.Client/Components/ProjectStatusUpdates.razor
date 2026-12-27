@@ -8,16 +8,16 @@
 @inject IStatusUpdateCommentService StatusUpdateComments
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="project-status-updates" Heading="@Localizer["StatusUpdates"]" Class="@Class" Actions="_list is { CanPost: true } ? NewLink : null">
+<PageSection Id="project-status-updates" Heading="@Localizer["StatusUpdates"]" Class="@Class" Actions="List is { CanPost: true } ? NewLink : null">
     <RefusalAlert Refusal="Refusal"/>
-    @if (_list is null)
+    @if (List is null or { Latest: null, Earlier.Count: > 0 })
     {
         <Loading/>
     }
-    else if (_list.Latest is not { } latest)
+    else if (List.Latest is not { } latest)
     {
         <EmptyLine Text="@Localizer["NoStatusUpdates"]"/>
-        @if (_list.IsStatusLate)
+        @if (List.IsStatusLate)
         {
             <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>
         }
@@ -25,10 +25,10 @@
     else
     {
         @ArticleOf(latest, false)
-        @if (_list.Earlier.Count > 0)
+        @if (List.Earlier.Count > 0)
         {
             <h3 class="section-title mt-2">@Localizer["EarlierStatusUpdates"]</h3>
-            <StatusUpdateHistory TValue="StatusUpdateValue" TOpen="StatusUpdateView" Earlier="_list.Earlier" Read="StatusUpdates.GetStatusUpdateAsync" OnOpening="ReadOpenedAsync">
+            <StatusUpdateHistory TValue="StatusUpdateValue" TOpen="StatusUpdateView" Earlier="List.Earlier" Read="StatusUpdates.GetStatusUpdateAsync" OnOpening="ReadOpenedAsync">
                 <Article Context="open">@ArticleOf(open, true)</Article>
             </StatusUpdateHistory>
         }
@@ -36,7 +36,7 @@
 </PageSection>
 
 @code {
-    private StatusUpdateList? _list;
+    private readonly ShownWithChanges<StatusUpdateList> _list;
     private IReadOnlyDictionary<long, IReadOnlyList<CommentView>> _comments = new Dictionary<long, IReadOnlyList<CommentView>>();
     private long? _openId;
 
@@ -52,13 +52,17 @@
     [Parameter]
     public string? Class { get; set; }
 
+    private StatusUpdateList? List => _list.Shown;
+
+    public ProjectStatusUpdates() => _list = new ShownWithChanges<StatusUpdateList>(StateHasChanged);
+
     protected override ReadSource LoadsFor => new(Overview, ProjectId);
 
     private RenderFragment NewLink => @<a id="new-status-update" class="btn btn-sm" href="@ProjectLink.NewStatusUpdatePathOf(ProjectId)">@Localizer["NewStatusUpdate"]</a>;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _list = await StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken);
+        await _list.ReadAsync(() => StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken));
         await ReadCommentsAsync(cancellationToken);
     }
 
@@ -72,14 +76,14 @@
     /// <summary>Reads the comments of the latest update and of the open earlier one in one call.</summary>
     private async Task ReadCommentsAsync(CancellationToken cancellationToken)
     {
-        long[] shown = new[] { _list?.Latest?.Summary.Id, _list?.Earlier.FirstOrDefault(update => update.Id == _openId)?.Id }.OfType<long>().ToArray();
+        long[] shown = new[] { List?.Latest?.Summary.Id, List?.Earlier.FirstOrDefault(update => update.Id == _openId)?.Id }.OfType<long>().ToArray();
         _comments = shown.Length == 0 ? new Dictionary<long, IReadOnlyList<CommentView>>() : await StatusUpdateComments.GetCommentsAsync(shown, cancellationToken);
     }
 
     /// <summary>An update in full with its comments; one in the history also shows the progress it was posted at.</summary>
     private RenderFragment ArticleOf(StatusUpdateView update, bool isInHistory) =>
         @<StatusUpdateArticle TValue="StatusUpdateValue" @key="update.Summary.Id" View="update" Kind="LikedKind.StatusUpdate" EditHref="@ProjectLink.StatusUpdateEditPathOf(ProjectId, update.Summary.Id)"
-                              IsInHistory="isInHistory" IsStatusLate="!isInHistory && _list!.IsStatusLate" OnChanged="ReloadAsync" OnDelete="DeleteAsync">
+                              IsInHistory="isInHistory" IsStatusLate="!isInHistory && List!.IsStatusLate" OnChanged="ReloadAsync" OnDelete="DeleteAsync">
             <Progress>
                 @if (isInHistory && update.Progress is { } progress)
                 {
@@ -91,5 +95,5 @@
             </ChildContent>
         </StatusUpdateArticle>;
 
-    private Task DeleteAsync(long statusUpdateId) => ActAsync(() => StatusUpdates.DeleteAsync(statusUpdateId, CancellationToken.None));
+    private Task DeleteAsync(long statusUpdateId) => ActAsync(() => _list.MakeAsync(list => list.Without(statusUpdateId), () => StatusUpdates.DeleteAsync(statusUpdateId, CancellationToken.None)));
 }

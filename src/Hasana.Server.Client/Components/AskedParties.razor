@@ -1,0 +1,77 @@
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@($"{Id}-asked")" class="asked-parties">
+    @foreach (AskedParty party in Value.Where(party => IsLocked(party)))
+    {
+        <span @key="party" class="asked-party is-locked">
+            <PersonAvatar PersonId="party.Id" Name="@party.Name" IsSmall="true"/>
+            <UserText Text="@party.Name"/>
+            <span class="text-muted">@LockedText</span>
+        </span>
+    }
+    @foreach ((int place, AskedParty? party) in Picked.Index())
+    {
+        <span @key="place" class="@(party is null ? null : "asked-party")">
+            <AskedPicker Id="@(place == 0 ? Id : $"{Id}-{place}")" Label="@Label" Parties="Parties.Where(offered => offered == party || IsFree(offered, party)).ToList()" Value="party" OnPick="picked => PutAsync(party, picked)"/>
+            @if (party is not null && (Value.Count > 1 || IsNobodyAllowed))
+            {
+                <ActionButton Id="@($"{Id}-remove-{(party.IsTeam ? "team" : party.Id)}")" Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", party.Name.Isolated()]"
+                              OnClick="() => ValueChanged.InvokeAsync(Value.Where(other => other != party).ToList())"/>
+            }
+        </span>
+    }
+    @if (Value.Count > 0 && Parties.Any(party => IsFree(party, null)))
+    {
+        <AskedPicker Id="@($"{Id}-add")" Label="@Localizer["AskAnother"]" ButtonClass="btn btn-ghost btn-sm btn-circle" Parties="Parties.Where(party => IsFree(party, null)).ToList()" OnPick="AddAsync">
+            <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
+        </AskedPicker>
+    }
+</div>
+
+@code {
+    /// <summary>The element id of the first picker, which the ids of the others start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name what they are asked for.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Everyone who can be asked, people first, then teams.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AskedParty> Parties { get; set; } = [];
+
+    /// <summary>Those asked: any number of people and one team at most.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AskedParty> Value { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<AskedParty>> ValueChanged { get; set; }
+
+    /// <summary>The ids of the people who stay among those asked.</summary>
+    [Parameter]
+    public IReadOnlyList<long> Locked { get; set; } = [];
+
+    /// <summary>The words beside a person who stays.</summary>
+    [Parameter]
+    public string LockedText { get; set; } = string.Empty;
+
+    /// <summary>Whether everyone may be taken off.</summary>
+    [Parameter]
+    public bool IsNobodyAllowed { get; set; }
+
+    /// <summary>Those asked who may be taken off or replaced; one empty place when nobody is asked.</summary>
+    private IEnumerable<AskedParty?> Picked => Value.DefaultIfEmpty().Where(party => party is null || !IsLocked(party));
+
+    private bool IsLocked(AskedParty party) => !party.IsTeam && Locked.Contains(party.Id);
+
+    /// <summary>Whether <paramref name="party" /> may be asked besides the others, once <paramref name="replaced" /> is not.</summary>
+    private bool IsFree(AskedParty party, AskedParty? replaced) => Value.Where(other => other != replaced).All(other => other != party && !(other.IsTeam && party.IsTeam));
+
+    private Task AddAsync(AskedParty picked) => ValueChanged.InvokeAsync([.. Value, picked]);
+
+    private Task PutAsync(AskedParty? replaced, AskedParty picked) => replaced is null
+        ? AddAsync(picked)
+        : ValueChanged.InvokeAsync(Value.Select(party => party == replaced ? picked : party).ToList());
+}

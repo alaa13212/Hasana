@@ -9,6 +9,9 @@ internal interface IOwedAnswers
     /// </summary>
     Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="QueryAsync" />, with the answers to Wizard rounds on tasks the person may not read any more among them, for a caller who asks which of the tasks they may read.</summary>
+    Task<IQueryable<OwedAnswer>> QueryAskedAsync(long personId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Every verdict, decision and finished set of answers waited for on the open tasks among <paramref name="taskIds" />, and on those with one that a team among
     ///     <paramref name="teamIds" /> waits to route.

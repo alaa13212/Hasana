@@ -475,7 +475,7 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = ShowProject();
         await _mouse.ToggleAsync("task-11", "task-13");
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
 
         await page.Find("#task-filter-Incomplete").ChangeAsync("on");
 

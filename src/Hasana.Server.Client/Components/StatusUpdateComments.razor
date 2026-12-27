@@ -3,19 +3,21 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.Projects
 @using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @inject IStatusUpdateCommentService CommentService
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="status-update-comments-@StatusUpdateId" class="flex flex-col gap-2" aria-labelledby="status-update-comments-heading-@StatusUpdateId">
     <h4 id="status-update-comments-heading-@StatusUpdateId" class="update-heading">@Localizer["StatusUpdateCommentsHeading"]</h4>
     <RefusalAlert Refusal="Refusal"/>
-    @if (Comments.Count > 0)
+    @if (_shown.Shown is { Count: > 0 } comments)
     {
-        <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="Comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
+        <ItemList TItem="CommentView" Id="@($"status-update-comment-list-{StatusUpdateId}")" Items="comments" IsPlain="true" EmptyText="@Localizer["NoComments"]"
                   ItemClass="@(_ => "feed-comment")" ItemKey="@(comment => comment.Id)">
             <ItemTemplate Context="comment">
-                <CommentEntry Comment="comment" IdPrefix="status-update-comment" OnDelete="DeleteAsync" OnRestore="RestoreAsync"/>
+                <CommentEntry Comment="comment" IdPrefix="status-update-comment" MentionProjectId="ProjectId" OnEdit="EditAsync" OnDelete="DeleteAsync" OnRestore="RestoreAsync" OnLiked="OnChanged"/>
             </ItemTemplate>
         </ItemList>
     }
@@ -24,9 +26,9 @@
         {
             <PersonAvatar PersonId="me.Id" Name="@me.Name" IsSmall="true"/>
         }
-        <KeptDraft @ref="_draft" Id="@($"status-update-comment-draft-{StatusUpdateId}")" About="@UpdateName" Class="composer-box is-plain" Place="DraftPlace.OfStatusUpdateComment(StatusUpdateId)" Content="new DraftContent(_form.Body)"
+        <KeptDraft @ref="_draft" Id="@($"status-update-comment-draft-{StatusUpdateId}")" About="@UpdateName" Class="composer-box is-plain" IsCompact="true" Place="DraftPlace.OfStatusUpdateComment(StatusUpdateId)" Content="new DraftContent(_form.Body)"
                    ContentChanged="draft => _form.Body = draft.Text" Empty="NOTHING">
-            <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
+            <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" IsMarkedOnSend="true" OnAccepted="AddedAsync">
                 <FormSection>
                     <RichTextField @ref="_editor" Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
                                    IsSentByKeys="true" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
@@ -42,7 +44,8 @@
     private readonly NewStatusUpdateCommentForm _form = new();
     private KeptDraft _draft = null!;
     private RichTextField? _editor;
-    private string _sent = string.Empty;
+    private readonly ShownComments _shown;
+    private IReadOnlyList<CommentView>? _taken;
 
     /// <summary>The id of the Status update whose comments show.</summary>
     [Parameter, EditorRequired]
@@ -64,29 +67,72 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    public StatusUpdateComments() => _shown = new ShownComments(StateHasChanged);
+
     protected override async Task OnParametersSetAsync()
     {
+        if (_taken != Comments)
+        {
+            _taken = Comments;
+            await _shown.ReadAsync(() => Task.FromResult(Comments));
+        }
+
         await base.OnParametersSetAsync();
         _form.StatusUpdateId = StatusUpdateId;
     }
 
-    private Task AddAsync(NewStatusUpdateCommentForm form)
+    /// <summary>Empties the box at once and sends what it held, which comes back, before what was typed since, when it is refused.</summary>
+    private async Task AddAsync(NewStatusUpdateCommentForm form)
     {
-        _sent = form.Body;
-        return _draft.PostAsync(() => CommentService.AddCommentAsync(form, CancellationToken.None));
+        string sent = form.Body;
+        WrittenWords written = new(sent, await _editor!.ReadHtmlAsync(), Clock.GetUtcNow());
+        form.Body = string.Empty;
+        NewStatusUpdateCommentForm added = new() { StatusUpdateId = form.StatusUpdateId, Body = sent };
+        Task adding = Me is null ? PostAsync(added) : _shown.AddAsync(CommentView.BeingAdded(written, Me), () => PostAsync(added));
+        StateHasChanged();
+        try
+        {
+            await adding;
+        }
+        catch
+        {
+            await _editor.FlushAsync();
+            form.Body = sent.FollowedBy(form.Body);
+            throw;
+        }
     }
 
-    /// <summary>Empties the composer of the comment that was added, and keeps what was typed since it was sent.</summary>
+    /// <summary>Adds a comment with saving of the draft held, and answers its id.</summary>
+    private async Task<long> PostAsync(NewStatusUpdateCommentForm form)
+    {
+        long id = 0;
+        await _draft.PostAsync(async () => id = await CommentService.AddCommentAsync(form, CancellationToken.None));
+        return id;
+    }
+
+    /// <summary>Starts a new draft from what was typed since the comment was sent.</summary>
     private async Task AddedAsync()
     {
-        if (_editor is not null)
-            await _editor.FlushAsync();
-
-        await _draft.FinishAsync(new DraftContent(DraftContent.TypedSince(_form.Body, _sent)));
+        await _editor!.FlushAsync();
+        await _draft.FinishAsync(new DraftContent(_form.Body));
         await OnChanged.InvokeAsync();
     }
 
-    private Task DeleteAsync(long commentId) => ActAsync(() => CommentService.DeleteCommentAsync(commentId, CancellationToken.None), shouldReload: false);
+    private async Task EditAsync(CommentEdit edit)
+    {
+        await _shown.EditAsync(edit, () => CommentService.EditCommentAsync(edit.ToForm(), CancellationToken.None));
+        await OnChanged.InvokeAsync();
+    }
 
-    private Task RestoreAsync(long commentId) => ActAsync(() => CommentService.RestoreCommentAsync(commentId, CancellationToken.None), shouldReload: false);
+    private async Task DeleteAsync(long commentId)
+    {
+        await _shown.DeleteAsync(commentId, () => CommentService.DeleteCommentAsync(commentId, CancellationToken.None));
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RestoreAsync(long commentId)
+    {
+        await _shown.RestoreAsync(commentId, () => CommentService.RestoreCommentAsync(commentId, CancellationToken.None));
+        await OnChanged.InvokeAsync();
+    }
 }

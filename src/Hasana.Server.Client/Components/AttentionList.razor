@@ -13,7 +13,7 @@
         <span class="item-name">
             @if (line.IsOwnTask && row is not null)
             {
-                <CompletionCheck Task="row.Task" IdPrefix="@($"{Id}-")" CanEdit="row.IsAssigned" OnToggle="isDone => OnStatus.InvokeAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
+                <CompletionCheck Task="row.Task" IdPrefix="@($"{Id}-")" CanEdit="row.CanChange" OnToggle="isDone => OnStatus.InvokeAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
             }
             else
             {

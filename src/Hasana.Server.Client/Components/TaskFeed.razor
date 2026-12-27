@@ -4,10 +4,13 @@
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
 @inject ITaskActivityService History
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
@@ -38,7 +41,7 @@
             <div @key="decision.Id" id="@PinnedIdOf(decision.Id)" class="review-pinned" tabindex="-1">
                 <p class="text-muted flex flex-wrap gap-x-3 text-sm">
                     <span>@Localizer["Decision"] · <UserText Text="@decided.Question"/></span>
-                    <span><UserText Text="@decided.Decider!.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></span>
+                    <span><PersonName PersonId="decided.Decider!.Id" Name="@decided.Decider!.Name"/> <RelativeTime At="decided.DecidedAt!.Value"/></span>
                 </p>
                 <DecisionAnswer Result="DecisionResult.From(decided)" IsExplained="true"/>
                 @if (decision.IsSuperseded)
@@ -98,7 +101,7 @@
                                     }
                                     else
                                     {
-                                        <UserText Text="@person.Name"/>
+                                        <PersonName PersonId="person.Id" Name="@person.Name"/>
                                     }
                                 </span>
                                 @if (step.Verdict is { } verdict)
@@ -140,7 +143,7 @@
                         <PersonAvatar PersonId="person.Id" Name="@person.Name"/>
                         <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                             <p class="flex flex-wrap items-center gap-2 text-sm">
-                                <span class="font-medium"><UserText Text="@person.Name"/></span>
+                                <span class="font-medium"><PersonName PersonId="person.Id" Name="@person.Name"/></span>
                                 <span>@Localizer[asked.IsAnswer ? "DecisionAnswered" : "DecisionAsked"]</span>
                                 @if (asked.IsNumbered)
                                 {
@@ -163,8 +166,9 @@
                     }
                     else if (entry.Comment is { } comment)
                     {
-                        <CommentEntry Comment="comment" OnLiked="ReloadAsync" OnDelete="id => ActAsync(() => Comments.DeleteCommentAsync(id, CancellationToken.None))"
-                                      OnRestore="id => ActAsync(() => Comments.RestoreCommentAsync(id, CancellationToken.None))">
+                        <CommentEntry Comment="comment" MentionTaskId="TaskId" MentionProjectId="ProjectId" OnLiked="ReloadAsync" OnEdit="EditAsync"
+                                      OnDelete="DeleteAsync"
+                                      OnRestore="RestoreAsync">
                             <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
                         </CommentEntry>
                     }
@@ -183,7 +187,13 @@
     private long _readTaskId;
 
     private FeedMode _mode = FeedMode.Comments;
-    private IReadOnlyList<FeedEntry>? _entries;
+    private IReadOnlyList<FeedEntry> _history = [];
+
+    /// <summary>The element id of a comment to bring into sight once it shows; null for none.</summary>
+    private string? _toReveal;
+
+    /// <summary>The comments of the task read last.</summary>
+    private ShownComments _comments;
 
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
@@ -192,6 +202,13 @@
     /// <summary>The id of the task whose comments and changes show.</summary>
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come first to mention in a comment that is edited; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The task's review, whose rounds and verdicts the feed shows; null when it has none.</summary>
     [Parameter]
@@ -203,7 +220,8 @@
 
     private IReadOnlyList<FeedEntry>? Shown => IsMissing
         ? []
-        : _entries?
+        : _comments.Shown is null ? null : _history
+            .Concat(_comments.Shown.Select(FeedEntry.Of))
             .Concat(Review is null ? [] : FeedEntry.Of(Review))
             .Concat(FeedEntry.Of(DecisionRequests))
             .Where(entry => _mode switch
@@ -215,6 +233,8 @@
             .OrderBy(entry => entry.At)
             .ToList();
 
+    public TaskFeed() => _comments = new ShownComments(StateHasChanged);
+
     /// <summary>The element id of the card that pins a decision above the feed.</summary>
     public static string PinnedIdOf(long decisionId) => $"decision-pinned-{decisionId}";
 
@@ -223,6 +243,20 @@
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>
     public Task RefreshAsync() => ReloadAsync();
+
+    /// <summary>Shows a comment of the person at once and has <paramref name="send" /> add it and answer its id; it fails, with the comment gone again, when that is refused.</summary>
+    public Task AddAsync(WrittenWords written, Func<Task<long>> send)
+    {
+        if (_mode == FeedMode.Reviews)
+            _mode = FeedMode.Comments;
+
+        if (Me is null)
+            return send();
+
+        CommentView added = CommentView.BeingAdded(written, Me);
+        _toReveal = $"comment-{added.Id}";
+        return _comments.AddAsync(added, send);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -234,14 +268,48 @@
         await LoadAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_toReveal is not { } shown)
+            return;
+
+        _toReveal = null;
+        await Elements.RevealAsync(shown);
+    }
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         long taskId = TaskId;
         Task<IReadOnlyList<ActivityView>> changesRead = History.GetActivityAsync(taskId, cancellationToken);
-        IReadOnlyList<CommentView> comments = await Comments.GetCommentsAsync(taskId, cancellationToken);
-        IReadOnlyList<ActivityView> changes = await changesRead;
-        _entries = changes.Reverse().Select(FeedEntry.Of).Concat(comments.Select(FeedEntry.Of)).ToList();
+        ShownComments comments = taskId == _readTaskId ? _comments : new ShownComments(StateHasChanged);
+        IReadOnlyList<ActivityView> changes = [];
+        await comments.ReadAsync(async () =>
+        {
+            IReadOnlyList<CommentView> read = await Comments.GetCommentsAsync(taskId, cancellationToken);
+            changes = await changesRead;
+            return read;
+        });
+        _comments = comments;
+        _history = changes.Reverse().Select(FeedEntry.Of).ToList();
         _readTaskId = taskId;
+    }
+
+    private async Task EditAsync(CommentEdit edit)
+    {
+        await _comments.EditAsync(edit, () => Comments.EditCommentAsync(edit.ToForm(), CancellationToken.None));
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(long commentId)
+    {
+        await _comments.DeleteAsync(commentId, () => Comments.DeleteCommentAsync(commentId, CancellationToken.None));
+        await ChangedAsync();
+    }
+
+    private async Task RestoreAsync(long commentId)
+    {
+        await _comments.RestoreAsync(commentId, () => Comments.RestoreCommentAsync(commentId, CancellationToken.None));
+        await ChangedAsync();
     }
 
     private async Task ChangedAsync()

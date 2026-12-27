@@ -37,7 +37,8 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     [InlineData(Shortcut.AssignTask, "#task-assignee-menu")]
     [InlineData(Shortcut.SetTaskDates, "#task-due-date-menu")]
     [InlineData(Shortcut.DescribeTask, "#task-description")]
-    [InlineData(Shortcut.TagTask, "#tag-choices")]
+    [InlineData(Shortcut.TagTask, "#add-tag-button-menu")]
+    [InlineData(Shortcut.AddToProject, "#add-home-menu")]
     public async Task A_letter_opens_the_control_a_click_opens(Shortcut key, string opened)
     {
         IRenderedComponent<TaskPane> pane = ShowPane();
@@ -52,6 +53,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     [Theory]
     [InlineData(Shortcut.CommentOnTask, "comment-body")]
     [InlineData(Shortcut.AddSubtask, "subtask-name")]
+    [InlineData(Shortcut.AddSubtaskSection, "new-subtask-section-name")]
     [InlineData(Shortcut.DescribeTask, "task-description")]
     public async Task A_letter_that_starts_writing_goes_to_the_box(Shortcut key, string box)
     {
@@ -63,19 +65,6 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         Assert.NotNull(pane.Find($"#{box}"));
     }
 
-    [Theory]
-    [InlineData(Shortcut.AddSubtaskSection, "new-subtask-section")]
-    [InlineData(Shortcut.AddToProject, "add-home")]
-    public async Task A_letter_opens_the_dialog_a_click_opens(Shortcut key, string dialog)
-    {
-        IRenderedComponent<TaskPane> pane = ShowPane();
-
-        await Keyboard.PressAsync(key);
-
-        Assert.Equal([dialog], Elements.OpenedDialogs);
-        Assert.NotNull(pane.Find($"dialog#{dialog}"));
-    }
-
     [Fact]
     public async Task T_adds_the_first_tag_too_and_H_opens_Hand_off_from_the_menu()
     {
@@ -83,10 +72,10 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
 
         await Keyboard.PressAsync(Shortcut.TagTask);
-        pane.WaitForElement("#task-addable #tag-choices");
+        pane.WaitForElement("#task-addable #add-first-tag-button-menu");
         await Keyboard.PressAsync(Shortcut.HandOffTask);
 
-        pane.WaitForAssertion(() => Assert.Equal(["add-tag-button", "task-actions-button", "hand-off-task-open"], Elements.Pressed));
+        pane.WaitForAssertion(() => Assert.Equal(["add-first-tag-button", "task-actions-button", "hand-off-task-open"], Elements.Pressed));
         Assert.NotNull(pane.Find("dialog#hand-off-task"));
     }
 
@@ -504,13 +493,13 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         Assert.Equal("a", pane.Find("#task-assignee").GetAttribute("aria-keyshortcuts"));
         Assert.Equal("Shortcut: \u2068A\u2069", pane.Find("#task-assignee").GetAttribute("title"));
-        Assert.Equal("\u2068Edit description\u2069 (\u2068R\u2069)", pane.Find("#edit-description").GetAttribute("title"));
+        Assert.Equal("Shortcut: \u2068R\u2069", pane.Find("#edit-description").GetAttribute("title"));
         Assert.Equal("Control+Enter", pane.Find("#pane-complete").GetAttribute("aria-keyshortcuts"));
 
         pane.InvokeAsync(() => Services.GetRequiredService<IShortcuts>().TurnLetters(false));
 
         Assert.False(pane.Find("#task-assignee").HasAttribute("aria-keyshortcuts"));
-        Assert.Equal("Edit description", pane.Find("#edit-description").GetAttribute("title"));
+        Assert.False(pane.Find("#edit-description").HasAttribute("title"));
         Assert.Equal("Control+Enter", pane.Find("#pane-complete").GetAttribute("aria-keyshortcuts"));
     }
 

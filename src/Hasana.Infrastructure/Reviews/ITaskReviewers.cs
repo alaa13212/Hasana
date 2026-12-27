@@ -15,6 +15,12 @@ internal interface ITaskReviewers
     /// <summary>The eligible people <paramref name="authorId" /> may name directly on <paramref name="task" /> without routing through a team.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     The first of the candidates of <paramref name="asking" /> among whoever requested <paramref name="task" />, those its Author last asked for a
+    ///     review in its project, the project's owner and the owning team's Leads; null when none of them is a candidate. The task needs its project loaded.
+    /// </summary>
+    Task<long?> FindSuggestedAsync(TaskItem task, ReviewAsking asking, CancellationToken cancellationToken);
+
     /// <summary>The eligible active non-Guest members of <paramref name="target" />'s team who may be routed a review or decision.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadTeamCandidatesAsync(TaskItem task, TeamRoutingTarget target, CancellationToken cancellationToken);
 
@@ -24,6 +30,9 @@ internal interface ITaskReviewers
     /// <summary>Validates routing to <paramref name="validation" />'s target and returns the team name.</summary>
     Task<string> PrepareRoutingAsync(TaskItem task, RoutingValidation validation, CancellationToken cancellationToken);
 }
+
+/// <summary>The person asking for a review, and those they may name.</summary>
+internal readonly record struct ReviewAsking(long AuthorId, IReadOnlyList<PersonSummary> Candidates);
 
 internal readonly record struct TeamRoutingTarget(long TeamId, long AuthorId, IReadOnlyCollection<long> ExcludedIds);
 

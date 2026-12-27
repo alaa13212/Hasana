@@ -16,6 +16,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.Import;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
 using Hasana.Infrastructure.SignIn;
@@ -315,6 +316,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddSingleton<ILoggerProvider>(new WorldLog(() => World.Log));
             Type publisher = services.Last(descriptor => descriptor.ServiceType == typeof(IChangePublisher)).ImplementationType!;
             services.AddSingleton<IChangePublisher>(provider => new WorldChanges(() => World.Changes, (IChangePublisher)ActivatorUtilities.CreateInstance(provider, publisher)));
+            services.AddSingleton<ISharedProjectLists>(provider => new OwnProjectLists(ActivatorUtilities.CreateInstance<SharedProjectLists>(provider)));
+            services.AddScoped<IProjectListReader>(provider => new OwnProjectLists.Reader(ActivatorUtilities.CreateInstance<ProjectListReader>(provider)));
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
             services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.Provider));
             services.AddHttpClient(GitHubClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new CallingTest.ServiceHandler(() => World.GitHub));

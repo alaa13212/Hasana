@@ -8,6 +8,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -69,21 +70,68 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Equal("/projects/2", page.Find("#projects li:nth-child(1) a").GetAttribute("href"));
         Assert.Equal("Backlog", page.Find("#projects li:nth-child(1) .project-kind").TextContent);
         Assert.Equal("Art", page.Find("#projects li:nth-child(1) .project-owner bdi[dir=auto]").TextContent);
-        Assert.Equal("Delivery project", page.Find("#projects li:nth-child(2) .project-kind").TextContent);
+        Assert.Empty(page.FindAll("#projects li:nth-child(2) .project-kind"));
     }
 
-    [Fact]
-    public void Projects_all_of_one_kind_leave_the_kind_out()
+    [Theory]
+    [InlineData("en", "Your projects", "Other projects")]
+    [InlineData("ar", "مشاريعك", "مشاريع أخرى")]
+    public void The_projects_a_person_has_to_do_with_come_first(string code, string yours, string others)
     {
-        UseLanguage("en");
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            DefaultServerAnswers.PROJECTS.Where(project => project.Kind == ProjectKind.Delivery).ToList());
+        UseLanguage(code);
+        AnswerProjects([DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsYours = true }]);
 
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
-        Assert.NotEmpty(page.FindAll("#projects li"));
-        Assert.Empty(page.FindAll(".project-kind"));
-        Assert.Empty(page.FindAll(".item-table-head .is-wide"));
+        Assert.Equal([yours, others], page.FindAll("main h2, section h2").Select(heading => heading.TextContent.Trim()));
+        Assert.Equal("/projects/1", Assert.Single(page.FindAll("#projects .row-link")).GetAttribute("href"));
+        Assert.Equal("/projects/2", Assert.Single(page.FindAll("#projects-other .row-link")).GetAttribute("href"));
+    }
+
+    [Fact]
+    public void A_project_shows_its_owner_and_how_far_it_is_and_a_Backlog_its_open_tasks()
+    {
+        UseLanguage("en");
+        AnswerProjects(
+        [
+            DefaultServerAnswers.PROJECTS[0] with { Tally = new ProjectTally(9, 4, null) },
+            DefaultServerAnswers.PROJECTS[1] with { Tally = new ProjectTally(10, 4, null), Owner = DefaultServerAnswers.OMAR },
+        ]);
+
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal(["5 open", "4/104 of 10 tasks completed"], page.FindAll("#projects .project-progress").Select(cell => string.Concat(cell.TextContent.Split('\n').Select(line => line.Trim()))));
+        Assert.Contains("Omar Salem", page.Find("#projects li:nth-child(2) .project-person").TextContent);
+    }
+
+    [Fact]
+    public void Typing_narrows_a_long_list_to_the_projects_whose_name_team_or_owner_holds_it()
+    {
+        UseLanguage("en");
+        AnswerProjects(
+        [
+            .. Enumerable.Range(1, 5).Select(id => new ProjectSummary(id, $"Shop {id}", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art")),
+            new ProjectSummary(6, "Release", ProjectKind.Delivery, ItemVisibility.Public, 3, "Web") { Owner = DefaultServerAnswers.OMAR },
+        ]);
+        IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
+
+        Assert.Equal([5, 1, 1], new[] { "ART", " omar ", "Shop 2" }.Select(FoundFor));
+        Assert.Equal(0, FoundFor("nothing"));
+        Assert.Contains("No project matches", page.Markup);
+
+        int FoundFor(string typed)
+        {
+            page.Find("#find-project").Input(typed);
+            return page.FindAll("#projects li").Count;
+        }
+    }
+
+    [Fact]
+    public void A_short_list_has_no_search()
+    {
+        UseLanguage("en");
+
+        Assert.Empty(Render<ProjectsPage>().FindAll("#find-project"));
     }
 
     [Theory]
@@ -127,7 +175,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         page.Find("#project-name").Change("Release 2");
         page.Find("#project-kind").Change("1");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         NewProjectForm sent = Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default)));
@@ -147,12 +195,12 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#project-members"));
 
         page.Find("#project-visibility").Change("1");
-        Assert.Equal(label, page.Find("label:has(#project-members) .label").TextContent);
-        page.Find("#project-members").Change("1");
-        page.Find("#project-members").Change("1");
+        Assert.Equal(label, page.LabelOf("project-members"));
+        page.Pick("project-members", 0);
+        page.Find("#project-members-option-1").Click();
         page.FindAll("#project-members-picked button")[0].Click();
         page.Find("#project-name").Change("Reorganisation");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         Assert.Single(Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default))).MemberIds);
@@ -200,7 +248,7 @@ public sealed class ProjectsPageTests : LocalisedContextBase
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
 
         page.Find("#project-name").Change("Release 2");
-        page.Find("#project-team").Change("1");
+        page.Pick("project-team", 0);
         page.Find("#create-project-form").Submit();
 
         Assert.Contains("Only the lead", page.Find("form [role=alert]").TextContent);
@@ -214,4 +262,6 @@ public sealed class ProjectsPageTests : LocalisedContextBase
 
         AssertFitsAPhone(Render<ProjectsPage>());
     }
+
+    private void AnswerProjects(IReadOnlyList<ProjectSummary> projects) => Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), projects);
 }

@@ -1,4 +1,6 @@
 using System.Globalization;
+using Hasana.Application.Extensions;
+using Hasana.Application.Goals;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Server.Client.Localisation;
@@ -26,6 +28,14 @@ public static class GoalText
         LocalizedString words = localizer["GoalPercent", percent.ToGroupedString(CultureInfo.CurrentCulture)];
         return new LocalizedString(words.Name, words.Value.Isolated());
     }
+
+    /// <summary>The words for the goals that <paramref name="filter" /> leaves.</summary>
+    public static LocalizedString FilterName(this IStringLocalizer<Strings> localizer, GoalStatusFilter filter) => filter switch
+    {
+        GoalStatusFilter.NoStatus => localizer["NoGoalStatus"],
+        GoalStatusFilter.Overdue => localizer["GoalOverdue"],
+        _ => localizer[EnumStringExtensions.KeyOf(filter.ToStatus()!.Value)],
+    };
 
     /// <summary>What <paramref name="measure" /> runs from and to, such as "0% to 100%"; after the way for a sum, and the way alone for an average or no measure.</summary>
     public static LocalizedString MeasureText(this IStringLocalizer<Strings> localizer, GoalMeasure measure)

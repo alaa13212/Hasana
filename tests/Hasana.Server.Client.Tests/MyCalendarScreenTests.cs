@@ -127,10 +127,10 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         UseLanguage(code);
         string late = FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))!;
         IRenderedComponent<MyTasksPage> page = ShowCalendar($"&filter={Uri.EscapeDataString(late)}");
-        Assert.Contains(incomplete, page.Find("#filter-menu").TextContent);
+        Assert.Contains(incomplete, page.Find("#show-tasks-button").TextContent);
 
         await page.Find("[data-calendar-turn='1'] button").ClickAsync();
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-All").ChangeAsync(true);
 
         IReadOnlyList<CalendarQuery> asked = Asked();
@@ -158,7 +158,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = ShowCalendar();
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-All").ChangeAsync(true);
         Assert.Contains("show=All", Navigation.Uri);
 
@@ -170,7 +170,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await DisposeComponentsAsync();
         page = ShowPage<MyTasksPage>();
         Assert.False(Asked()[^1].IsOpenOnly);
-        Assert.Contains("All tasks", page.Find("#filter-menu").TextContent);
+        Assert.Contains("All tasks", page.Find("#show-tasks-button").TextContent);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = ShowCalendar("&span=week&day=2026-12-15");
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-All").ChangeAsync(true);
 
         OpenViewMenu(page);

@@ -46,8 +46,7 @@ let opening = null;
 
 /** Keeps where text stands as the person presses to write in it, and the point of the window they pressed in it; null for a press beside it. */
 export function keepOpening(text, point) {
-    const { top, height } = text.getBoundingClientRect();
-    opening = { top, height, point, at: performance.now() };
+    opening = { top: text.getBoundingClientRect().top, point, at: performance.now() };
 }
 
 /** Where the text the person just pressed to write in stood, once; null when they pressed none. */

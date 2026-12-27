@@ -1,226 +1,121 @@
-@inherits ActingComponentBase
+@inherits FilterEditingBase
 @using Hasana.Application.Filtering
 @using Hasana.Server.Client.Extensions
-@inject ITaskFilterService Filters
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@($"{Id}-builder")" class="@($"dropdown filter-dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(_isOpen ? "dropdown-open" : null)}")"
-     @onkeydown="CloseOnEscapeAsync">
-    <button id="@(ToggleId ?? $"{Id}-builder-toggle")" type="button" class="@($"btn btn-sm {(CountOf(_filter) > 0 || IsNarrowed || Of == FilterOf.Projects ? "btn-active filter-on" : "btn-ghost")}")"
-            aria-expanded="@(_isOpen ? "true" : "false")" aria-label="@ToggleLabel" @onclick="ToggleAsync">
-        <Icon Name="IconName.Filter" Class="size-4"/>
-        <span class="btn-words">@ToggleWords</span>
-    </button>
-    @if (_isOpen)
+<MoreActionsMenu Id="@Id" ButtonIcon="IconName.Filter" ButtonText="@Localizer["FilterBuilder"]" ButtonClass="@($"btn btn-sm {(Filter is null ? "btn-ghost" : "btn-active filter-on")}")"
+                 MenuClass="@($"filter-menu is-from-start {(_isGrouping ? "is-wide" : null)}".TrimEnd())" IsOpen="_isOpen" IsOpenChanged="TurnAsync">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (IsTooLarge)
     {
-        <MenuBackdrop OnClick="ToggleAsync"/>
-        <div id="@($"{Id}-builder-panel")" class="dropdown-content filter-popover z-20">
-            <div class="filter-popover-head">
-                <h2>@Localizer["Filters"]</h2>
-                @if (!string.IsNullOrEmpty(Text))
-                {
-                    <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
-                }
-            </div>
-            <RefusalAlert Refusal="Refusal"/>
-            @if (!string.IsNullOrEmpty(Text) && _filter is null)
-            {
-                <p id="@($"{Id}-unreadable")" class="alert alert-warning" role="alert">@Localizer["FilterUnreadable"]</p>
-            }
-            @if (_isTooLarge)
-            {
-                <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
-            }
-            @if (CanSwitchKind)
-            {
-                <ChoiceChips TValue="FilterOf" Id="@($"{Id}-of")" Label="@Localizer["FilterOfLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="of => of == Of"
-                             ValueChanged="SwitchAsync"/>
-            }
-            @if (Of == FilterOf.Tasks)
-            {
-                @ChildContent
-            }
-            @if (_choices is not null)
-            {
-                <section class="filter-popover-all">
-                    @if (ChildContent is not null && Of == FilterOf.Tasks)
-                    {
-                        <h3>@Localizer["AllFilters"]</h3>
-                    }
-                    @if (_filter is not null || _isAdding)
-                    {
-                        <FilterGroupEditor Id="@Id" Group="_filter ?? _empty" Setup="new(_choices, ProjectId is not null, Of)" OnChanged="ChangeAsync"/>
-                    }
-                    else
-                    {
-                        <button id="@($"{Id}-add-filter")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="AddFirstAsync">
-                            <Icon Name="IconName.Plus" Class="size-4"/>
-                            @Localizer["AddFilter"]
-                        </button>
-                    }
-                </section>
-            }
+        <p id="@($"{Id}-too-large")" class="alert alert-warning" role="alert">@Localizer["FilterTooLarge"]</p>
+    }
+    @if (Setup is not { } setup)
+    {
+        @if (Refusal is null)
+        {
+            <Loading/>
+        }
+    }
+    else if (_isGrouping)
+    {
+        <div class="filter-step">
+            <div class="filter-step-head"><h2 class="filter-step-name">@Localizer["FilterAdvanced"]</h2></div>
+            <FilterGroupEditor Id="@($"{Id}-group")" Group="_grouped" Setup="setup" OnChanged="() => WriteAsync(_grouped)"/>
         </div>
     }
-</div>
+    else if (_condition is { } condition)
+    {
+        <FilterConditionStep @key="condition" Id="@($"{Id}-new")" Condition="condition" Setup="setup" OnChanged="PlaceAsync" OnBack="GoBack"/>
+    }
+    else
+    {
+        @if (CanSwitchKind)
+        {
+            <ChoiceChips TValue="FilterOf" Id="@($"{Id}-of")" Class="is-segmented filter-kinds" Label="@Localizer["FilterOfLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="of => of == Of" ValueChanged="SwitchAsync"/>
+        }
+        <FilterFieldList Id="@($"{Id}-field")" Setup="setup" OnPick="PickAsync"/>
+        <div class="filter-menu-foot">
+            <ActionButton Id="@($"{Id}-advanced")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["FilterAdvanced"]" LeadingIcon="IconName.Settings" OnClick="Group"/>
+        </div>
+    }
+</MoreActionsMenu>
 
 @code {
     private static readonly IReadOnlyList<FilterOf> KINDS = Enum.GetValues<FilterOf>();
 
-    private FilterGroup? _filter;
-    private FilterGroup _empty = new();
-    private FilterChoices? _choices;
-    private string? _readText;
     private bool _isOpen;
-    private bool _wasShown;
-    private bool _isTooLarge;
-    private bool _isAdding;
+    private bool _isGrouping;
+    private FilterGroup _grouped = new();
 
-    /// <summary>The id the builder's element ids start with.</summary>
-    [Parameter]
-    public string Id { get; set; } = "filter";
+    /// <summary>The condition whose value is being picked; null while the menu lists the fields.</summary>
+    private FilterCondition? _condition;
 
-    /// <summary>The id of the button that opens the builder; one made from <see cref="Id" /> when null.</summary>
-    [Parameter]
-    public string? ToggleId { get; set; }
-
-    /// <summary>What the button says instead of naming the builder, beside the number of conditions.</summary>
-    [Parameter]
-    public string? Summary { get; set; }
-
-    /// <summary>What the button is called for a screen reader; null to read its words.</summary>
-    [Parameter]
-    public string? ToggleLabel { get; set; }
-
-    /// <summary>The filter as the page's address writes it; null for none.</summary>
-    [Parameter]
-    public string? Text { get; set; }
-
-    /// <summary>The project the page shows, whose sections, tags and Custom fields are offered; null for every readable one.</summary>
-    [Parameter]
-    public long? ProjectId { get; set; }
-
-    /// <summary>Runs with the filter to write into the address, null for none.</summary>
-    [Parameter]
-    public EventCallback<string?> TextChanged { get; set; }
-
-    /// <summary>Whether the builder shows open from the start.</summary>
-    [Parameter]
-    public bool IsOpenAtFirst { get; set; }
-
-    /// <summary>Whether something besides the conditions narrows the tasks, such as a quick filter, so the button shows as on.</summary>
-    [Parameter]
-    public bool IsNarrowed { get; set; }
-
-    /// <summary>Whether the popover lines up with the button's start instead of its end.</summary>
-    [Parameter]
-    public bool IsStartAligned { get; set; }
-
-    /// <summary>What the panel holds above the conditions of tasks.</summary>
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
-
-    /// <summary>Whether the builder offers the Tasks | Projects switch.</summary>
+    /// <summary>Whether the menu offers the Tasks | Projects switch.</summary>
     [Parameter]
     public bool CanSwitchKind { get; set; }
 
-    /// <summary>What the filter narrows.</summary>
-    private FilterOf Of => (_filter ?? _empty).Of;
+    protected override Task ReadAsync(CancellationToken cancellationToken) => ReadChoicesAsync(cancellationToken);
 
-    private RenderFragment ToggleWords
+    private Task TurnAsync(bool isOpen)
     {
-        get
-        {
-            int count = CountOf(_filter);
-            if (Summary is null)
-                return count == 0 ? Localizer.WithUserText("FilterBuilder") : Localizer.WithUserText("FilterBuilderCount", count);
+        _isOpen = isOpen;
+        _isGrouping = false;
+        _condition = null;
+        if (!isOpen)
+            return Task.CompletedTask;
 
-            return count == 0 ? builder => builder.AddContent(0, Summary) : Localizer.WithUserText("FilterSummaryCount", Summary, count);
-        }
+        RecallChoices();
+        return LoadAsync();
     }
 
-    protected override async Task OnParametersSetAsync()
+    /// <summary>Goes on with a field, or adds a whole condition and closes the menu.</summary>
+    private Task PickAsync(FilterMenuItem item)
     {
-        await base.OnParametersSetAsync();
-        bool isTextChanged = _readText != Text;
-        if (isTextChanged)
+        FilterCondition condition = item.ToCondition();
+        FilterCondition? sameField = SameFieldAs(condition);
+        if (!item.IsWhole)
         {
-            _readText = Text;
-            _filter = FilterAddress.Read(Text);
-            if (_filter is null)
-                _empty = new FilterGroup();
-        }
-
-        if (!_wasShown)
-        {
-            _wasShown = true;
-            _isOpen = IsOpenAtFirst || (!string.IsNullOrEmpty(Text) && _filter is null);
-        }
-
-        if (_isOpen && (_choices is null || (isTextChanged && _filter is not null)))
-            await LoadAsync();
-    }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        _choices = await Filters.GetChoicesAsync(ProjectId, cancellationToken);
-        if (_filter is not null)
-            _filter = await Filters.MarkUnavailableAsync(_filter, ProjectId, cancellationToken);
-    }
-
-    private static int CountOf(FilterGroup? group) => group is null ? 0 : group.Conditions.Count + group.Groups.Sum(CountOf);
-
-    private Task ToggleAsync()
-    {
-        _isOpen = !_isOpen;
-        _isAdding = false;
-        return _isOpen ? LoadAsync() : Task.CompletedTask;
-    }
-
-    private Task CloseOnEscapeAsync(KeyboardEventArgs args) => _isOpen && args.Key == "Escape" ? ToggleAsync() : Task.CompletedTask;
-
-    private Task ChangeAsync()
-    {
-        FilterGroup changed = _filter ?? _empty;
-        _isTooLarge = !FilterRules.IsValid(changed);
-        if (_isTooLarge)
-        {
-            _filter = FilterAddress.Read(Text);
-            _empty = new FilterGroup();
+            _condition = sameField ?? condition;
             return Task.CompletedTask;
         }
 
-        _filter = changed;
-        _empty = new FilterGroup();
-        _readText = FilterAddress.Write(changed);
-        return TextChanged.InvokeAsync(_readText);
+        _isOpen = false;
+        if (sameField is null)
+            return WriteAsync((Filter ?? new FilterGroup { Of = Of }).Joined(condition));
+
+        sameField.Values = [.. sameField.Values.Union(condition.Values)];
+        sameField.IsNo = false;
+        return WriteAsync(Filter);
     }
 
-    /// <summary>Starts a filter with its first condition, which the person then changes.</summary>
-    private Task AddFirstAsync()
+    /// <summary>The condition already asking for one of several values, or for a flag, of the field of <paramref name="condition" />, which more values go to; null for none.</summary>
+    private FilterCondition? SameFieldAs(FilterCondition condition) =>
+        Filter is { IsEvery: true } filter && FilterFields.KindOf(condition) is FilterFieldKind.Choice or FilterFieldKind.Fixed or FilterFieldKind.Flag
+            ? filter.Conditions.Find(existing => existing.Operator == FilterOperator.Is && existing.IsOnFieldOf(condition))
+            : null;
+
+    /// <summary>Puts the condition being picked in the filter once it has a value, and takes it out when it has none any more.</summary>
+    private Task PlaceAsync()
     {
-        _isAdding = true;
-        _empty.Conditions.Add(FilterFields.FirstOf(Of));
-        return ChangeAsync();
+        FilterCondition condition = _condition!;
+        FilterGroup filter = Filter ?? new FilterGroup { Of = Of };
+        bool isPlaced = filter.Conditions.Contains(condition);
+        if (condition.IsUnanswered)
+            return isPlaced ? WriteAsync(filter.Without(filter.Conditions.IndexOf(condition))) : Task.CompletedTask;
+
+        return WriteAsync(isPlaced ? filter : filter.Joined(condition));
+    }
+
+    private void GoBack() => _condition = null;
+
+    /// <summary>Shows the whole filter with its groups.</summary>
+    private void Group()
+    {
+        _isGrouping = true;
+        _grouped = Filter ?? new FilterGroup { Of = Of };
     }
 
     /// <summary>Switches the filter to <paramref name="of" />, taking off the other kind's conditions.</summary>
-    private Task SwitchAsync(FilterOf of)
-    {
-        if (of == Of)
-            return Task.CompletedTask;
-
-        if (of == FilterOf.Tasks)
-            return ClearAsync();
-
-        _filter = new FilterGroup { Of = of };
-        return ChangeAsync();
-    }
-
-    private Task ClearAsync()
-    {
-        _filter = null;
-        _empty = new FilterGroup();
-        return TextChanged.InvokeAsync(null);
-    }
+    private Task SwitchAsync(FilterOf of) => of == Of ? Task.CompletedTask : WriteAsync(new FilterGroup { Of = of });
 }

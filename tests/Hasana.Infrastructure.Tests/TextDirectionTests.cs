@@ -153,7 +153,7 @@ public sealed class TextDirectionTests
     [InlineData("نشر https://example.com/**مهم جدا**", "<bdi dir=\"ltr\">https://example.com/</bdi><strong>مهم جدا</strong>")]
     [InlineData("**مهم https://example.com/a** و https://example.com/b", "<strong>مهم <bdi dir=\"ltr\">https://example.com/a</bdi></strong> و <bdi dir=\"ltr\">https://example.com/b</bdi>")]
     [InlineData("نشر https://example.com/[a](https://b.example/_x_)", "<bdi dir=\"ltr\">https://example.com/</bdi><a href=\"https://b.example/_x_\">a</a>")]
-    [InlineData("نشر https://example.com/[@Sara](hasana:person/1)", "<bdi dir=\"ltr\">https://example.com/</bdi><span class=\"mention\" dir=\"auto\">Sara Ali</span>")]
+    [InlineData("نشر https://example.com/[@Sara](hasana:person/1)", "<bdi dir=\"ltr\">https://example.com/</bdi><span class=\"mention\" data-kind=\"person\" dir=\"auto\">Sara Ali</span>")]
     [InlineData("نشر [**أ** https://example.com/_a_](javascript:x) *ب*", "<strong>أ</strong> <bdi dir=\"ltr\">https://example.com/_a_</bdi> <em>ب</em>")]
     public void An_address_with_Markdown_marks_in_it_is_one_run_left_to_right(string markdown, string expected) => Assert.Contains(expected, Render(markdown, SARA), StringComparison.Ordinal);
 
@@ -190,8 +190,8 @@ public sealed class TextDirectionTests
     public void What_is_no_web_address_is_not_isolated(string markdown) => Assert.DoesNotContain("<bdi", Render(markdown), StringComparison.Ordinal);
 
     [Theory]
-    [InlineData(null, "<span class=\"mention\" dir=\"auto\">سارة &lt;علي&gt;</span>")]
-    [InlineData("/teams/3", "<a href=\"/teams/3\" class=\"mention\" dir=\"auto\">سارة &lt;علي&gt;</a>")]
+    [InlineData(null, "<span class=\"mention\" data-kind=\"person\" dir=\"auto\">سارة &lt;علي&gt;</span>")]
+    [InlineData("/teams/3", "<a href=\"/teams/3\" class=\"mention\" data-kind=\"person\" dir=\"auto\">سارة &lt;علي&gt;</a>")]
     public void A_mention_is_isolated_in_the_direction_of_its_name(string? address, string expected) =>
         Assert.Contains(expected, Render("Ask [@](hasana:person/1) (2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("سارة <علي>", address))), StringComparison.Ordinal);
 

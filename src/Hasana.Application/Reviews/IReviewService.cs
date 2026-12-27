@@ -36,7 +36,7 @@ public interface IReviewService
     /// <summary>Declines to review a deliverable with a reason, removing the caller and telling the Author.</summary>
     Task DeclineAsync(DeclineReviewForm form, CancellationToken cancellationToken);
 
-    /// <summary>Who the caller may name to review or decide on a task, by name, who its project requires, and the teams they may route through.</summary>
+    /// <summary>Who the caller may name to review or decide on a task, by name, who its project requires, whom they most likely ask, and the teams they may route through.</summary>
     Task<ReviewRequestOptions> GetRequestOptionsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Teammates a lead or Dispatcher may route an unrouted team deliverable to.</summary>

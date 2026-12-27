@@ -1,0 +1,48 @@
+@using System.Globalization
+@using Hasana.Application.Portfolios
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="portfolio-standing" class="portfolio-standing" role="group" aria-label="@Localizer["PortfolioAtAGlance"]">
+    <div class="standing-statuses">
+        <PortfolioStatusMix Rollup="Rollup"/>
+        <div class="standing-keys">
+            @foreach (PortfolioStanding standing in PortfolioStatusMix.PARTS.Where(standing => Rollup.CountOf(standing) > 0 || standing == Picked))
+            {
+                @KeyOf(standing)
+            }
+        </div>
+    </div>
+    <div class="standing-facts">
+        <span class="standing-fact"><span class="number-value">@Rollup.ProjectCount.ToString(CultureInfo.CurrentCulture)</span><span class="number-name">@Localizer["Projects"]</span></span>
+        @if (Rollup.LateCount > 0 || Picked == PortfolioStanding.Late)
+        {
+            @KeyOf(PortfolioStanding.Late)
+        }
+        @if (Rollup.EarliestStart is not null || Rollup.LatestFinish is not null)
+        {
+            <span class="standing-fact"><span class="standing-dates"><ProjectDatesText Range="new DateRange(Rollup.EarliestStart, Rollup.LatestFinish)"/></span><span class="number-name">@Localizer["PortfolioRuns"]</span></span>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>What the projects the reader may read under the portfolio sum up to.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioRollup Rollup { get; set; } = null!;
+
+    /// <summary>The way of counting that narrows the rows; null for none.</summary>
+    [Parameter]
+    public PortfolioStanding? Picked { get; set; }
+
+    /// <summary>Runs with the way of counting whose projects alone the person wants to see, or null for all of them.</summary>
+    [Parameter]
+    public EventCallback<PortfolioStanding?> PickedChanged { get; set; }
+
+    private RenderFragment KeyOf(PortfolioStanding standing) =>
+        @<button id="@($"standing-{standing}")" type="button" class="standing-key" data-standing="@standing" aria-pressed="@(standing == Picked ? "true" : "false")" title="@Localizer["ShowOnlyThese"]"
+                 @onclick="() => PickedChanged.InvokeAsync(standing == Picked ? null : standing)">
+            <span class="standing-count">@Rollup.CountOf(standing).ToString(CultureInfo.CurrentCulture)</span>
+            <span>@Localizer.Name(standing)</span>
+        </button>;
+}

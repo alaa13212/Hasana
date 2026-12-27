@@ -34,6 +34,10 @@ test("a menu over the page that grows under the pointer stays where it is and sc
     assert.deepEqual([menu.bottom, menu.maxHeight], [HEIGHT - EDGE_PX, null]);
 });
 
+test("a menu over the page knows how wide what opened it is", () => {
+    assert.equal(open({ top: 100, bottom: 130, left: 40, right: 340 }, 400).openerSize, "300px");
+});
+
 test("a menu over the page starts where what opened it does, from the right in Arabic, and stays in the window", () => {
     assert.equal(open({ top: 100, bottom: 130, left: 40, right: 140 }, 400).left, 40);
     assert.equal(open({ top: 100, bottom: 130, left: 600, right: 700 }, 400, "rtl").left, 440);
@@ -48,7 +52,7 @@ test("the backdrop of a menu over the page is shown before the menu, which stand
 function open(opener, height, direction = "ltr") {
     const classes = new Set();
     const shown = [];
-    const style = {};
+    const style = { setProperty: (name, value) => style[name] = value };
     const listeners = {};
     let isPointedAt = false;
     let resize = null;
@@ -80,6 +84,7 @@ function open(opener, height, direction = "ltr") {
     return {
         classes,
         shown,
+        openerSize: style["--opener-size"],
         get left() {
             return parseFloat(style.left);
         },

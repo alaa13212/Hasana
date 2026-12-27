@@ -307,7 +307,7 @@
     <value>A status update for {7} is due today</value>
   </data>
   <data name="StatusLate" xml:space="preserve">
-    <value>The project {7} is status late</value>
+    <value>The status update for the project {7} is late</value>
   </data>
   <data name="MentionedInRecordedDecision" xml:space="preserve">
     <value>{0} mentioned you in a decision recorded on {7}</value>

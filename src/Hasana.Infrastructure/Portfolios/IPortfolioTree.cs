@@ -22,8 +22,14 @@ internal interface IPortfolioTree
     Task<IQueryable<Project>> ReadReadableProjectsUnderAsync(long portfolioId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The portfolios the caller may read that the portfolio with <paramref name="portfolioId" /> lists, in the order it lists them, each with the
+    ///     The portfolios the caller may read that the portfolio with <paramref name="portfolioId" /> lists, each with the
     ///     rollup of the projects <see cref="ReadReadableProjectsUnderAsync" /> gives for it.
     /// </summary>
     Task<IReadOnlyList<NestedPortfolioReadout>> ReadNestedAsync(long portfolioId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The rollup of the projects <see cref="ReadReadableProjectsUnderAsync" /> gives for each of <paramref name="portfolioIds" />, which the caller may read, by its
+    ///     portfolio's id.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, PortfolioRollup>> ReadRollupsAsync(IReadOnlyCollection<long> portfolioIds, CancellationToken cancellationToken);
 }

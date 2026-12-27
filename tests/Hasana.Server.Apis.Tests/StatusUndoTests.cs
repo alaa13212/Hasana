@@ -313,9 +313,9 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Closing_as_Rejected_after_a_review_and_merging_a_duplicate_offer_no_Undo_and_tell_at_once()
+    public async Task Closing_as_Rejected_after_a_review_offers_no_Undo_and_tells_at_once()
     {
-        long blocked = await BlockedBySketchAsync();
+        await BlockedBySketchAsync();
         await _cast.Mona.RequestApprovalAsync(_task, _sara);
         long deliverable = (await _sara.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables[0].Id;
         await _sara.Reviews.GiveVerdictAsync(new Application.Reviews.VerdictForm { TaskId = _task, DeliverableId = deliverable, Round = 1, Verdict = Domain.Reviews.Verdict.Reject, Comment = "Start over" }, Ct);
@@ -324,15 +324,63 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(WorkStatus.Rejected, (await StateAsync(_task)).Status);
         Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
-
-        long duplicate = await RequestedOfEngineeringAsync();
-        await _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blocked, OtherTaskId = duplicate, Direction = DependencyDirection.BlockedBy }, Ct);
-        await Intake(_cast.Lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicate, OriginalId = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the hero, again") }, Ct);
-
-        Assert.Equal(WorkStatus.Rejected, (await StateAsync(duplicate)).Status);
-        Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         Assert.Empty(await db.StatusChanges.ToListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undoing_a_merge_gives_the_duplicate_back_all_that_moved_to_the_original_and_tells_nobody(bool isOriginalDone)
+    {
+        long original = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Rig the hero, again");
+        if (isOriginalDone)
+            await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = original, Status = WorkStatus.Done }, Ct);
+
+        long waiting = await BlockedBySketchAsync();
+        long duplicate = await LinkedDuplicateAsync(waiting);
+        (Snapshot, Snapshot, Snapshot, MergedLinks) before = await StandingAsync();
+
+        StatusChangeResult merged = await MergeAsync(duplicate, original);
+        Assert.Equal(WorkStatus.Rejected, (await StateAsync(duplicate)).Status);
+        Assert.NotEqual(before.Item4, (await StandingAsync()).Item4);
+        await _cast.Lina.Undo.UndoAsync(merged.UndoToken!.Value, Ct);
+
+        Assert.Equal(before, await StandingAsync());
+        Assert.Contains(duplicate, (await Intake(_cast.Lina).GetIntakeAsync(new IntakeQuery { TeamId = _cast.EngineeringId }, Ct))[0].Tasks.Select(row => row.Id));
+        await _cast.Workspace.ExpireDateChangesAsync();
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
+
+        async Task<(Snapshot, Snapshot, Snapshot, MergedLinks)> StandingAsync() =>
+            (await SnapshotAsync(duplicate), await SnapshotAsync(original), await SnapshotAsync(waiting), await LinksAsync(duplicate, original));
+    }
+
+    [Fact]
+    public async Task A_held_merge_tells_the_Requester_once_the_offer_closes_and_leaves_no_record_when_it_expires()
+    {
+        long duplicate = await RequestedOfEngineeringAsync();
+        StatusChangeResult merged = await MergeAsync(duplicate, _task);
+        Assert.Equal(0, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
+
+        await _cast.Lina.Undo.CloseAsync(merged.UndoToken!.Value, Ct);
+
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
+        await _cast.Workspace.ExpireDateChangesAsync();
+        Assert.Equal(1, await _cast.Workspace.ToldAsync(_cast.Mona, NoticeKind.MergedAsDuplicate));
+    }
+
+    [Fact]
+    public async Task Undoing_a_merge_is_refused_when_a_dependency_it_would_give_back_makes_a_circle_now()
+    {
+        long waiting = await BlockedBySketchAsync();
+        long duplicate = await LinkedDuplicateAsync(waiting);
+        StatusChangeResult merged = await MergeAsync(duplicate, await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the hero, again"));
+        await DependOnAsync(duplicate, waiting);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoChangedSince, () => _cast.Lina.Undo.UndoAsync(merged.UndoToken!.Value, Ct));
+
+        Assert.Equal(WorkStatus.Rejected, (await StateAsync(duplicate)).Status);
     }
 
     [Fact]
@@ -514,6 +562,36 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
         return request;
     }
 
+    /// <summary>A request Mona likes, related to the sketch, that the task with <paramref name="waitingId" /> waits on.</summary>
+    private async Task<long> LinkedDuplicateAsync(long waitingId)
+    {
+        long duplicate = await RequestedOfEngineeringAsync();
+        await DependOnAsync(waitingId, duplicate);
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        db.RelatedTasks.AddRange(new RelatedTask { TaskId = duplicate, RelatedId = _task }, new RelatedTask { TaskId = _task, RelatedId = duplicate });
+        db.TaskLikes.Add(new TaskLike { TaskId = duplicate, PersonId = _cast.Mona.Id });
+        await db.SaveChangesAsync(Ct);
+        return duplicate;
+    }
+
+    private Task DependOnAsync(long blockedId, long blockingId) =>
+        _cast.Workspace.Server.Api<IDependencyService>(_cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blockedId, OtherTaskId = blockingId, Direction = DependencyDirection.BlockedBy }, Ct);
+
+    private Task<StatusChangeResult> MergeAsync(long duplicateId, long originalId) =>
+        Intake(_cast.Lina).MergeAsync(new MergeDuplicateForm { TaskId = duplicateId, OriginalId = originalId, IsNoticeHeld = true }, Ct);
+
+    /// <summary>The links and Likes of the two tasks, as text.</summary>
+    private async Task<MergedLinks> LinksAsync(long duplicateId, long originalId)
+    {
+        long[] ids = [duplicateId, originalId];
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        List<Dependency> dependencies = await db.Dependencies.Where(link => ids.Contains(link.BlockingTaskId) || ids.Contains(link.BlockedTaskId)).OrderBy(link => link.BlockingTaskId).ThenBy(link => link.BlockedTaskId).ToListAsync(Ct);
+        List<RelatedTask> related = await db.RelatedTasks.Where(link => ids.Contains(link.TaskId)).OrderBy(link => link.TaskId).ThenBy(link => link.RelatedId).ToListAsync(Ct);
+        List<TaskLike> likes = await db.TaskLikes.Where(like => ids.Contains(like.TaskId)).OrderBy(like => like.TaskId).ThenBy(like => like.PersonId).ToListAsync(Ct);
+        return new MergedLinks(string.Join(' ', dependencies.Select(link => $"{link.BlockingTaskId}>{link.BlockedTaskId}")), string.Join(' ', related.Select(link => $"{link.TaskId}-{link.RelatedId}")),
+            string.Join(' ', likes.Select(like => $"{like.TaskId}+{like.PersonId}")));
+    }
+
     /// <summary>A task of Sara that waits on the sketch.</summary>
     private async Task<long> BlockedBySketchAsync()
     {
@@ -565,6 +643,9 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     // ReSharper disable NotAccessedPositionalProperty.Local -- two snapshots are compared whole.
+    /// <summary>What two tasks are linked to and who likes them.</summary>
+    private sealed record MergedLinks(string Dependencies, string Related, string Likes);
+
     private sealed record Snapshot(WorkStatus Status, DateTimeOffset? ClosedAt, DateTimeOffset? IntakeEnteredAt, long? QuestionAskedById, bool IsWithReviewers, string? PendingTypeName,
         int OpenRounds, int OpenDecisions, int OpenPauses, int Entries);
 }

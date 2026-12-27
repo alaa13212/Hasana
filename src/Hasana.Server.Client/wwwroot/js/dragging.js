@@ -20,6 +20,7 @@ const SLOT_DROPPED_CALLBACK = "OnSlotDropped";
 /** Lets the items under root be dragged between its drop lists, by their handles when they have any, and its sections within their list by their handles, until the returned handle's remove is called. */
 export function enableDragging(root, receiver) {
     const ownLists = [...root.querySelectorAll(LISTS)].filter(list => list.closest("dialog") === root.closest("dialog"));
+    let follower = null;
     const sortables = ownLists.map(list => {
         const holdsSections = list.matches(SECTION_LIST);
         return Sortable.create(list, {
@@ -32,7 +33,8 @@ export function enableDragging(root, receiver) {
             delay: TOUCH_HOLD_MS,
             delayOnTouchOnly: true,
             touchStartThreshold: DRAG_THRESHOLD_PX,
-            onEnd: event => report(event, receiver),
+            onStart: event => follower = event.item.nextSibling,
+            onEnd: event => report(event, follower, receiver),
         });
     });
     const key = event => keepPageStill(event, MOVE_KEYS);
@@ -46,13 +48,14 @@ export function enableDragging(root, receiver) {
     return { remove };
 }
 
-function report(event, receiver) {
+/** Puts the dropped item back before what followed it, which may be a row that is not dragged, and tells the receiver where it was dropped. */
+function report(event, follower, receiver) {
     const { item, from, to, oldDraggableIndex, newDraggableIndex } = event;
+    item.remove();
+    from.insertBefore(item, follower?.parentNode === from ? follower : from.querySelectorAll(`:scope > ${ITEM}`)[oldDraggableIndex] ?? null);
     if (from === to && oldDraggableIndex === newDraggableIndex)
         return;
 
-    item.remove();
-    from.insertBefore(item, from.querySelectorAll(`:scope > ${ITEM}`)[oldDraggableIndex] ?? null);
     const sectionId = to.dataset.sectionId ? Number(to.dataset.sectionId) : null;
     receiver.invokeMethodAsync(DROPPED_CALLBACK, { itemId: Number(item.dataset.dragId), sectionId, position: newDraggableIndex + 1, isSection: to.matches(SECTION_LIST) });
 }

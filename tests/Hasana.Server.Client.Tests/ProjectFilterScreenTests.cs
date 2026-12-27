@@ -50,16 +50,16 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-button").Click();
         Assert.Equal(label, page.Find("#filter-of").GetAttribute("aria-label"));
         Assert.Equal((tasks, "True"), (page.Find($"#filter-of-{FilterOf.Tasks}").GetAttribute("aria-label"), page.Find($"#filter-of-{FilterOf.Tasks}").HasAttribute("checked").ToString()));
         page.Find($"#filter-of-{FilterOf.Projects}").Change(true);
 
         page.WaitForAssertion(() => Assert.Equal(FilterOf.Projects, Address.Where!.Of));
         Assert.Equal(projects, page.Find($"#filter-of-{FilterOf.Projects}").GetAttribute("aria-label"));
-        page.Find("#filter-add").Click();
-        Assert.Equal(kind, page.Find("#filter-0-field option:checked").TextContent);
-        Assert.Equal(FilterFields.FieldsOf(FilterOf.Projects).Count, page.FindAll("#filter-0-field option").Count);
+        Assert.Equal(kind, page.Find($"#filter-field-{FilterField.ProjectKind}").TextContent.Trim());
+        Assert.Equal(FilterFields.FieldsOf(FilterOf.Projects).Count, page.FindAll("#filter-field-options [role=option]").Count);
+        Assert.Equal(projects, page.Find("#filter-chip-of .filter-chip-open").TextContent.Trim());
         page.WaitForAssertion(() => Assert.Equal(empty, page.Find("#search-empty").TextContent.Trim()));
         AssertFitsAPhone(page);
     }
@@ -71,36 +71,24 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(Projects(new FilterCondition { Field = FilterField.ProjectLate, Operator = FilterOperator.Is }))));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-button").Click();
         page.Find($"#filter-of-{FilterOf.Tasks}").Change(true);
 
         page.WaitForAssertion(() => Assert.Null(Address.Where));
     }
 
     [Fact]
-    public void The_ready_made_filters_of_tasks_hide_while_the_search_lists_projects()
+    public void The_quick_filters_of_tasks_hide_while_the_search_lists_projects()
     {
         UseLanguage("en");
         Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(Projects(new FilterCondition { Field = FilterField.ProjectLate, Operator = FilterOperator.Is }))));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        Assert.Empty(page.FindAll("#ready-filters"));
-        page.Find("#filter-builder-toggle").Click();
+        Assert.Empty(page.FindAll("#quick-filters"));
+        page.Find("#filter-button").Click();
         page.Find($"#filter-of-{FilterOf.Tasks}").Change(true);
 
-        page.WaitForAssertion(() => Assert.Single(page.FindAll("#ready-filters")));
-    }
-
-    [Fact]
-    public void The_builder_under_the_search_box_has_no_switch()
-    {
-        UseLanguage("en");
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-
-        box.Find("#search-box").Click();
-
-        Assert.NotEmpty(box.FindAll("#search-panel"));
-        Assert.Empty(box.FindAll("#search-filter-of"));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#quick-filters")));
     }
 
     [Theory]
@@ -115,13 +103,12 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Equal([tasks, projects], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
         box.Find("#search-suggestion-1").Click();
 
-        box.WaitForAssertion(() => Assert.Equal(projects, box.Find("#search-chip-switch").TextContent));
-        Assert.Equal(FilterOf.Projects, Address.Where!.Of);
+        box.WaitForAssertion(() => Assert.Equal(FilterOf.Projects, Address.Where?.Of));
         box.Find("#search-box").Input("is:late ");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        box.WaitForAssertion(() => Assert.Equal(late, box.Find(".search-chip-filter").TextContent));
-        Assert.Equal(FilterField.ProjectLate, Assert.Single(Address.Where!.Conditions).Field);
+        box.WaitForAssertion(() => Assert.Equal(FilterField.ProjectLate, Assert.Single(Address.Where!.Conditions).Field));
+        AssertChips(box, projects, late);
         AssertFitsAPhone(box);
     }
 
@@ -135,15 +122,22 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
             new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is, IsNo = true },
             new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty },
             new FilterCondition { Field = FilterField.ProjectKind, Operator = FilterOperator.Is, Values = ["Backlog"] }))));
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        box.WaitForAssertion(() => Assert.Equal([open, status, kind], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
-        box.Find("#search-chip-switch").ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+        Assert.Equal([open, status, kind], page.FindAll(".filter-chip-open").Skip(1).Select(chip => chip.TextContent.Trim()));
+        page.Find("#filter-chip-of-remove").Click();
 
-        box.WaitForAssertion(() => Assert.Null(Address.Where));
-        Assert.Empty(box.FindAll("#search-chip-switch"));
-        Assert.Empty(box.FindAll(".search-chip-filter"));
+        page.WaitForAssertion(() => Assert.Null(Address.Where));
+        Assert.Empty(page.FindAll("#filter-chips"));
     }
 
     private static FilterGroup Projects(params FilterCondition[] conditions) => new() { Of = FilterOf.Projects, Conditions = [.. conditions] };
+
+    /// <summary>Checks the chips the page shows for the filter the box put in the address.</summary>
+    private void AssertChips(IRenderedComponent<SearchBox> box, params string[] expected)
+    {
+        box.WaitForAssertion(() => Assert.NotNull(Address.Where));
+        IRenderedComponent<FilterChips> chips = Render<FilterChips>(parameters => parameters.Add(component => component.Text, FilterAddress.Write(Address.Where)));
+        chips.WaitForAssertion(() => Assert.Equal(expected, chips.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim())));
+    }
 }

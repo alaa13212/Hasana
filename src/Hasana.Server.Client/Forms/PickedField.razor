@@ -5,7 +5,16 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="picked-field">
-    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="ItemText" ValueChanged="AddAsync" IsFocused="IsFocused" Class="w-full"/>
+    <span class="label">@Label</span>
+    <PropertyPicker TValue="long?" Id="@Id" Class="assignee-field-picker" Label="@Label" ButtonLabel="@Localizer["SettingValue", Label.Isolated(), ItemText(null).Isolated()]" Items="Choices" ItemText="ItemText" SearchLabel="@(SearchLabel ?? Localizer["Search"])"
+                    EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Plus" IsFocused="IsFocused" IsPicked="itemId => Value.Contains(itemId!.Value)" ValueChanged="ToggleAsync">
+        <Leading Context="itemId">
+            @if (ItemIcon is not null && Items.FirstOrDefault(item => item.Id == itemId) is { } item)
+            {
+                @ItemIcon(item)
+            }
+        </Leading>
+    </PropertyPicker>
     @if (Value.Count > 0)
     {
         <ul id="@($"{Id}-picked")" class="picked-chips">
@@ -21,7 +30,7 @@
                     else
                     {
                         <ActionButton Id="@($"{Id}-remove-{item.Id}")" Class="btn-ghost btn-xs btn-circle" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", item.Name.Isolated()]"
-                                      OnClick="() => ValueChanged.InvokeAsync(Value.Where(id => id != item.Id).ToList())">
+                                      OnClick="() => ToggleAsync(item.Id)">
                             <Icon Name="IconName.Close" Class="size-3"/>
                         </ActionButton>
                     }
@@ -44,8 +53,19 @@
     [Parameter]
     public RenderFragment<TItem>? ItemIcon { get; set; }
 
-    /// <summary>None, then everything not picked yet.</summary>
-    private IReadOnlyList<long?> Candidates => [null, .. Items.Where(item => !Value.Contains(item.Id)).Select(item => (long?)item.Id)];
+    /// <summary>What the box that narrows the items asks for; null for any search.</summary>
+    [Parameter]
+    public string? SearchLabel { get; set; }
 
-    private Task AddAsync(long? itemId) => itemId is { } id ? ValueChanged.InvokeAsync([.. Value, id]) : Task.CompletedTask;
+    private IReadOnlyList<long?> Choices => Items.Select(item => (long?)item.Id).ToList();
+
+    /// <summary>Picks the item with <paramref name="itemId" />, or takes it off unless it stays.</summary>
+    private Task ToggleAsync(long? itemId)
+    {
+        long id = itemId!.Value;
+        if (!Value.Contains(id))
+            return ValueChanged.InvokeAsync([.. Value, id]);
+
+        return Locked.Contains(id) ? Task.CompletedTask : ValueChanged.InvokeAsync(Value.Where(picked => picked != id).ToList());
+    }
 }

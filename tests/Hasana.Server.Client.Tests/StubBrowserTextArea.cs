@@ -10,6 +10,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The text the text area holds after a change; null when the browser could not make it, or for what was put in for files alone.</summary>
     public string? Answer { get; set; }
 
+    /// <summary>The HTML an editor makes of its text; null for one without an editor.</summary>
+    public string? Html { get; set; }
+
     public List<EditorFormat> Formats { get; } = new();
 
     /// <summary>The changes made to a table, in order.</summary>
@@ -72,6 +75,8 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         await Loading;
         return new MemoryStream();
     }
+
+    public Task<string?> ReadHtmlAsync(ElementReference textArea) => Task.FromResult(Html);
 
     public Task ShowAsync(ElementReference textArea)
     {

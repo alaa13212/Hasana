@@ -53,7 +53,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         box.WaitForAssertion(() => Assert.Equal(("fix bug", FilterField.Assignee), (Address.Text, Assert.Single(Address.Where!.Conditions).Field)));
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Equal([open, done, blocked, blocking, milestone, outside], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
         Assert.Empty(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default)));
         box.Find("#search-suggestion-0").Click();
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
     }
 
     [Theory]
@@ -89,7 +89,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.Find("#search-box").Input($"{typed} ");
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
         Assert.Equal(field, Assert.Single(Address.Where!.Conditions).Field);
     }
 
@@ -103,7 +103,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Equal(["Next week", "Next month"], box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
         box.Find("#search-suggestion-0").Click();
 
-        box.WaitForAssertion(() => Assert.Equal("Due date: Next week", box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, "Due date: Next week");
         box.WaitForAssertion(() => Assert.Equal(RelativeDay.NextWeek, Address.Where!.Conditions[0].Date!.Kind));
     }
 
@@ -118,7 +118,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.Find("#search-box").Input(typed);
         box.Find("#search-suggestions button").Click();
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
         Assert.Equal(FilterField.StartDate, SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0].Field);
     }
 
@@ -139,7 +139,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.Equal("mona@alnoor.example", box.Find("#search-suggestion-0 .text-muted").TextContent));
         box.Find("#search-suggestion-0").Click();
 
-        box.WaitForAssertion(() => Assert.Equal("Assignee: Mona Al-Saud", box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, "Assignee: Mona Al-Saud");
         box.WaitForAssertion(() =>
         {
             Assert.Equal("fix", Address.Text);
@@ -164,7 +164,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Assert.Equal(SearchOperator.Related, Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))).Operator);
         box.Find("#search-suggestion-0").Click();
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
         FilterCondition picked = SearchAddress.Read(new Uri(Navigation.Uri).Query).Where!.Conditions[0];
         Assert.Equal(FilterField.RelatedTo, picked.Field);
         Assert.Equal(["7"], picked.Values);
@@ -186,7 +186,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Assert.Equal(SearchOperator.Form, Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))).Operator);
         box.Find("#search-suggestion-0").Click();
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
         FilterCondition picked = Assert.Single(Address.Where!.Conditions);
         Assert.Equal(FilterField.Form, picked.Field);
         Assert.Equal(["7"], picked.Values);
@@ -203,7 +203,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.Find("div.relative").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
         box.Find("form").Submit();
 
-        box.WaitForAssertion(() => Assert.Equal("Status: Done", box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, "Status: Done");
         box.WaitForAssertion(() => Assert.Equal(["Done", "Approved"], Address.Where!.Conditions[0].Values));
     }
 
@@ -285,12 +285,12 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         UseLanguage("en");
         FilterGroup filter = new() { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Assignee, MONA), TypedConditions.Tasks.ConditionOf(SearchOperator.Project, SPRING)] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter, SearchScope.Read("team:3"))));
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        box.WaitForAssertion(() => Assert.Equal(["Assignee: Mona Al-Saud", "Project: Spring release"], box.FindAll(".search-chip-filter").Select(chip => chip.TextContent)));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.WaitForAssertion(() => Assert.Equal(["Assignee: Mona Al-Saud", "Project: Spring release"], page.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim())));
 
-        box.FindAll(".search-chip-filter")[0].ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+        page.Find("#filter-chip-0-remove").Click();
 
-        box.WaitForAssertion(() => Assert.Equal(("rig", FilterField.Project, "team:3"), (Address.Text, Assert.Single(Address.Where!.Conditions).Field, Address.Scope!.Write())));
+        page.WaitForAssertion(() => Assert.Equal(("rig", FilterField.Project, "team:3"), (Address.Text, Assert.Single(Address.Where!.Conditions).Field, Address.Scope!.Write())));
         Assert.True(Navigation.History.First().Options.ReplaceHistoryEntry);
     }
 
@@ -305,7 +305,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
-        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        AssertChips(box, chip);
     }
 
     [Fact]
@@ -314,12 +314,12 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         UseLanguage("en");
         FilterGroup filter = new() { Groups = [new FilterGroup { Conditions = [TypedConditions.Tasks.ConditionOf(SearchOperator.Tag, 1), TypedConditions.Tasks.ConditionOf(SearchOperator.Tag, 2)] }] };
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", filter)));
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        box.WaitForAssertion(() => Assert.Equal("Advanced filter (2)", box.Find("#search-chip-group").TextContent));
-        box.Find("#search-chip-group").ParentElement!.ParentElement!.QuerySelector("button")!.Click();
+        Assert.Equal("Advanced filter (2)", page.Find("#filter-chip-group-0-button").TextContent.Trim());
+        page.Find("#filter-chip-group-0-remove").Click();
 
-        box.WaitForAssertion(() => Assert.Null(Address.Where));
+        page.WaitForAssertion(() => Assert.Null(Address.Where));
     }
 
     [Fact]
@@ -401,14 +401,16 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_ready_made_filters_keep_the_scope()
+    public void The_quick_filters_keep_the_scope()
     {
         UseLanguage("en");
         Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig", Scope: SearchScope.Read("project:5"))));
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.WaitForAssertion(() => Assert.Equal("project:5", SearchAddress.Read(new Uri(new Uri("http://localhost"), page.Find("#ready-Late").GetAttribute("href")).Query).Scope!.Write()));
+        page.Find("#quick-Late").Click();
+
+        page.WaitForAssertion(() => Assert.Equal((FilterField.Late, "project:5"), (Assert.Single(Address.Where!.Conditions).Field, Address.Scope!.Write())));
     }
 
     [Fact]
@@ -421,5 +423,13 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         box.WaitForElement("#search-chip-scope");
         AssertFitsAPhone(box);
+    }
+
+    /// <summary>Checks the chips the page shows for the filter the box put in the address.</summary>
+    private void AssertChips(IRenderedComponent<SearchBox> box, params string[] expected)
+    {
+        box.WaitForAssertion(() => Assert.NotNull(Address.Where));
+        IRenderedComponent<FilterChips> chips = Render<FilterChips>(parameters => parameters.Add(component => component.Text, FilterAddress.Write(Address.Where)));
+        chips.WaitForAssertion(() => Assert.Equal(expected, chips.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim())));
     }
 }

@@ -1,0 +1,31 @@
+@implements IDisposable
+@using Hasana.Server.Client.Navigation
+@inject IInboxCount Inbox
+@inject IStringLocalizer<Strings> Localizer
+
+<nav class="phone-places" aria-label="@Localizer["PhonePlaces"]">
+    @foreach (MenuPlace place in MenuPlace.ON_PHONE)
+    {
+        <NavLink @key="place.Href" class="phone-place" href="@place.Href" Match="@(place.Href == Home.ROUTE ? NavLinkMatch.All : NavLinkMatch.Prefix)" ActiveClass="menu-active">
+            <Icon Name="place.Icon"/>
+            <span class="max-w-full truncate">@Localizer[place.NameKey]</span>
+            @if (place.Href == InboxPage.ROUTE && Inbox.NewCount > 0)
+            {
+                <span class="nav-count badge badge-primary badge-sm" aria-hidden="true">@SideNavLink.CountOf(Inbox.NewCount)</span>
+                <span class="sr-only">@Localizer["InboxNewCount", Inbox.NewCount]</span>
+            }
+        </NavLink>
+    }
+    <label for="@MainLayout.DRAWER_ID" class="phone-place">
+        <Icon Name="IconName.Menu"/>
+        <span class="max-w-full truncate">@Localizer["Menu"]</span>
+    </label>
+</nav>
+
+@code {
+    protected override void OnInitialized() => Inbox.Changed += Refresh;
+
+    public void Dispose() => Inbox.Changed -= Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

@@ -1,4 +1,5 @@
 @implements IDisposable
+@using System.Globalization
 @using Hasana.Server.Client.Extensions
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
@@ -7,7 +8,7 @@
     <NavLink id="@Id" title="@(Shortcut is { } shortcut ? Localizer.HintOf(Shortcuts, shortcut) : null)" href="@Href" Match="Match" ActiveClass="menu-active"><Icon Name="Icon" Class="nav-icon"/>@Text
         @if (Count > 0)
         {
-            <span class="nav-count badge badge-primary badge-sm ms-auto" aria-hidden="true">@(Count > MAX_COUNT ? $"{MAX_COUNT}+" : Count)</span>
+            <span class="nav-count badge badge-primary badge-sm ms-auto" aria-hidden="true">@CountOf(Count)</span>
             <span class="sr-only">@CountText</span>
         }
     </NavLink>
@@ -47,6 +48,9 @@
     /// <summary>The Shortcut that opens the place, which the link's hint names; null for none.</summary>
     [Parameter]
     public Shortcut? Shortcut { get; set; }
+
+    /// <summary><paramref name="count" /> as a link shows it, cut at 99.</summary>
+    public static string CountOf(int count) => count > MAX_COUNT ? $"{MAX_COUNT}+" : count.ToString(CultureInfo.CurrentCulture);
 
     public void Dispose() => Shortcuts.Changed -= Refresh;
 

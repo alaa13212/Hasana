@@ -7,7 +7,7 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AddedAsync" OnTyped="CloseOffer" IsInline="true">
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AcceptedAsync" OnTyped="CloseOffer" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
         <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
@@ -44,12 +44,22 @@
     [Parameter]
     public DateOnly? OwnDueDate { get; set; }
 
+    /// <summary>Shows a task at once and adds it, answering whether it was accepted; null for a list that shows it once it is read again.</summary>
+    [Parameter]
+    public Func<QuickAddForm, Task<bool>>? AddAtOnce { get; set; }
+
     /// <summary>Runs with the id of a task made from a template, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
     /// <summary>The element id of the box a task's name is typed in, for the section <paramref name="sectionId" /> or for no section.</summary>
     public static string InputIdOf(long? sectionId) => $"quick-add-{SectionKeys.Of(sectionId)}";
+
+    protected override string TypedName
+    {
+        get => _form.Name;
+        set => _form.Name = value;
+    }
 
     private string Key => SectionKeys.Of(SectionId);
 
@@ -60,8 +70,24 @@
     private async Task AddAsync(QuickAddForm form)
     {
         Place();
-        await TaskService.QuickAddAsync(form, CancellationToken.None);
-        form.Name = string.Empty;
+        if (AddAtOnce is null)
+        {
+            await TaskService.QuickAddAsync(form, CancellationToken.None);
+            form.Name = string.Empty;
+            return;
+        }
+
+        QuickAddForm sent = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Name = form.Name };
+        AddAside(() => AddAtOnce(sent));
+    }
+
+    private Task AcceptedAsync()
+    {
+        if (AddAtOnce is null)
+            return AddedAsync();
+
+        CloseOffer();
+        return Task.CompletedTask;
     }
 
     private async Task AddManyAsync(QuickAddManyForm form)

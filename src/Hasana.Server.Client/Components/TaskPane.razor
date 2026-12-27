@@ -1,12 +1,15 @@
 @inherits ActingComponentBase
 @implements IShortcutTask
+@using Microsoft.AspNetCore.Components.Sections
 @using System.Globalization
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
 @using Hasana.Application.Rules
 @using Hasana.Application.SignIn
+@using Hasana.Application.Likes
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
@@ -50,9 +53,9 @@
 {
     <LiveWatch @key="item" Item="item" OnChanged="_refresh.HearAsync"/>
 }
-@if (_task is not null || _isMissing)
+@if (Shown is not null || _isMissing)
 {
-    <LinkedFile CanOpen="_task is not null"/>
+    <LinkedFile CanOpen="Shown is not null"/>
 }
 <SidePane @ref="_pane" Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
     <Edge>
@@ -63,7 +66,7 @@
     </Heading>
     <Bar>
         <div class="task-pane-actions">
-            @if (_task is { } acted && Standing is { } standing)
+            @if (Shown is { } acted && Standing is { } standing)
             {
                 @if (standing.CanComplete && !acted.IsTriageAwaited())
                 {
@@ -74,39 +77,36 @@
                         @Localizer[acted.Status.IsClosed() ? "Completed" : "MarkComplete"]
                     </ActionButton>
                 }
-                @if (!IsAttentionAwaited(acted))
-                {
-                    <RequestApproval Detail="acted" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
-                }
+                <RequestApproval @ref="_request" Detail="LastRead" Changes="_changes" Section="@_requestPlace" IsButtonElsewhere="IsAttentionAwaited(acted)" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
             }
         </div>
     </Bar>
     <Tools>
         @Steps
-        @if (_task is { } linked)
+        @if (Shown is { } linked)
         {
             <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Content="@Navigation.TaskAddressOf(linked)"/>
         }
-        @if (_task is { } menued && Standing is { } standing && HasMenu(standing))
+        @if (Shown is { } menued && Standing is { } standing && HasMenu(standing))
         {
             <MoreActionsMenu @ref="_menu" Id="@MENU_ID" @bind-IsOpen="_isMenuOpen">
                 @if (standing.CanComplete && menued.IsTriageAwaited())
                 {
                     <ActionButton Id="pane-complete" Class="btn-ghost btn-sm justify-start" Shortcut="Shortcut.CompleteTask" Text="@Localizer["MarkComplete"]" OnClick="() => MenuStatusAsync(WorkStatus.Done)"/>
                 }
-                @if (IsAttentionAwaited(menued))
+                @if (IsAttentionAwaited(menued) && RequestApproval.IsOfferedFor(menued))
                 {
-                    <RequestApproval Detail="menued" ProjectId="MentionProjectId" OnChanged="ReloadFromMenuAsync"/>
+                    <ActionButton Id="@(InlineForm<object>.OpenIdOf(RequestApproval.ID))" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Checks" Text="@Localizer["RequestApproval"]" OnClick="AskFromMenuAsync"/>
                 }
                 @if (standing.CanHandOff)
                 {
                     <SendToTeamDialog Id="@HAND_OFF_ID" Shortcut="Shortcut.HandOffTask" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm justify-start"
-                                      Detail="menued" Teams="_candidates.Destinations" Send="HandOffAsync" OnSent="ReloadFromMenuAsync"/>
+                                      Detail="menued" Teams="_candidates.Destinations" Send="HandOffAsync" OnSent="() => _isMenuOpen = false"/>
                 }
                 @if (menued.CanReturn)
                 {
                     <FormDialog Id="@RETURN_ID" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm justify-start is-directed" Model="_return"
-                                Send="ReturnAsync" OnAccepted="ReturnedAsync">
+                                Send="Return" OnAccepted="() => _isMenuOpen = false">
                         <TextField Id="return-note" Label="@Localizer["ReturnNote"]" MaxLength="ReturnTaskForm.MAX_NOTE_LENGTH" IsWrapping="true" @bind-Value="_return.Note"/>
                     </FormDialog>
                 }
@@ -121,7 +121,7 @@
                 @if (menued.CanMarkMilestone)
                 {
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
-                                  OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
+                                  OnClick="() => MarkMilestone(!menued.IsMilestone)"/>
                 }
                 @if (SaveTaskAsTemplateDialog.HomesFor(menued).Count > 0)
                 {
@@ -129,7 +129,7 @@
                 }
                 @if (menued.CanDelete)
                 {
-                    <ConfirmButton Id="@DELETE_ID" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
+                    <ConfirmButton Id="@DELETE_ID" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="Delete">
                         <Message>@Localizer.WithUserText("DeleteTaskIntro", menued.Name, DeletionRetention.DAYS)</Message>
                         <Details><RuleUseNote Id="delete-task-uses" Query="RuleUseQuery.Of(RuleThing.Task, menued.Id)"/></Details>
                     </ConfirmButton>
@@ -139,20 +139,20 @@
     </Tools>
     <Head>
         <SelectionNote/>
-        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
-        @if (_task?.ParentId is { } parentId && _parent is not null)
+        <StatusGuard @ref="_guard" OnApproved="SetStatus"/>
+        @if (Shown?.ParentId is { } parentId && _parent is not null)
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => LeaveForAsync(parentId)">
                 <Icon Name="IconName.ArrowBackUp" Class="size-4 shrink-0"/>
                 <span>@Localizer.WithUserText("SubtaskOf", _parent.Name)</span>
             </button>
         }
-        @if (_task is { } titled && Standing is { } standing)
+        @if (Shown is { } titled && Standing is { } standing)
         {
             <div class="@($"task-pane-title {(titled.Status.IsClosed() ? "task-done" : null)}")">
                 @if (titled.CanEdit)
                 {
-                    <RefusalForm Id="task-name-form" Model="_name" Send="SaveNameAsync" SubmitText="@Localizer["SaveTask"]" Class="task-name-form autosave" OnAccepted="ReloadNameAsync">
+                    <RefusalForm Id="task-name-form" Model="_name" Send="SaveNameAsync" SubmitText="@Localizer["SaveTask"]" Class="task-name-form autosave">
                         <FormSection>
                             <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" IsWrapping="true" InputClass="task-title-input" MaxLength="TaskItem.MAX_NAME_LENGTH"
                                        @bind-Value="_name.Name"/>
@@ -187,8 +187,8 @@
                 {
                     <DuePauseLine Pause="pause"/>
                 }
-                <LikeButton Id="like-task" Shortcut="Shortcut.LikeTask" Kind="LikedKind.Task" ItemId="titled.Id" Likes="titled.Likes" Label="@Localizer["LikeTask", titled.Name.Isolated()]" OnChanged="ReloadPaneAsync"/>
-                <TaskAppreciations Detail="titled" OnChanged="ReloadPaneAsync"/>
+                <LikeButton Id="like-task" Shortcut="Shortcut.LikeTask" Kind="LikedKind.Task" ItemId="titled.Id" Likes="titled.Likes" Label="@Localizer["LikeTask", titled.Name.Isolated()]" MakeAtOnce="LikeAsync" OnChanged="ReloadPaneAsync"/>
+                <TaskAppreciations Detail="titled" Changes="_changes" OnChanged="ReloadPaneAsync"/>
             </div>
         }
     </Head>
@@ -199,36 +199,37 @@
             {
                 <p>@Localizer["TaskNotFound"]</p>
             }
-            else if (_task is not { } task)
+            else if (Shown is not { } task)
             {
                 <Loading/>
             }
+            else if (task.IsBeingDeleted)
+            {
+                <p id="task-deleting" role="status">@Localizer["DeletingTask"]</p>
+            }
             else
             {
+                <SectionOutlet SectionName="@_requestPlace"/>
                 <RefusalAlert Refusal="Refusal"/>
-                <AssignmentForms @ref="_assignmentForms" OnAssign="AssignAndOfferAsync" OnSent="ReloadPaneAsync"/>
+                <AssignmentForms @ref="_assignmentForms" OnAssign="asked => Make(TaskAssigned(asked.Form), () => SendAssignmentAsync(asked))" OnSent="ReloadPaneAsync"/>
 
                 @if (task is { IsOutside: true, Requester: null })
                 {
                     <p id="outside-note" class="outside-note text-muted text-sm" role="note">@Localizer["OutsideRequestNote"]</p>
                 }
-                <TaskTriage @ref="_triage" Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
-                @if (task.IsReviewAwaited())
+                <TaskTriage @ref="_triage" Detail="LastRead" Changes="_changes" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
+                @if (IsReviewAwaited(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
-                @if (task.IsDecisionAwaited())
+                @if (task.IsDecisionAwaited() || LastRead.IsDecisionAwaited())
                 {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
+                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" IsAwaited="true" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
                 }
 
-                @if (!task.IsReviewAwaited() && IsReviewLeading(task))
+                @if (!IsReviewAwaited(task) && IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
-                }
-                @if (!task.IsDecisionAwaited() && IsDecisionLeading(task))
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-waiting" OnChanged="ReloadPaneAsync"/>
                 }
 
                 <div class="task-properties">
@@ -236,10 +237,10 @@
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
-                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="_candidates" OnAssign="form => _assignmentForms.AssignAsync(Asked(form))"/>
+                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="_candidates" OnAssign="form => Assign(form)"/>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && Standing?.OwnChoice is { } own)
                                 {
-                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Shortcut="Shortcut.AssignToMe" Text="@Localizer["AssignToMe"]" OnClick="() => AssignAndOfferAsync(Asked(own.FormFor(TaskId)))"/>
+                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Shortcut="Shortcut.AssignToMe" Text="@Localizer["AssignToMe"]" OnClick="() => Make(TaskAssigned(own.FormFor(TaskId)), () => SendAssignmentAsync(Asked(own.FormFor(TaskId))))"/>
                                 }
                             }
                             else
@@ -270,7 +271,7 @@
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
                             <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" ItemNote="@(teamId => Localizer.NeedsFormNote(_candidates.Destinations, teamId))" SearchLabel="@Localizer["FindTeam"]"
-                                            EmptyIcon="IconName.Teams" Value="task.AssigneeTeam?.Id" ValueChanged="AssignTeamAsync"/>
+                                            EmptyIcon="IconName.Teams" Value="task.AssigneeTeam?.Id" ValueChanged="AssignTeam"/>
                         </PageSection>
                     }
                     else if (task.AssigneeTeam is { } team)
@@ -292,9 +293,9 @@
                             }
                         </PageSection>
                     }
-                    <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
-                    <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
-                    <TaskDependencyLinks Detail="task" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                    <TaskDates Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
+                    <TaskRepeat Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
+                    <TaskDependencyLinks Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
                     {
                         <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
@@ -315,49 +316,43 @@
                             </div>
                         </PageSection>
                     }
-                    <TaskTags @ref="_tags" Detail="task" OpenedFromProjectId="ProjectId" OnChanged="ReloadPaneAsync"/>
-                    <TaskFollowers Detail="task" OnChanged="ReloadPaneAsync"/>
+                    <TaskTags @ref="_tags" Detail="task" Changes="_changes" OpenedFromProjectId="ProjectId" OnChanged="ReloadPaneAsync"/>
+                    <TaskFollowers Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                     @if (HasAddable(task))
                     {
                         <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
                             <span id="task-addable-label" class="property-name">@Localizer["AddProperty"]</span>
                             <OverflowRow Id="task-add" Class="property-chips">
-                                <TaskTags @ref="_firstTag" Detail="task" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDependencyLinks Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskDates Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                <TaskRepeat Detail="task" IsAdding="true" OnChanged="ReloadPaneAsync"/>
-                                @if (task.CanEdit)
-                                {
-                                    <button id="add-related" type="button" class="btn btn-ghost btn-sm" aria-label="@Localizer["AddRelatedTask"]" @onclick="AddRelated">@Localizer["RelatedTask"]</button>
-                                }
-                                <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskTags @ref="_firstTag" Detail="task" Changes="_changes" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDependencyLinks Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskDates Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskRepeat Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskRelated Detail="task" Changes="_changes" IsAdding="true" OnChanged="ReloadPaneAsync"/>
+                                <TaskRecordedDecisions Detail="LastRead" ViewedProjectId="ProjectId" IsAdding="true" OnAdding="() => _recordedDecisions!.OpenAsync()"/>
                             </OverflowRow>
                         </div>
                     }
-                    <TaskProjects @ref="_projects" Detail="task" OnChanged="ReloadPaneAsync"/>
+                    <TaskProjects @ref="_projects" Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                 </div>
 
-                @if (!IsReviewLeading(task))
+                @if (!IsReviewAwaited(task) && !IsReviewLeading(task))
                 {
-                    <TaskReview @key="REVIEW_KEY" Detail="task" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
+                    <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
-                @if (!IsDecisionLeading(task))
-                {
-                    <TaskDecisions @key="DECISIONS_KEY" Detail="task" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
-                }
+                <TaskDecisions Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="review-card" OnChanged="ReloadPaneAsync"/>
 
-                <TaskWizardRounds Detail="task" OnChanged="ReloadPaneAsync"/>
+                <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
                 <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
 
-                <SubtaskList Detail="task" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
                         <Actions>
                             @if (task.CanEdit)
                             {
-                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" OnChanged="ReloadPaneAsync"/>
+                                <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
                             }
                         </Actions>
                         <ChildContent>
@@ -366,15 +361,15 @@
                     </PageSection>
                 }
 
-                <TaskRelated Detail="task" IsAdding="_isRelating" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
-                <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
+                <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
+                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
             }
         </div>
-        @if (_task is not null)
+        @if (Shown is { IsBeingDeleted: false })
         {
             <footer class="task-pane-foot">
-                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" OnAdded="RefreshAsync"/>
+                <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" Add="(written, send) => _feed!.AddAsync(written, send)" OnAdded="RefreshAsync"/>
             </footer>
         }
     </ChildContent>
@@ -409,6 +404,9 @@
     /// <summary>What of each project of the task changes what the pane shows: its sections, custom fields and tags.</summary>
     private static readonly LiveItemKind[] HOME_KINDS = [LiveItemKind.Project, LiveItemKind.ProjectFields, LiveItemKind.ProjectTags];
 
+    /// <summary>The section outlet that the form to request an approval stands in, which no other pane has.</summary>
+    private readonly string _requestPlace = $"{RequestApproval.ID}-{Guid.NewGuid():N}";
+
     private readonly TaskRenameForm _name = new();
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
@@ -427,7 +425,7 @@
     private TaskTags? _firstTag;
     private TaskProjects? _projects;
     private CommentComposer? _composer;
-    private TaskDetail? _task;
+    private ShownWithChanges<TaskDetail> _changes = null!;
     private TaskDetail? _parent;
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
@@ -435,12 +433,11 @@
     private long _shownFetch;
     private DateTimeOffset? _copiedAt;
     private StatusGuard _guard = null!;
+    private RequestApproval? _request;
+    private TaskRecordedDecisions? _recordedDecisions;
     private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
-    private bool _isNamePending;
     private bool _isEnterSubmitting;
-    private bool _isRelating;
-    private string? _toFocus;
 
     /// <summary>What Shortcuts and the Command palette asked for before the task was read, the first asked first.</summary>
     private readonly List<TaskAction> _awaited = new();
@@ -455,10 +452,6 @@
     [Parameter]
     public long? ProjectId { get; set; }
 
-    /// <summary>Whether to select the name, ready to retype, once the task shows.</summary>
-    [Parameter]
-    public bool SelectName { get; set; }
-
     /// <summary>Runs when the person closes the pane.</summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -471,22 +464,32 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>Runs with each change of the task as it shows here, before the server took it.</summary>
+    [Parameter]
+    public EventCallback<MadeChange<TaskDetail>> OnMade { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
     /// <summary>The Decision requests with a recorded decision.</summary>
-    private IReadOnlyList<DecisionRequestView> Decided => (_task?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
+    private IReadOnlyList<DecisionRequestView> Decided => (Shown?.DecisionRequests ?? []).Where(decision => decision.IsDecided).ToList();
 
     /// <summary>What to watch of the projects the task lives in.</summary>
-    private IEnumerable<LiveItem> HomeItems => (_task?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));
+    private IEnumerable<LiveItem> HomeItems => (Shown?.Homes ?? []).SelectMany(home => HOME_KINDS.Select(kind => new LiveItem(kind, home.ProjectId)));
 
     /// <summary>The project whose tasks a mention can name: the one the pane was opened from, else the owning project when the person may read it, else the first project they may read that lists the task; null when they may read none.</summary>
-    private long? MentionProjectId => ProjectId ?? (_task!.ProjectName is null ? _task.Homes.FirstOrDefault()?.ProjectId : _task.ProjectId);
+    private long? MentionProjectId => ProjectId ?? (Shown!.ProjectName is null ? Shown.Homes.FirstOrDefault()?.ProjectId : Shown.ProjectId);
 
     /// <summary>No team while the task has none, then every team.</summary>
-    private IReadOnlyList<long?> TeamIds => [.. _task!.AssigneeTeam is null ? new long?[] { null } : [], .. _candidates.Destinations.Select(team => (long?)team.Id)];
+    private IReadOnlyList<long?> TeamIds => [.. Shown!.AssigneeTeam is null ? new long?[] { null } : [], .. _candidates.Destinations.Select(team => (long?)team.Id)];
 
-    public TaskStanding? Standing => _task is null ? null : new TaskStanding(_task, _candidates, Me?.Id);
+    /// <summary>The task with the changes made in the pane; null while it is read and when it is missing.</summary>
+    private TaskDetail? Shown => _changes.Shown;
+
+    /// <summary>The task as last read, for the parts that ask the server for more with every new read.</summary>
+    private TaskDetail LastRead => _changes.Read!;
+
+    public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, _candidates, Me?.Id);
 
     public override async ValueTask DisposeAsync()
     {
@@ -508,7 +511,11 @@
         StateHasChanged();
     }
 
-    protected override void OnInitialized() => _refresh = new SharedRefresh(ReadAgainAsync, EarlyAnswers, Clock);
+    protected override void OnInitialized()
+    {
+        _changes = new ShownWithChanges<TaskDetail>(StateHasChanged, made => RunAside(() => OnMade.InvokeAsync(made)));
+        _refresh = new SharedRefresh(ReadAgainAsync, EarlyAnswers, Clock);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -517,7 +524,6 @@
         if (Shortcuts.TakeAwaited(TaskId) is { } awaited)
             _awaited.Add(awaited);
 
-        _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await WatchAsync();
         BeginOpening();
@@ -537,13 +543,7 @@
             await Elements.AutoSaveAsync(PANE_ID);
         }
 
-        if (_toFocus is { } target)
-        {
-            _toFocus = null;
-            await Elements.FocusAsync(target);
-        }
-
-        if (_awaited.Count > 0 && _task is not null)
+        if (_awaited.Count > 0 && Shown is not null)
         {
             TaskAction[] awaited = _awaited.ToArray();
             _awaited.Clear();
@@ -551,7 +551,7 @@
             await Task.WhenAll(awaited.Select(ActAsync));
         }
 
-        if (_task is not { CanEdit: true })
+        if (Shown is not { CanEdit: true })
             return;
 
         if (!_isEnterSubmitting)
@@ -559,19 +559,13 @@
             _isEnterSubmitting = true;
             await Elements.SubmitOnEnterAsync(NAME_ID);
         }
-
-        if (!_isNamePending)
-            return;
-
-        _isNamePending = false;
-        await Elements.SelectTextAsync(NAME_ID);
     }
 
     /// <summary>Whether the review stands under the task's name: the task waits on it, whoever's answer it waits for.</summary>
     private static bool IsReviewLeading(TaskDetail task) => task.IsReviewAwaited() || task.Status == WorkStatus.InReview;
 
-    /// <summary>Whether the Decision requests stand under the task's name: the task waits on one, whoever's answer it waits for.</summary>
-    private static bool IsDecisionLeading(TaskDetail task) => task.IsDecisionAwaited() || task.Status == WorkStatus.AwaitingDecision;
+    /// <summary>Whether the review stands out before anything else: it waits for the person, or did when the task was last read.</summary>
+    private bool IsReviewAwaited(TaskDetail task) => task.IsReviewAwaited() || LastRead.IsReviewAwaited();
 
     /// <summary>Whether the task waits for the person to triage, review or decide, which then stands out before anything else.</summary>
     private static bool IsAttentionAwaited(TaskDetail task) => task.IsTriageAwaited() || task.IsReviewAwaited() || task.IsDecisionAwaited();
@@ -618,9 +612,10 @@
                 await QuickActions.RunAsync(action, standing);
                 return true;
             case { ControlId: null }:
-                await ChangeAsync(() => QuickActions.RunAsync(action, standing));
+                Make(MadeBy(action, standing), () => QuickActions.RunAsync(action, standing));
                 return true;
             case { ControlId: GiveVerdict.FIELD_ID } when standing.AnswerableDeliverableId is { } deliverableId:
+                await Elements.FocusAsync(GiveVerdict.ApproveIdOf(deliverableId));
                 await Elements.FocusAsync(GiveVerdict.FieldIdOf(deliverableId));
                 await Elements.RevealAsync(GiveVerdict.FormIdOf(deliverableId));
                 return true;
@@ -637,18 +632,13 @@
             case { ControlId: AddSubtask.FIELD_ID }:
                 await Elements.FocusAsync(AddSubtask.FIELD_ID);
                 return true;
-            case { ControlId: SubtaskList.NEW_SECTION_ID }:
-                await Elements.ShowDialogAsync(SubtaskList.NEW_SECTION_ID);
-                return true;
             case { ControlId: TaskTags.PICKER_ID }:
-                return (_task!.Tags.Count == 0 ? _firstTag : _tags) is { } tags && await tags.OpenAsync();
+                return (Shown!.Tags.Count == 0 ? _firstTag : _tags) is { } tags && await tags.OpenAsync();
             case { ControlId: TaskProjects.ADD_ID }:
                 return _projects is not null && await _projects.OpenAsync();
-            case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID):
+            case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID) || (controlId == ASSIGNEE_ID && standing.Task.Triage.CanTriage):
                 return _triage is not null && await _triage.PressAcceptAsync();
-            case { MenuId: TaskTriage.MENU_ID }:
-                return _triage is not null && await _triage.PressInMenuAsync(action.ControlId);
-            case { MenuId: MENU_ID } when action.ControlId != FormDialog<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
+            case { MenuId: MENU_ID } when action.ControlId != InlineForm<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
                 return _menu is not null && await _menu.PressAsync(action.ControlId);
             default:
                 return await Elements.PressAsync(action.ControlId);
@@ -665,11 +655,11 @@
     {
         BeginOpening();
         bool wasMissing = _isMissing;
-        if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(_task!.Name, _name.Name)))
+        if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(Shown!.Name, _name.Name)))
             ResetName();
 
         StateHasChanged();
-        if (_task is null)
+        if (Shown is null)
             return;
 
         Task feed = _feed?.RefreshAsync() ?? Task.CompletedTask;
@@ -695,11 +685,11 @@
     /// <summary>Opens another task in place of this one, as <see cref="LeaveAsync()" /> closes it.</summary>
     private Task LeaveForAsync(long taskId) => AskBeforeAsync(() => OnOpen.InvokeAsync(taskId));
 
-    /// <summary>Closes the pane's menu and reloads after a change made from it.</summary>
-    private Task ReloadFromMenuAsync()
+    /// <summary>Closes the pane's menu and opens the form that asks for an approval.</summary>
+    private Task AskFromMenuAsync()
     {
         _isMenuOpen = false;
-        return ReloadPaneAsync();
+        return _request?.OpenAsync() ?? Task.CompletedTask;
     }
 
     /// <summary>Watches the task, and the person's drafts until the pane has read them.</summary>
@@ -719,11 +709,17 @@
         CopyReading reading = StartReading();
         try
         {
-            TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
-            Task<AssigneeCandidates> candidatesRead = AssigneeCandidates.ReadAsync(TaskService, task);
-            TaskDetail? parent = await FetchParentAsync(task);
-            AssigneeCandidates candidates = await candidatesRead;
-            await _calendarRead;
+            TaskDetail? parent = null;
+            AssigneeCandidates candidates = AssigneeCandidates.NONE;
+            await _changes.ReadAsync(async () =>
+            {
+                TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
+                Task<AssigneeCandidates> candidatesRead = AssigneeCandidates.ReadAsync(TaskService, task);
+                parent = await FetchParentAsync(task);
+                candidates = await candidatesRead;
+                await _calendarRead;
+                return task;
+            });
             if (fetch < _shownFetch)
             {
                 reading.End();
@@ -733,14 +729,13 @@
             _shownFetch = fetch;
             _parent = parent;
             _candidates = candidates;
-            _task = task;
             _copiedAt = reading.CopiedAt;
             AwaitNewer(reading);
         }
         catch (RefusedException refused) when (refused.Reason == Hasana.Application.Refusals.Refusal.NoConnection)
         {
-            if (_task?.Id != TaskId)
-                _task = null;
+            if (Shown?.Id != TaskId)
+                _changes.Clear();
 
             reading.End();
             AwaitConnection();
@@ -753,11 +748,10 @@
 
             _shownFetch = fetch;
             _copiedAt = null;
-            _task = null;
+            _changes.Clear();
             _parent = null;
             _candidates = AssigneeCandidates.NONE;
             _name.Name = string.Empty;
-            _isRelating = false;
             _return.Note = string.Empty;
             _isMissing = true;
             _awaited.Clear();
@@ -787,36 +781,30 @@
 
     private void ResetName()
     {
-        _name.TaskId = _task!.Id;
-        _name.Name = _task.Name;
-        _nameGuard.Filled(_task.Name);
+        _name.TaskId = Shown!.Id;
+        _name.Name = Shown.Name;
+        _nameGuard.Filled(Shown.Name);
     }
 
-    /// <summary>Reloads after the name was saved, so it shows what the server kept.</summary>
-    private async Task ReloadNameAsync()
+    /// <summary>Saves the name typed, leaving alone what is typed next.</summary>
+    private Task SaveNameAsync(TaskRenameForm typed)
     {
-        await ReloadPaneAsync();
-        ResetName();
+        TaskRenameForm sent = new() { TaskId = typed.TaskId, Name = typed.Name };
+        _nameGuard.Filled(sent.Name);
+        Make(task => task.Renamed(sent.Name.Trim()), () => Selection.RenameAsync(() => TaskService.RenameTaskAsync(sent, CancellationToken.None)));
+        return Task.CompletedTask;
     }
 
-    private void AddRelated()
-    {
-        _isRelating = true;
-        _toFocus = TaskRelated.INPUT_ID;
-    }
-
-    private Task SaveNameAsync(TaskRenameForm form) => Selection.RenameAsync(() => TaskService.RenameTaskAsync(form, CancellationToken.None));
-
-    private Task DeleteAsync()
+    private void Delete()
     {
         _isMenuOpen = false;
-        return ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
+        Make(task => task.Deleted(), () => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
     }
 
-    private Task MarkMilestoneAsync(bool isMilestone)
+    private void MarkMilestone(bool isMilestone)
     {
         _isMenuOpen = false;
-        return ChangeAsync(() => TaskService.SetMilestoneAsync(new MilestoneForm { TaskId = TaskId, IsMilestone = isMilestone }, CancellationToken.None));
+        Make(task => task.Marked(isMilestone), () => TaskService.SetMilestoneAsync(new MilestoneForm { TaskId = TaskId, IsMilestone = isMilestone }, CancellationToken.None));
     }
 
     private Task MenuStatusAsync(WorkStatus status)
@@ -825,29 +813,76 @@
         return RequestStatusAsync(status);
     }
 
-    private Task RequestStatusAsync(WorkStatus status) => _guard.RequestAsync(StatusRequest.From(_task!, status));
+    private Task RequestStatusAsync(WorkStatus status) => _guard.RequestAsync(StatusRequest.From(Shown!, status));
 
-    private Task SetStatusAsync(StatusRequest request) =>
-        ChangeAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+    /// <summary>Shows a status that the page gives the task and sends as <paramref name="sending" /> at once.</summary>
+    public void Follow(StatusRequest request, Task sending) => _ = _changes.FollowAsync(task => task.MovedTo(request.Status), sending);
+
+    private void SetStatus(StatusRequest request) => Make(task => task.MovedTo(request.Status), () => UndoOffers.SetStatusAsync(TaskService, request));
 
     private string TeamText(long? teamId) => _candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 
-    private Task AssignTeamAsync(long? teamId) =>
-        teamId is not { } destination ? Task.CompletedTask : _assignmentForms.AssignAsync(Asked(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true }));
-
-    private TaskAssignment Asked(AssignTaskForm form) => new(_task!.Name, form);
-
-    private Task AssignAndOfferAsync(TaskAssignment asked) => ChangeAsync(() => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form)));
-
-    private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
-
-    private Task ReturnAsync(ReturnTaskForm form) => TaskService.ReturnTaskAsync(form, CancellationToken.None);
-
-    private async Task ReturnedAsync()
+    private void AssignTeam(long? teamId)
     {
-        _return.Note = string.Empty;
-        await ReloadFromMenuAsync();
+        if (teamId is { } destination)
+            Assign(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true });
     }
+
+    /// <summary>Shows whom <paramref name="form" /> assigns the task to at once, and assigns it unless the person fills in a Form of the team it goes to or cancels.</summary>
+    private void Assign(AssignTaskForm form)
+    {
+        TaskAssignment asked = Asked(form);
+        Make(TaskAssigned(form), () => _assignmentForms.AssignAsync(asked, () => SendAssignmentAsync(asked)));
+    }
+
+    private TaskAssignment Asked(AssignTaskForm form) => new(Shown!.Name, form);
+
+    /// <summary>What assigning the task as <paramref name="form" /> asks makes of it.</summary>
+    private Func<TaskDetail, TaskDetail> TaskAssigned(AssignTaskForm form)
+    {
+        PersonSummary? person = form.PersonId is { } personId ? PersonSummary.Named(personId, _candidates.NameOf(new AssigneeChoice(personId, form.TeamId))) : null;
+        AssigneeTeam? team = form.TeamId is { } teamId && _candidates.TeamNameOf(teamId) is { } teamName ? AssigneeTeam.Named(teamId, teamName) : null;
+        return task => task.AssignedTo(person, team);
+    }
+
+    private Task SendAssignmentAsync(TaskAssignment asked) => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form));
+
+    /// <summary>What <paramref name="action" />, which asks for no answer, makes of the task.</summary>
+    private Func<TaskDetail, TaskDetail> MadeBy(TaskAction action, TaskStanding standing) => action switch
+    {
+        { Shortcut: Shortcut.AssignToMe } when standing.OwnChoice is { } own && !standing.Task.Triage.CanClaim => TaskAssigned(own.FormFor(TaskId)),
+        { Shortcut: Shortcut.FollowTask } when Me is { } me => task => standing.Task.IsFollowing ? task.LeftBy(me.Id) : task.FollowedBy(PersonSummary.Named(me.Id, me.Name)),
+        { Shortcut: Shortcut.LikeTask } when Me is { } me => task => task.Liked(task.Likes.With(me.Name, !task.Likes.IsLiked)),
+        _ when action.Is(TaskAction.MARK_MILESTONE) => task => task.Marked(!standing.Task.IsMilestone),
+        _ => task => task,
+    };
+
+    /// <summary>Shows <paramref name="likes" /> as those of the task while <paramref name="send" /> saves them.</summary>
+    private Task LikeAsync(LikesView likes, Func<Task> send) => _changes.MakeAsync(task => task.Liked(likes), send);
+
+    private Task AttachAsync(AttachmentView added, Func<Task> send) => _changes.MakeAsync(task => task.Attaching([.. task.Attachments ?? [], added]), send);
+
+    private Task HandOffAsync(SendToTeamForm form)
+    {
+        SendToTeamForm sent = new() { TaskId = form.TaskId, TeamId = form.TeamId };
+        AssigneeTeam? team = _candidates.TeamNameOf(sent.TeamId) is { } name ? AssigneeTeam.Named(sent.TeamId!.Value, name) : null;
+        Make(task => task.AssignedTo(null, team), () => TaskService.HandOffAsync(sent, CancellationToken.None));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Returns the task to its team's Intake, keeping the note until that is accepted.</summary>
+    private Task Return(ReturnTaskForm form)
+    {
+        Make(task => task.AssignedTo(null, null), async () =>
+        {
+            await TaskService.ReturnTaskAsync(form, CancellationToken.None);
+            form.Note = string.Empty;
+        });
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Shows <paramref name="make" /> at once and runs <paramref name="send" />, taking the change back with the reason when it is refused.</summary>
+    private void Make(Func<TaskDetail, TaskDetail> make, Func<Task> send) => RunAside(() => ChangeAsync(() => _changes.MakeAsync(make, send)));
 
     /// <summary>Runs a change made outside a form and reads the task and its feed again; closes the pane when the change took the task out of sight.</summary>
     private async Task ChangeAsync(Func<Task> change)

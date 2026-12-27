@@ -10,6 +10,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,98 +27,245 @@ public sealed class FilterScreenTests : LocalisedContextBase
         [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])],
         [new FilterChoice(17, "Banner request")]);
 
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
     public FilterScreenTests()
     {
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), CHOICES);
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Person, 7, "Sara Nasser")]));
     }
 
     [Theory]
-    [InlineData("en", "Waiting on me", "In my team's intake", "Filter", "All of these (AND)")]
-    [InlineData("ar", "بانتظاري", "في وارد فريقي", "تصفية", "كلها معًا (و)")]
-    public void The_search_page_offers_the_ready_made_filters_and_the_builder(string code, string waiting, string intake, string builder, string match)
+    [InlineData("en", "Assigned to me", "In my team's intake", "Filter")]
+    [InlineData("ar", "المسندة إليّ", "في وارد فريقي", "تصفية")]
+    public void The_empty_search_page_offers_quick_filters_and_a_searched_list_of_fields(string code, string mine, string intake, string button)
     {
         UseLanguage(code);
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        Assert.Equal(waiting, page.Find($"#ready-{ReadyFilter.WaitingOnMe}").TextContent);
-        Assert.Equal(intake, page.Find($"#ready-{ReadyFilter.InMyTeamsIntake}").TextContent);
-        Assert.Equal(5, page.FindAll("#ready-filters a").Count);
-        Assert.Equal(builder, page.Find("#filter-builder-toggle").TextContent.Trim());
-        Assert.Empty(page.FindAll("#filter-builder-panel"));
-        page.Find("#filter-builder-toggle").Click();
-        page.Find("#filter-add-filter").Click();
-        Assert.Equal(match, page.Find("#filter-match-False").GetAttribute("aria-label"));
+        Assert.Equal((mine, intake), (page.Find("#quick-Mine").TextContent, page.Find("#quick-InMyTeamsIntake").TextContent));
+        Assert.Equal(QuickFilter.OfSearch.Select(item => $"quick-{item.Key}"), page.FindAll("#quick-filters button").Select(quick => quick.Id));
+        Assert.Equal(button, page.Find("#filter-button").TextContent.Trim());
+        Assert.Equal("false", page.Find("#filter-button").GetAttribute("aria-expanded"));
+        page.Find("#filter-button").Click();
+        Assert.Equal(FilterFields.FieldsOf(FilterOf.Tasks).Count, page.FindAll("#filter-field-options [role=option]").Count);
         AssertFitsAPhone(page);
     }
 
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void A_ready_made_filter_in_the_address_is_searched_for_without_words_and_shown_in_the_builder(string code)
+    [InlineData("en", "Late")]
+    [InlineData("ar", "متأخرة")]
+    public void A_ready_made_filter_in_the_address_is_searched_for_without_words_and_shown_as_a_pressed_button(string code, string late)
     {
         UseLanguage(code);
-        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
+        Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
         SearchForm sent = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
         Assert.Equal(FilterField.Late, Assert.Single(sent.Where!.Conditions).Field);
-        Assert.Equal("true", page.Find($"#ready-{ReadyFilter.Late}").GetAttribute("aria-current"));
+        Assert.Equal((late, "true"), (page.Find("#quick-Late").TextContent, page.Find("#quick-Late").GetAttribute("aria-pressed")));
+        Assert.Empty(page.FindAll("#filter-chips"));
         Assert.Single(page.FindAll("#search-empty"));
-        Assert.Empty(page.FindAll("#filter-0"));
-        page.Find("#filter-builder-toggle").Click();
-        Assert.Single(page.FindAll("#filter-0"));
+        Assert.Contains("filter-on", page.Find("#filter-button").ClassList);
         AssertFitsAPhone(page);
     }
 
     [Fact]
-    public void Changing_the_builder_writes_the_filter_into_the_address_where_it_is_read_back()
+    public void Two_presses_pick_a_field_and_then_several_values_which_narrow_at_once()
     {
         UseLanguage("en");
-        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.Find("#filter-builder-toggle").Click();
-        page.Find("#filter-add-filter").Click();
-        page.Find("#filter-0-field").Change(FieldIndex(page, "Size"));
-        page.Find("#filter-0-values-button").Click();
-        page.Find("#filter-0-values-Hawk").Change(true);
-        FilterConditionRow row = page.FindComponent<FilterConditionRow>().Instance;
-        page.Find("#filter-add-group").Click();
-        Assert.Same(row, page.FindComponents<FilterConditionRow>()[0].Instance);
+        page.Find("#filter-button").Click();
+        PickField(page, "Size");
+        page.Find("#filter-new-values-Hawk").Click();
 
-        FilterGroup written = FilterAddress.Read(Query(navigation))!;
-        FilterCondition size = Assert.Single(written.Conditions);
+        FilterCondition size = Assert.Single(Written()!.Conditions);
         Assert.Equal((FilterField.CustomField, "Size", CustomFieldKind.Dropdown, FilterOperator.Is), (size.Field, size.CustomName, size.CustomKind!.Value, size.Operator));
         Assert.Equal(["Hawk"], size.Values);
-        Assert.True(Assert.Single(written.Groups).IsAny);
+        page.Find("#filter-new-values-Falcon").Click();
+        Assert.Equal(["Hawk", "Falcon"], Assert.Single(Written()!.Conditions).Values);
+        Assert.Equal(2, page.FindAll("#filter-new-values-options [aria-selected=true]").Count);
+        Assert.Equal("Size: Hawk, Falcon", page.Find("#filter-chip-0-button").TextContent.Trim());
 
+        page.Find("#filter-new-values-Hawk").Click();
+        page.Find("#filter-new-values-Falcon").Click();
+
+        Assert.Null(Query());
+    }
+
+    [Fact]
+    public void Picking_a_field_again_goes_on_with_its_condition_and_back_returns_to_the_fields()
+    {
+        IRenderedComponent<SearchPage> page = ShowFiltered(Status(WorkStatus.ToDo));
+
+        page.Find("#filter-button").Click();
+        page.Find("#filter-field-Status").Click();
+        page.Find($"#filter-new-values-{WorkStatus.InProgress}").Click();
+        Assert.Equal([nameof(WorkStatus.ToDo), nameof(WorkStatus.InProgress)], Assert.Single(Written()!.Conditions).Values);
+
+        page.Find("#filter-new-back").Click();
+        Assert.Single(page.FindAll("#filter-field-options"));
+    }
+
+    [Fact]
+    public void The_keyboard_alone_finds_a_value_by_its_name_from_the_first_box_and_puts_it_on()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+
+        page.Find("#filter-field-search").Input("sara");
+        Assert.Equal("Assignee: Sara Nasser", Plain(page.Find("#filter-field-options .is-highlighted").TextContent));
+        page.Find("#filter-field-search").KeyDown("Enter");
+
+        FilterCondition assignee = Assert.Single(Written()!.Conditions);
+        Assert.Equal((FilterField.Assignee, "7"), (assignee.Field, Assert.Single(assignee.Values)));
+        Assert.Equal("false", page.Find("#filter-button").GetAttribute("aria-expanded"));
+    }
+
+    [Fact]
+    public void The_arrow_keys_pick_several_values_and_Backspace_goes_back()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        page.Find("#filter-field-search").Input("status");
+        page.Find("#filter-field-search").KeyDown("Enter");
+
+        page.Find("#filter-new-values-search").KeyDown("Enter");
+        page.Find("#filter-new-values-search").KeyDown("ArrowDown");
+        page.Find("#filter-new-values-search").KeyDown("Enter");
+        Assert.Equal(2, Assert.Single(Written()!.Conditions).Values.Count);
+
+        page.Find("#filter-new-values-search").KeyDown("Backspace");
+        Assert.Single(page.FindAll("#filter-field-search"));
+    }
+
+    [Theory]
+    [InlineData("en", "Name contains cape")]
+    [InlineData("ar", "الاسم يحتوي على cape")]
+    public void Words_that_name_no_field_become_a_condition_on_the_name(string code, string offered)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        page.Find("#filter-field-search").Input("cape");
+
+        Assert.Equal(offered, Plain(page.Find("#filter-field-words").TextContent));
+        page.Find("#filter-field-words").Click();
+
+        FilterCondition name = Assert.Single(Written()!.Conditions);
+        Assert.Equal((FilterField.Name, FilterOperator.Contains, "cape"), (name.Field, name.Operator, Assert.Single(name.Values)));
+    }
+
+    [Fact]
+    public void A_chip_changes_its_condition_in_place_and_goes_with_its_last_value()
+    {
+        IRenderedComponent<SearchPage> page = ShowFiltered(Status(WorkStatus.ToDo), Assigned("7"));
+        Assert.Equal(["Status: To do", "Assignee: Sara Nasser"], page.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim()));
+
+        page.Find("#filter-chip-0-button").Click();
+        Assert.Empty(page.FindAll("#filter-chip-0-back"));
+        page.Find($"#filter-chip-0-values-{WorkStatus.Done}").Click();
+        Assert.Equal([nameof(WorkStatus.ToDo), nameof(WorkStatus.Done)], Written()!.Conditions[0].Values);
+        page.Find("#filter-chip-0-operator").Change("1");
+        Assert.Equal(FilterOperator.IsNot, Written()!.Conditions[0].Operator);
+
+        page.Find($"#filter-chip-0-values-{WorkStatus.ToDo}").Click();
+        page.Find($"#filter-chip-0-values-{WorkStatus.Done}").Click();
+        page.Find("#filter-chip-0-menu").TriggerEvent("onmenutoggle", new MenuToggleEventArgs { IsOpen = false });
+
+        Assert.Equal(FilterField.Assignee, Assert.Single(Written()!.Conditions).Field);
+    }
+
+    [Fact]
+    public void Chips_are_taken_off_one_at_a_time_or_together_and_say_whether_all_or_any_has_to_hold()
+    {
+        IRenderedComponent<SearchPage> page = ShowFiltered(Status(WorkStatus.ToDo), Assigned("7"));
+
+        page.Find("#filter-match").Click();
+        Assert.True(Written()!.IsAny);
+        page.Find("#filter-chip-0-remove").Click();
+        Assert.Equal(FilterField.Assignee, Assert.Single(Written()!.Conditions).Field);
+        Assert.Equal("Remove Assignee: Sara Nasser", Plain(page.Find("#filter-chip-0-remove").GetAttribute("aria-label")!));
         page.Find("#filter-clear").Click();
 
-        Assert.Null(Query(navigation));
+        Assert.Null(Query());
+        Assert.Empty(page.FindAll("#filter-chips"));
+        Assert.Equal("filter-button", ((StubBrowserElements)Services.GetRequiredService<IBrowserElements>()).Focused[^1]);
+    }
+
+    [Fact]
+    public void A_quick_filter_takes_one_press_keeps_the_other_conditions_and_replaces_one_on_its_own_field()
+    {
+        IRenderedComponent<SearchPage> page = ShowFiltered(Status(WorkStatus.ToDo), Assigned("7"));
+
+        page.Find("#quick-Mine").Click();
+
+        Assert.Equal([FilterField.Status, FilterField.Assignee], Written()!.Conditions.Select(condition => condition.Field));
+        Assert.Equal([FilterValues.ME], Written()!.Conditions[1].Values);
+        Assert.Equal("true", page.Find("#quick-Mine").GetAttribute("aria-pressed"));
+        Assert.Equal("Status: To do", Assert.Single(page.FindAll(".filter-chip-open")).TextContent.Trim());
+        page.Find("#quick-Mine").Click();
+        Assert.Equal(FilterField.Status, Assert.Single(Written()!.Conditions).Field);
+    }
+
+    [Fact]
+    public void A_date_is_picked_from_periods_or_by_a_number_of_days_typed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        page.Find("#filter-field-DueDate").Click();
+
+        page.Find($"#filter-new-day-{RelativeDay.NextWeek}").Click();
+        Assert.Equal(RelativeDay.NextWeek, Assert.Single(Written()!.Conditions).Date!.Kind);
+        page.Find("#filter-new-day-search").Input("10");
+        page.Find($"#filter-new-day-{RelativeDay.DaysAhead}-10").Click();
+
+        FilterDate date = Assert.Single(Written()!.Conditions).Date!;
+        Assert.Equal((RelativeDay.DaysAhead, 10), (date.Kind, date.Count));
+    }
+
+    [Fact]
+    public void Groups_are_made_in_the_advanced_filter_and_show_as_one_chip()
+    {
+        UseLanguage("en");
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+        page.Find("#filter-advanced").Click();
+        page.Find("#filter-group-add").Click();
+        page.Find("#filter-group-0-field").Change(page.FindAll("#filter-group-0-field option").Single(option => option.TextContent == "Milestone").GetAttribute("value"));
+        page.Find("#filter-group-add-group").Click();
+
+        Assert.Single(Written()!.Conditions);
+        Assert.True(Assert.Single(Written()!.Groups).IsAny);
+        Assert.Single(page.FindAll("#filter-chip-group-0-button"));
+        page.Find("#filter-chip-group-0-remove").Click();
+        Assert.Empty(Written()!.Groups);
     }
 
     [Theory]
     [InlineData("en", "Form", "is", "is not", "is empty", "is not empty")]
     [InlineData("ar", "النموذج", "هو", "ليس", "فارغ", "غير فارغ")]
-    public void The_builder_offers_the_form_a_task_came_through(string code, string field, params string[] operators)
+    public void The_menu_offers_the_form_a_task_came_through(string code, string field, params string[] operators)
     {
         UseLanguage(code);
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.Find("#filter-builder-toggle").Click();
-        page.Find("#filter-add-filter").Click();
-        page.Find("#filter-0-field").Change(FieldIndex(page, field));
-        Assert.Equal(operators, page.FindAll("#filter-0-operator option").Select(option => option.TextContent.Trim()));
-        page.Find("#filter-0-values-button").Click();
-        Assert.Equal("Banner request", page.Find("#filter-0-values-menu").TextContent.Trim());
-        page.Find("#filter-0-values-17").Change(true);
+        page.Find("#filter-button").Click();
+        PickField(page, field);
+        Assert.Equal(operators, page.FindAll("#filter-new-operator option").Select(option => option.TextContent.Trim()));
+        Assert.Equal("Banner request", page.Find("#filter-new-values-options").TextContent.Trim());
+        page.Find("#filter-new-values-17").Click();
 
-        FilterCondition form = Assert.Single(FilterAddress.Read(Query(Services.GetRequiredService<NavigationManager>()))!.Conditions);
+        FilterCondition form = Assert.Single(Written()!.Conditions);
         Assert.Equal((FilterField.Form, FilterOperator.Is), (form.Field, form.Operator));
         Assert.Equal(["17"], form.Values);
         AssertFitsAPhone(page);
@@ -163,28 +311,20 @@ public sealed class FilterScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void Clicking_the_search_box_opens_the_builder_under_it_and_its_results_are_shown_on_the_search_page(string code)
+    public void Clicking_the_search_box_shows_where_to_start_and_Escape_closes_it(string code)
     {
         UseLanguage(code);
-        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
-        string before = navigation.Uri;
+        string before = Navigation.Uri;
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Click();
 
-        Assert.Equal(before, navigation.Uri);
+        Assert.Equal(before, Navigation.Uri);
         Assert.Equal(5, box.FindAll("#search-panel #ready-filters a").Count);
-        Assert.True(box.Find("#search-panel-apply").HasAttribute("disabled"));
-
-        box.Find("#search-filter-add-filter").Click();
-        box.Find("#search-filter-0-value").Change("cape");
-        box.Find("#search-panel-apply").Click();
-
-        Assert.Contains(SearchPage.ROUTE, navigation.Uri);
-        Assert.Equal("cape", Assert.Single(FilterAddress.Read(Query(navigation))!.Conditions).Values.Single());
+        Assert.NotEmpty(box.FindAll("#search-panel #search-examples a"));
+        box.Find("#search-box").KeyDown("Escape");
         Assert.Empty(box.FindAll("#search-panel"));
-        box.Find("#search-box").Click();
-        Assert.Empty(box.FindAll("#search-panel"));
+        AssertFitsAPhone(box);
     }
 
     [Fact]
@@ -194,78 +334,70 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default),
             CHOICES with { Teams = [new FilterChoice(3, "Art"), new FilterChoice(4, "Film") { IsRetired = true }] });
 
-        Assert.Equal(["My teams", "Art"], Offered("3"));
-        Assert.Equal(["My teams", "Art", "Film"], Offered("4"));
+        Assert.Equal(["Art", "My teams"], Offered("3"));
+        Assert.Equal(["Art", "Film", "My teams"], Offered("4"));
 
         IReadOnlyList<string> Offered(string teamId)
         {
             FilterGroup filter = new() { Conditions = [new FilterCondition { Field = FilterField.AssigneeTeam, Operator = FilterOperator.Is, Values = [teamId] }] };
             Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(filter)));
             IRenderedComponent<SearchPage> page = Render<SearchPage>();
-            page.Find("#filter-builder-toggle").Click();
-            page.Find("#filter-0-values-button").Click();
-            return page.FindAll("#filter-0-values-menu label").Select(choice => choice.TextContent.Trim()).ToList();
+            page.Find("#filter-chip-0-button").Click();
+            return page.FindAll("#filter-chip-0-values-options [role=option]").Select(choice => choice.TextContent.Trim()).Order(StringComparer.Ordinal).ToList();
         }
     }
 
     [Fact]
-    public void Escape_in_a_menu_of_the_panel_closes_the_menu_and_leaves_the_panel()
+    public void Escape_in_the_calendar_of_a_chip_closes_it_and_leaves_the_chip_open()
     {
-        UseLanguage("en");
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        box.Find("#search-box").Click();
-        box.Find("#search-filter-add-filter").Click();
-        box.Find("#search-filter-0-field").Change(box.FindAll("#search-filter-0-field option").Single(option => option.TextContent == "Status").GetAttribute("value"));
-        box.Find("#search-filter-0-values-button").Click();
-
-        box.Find($"#search-filter-0-values-{WorkStatus.ToDo}").KeyDown("Escape");
-
-        Assert.Empty(box.FindAll("#search-filter-0-values-menu"));
-        Assert.Single(box.FindAll("#search-panel"));
-    }
-
-    [Fact]
-    public void Escape_in_the_calendar_of_the_builder_closes_it_and_leaves_the_builder()
-    {
-        IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition
+        IRenderedComponent<SearchPage> page = ShowFiltered(new FilterCondition
         {
             Field = FilterField.DueDate,
             Operator = FilterOperator.Is,
             Date = new FilterDate { Kind = RelativeDay.On, On = new DateOnly(2026, 12, 9) },
         });
-        page.Find("#filter-0-date").Click();
+        page.Find("#filter-chip-0-button").Click();
+        page.Find("#filter-chip-0-day-on").Click();
 
         page.Find("[data-date][tabindex='0']").KeyDown("Escape");
 
         Assert.Empty(page.FindAll(".date-menu"));
-        Assert.Single(page.FindAll("#filter-builder-panel"));
+        Assert.Equal("true", page.Find("#filter-chip-0-button").GetAttribute("aria-expanded"));
     }
 
     [Fact]
-    public void Escape_in_the_tasks_found_in_the_builder_closes_them_and_leaves_the_builder()
+    public void Escape_in_the_tasks_found_for_a_chip_closes_them_and_leaves_the_chip_open()
     {
         Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
-        IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["7"] });
-        page.Find("#filter-0-tasks-picker-text").Input("cape");
-        Assert.Single(page.FindAll("#filter-0-tasks-picker-results"));
+        IRenderedComponent<SearchPage> page = ShowFiltered(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["7"] });
+        page.Find("#filter-chip-0-button").Click();
+        page.SearchFor("filter-chip-0-tasks-picker", "cape");
+        Assert.Single(page.FindAll("#filter-chip-0-tasks-picker-menu"));
 
-        page.Find("#filter-0-tasks-picker-pick-31").KeyDown("Escape");
+        page.Find("#filter-chip-0-tasks-picker-option-0").KeyDown("Escape");
 
-        Assert.Empty(page.FindAll("#filter-0-tasks-picker-results"));
-        Assert.Single(page.FindAll("#filter-builder-panel"));
+        Assert.Empty(page.FindAll("#filter-chip-0-tasks-picker-menu"));
+        Assert.Equal("true", page.Find("#filter-chip-0-button").GetAttribute("aria-expanded"));
     }
 
-    private IRenderedComponent<SearchPage> ShowBuilder(FilterCondition condition)
+    private IRenderedComponent<SearchPage> ShowFiltered(params FilterCondition[] conditions)
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(new FilterGroup { Conditions = [condition] })));
-        IRenderedComponent<SearchPage> page = Render<SearchPage>();
-        page.Find("#filter-builder-toggle").Click();
-        return page;
+        UseLanguage("en");
+        Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(new FilterGroup { Conditions = [.. conditions] })));
+        return Render<SearchPage>();
     }
 
-    private static string FieldIndex(IRenderedComponent<SearchPage> page, string name) =>
-        page.FindAll("#filter-0-field option").Single(option => option.TextContent == name).GetAttribute("value")!;
+    private static FilterCondition Status(WorkStatus status) => new() { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [status.ToString()] };
 
-    private static string? Query(NavigationManager navigation) =>
-        System.Web.HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)[FilterAddress.QUERY];
+    private static FilterCondition Assigned(string person) => new() { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [person] };
+
+    private static void PickField(IRenderedComponent<SearchPage> page, string name) =>
+        page.FindAll("#filter-field-options [role=option]").Single(option => option.TextContent.Trim() == name).Click();
+
+    /// <summary><paramref name="text" /> without the marks that keep its direction.</summary>
+    private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim();
+
+    private FilterGroup? Written() => FilterAddress.Read(Query());
+
+    private string? Query() => System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query)[FilterAddress.QUERY];
 }

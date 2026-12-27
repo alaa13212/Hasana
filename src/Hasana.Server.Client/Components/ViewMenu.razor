@@ -3,22 +3,26 @@
 @using Hasana.Application.Views
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
-@inject ISavedViewService Views
+@inject ISavedViewService SavedViews
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="view-menu">
-    <DropdownMenu IsOpen="IsOpen" ButtonId="view-menu-toggle" ContentId="view-menu-panel" ButtonIcon="IconName.Bookmark" ButtonText="@(Active?.Name ?? Localizer["Views"])"
+    <DropdownMenu IsOpen="IsOpen" ButtonId="view-menu-toggle" ContentId="view-menu-panel" ButtonIcon="IconName.Bookmark" ButtonText="@(Shown.Active?.Name ?? Localizer["Views"])"
                   ButtonClass="@(IsUnsaved ? "btn-ghost has-changes" : "btn-ghost")" IsTextShown="true" AriaLabel="@Localizer[IsUnsaved ? "ViewsUnsaved" : "Views"]" ContentClass="view-menu-panel"
                   IsOpenChanged="ToggleAsync" ButtonWords="ButtonWords">
         <div id="view-menu-list" class="flex flex-col">
-            @if (_listed is { Count: 0 })
+            @if (_listed is null && _isListing)
+            {
+                <Loading/>
+            }
+            @if (Listed is { Count: 0 })
             {
                 <p id="no-named-views" class="text-muted px-2 py-1 text-sm">@Localizer["NoNamedViews"]</p>
             }
-            @foreach (ViewListing view in _listed ?? [])
+            @foreach (ViewListing view in Listed ?? [])
             {
-                bool isActive = view.Id == Active?.Id;
+                bool isActive = view.Id == Shown.Active?.Id;
                 @if (isActive || Target.IsPersonal)
                 {
                     <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
@@ -34,27 +38,27 @@
                 }
             }
         </div>
-        @if (HasChanges || Default?.CanSave == true)
+        @if (Shown.Active is not { IsBeingSaved: true } && (HasChanges || Shown.Default?.CanSave == true))
         {
             <div class="view-menu-actions">
-                <PageDefaultBar Default="Default" Active="Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnChanged="ChangedAsync"/>
-                @if (Default?.CanSave == true)
+                <PageDefaultBar Default="Shown.Default" Active="Shown.Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnSave="SaveAsync"/>
+                @if (Shown.Default?.CanSave == true)
                 {
-                    <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" ButtonClass="@MENU_BUTTON" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
+                    <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" ButtonClass="@MENU_BUTTON" Model="_new" Send="_ => Task.CompletedTask" OnAccepted="CreateAsync">
                         <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
                     </FormDialog>
-                    @if (Active is not null)
+                    @if (Shown.Active is { IsBeingSaved: false })
                     {
                         <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="@MENU_BUTTON"
-                                    Model="_rename" Send="RenameAsync" OnAccepted="ChangedAsync">
+                                    Model="_rename" Send="_ => Task.CompletedTask" OnAccepted="RenameAsync">
                             <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
                         </FormDialog>
-                        @if (!Active.IsDefault)
+                        @if (!Shown.Active.IsDefault)
                         {
                             <ActionButton Id="make-default-view" Class="@MENU_BUTTON" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
                         }
                         <ConfirmButton Id="delete-view" Class="@MENU_BUTTON" Text="@Localizer["DeleteView"]" Title="@Localizer["DeleteView"]" OnConfirm="DeleteAsync">
-                            <Message>@Localizer.WithUserText(Target.IsPersonal ? "DeletePersonalViewIntro" : "DeleteViewIntro", Active.Name)</Message>
+                            <Message>@Localizer.WithUserText(Target.IsPersonal ? "DeletePersonalViewIntro" : "DeleteViewIntro", Shown.Active.Name)</Message>
                         </ConfirmButton>
                     }
                 }
@@ -73,8 +77,9 @@
 
     private readonly NewViewForm _new = new();
     private IReadOnlyList<ViewListing>? _listed;
+    private readonly ShownWithChanges<PageViews> _views;
     private RenameViewForm _rename = new();
-    private long _createdId;
+    private bool _isListing;
 
     /// <summary>The page the views belong to.</summary>
     [Parameter, EditorRequired]
@@ -119,14 +124,31 @@
     private bool IsOpen { get; set; }
 
     /// <summary>Whether the page holds something else than the view it shows, or than its default when it shows none.</summary>
-    private bool HasChanges => (Default is not null || Active is not null) && !Baseline.IsSameAs(Current);
+    private bool HasChanges => Shown.IsChangedBy(Current);
 
     /// <summary>Whether the button marks the page as changed: another tab alone changes a named view, and not a default.</summary>
-    private bool IsUnsaved => HasChanges && (Active is not null || !Baseline.IsSameBesidesLayout(Current));
+    private bool IsUnsaved => HasChanges && (Shown.Active is not null || !Shown.Baseline.IsSameBesidesLayout(Current));
 
-    private SavedViewSettings Baseline => Active?.Settings ?? Default?.View?.Settings ?? new SavedViewSettings();
+    /// <summary>The page's views with the changes made here.</summary>
+    private PageViews Shown => _views.Shown!;
 
-    private RenderFragment? ButtonWords => Active is { } active ? Typed(active.Name) : null;
+    /// <summary>The views to pick from with the changes made here; null while they are read.</summary>
+    private IReadOnlyList<ViewListing>? Listed
+    {
+        get
+        {
+            if (_listed is not { } listed || Shown.IsOf(_views.Read))
+                return _listed;
+
+            IEnumerable<ViewListing> kept = listed.Where(view => view.Id != _views.Read?.Active?.Id || Shown.Active is not null)
+                .Select(view => view.Id == Shown.Active?.Id ? ViewListing.Of(Shown.Active) : view.AsDefault(view.Id == Shown.Default?.View?.Id));
+            return Shown.Active is { IsBeingSaved: true } saved ? [.. kept, ViewListing.Of(saved)] : kept.ToList();
+        }
+    }
+
+    public ViewMenu() => _views = new ShownWithChanges<PageViews>(StateHasChanged);
+
+    private RenderFragment? ButtonWords => Shown.Active is { } active ? Typed(active.Name) : null;
 
     private static RenderFragment Typed(string text) => @<UserText Text="@text"/>;
 
@@ -149,6 +171,10 @@
 
     protected override void OnParametersSet()
     {
+        PageViews given = new(Default, Active);
+        if (!given.IsOf(_views.Read))
+            _views.Take(given);
+
         if (Active is null || _rename.ViewId == Active.Id)
             return;
 
@@ -161,13 +187,18 @@
         if (!isOpen)
             return;
 
+        _isListing = true;
         try
         {
-            _listed = (await Views.GetViewsAsync(Target, CancellationToken.None)).Views;
+            _listed = (await SavedViews.GetViewsAsync(Target, CancellationToken.None)).Views;
         }
         catch (RefusedException)
         {
             _listed = null;
+        }
+        finally
+        {
+            _isListing = false;
         }
     }
 
@@ -189,36 +220,34 @@
         return OnPickActive.InvokeAsync();
     }
 
-    private async Task CreateAsync(NewViewForm form)
+    /// <summary>Shows the page as the view named in the form at once and saves it, keeping its name until that is accepted.</summary>
+    private Task CreateAsync()
     {
-        form.Target = Target;
-        form.Settings = Current;
-        _createdId = await Views.CreateViewAsync(form, CancellationToken.None);
+        NewViewForm form = new() { Target = Target, Settings = Current, Name = _new.Name };
+        return MakeAsync(views => views.Showing(SavedViewSummary.BeingSaved(form.Name.Trim(), form.Settings)), async () =>
+        {
+            long createdId = await SavedViews.CreateViewAsync(form, CancellationToken.None);
+            _new.Name = string.Empty;
+            if (form.Target.IsPersonal)
+                RunAside(() => OnPick.InvokeAsync(createdId));
+            else
+                Navigation.NavigateTo(AddressOf!(createdId));
+        });
     }
 
-    private async Task CreatedAsync()
+    private Task RenameAsync()
     {
-        IsOpen = false;
-        _new.Name = string.Empty;
-        if (Target.IsPersonal)
-            await OnPick.InvokeAsync(_createdId);
-        else
-            Navigation.NavigateTo(AddressOf!(_createdId));
-
-        await OnChanged.InvokeAsync();
+        RenameViewForm form = new() { Target = Target, ViewId = _rename.ViewId, Name = _rename.Name };
+        return MakeAsync(views => views.Showing(views.Active?.Renamed(form.Name.Trim())), () => SavedViews.RenameViewAsync(form, CancellationToken.None));
     }
 
-    private Task RenameAsync(RenameViewForm form)
+    /// <summary>Saves what the page holds as the view it shows, or as its default when it shows none.</summary>
+    private Task SaveAsync()
     {
-        form.Target = Target;
-        return Views.RenameViewAsync(form, CancellationToken.None);
-    }
-
-    /// <summary>Closes the menu once the views changed, and has the page read them again.</summary>
-    private Task ChangedAsync()
-    {
-        IsOpen = false;
-        return OnChanged.InvokeAsync();
+        SavedViewSettings settings = Current;
+        return MakeAsync(views => views.Saved(settings), () => Active is null
+            ? SavedViews.SaveDefaultAsync(new SaveDefaultForm { Target = Target, Settings = settings }, CancellationToken.None)
+            : SavedViews.ChangeViewAsync(new ChangeViewForm { Target = Target, ViewId = Active.Id, Settings = settings }, CancellationToken.None));
     }
 
     private Task ResetAsync(SavedViewSettings settings)
@@ -229,15 +258,22 @@
 
     private Task MakeDefaultAsync()
     {
-        IsOpen = false;
-        return ActAsync(() => Views.SetDefaultViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
+        ViewReference view = new() { Target = Target, ViewId = Active!.Id };
+        return MakeAsync(views => views.MadeDefault(), () => SavedViews.SetDefaultViewAsync(view, CancellationToken.None));
     }
 
     private async Task DeleteAsync()
     {
-        IsOpen = false;
-        await ActAsync(() => Views.DeleteViewAsync(new ViewReference { Target = Target, ViewId = Active!.Id }, CancellationToken.None), shouldReload: false);
+        ViewReference view = new() { Target = Target, ViewId = Active!.Id };
+        await MakeAsync(views => views.Showing(null), () => SavedViews.DeleteViewAsync(view, CancellationToken.None));
         if (Refusal is null)
             await OnLeave.InvokeAsync();
+    }
+
+    /// <summary>Closes the menu, shows <paramref name="make" /> at once and runs <paramref name="send" />.</summary>
+    private Task MakeAsync(Func<PageViews, PageViews> make, Func<Task> send)
+    {
+        IsOpen = false;
+        return ActAsync(() => _views.MakeAsync(make, send), shouldReload: false);
     }
 }

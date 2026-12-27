@@ -47,9 +47,9 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name,Summary,Owning team,Project owner,Milestones,Late tasks,Last status update", "1 of 3 milestones reached")]
-    [InlineData("ar", "الاسم,الملخص,الفريق المالك,مالك المشروع,المعالم,المهام المتأخرة,آخر تحديث للحالة", "تحقق 1 من 3 من المعالم")]
-    public void The_table_shows_the_default_columns_after_the_name_and_summary(string code, string heads, string milestones)
+    [InlineData("en", "Name,Status,Progress,Dates,Owning team,Project owner,Milestones,Late tasks,Last status update", "1 of 3 milestones reached", "No owner")]
+    [InlineData("ar", "الاسم,الحالة,التقدم,التواريخ,الفريق المالك,مالك المشروع,المعالم,المهام المتأخرة,آخر تحديث للحالة", "تحقق 1 من 3 من المعالم", "بلا مالك")]
+    public void The_table_shows_the_default_columns_after_the_name_status_progress_and_dates(string code, string heads, string milestones, string unowned)
     {
         UseLanguage(code);
 
@@ -65,13 +65,13 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         Assert.Equal(("2", true), (late.TextContent, late.ClassList.Contains("text-error")));
         Assert.Contains(FilterField.Late.ToString(), late.GetAttribute("href"), StringComparison.Ordinal);
         Assert.StartsWith("2026-07-01", Cell(page, PortfolioColumn.LastStatusUpdate).QuerySelector("time")!.GetAttribute("datetime"), StringComparison.Ordinal);
-        Assert.Equal(["Art", "", "", "0", ""], page.FindAll($"#portfolio-project-{DefaultServerAnswers.IDEAS} td[data-column] > .portfolio-cell").Select(cell => cell.TextContent.Trim()));
+        Assert.Equal(["Art", unowned, "", "0", ""], page.FindAll($"#portfolio-project-{DefaultServerAnswers.IDEAS} td[data-column] > .portfolio-cell").Select(cell => cell.TextContent.Trim()));
         AssertFitsAPhone(page);
     }
 
     [Theory]
-    [InlineData("en", "Start date", "1 Jun", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
-    [InlineData("ar", "تاريخ البدء", "1 يونيو", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
+    [InlineData("en", "Start date", "1 Jun 2026", "Next milestone", "Waiting in Intake", "\u2068Waiting in Intake\u2069: 4 tasks")]
+    [InlineData("ar", "تاريخ البدء", "1 يونيو 2026", "المعلم التالي", "بانتظار طلبات الفريق", "\u2068بانتظار طلبات الفريق\u2069: 4 مهمة")]
     public void The_optional_columns_show_the_start_date_the_next_milestone_and_the_tasks_in_Intake(string code, string start, string startDate, string next, string intake, string count)
     {
         UseLanguage(code);

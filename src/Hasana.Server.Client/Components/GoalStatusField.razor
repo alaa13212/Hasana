@@ -1,0 +1,32 @@
+@inherits GoalFieldBase
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<StatusPicker TValue="GoalStatus?" Id="@Id" Label="@Localizer["SetGoalStatus"]" ButtonLabel="@Localizer["GoalStatusOf", GoalName.Isolated(), TextOf(Status).Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status" ValueChanged="SayAsync" CanEdit="CanEdit">@Shown</StatusPicker>
+
+@code {
+    private static readonly IReadOnlyList<GoalStatus?> VALUES = GoalStatusUpdate.OPEN_VALUES.Select(value => (GoalStatus?)value).ToList();
+
+    /// <summary>How the goal is going, or how it ended; null before the first Status update.</summary>
+    [Parameter, EditorRequired]
+    public GoalStatus? Status { get; set; }
+
+    private RenderFragment Shown =>
+        @<text>
+            @if (Status is { } status)
+            {
+                <StatusUpdateValueBadge Value="status"/>
+            }
+            else
+            {
+                <span class="goal-no-status text-muted">@Localizer["NoGoalStatus"]</span>
+            }
+        </text>;
+
+    private string TextOf(GoalStatus? value) => value is { } named ? Localizer.Name(named) : Localizer["NoGoalStatus"];
+
+    private Task SayAsync(GoalStatus? value) => value is { } said ? OnEdit.InvokeAsync(new GoalEditBase.ToStatus(GoalId, said)) : Task.CompletedTask;
+}

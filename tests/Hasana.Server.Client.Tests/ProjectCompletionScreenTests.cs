@@ -104,7 +104,7 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
         Services.GetRequiredService<NavigationManager>().NavigateTo("/projects?archived=true");
         IRenderedComponent<ProjectsPage> archivedList = Render<ProjectsPage>();
         Assert.Equal(["/projects/1"], archivedList.FindAll("#projects li a.row-link").Select(link => link.GetAttribute("href")));
-        Assert.Single(archivedList.FindAll("#projects li .project-completed"));
+        Assert.Single(archivedList.FindAll("#projects li .headline-completed"));
         AssertFitsAPhone(archivedList);
 
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [DefaultServerAnswers.PROJECTS[0]]);

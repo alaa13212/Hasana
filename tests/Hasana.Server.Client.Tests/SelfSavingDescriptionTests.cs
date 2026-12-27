@@ -50,7 +50,7 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<TaskDescription> task = Open();
-        string before = task.Find("section").TextContent;
+        string before = Said();
 
         task.Find(TEXT).Input("One");
         _clock.Advance(TimeSpan.FromSeconds(1));
@@ -60,12 +60,14 @@ public sealed class SelfSavingDescriptionTests : LocalisedContextBase
         _clock.Advance(TimeSpan.FromSeconds(0.1));
 
         task.WaitForAssertion(() => Assert.Equal([("One two", false)], Saves));
-        Assert.Equal(before, task.Find("section").TextContent);
+        Assert.Equal(before, Said());
         Assert.Equal("One two", task.Find(TEXT).GetAttribute("value"));
         Assert.Empty(task.FindAll("button[type=submit]"));
         _clock.Advance(PAUSE);
         Assert.Single(Saves);
         AssertFitsAPhone(task);
+
+        string Said() => string.Concat(task.FindAll("section .editor-head, section [role=alert], section [role=status]").Select(part => part.TextContent));
     }
 
     [Fact]

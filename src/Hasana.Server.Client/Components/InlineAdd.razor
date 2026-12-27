@@ -1,0 +1,50 @@
+@using Hasana.Domain.Names
+
+<div class="name-add">
+    <Icon Name="IconName.Plus" Class="name-add-icon"/>
+    <input id="@Id" type="text" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done" placeholder="@Text" aria-label="@Text"
+           @bind="_typed" @bind:event="oninput" @onkeydown="AddOnEnter" @onkeydown:stopPropagation/>
+</div>
+
+@code {
+    private string _typed = string.Empty;
+
+    /// <summary>The element id of the box a name is typed in.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the box says while it is empty, such as "Add a team…".</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Adds an item with the name typed, answering whether it was accepted.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<bool>> Add { get; set; } = null!;
+
+    private void AddOnEnter(KeyboardEventArgs args)
+    {
+        string name = _typed.Trim();
+        if (args is not { Key: KeyNames.ENTER, IsComposing: false } || name.Length == 0)
+            return;
+
+        _typed = string.Empty;
+        _ = AddAsync(name);
+    }
+
+    /// <summary>Adds the item while the person types on, giving its name back when it is refused and nothing was typed since.</summary>
+    private async Task AddAsync(string name)
+    {
+        try
+        {
+            if (await Add(name) || _typed.Length > 0)
+                return;
+
+            _typed = name;
+            StateHasChanged();
+        }
+        catch (Exception exception)
+        {
+            await DispatchExceptionAsync(exception);
+        }
+    }
+}
