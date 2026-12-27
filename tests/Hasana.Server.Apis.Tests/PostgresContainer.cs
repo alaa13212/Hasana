@@ -20,13 +20,16 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
-    /// <summary>The pool every test draws from.</summary>
-    private const int SHARED_POOL_SIZE = 32;
+    /// <summary>
+    ///     How many statements a connection keeps planned. PostgreSQL plans a statement again on every connection, whenever
+    ///     it was dropped for another, and after an ANALYZE of its tables, which took it longer than running the statements.
+    /// </summary>
+    private const int STATEMENTS_KEPT_PLANNED = 1000;
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
     private const int IDLE_CONNECTION_SECONDS = 60;
 
-    private const int MAX_CONNECTIONS = 200;
+    private const int MAX_CONNECTIONS = 300;
 
     /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
     private const int LONGEST_WATCHED_STATEMENT = 32768;
@@ -61,13 +64,18 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "shared_buffers=256MB")
         .Build();
 
+    /// <summary>
+    ///     The pool every test draws from: two connections for each test that runs at once, as some hold one while another
+    ///     waits for it. More would plan the same statements again on each.
+    /// </summary>
+    private readonly int _poolSize = Math.Max(16, 2 * Environment.ProcessorCount);
+
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly ConcurrentDictionary<ServerKind, Lazy<HasanaServer>> _servers = new();
     private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
-    private PlannerStatistics? _statistics;
     private Uri _sharedBaseAddress = null!;
     private Cookie[] _adminCookies = [];
     private long _uniqueCounter;
@@ -103,17 +111,12 @@ public sealed class PostgresContainer : IAsyncLifetime
         _sharedServer = ServerOf(ServerKind.WebAndWorkers);
 
         await SetUpAsync();
-        _statistics = new PlannerStatistics(_sharedDatabase);
-        _statistics.Start();
         _sharedBaseAddress = _sharedServer.Server.BaseAddress;
     }
 
     public async ValueTask DisposeAsync()
     {
         await Task.WhenAll(_ownedServers.Select(server => Task.Run(() => server.DisposeAsync().AsTask())));
-
-        if (_statistics is not null)
-            await _statistics.DisposeAsync();
 
         SlowStatements?.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
@@ -220,11 +223,11 @@ public sealed class PostgresContainer : IAsyncLifetime
         NpgsqlConnectionStringBuilder builder = new(_container.GetConnectionString())
         {
             Database = databaseName,
-            MaxAutoPrepare = 100,
+            MaxAutoPrepare = STATEMENTS_KEPT_PLANNED,
             AutoPrepareMinUsages = 2,
             NoResetOnClose = true,
             Enlist = false,
-            MaxPoolSize = SHARED_POOL_SIZE,
+            MaxPoolSize = _poolSize,
             ConnectionIdleLifetime = IDLE_CONNECTION_SECONDS,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))

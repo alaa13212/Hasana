@@ -56,10 +56,11 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
 
         Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [new DecisionRequestView(7, 1, true, true, true, false, [round], CanAnswer: canAnswer)] });
 
-        IRenderedComponent<TaskPane> pane = AssertLeads("#task-decisions", canAnswer);
+        IRenderedComponent<TaskPane> pane = AssertLeads(canAnswer ? "#task-decisions" : "#task-other-decisions", canAnswer);
 
         Answer(DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = [new DecisionRequestView(7, 1, true, true, true, false, [round])] });
-        await AssertStepsBackAsync(pane, "#task-decisions");
+        await AssertStepsBackAsync(pane, "#task-other-decisions");
+        Assert.Empty(pane.FindAll("#task-decisions"));
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class TaskPaneAttentionTests : LocalisedContextBase
 
         Assert.Equal(note, pane.Find("#triage-no-people").TextContent.Trim());
         Assert.Empty(pane.FindAll("#accept-task-open"));
-        Assert.Contains("btn-primary", pane.Find("#forward-task-open").ClassList);
+        Assert.Contains("btn-primary", pane.Find("#forward-task > .btn").ClassList);
         AssertFitsAPhone(pane);
     }
 

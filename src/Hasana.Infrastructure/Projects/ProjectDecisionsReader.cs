@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Application.Decisions;
 using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
@@ -26,7 +27,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     public async Task<int> CountSupersededAsync(ProjectDecisionsQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await Rounds(scope, query).OfSupersededRequests().CountAsync(cancellationToken)
+        return await Rounds(query).OfSupersededRequests().CountAsync(cancellationToken)
                + await Recorded(scope, query).Where(decision => decision.WithdrawnAt == null).Superseded().CountAsync(cancellationToken);
     }
 
@@ -52,7 +53,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     {
         (ProjectDecisionsQuery query, int count, bool isSuperseded) = read;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        List<DecisionRound> asked = await Rounds(scope, query)
+        List<DecisionRound> asked = await Rounds(query)
             .OfSupersededRequests(isSuperseded)
             .Include(round => round.Request).ThenInclude(request => request.Task)
             .Include(round => round.Request).ThenIncludeSuperseding()
@@ -91,24 +92,32 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
         linkedTasks.ReadAsync(scope, decisions.SelectMany(decision => decision.Tasks).Select(link => link.TaskId).Distinct().ToArray(), cancellationToken);
 
     /// <summary>The deciding rounds of the project on readable tasks that pass the filters of <paramref name="query" />.</summary>
-    private IQueryable<DecisionRound> Rounds(ReadScope scope, ProjectDecisionsQuery query)
+    private IQueryable<DecisionRound> Rounds(ProjectDecisionsQuery query)
     {
-        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(scope, query.ProjectId).AsNoTracking();
-        if (query.DeciderId is { } deciderId)
-            rounds = rounds.Where(round => round.DeciderId == deciderId);
+        IQueryable<DecisionRound> rounds = db.ProjectDecisionRounds(query.ProjectId).AsNoTracking();
+        if (query.Origin == DecisionOrigin.Recorded)
+            return rounds.Where(_ => false);
 
-        foreach (SearchTerm term in SearchFolding.Terms(query.Text))
-        {
-            IQueryable<DecisionOption> picked = db.DecisionOptions.Where(option => option.IsChosen).Matching(option => option.SearchText, term);
-            rounds = rounds.Where(SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => picked.Any(option => option.RoundId == round.Id)));
-        }
+        if (query.DeciderIds.Count > 0)
+            rounds = rounds.Where(round => query.DeciderIds.Contains(round.DeciderId!.Value));
 
-        if (string.IsNullOrWhiteSpace(query.Source))
-            return rounds;
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        if (terms.Count > 0)
+            rounds = rounds.Where(terms.Select(Holds).Aggregate((every, next) => every.And(next)).Or(IsAskedOn(terms)));
 
-        IQueryable<long> sourceIds = db.Tasks.ReadableNamed(scope, query.Source).Select(task => task.Id);
-        return rounds.Where(round => sourceIds.Contains(round.Request.TaskId));
+        IReadOnlyList<SearchTerm> sourceTerms = SearchFolding.Terms(query.Source);
+        return sourceTerms.Count == 0 ? rounds : rounds.Where(IsAskedOn(sourceTerms));
     }
+
+    /// <summary>Whether a round's words or the option chosen in it hold <paramref name="term" />.</summary>
+    private Expression<Func<DecisionRound, bool>> Holds(SearchTerm term)
+    {
+        IQueryable<DecisionOption> picked = db.DecisionOptions.Where(option => option.IsChosen).Matching(option => option.SearchText, term);
+        return SearchExtensions.Matches<DecisionRound>(round => round.SearchText, term).Or(round => picked.Any(option => option.RoundId == round.Id));
+    }
+
+    /// <summary>Whether a round was asked on a task whose name has every one of <paramref name="terms" />.</summary>
+    private static Expression<Func<DecisionRound, bool>> IsAskedOn(IReadOnlyList<SearchTerm> terms) => SearchExtensions.MatchesAll<DecisionRound>(round => round.Request.Task.NameSearchText, terms);
 
     /// <summary>The Recorded decisions of the project that pass the filters of <paramref name="query" />, read with their deciders, who withdrew them, their links and what supersedes them.</summary>
     private IQueryable<RecordedDecision> Recorded(ReadScope scope, ProjectDecisionsQuery query)
@@ -117,19 +126,25 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .Include(decision => decision.Tasks)
             .AsSplitQuery()
             .Where(decision => decision.ProjectId == query.ProjectId);
-        if (query.DeciderId is { } deciderId)
-            recorded = recorded.Where(decision => decision.Deciders.Any(decider => decider.PersonId == deciderId));
+        if (query.Origin == DecisionOrigin.Request)
+            return recorded.Where(_ => false);
+
+        if (query.DeciderIds.Count > 0)
+            recorded = recorded.Where(decision => decision.Deciders.Any(decider => query.DeciderIds.Contains(decider.PersonId)));
 
         IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
         if (terms.Count > 0)
-            recorded = recorded.MatchingAll(decision => decision.SearchText, terms);
+            recorded = recorded.Where(SearchExtensions.MatchesAll<RecordedDecision>(decision => decision.SearchText, terms).Or(IsLinkedTo(scope, query.Text)));
 
-        if (string.IsNullOrWhiteSpace(query.Source))
-            return recorded;
+        return string.IsNullOrWhiteSpace(query.Source) ? recorded : recorded.Where(IsLinkedTo(scope, query.Source));
+    }
 
-        IQueryable<TaskItem> sources = db.Tasks.ReadableNamed(scope, query.Source);
+    /// <summary>Whether a Recorded decision links a readable task whose name has <paramref name="words" />, or one merged into such a task.</summary>
+    private Expression<Func<RecordedDecision, bool>> IsLinkedTo(ReadScope scope, string words)
+    {
+        IQueryable<TaskItem> sources = db.Tasks.ReadableNamed(scope, words);
         IQueryable<TaskActivity> merges = db.TaskActivities.Where(entry => entry.Kind == ActivityKind.MergedInto && sources.Any(source => source.Id == entry.TargetId));
-        return recorded.Where(decision => decision.Tasks.Any(link => sources.Any(source => source.Id == link.TaskId) || merges.Any(entry => entry.TaskId == link.TaskId)));
+        return decision => decision.Tasks.Any(link => sources.Any(source => source.Id == link.TaskId) || merges.Any(entry => entry.TaskId == link.TaskId));
     }
 
     /// <summary>How many of the newest Decisions to read, and whether the superseded ones or the standing ones.</summary>

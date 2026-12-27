@@ -199,7 +199,8 @@ internal sealed class FormService(
             await rules.QueueUsersAsync(new NamedThings(RuleThing.Form, [formId]), cancellationToken);
         }, cancellationToken);
 
-    public Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken) => db.Forms.ListOfferedAsync(query.TeamId, cancellationToken);
+    public async Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken) =>
+        (await db.Forms.ListOfferedAsync(query.TeamId, cancellationToken)).Select(form => form.Told(markdownText)).ToList();
 
     public Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken) => db.Forms.AnyAsync(Form.IS_OFFERED_AND_OPEN, cancellationToken);
 

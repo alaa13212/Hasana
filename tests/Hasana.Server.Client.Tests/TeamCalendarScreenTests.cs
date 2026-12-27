@@ -31,7 +31,7 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         Assert.Equal(tab, page.Find("#team-calendar[aria-selected=true]").TextContent.Trim());
         Assert.Equal(["Sketch the hero", "Cape", "Light the set"], Names(page, "#calendar"));
         Assert.Equal(["Spring release", "الحملة", "Spring release"], ProjectMarks(page));
-        Assert.Contains(all, page.Find("#filter-menu").TextContent);
+        Assert.Contains(all, page.Find("#show-tasks-button").TextContent);
         Assert.Empty(page.FindAll(".calendar-add"));
         AssertFitsAPhone(page);
     }
@@ -67,7 +67,7 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TeamCalendarPage> page = Show("?span=week");
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-Incomplete").ChangeAsync(true);
 
         OpenViewMenu(page);
@@ -93,13 +93,13 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         IRenderedComponent<TeamCalendarPage> page = await ShowAgainAsync();
         Assert.True(Asked()[^1].IsOpenOnly);
 
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-All").ChangeAsync(true);
         Assert.False(Asked()[^1].IsOpenOnly);
 
         page = await ShowAgainAsync();
         Assert.False(Asked()[^1].IsOpenOnly);
-        Assert.Contains("All tasks", page.Find("#filter-menu").TextContent);
+        Assert.Contains("All tasks", page.Find("#show-tasks-button").TextContent);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
     {
         UseLanguage("en");
         IRenderedComponent<TeamCalendarPage> page = Show("?span=week");
-        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#show-tasks-button").ClickAsync();
         await page.Find("#task-filter-Incomplete").ChangeAsync(true);
 
         Assert.Contains("show=Incomplete", Navigation.Uri);

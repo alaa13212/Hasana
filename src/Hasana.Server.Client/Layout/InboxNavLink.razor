@@ -2,14 +2,14 @@
 @using Hasana.Application.Inbox
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Navigation
 @inject IInboxService Inbox
+@inject IInboxCount Count
 @inject IStringLocalizer<Strings> Localizer
 
-<SideNavLink Href="@InboxPage.ROUTE.TrimStart('/')" Text="@Localizer["Inbox"]" Icon="IconName.Inbox" Shortcut="Shortcut.GoToInbox" Count="_newCount" CountText="@Localizer["InboxNewCount", _newCount]"/>
+<SideNavLink Href="@InboxPage.ROUTE.TrimStart('/')" Text="@Localizer["Inbox"]" Icon="IconName.Inbox" Shortcut="Shortcut.GoToInbox" Count="Count.NewCount" CountText="@Localizer["InboxNewCount", Count.NewCount]"/>
 
 @code {
-    private int _newCount;
-
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
 
@@ -18,5 +18,5 @@
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _newCount = (await Inbox.GetQueuesAsync(cancellationToken)).Sum(queue => queue.NewCount);
+        Count.Show((await Inbox.GetQueuesAsync(cancellationToken)).Sum(queue => queue.NewCount));
 }

@@ -1,0 +1,28 @@
+@if (QuickFilters.Count > 0 || !string.IsNullOrEmpty(Text))
+{
+    <div class="filter-bar">
+        @if (QuickFilters.Count > 0)
+        {
+            <QuickFilters Items="QuickFilters" Text="@Text" TextChanged="TextChanged"/>
+        }
+        <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilters" Text="@Text" TextChanged="TextChanged"/>
+    </div>
+}
+
+@code {
+    /// <summary>The filters offered with one press.</summary>
+    [Parameter]
+    public IReadOnlyList<QuickFilter> QuickFilters { get; set; } = [];
+
+    /// <summary>The filter as the page's address writes it; null for none.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>The project the page shows; null for every readable one.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Runs with the filter to write into the address, null for none.</summary>
+    [Parameter]
+    public EventCallback<string?> TextChanged { get; set; }
+}

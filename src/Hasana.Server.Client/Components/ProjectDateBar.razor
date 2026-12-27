@@ -1,13 +1,11 @@
-@inherits ActingComponentBase
+@inherits ProjectFieldBase
 @using Hasana.Application.Projects
-@using Hasana.Application.Tasks
-@inject IProjectService Projects
+@using Hasana.Domain.Calendar
 @inject IStringLocalizer<Strings> Localizer
 
 @if (CanEdit || Dates.Start is not null || Dates.TargetFinish is not null)
 {
     <div id="project-dates" class="flex flex-col gap-1">
-        <RefusalAlert Refusal="Refusal"/>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span class="flex items-center gap-1">
                 <span class="text-muted whitespace-nowrap">@Localizer["StartDate"]</span>
@@ -32,21 +30,17 @@
 }
 
 @code {
-    /// <summary>The id of the Delivery project whose dates are shown.</summary>
-    [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
-
     /// <summary>The project's start date, Target finish and first Target finish.</summary>
     [Parameter, EditorRequired]
     public ProjectDates Dates { get; set; } = null!;
 
-    /// <summary>Whether the caller may change the dates in place.</summary>
-    [Parameter]
-    public bool CanEdit { get; set; }
+    /// <summary>The organisation's working calendar; null while it is read, without which no date can be picked.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
-    private Task SetStartAsync(DateOnly? date) => SetAsync(new ProjectDatesForm { ProjectId = ProjectId, Start = new DateUpdate(date) });
+    private Task SetStartAsync(DateOnly? date) => SetAsync(new DateRange(date, Dates.TargetFinish));
 
-    private Task SetTargetFinishAsync(DateOnly? date) => SetAsync(new ProjectDatesForm { ProjectId = ProjectId, TargetFinish = new DateUpdate(date) });
+    private Task SetTargetFinishAsync(DateOnly? date) => SetAsync(new DateRange(Dates.Start, date));
 
-    private Task SetAsync(ProjectDatesForm form) => ActAsync(() => Projects.SetDatesAsync(form, CancellationToken.None), shouldReload: false);
+    private Task SetAsync(DateRange dates) => Calendar is { } calendar ? OnEdit.InvokeAsync(new DateRange(Dates.Start, Dates.TargetFinish).EditTo(dates, (ProjectId, calendar.Today))) : Task.CompletedTask;
 }

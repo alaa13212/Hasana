@@ -170,7 +170,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[@old name](hasana:person/42)", (new MentionLink(MentionKind.Person, 42), new LinkedItem("Sara Ali", null)));
 
-        Assert.Equal("<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Sara Ali</span></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><span class=\"mention\" data-kind=\"person\" dir=\"auto\">Sara Ali</span></p>\n", html);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[#118 old](hasana:task/118)", (new MentionLink(MentionKind.Task, 118), new LinkedItem("#118 Fix login", "/projects/7")));
 
-        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" dir=\"auto\">#118 Fix login</a></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" data-kind=\"task\" dir=\"auto\">#118 Fix login</a></p>\n", html);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[old](hasana:project/7)", (new MentionLink(MentionKind.Project, 7), new LinkedItem("Q1 <Launch>", "/projects/7")));
 
-        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" dir=\"auto\">Q1 &lt;Launch&gt;</a></p>\n", html);
+        Assert.Equal("<p dir=\"ltr\"><a href=\"/projects/7\" class=\"mention\" data-kind=\"project\" dir=\"auto\">Q1 &lt;Launch&gt;</a></p>\n", html);
     }
 
     [Theory]
@@ -220,7 +220,7 @@ public sealed class MarkdownRenderingTests
     {
         string html = Render("[a](hasana:person/1) [b](hasana:person/2)", (new MentionLink(MentionKind.Person, 1), new LinkedItem("Sara", null)));
 
-        Assert.Equal($"<p dir=\"ltr\"><span class=\"mention\" dir=\"auto\">Sara</span> {PrivateElement("person")}</p>\n", html);
+        Assert.Equal($"<p dir=\"ltr\"><span class=\"mention\" data-kind=\"person\" dir=\"auto\">Sara</span> {PrivateElement("person")}</p>\n", html);
     }
 
     [Fact]

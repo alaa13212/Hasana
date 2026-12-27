@@ -1,16 +1,23 @@
 @using Hasana.Application.Comments
+@using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
 @using Hasana.Domain.People
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Formatting
 @inject IStringLocalizer<Strings> Localizer
 @inject IFormatter Formatter
+@inject IBrowserElements Elements
 
 <ActorAvatar Actor="Comment.Author"/>
-<div class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
+<div id="@($"{IdPrefix}-{Comment.Id}")" class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
     <div class="flex flex-wrap items-baseline gap-2 text-sm">
         <span class="font-medium"><ActorName Actor="Comment.Author"/></span>
         <RelativeTime At="Comment.CreatedAt"/>
+        @if (Comment is { EditedAt: { } editedAt, IsDeleted: false })
+        {
+            <span id="@($"{IdPrefix}-edited-{Comment.Id}")" class="text-muted" title="@Formatter.BrowserTime(editedAt)">@Localizer["CommentEdited"]</span>
+        }
         @if (Comment.Likes is { } likes)
         {
             <LikeButton Id="@($"like-{IdPrefix}-{Comment.Id}")" Kind="LikedKind.Comment" ItemId="Comment.Id" Likes="likes"
@@ -21,22 +28,45 @@
     {
         <p id="@($"{IdPrefix}-deleted-{Comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
     }
-    else
+    else if (_edited is null || _isSending)
     {
         <div class="rich-text"><RichHtml Html="@Comment.BodyHtml"/></div>
+    }
+    @if (_edited is { } edited)
+    {
+        <CommentEditor Id="@($"{IdPrefix}-edit-{edited.Id}")" Comment="edited" MentionTaskId="MentionTaskId" MentionProjectId="MentionProjectId" Save="OnEdit!" OnSending="isSending => _isSending = isSending" OnClose="CloseEditorAsync"/>
+    }
+    @if (!Comment.IsDeleted)
+    {
         @ChildContent
     }
+    <RefusalAlert Refusal="_refusal" IsSmall="true"/>
 </div>
 @if (Comment.IsOwn && Comment.IsDeleted)
 {
-    <ActionButton Id="@($"restore-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => OnRestore.InvokeAsync(Comment.Id)"/>
+    <ActionButton Id="@($"restore-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ChangeAsync(OnRestore)"/>
 }
-else if (Comment.IsOwn)
+else if (Comment.IsOwn && _edited is null)
 {
-    <ActionButton Id="@($"delete-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm comment-delete" Text="@Localizer["DeleteComment"]" OnClick="() => OnDelete.InvokeAsync(Comment.Id)"/>
+    <div class="comment-actions">
+        @if (OnEdit is not null && Comment.Markdown is not null)
+        {
+            <ActionButton Id="@EditId" Class="btn-ghost btn-sm" Text="@Localizer["Edit"]" AriaLabel="@Localizer["EditCommentLabel"]" OnClick="OpenEditor"/>
+        }
+        <ActionButton Id="@($"delete-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["DeleteComment"]" OnClick="() => ChangeAsync(OnDelete)"/>
+    </div>
 }
 
 @code {
+    /// <summary>The comment as it was when its editor opened; null while it is read.</summary>
+    private CommentView? _edited;
+
+    /// <summary>Whether the new words are on their way, which show meanwhile in place of the editor.</summary>
+    private bool _isSending;
+
+    /// <summary>What deleting or restoring the comment was last refused for; null when it was accepted.</summary>
+    private Refusal? _refusal;
+
     /// <summary>The comment shown, as a row of a list.</summary>
     [Parameter, EditorRequired]
     public CommentView Comment { get; set; } = null!;
@@ -53,6 +83,18 @@ else if (Comment.IsOwn)
     [Parameter]
     public EventCallback OnLiked { get; set; }
 
+    /// <summary>The id of the task whose people come first to mention in the comment's editor; null for none.</summary>
+    [Parameter]
+    public long? MentionTaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come first to mention in the comment's editor; null for none.</summary>
+    [Parameter]
+    public long? MentionProjectId { get; set; }
+
+    /// <summary>Shows and sends the new words of the comment, failing when they are refused; null where comments are not edited.</summary>
+    [Parameter]
+    public Func<CommentEdit, Task>? OnEdit { get; set; }
+
     /// <summary>Runs with the comment's id when someone who may deletes it.</summary>
     [Parameter]
     public EventCallback<long> OnDelete { get; set; }
@@ -61,6 +103,8 @@ else if (Comment.IsOwn)
     [Parameter]
     public EventCallback<long> OnRestore { get; set; }
 
+    private string EditId => $"edit-{IdPrefix}-{Comment.Id}";
+
     /// <summary>What the author is called.</summary>
     private string AuthorName => Comment.Author switch
     {
@@ -68,4 +112,35 @@ else if (Comment.IsOwn)
         { Kind: ActorKind.Rule } => Localizer["ARule"],
         _ => Localizer["FormerAsanaUser"],
     };
+
+    /// <summary>Shows the comment to read again, with focus on the button that opened its editor.</summary>
+    private void OpenEditor()
+    {
+        _refusal = null;
+        _edited = Comment;
+    }
+
+    /// <summary>Runs <paramref name="change" /> on the comment, beside which it shows why it was refused.</summary>
+    private async Task ChangeAsync(EventCallback<long> change)
+    {
+        _refusal = null;
+        try
+        {
+            await change.InvokeAsync(Comment.Id);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+        }
+    }
+
+    private async Task CloseEditorAsync()
+    {
+        bool isFocusLeft = !_isSending;
+        _edited = null;
+        _isSending = false;
+        await Task.Yield();
+        if (isFocusLeft)
+            await Elements.FocusIfLostAsync(EditId);
+    }
 }

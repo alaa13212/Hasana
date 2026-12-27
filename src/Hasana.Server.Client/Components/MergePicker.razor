@@ -1,0 +1,36 @@
+@using Hasana.Application.Intake
+@using Hasana.Application.Search
+@using Hasana.Application.Tasks
+@inject IIntakeService Intake
+@inject IStringLocalizer<Strings> Localizer
+
+<TaskPicker Id="@Id" Label="@Label" Placeholder="@Localizer["FindTask"]" Shortcut="Shortcut.MergeTask" ButtonClass="@ButtonClass" Face="Face" Find="FindAsync" OnPick="OnPick">
+    <Header><p class="picker-title">@Localizer["DuplicateOf"]</p></Header>
+</TaskPicker>
+
+@code {
+    /// <summary>The element id of the picker's button.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the Intake item to merge.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>What the button shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Face { get; set; } = null!;
+
+    /// <summary>What the button does, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>Runs with the task picked, which stays.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<SearchSuggestion> OnPick { get; set; }
+
+    private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) => Intake.FindOriginalsAsync(new LinkableQuery { TaskId = TaskId, Text = text }, CancellationToken.None);
+}

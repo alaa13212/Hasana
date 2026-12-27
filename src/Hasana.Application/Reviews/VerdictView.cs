@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.People;
 using Hasana.Domain.Reviews;
 
@@ -11,4 +12,7 @@ public sealed record VerdictView(PersonSummary Reviewer, Verdict Verdict, string
     public static VerdictView From(ReviewVerdict verdict, VerdictReading reading) =>
         new(PersonSummary.From(verdict.Reviewer), verdict.Kind, reading.Texts.HtmlOf(verdict.Comment), verdict.At,
             verdict.Kind == Verdict.Approve && verdict.Revision < reading.Round.Revision);
+
+    /// <summary>The view of what <paramref name="form" /> answers as <paramref name="giving" /> says it is given.</summary>
+    public static VerdictView Given(VerdictForm form, VerdictGiving giving) => new(giving.Reviewer, form.Verdict, form.Comment.ToPlainHtml(), giving.At);
 }

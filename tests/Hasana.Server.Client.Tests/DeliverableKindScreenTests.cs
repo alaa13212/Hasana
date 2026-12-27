@@ -6,6 +6,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -67,7 +68,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         Assert.Equal(string.Empty, section.Find("#deliverable-kind-11-fields-name").GetAttribute("value") ?? string.Empty);
         Assert.Contains($" {link}.", section.Find("#deliverable-kind-11-fields-name").ParentElement!.TextContent);
 
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(LINK, FIGMA)));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(LINK, FIGMA)));
         review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
         Assert.Equal(link, review.Find("#deliverable-kind-5-link").TextContent.Trim());
     }
@@ -110,7 +111,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
         Assert.Contains("figma.com", ask.Find("#review-link-0").ParentElement!.TextContent);
         ask.Find("#review-link-0").Change(FIGMA);
-        ask.Find("#review-reviewers-0").Change("1");
+        ask.Pick("review-reviewers-0", 0);
         ask.Find("#request-approval-form").Submit();
 
         DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
@@ -131,7 +132,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
 
         Assert.Empty(ask.FindAll("#review-link-0"));
         Assert.NotNull(ask.Find("#review-file-hint-0"));
-        ask.Find("#review-reviewers-0").Change("1");
+        ask.Pick("review-reviewers-0", 0);
         ask.Find("#request-approval-form").Submit();
         DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
         Assert.Equal((DECK.Id, string.Empty), (sent.KindId, sent.Link));
@@ -157,12 +158,12 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         OfferedReviewType artCheck = new(8, ReviewKind.WorkReview, "Art check", null, 2, null, new DateOnly(2026, 12, 18), ApprovalRule.AnyOne, null, false, false, FIGMA_KIND.Id);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [artCheck], [LINK, FIGMA_KIND]));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
         ask.WaitForAssertion(() => Assert.NotNull(ask.Find("#ask-type-8")));
 
         ask.Find("#ask-type-8").Click();
         ask.Find("#review-link-0").Change(FIGMA);
-        ask.Find("#review-reviewers-0").Change("1");
+        ask.Pick("review-reviewers-0", 0);
         ask.Find("#request-approval-form").Submit();
 
         DeliverableForm sent = Assert.Single(Assert.Single(Server.CallsTo<IReviewService>(service => service.RequestApprovalAsync(default!, default))).Argument<RequestApprovalForm>().Deliverables);
@@ -193,7 +194,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(FIGMA_KIND, FIGMA)));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(FIGMA_KIND, FIGMA)));
         review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
 
         IElement link = review.Find("#deliverable-kind-5-link");
@@ -209,7 +210,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, Asked(DECK, string.Empty)));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(Asked(DECK, string.Empty)));
         review.WaitForAssertion(() => Assert.NotNull(review.Find("#deliverable-kind-5")));
 
         Assert.Equal("Brand deck", review.Find("#deliverable-kind-5").TextContent.Trim());
@@ -224,8 +225,8 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         Server.Answer<IReviewService>(service => service.ResubmitAsync(default!, default));
         TaskDetail detail = Asked(FIGMA_KIND, FIGMA);
         detail = detail with { Review = detail.Review! with { Deliverables = [detail.Review.Deliverables[0] with { CanResubmit = true }] } };
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.Add(component => component.Detail, detail));
-        review.WaitForAssertion(() => Assert.NotNull(review.Find("#resubmit-link-5")));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddTask(detail));
+        review.WaitForElement("#resubmit-review-dialog-5-open").Click();
 
         Assert.Equal(FIGMA, review.Find("#resubmit-link-5").GetAttribute("value"));
         review.Find("#resubmit-link-5").Change("https://www.figma.com/file/second");
@@ -239,8 +240,9 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     {
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [], kinds));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
         ask.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<IReviewService>(service => service.GetRequestOptionsAsync(0, default))));
+        ask.Find("#request-approval-open").Click();
         return WaitUntilEditable(ask);
     }
 

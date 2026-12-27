@@ -1,8 +1,9 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using System.Globalization
 @using Hasana.Application.Appreciations
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
-@using Hasana.Application.Tasks
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Names
 @using Hasana.Domain.Tasks
 @using Hasana.RemoteService
@@ -16,7 +17,7 @@
 @if (Appreciations is { CanGive: true, Given.Count: 0 })
 {
     <span class="appreciate">
-        <AppreciationPicker Id="@ID" ButtonText="@Localizer["Appreciate"]" ButtonClass="btn btn-ghost btn-sm btn-square like-button" OnPick="GiveAsync">
+        <AppreciationPicker Id="@ID" ButtonText="@Localizer["Appreciate"]" ButtonClass="btn btn-ghost btn-sm btn-square like-button" OnPick="Give">
             <ButtonContent>
                 <Icon Name="IconName.Confetti" Class="size-4"/>
             </ButtonContent>
@@ -58,7 +59,7 @@
         {
             <li>
                 <AppreciationPicker Id="@ID" ButtonText="@Localizer[Appreciations.Own is null ? "Appreciate" : "ChangeAppreciation"]" ButtonClass="sticker sticker-add" Own="Appreciations.Own?.Celebration"
-                                    OnPick="GiveAsync" OnTakeBack="TakeBackAsync">
+                                    OnPick="Give" OnTakeBack="TakeBack">
                     <ButtonContent>
                         <span class="sticker-face"><Icon Name="@(Appreciations.Own is null ? IconName.Plus : IconName.Pencil)" Class="size-5"/></span>
                         <span class="sticker-name">@Localizer[Appreciations.Own is null ? "Appreciate" : "ChangeAppreciation"]</span>
@@ -69,7 +70,7 @@
         else if (Appreciations.Own is not null)
         {
             <li>
-                <button id="take-back-appreciation" type="button" class="sticker sticker-add" @onclick="TakeBackAsync">
+                <button id="take-back-appreciation" type="button" class="sticker sticker-add" @onclick="TakeBack">
                     <span class="sticker-face"><Icon Name="IconName.ArrowBackUp" Class="size-5"/></span>
                     <span class="sticker-name">@Localizer["TakeBackAppreciation"]</span>
                 </button>
@@ -87,7 +88,6 @@
 
     private CelebrationPlayer _player = null!;
     private bool _isUnfolded;
-    private bool _isSaving;
     private bool _isFocusOwed;
     private bool _isSeeing;
     private bool _isDisposed;
@@ -95,14 +95,13 @@
     /// <summary>The Appreciations the server last marked seen for the reader; null for none yet.</summary>
     private AppreciationsView? _seen;
 
-    /// <summary>The task whose Appreciations show.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     private AppreciationsView Appreciations => Detail.Appreciations;
 
     /// <summary>Whether what the pane last read holds Appreciations the reader has not seen, or an Inbox item to mark seen.</summary>
-    private bool IsSeeingOwed => !_isDisposed && Appreciations.HasUnseen && !ReferenceEquals(Appreciations, _seen);
+    private bool IsSeeingOwed => !_isDisposed && LastRead.Appreciations.HasUnseen && !ReferenceEquals(LastRead.Appreciations, _seen);
 
     /// <summary>The Appreciations that show: all when unfolded, else the first ones, the reader's own in the last place when it came later.</summary>
     private IEnumerable<AppreciationView> Shown =>
@@ -149,7 +148,7 @@
         if (!IsSeeingOwed)
             return;
 
-        _seen = Appreciations;
+        _seen = LastRead.Appreciations;
         IReadOnlyList<AppreciationView> unseen;
         try
         {
@@ -168,37 +167,28 @@
     }
 
     /// <summary>Gives the reader's Appreciation, or changes the one they gave, and plays it.</summary>
-    private Task GiveAsync(Celebration celebration)
+    private void Give(Celebration celebration)
     {
         AppreciationForm form = new() { TaskId = Detail.Id, Celebration = celebration };
         AppreciationView? own = Appreciations.Own;
         string? thanked = own is null ? Detail.Assignee?.Name : own.ThankedName;
-        return SaveAsync(async () =>
-        {
-            await (own is null ? AppreciationService.GiveAppreciationAsync(form, CancellationToken.None) : AppreciationService.ChangeAppreciationAsync(form, CancellationToken.None));
-            _player.Play([celebration], CaptionFor(thanked));
-        });
+        AppreciationView given = AppreciationView.BeingGiven(PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty), celebration).Thanking(thanked);
+        Save(appreciations => appreciations.With(given),
+            () => own is null ? AppreciationService.GiveAppreciationAsync(form, CancellationToken.None) : AppreciationService.ChangeAppreciationAsync(form, CancellationToken.None));
+        _player.Play([celebration], CaptionFor(thanked));
     }
 
-    private Task TakeBackAsync() => SaveAsync(() => AppreciationService.TakeBackAppreciationAsync(Detail.Id, CancellationToken.None));
+    private void TakeBack() => Save(appreciations => appreciations.WithoutOwn(), () => AppreciationService.TakeBackAppreciationAsync(Detail.Id, CancellationToken.None));
 
-    /// <summary>Makes a change unless the last one is still being saved.</summary>
-    private async Task SaveAsync(Func<Task> change)
+    /// <summary>Shows what <paramref name="make" /> makes of the Appreciations at once and runs <paramref name="send" />, taking the change back with the reason when it is refused.</summary>
+    private void Save(Func<AppreciationsView, AppreciationsView> make, Func<Task> send)
     {
-        if (_isSaving)
-            return;
-
-        _isSaving = true;
         _isFocusOwed = true;
-        try
+        RunAside(async () =>
         {
-            await ActAsync(change, shouldReload: false);
-        }
-        finally
-        {
-            _isSaving = false;
+            await ChangeAsync(task => task.Appreciated(make(task.Appreciations)), send);
             _isFocusOwed = true;
-        }
+        });
     }
 
     /// <summary>Plays <paramref name="given" /> again for the reader alone.</summary>

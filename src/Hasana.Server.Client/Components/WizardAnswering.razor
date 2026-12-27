@@ -114,6 +114,7 @@
     private bool _isListOpen;
     private bool _isFocusOwed;
     private bool _isNotFinished;
+    private bool _isFinishing;
     private Refusal? _refusal;
 
     /// <summary>The id of the attachment that is the round.</summary>
@@ -163,7 +164,7 @@
     /// <summary>The questions still open, each with its place.</summary>
     private IReadOnlyList<(int Index, WizardQuestion Question)> Open => Round.Questions.Index().Where(entry => !Sheet.Replies.IsAnswered(entry.Item)).ToList();
 
-    private string FinishWords => Localizer[Mine?.FinishedAt is null ? "WizardFinish" : "WizardFinishAgain"];
+    private string FinishWords => Localizer[_isFinishing ? "WizardFinishing" : Mine?.FinishedAt is null ? "WizardFinish" : "WizardFinishAgain"];
 
     protected override void OnInitialized() =>
         _place = Place ?? (Mine?.FinishedAt is not null ? Round.Questions.Count : Open is [(var first, _), ..] ? first : Round.Questions.Count);
@@ -193,6 +194,19 @@
     {
         _refusal = null;
         _isNotFinished = false;
+        _isFinishing = true;
+        try
+        {
+            await SendFinishAsync();
+        }
+        finally
+        {
+            _isFinishing = false;
+        }
+    }
+
+    private async Task SendFinishAsync()
+    {
         if (!await Sheet.SaveAsync())
             return;
 

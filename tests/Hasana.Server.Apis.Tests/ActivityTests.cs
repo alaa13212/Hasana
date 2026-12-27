@@ -104,7 +104,7 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([ActivityKind.Created], await KindsAsync(subtask));
         ActivityView added = (await _activity.GetActivityAsync(id, Ct))[0];
-        Assert.Equal((ActivityKind.SubtaskAdded, "Outline"), (added.Kind, added.To));
+        Assert.Equal((ActivityKind.SubtaskAdded, "Outline", subtask), (added.Kind, added.To, added.OpenTargetId));
     }
 
     [Fact]

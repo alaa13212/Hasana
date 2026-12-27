@@ -134,6 +134,18 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
     }
 
     [Fact]
+    public async Task An_offered_form_tells_the_start_of_its_introduction_in_plain_words()
+    {
+        long id = await OfferNewAsync();
+        await Forms.ChangeAsync(id, content => content.Introduction = "Ask **early**.\n\n" + string.Join(' ', Enumerable.Repeat("word", 200)));
+
+        string introduction = Assert.Single(await Forms.Of(Cast.Omar).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct)).Introduction;
+
+        Assert.StartsWith("Ask early.", introduction, StringComparison.Ordinal);
+        Assert.InRange(introduction.Length, 100, 241);
+    }
+
+    [Fact]
     public async Task A_guest_sends_the_offered_form_of_a_private_project_they_may_not_read()
     {
         TestWorkspace.Member guest = await Cast.Workspace.AddPersonToAsync("Gus Guest", (Cast.StudioId, TeamRole.Guest));

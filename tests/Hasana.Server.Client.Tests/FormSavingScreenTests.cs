@@ -9,6 +9,7 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -240,7 +241,7 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
 
         page.Find($"#form-copy-elsewhere-{BANNER}").Click();
         Assert.Equal(["copy-form"], _elements.OpenedDialogs);
-        Assert.Equal(["أفكار"], page.FindAll("#copy-form-project option").Select(option => option.TextContent.Trim()));
+        Assert.Equal(["أفكار"], page.OptionsOf("copy-form-project"));
         AssertFitsAPhone(page);
         Server.Refuse<IFormService, long>(service => service.CopyFormAsync(default!, default), Refusal.TooManyForms);
         page.Find("#copy-form-form").Submit();

@@ -2,7 +2,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>What completing, reopening or declining a task offers: the token that undoes it, if it can be undone.</summary>
+/// <summary>What completing, reopening, declining or merging a task offers: the token that undoes it, if it can be undone.</summary>
 public sealed record StatusChangeResult
 {
     /// <summary>The result of a change that offers no Undo.</summary>

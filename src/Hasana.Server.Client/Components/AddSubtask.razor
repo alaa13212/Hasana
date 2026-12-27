@@ -1,19 +1,21 @@
 @inherits TaskAddingBase<NewSubtasksForm>
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="subtask-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AddedAsync" OnTyped="CloseOffer" IsInline="true">
+<RefusalForm Id="@($"subtask-form-{SectionKeys.Of(SectionId)}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOffer" OnTyped="CloseOffer" IsInline="true">
+    <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
-        <TextField Id="@FIELD_ID" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
-                   MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+        <TextField Id="@BoxId" Label="@Label" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
-<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@FIELD_ID" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
+<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@BoxId" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
 
 @code {
-    /// <summary>The element id of the box for the new subtask's name.</summary>
+    /// <summary>The element id of the box for the name of a new subtask in no section.</summary>
     public const string FIELD_ID = "subtask-name";
 
     private readonly NewSubtaskForm _form = new();
@@ -22,16 +24,38 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    private async Task AddAsync(NewSubtaskForm form)
+    /// <summary>The id of the section the subtask goes in; null for no section.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>The name of the section the subtask goes in; null for no section.</summary>
+    [Parameter]
+    public string? SectionName { get; set; }
+
+    /// <summary>Shows a subtask at once and adds it, answering whether it was accepted.</summary>
+    [Parameter, EditorRequired]
+    public Func<NewSubtaskForm, Task<bool>> AddAtOnce { get; set; } = null!;
+
+    protected override string TypedName
     {
-        form.ParentId = TaskId;
-        await TaskService.AddSubtaskAsync(form, CancellationToken.None);
-        form.Name = string.Empty;
+        get => _form.Name;
+        set => _form.Name = value;
+    }
+
+    private string BoxId => SectionId is { } sectionId ? $"{FIELD_ID}-{sectionId}" : FIELD_ID;
+
+    private string Label => SectionName is { } section ? Localizer["SubtaskNameLabelIn", section.Isolated()] : Localizer["SubtaskNameLabel"];
+
+    private Task AddAsync(NewSubtaskForm form)
+    {
+        NewSubtaskForm sent = new() { ParentId = TaskId, SectionId = SectionId, Name = form.Name };
+        AddAside(() => AddAtOnce(sent));
+        return Task.CompletedTask;
     }
 
     private async Task AddManyAsync(NewSubtasksForm form)
     {
-        _form.ParentId = TaskId;
+        (_form.ParentId, _form.SectionId) = (TaskId, SectionId);
         await TaskService.AddSubtasksAsync(NewSubtasksForm.Of(_form, form.Names), CancellationToken.None);
         _form.Name = string.Empty;
     }

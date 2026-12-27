@@ -2,7 +2,6 @@
 @using Hasana.Server.Client.Extensions
 @inherits SignInStateBase
 @inject NavigationManager Navigation
-@inject IStringLocalizer<Strings> Localizer
 
 @if (IsUnreachable)
 {
@@ -10,7 +9,7 @@
 }
 else if (_shownState is null || IsAway(_shownState))
 {
-    <p class="p-4">@Localizer["Loading"]</p>
+    <StartFrame IsEntry="Route != Home.ROUTE"/>
 }
 else if (_shownState.Person is null && Visitor is { } visitor)
 {

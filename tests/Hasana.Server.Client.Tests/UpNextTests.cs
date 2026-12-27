@@ -38,8 +38,8 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Up next", "Review you owe", "9 Dec", "10 Dec", "Your task")]
-    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "9 ديسمبر", "10 ديسمبر", "مهمتك")]
+    [InlineData("en", "Up next", "Review you owe", "Tomorrow", "Thursday", "Your task")]
+    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "غدًا", "الخميس", "مهمتك")]
     public void What_waits_after_today_is_listed_the_soonest_first(string code, string title, string review, string reviewDue, string decisionDue, string own)
     {
         UseLanguage(code);
@@ -107,7 +107,7 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(["next-review-11", "next-task-13", "next-decision-11"], RowIds(home));
         Assert.Contains("Review you owe", home.Find("#next-review-11").TextContent);
         Assert.Contains("2 decisions you owe", home.Find("#next-decision-11").TextContent);
-        Assert.Equal("10 Dec", home.Find("#next-decision-11 .due-when").TextContent);
+        Assert.Equal("Thursday", home.Find("#next-decision-11 .due-when").TextContent);
 
         AnswerMine(Owing(11, new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(2))));
         await home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id)));

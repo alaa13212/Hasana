@@ -16,9 +16,11 @@
 </ConfirmDialog>
 
 @code {
+    /// <summary>The things whose Rules are being looked for.</summary>
+    private readonly HashSet<string> _asked = [];
+
     private RuleUseRemoval? _removal;
     private RulesInUse? _uses;
-    private bool _isAsking;
 
     /// <summary>The element id of the dialog.</summary>
     [Parameter, EditorRequired]
@@ -28,32 +30,51 @@
     [Parameter, EditorRequired]
     public string ConfirmText { get; set; } = string.Empty;
 
-    /// <summary>Removes the thing at once when no Rule uses it or none could be looked for, and otherwise names the Rules and asks the person first. Another request while the Rules are looked for is ignored.</summary>
+    /// <summary>Removes the thing when no Rule uses it or none could be looked for, and otherwise names the Rules and asks the person first. Another request for the same thing while its Rules are looked for is ignored.</summary>
     public async Task RequestAsync(RuleUseRemoval removal)
     {
-        if (_isAsking)
+        string asked = $"{removal.Query.Thing}:{string.Join(',', removal.Query.Ids)}";
+        if (!_asked.Add(asked))
             return;
 
-        _isAsking = true;
         try
         {
-            _uses = await Lookup.FindAsync(removal.Query, CancellationToken.None);
+            await removal.RemoveAsync(async removeAsync => await CanRemoveAsync(removal, asked) && await RunAsync(removeAsync));
         }
         finally
         {
-            _isAsking = false;
+            _asked.Remove(asked);
         }
+    }
 
-        if (_uses is not { HasAny: true })
+    /// <summary>Whether no Rule is known to use the thing; asks the person about those that do.</summary>
+    private async Task<bool> CanRemoveAsync(RuleUseRemoval removal, string asked)
+    {
+        RulesInUse? uses;
+        try
         {
-            await removal.RemoveAsync();
-            return;
+            uses = await Lookup.FindAsync(removal.Query, CancellationToken.None);
+        }
+        finally
+        {
+            _asked.Remove(asked);
         }
 
+        if (uses is not { HasAny: true })
+            return true;
+
+        _uses = uses;
         _removal = removal;
         StateHasChanged();
         await Elements.ShowDialogAsync(Id);
+        return false;
     }
 
-    private Task ConfirmAsync() => _removal!.RemoveAsync();
+    private Task ConfirmAsync() => _removal!.RemoveAsync(RunAsync);
+
+    private static async Task<bool> RunAsync(Func<Task> removeAsync)
+    {
+        await removeAsync();
+        return true;
+    }
 }

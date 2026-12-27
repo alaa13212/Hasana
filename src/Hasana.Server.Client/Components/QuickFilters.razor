@@ -1,0 +1,39 @@
+@using Hasana.Application.Filtering
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="quick-filters" class="quick-filters" role="group" aria-label="@Localizer["QuickFilters"]">
+    @foreach (QuickFilter item in Items)
+    {
+        bool isOn = item.IsOnIn(_filter);
+        <button @key="item.Key" id="@($"quick-{item.Key}")" type="button" class="@($"quick-filter {(isOn ? "is-on" : null)}".TrimEnd())" aria-pressed="@(isOn ? "true" : "false")" @onclick="() => TurnAsync(item)">@Localizer[$"QuickFilter{item.Key}"]</button>
+    }
+</div>
+
+@code {
+    private FilterGroup? _filter;
+    private string? _readText;
+
+    /// <summary>The filters offered.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<QuickFilter> Items { get; set; } = [];
+
+    /// <summary>The filter as the page's address writes it; null for none.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>Runs with the filter to write into the address, null for none.</summary>
+    [Parameter]
+    public EventCallback<string?> TextChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_readText == Text)
+            return;
+
+        _readText = Text;
+        _filter = FilterAddress.Read(Text);
+    }
+
+    private Task TurnAsync(QuickFilter item) =>
+        TextChanged.InvokeAsync(FilterAddress.Write(item.IsOnIn(_filter) ? item.TakenOff(_filter!) : item.PutOn(_filter, Items)));
+}

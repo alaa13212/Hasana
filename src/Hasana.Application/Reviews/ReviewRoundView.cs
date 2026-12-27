@@ -14,4 +14,16 @@ public sealed record ReviewRoundView(int Number, PersonSummary Author, DateTimeO
             AttachmentView.ListOf(round.Attachments, _ => reading.CanAttach), round.Revision, round.DueDate,
             round.GitHubReviews.OrderBy(review => review.At).Select(GitHubReviewView.From).ToList(),
             round.IsStartedByGitHub);
+
+    /// <summary>The view of the first round as <paramref name="author" /> starts it, before anyone answered.</summary>
+    public static ReviewRoundView Started(PersonSummary author, DateTimeOffset at) => new(1, author, at, []);
+
+    /// <summary>The round after this one as <paramref name="author" /> starts it, before anyone answered.</summary>
+    public ReviewRoundView Again(PersonSummary author, DateTimeOffset at) => new(Number + 1, author, at, [], DueDate: DueDate);
+
+    /// <summary>The round due on <paramref name="date" />.</summary>
+    public ReviewRoundView DueOn(DateOnly? date) => this with { DueDate = date };
+
+    /// <summary>The round with <paramref name="verdict" /> given after those it has.</summary>
+    public ReviewRoundView Answered(VerdictView verdict) => this with { Verdicts = [.. Verdicts, verdict] };
 }

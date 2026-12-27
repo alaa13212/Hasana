@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility, IGoalTrees trees, ICurrentSession session) : IGoalListReader
+internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility, IGoalTrees trees, IGoalAccess access, ICurrentSession session) : IGoalListReader
 {
     public async Task<GoalList> ReadAsync(GoalsQuery query, DateOnly today, CancellationToken cancellationToken)
     {
@@ -21,7 +21,8 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         IQueryable<Goal> readable = db.Goals.AsNoTracking().Where(scope.Goals);
         IQueryable<Goal> all = await ReadListableAsync(readable, query, cancellationToken);
         Narrowing narrowing = new(query, today);
-        ListedAmong among = new(readable, narrowing.Of(readable), today);
+        GoalRights? rights = session.IsAgent ? null : await access.ReadRightsAsync(session.RequirePersonId(), cancellationToken);
+        ListedAmong among = new(readable, narrowing.Of(readable), today, rights);
         IQueryable<Goal> matches = narrowing.Of(all);
         IReadOnlyList<GoalListRow> top = await ReadRowsAsync(
             matches.Where(goal => !db.GoalConnections.Any(connection => connection.SubgoalId == goal.Id && matches.Any(parent => parent.Id == connection.GoalId))), among, cancellationToken);
@@ -30,9 +31,24 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         long[] openedIds = WithAllUnder(askedIds.Intersect(top.Select(row => row.Goal.Id)), connections.Where(connection => askedIds.Contains(connection.SubgoalId!.Value)));
         IReadOnlyList<GoalListRow> subgoals = openedIds.Length == 0 ? [] : await ReadRowsAsync(
             among.Passing.Where(goal => db.GoalConnections.Any(connection => connection.SubgoalId == goal.Id && openedIds.Contains(connection.GoalId))), among, cancellationToken);
-        long? ownerId = query.OwnerId;
-        List<Person> owners = await db.People.AsNoTracking().Where(person => person.Id == ownerId || all.Any(goal => goal.OwnerId == person.Id)).ToListAsync(cancellationToken);
-        return GoalList.From(new GoalListReadout(top, openedIds, connections, subgoals, await ReadPeriodsAsync(all, cancellationToken), owners));
+        long[] ownerIds = query.OwnerIds.OfType<long>().ToArray();
+        List<Person> owners = await db.People.AsNoTracking().Where(person => ownerIds.Contains(person.Id) || all.Any(goal => goal.OwnerId == person.Id)).ToListAsync(cancellationToken);
+        return GoalList.From(new GoalListReadout(top, openedIds, connections, subgoals, await ReadPeriodsAsync(all, cancellationToken), owners)
+        {
+            Counts = await CountStatusesAsync(narrowing.OfAllButStatus(all), today, cancellationToken),
+        });
+    }
+
+    /// <summary>How many of <paramref name="goals" /> are going each way on <paramref name="today" />, leaving out the ways none is.</summary>
+    private static async Task<IReadOnlyList<GoalStatusCount>> CountStatusesAsync(IQueryable<Goal> goals, DateOnly today, CancellationToken cancellationToken)
+    {
+        List<GoalStatusCount> counts = (await goals.Select(GoalSummary.STATUS).GroupBy(status => status).Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(cancellationToken))
+            .Select(group => new GoalStatusCount(group.Status.ToFilter(), group.Count)).ToList();
+        int overdue = await goals.CountAsync(GoalSummary.OverdueOn(today), cancellationToken);
+        if (overdue > 0)
+            counts.Add(new GoalStatusCount(GoalStatusFilter.Overdue, overdue));
+
+        return counts.OrderBy(count => count.Status).ToList();
     }
 
     /// <summary><paramref name="goalIds" /> and the ids of the goals under them at any depth by <paramref name="connections" />, each once.</summary>
@@ -103,39 +119,51 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         Dictionary<long, int> subgoals = await db.CountSubgoalsAsync(goals, among.Readable, cancellationToken);
         Dictionary<long, int> listed = await db.CountSubgoalsAsync(goals, among.Passing, cancellationToken);
         GoalTree tree = await trees.ReadAsync(summaries.Select(goal => goal.Id).ToList(), cancellationToken);
-        return summaries.Select(goal => GoalListRow.From(goal, new GoalListRowReadout(tree.StandingOf(goal.Id), subgoals.GetValueOrDefault(goal.Id), listed.GetValueOrDefault(goal.Id)))).ToList();
+        return summaries.Select(goal => GoalListRow.From(goal, new GoalListRowReadout(tree.StandingOf(goal.Id), subgoals.GetValueOrDefault(goal.Id), listed.GetValueOrDefault(goal.Id), among.Rights?.CanChange(goal.TeamId) == true))).ToList();
     }
 
     /// <summary>The goals a list counts sub-goals among: those the caller may read and those of them that pass its filters, as they stand on <paramref name="Today" />.</summary>
-    private sealed record ListedAmong(IQueryable<Goal> Readable, IQueryable<Goal> Passing, DateOnly Today);
+    /// <param name="Rights">What the caller may do with them; null for an agent, which may change none.</param>
+    private sealed record ListedAmong(IQueryable<Goal> Readable, IQueryable<Goal> Passing, DateOnly Today, GoalRights? Rights);
 
     /// <summary>What <paramref name="Query" /> narrows goals to on <paramref name="Today" />.</summary>
     private sealed record Narrowing(GoalsQuery Query, DateOnly Today)
     {
-        /// <summary>Those of <paramref name="goals" /> that the period, status, owner and closed goals the query asks for leave.</summary>
+        /// <summary>Those of <paramref name="goals" /> that the periods, statuses, owners and closed goals the query asks for leave.</summary>
         public IQueryable<Goal> Of(IQueryable<Goal> goals)
+        {
+            goals = OfAllButStatus(goals);
+            return Query.Statuses.Count == 0 ? goals : goals.Where(Query.Statuses.Distinct().Select(IsGoing).Aggregate((any, next) => any.Or(next)));
+        }
+
+        /// <summary>Those of <paramref name="goals" /> that the periods, owners and closed goals the query asks for leave, however they are going.</summary>
+        public IQueryable<Goal> OfAllButStatus(IQueryable<Goal> goals)
         {
             if (!Query.IsClosedShown)
                 goals = goals.Where(goal => goal.ClosingUpdateId == null);
 
-            if (Query.PeriodStartsOn is { } startsOn)
-                goals = goals.Where(goal => goal.Period.StartsOn == startsOn);
+            if (Query.Periods.Count > 0)
+                goals = goals.Where(Query.Periods.Distinct().Select(RunsFor).Aggregate((any, next) => any.Or(next)));
 
-            if (Query.PeriodEndsOn is { } endsOn)
-                goals = goals.Where(goal => goal.Period.EndsOn == endsOn);
-
-            if (Query.OwnerId is { } ownerId)
-                goals = goals.Where(goal => goal.OwnerId == ownerId);
-
-            if (Query.Status is not { } filter)
+            if (Query.OwnerIds.Count == 0)
                 return goals;
 
+            long[] ownerIds = Query.OwnerIds.OfType<long>().ToArray();
+            bool isUnowned = Query.OwnerIds.Contains(null);
+            return goals.Where(goal => goal.OwnerId == null ? isUnowned : ownerIds.Contains(goal.OwnerId.Value));
+        }
+
+        private static Expression<Func<Goal, bool>> RunsFor(GoalPeriodDates dates) => goal => goal.Period.StartsOn == dates.StartsOn && goal.Period.EndsOn == dates.EndsOn;
+
+        /// <summary>Whether a goal is going the way <paramref name="filter" /> says.</summary>
+        private Expression<Func<Goal, bool>> IsGoing(GoalStatusFilter filter)
+        {
             if (filter == GoalStatusFilter.Overdue)
-                return goals.Where(GoalSummary.OverdueOn(Today));
+                return GoalSummary.OverdueOn(Today);
 
             GoalStatus? wanted = filter.ToStatus();
             Expression<Func<GoalStatus?, bool>> isWanted = status => status == wanted;
-            return goals.Where(isWanted.Of(GoalSummary.STATUS));
+            return isWanted.Of(GoalSummary.STATUS);
         }
     }
 }

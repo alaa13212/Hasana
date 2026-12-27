@@ -11,7 +11,7 @@
 @if (_projects.Count > 0)
 {
     <FormDialog Id="copy-task-template" Title="@Localizer["CopyToProject"]" SubmitText="@Localizer["CopyTemplate"]" ButtonIcon="IconName.Copy" Model="_form" Send="CopyAsync" OnAccepted="() => _leftOut.TellAsync(_saved.LeftOut)">
-        <OptionField TValue="long?" Id="copy-task-template-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
+        <NamedField TValue="long?" Id="copy-task-template-project" Kind="NamedKind.Project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
         <p id="copy-task-template-hint" class="field-hint">@Localizer["CopyTaskTemplateHint"]</p>
     </FormDialog>
     <LeftOutDialog @ref="_leftOut" Id="copy-left-out" Title="@Localizer["TemplateMadeInPart"]" OpenText="@Localizer["OpenTemplate"]" OnOpen="OpenCopy"/>

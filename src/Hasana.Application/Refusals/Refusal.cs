@@ -1210,6 +1210,9 @@ public enum Refusal
     /// <summary>The goals asked for belong to nothing goals are listed by.</summary>
     UnknownGoalScope,
 
+    /// <summary>A Decision comes neither from a Decision request nor from a record.</summary>
+    UnknownDecisionOrigin,
+
     /// <summary>The month a goal year starts is not one of the twelve.</summary>
     InvalidGoalYearStartMonth,
 

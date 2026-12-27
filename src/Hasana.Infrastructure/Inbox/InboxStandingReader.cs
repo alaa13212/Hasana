@@ -42,7 +42,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.Review or InboxSubject.Decision or InboxSubject.WizardRound => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
         InboxSubject.Intake => new AskedStanding(null, StandingInIntake(entry.Item.Task, context)),
-        InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry.Item.ProjectId, context) ? default : InboxItemStanding.SETTLED),
+        InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry, context) ? default : InboxItemStanding.SETTLED),
         InboxSubject.GoalReminder => new AskedStanding(null, IsGoalWaiting(entry.Item, context) ? default : InboxItemStanding.SETTLED),
         _ => default,
     };
@@ -69,9 +69,10 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         return InboxItemStanding.DueOn(context.PausedTasks.Contains(task.Id) ? null : task.DueDate, moreCount: 0);
     }
 
-    /// <summary>Whether the project still owes a Status update that is not another owner's to post.</summary>
-    private static bool IsStatusUpdateWaiting(long? projectId, StandingContext context) =>
-        projectId is { } id && context.OwingProjects.TryGetValue(id, out long? ownerId) && (ownerId is null || ownerId == context.PersonId);
+    /// <summary>Whether the project still owes a Status update that, when the reader is asked for it, is not another owner's to post.</summary>
+    private static bool IsStatusUpdateWaiting(ItemFacts entry, StandingContext context) =>
+        entry.Item.ProjectId is { } id && context.OwingProjects.TryGetValue(id, out long? ownerId)
+                                       && (entry.Facts.Answerer == InboxAnswerer.Others || ownerId is null || ownerId == context.PersonId);
 
     /// <summary>Whether what the goal asked is still to be done and is not another owner's to do.</summary>
     private static bool IsGoalWaiting(InboxItem item, StandingContext context) =>

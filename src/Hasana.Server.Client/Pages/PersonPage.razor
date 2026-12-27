@@ -29,7 +29,7 @@ else
 {
     <PaneLayout>
         <ChildContent>
-            @if (_page is { } person)
+            @if (Page is { } person)
             {
                 <PageHeading Text="@person.Name" IsTyped="true" PersonId="person.Id" Facts="@(person.Teams.Count > 0 ? TeamsOf(person) : null)">
                     <Beside>
@@ -53,12 +53,14 @@ else
                     </ViewTabs>
                 }
                 <div class="view-tools">
-                    <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"/>
+                    <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
                     <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
                 </div>
             </div>
 
-            @if (_page is null)
+            <FilterBar Text="@Where" TextChanged="WriteFilter"/>
+
+            @if (Page is null)
             {
                 @if (Refusal is null)
                 {
@@ -67,7 +69,7 @@ else
             }
             else
             {
-                PersonDetail shown = ShownSort == TaskSort.DueDate ? _page.ByDueDate() : _page;
+                PersonDetail shown = Sorted(Page);
                 @if (shown.Groups.Count == 0)
                 {
                     <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered && shown.CompletedThisWeek.Count == 0 ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
@@ -96,7 +98,7 @@ else
                 else if (shown.Groups.Count > 0 || shown.CompletedThisWeek.Count > 0)
                 {
                     <div class="task-table my-task-table">
-                        <TaskRowEditing Source="_page" Tasks="AllRows(_page).Select(row => row.Task)" OnChanged="ReloadAsync">
+                        <TaskRowEditing @ref="_editing" Source="@(_page.Read ?? Page)" MakeAtOnce="(change, send) => _page.MakeAsync(page => page.WithRow(change), send)" Tasks="AllRows(Page).Select(row => row.Task)" OnChanged="ReloadAsync">
                             <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                             @foreach (PersonTaskGroup group in shown.Groups)
                             {
@@ -115,11 +117,11 @@ else
                         </TaskRowEditing>
                     </div>
                 }
-                <RowHighlight @key="IsBoard" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null" OnChanged="ReloadAsync"/>
+                <RowHighlight @key="IsBoard" MakeAtOnce="(change, send) => _page.MakeAsync(page => change.MadeTo(page, TaskListChanges.WithRow), send)" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null" OnChanged="ReloadAsync"/>
             }
         </ChildContent>
         <Pane>
-            <OpenTaskPane TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowAsync(page => page.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync"/>
         </Pane>
     </PaneLayout>
 }
@@ -136,8 +138,10 @@ else
     /// <summary>The groups the reader folded away on this visit.</summary>
     private readonly HashSet<PersonTaskGroupKind> _folded = [];
 
+    private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
-    private PersonDetail? _page;
+    private TaskRowEditing? _editing;
+    private readonly ShownWithChanges<PersonDetail> _page;
     private bool _isPhone;
 
     /// <summary>Whether the reader left the fold of closed tasks open; null until they turn it.</summary>
@@ -163,7 +167,12 @@ else
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => _page is null ? [] : Holding(_page);
+    /// <summary>The page as last read, with the changes made here since; null until it is read.</summary>
+    private PersonDetail? Page => _page.Shown;
+
+    public PersonPage() => _page = new ShownWithChanges<PersonDetail>(StateHasChanged);
+
+    protected override IEnumerable<LiveItem> Watching => Page is null ? [] : Holding(Page);
 
     protected override PersonPageAddress Address => new(PersonId, FilterAddress.Write(FilterAddress.Read(Where)));
 
@@ -189,18 +198,22 @@ else
     protected override void Forget()
     {
         _isCompletedOpen = null;
-        if (_page?.Id == PersonId)
+        if (Page?.Id == PersonId)
             return;
 
-        _page = null;
+        _page.Clear();
         _folded.Clear();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        Task<PersonDetail> page = People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
-        await Task.WhenAll(page, OrganisationCalendar.ReadAsync(cancellationToken));
-        _page = await page;
+        Task calendar = OrganisationCalendar.ReadAsync(cancellationToken);
+        await _page.ReadAsync(async () =>
+        {
+            Task<PersonDetail> page = People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
+            await Task.WhenAll(page, calendar);
+            return await page;
+        });
     }
 
     private static string RowId(PersonTaskRow row) => $"person-task-{row.Task.Id}";
@@ -228,7 +241,7 @@ else
     };
 
     private RenderFragment Rows(IReadOnlyList<PersonTaskRow> rows) =>
-        @<ItemList TItem="PersonTaskRow" Items="rows" EmptyText="" IsPlain="true" ItemId="RowId" ItemKey="row => row.Task.Id" ItemClass="@(row => $"row-linked {StateOf(row, "task-row-open")}")">
+        @<ItemList TItem="PersonTaskRow" Items="ShownNow(rows)" EmptyText="" IsPlain="true" ItemId="RowId" ItemKey="row => row.Task.Id" ItemClass="@(row => $"row-linked {StateOf(row, "task-row-open")}")">
             <ItemTemplate Context="row">
                 <div class="task-cell-name">
                     <CompletionCheck Task="row.Task" CanEdit="row.CanChange" OnToggle="isDone => ToggleAsync(row, isDone)"/>
@@ -269,6 +282,13 @@ else
         .. IsCompletedOpen ? page.CompletedThisWeek.Select(row => TargetOf(row, COMPLETED_KEY)) : [],
     ];
 
+    /// <summary><paramref name="page" /> in the order the reader picked.</summary>
+    private PersonDetail Sorted(PersonDetail page) => ShownSort == TaskSort.DueDate ? page.ByDueDate() : page;
+
+    /// <summary>Those of <paramref name="rows" /> that show now.</summary>
+    private IReadOnlyList<PersonTaskRow> ShownNow(IReadOnlyList<PersonTaskRow> rows) =>
+        _editing?.ShownNow(rows, row => row.Task.Id, () => VisibleRows(Sorted(Page!)).Select(row => row.Id)) ?? rows;
+
     private ShortcutTarget TargetOf(PersonTaskRow row, string column) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
     {
         IsOpen = row.Task.Id == OpenTask,
@@ -281,7 +301,7 @@ else
             _folded.Add(kind);
     }
 
-    private long? ProjectOf(long? taskId) => _page is null ? null : AllRows(_page).FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+    private long? ProjectOf(long? taskId) => Page is null ? null : AllRows(Page).FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
     /// <summary>The address of the page showing <paramref name="layout" /> with the pane of the task <paramref name="taskId" /> open, or none for null.</summary>
     private string PathWith(ViewLayout layout, long? taskId) => Navigation.GetUriWithQueryParameters(PersonLink.PathOf(PersonId), new Dictionary<string, object?>
@@ -310,5 +330,5 @@ else
 
     private Task ToggleAsync(PersonTaskRow row, bool isDone) => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)));
 
-    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => _pane!.FollowAsync(request, _page.MakeAsync(page => page.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
 }

@@ -14,6 +14,9 @@ public interface IWrittenComment
 
     DateTimeOffset CreatedAt { get; }
 
+    /// <summary>When its author last changed its words; null when they never did.</summary>
+    DateTimeOffset? EditedAt { get; }
+
     Person? Author { get; }
 
     /// <summary>When it was deleted; null while it stands.</summary>

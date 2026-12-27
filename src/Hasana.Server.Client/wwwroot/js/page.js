@@ -20,6 +20,21 @@ export function isPhone() {
     return matchMedia(PHONE).matches;
 }
 
+/** The longest wait for the browser to draw, which it stops doing for a page that nobody can see. */
+const DRAWN_WITHIN_MS = 1000;
+
+/** Answers true once the browser has drawn what the page holds now, at once while the page is hidden. */
+export function whenDrawn() {
+    if (document.visibilityState === 'hidden')
+        return true;
+
+    return new Promise(resolve => {
+        const drawn = () => resolve(true);
+        setTimeout(drawn, DRAWN_WITHIN_MS);
+        requestAnimationFrame(() => setTimeout(drawn));
+    });
+}
+
 /** Goes back to the page of this site open before this one in the same tab, and says whether there was one. */
 export function goBack() {
     if (!window.navigation?.canGoBack)
@@ -46,8 +61,7 @@ let opening = null;
 
 /** Keeps where text stands as the person presses to write in it, and the point of the window they pressed in it; null for a press beside it. */
 export function keepOpening(text, point) {
-    const { top, height } = text.getBoundingClientRect();
-    opening = { top, height, point, at: performance.now() };
+    opening = { top: text.getBoundingClientRect().top, point, at: performance.now() };
 }
 
 /** Where the text the person just pressed to write in stood, once; null when they pressed none. */

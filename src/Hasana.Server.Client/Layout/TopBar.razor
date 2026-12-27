@@ -8,10 +8,14 @@
 @implements IDisposable
 
 <nav class="navbar app-topbar">
-    <div class="flex-none lg:hidden">
+    <div class="hidden flex-none sm:block lg:hidden">
         <label for="@MainLayout.DRAWER_ID" class="btn btn-square btn-ghost" aria-label="@Localizer["OpenMenu"]">
             <Icon Name="IconName.Menu" Class="size-6"/>
         </label>
+    </div>
+    <div class="topbar-fold hidden flex-none lg:block">
+        <ActionButton Id="toggle-side-nav" Class="btn-square btn-ghost btn-sm" Text="@FoldText" AriaLabel="@FoldText" title="@FoldText" Icon="IconName.Menu" OnClick="OnFold"
+                      aria-expanded="@(IsSideNavFolded ? "false" : "true")" data-works-offline="true"/>
     </div>
     <span class="hidden px-2 sm:inline lg:hidden"><span class="brand text-lg">Hasana</span></span>
     <OrganisationMark Class="flex-none px-1 lg:hidden"/>
@@ -20,7 +24,7 @@
     </div>
     <UnsentMark/>
     <CreateMenu/>
-    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["Settings"]" AriaLabel="@Localizer["Settings"]" ButtonClass="btn-circle btn-ghost"
+    <Dropdown ButtonId="account-menu" ContentId="account-menu-content" Title="@Localizer["AccountMenu"]" AriaLabel="@Localizer["AccountMenu"]" ButtonClass="btn-circle btn-ghost"
               ContentClass="action-menu" @bind-IsOpen="_isMenuOpen">
         <ButtonContent>
             <PersonAvatar PersonId="Person.Id" Name="@Person.Name"/>
@@ -29,22 +33,15 @@
             <p class="menu-person">
                 <UserText Text="@Person.Name"/>
             </p>
-            <a id="account-authenticator-code" class="btn btn-ghost btn-sm justify-start" href="@AuthenticatorCodePage.ROUTE">
-                <Icon Name="IconName.Key" Class="size-4"/>
-                @Localizer["AuthenticatorCode"]
-            </a>
-            <a id="account-connected-agents" class="btn btn-ghost btn-sm justify-start" href="@ConnectedAgentsPage.ROUTE">
-                <Icon Name="IconName.PlugConnected" Class="size-4"/>
-                @Localizer["ConnectedAgents"]
-            </a>
-            <a id="account-notice-channels" class="btn btn-ghost btn-sm justify-start" href="@NoticeChannelsPage.ROUTE">
-                <Icon Name="IconName.Bell" Class="size-4"/>
-                @Localizer["NoticeChannels"]
+            <a id="account-settings" class="btn btn-ghost btn-sm justify-start" href="@SettingsPage.ROUTE">
+                <Icon Name="IconName.Settings" Class="size-4"/>
+                @Localizer["Settings"]
             </a>
             <button type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@LanguageDialog.ID" command="show-modal">
                 <Icon Name="IconName.Language" Class="size-4"/>
                 @Localizer["Language"]
             </button>
+            <AppearancePicker/>
             <button id="account-shortcuts" type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@ShortcutList.ID" command="show-modal" title="@Localizer.HintOf(Shortcuts, Shortcut.ShowList)"
                     aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.ShowList)">
                 <Icon Name="IconName.Keyboard" Class="size-4"/>
@@ -64,6 +61,16 @@
     private SignedInPerson Person { get; set; } = null!;
 
     private bool _isMenuOpen;
+
+    /// <summary>Whether the side navigation is folded away on a wide screen.</summary>
+    [Parameter]
+    public bool IsSideNavFolded { get; set; }
+
+    /// <summary>Folds the side navigation away on a wide screen, or brings it back.</summary>
+    [Parameter]
+    public EventCallback OnFold { get; set; }
+
+    private string FoldText => Localizer[IsSideNavFolded ? "ShowSideNav" : "HideSideNav"];
 
     protected override void OnInitialized()
     {

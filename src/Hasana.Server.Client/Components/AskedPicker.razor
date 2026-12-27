@@ -1,0 +1,51 @@
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="AskedParty" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(ButtonClass ?? (Face is null ? "btn btn-ghost btn-sm property-button asked-button" : null))"
+                Items="Parties" ItemText="@(party => party?.Name ?? Localizer[HasTeams ? "PickPersonOrTeam" : "AddPerson"].Value)" ItemDetail="@(party => party.Detail)" GroupText="@(party => HasTeams ? Localizer[party.IsTeam ? "Teams" : "People"].Value : null)"
+                SearchLabel="@Localizer[HasTeams ? "FindPersonOrTeam" : "FindPerson"]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="OnPick" Face="Face">
+    <Leading Context="party">
+        @if (party.IsTeam)
+        {
+            <Icon Name="IconName.Teams" Class="property-icon size-4"/>
+        }
+        else
+        {
+            <PersonAvatar PersonId="party.Id" Name="@party.Name" IsSmall="true"/>
+        }
+    </Leading>
+</PropertyPicker>
+
+@code {
+    /// <summary>The button's element id, which the ids of the picker's parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name what the person or team is picked for.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The people and teams to pick from, the people first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AskedParty> Parties { get; set; } = [];
+
+    /// <summary>Who is picked now; null for nobody.</summary>
+    [Parameter]
+    public AskedParty? Value { get; set; }
+
+    /// <summary>What the button shows in place of who is picked; null for that.</summary>
+    [Parameter]
+    public RenderFragment? Face { get; set; }
+
+    /// <summary>Classes of the button in place of its own; null for those.</summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
+
+    /// <summary>Runs with whom the person picks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<AskedParty> OnPick { get; set; }
+
+    private string ButtonLabel => Value is { } named ? Localizer["SettingValue", Label.Isolated(), named.Name.Isolated()] : Label;
+
+    private bool HasTeams => Parties.Any(party => party.IsTeam);
+}

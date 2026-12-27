@@ -1,0 +1,33 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="filter-step">
+    <div class="filter-step-head">
+        @if (OnBack.HasDelegate)
+        {
+            <ActionButton Id="@($"{Id}-back")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["FilterBackToFields"]" AriaLabel="@Localizer["FilterBackToFields"]" title="@Localizer["FilterBackToFields"]" OnClick="OnBack">
+                <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:-scale-x-100"/>
+            </ActionButton>
+        }
+        <h2 class="filter-step-name">@Field.Name</h2>
+    </div>
+    <SearchedList TItem="ChecklistItem" Id="@($"{Id}-values")" Label="@Field.Name" Placeholder="@Localizer["FilterFindValue"]" Items="Field.Values" ItemKey="value => value.Key" ItemText="value => value.Text" IsMultiple="true"
+                  IsPicked="value => Field.Picked.Contains(value.Key)" OnPick="value => OnPick.InvokeAsync(Field.Toggle(value.Key))" OnBack="OnBack"/>
+</div>
+
+@code {
+    /// <summary>What the element ids of the step start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The field whose values are picked.</summary>
+    [Parameter, EditorRequired]
+    public ListFilterField Field { get; set; } = null!;
+
+    /// <summary>Runs with the field once a value was picked or taken off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ListFilterField> OnPick { get; set; }
+
+    /// <summary>Goes back to the fields; left out where the person did not come from them.</summary>
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+}

@@ -98,6 +98,9 @@ internal interface ITaskHands
     /// </summary>
     Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 
+    /// <summary>Forwards the Intake item as <paramref name="form" /> asks, by the rules of <see cref="ChangeAsync" />, and answers what undoes it, nothing for an Actor that is no person.</summary>
+    Task<AssignmentChangeResult> ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken);
+
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);
 }

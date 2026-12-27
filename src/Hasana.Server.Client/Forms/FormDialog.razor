@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -51,6 +51,9 @@
     private LeaveUnsaved? _leaving;
     private bool _isAccepted;
 
+    /// <summary>Whether the dialog is being closed because its answers are on their way.</summary>
+    private bool _isSentAway;
+
     /// <summary>The dialog's element id, which its button and title ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -66,6 +69,10 @@
     /// <summary>Sends answers that pass their rules to the server.</summary>
     [Parameter, EditorRequired]
     public Func<TModel, Task> Send { get; set; } = null!;
+
+    /// <summary>Whether the dialog closes as its answers are sent and opens again with the reason when they are refused, instead of closing once they are accepted.</summary>
+    [Parameter]
+    public bool IsClosedOnSend { get; set; }
 
     /// <summary>The words on the submit button; null for the title.</summary>
     [Parameter]
@@ -153,8 +160,39 @@
         return Task.CompletedTask;
     }
 
+    private async Task SendAsync(TModel model)
+    {
+        Task sending = Send(model);
+        if (!IsClosedOnSend || sending.IsCompleted)
+        {
+            await sending;
+            return;
+        }
+
+        _isSentAway = true;
+        await Elements.CloseDialogAsync(Id);
+        try
+        {
+            await sending;
+        }
+        catch (RefusedException)
+        {
+            _isSentAway = false;
+            await Elements.ShowDialogAsync(Id);
+            throw;
+        }
+    }
+
     private async Task AcceptedAsync()
     {
+        if (_isSentAway)
+        {
+            _isSentAway = false;
+            await OnClosed.InvokeAsync();
+            await OnAccepted.InvokeAsync();
+            return;
+        }
+
         _isAccepted = true;
         await Elements.CloseDialogAsync(Id);
         await OnAccepted.InvokeAsync();
@@ -163,6 +201,9 @@
     /// <summary>Asks before answers are lost, the dialog opening again when the person stays.</summary>
     private Task ClosedAsync()
     {
+        if (_isSentAway)
+            return Task.CompletedTask;
+
         bool isAccepted = _isAccepted;
         _isAccepted = false;
         return isAccepted || _leaving is null ? OnClosed.InvokeAsync() : _leaving.AskBeforeAsync(OnClosed.InvokeAsync);

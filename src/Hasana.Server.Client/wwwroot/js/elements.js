@@ -44,6 +44,17 @@ export function submitOnEnter(elementId) {
     });
 }
 
+/** Ctrl+Enter, or Cmd+Enter, in a text box of a dialog sends its form with what was typed, as it posts a comment. */
+globalThis.document?.body?.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing || !event.target.matches("dialog[open] form textarea"))
+        return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.target.dispatchEvent(new Event("change", { bubbles: true }));
+    event.target.form.requestSubmit();
+});
+
 /** Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, so text saves when editing ends. */
 export function autoSave(elementId) {
     const root = document.getElementById(elementId);
@@ -80,6 +91,13 @@ export function autoSave(elementId) {
 /** Has a click on the text of the section with this id press the button that its data-edit-by names, while it names one. */
 export function openOnClick(sectionId) {
     const section = document.getElementById(sectionId);
+    for (const nearing of ["pointerover", "pointerdown", "focusin"]) {
+        section?.addEventListener(nearing, () => {
+            if (section.dataset.editBy)
+                import("./editor.js").catch(() => {});
+        }, { passive: true });
+    }
+
     section?.addEventListener("click", event => {
         const text = section.querySelector(".rich-text");
         const button = document.getElementById(section.dataset.editBy);
@@ -120,7 +138,7 @@ export function foldOverflow(elementId) {
             return;
 
         const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-        const items = [...row.children].filter(child => child !== more && !child.matches("[role=alert], dialog, .sr-only") && child.offsetWidth > 0);
+        const items = [...row.children].filter(child => child !== more && !child.matches("[role=alert], dialog, [popover], .sr-only") && child.offsetWidth > 0);
         const widthOf = item => item.getBoundingClientRect().width + gap;
         const available = row.clientWidth + gap;
         if (items.reduce((total, item) => total + widthOf(item), 0) <= available) {
@@ -139,10 +157,10 @@ export function foldOverflow(elementId) {
     fit();
 }
 
-/** Moves focus to the element with this id unless another element has it. */
+/** Moves focus to the element with this id unless another element has it, and leaves the page where it is. */
 export function focusIfLost(elementId) {
     if (!document.activeElement || document.activeElement === document.body)
-        focus(elementId);
+        document.getElementById(elementId)?.focus({ preventScroll: true });
 }
 
 /** Presses the control with this id as a click would and leaves focus on it, showing it first when its row folded it away. Returns whether there was one to press. */
@@ -237,6 +255,7 @@ function placeOverPage(menu) {
 
     const opener = menu.parentElement.getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
+    menu.style.setProperty("--opener-size", `${opener.right - opener.left}px`);
     const { offsetWidth: width, offsetHeight: height } = menu;
     const isAbove = opener.bottom + GAP_PX + height > clientHeight - EDGE_PX && opener.top - GAP_PX - height >= EDGE_PX;
     const left = getComputedStyle(menu).direction === "rtl" ? opener.right - width : opener.left;
@@ -410,6 +429,12 @@ export function enableResizing(separatorId) {
         root.style.setProperty(PANE_WIDTH, `${Math.round(width)}px`);
     }
 
+    /** Keeps the width the pane really has, which the page beside it may hold below the one asked for. */
+    function keep(width) {
+        resize(width);
+        storeWidth(root.style.getPropertyValue(PANE_WIDTH));
+    }
+
     separator.addEventListener("pointerdown", event => {
         event.preventDefault();
         separator.setPointerCapture(event.pointerId);
@@ -421,7 +446,10 @@ export function enableResizing(separatorId) {
         const { left, right } = pane.getBoundingClientRect();
         resize(isRightToLeft ? event.clientX - left : right - event.clientX);
     });
-    separator.addEventListener("lostpointercapture", () => storeWidth(root.style.getPropertyValue(PANE_WIDTH)));
+    separator.addEventListener("lostpointercapture", () => {
+        if (root.style.getPropertyValue(PANE_WIDTH))
+            keep(pane.getBoundingClientRect().width);
+    });
     separator.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
             return;
@@ -429,7 +457,7 @@ export function enableResizing(separatorId) {
         event.preventDefault();
         const isWider = (event.key === "ArrowLeft") !== isRightToLeft;
         resize(pane.getBoundingClientRect().width + (isWider ? KEY_STEP_PX : -KEY_STEP_PX));
-        storeWidth(root.style.getPropertyValue(PANE_WIDTH));
+        keep(pane.getBoundingClientRect().width);
     });
     separator.addEventListener("dblclick", () => {
         root.style.removeProperty(PANE_WIDTH);

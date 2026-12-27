@@ -13,13 +13,14 @@ namespace Hasana.Server.Client.Pages;
 /// <summary>A page whose Calendar view shows tasks of any project, read for the days it shows.</summary>
 public abstract class TaskCalendarPageBase : CalendarPageBase
 {
+    private readonly ShownWithChanges<CalendarSource> _source;
     private WorkingCalendar? _calendar;
 
     /// <summary>The first and last days <see cref="Source" /> was read for; null before the first read.</summary>
     private (DateOnly First, DateOnly Last)? _readDays;
 
     /// <summary>What the Calendar view shows; null before the first read.</summary>
-    protected CalendarSource? Source { get; private set; }
+    protected CalendarSource? Source => _source.Shown;
 
     protected TaskFilter CompletionFilter => WithoutWindow(PickedCompletionFilter ?? OwnCompletionFilter) ?? TaskFilter.All;
 
@@ -28,6 +29,8 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
 
     /// <summary>Whether the tasks of the days shown are still being read.</summary>
     protected bool IsReadingDays => _readDays != ShownDays;
+
+    protected override bool IsReadAhead => NamedView is null;
 
     protected override object? AskedBesides => IsCalendar ? (ShownDays, PickedCompletionFilter) : null;
 
@@ -43,12 +46,18 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
     /// <summary>The first and last days the address has the Calendar view show; null while the organisation's calendar is read.</summary>
     private (DateOnly First, DateOnly Last)? ShownDays => _calendar is { } calendar ? new CalendarPlace(CalendarSpan, CalendarDay ?? calendar.Today).DaysIn(calendar) : null;
 
-    protected override async Task OnInitializedAsync() => _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
+    protected TaskCalendarPageBase() => _source = new ShownWithChanges<CalendarSource>(StateHasChanged);
+
+    protected override Task OnInitializedAsync()
+    {
+        Task taking = TakeCalendarAsync();
+        return IsCalendar ? taking : Task.CompletedTask;
+    }
 
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
-        Source = null;
+        _source.Clear();
         _readDays = null;
     }
 
@@ -60,16 +69,26 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
             throw new InvalidOperationException("The Calendar view has no days to show: the organisation's working calendar could not be read.");
 
         CalendarQuery query = new() { From = days.First, To = days.Last, IsOpenOnly = CompletionFilter == TaskFilter.Incomplete, Where = Filter };
-        Source = await ReadSourceAsync(query, cancellationToken);
+        await _source.ReadAsync(async () =>
+        {
+            CalendarSource source = await ReadSourceAsync(query, cancellationToken);
+            await WhenSettledAsync(cancellationToken);
+            return source;
+        });
         _readDays = days;
     }
 
     /// <summary>Reads what <paramref name="query" /> asks of the page's tasks.</summary>
     protected abstract Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken);
 
+    private async Task TakeCalendarAsync() => _calendar = await OrganisationCalendar.ReadAsync(CancellationToken.None);
+
     /// <summary>The project whose page shows the task with <paramref name="taskId" />; null when the calendar does not hold it, or when the reader may read none.</summary>
     protected long? CalendarProjectOf(long? taskId) => Source?.Tasks.FirstOrDefault(task => task.Row.Id == taskId)?.ProjectId;
 
     /// <summary>Moves a task to a status by its check.</summary>
-    protected Task SetStatusAsync(StatusRequest request) => ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
+    protected virtual Task SetStatusAsync(StatusRequest request) => ActAsync(() => _source.MakeAsync(source => source.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request)));
+
+    /// <summary>Shows a change of the open task in the Calendar view at once.</summary>
+    protected Task FollowOnCalendarAsync(MadeChange<TaskDetail> made) => _source.FollowAsync(source => source.WithRow(RowChange.From(made)), made.Sending);
 }

@@ -321,7 +321,7 @@ internal static class MarkdownExtensions
     {
         if (MentionLink.TryParseKind(link.Url, out MentionKind kind))
         {
-            link.ReplaceBy(new MentionInline(mentioned.Show(kind, link)), false);
+            link.ReplaceBy(new MentionInline(kind, mentioned.Show(kind, link)), false);
             return;
         }
 

@@ -1,0 +1,73 @@
+@inherits GoalFieldBase
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanEdit)
+{
+    <span class="cell-edit" @onclick:stopPropagation>
+        <PropertyPicker TValue="GoalPeriod" Id="@Id" Label="@Localizer["ChangeGoalPeriod"]" ButtonLabel="@Localizer["GoalPeriodOf", GoalName.Isolated(), TextOf(Period).Isolated()]" Items="Periods" ItemText="TextOf" GroupText="GroupOf"
+                        ItemDetail="period => period.Months()" SearchLabel="@Localizer["FindGoalPeriod"]" Value="Period" ValueChanged="PickAsync">
+            <Face><span class="truncate">@(Period.Kind == GoalPeriodKind.Custom && HasOwnDates ? Localizer.Name(GoalPeriodKind.Custom) : TextOf(Period))</span></Face>
+        </PropertyPicker>
+    </span>
+    @if (HasOwnDates && Period.Kind == GoalPeriodKind.Custom)
+    {
+        <DatePicker Id="@($"{Id}-dates")" Label="@Localizer["GoalPeriodEndsOn"]" IsLabelHidden="true" ButtonLabel="@Localizer["GoalPeriodOf", GoalName.Isolated(), TextOf(Period).Isolated()]" HasStart="true" Start="Period.StartsOn"
+                    Value="Period.EndsOn" RangeChanged="PickDatesAsync">
+            <Face><span>@TextOf(Period)</span></Face>
+        </DatePicker>
+    }
+}
+else
+{
+    <span id="@Id">@TextOf(Period)</span>
+}
+
+@code {
+    /// <summary>How many goal years before this one can be picked.</summary>
+    private const int YEARS_BACK = 1;
+
+    /// <summary>How many goal years after this one can be picked.</summary>
+    private const int YEARS_AHEAD = 4;
+
+    /// <summary>Today and the month goal years start, which the periods offered follow from.</summary>
+    [Parameter, EditorRequired]
+    public GoalCalendar Calendar { get; set; } = null!;
+
+    /// <summary>The Goal period the goal runs for.</summary>
+    [Parameter, EditorRequired]
+    public GoalPeriod Period { get; set; } = null!;
+
+    /// <summary>Whether own dates can be picked too.</summary>
+    [Parameter]
+    public bool HasOwnDates { get; set; }
+
+    /// <summary>The years, halves and quarters of this goal year and the next ones, then those before, with the goal's own period among them.</summary>
+    private IReadOnlyList<GoalPeriod> Periods
+    {
+        get
+        {
+            List<GoalPeriod> periods = Enumerable.Range(0, YEARS_AHEAD + 1).Concat(Enumerable.Range(1, YEARS_BACK).Select(years => -years)).SelectMany(PeriodsOfYear).ToList();
+            if (!periods.Contains(Period))
+                periods.Insert(0, Period);
+
+            if (HasOwnDates && Period.Kind != GoalPeriodKind.Custom)
+                periods.Add(GoalPeriod.Between(Period.StartsOn, Period.EndsOn));
+
+            return periods;
+        }
+    }
+
+    private IEnumerable<GoalPeriod> PeriodsOfYear(int years) => new[] { GoalPeriodKind.Year, GoalPeriodKind.Half, GoalPeriodKind.Quarter }.SelectMany(Calendar.Year.Plus(years).PeriodsOf);
+
+    private string TextOf(GoalPeriod period) => period.Kind == GoalPeriodKind.Custom && period != Period ? Localizer.Name(GoalPeriodKind.Custom) : Localizer.PeriodName(period, Calendar.Today);
+
+    private string GroupOf(GoalPeriod period) => period.Year is { } year ? Localizer.PeriodName(year.PeriodOf(GoalPeriodKind.Year, 1), Calendar.Today) : Localizer.Name(GoalPeriodKind.Custom);
+
+    private Task PickDatesAsync(DateRange dates) => dates is { Start: { } startsOn, End: { } endsOn } ? PickAsync(GoalPeriod.Between(startsOn, endsOn)) : Task.CompletedTask;
+
+    private Task PickAsync(GoalPeriod? period) => period is null || period == Period ? Task.CompletedTask : OnEdit.InvokeAsync(new GoalEditBase.ToPeriod(GoalId, period, Calendar.Today));
+}

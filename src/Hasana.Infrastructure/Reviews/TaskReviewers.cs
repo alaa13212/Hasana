@@ -83,6 +83,27 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights, ISha
         return eligible.Where(person => person.Id != authorId && allowed.Contains(person.Id)).ToList();
     }
 
+    public async Task<long?> FindSuggestedAsync(TaskItem task, ReviewAsking asking, CancellationToken cancellationToken)
+    {
+        HashSet<long> allowed = asking.Candidates.Select(person => person.Id).ToHashSet();
+        if (task.RequesterId is { } requesterId && allowed.Contains(requesterId))
+            return requesterId;
+
+        List<long> lastAsked = await db.ReviewRounds.AsNoTracking()
+            .Where(round => round.AuthorId == asking.AuthorId && round.Deliverable.Review.Task.ProjectId == task.ProjectId && round.Deliverable.Reviewers.Any(reviewer => !reviewer.IsRequired))
+            .OrderByDescending(round => round.SubmittedAt).ThenByDescending(round => round.Id)
+            .Take(1)
+            .SelectMany(round => round.Deliverable.Reviewers.Where(reviewer => !reviewer.IsRequired).Select(reviewer => reviewer.PersonId))
+            .ToListAsync(cancellationToken);
+        List<long> leads = await db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.TeamId == task.Project.TeamId && membership.Role == TeamRole.Lead)
+            .OrderBy(membership => membership.Person.Name).ThenBy(membership => membership.PersonId)
+            .Select(membership => membership.PersonId)
+            .ToListAsync(cancellationToken);
+        return lastAsked.Order().Select(personId => (long?)personId).Append(task.Project.OwnerId).Concat(leads.Select(personId => (long?)personId))
+            .FirstOrDefault(personId => personId is { } id && allowed.Contains(id));
+    }
+
     public async Task<IReadOnlyList<PersonSummary>> ReadTeamCandidatesAsync(TaskItem task, TeamRoutingTarget target, CancellationToken cancellationToken)
     {
         IReadOnlyList<PersonSummary> eligible = await ReadEligibleAsync(task, cancellationToken);

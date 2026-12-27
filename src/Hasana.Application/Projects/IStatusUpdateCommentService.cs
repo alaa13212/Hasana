@@ -20,6 +20,12 @@ public interface IStatusUpdateCommentService
     /// </summary>
     Task<long> AddCommentAsync(NewStatusUpdateCommentForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Changes the words of the caller's own comment, telling only the people it did not mention before; refuses with
+    ///     <see cref="Refusal.UnknownComment" />, also for a deleted one, or <see cref="Refusal.CommentChangeNotAllowed" />.
+    /// </summary>
+    Task EditCommentAsync(EditCommentForm form, CancellationToken cancellationToken);
+
     /// <summary>Deletes the caller's own comment; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>
     Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken);
 

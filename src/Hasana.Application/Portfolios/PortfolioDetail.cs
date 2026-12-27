@@ -1,5 +1,6 @@
 using Hasana.Application.Goals;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Visibility;
 
@@ -26,6 +27,9 @@ public sealed record PortfolioDetail(
     /// <summary>The goals the portfolio is connected to that the caller may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalRow> Goals { get; init; } = [];
 
+    /// <summary>What the projects under the portfolio that the caller may read sum up to.</summary>
+    public PortfolioRollup Rollup { get; init; } = PortfolioRollup.None;
+
     /// <summary>The page of <paramref name="portfolio" />, whose team is loaded, with what <paramref name="readout" /> holds.</summary>
     public static PortfolioDetail From(Portfolio portfolio, PortfolioReadout readout) =>
         new(portfolio.Id, portfolio.Name, portfolio.Visibility, portfolio.TeamId, portfolio.Team.Name, readout.CanEdit, readout.CanDelete, readout.Members,
@@ -33,12 +37,62 @@ public sealed record PortfolioDetail(
             portfolio.Columns, readout.Fields)
         {
             Goals = readout.Goals,
+            Rollup = readout.Rollup,
         };
+
+    /// <summary>The page once <paramref name="edit" /> is made to one of its projects.</summary>
+    public PortfolioDetail With(ProjectEditBase edit)
+    {
+        if (Projects.FirstOrDefault(row => row.ProjectId == edit.ProjectId) is not { } before)
+            return this;
+
+        PortfolioProjectRow after = before.With(edit);
+        return this with { Projects = Projects.Select(row => row == before ? after : row).ToList(), Rollup = Rollup.WithChange(before.Headline, after.Headline) };
+    }
+
+    /// <summary>The page without the item listed by <paramref name="itemId" />.</summary>
+    public PortfolioDetail Without(long itemId) => this with
+    {
+        Portfolios = Portfolios.Where(row => row.ItemId != itemId).ToList(),
+        Projects = Projects.Where(row => row.ItemId != itemId).ToList(),
+    };
+
+    /// <summary>The page with a nested portfolio or project moved as <paramref name="move" /> asks.</summary>
+    public PortfolioDetail With(MovePortfolioItemForm move) => this with
+    {
+        Portfolios = Moved(Portfolios, move),
+        Projects = Moved(Projects, move),
+    };
+
+    /// <summary>The page once <paramref name="form" /> sets a Portfolio field on one of its items.</summary>
+    public PortfolioDetail With(PortfolioFieldValueForm form) => this with
+    {
+        Portfolios = Portfolios.Select(row => row.ItemId == form.ItemId ? row.With(form) : row).ToList(),
+        Projects = Projects.Select(row => row.ItemId == form.ItemId ? row.With(form) : row).ToList(),
+    };
+
+    /// <summary>The page with a column of its table shown or hidden as <paramref name="form" /> asks.</summary>
+    public PortfolioDetail With(PortfolioColumnForm form)
+    {
+        IEnumerable<PortfolioColumn> others = Columns.Where(column => column != form.Column);
+        return this with { Columns = (form.IsShown ? others.Append(form.Column) : others).Order().ToList() };
+    }
+
+    private static IReadOnlyList<TRow> Moved<TRow>(IReadOnlyList<TRow> rows, MovePortfolioItemForm move) where TRow : class, IPortfolioRow
+    {
+        if (rows.FirstOrDefault(row => row.ItemId == move.ItemId) is not { } moved)
+            return rows;
+
+        List<TRow> others = rows.Where(row => row != moved).ToList();
+        int place = others.FindIndex(row => row.ItemId == move.BeforeItemId);
+        others.Insert(place < 0 ? others.Count : place, moved);
+        return others;
+    }
 }
 
 /// <summary>
 ///     What a portfolio's page adds to the portfolio: the caller's rights on it, its Portfolio members, the rows of the nested portfolios and projects the caller
-///     may read, how many items the caller may not read, its Portfolio fields and the goals it is connected to that the caller may read.
+///     may read, how many items the caller may not read, its Portfolio fields, the goals it is connected to that the caller may read and its rollup.
 /// </summary>
 public sealed record PortfolioReadout(
     bool CanEdit,
@@ -48,4 +102,5 @@ public sealed record PortfolioReadout(
     IReadOnlyList<PortfolioProjectRow> Projects,
     int HiddenItemCount,
     IReadOnlyList<PortfolioFieldSummary> Fields,
-    IReadOnlyList<GoalRow> Goals);
+    IReadOnlyList<GoalRow> Goals,
+    PortfolioRollup Rollup);

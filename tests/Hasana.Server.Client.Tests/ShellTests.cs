@@ -25,17 +25,17 @@ public sealed class ShellTests : LocalisedContextBase
     private const string SET_ROOT_ATTRIBUTE = "document.documentElement.setAttribute";
 
     [Theory]
-    [InlineData("en", "Settings", "Home", "Language", "Sign out")]
-    [InlineData("ar", "الإعدادات", "الرئيسية", "اللغة", "تسجيل الخروج")]
-    public void Shell_speaks_its_language(string code, string settings, string home, string language, string signOut)
+    [InlineData("en", "Your account", "Home", "Language", "Sign out")]
+    [InlineData("ar", "حسابك", "الرئيسية", "اللغة", "تسجيل الخروج")]
+    public void Shell_speaks_its_language(string code, string account, string home, string language, string signOut)
     {
         UseLanguage(code);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         shell.Find("#account-menu").Click();
 
-        Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("aria-label"));
-        Assert.Equal(settings, shell.Find("#account-menu").GetAttribute("title"));
+        Assert.Equal(account, shell.Find("#account-menu").GetAttribute("aria-label"));
+        Assert.Equal(account, shell.Find("#account-menu").GetAttribute("title"));
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent.Trim());
@@ -173,7 +173,7 @@ public sealed class ShellTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         shell.Find("#account-menu").Click();
 
-        shell.Find("#account-authenticator-code").KeyDown("Escape");
+        shell.Find("#account-settings").KeyDown("Escape");
 
         Assert.Empty(shell.FindAll("#account-menu-content"));
         JSInterop.VerifyFocusAsyncInvoke();
@@ -274,9 +274,9 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source", "GitHub", "Slack", "Import from Asana", "Deleted items", "Agent connections" })]
-    [InlineData(false, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports" })]
-    public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
+    [InlineData(true, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports", "Settings" })]
+    [InlineData(false, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports", "Settings" })]
+    public void The_menu_holds_the_work_and_one_way_to_the_settings_for_everybody(bool isWorkspaceAdmin, string[] places)
     {
         UseLanguage("en");
         DefaultServerAnswers.AnswerInbox(Server, []);
@@ -288,33 +288,21 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(places, shell.FindAll(".drawer-side a").Select(link => link.TextContent));
     }
 
-    [Fact]
-    public void The_authenticator_code_is_in_the_account_menu_as_a_personal_setting()
-    {
-        UseLanguage("en");
-
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        shell.Find("#account-menu").Click();
-
-        IElement link = shell.Find(".dropdown-content #account-authenticator-code");
-        Assert.Equal(AuthenticatorCodePage.ROUTE, link.GetAttribute("href"));
-        Assert.Equal("Authenticator code", link.TextContent.Trim());
-    }
-
     [Theory]
     [InlineData("/projects", false)]
+    [InlineData("/settings", true)]
     [InlineData("/people", true)]
     [InlineData("/people/7", false)]
     [InlineData("/admin/team-source", true)]
-    public void The_admin_places_start_folded_away_unless_one_of_them_is_open(string path, bool isOpen)
+    [InlineData("/settings/preferences", true)]
+    public void The_menu_marks_the_settings_while_one_of_their_pages_is_open(string path, bool isOpen)
     {
         UseLanguage("en");
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
-        Assert.Equal(isOpen, shell.Find("#admin-menu").HasAttribute("open"));
-        Assert.Equal(isOpen, shell.FindAll("#admin-menu a.menu-active").Count == 1);
+        Assert.Equal(isOpen, shell.Find("#nav-settings").ClassList.Contains("menu-active"));
     }
 
     [Theory]
@@ -413,30 +401,6 @@ public sealed class ShellTests : LocalisedContextBase
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         Assert.EndsWith("/sign-in", navigation.Uri);
         Assert.True(navigation.History.First().Options.ForceLoad);
-    }
-
-    [Theory]
-    [InlineData("en", "Invite people")]
-    [InlineData("ar", "دعوة الأشخاص")]
-    public void A_workspace_admin_finds_invites_in_the_menu(string code, string invite)
-    {
-        UseLanguage(code);
-
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-
-        Assert.Equal(invite, shell.Find(".drawer-side a[href='/invites']").TextContent);
-    }
-
-    [Fact]
-    public void A_person_who_is_not_a_workspace_admin_has_no_invites_in_the_menu()
-    {
-        UseLanguage("en");
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, new SignedInPerson(2, "Omar Haddad", false, HasLetterShortcuts: true), false));
-
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-
-        Assert.Empty(shell.FindAll(".drawer-side a[href='/invites']"));
     }
 
     [Theory]

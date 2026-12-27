@@ -1,8 +1,15 @@
 @using Hasana.Application.Decisions
 
-<button id="@Id" type="button" class="@($"link text-start wrap-break-word {Class}")" commandfor="@DetailsId" command="show-modal" @onclick="() => OnOpen.InvokeAsync(Decision.Id)">
-    <UserText Text="@Decision.What"/>
-</button>
+@if (Decision.IsSaved)
+{
+    <button id="@Id" type="button" class="@($"link text-start wrap-break-word {Class}")" commandfor="@DetailsId" command="show-modal" @onclick="() => OnOpen.InvokeAsync(Decision.Id)">
+        <UserText Text="@Decision.What"/>
+    </button>
+}
+else
+{
+    <span id="@Id" class="@($"wrap-break-word {Class}")"><UserText Text="@Decision.What"/></span>
+}
 
 @code {
     /// <summary>The button's element id.</summary>

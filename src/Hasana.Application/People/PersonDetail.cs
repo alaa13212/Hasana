@@ -18,6 +18,13 @@ public sealed record PersonDetail(
     public static PersonDetail From(Person person, PersonDetailReadout readout) =>
         new(person.Id, person.Name, person.DeactivatedAt is not null, readout.Teams, readout.Groups, readout.CompletedThisWeek);
 
+    /// <summary>The page with what <paramref name="change" /> makes of each list of its tasks, without the groups left empty.</summary>
+    public PersonDetail Changing(Func<IReadOnlyList<PersonTaskRow>, IReadOnlyList<PersonTaskRow>> change) => this with
+    {
+        Groups = Groups.Select(group => group.Holding(change(group.Rows))).Where(group => group.Rows.Count > 0).ToList(),
+        CompletedThisWeek = change(CompletedThisWeek),
+    };
+
     /// <summary>The page with the tasks of each group in order of Due date, those without one last.</summary>
     public PersonDetail ByDueDate() => this with
     {

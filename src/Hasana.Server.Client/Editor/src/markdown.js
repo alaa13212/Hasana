@@ -69,16 +69,17 @@ export const mention = $nodeSchema("mention", () => ({
     },
 }));
 
-/** Shows the name of a mention in a shadow tree, after the word for its kind, which only screen readers read. onMention runs with its address when it is pressed. */
+/** Shows the name of a mention, a person's without its @, in a shadow tree, after the word for its kind, which only screen readers read. onMention runs with its address when it is pressed. */
 export const mentionView = ({ mentionWords, onMention }) => $view(mention.node, () => ({ attrs }) => {
     const dom = document.createElement("span");
     dom.className = "mention";
     dom.contentEditable = "false";
+    dom.dataset.kind = MENTION_KIND.exec(attrs.address)?.[1].toLowerCase() ?? "";
     const name = document.createElement("bdi");
-    name.textContent = attrs.name || attrs.address;
+    name.textContent = (dom.dataset.kind === "person" ? attrs.name.replace(/^@/, "") : attrs.name) || attrs.address;
     const kind = document.createElement("span");
     kind.className = "kind";
-    kind.textContent = `${mentionWords[MENTION_KIND.exec(attrs.address)?.[1].toLowerCase()] ?? ""} `;
+    kind.textContent = `${mentionWords[dom.dataset.kind] ?? ""} `;
     const shadow = dom.attachShadow({ mode: "open" });
     shadow.adoptedStyleSheets = [HIDDEN_KIND];
     shadow.append(kind, name);

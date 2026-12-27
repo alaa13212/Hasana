@@ -12,7 +12,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
-<WidgetList TItem="DraftSummary" Id="drafts" Items="_drafts" LinkId="LinkIdOf" Context="shown">
+<WidgetList TItem="DraftSummary" Id="drafts" Items="_drafts.Shown" LinkId="LinkIdOf" Context="shown">
     <ItemList TItem="DraftSummary" Id="draft-list" Items="shown" EmptyText="@Localizer["NoDrafts"]" IsPlain="true" ItemKey="draft => draft.Place" ItemId="IdOf" ItemClass="@(_ => "row-linked")">
         <ItemTemplate Context="draft">
             <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
@@ -55,21 +55,23 @@
 </WidgetList>
 
 @code {
-    private IReadOnlyList<DraftSummary>? _drafts;
+    private readonly ShownWithChanges<IReadOnlyList<DraftSummary>> _drafts;
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
-        : [new(LiveItemKind.Drafts, Me.Id), LiveItem.ProjectList, .. (_drafts ?? []).Select(ItemOf).OfType<LiveItem>().Distinct()];
+        : [new(LiveItemKind.Drafts, Me.Id), LiveItem.ProjectList, .. (_drafts.Shown ?? []).Select(ItemOf).OfType<LiveItem>().Distinct()];
+
+    public DraftsWidget() => _drafts = new ShownWithChanges<IReadOnlyList<DraftSummary>>(StateHasChanged);
 
     /// <summary>Reads the list again after the task beside it changed.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _drafts = await Drafts.GetMyDraftsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _drafts.ReadAsync(() => Drafts.GetMyDraftsAsync(cancellationToken));
 
     private static string IdOf(DraftSummary draft) => $"draft-{draft.Place.Kind}-{draft.Place.ItemId}";
 
@@ -103,5 +105,5 @@
         draft.Value is { } value ? Localizer.Name(value) : draft.GoalStatus is { } goalStatus ? Localizer.Name(goalStatus) : null;
 
     private Task DiscardAsync(DraftSummary draft) =>
-        ActAsync(() => Drafts.DiscardDraftAsync(draft.Place, CancellationToken.None));
+        ActAsync(() => _drafts.MakeAsync(drafts => drafts.Without(other => other.Place == draft.Place), () => Drafts.DiscardDraftAsync(draft.Place, CancellationToken.None)));
 }

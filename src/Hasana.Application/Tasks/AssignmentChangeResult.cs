@@ -2,7 +2,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>What assigning a task changed, with the token that undoes it and any Due date change it made.</summary>
+/// <summary>What assigning or forwarding a task changed, with the token that undoes it and any Due date change it made.</summary>
 public sealed record AssignmentChangeResult
 {
     /// <summary>The result of an assignment that changed nothing.</summary>

@@ -26,6 +26,14 @@ public sealed record PortfolioProjectFacts(
             : null;
         return new PortfolioProjectFacts(counts.Owner is null ? null : PersonSummary.From(counts.Owner), milestones, counts.LateTaskCount, counts.LastStatusUpdateAt, counts.StartDate, counts.WaitingInIntakeCount);
     }
+
+    /// <summary>What the columns say once <paramref name="edit" /> is made to the project.</summary>
+    public PortfolioProjectFacts With(ProjectEditBase edit) => edit switch
+    {
+        ProjectEditBase.ToOwner named => this with { Owner = named.Owner },
+        ProjectEditBase.ToDates dates => this with { StartDate = dates.StartFrom(StartDate) },
+        _ => this,
+    };
 }
 
 /// <summary>What is read and counted for the project with <c>ProjectId</c>, with its Project owner and next Milestone, of the tasks the reader may read.</summary>

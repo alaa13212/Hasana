@@ -13,7 +13,7 @@
             <ProjectDatesText Range="Range" IsLate="Dates.IsLate"/>
         </ButtonContent>
         <ChildContent>
-            <ProjectDateBar ProjectId="ProjectId" Dates="Dates" CanEdit="true" OnChanged="OnChanged"/>
+            <ProjectDateBar ProjectId="ProjectId" Dates="Dates" CanEdit="true" OnEdit="OnEdit"/>
         </ChildContent>
     </Dropdown>
 }
@@ -45,9 +45,9 @@ else if (!IsUnset)
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>Runs once a date was changed.</summary>
+    /// <summary>Runs with the dates the person picks.</summary>
     [Parameter]
-    public EventCallback OnChanged { get; set; }
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
 
     private DateRange Range => new(Dates.Start, Dates.TargetFinish);
 

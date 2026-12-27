@@ -5,5 +5,6 @@ internal enum TaskUndoOrder
 {
     Assignment,
     Dates,
+    Merge,
     Status,
 }

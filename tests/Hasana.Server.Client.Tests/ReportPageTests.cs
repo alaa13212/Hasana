@@ -37,9 +37,9 @@ public sealed class ReportPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Report", new[] { "Typical cycle time", "Waiting for reviews", "Late reviews", "Typical wait in Intake" }, new[] { "Cycle time, in days", "Reviews asked" })]
-    [InlineData("ar", "التقرير", new[] { "زمن الإنجاز المعتاد", "بانتظار المراجعة", "مراجعات متأخرة", "الانتظار المعتاد في طلبات الفريق" }, new[] { "زمن الإنجاز بالأيام", "المراجعات المطلوبة" })]
-    public void A_team_s_Report_is_a_tab_of_the_team_with_four_figures_and_two_charts(string code, string tab, string[] figures, string[] charts)
+    [InlineData("en", "Report", new[] { "Completed tasks", "Typical cycle time", "Waiting for reviews", "Late reviews", "Typical wait in Intake" }, new[] { "Cycle time, in days", "Reviews asked" })]
+    [InlineData("ar", "التقرير", new[] { "المهام المكتملة", "زمن الإنجاز المعتاد", "بانتظار المراجعة", "مراجعات متأخرة", "الانتظار المعتاد في طلبات الفريق" }, new[] { "زمن الإنجاز بالأيام", "المراجعات المطلوبة" })]
+    public void A_team_s_Report_is_a_tab_of_the_team_with_five_figures_and_two_charts(string code, string tab, string[] figures, string[] charts)
     {
         UseLanguage(code);
 
@@ -64,7 +64,7 @@ public sealed class ReportPageTests : LocalisedContextBase
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
         Assert.Contains(portfolios, page.Find(".breadcrumbs").TextContent, StringComparison.Ordinal);
         Assert.NotNull(page.Find($".breadcrumbs a[href='/portfolios/{DefaultServerAnswers.ROADMAP}']"));
-        Assert.Equal(4, page.FindAll(".report-figure").Count);
+        Assert.Equal(5, page.FindAll(".report-figure").Count);
         AssertFitsAPhone(page);
     }
 
@@ -106,7 +106,7 @@ public sealed class ReportPageTests : LocalisedContextBase
         Assert.Single(SentToTeams());
         Assert.Empty(_feed.Watching);
 
-        page.Find("#report-period").Change("0");
+        page.Find("#report-period-FourWeeks").Change(true);
         page.WaitForAssertion(() => Assert.Equal([ReportPeriod.ThreeMonths, ReportPeriod.FourWeeks], SentToTeams().Select(query => query.Period)));
         page.Render(parameters => parameters.Add(report => report.TeamId, DefaultServerAnswers.CHARACTERS));
 
@@ -115,12 +115,28 @@ public sealed class ReportPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task The_Report_shown_stands_dimmed_while_another_period_is_read()
+    {
+        IRenderedComponent<TeamReportPage> page = ShowTeam();
+        TaskCompletionSource<WorkReport> read = Server.HoldNext<IReportService, WorkReport>(service => service.GetTeamAsync(0, default!, default));
+
+        page.Find("#report-period-FourWeeks").Change(true);
+
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#report-sheet").GetAttribute("aria-busy")));
+        Assert.True(page.Find("#report-period-FourWeeks").HasAttribute("checked"));
+        Assert.Equal(5, page.FindAll(".report-figure").Count);
+
+        await page.InvokeAsync(() => read.SetResult(REPORT));
+        page.WaitForAssertion(() => Assert.Equal("false", page.Find("#report-sheet").GetAttribute("aria-busy")));
+    }
+
+    [Fact]
     public void Another_period_of_a_portfolio_s_Report_reads_the_portfolio_s_name_no_second_time()
     {
         UseLanguage("en");
         IRenderedComponent<PortfolioReportPage> page = ShowPortfolio();
 
-        page.Find("#report-period").Change("0");
+        page.Find("#report-period-FourWeeks").Change(true);
 
         page.WaitForAssertion(() => Assert.Equal(2, Server.Sent<IReportService, ReportQuery>(service => service.GetPortfolioAsync(0, default!, default), 1).Count()));
         Assert.Equal([DefaultServerAnswers.ROADMAP], Server.Sent<IPortfolioService, long>(service => service.GetPortfolioSummaryAsync(0, default)));

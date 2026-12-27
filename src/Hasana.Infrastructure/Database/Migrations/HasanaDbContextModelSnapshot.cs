@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226162702_NameUnaccentBySchema";
+    public override string LastMigrationId => "20261226204027_NoteCommentEdits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -779,6 +779,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
+
+                b.Property<DateTimeOffset?>("EditedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("edited_at");
 
                 b.Property<long?>("RuleId")
                     .HasColumnType("bigint")
@@ -4190,6 +4194,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("portfolio_id");
 
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
@@ -5404,6 +5412,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
+
+                b.Property<DateTimeOffset?>("EditedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("edited_at");
 
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
@@ -8395,6 +8407,76 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("held_conflicts");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.MergeChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.PrimitiveCollection<long[]>("ActivityIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("activity_ids");
+
+                b.Property<long>("ActorId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("actor_id");
+
+                b.PrimitiveCollection<long[]>("AddedLikePersonIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("added_like_person_ids");
+
+                b.PrimitiveCollection<long[]>("AddedRelatedIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("added_related_ids");
+
+                b.Property<Guid?>("CauseId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cause_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<bool>("IsNoticeHeld")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_notice_held");
+
+                b.Property<long>("OriginalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("original_id");
+
+                b.PrimitiveCollection<long[]>("RemovedRelatedIds")
+                    .IsRequired()
+                    .HasColumnType("bigint[]")
+                    .HasColumnName("removed_related_ids");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid")
+                    .HasColumnName("token");
+
+                b.HasKey("Id")
+                    .HasName("pk_merge_changes");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_merge_changes_task_id");
+
+                b.HasIndex("Token")
+                    .IsUnique()
+                    .HasDatabaseName("ix_merge_changes_token");
+
+                b.ToTable("merge_changes");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.MyTaskFold", b =>
             {
                 var id = b.Property<long>("Id")
@@ -8633,6 +8715,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDecline")
                     .HasColumnType("boolean")
                     .HasColumnName("is_decline");
+
+                b.Property<bool>("IsMerge")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_merge");
 
                 b.Property<bool>("IsMilestone")
                     .HasColumnType("boolean")
@@ -12935,6 +13021,106 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_held_conflicts_tasks_task_id");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.MergeChange", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_merge_changes_tasks_task_id");
+
+                b.OwnsMany("Hasana.Domain.Tasks.MovedDependency", "AddedDependencies", b1 =>
+                    {
+                        b1.Property<long>("MergeChangeId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<long>("BlockedTaskId");
+
+                        b1.Property<long>("BlockingTaskId");
+
+                        b1.Property<int>("Type");
+
+                        b1.HasKey("MergeChangeId", "__synthesizedOrdinal");
+
+                        b1.ToTable("merge_changes");
+
+                        b1
+                            .ToJson("added_dependencies")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MergeChangeId")
+                            .HasConstraintName("fk_merge_changes_merge_changes_merge_change_id");
+                    });
+
+                b.OwnsMany("Hasana.Domain.Tasks.MovedTaskPlace", "MovedPlaces", b1 =>
+                    {
+                        b1.Property<long>("MergeChangeId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<bool>("IsBackBefore");
+
+                        b1.Property<long>("PersonId");
+
+                        b1.Property<long>("RankAfter");
+
+                        b1.Property<long?>("RankBefore");
+
+                        b1.Property<long>("TaskId");
+
+                        b1.HasKey("MergeChangeId", "__synthesizedOrdinal");
+
+                        b1.ToTable("merge_changes");
+
+                        b1
+                            .ToJson("moved_places")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MergeChangeId")
+                            .HasConstraintName("fk_merge_changes_merge_changes_merge_change_id");
+                    });
+
+                b.OwnsMany("Hasana.Domain.Tasks.MovedDependency", "RemovedDependencies", b1 =>
+                    {
+                        b1.Property<long>("MergeChangeId");
+
+                        b1.Property<int>("__synthesizedOrdinal")
+                            .ValueGeneratedOnAdd();
+
+                        b1.Property<long>("BlockedTaskId");
+
+                        b1.Property<long>("BlockingTaskId");
+
+                        b1.Property<int>("Type");
+
+                        b1.HasKey("MergeChangeId", "__synthesizedOrdinal");
+
+                        b1.ToTable("merge_changes");
+
+                        b1
+                            .ToJson("removed_dependencies")
+                            .HasColumnType("jsonb");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MergeChangeId")
+                            .HasConstraintName("fk_merge_changes_merge_changes_merge_change_id");
+                    });
+
+                b.Navigation("AddedDependencies");
+
+                b.Navigation("MovedPlaces");
+
+                b.Navigation("RemovedDependencies");
 
                 b.Navigation("Task");
             });

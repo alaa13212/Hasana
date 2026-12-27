@@ -279,6 +279,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStaleConditions, StaleConditions>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IProjectListHomes, ProjectListHomesReader>();
+        services.AddScoped<IProjectListReader, ProjectListReader>();
+        services.AddSingleton<ISharedProjectLists, SharedProjectLists>();
         services.AddScoped<ISectionProgressReader, SectionProgressReader>();
         services.AddScoped<IProjectDependencyLines, ProjectDependencyLines>();
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
@@ -370,6 +372,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskDateService, TaskDateService>();
         services.AddScoped<ITaskUndoPart, AssignmentChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, DateChangeUndoPart>();
+        services.AddScoped<ITaskUndoPart, MergeChangeUndoPart>();
         services.AddScoped<ITaskUndoPart, StatusChangeUndoPart>();
         services.AddScoped<ITaskUndoService, TaskUndoService>();
         services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();

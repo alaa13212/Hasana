@@ -38,8 +38,8 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "11 Dec")]
-    [InlineData("ar", "11 ديسمبر")]
+    [InlineData("en", "Friday")]
+    [InlineData("ar", "الجمعة")]
     public void A_non_working_day_can_still_be_picked(string code, string shown)
     {
         UseLanguage(code);

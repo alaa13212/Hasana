@@ -1,0 +1,20 @@
+@attribute [Route(PreferencesPage.ROUTE)]
+@layout SettingsArea
+@inject IStringLocalizer<Strings> Localizer
+
+<SettingsLayout Heading="@Localizer["Preferences"]" Intro="@Localizer["SettingsAboutPreferences"]">
+    <PageSection Id="preferences-language" Heading="@Localizer["Language"]">
+        <PersonLanguagePicker/>
+    </PageSection>
+    <PageSection Id="preferences-appearance" Heading="@Localizer["Appearance"]">
+        <AppearancePicker IsLabelHidden="true"/>
+    </PageSection>
+    <PageSection Id="preferences-shortcuts" Heading="@Localizer["KeyboardShortcuts"]" Hint="@Localizer["PreferencesShortcutsHint"]">
+        <p><DialogLink DialogId="@ShortcutList.ID" Text="@Localizer["PreferencesShowShortcuts"]"/></p>
+    </PageSection>
+</SettingsLayout>
+
+@code {
+    /// <summary>Where a person picks how the app looks and reads to them.</summary>
+    public const string ROUTE = "/settings/preferences";
+}

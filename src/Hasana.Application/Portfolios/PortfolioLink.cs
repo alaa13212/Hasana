@@ -9,6 +9,12 @@ public static class PortfolioLink
     /// <summary>The query naming each portfolio opened on the way to a nested portfolio's page, the outermost first; its back arrow leads to the last.</summary>
     public const string FROM_QUERY = "from";
 
+    /// <summary>The query naming the view a portfolio's page shows: <see cref="TIMELINE_VIEW" />, or the List for anything else.</summary>
+    public const string VIEW_QUERY = "view";
+
+    /// <summary>The <see cref="VIEW_QUERY" /> of the Timeline.</summary>
+    public const string TIMELINE_VIEW = "timeline";
+
     /// <summary>The path of a portfolio's page.</summary>
     public static string PathOf(long portfolioId) => $"{ROOT}/{portfolioId}";
 

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A completing, reopening or declining of one task that its maker may still undo, with the state it replaced, what it closed and the notices it still holds.</summary>
+/// <summary>A completing, reopening, declining or merging of one task that its maker may still undo, with the state it replaced, what it closed and the notices it still holds.</summary>
 [Index(nameof(Token), IsUnique = true)]
 [Index(nameof(TaskId))]
 public sealed class StatusChange : LateNewsChangeBase
@@ -18,6 +18,12 @@ public sealed class StatusChange : LateNewsChangeBase
 
     /// <summary>Whether the change declined the task in triage.</summary>
     public bool IsDecline { get; set; }
+
+    /// <summary>Whether the change merged the task, in triage, into the one it repeats.</summary>
+    public bool IsMerge { get; set; }
+
+    /// <summary>Whether the change was made in triage, by the right to triage.</summary>
+    public bool IsTriage => IsDecline || IsMerge;
 
     /// <summary>Whose question to the Requester was unanswered before the change.</summary>
     public QuestionAsker QuestionAskerBefore { get; set; }

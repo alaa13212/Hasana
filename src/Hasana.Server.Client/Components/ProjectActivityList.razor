@@ -80,9 +80,9 @@
 
     private RenderFragment RoleSentence(ProjectActivityView entry) => entry switch
     {
-        { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleChanged", entry.RolePerson!.Name, from, to),
-        { ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleGiven", entry.RolePerson!.Name, to),
-        _ => Localizer.WithUserText("ProjectActivityRoleRemoved", entry.RolePerson!.Name, entry.FromLabelOrName!),
+        { FromLabelOrName: { } from, ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleChanged", LinkedText.Of(entry.RolePerson!), from, to),
+        { ToLabelOrName: { } to } => Localizer.WithUserText("ProjectActivityRoleGiven", LinkedText.Of(entry.RolePerson!), to),
+        _ => Localizer.WithUserText("ProjectActivityRoleRemoved", LinkedText.Of(entry.RolePerson!), entry.FromLabelOrName!),
     };
 
     /// <summary>The sentence for a date set, moved or cleared, its key starting <paramref name="keyStart" />.</summary>
@@ -103,8 +103,8 @@
 
     private RenderFragment OwnerSentence(ProjectActivityView entry) => entry switch
     {
-        { FromOwner: { } from, ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerChanged", from.Name, to.Name),
-        { ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerNamed", to.Name),
-        _ => Localizer.WithUserText("ProjectActivityOwnerCleared", entry.FromOwner!.Name),
+        { FromOwner: { } from, ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerChanged", LinkedText.Of(from), LinkedText.Of(to)),
+        { ToOwner: { } to } => Localizer.WithUserText("ProjectActivityOwnerNamed", LinkedText.Of(to)),
+        _ => Localizer.WithUserText("ProjectActivityOwnerCleared", LinkedText.Of(entry.FromOwner!)),
     };
 }

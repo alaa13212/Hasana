@@ -209,6 +209,7 @@ internal static class EntityReach
         [typeof(InboxItemReviewRound)] = typeof(InboxItem),
         [typeof(Mention)] = typeof(Comment),
         [typeof(MovedTaskPlace)] = typeof(StatusChange),
+        [typeof(MovedDependency)] = typeof(MergeChange),
         [typeof(ProgressSnapshot)] = typeof(StatusUpdate),
         [typeof(ProjectDescriptionRevision)] = typeof(ProjectActivity),
         [typeof(PullRequest)] = typeof(WorkReview),

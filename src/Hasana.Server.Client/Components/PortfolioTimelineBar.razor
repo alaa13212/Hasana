@@ -1,0 +1,72 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<a id="@($"timeline-{Bar.Key}")" class="@($"timeline-task portfolio-bar {Bar.Class} {(IsMoving ? "is-moving" : null)}")" href="@Bar.Href" draggable="false" style="@Place" title="@($"{Bar.Name.Isolated()} · {Localizer.ProjectDates(Bar.Dates, Calendar).Isolated()}")"
+   data-update="@Bar.Project?.Headline.Status" data-timeline-task="@Bar.Project?.ProjectId" data-timeline-fixed="@(!CanMove)">
+    <span class="timeline-bar" aria-hidden="true">
+        <i class="portfolio-bar-done"></i>
+        @if (CanMove)
+        {
+            <i class="timeline-edge is-start" data-timeline-grip="@TimelineGrip.Start"></i>
+            <i class="timeline-edge is-end" data-timeline-grip="@TimelineGrip.Due"></i>
+        }
+    </span>
+    @if (IsMoving)
+    {
+        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="Bar.Dates" IsExact="true"/></span></span>
+    }
+    <span class="timeline-label">
+        <span class="timeline-task-name"><UserText Text="@Bar.Name"/></span>
+        <span class="sr-only"><WrittenDates Range="Bar.Dates"/></span>
+        @if (Bar.Project is { } project)
+        {
+            <span class="sr-only">@(project.Headline.Status is { } status ? Localizer.Name(status) : Localizer["NoStatusYet"])</span>
+            @if (project.Facts.Owner is { } owner)
+            {
+                <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true" IsNamed="true"/>
+            }
+        }
+    </span>
+</a>
+@foreach (MilestoneView milestone in Bar.Milestones)
+{
+    <a @key="milestone.TaskId" id="@($"timeline-milestone-{milestone.TaskId}")" class="@($"portfolio-milestone {(milestone.IsReached ? "is-reached" : milestone.IsLate ? "is-late" : null)}")" href="@ProjectLink.OverviewTaskPathOf(Bar.Id, milestone.TaskId)"
+       draggable="false" style="@($"--x: {Scale.MiddleOf(milestone.Date!.Value).ToPixels()}")" aria-label="@TextOf(milestone)" title="@TextOf(milestone)"></a>
+}
+
+@code {
+    /// <summary>The project or nested portfolio the bar stands for, on the days it is drawn on.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioBar Bar { get; set; } = null!;
+
+    /// <summary>The days the chart shows and where they stand.</summary>
+    [Parameter, EditorRequired]
+    public TimelineScale Scale { get; set; } = null!;
+
+    /// <summary>Whether the bar is being dragged, which writes its dates over it.</summary>
+    [Parameter]
+    public bool IsMoving { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private bool CanMove => Bar.CanMoveOn(Scale);
+
+    /// <summary>Where the bar starts, how wide it is, how much of it is done and how far past it the name starts.</summary>
+    private string Place
+    {
+        get
+        {
+            TimelineEdges edges = Bar.EdgesOn(Scale);
+            return $"--x: {edges.Left.ToPixels()}; --w: {edges.Width.ToPixels()}; --done: {Bar.DonePercent.ToInvariantString()}%; --clear: {Bar.RoomBeforeNameOn(Scale).ToPixels()}";
+        }
+    }
+
+    private string TextOf(MilestoneView milestone) => $"{Localizer["Milestone"]}: {milestone.Name.Isolated()} · {Localizer.ShortDate(milestone.Date!.Value, Calendar).Isolated()}";
+}

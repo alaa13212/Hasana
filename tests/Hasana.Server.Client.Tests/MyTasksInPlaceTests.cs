@@ -8,7 +8,6 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -72,7 +71,6 @@ public sealed partial class MyTasksInPlaceTests
         public Browser(RandomMyTasks mine, bool isBoard)
         {
             _mine = mine;
-            ComponentFactories.AddStub<OpenTaskPane>();
             Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
             Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
             Services.AddSingleton<IBrowserDocument>(_document);

@@ -16,6 +16,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     /// <summary>Completes when the page can be listened to.</summary>
     public Task Ready { get; set; } = Task.CompletedTask;
 
+    /// <summary>Completes when the browser has drawn the page.</summary>
+    public Task Drawn { get; set; } = Task.CompletedTask;
+
     /// <summary>Whether the screen is narrower than where panes sit beside the page; wide unless the test says otherwise.</summary>
     public bool IsNarrow { get; set; }
 
@@ -59,6 +62,8 @@ internal sealed class StubBrowserDocument : IBrowserDocument
         await changed(IsPhone);
         return new StopWatching(() => _phoneWatchers.Remove(changed));
     }
+
+    public Task WhenDrawnAsync() => Drawn;
 
     public Task<bool> IsNarrowAsync() => Task.FromResult(IsNarrow);
 

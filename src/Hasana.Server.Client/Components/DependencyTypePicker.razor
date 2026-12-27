@@ -4,12 +4,12 @@
 
 @if (CanChange)
 {
-    <OptionPicker TValue="DependencyType" Id="@Id" Label="@Localizer["DependencyType"]" IsLabelHidden="true" Class="select-ghost select-xs dependency-type"
-                  Items="TYPES" ItemText="Localizer.Name" Value="Type" ValueChanged="OnRetype"/>
+    <PropertyPicker TValue="DependencyType" Id="@Id" Label="@Localizer["DependencyType"]" ButtonLabel="@Localizer["SettingValue", Localizer["DependencyType"], Localizer.Name(Type)]"
+                    ButtonClass="btn btn-ghost btn-xs property-button" Class="dependency-type" Items="TYPES" ItemText="Localizer.Name" Value="Type" ValueChanged="OnRetype"/>
 }
 else
 {
-    <span class="badge badge-ghost badge-sm dependency-type">@Localizer.Name(Type)</span>
+    <span class="dependency-type text-muted">@Localizer.Name(Type)</span>
 }
 
 @code {

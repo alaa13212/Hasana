@@ -1,4 +1,5 @@
 using Hasana.Application.Rules;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
@@ -23,6 +24,9 @@ public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
 
     /// <summary>The Actor of <paramref name="kind" />, with <paramref name="person" /> the person behind it, null for an Actor that is no person.</summary>
     public static ActorSummary Of(Person? person, ActorKind kind) => new(person?.Id, kind.NameOf(person), kind) { IsNamed = kind is not (ActorKind.Rule or ActorKind.Outside) };
+
+    /// <summary>The Actor of what the signed-in <paramref name="person" /> does.</summary>
+    public static ActorSummary Of(SignedInPerson person) => new(person.Id, person.Name, ActorKind.Person);
 
     /// <summary>Who wrote <paramref name="comment" />, whose author is loaded; a Former Asana user for a person's comment without an author.</summary>
     public static ActorSummary OfAuthor(IWrittenComment comment) =>

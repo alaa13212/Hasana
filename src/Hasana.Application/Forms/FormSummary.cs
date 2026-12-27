@@ -26,4 +26,7 @@ public sealed record FormSummary(long Id, string Name, FormAudience Audience, bo
 
     /// <summary>Whether its team offers the Form while it is open.</summary>
     public bool IsOffered { get; init; }
+
+    /// <summary>The summary once <paramref name="audience" /> may send the Form.</summary>
+    public FormSummary OpenTo(FormAudience audience) => this with { Audience = audience };
 }

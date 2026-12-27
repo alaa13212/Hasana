@@ -9,6 +9,8 @@ public enum Shortcut
 
     ShowList,
 
+    CreateTask,
+
     Close,
 
     GoHome,
@@ -66,6 +68,14 @@ public enum Shortcut
     LikeTask,
 
     HandOffTask,
+
+    AskRequester,
+
+    ForwardTask,
+
+    MergeTask,
+
+    DeclineTask,
 
     ArchiveItem,
 

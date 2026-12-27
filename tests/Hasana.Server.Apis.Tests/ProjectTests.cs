@@ -30,6 +30,29 @@ public sealed class ProjectTests(PostgresContainer postgres)
                 .Select(project => (project.Id, project.Name, project.Kind, project.TeamId, project.TeamName)));
     }
 
+    [Fact]
+    public async Task The_list_of_projects_counts_tasks_names_the_owner_and_marks_those_the_person_has_to_do_with()
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
+        long art = await workspace.CreateTeamAsync("Art");
+        long web = await workspace.CreateTeamAsync("Web");
+        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
+        TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Haddad", (web, TeamRole.Member));
+        long release = await mona.CreateProjectAsync("Spring release", art);
+        long shop = await omar.CreateProjectAsync("Shop", web);
+        long basket = await omar.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = shop, Name = "Basket" }, Ct);
+        await omar.Tasks.QuickAddAsync(new QuickAddForm { ProjectId = shop, Name = "Gift cards" }, Ct);
+        await omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = basket, Status = WorkStatus.Done }, Ct);
+
+        IReadOnlyList<ProjectSummary> listed = await mona.Projects.GetProjectsAsync(Ct);
+
+        ProjectSummary seen = listed.Single(project => project.Id == shop);
+        Assert.Equal((new ProjectTally(2, 1, null), omar.Id, false), (seen.Tally, seen.Owner?.Id, seen.IsYours));
+        Assert.True(listed.Single(project => project.Id == release).IsYours);
+        await mona.Projects.PinProjectAsync(shop, Ct);
+        Assert.True((await mona.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == shop).IsYours);
+    }
+
     [Theory]
     [InlineData(TeamRole.Lead)]
     [InlineData(TeamRole.Dispatcher)]

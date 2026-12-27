@@ -16,13 +16,12 @@ internal sealed class ProjectHeadlines(HasanaDbContext db, IWorkingCalendarServi
         long[] projectIds = listed.Select(project => project.Id).ToArray();
         IReadOnlyDictionary<long, BacklogHealth> backlogs =
             await health.ReadAsync(listed.Where(project => project.Kind == ProjectKind.Backlog).Select(project => project.Id).ToList(), cancellationToken);
-        Dictionary<long, ProjectTally> tallies = await CountAsync(projectIds, cancellationToken);
+        IReadOnlyDictionary<long, ProjectTally> tallies = await ReadTalliesAsync(projectIds, cancellationToken);
         return listed.Select(project => new HeadlinedProject(project,
             ProjectHeadline.From(project, new ProjectHeadlineReadout(tallies.GetValueOrDefault(project.Id), today, backlogs.GetValueOrDefault(project.Id))))).ToList();
     }
 
-    /// <summary>The tally of each of the projects with <paramref name="projectIds" />, by its id.</summary>
-    private async Task<Dictionary<long, ProjectTally>> CountAsync(long[] projectIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<long, ProjectTally>> ReadTalliesAsync(IReadOnlyCollection<long> projectIds, CancellationToken cancellationToken)
     {
         Dictionary<long, StatusUpdateValue> statuses = await db.LatestStatusesAsync(projectIds, cancellationToken);
         var counts = await db.TaskHomes.Where(home => projectIds.Contains(home.ProjectId))

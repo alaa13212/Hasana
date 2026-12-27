@@ -1,0 +1,44 @@
+@typeparam TValue
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanEdit)
+{
+    <span class="cell-edit" @onclick:stopPropagation>
+        <PropertyPicker TValue="TValue" Id="@Id" Label="@Label" ButtonLabel="@Localizer["FilterFieldValue", Label.Isolated(), ItemText(Value).Isolated()]" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged">
+            <Face><span class="truncate">@ItemText(Value)</span></Face>
+        </PropertyPicker>
+    </span>
+}
+else
+{
+    <span id="@Id">@ItemText(Value)</span>
+}
+
+@code {
+    /// <summary>The element id of the value or of the button that changes it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the value says something of.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The values to pick from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words for a value.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>Whether the reader may change the value, which reads as plain words until pointed at.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+}

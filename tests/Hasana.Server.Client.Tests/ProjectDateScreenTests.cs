@@ -73,7 +73,8 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
         page.Find("#project-start-date").Click();
         page.Find("[data-date='2026-11-20']").Click();
 
-        Assert.Contains(refusal, page.Find("#project-dates").TextContent);
+        page.WaitForAssertion(() => Assert.Contains(refusal, page.Find("[role=alert]").TextContent));
+        page.WaitForAssertion(() => Assert.Equal(Written(START), page.Find("#project-start-date").TextContent.Trim()));
     }
 
     [Fact]

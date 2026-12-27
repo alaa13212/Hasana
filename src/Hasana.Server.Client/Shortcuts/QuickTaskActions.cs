@@ -1,4 +1,3 @@
-using Hasana.Application.Intake;
 using Hasana.Application.Likes;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Likes;
@@ -6,6 +5,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Triage;
 using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -15,7 +15,7 @@ namespace Hasana.Server.Client.Shortcuts;
 /// <summary><see cref="IQuickTaskActions" /> through the services a click in the pane calls.</summary>
 internal sealed class QuickTaskActions(
     ITaskService tasks,
-    IIntakeService intake,
+    ITriage triage,
     IFollowerService followers,
     ILikeService likes,
     IUndoOffers undoOffers,
@@ -31,7 +31,8 @@ internal sealed class QuickTaskActions(
         return action switch
         {
             { StatusOf: { } statusOf } => undoOffers.SetStatusAsync(tasks, StatusRequest.From(task, statusOf(standing))),
-            { Shortcut: Shortcut.AssignToMe } when task.Triage.CanClaim => intake.ClaimAsync(task.Id, CancellationToken.None),
+            { Shortcut: Shortcut.AssignToMe } when task.Triage.CanClaim => triage.ClaimAsync(new TriagedTask(task.Id, task.Name), standing.PersonId),
+            { Shortcut: Shortcut.AssignToMe } when task.IsTriageAwaited() => triage.AcceptAsync(new TriagedTask(task.Id, task.Name), standing.OwnChoice!.Value.FormFor(task.Id)),
             { Shortcut: Shortcut.AssignToMe } => assignments.AssignAsync(task.Name, standing.OwnChoice!.Value.FormFor(task.Id)),
             { Shortcut: Shortcut.FollowTask } when task.IsFollowing => followers.UnfollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.FollowTask } => followers.FollowTaskAsync(task.Id, CancellationToken.None),

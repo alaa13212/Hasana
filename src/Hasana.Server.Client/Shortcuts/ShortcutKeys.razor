@@ -3,12 +3,14 @@
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Offline
 @inject IConnection Connection
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
+@inject IPageInView Page
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -88,6 +90,7 @@
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
             _ when Connection.IsOffline && !WORKS_OFFLINE.Contains(shortcut) => SayOffline(),
+            Shortcut.CreateTask => Page.BeginTaskAsync(),
             _ when (press.IsInPaneField || Shortcuts.Rows?.Selected is null) && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),
             _ when press.IsInPaneField || Shortcuts.Rows is null => Task.CompletedTask,
             Shortcut.NextRow => Shortcuts.Rows.StepAsync(false),

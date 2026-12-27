@@ -1,5 +1,7 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.RemoteService;
+using Hasana.Server.Client.GoalEdits;
+using Hasana.Server.Client.ProjectEdits;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
@@ -14,6 +16,7 @@ using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Reading;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Triage;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.Viewing;
 using Microsoft.AspNetCore.Components;
@@ -55,6 +58,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOfferedForms, OfferedForms>();
         services.AddScoped<IRuleUseLookup, RuleUseLookup>();
         services.AddScoped<IRecentItems, RecentItems>();
+        services.AddScoped<IFilterChoiceMemory, FilterChoiceMemory>();
         services.AddScoped<IPageInView, PageInView>();
         services.AddScoped<IPaletteActions, PaletteActions>();
         services.AddScoped<ISignOut, SignOut>();
@@ -78,6 +82,8 @@ public static class ServiceCollectionExtensions
             return recent;
         });
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
+        services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
+        services.AddSingleton<IInboxCount, InboxCount>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();
@@ -87,7 +93,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUndoOffers, UndoOffers>();
         services.AddScoped<IUndoableDependencies, UndoableDependencies>();
         services.AddScoped<IUndoableDates, UndoableDates>();
+        services.AddScoped<IProjectEditor, ProjectEditor>();
+        services.AddScoped<IGoalEditor, GoalEditor>();
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
+        services.AddScoped<ITriage, IntakeTriaging>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
             NavigationManager navigation = provider.GetRequiredService<NavigationManager>();

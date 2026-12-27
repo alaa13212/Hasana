@@ -1,0 +1,18 @@
+<button id="@($"quick-{Key}")" type="button" class="@($"quick-filter {(IsOn ? "is-on" : null)}".TrimEnd())" aria-pressed="@(IsOn ? "true" : "false")" @onclick="OnClick">@Text</button>
+
+@code {
+    /// <summary>What tells the filter from the others offered beside it.</summary>
+    [Parameter, EditorRequired]
+    public string Key { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the filter narrows the list now.</summary>
+    [Parameter, EditorRequired]
+    public bool IsOn { get; set; }
+
+    /// <summary>Puts the filter on, or takes it off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+}

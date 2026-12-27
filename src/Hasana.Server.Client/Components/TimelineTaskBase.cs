@@ -22,9 +22,5 @@ public abstract class TimelineTaskBase : ComponentBase
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>Runs with the task's id when its name is clicked, in place of <see cref="OnOpen" />; left out, the name opens the task like the rest.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
-
-    protected Task OpenNameAsync() => (OnOpenName.HasDelegate ? OnOpenName : OnOpen).InvokeAsync(Task.Row.Id);
+    protected Task OpenNameAsync() => OnOpen.InvokeAsync(Task.Row.Id);
 }

@@ -1,9 +1,5 @@
-@using Hasana.Domain.Extensions
 @using System.Globalization
 @using Hasana.Application.Filtering
-@using Hasana.Domain.Projects
-@using Hasana.Domain.Reviews
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -40,7 +36,7 @@
             <FilterTaskValues Id="@($"{Id}-tasks")" Condition="Condition" OnChanged="OnChanged"/>
             break;
         default:
-            <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Items" Value="Condition.Values" ValueChanged="SetAsync"/>
+            <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Localizer.ValuesOf(Condition, Setup)" Value="Condition.Values" ValueChanged="SetAsync"/>
             break;
     }
 }
@@ -58,46 +54,13 @@
     public FilterCondition Condition { get; set; } = null!;
 
     [Parameter, EditorRequired]
-    public FilterChoices Choices { get; set; } = null!;
-
-    /// <summary>Whether the condition may compare with whoever reads.</summary>
-    [Parameter]
-    public bool HasReader { get; set; } = true;
-
-    /// <summary>The Template roles a condition on a person or team may name whoever fills.</summary>
-    [Parameter]
-    public IReadOnlyList<FilterChoice> Roles { get; set; } = [];
+    public FilterEditorSetup Setup { get; set; } = null!;
 
     /// <summary>Runs once the value of <see cref="Condition" /> was changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
     private string First => Condition.Values.FirstOrDefault() ?? string.Empty;
-
-    private IReadOnlyList<ChecklistItem> Items => FilterFields.ShapeOf(Condition).ValueType switch
-    {
-        FilterValueType.Status => Named<WorkStatus>(),
-        FilterValueType.ReviewState => Named<ReviewState>(),
-        FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
-        FilterValueType.ProjectKind => Named<ProjectKind>(),
-        FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
-        FilterValueType.Person => [.. Me(FilterValueType.Person), .. RoleItems, .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterValueType.Team => [.. Me(FilterValueType.Team), .. RoleItems, .. Of(Choices.Teams.Where(team => !team.IsRetired || Condition.Values.Contains(team.Id.ToInvariantString())))],
-        FilterValueType.Project => Of(Choices.Projects),
-        FilterValueType.Section => Of(Choices.Sections),
-        FilterValueType.Form => Of(Choices.Forms),
-        FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
-        _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
-            .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
-    };
-
-    private IEnumerable<ChecklistItem> RoleItems => Roles.Select(role => new ChecklistItem(FilterValues.OfRole(role.Id), Localizer.OptionText(new OptionWords("RoleAsAssignee", role.Name))));
-
-    private ChecklistItem[] Me(FilterValueType type) => HasReader ? [new(FilterValues.ME, Localizer.Me(type))] : [];
-
-    private static List<ChecklistItem> Of(IEnumerable<FilterChoice> choices) => choices.Select(choice => new ChecklistItem(choice.Id.ToInvariantString(), choice.Name)).ToList();
-
-    private List<ChecklistItem> Named<T>() where T : struct, Enum => Enum.GetValues<T>().Select(value => new ChecklistItem(value.ToString(), Localizer.Name(value))).ToList();
 
     private string FlagText(bool isNo) => Localizer[isNo ? "FilterNo" : "FilterYes"];
 
@@ -110,7 +73,7 @@
     /// <summary>Gives the condition <paramref name="values" /> but the Template roles that are no longer offered.</summary>
     private Task SetAsync(List<string> values)
     {
-        Condition.Values = values.Where(value => FilterValues.RoleIdOf(value) is not { } roleId || Roles.Any(role => role.Id == roleId)).ToList();
+        Condition.Values = values.Where(value => FilterValues.RoleIdOf(value) is not { } roleId || Setup.Roles.Any(role => role.Id == roleId)).ToList();
         return OnChanged.InvokeAsync();
     }
 

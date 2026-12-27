@@ -44,8 +44,9 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         await RecordAsync(new LinkChange(ActivityKind.RelatedTaskRemoved, taskId, otherId), cancellationToken);
     }
 
-    public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
+    public async Task MergeAsync(MergeChange merge, CancellationToken cancellationToken)
     {
+        (long duplicateId, long originalId) = (merge.TaskId, merge.OriginalId);
         List<RelatedTask> duplicateLinks = await db.RelatedTasks.Where(link => link.TaskId == duplicateId || link.RelatedId == duplicateId).ToListAsync(cancellationToken);
         long[] moving = duplicateLinks.Where(link => link.TaskId == duplicateId).Select(link => link.RelatedId).Order().ToArray();
         if (moving.Length == 0)
@@ -65,6 +66,29 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         {
             db.RelatedTasks.AddRange(new RelatedTask { TaskId = originalId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = originalId });
             Record(new LinkChange(ActivityKind.RelatedTaskAdded, originalId, otherId), names);
+        }
+
+        merge.RemovedRelatedIds = moving;
+        merge.AddedRelatedIds = adding;
+    }
+
+    public async Task UndoMergeAsync(MergeChange merge, CancellationToken cancellationToken)
+    {
+        (long[] added, long originalId) = (merge.AddedRelatedIds, merge.OriginalId);
+        db.RelatedTasks.RemoveRange(await db.RelatedTasks
+            .Where(link => (link.TaskId == originalId && added.Contains(link.RelatedId)) || (link.RelatedId == originalId && added.Contains(link.TaskId)))
+            .ToListAsync(cancellationToken));
+        await changes.SaveSoFarAsync(cancellationToken);
+
+        long[] missing = await db.Tasks.IgnoreQueryFilters()
+            .Where(task => merge.RemovedRelatedIds.Contains(task.Id) && !db.RelatedTasks.Any(link => link.TaskId == merge.TaskId && link.RelatedId == task.Id))
+            .Select(task => task.Id).ToArrayAsync(cancellationToken);
+        foreach (long otherId in missing)
+        {
+            if (await CheckAsync(merge.TaskId, otherId, cancellationToken) is not null)
+                throw new RefusedException(Refusal.UndoChangedSince);
+
+            db.RelatedTasks.AddRange(new RelatedTask { TaskId = merge.TaskId, RelatedId = otherId }, new RelatedTask { TaskId = otherId, RelatedId = merge.TaskId });
         }
     }
 

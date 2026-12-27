@@ -67,6 +67,7 @@ public sealed class NamedItemsTests
         [typeof(ReassignmentRow)] = Of((nameof(ReassignmentRow.Name), "ReassignmentRow.Id"), (nameof(ReassignmentRow.StatusName), OF_TASK)),
         [typeof(MemberLoad)] = Of(),
         [typeof(ProjectSummary)] = Of((nameof(ProjectSummary.Name), "ProjectSummary.Id"), (nameof(ProjectSummary.TeamName), TEAMS)),
+        [typeof(ProjectTally)] = Of(),
         [typeof(TeamList)] = Of(),
         [typeof(TeamSummary)] = Of((nameof(TeamSummary.Name), TEAMS)),
         [typeof(TeamRights)] = Of(),
@@ -107,7 +108,7 @@ public sealed class NamedItemsTests
         [typeof(AppreciationsView)] = Of(),
         [typeof(AppreciationView)] = Of((nameof(AppreciationView.Name), PEOPLE), (nameof(AppreciationView.ThankedName), PEOPLE)),
         [typeof(TeamChoice)] = Of((nameof(TeamChoice.Name), TEAMS)),
-        [typeof(CommentView)] = Of((nameof(CommentView.BodyHtml), MENTIONS)),
+        [typeof(CommentView)] = Of((nameof(CommentView.BodyHtml), MENTIONS), (nameof(CommentView.Markdown), MARKDOWN)),
         [typeof(ActivityView)] = Of((nameof(ActivityView.From), "ActivityView.ProjectId or RelatedTaskId, or something of the task itself."), (nameof(ActivityView.To), "ActivityView.ProjectId or RelatedTaskId, or something of the task itself."), (nameof(ActivityView.Reason), "ActivityView.ReasonTaskId, or what somebody wrote on the task itself."), (nameof(ActivityView.Replaced), OF_COPY)),
         [typeof(RecordedDecisionSummary)] = Of((nameof(RecordedDecisionSummary.What), "RecordedDecisionSummary.ProjectId for a task; the project itself otherwise.")),
         [typeof(RecordedDecisionTaskView)] = Of((nameof(RecordedDecisionTaskView.Name), "RecordedDecisionTaskView.Id")),
@@ -144,6 +145,7 @@ public sealed class NamedItemsTests
         [typeof(StatusUpdateView)] = Of((nameof(StatusUpdateView.CurrentProgress), MARKDOWN), (nameof(StatusUpdateView.CurrentProgressHtml), MENTIONS), (nameof(StatusUpdateView.NextSteps), MARKDOWN), (nameof(StatusUpdateView.NextStepsHtml), MENTIONS)),
         [typeof(StatusUpdateSummary)] = Of((nameof(StatusUpdateSummary.Title), OF_COPY)),
         [typeof(ProgressSnapshot)] = Of(),
+        [typeof(PortfolioRollup)] = Of(),
     });
 
     [Fact]

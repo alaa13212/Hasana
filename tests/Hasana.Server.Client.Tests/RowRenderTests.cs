@@ -9,6 +9,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -34,8 +35,8 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     private const long FILLER = 100_000;
 
     private static readonly DateOnly DUE = new(2026, 12, 10);
-    private static readonly DateOnly NEXT_YEAR = new(2027, 1, 5);
-    private static readonly DateTimeOffset IN_NEXT_YEAR = new(2027, 1, 2, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly NEXT_YEAR = new(2027, 7, 5);
+    private static readonly DateTimeOffset IN_JUNE = new(2027, 6, 5, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>A change of each property a task's row holds, by the property's name.</summary>
     private static readonly Dictionary<string, Func<TaskRow, TaskRow>> CHANGES = new()
@@ -92,7 +93,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
 
     [Fact]
     public void Every_property_of_a_tasks_row_has_a_change_to_test() =>
-        Assert.Equal(typeof(TaskRow).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).Where(name => name != nameof(TaskRow.Id)).Order(), CHANGES.Keys.Order());
+        Assert.Equal(typeof(TaskRow).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).Where(name => name is not (nameof(TaskRow.Id) or nameof(TaskRow.IsBeingAdded))).Order(), CHANGES.Keys.Order());
 
     [Theory]
     [MemberData(nameof(TASK_CHANGES))]
@@ -163,24 +164,24 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         await ReadAgainAsync(page);
 
         Assert.Equal((1, 1), renders.Since());
-        Assert.All(page.FindAll(".check-circle"), check => Assert.True(check.HasAttribute("disabled")));
+        Assert.All(page.FindAll(".check-circle"), check => Assert.True(check.HasAttribute("aria-disabled")));
         Assert.Empty(page.FindAll(".task-lane .drag-handle"));
     }
 
     [Theory]
     [MemberData(nameof(LAYOUTS))]
-    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_of_its_year_without_one(bool isBoard)
+    public async Task A_new_day_renders_every_row_as_the_page_reads_again_and_writes_dates_that_came_near_without_their_year(bool isBoard)
     {
         _change = task => task with { DueDate = NEXT_YEAR };
         IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
-        Assert.Contains("5 Jan 2027", page.Find($"#{RowId(isBoard)}").TextContent);
+        Assert.Contains("5 Jul 2027", page.Find($"#{RowId(isBoard)}").TextContent);
         RowRenders renders = new(page);
 
-        Clock.SetUtcNow(IN_NEXT_YEAR);
+        Clock.SetUtcNow(IN_JUNE);
         await ReadAgainAsync(page);
 
         Assert.Equal((1, 1), renders.Since());
-        Assert.Contains("5 Jan", page.Find($"#{RowId(isBoard)}").TextContent);
+        Assert.Contains("5 Jul", page.Find($"#{RowId(isBoard)}").TextContent);
         Assert.DoesNotContain("2027", page.Find($"#{RowId(isBoard)}").TextContent);
     }
 
@@ -190,7 +191,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     {
         _change = task => task with { DueDate = NEXT_YEAR };
         IRenderedComponent<ProjectPage> page = ShowRows(isBoard);
-        FakeTimeProvider clock = new(IN_NEXT_YEAR);
+        FakeTimeProvider clock = new(IN_JUNE);
 
         await page.InvokeAsync(() => Services.GetRequiredService<IOrganisationCalendar>().Cascade
             .NotifyChangedAsync(new WorkingCalendar(new CalendarSettings([DayOfWeek.Sunday], "Asia/Riyadh"), clock)));
@@ -250,6 +251,23 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
         Assert.Equal(canEdit ? 1 : 0, page.FindAll($"#assignee-of-{CHANGED}").Count);
         Assert.Empty(page.FindAll("[aria-busy='true']"));
         Assert.Equal([2, .. Enumerable.Repeat(1, LONG - 1)], page.FindComponents<TaskFlags>().Select(flags => flags.RenderCount));
+    }
+
+    [Fact]
+    public async Task A_list_whose_rights_are_known_at_once_shows_its_first_rows_with_them_and_the_rest_once_those_are_drawn()
+    {
+        _rowCount = TaskRowEditing.FIRST_ROWS + 1;
+        TaskCompletionSource drawn = new();
+        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument { Drawn = drawn.Task });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForElement($"#assignee-of-{CHANGED}");
+        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
+
+        await page.InvokeAsync(drawn.SetResult);
+
+        page.WaitForElement($"#task-{FILLER + _rowCount - 2}");
+        Assert.Empty(page.FindAll("[aria-busy='true']"));
+        Assert.All(page.FindComponents<TaskFlags>(), flags => Assert.Equal(1, flags.RenderCount));
     }
 
     [Fact]
@@ -410,7 +428,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     private static IEnumerable<string> FirstRowIds() =>
-        Enumerable.Range(1, ListView.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
+        Enumerable.Range(1, TaskRowEditing.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
 
     private int SubtaskReads() => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default)).Count(id => id == CHANGED);
 

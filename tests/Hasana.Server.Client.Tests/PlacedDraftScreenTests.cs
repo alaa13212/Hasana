@@ -200,7 +200,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
 
         TaskCompletionSource<long> sending = Server.HoldNext<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default));
         comments.Find($"#status-update-comment-form-{UPDATE}").Submit();
-        comments.Find(body).Input("Looks good And more");
+        comments.Find(body).Input("And more");
         sending.SetResult(41);
 
         comments.WaitForAssertion(() => Assert.Equal("And more", comments.Find(body).GetAttribute("value")));
@@ -223,7 +223,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         pane.Find("#verdict-5-RequestChanges").Click();
 
         Assert.Equal("**Darker**", Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Comment);
-        pane.WaitForAssertion(() => Assert.Empty(pane.Find("#verdict-comment-5").GetAttribute("value") ?? string.Empty));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#verdict-comment-5")));
         Assert.Empty(pane.FindAll("#verdict-draft-5"));
     }
 
@@ -253,6 +253,7 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         UseLanguage("en");
         Review();
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        pane.Find("#verdict-5-Comment").Click();
         pane.Find("#verdict-comment-5").Input("Darker");
 
         Review(deliverable => deliverable with { CanAnswer = false });

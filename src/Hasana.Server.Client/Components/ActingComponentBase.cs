@@ -44,6 +44,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>When the stored copy that the last load showed was made; null when Hasana answered.</summary>
     protected DateTimeOffset? CopiedAt { get; private set; }
 
+    /// <summary>Whether the component has left the screen.</summary>
+    protected bool HasLeft => _isDisposed;
+
     /// <summary>The live items this component watches while it stays on screen.</summary>
     protected virtual IEnumerable<LiveItem> Watching => [];
 
@@ -157,6 +160,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             catch (RefusedException refused)
             {
                 Refusal = refused.Reason;
+                StateHasChanged();
             }
 
             _reading?.Forget();
@@ -184,6 +188,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             acting.TrySetResult();
         }
     }
+
+    /// <summary>Runs <paramref name="work" /> without holding up what asked for it, such as a button that waits until its click is dealt with.</summary>
+    protected void RunAside(Func<Task> work) => _ = RunAsideAsync(work);
 
     /// <summary>Reads a Form being filled in again, keeping the reason that is refused for, if any, and takes it over when it was changed meanwhile; whether it was.</summary>
     protected async Task<bool> TakeLatestAsync<TForm>(LatestForm<TForm> form)
@@ -277,6 +284,20 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         await Task.Yield();
         if (_loadVersion == version)
             await RunReloadAsync();
+    }
+
+    private async Task RunAsideAsync(Func<Task> work)
+    {
+        try
+        {
+            await work();
+            if (!_isDisposed)
+                StateHasChanged();
+        }
+        catch (Exception exception)
+        {
+            await DispatchExceptionAsync(exception);
+        }
     }
 
     private Task ReadForNewSourceAsync()

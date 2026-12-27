@@ -34,6 +34,13 @@ public sealed record SearchResults(
     /// <summary>The tasks behind a Report's number, and what they leave out of it.</summary>
     public static SearchResults OfReport(SearchGroup<TaskResult> tasks, ReportRemainder? remainder) => Empty with { Tasks = tasks, Remainder = remainder };
 
+    /// <summary>These results with what <paramref name="change" /> makes of the tasks found.</summary>
+    public SearchResults Changing(Func<IReadOnlyList<TaskResult>, IReadOnlyList<TaskResult>> change)
+    {
+        IReadOnlyList<TaskResult> changed = change(Tasks.Items);
+        return this with { Tasks = new SearchGroup<TaskResult>(changed, Tasks.Total + changed.Count - Tasks.Items.Count) };
+    }
+
     /// <summary>These results with their tasks after those of <paramref name="earlier" />, each task once.</summary>
     public SearchResults After(SearchResults earlier) =>
         this with { Tasks = Tasks with { Items = earlier.Tasks.Items.Concat(Tasks.Items).DistinctBy(task => task.Id).ToList() } };

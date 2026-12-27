@@ -8,7 +8,7 @@
 
 @if (CanMake || _templates is { Count: > 0 })
 {
-    <PageSection Heading="@Localizer["ProjectTemplates"]" Class="is-tabled">
+    <PageSection Heading="@Localizer["ProjectTemplates"]" Class="@($"is-tabled {Class}")">
         <Actions>
             @if (CanMake)
             {
@@ -46,6 +46,10 @@
     /// <summary>Whether the person works on the team's projects, and so makes templates for it.</summary>
     [Parameter]
     public bool CanMake { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     protected override async Task OnInitializedAsync()
     {

@@ -242,10 +242,10 @@ public sealed class EditorMenuTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "/", 16, "Heading 1")]
+    [InlineData("en", "/", 16, "Bulleted list")]
     [InlineData("en", "/li", 4, "Link")]
     [InlineData("en", "/quote", 1, "Quote")]
-    [InlineData("ar", "/", 16, "عنوان 1")]
+    [InlineData("ar", "/", 16, "قائمة نقطية")]
     [InlineData("ar", "/اقتباس", 1, "اقتباس")]
     [InlineData("ar", "/quote", 1, "اقتباس")]
     [InlineData("ar", "/heading 2", 1, "عنوان 2")]

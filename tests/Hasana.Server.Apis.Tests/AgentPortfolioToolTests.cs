@@ -63,7 +63,7 @@ public sealed class AgentPortfolioToolTests(PostgresContainer postgres) : IAsync
         PortfolioDetail read = await outsider.ReadAsync<PortfolioDetail>("get_portfolio", new { portfolioId = programme });
 
         NestedPortfolioRow row = Assert.Single(read.Portfolios);
-        Assert.Equal(("Launches", new PortfolioRollup(0, 0, 0, null), 1), (row.Name, row.Rollup, read.HiddenItemCount));
+        Assert.Equal(("Launches", new PortfolioRollup(0, 0, 0, null) { ProjectCount = 1, UnsaidCount = 1 }, 1), (row.Name, row.Rollup, read.HiddenItemCount));
     }
 
     [Fact]

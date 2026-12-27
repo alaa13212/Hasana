@@ -65,7 +65,8 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Assert.Equal(heading, page.Find("h1").TextContent.Trim());
         Assert.Equal(find, page.Find("#find-offered-form").GetAttribute("aria-label"));
         Assert.Equal(["Art", "Film"], page.FindAll("h2").Select(team => team.TextContent));
-        Assert.Equal([$"/forms/{BANNER_KEY}", $"/forms/{VIDEO_KEY}"], page.FindAll($"#offered-by-{ART} a").Select(link => link.GetAttribute("href")));
+        Assert.Equal([$"/forms/{BANNER_KEY}", $"/forms/{VIDEO_KEY}"], page.FindAll($"#offered-by-{ART} li a").Select(link => link.GetAttribute("href")));
+        Assert.Equal(["/teams/1", "/teams/6"], page.FindAll("h2 a").Select(link => link.GetAttribute("href")));
         AssertFitsAPhone(page);
 
         Assert.Equal([VIDEO], FindBy("فيديو"));
@@ -79,6 +80,23 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
             page.Find("#find-offered-form").Input(words);
             return page.FindAll("[id^=offered-form-]:is(a)").Select(link => long.Parse(link.Id!.Split('-')[^1])).ToList();
         }
+    }
+
+    [Fact]
+    public void Enter_opens_the_first_form_found_and_a_form_says_what_it_is_for()
+    {
+        Offer([OFFERED[0] with { Introduction = "Ask for artwork" }, .. OFFERED[1..]]);
+        IRenderedComponent<RequestWorkPage> page = Render<RequestWorkPage>();
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string address = navigation.Uri;
+        Assert.Equal(["Ask for artwork"], page.FindAll(".offered-form-about").Select(about => about.TextContent));
+
+        page.Find("#find-offered-form").KeyDown("Enter");
+        Assert.Equal(address, navigation.Uri);
+        page.Find("#find-offered-form").Input("فيديو");
+        page.Find("#find-offered-form").KeyDown("Enter");
+
+        Assert.EndsWith($"/forms/{VIDEO_KEY}", navigation.Uri, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -100,7 +118,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     public void The_sidebar_and_the_Create_menu_lead_to_Request_work_while_a_team_offers_a_form(string code, string words, string create)
     {
         UseLanguage(code);
-        Assert.Empty(Render<MainLayout>().FindAll("#nav-request-work, #create-menu"));
+        Assert.Empty(Render<MainLayout>().FindAll("#nav-request-work"));
         Server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), true);
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
@@ -122,7 +140,9 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.NotEmpty(shell.FindAll("#account-menu"));
-        Assert.Empty(shell.FindAll("#nav-request-work, #create-menu"));
+        Assert.Empty(shell.FindAll("#nav-request-work"));
+        shell.Find("#create-menu").Click();
+        Assert.Empty(shell.FindAll("#create-request-work"));
     }
 
     [Theory]

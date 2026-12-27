@@ -1,0 +1,60 @@
+@typeparam TValue
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inherits FocusablePickerBase<TValue>
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"assignee-field {Class}".TrimEnd())">
+    <span class="@(IsLabelHidden ? "label sr-only" : "label")">@Label</span>
+    <PropertyPicker TValue="TValue" Id="@Id" Class="assignee-field-picker" Label="@Label" ButtonLabel="@Localizer["SettingValue", Label.Isolated(), ItemText(Value!).Isolated()]" Items="Choices" ItemText="ItemText"
+                    SearchLabel="@Localizer[Kind.SearchLabel()]" EmptyText="@Localizer["NothingToPick"]" EmptyIcon="Kind.Icon()" IsDisabled="IsDisabled" IsFocused="IsFocused" Value="Value" ValueChanged="PickAsync">
+        <Leading Context="item">
+            @if (Kind == NamedKind.Person && item is long personId)
+            {
+                <PersonAvatar PersonId="personId" Name="@ItemText(item)" IsSmall="true"/>
+            }
+            else if (Kind == NamedKind.Project && item is long projectId)
+            {
+                <NameTile ItemId="projectId" Name="@ItemText(item)" IsSmall="true"/>
+            }
+            else
+            {
+                <Icon Name="Kind.Icon()" Class="property-icon size-4"/>
+            }
+        </Leading>
+    </PropertyPicker>
+</div>
+
+@code {
+    /// <summary>The button's element id, which the ids of the picker's parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What sort of thing the items are the ids of.</summary>
+    [Parameter, EditorRequired]
+    public NamedKind Kind { get; set; }
+
+    /// <summary>The id picked now.</summary>
+    [Parameter]
+    public TValue? Value { get; set; }
+
+    /// <summary>Classes added to the picker; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether the label is read by screen readers only.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
+
+    /// <summary>Whether an item that is no id is listed too, as a choice of its own.</summary>
+    [Parameter]
+    public bool IsNoneOffered { get; set; }
+
+    private IReadOnlyList<TValue> Choices => IsNoneOffered ? Items : Items.Where(item => item is not null).ToList();
+
+    private Task PickAsync(TValue item)
+    {
+        Value = item;
+        return ValueChanged.InvokeAsync(item);
+    }
+}

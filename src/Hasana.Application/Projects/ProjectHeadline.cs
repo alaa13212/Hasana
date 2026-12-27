@@ -1,3 +1,4 @@
+using Hasana.Application.Portfolios;
 using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
@@ -20,6 +21,27 @@ public sealed record ProjectHeadline(
     public static ProjectHeadline From(Project project, ProjectHeadlineReadout readout) =>
         new(project.Kind, project.IsCompleted, readout.Tally.TaskCount, readout.Tally.CompletedTaskCount, readout.Tally.Status, project.TargetFinish,
             project.IsLateOn(readout.Today), readout.Backlog);
+
+    /// <summary>Whether a portfolio counts the project by <paramref name="standing" />.</summary>
+    public bool IsCountedAs(PortfolioStanding standing) => standing switch
+    {
+        PortfolioStanding.OnTrack => Status == StatusUpdateValue.OnTrack,
+        PortfolioStanding.AtRisk => Status == StatusUpdateValue.AtRisk,
+        PortfolioStanding.OffTrack => Status == StatusUpdateValue.OffTrack,
+        PortfolioStanding.OnHold => Status == StatusUpdateValue.OnHold,
+        PortfolioStanding.Ended => Status is StatusUpdateValue.Complete or StatusUpdateValue.Dropped,
+        PortfolioStanding.Unsaid => Kind == ProjectKind.Delivery && Status is null,
+        _ => IsLate,
+    };
+
+    /// <summary>The headline once <paramref name="edit" /> is made.</summary>
+    public ProjectHeadline With(ProjectEditBase edit) => edit switch
+    {
+        ProjectEditBase.ToStatus { Status: StatusUpdateValue.Complete } => this with { Status = StatusUpdateValue.Complete, IsCompleted = true, IsLate = false },
+        ProjectEditBase.ToStatus said => this with { Status = said.Status, IsCompleted = false },
+        ProjectEditBase.ToDates dates => this with { TargetFinish = dates.TargetFinishFrom(TargetFinish), IsLate = !IsCompleted && dates.TargetFinishFrom(TargetFinish) < dates.Today },
+        _ => this,
+    };
 }
 
 /// <summary>What a project's headline is counted from: its tally of tasks, the workspace's today and, for a Backlog, its Backlog health.</summary>

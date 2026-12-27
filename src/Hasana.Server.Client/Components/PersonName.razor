@@ -1,0 +1,12 @@
+@using Hasana.Application.People
+
+<a class="link" href="@PersonLink.PathOf(PersonId)"><UserText Text="@Name"/></a>
+
+@code {
+    /// <summary>The id of the person, whose page the name opens.</summary>
+    [Parameter, EditorRequired]
+    public long PersonId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+}

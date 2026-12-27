@@ -1,0 +1,221 @@
+@typeparam TModel where TModel : class
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (!IsOpenedElsewhere)
+{
+    <button id="@OpenId" type="button" hidden="@_isSending" class="@($"btn {ButtonClass}")" aria-expanded="@(IsShown ? "true" : "false")" aria-controls="@(IsShown ? Id : null)" @onclick="ToggleAsync">
+        @if (ButtonContent is not null)
+        {
+            @ButtonContent
+        }
+        else
+        {
+            <Icon Name="ButtonIcon" Class="size-4"/>
+            <span>@Title</span>
+        }
+    </button>
+}
+@if (_isOpen)
+{
+    <DialogPlace Section="@Section">
+        <div id="@Id" class="@($"inline-form {Class}".TrimEnd())" role="group" aria-label="@Title" data-closes-on-escape="true" hidden="@_isSending" @onkeydown="CloseOnEscapeAsync">
+            @Header
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnAnswerChanged="() => _leaving?.Refresh()">
+                <ChildContent>
+                    <FormSection>
+                        @ChildContent
+                    </FormSection>
+                </ChildContent>
+                <Buttons Context="isSending">
+                    <SubmitButton Id="@SubmitId" Class="btn-primary btn-sm" Text="@(SubmitText ?? Title)" IsSending="isSending"/>
+                    <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm" Text="@Localizer["Cancel"]" OnClick="CloseAsync"/>
+                </Buttons>
+            </RefusalForm>
+        </div>
+        @if (IsUnsaved is not null)
+        {
+            <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => !_isSending && IsUnsaved()"/>
+        }
+    </DialogPlace>
+}
+
+@code {
+    private const string ESCAPE_KEY = "Escape";
+
+    private LeaveUnsaved? _leaving;
+    private bool _isOpen;
+    private bool _isSending;
+
+    /// <summary>The element id to move focus to after the next render; null for none.</summary>
+    private string? _toFocus;
+
+    /// <summary>Whether focus goes to the button that opens the form after the next render, unless something else has it.</summary>
+    private bool _isLeft;
+
+    /// <summary>The form's element id, which the ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the form makes or changes, which its button and, unless <see cref="SubmitText" /> is set, its submit button say.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The answers; another model starts the form again.</summary>
+    [Parameter, EditorRequired]
+    public TModel Model { get; set; } = null!;
+
+    /// <summary>Sends answers that pass their rules to the server; the form is out of sight meanwhile, and back with the reason when they are refused.</summary>
+    [Parameter, EditorRequired]
+    public Func<TModel, Task> Send { get; set; } = null!;
+
+    /// <summary>The words on the submit button; null for the title.</summary>
+    [Parameter]
+    public string? SubmitText { get; set; }
+
+    /// <summary>The icon on the button that opens the form.</summary>
+    [Parameter]
+    public IconName ButtonIcon { get; set; } = IconName.Plus;
+
+    /// <summary>The classes of the button that opens the form.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost btn-sm";
+
+    /// <summary>What the button that opens the form shows in place of its icon and title; null for those.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
+
+    /// <summary>Whether something other than a button of its own opens the form.</summary>
+    [Parameter]
+    public bool IsOpenedElsewhere { get; set; }
+
+    /// <summary>The element id that takes focus as the form opens, or once <see cref="OnOpening" /> has run when that changes it; null for the submit button.</summary>
+    [Parameter]
+    public string? FocusId { get; set; }
+
+    /// <summary>Classes added to the form; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>The section outlet the form stands in, as <see cref="DialogPlace.Section" /> tells; null to stand after its button.</summary>
+    [Parameter]
+    public string? Section { get; set; }
+
+    /// <summary>Runs as the form opens, such as to read what it offers.</summary>
+    [Parameter]
+    public EventCallback OnOpening { get; set; }
+
+    /// <summary>Runs once the server accepted the answers.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Runs when the person closes the form without sending it.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    /// <summary>Whether the form holds answers that closing it would lose, which the person is then asked about; null for one that never asks.</summary>
+    [Parameter]
+    public Func<bool>? IsUnsaved { get; set; }
+
+    /// <summary>What stands above the answers, such as a choice of which form it is; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>The form's fields.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private bool IsShown => _isOpen && !_isSending;
+
+    private string OpenId => OpenIdOf(Id);
+
+    private string SubmitId => $"{Id}-submit";
+
+    /// <summary>The element id of the button that opens the form with <paramref name="id" />.</summary>
+    public static string OpenIdOf(string id) => $"{id}-open";
+
+    /// <summary>Opens the form, or moves focus to it when it is open; does nothing while it is sent.</summary>
+    public async Task OpenAsync()
+    {
+        if (_isSending)
+            return;
+
+        string first = FocusId ?? SubmitId;
+        _toFocus = first;
+        bool isOpening = !_isOpen;
+        _isOpen = true;
+        StateHasChanged();
+        if (!isOpening)
+            return;
+
+        await OnOpening.InvokeAsync();
+
+        // The parent renders what it read, with a new FocusId, only once the press that opened the form is handled.
+        await Task.Yield();
+        if (!_isOpen || (FocusId ?? SubmitId) == first)
+            return;
+
+        _toFocus = FocusId ?? SubmitId;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_isLeft)
+        {
+            _isLeft = false;
+            await Elements.FocusIfLostAsync(OpenId);
+        }
+
+        if (_toFocus is not { } focused)
+            return;
+
+        _toFocus = null;
+        if (IsShown)
+            await Elements.RevealAsync(Id);
+
+        await Elements.FocusAsync(focused);
+    }
+
+    private Task ToggleAsync() => IsShown ? CloseAsync() : OpenAsync();
+
+    private Task CloseOnEscapeAsync(KeyboardEventArgs args) => args.Key == ESCAPE_KEY ? CloseAsync() : Task.CompletedTask;
+
+    /// <summary>Closes the form, asking first when that loses answers.</summary>
+    private Task CloseAsync() => _leaving is null ? CloseNowAsync() : _leaving.AskBeforeAsync(CloseNowAsync);
+
+    private async Task CloseNowAsync()
+    {
+        _isOpen = false;
+        _toFocus = OpenId;
+        StateHasChanged();
+        await OnClosed.InvokeAsync();
+    }
+
+    private async Task SendAsync(TModel model)
+    {
+        _isSending = true;
+        StateHasChanged();
+        try
+        {
+            await Send(model);
+        }
+        catch (RefusedException)
+        {
+            _isSending = false;
+            _toFocus = SubmitId;
+            StateHasChanged();
+            throw;
+        }
+    }
+
+    private Task AcceptedAsync()
+    {
+        _isSending = false;
+        _isOpen = false;
+        _isLeft = true;
+        return OnAccepted.InvokeAsync();
+    }
+}

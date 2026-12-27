@@ -4,4 +4,7 @@ namespace Hasana.Application.Tasks;
 public sealed class TaskRowRightsQuery
 {
     public List<long> TaskIds { get; set; } = [];
+
+    /// <summary>What the pane of <paramref name="task" /> asks of its subtasks.</summary>
+    public static TaskRowRightsQuery OfSubtasks(TaskDetail task) => new() { TaskIds = task.Subtasks.Select(subtask => subtask.Id).ToList() };
 }

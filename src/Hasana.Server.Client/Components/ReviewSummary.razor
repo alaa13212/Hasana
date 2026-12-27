@@ -15,6 +15,10 @@
     {
         <span>@Localizer[GitHubStanding(pull)]</span>
     }
+    else if (Outcome == ReviewOutcome.Pending && Count.Needed == 0 && !Waiting.Any())
+    {
+        <span>@Localizer["NobodyAskedToReview"]</span>
+    }
     else if (Outcome is ReviewOutcome.Pending or ReviewOutcome.Approved)
     {
         <span>@Localizer["ApprovedCount".PluralKey(Count.Approved), Count.Approved, Count.Needed]</span>

@@ -1,4 +1,3 @@
-using Hasana.Application.Intake;
 using Hasana.Application.Tasks;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Undo;
@@ -13,13 +12,6 @@ public static class UndoableStatusExtensions
     {
         TaskStatusForm form = new() { TaskId = request.TaskId, Status = request.Status, IsNoticeHeld = true };
         offers.OfferStatus(request.Name, await tasks.SetStatusAsync(form, CancellationToken.None));
-    }
-
-    /// <summary>Declines a task in triage as <paramref name="decline" /> asks.</summary>
-    public static async Task DeclineAsync(this IUndoOffers offers, IIntakeService intake, TaskDecline decline)
-    {
-        decline.Form.IsNoticeHeld = true;
-        offers.OfferStatus(decline.TaskName, await intake.DeclineAsync(decline.Form, CancellationToken.None));
     }
 
     /// <summary>Offers to undo <paramref name="change" /> of the task named <paramref name="taskName" />, unless it offers no Undo.</summary>

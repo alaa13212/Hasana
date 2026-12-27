@@ -6,6 +6,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,7 +37,7 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         Assert.Equal([blank, "إصدار (\u2068Art\u2069)", "Ideas box (\u2068الشخصيات\u2069)"], page.FindAll("#project-template option").Select(option => option.TextContent));
         page.Find("#project-template").Change("1");
 
-        Assert.Equal(owner, LabelOf(page, "project-owner"));
+        Assert.Equal(owner, page.LabelOf("project-owner"));
         Assert.Equal([start, finish], new[] { "project-start", "project-target-finish" }.Select(id => page.Find($"label[for={id}]").TextContent));
         Assert.Empty(page.FindAll("#project-kind, #project-visibility"));
         AssertFitsAPhone(page);
@@ -49,10 +50,10 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
 
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
 
-        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.DoesNotContain("Engineering", page.OptionsOf("project-team"));
         page.Find("#project-template").Change("1");
-        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
-        Assert.Contains("Art", page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.DoesNotContain("Engineering", page.OptionsOf("project-team"));
+        Assert.Contains("Art", page.OptionsOf("project-team"));
     }
 
     [Fact]
@@ -93,10 +94,10 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         page.Find("#project-template").Change("2");
         Assert.Empty(page.FindAll("#project-start, #project-target-finish"));
 
-        page.Find("#project-team").Change("3");
+        page.Pick("project-team", 2);
 
-        Assert.Equal(2, page.FindAll("#project-owner option").Count);
-        Assert.Equal("0", page.Find("#project-owner").GetAttribute("value"));
+        Assert.Single(page.OptionsOf("project-owner"));
+        Assert.DoesNotContain(ME.Name, page.PickedIn("project-owner"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -119,7 +120,7 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
             DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.ENGINEERING ? TemplateAnswers.WORKS_ON_PROJECTS : TeamRights.NONE));
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
         page.Find("#project-template").Change("1");
-        Assert.Equal(["Choose a team", "Engineering"], page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.Equal(["Engineering"], page.OptionsOf("project-team"));
 
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
 

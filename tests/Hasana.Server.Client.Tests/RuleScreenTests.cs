@@ -102,6 +102,22 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Assert.Equal([$"rule-handle-{STARTS}"], _elements.Focused);
     }
 
+    [Fact]
+    public void A_deleted_rule_leaves_at_once_and_comes_back_with_the_reason_when_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> deleting = Server.Hold<IRuleService>(service => service.DeleteRuleAsync(default, default));
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        page.Find($"#rule-actions-{STARTS}-button").Click();
+
+        page.Find($"#rule-delete-{STARTS}-confirm").Click();
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#rule-{STARTS}")));
+        deleting.SetException(new RefusedException(Refusal.UnknownRule));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll($"#rule-{STARTS}")));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [InlineData("en", "Switch off")]
     [InlineData("ar", "إيقاف")]
