@@ -429,12 +429,6 @@ export function enableResizing(separatorId) {
         root.style.setProperty(PANE_WIDTH, `${Math.round(width)}px`);
     }
 
-    /** Keeps the width the pane really has, which the page beside it may hold below the one asked for. */
-    function keep(width) {
-        resize(width);
-        storeWidth(root.style.getPropertyValue(PANE_WIDTH));
-    }
-
     separator.addEventListener("pointerdown", event => {
         event.preventDefault();
         separator.setPointerCapture(event.pointerId);
@@ -446,10 +440,7 @@ export function enableResizing(separatorId) {
         const { left, right } = pane.getBoundingClientRect();
         resize(isRightToLeft ? event.clientX - left : right - event.clientX);
     });
-    separator.addEventListener("lostpointercapture", () => {
-        if (root.style.getPropertyValue(PANE_WIDTH))
-            keep(pane.getBoundingClientRect().width);
-    });
+    separator.addEventListener("lostpointercapture", () => storeWidth(root.style.getPropertyValue(PANE_WIDTH)));
     separator.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
             return;
@@ -457,7 +448,7 @@ export function enableResizing(separatorId) {
         event.preventDefault();
         const isWider = (event.key === "ArrowLeft") !== isRightToLeft;
         resize(pane.getBoundingClientRect().width + (isWider ? KEY_STEP_PX : -KEY_STEP_PX));
-        keep(pane.getBoundingClientRect().width);
+        storeWidth(root.style.getPropertyValue(PANE_WIDTH));
     });
     separator.addEventListener("dblclick", () => {
         root.style.removeProperty(PANE_WIDTH);

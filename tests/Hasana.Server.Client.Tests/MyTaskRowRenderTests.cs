@@ -90,6 +90,25 @@ public sealed partial class MyTaskRowRenderTests : LocalisedContextBase
         AssertShownAsAfresh(page, RowId(CHANGED, isBoard));
     }
 
+    [Fact]
+    public async Task A_list_whose_rights_are_known_at_once_shows_its_first_rows_and_the_rest_once_those_are_drawn()
+    {
+        TaskCompletionSource drawn = new();
+        _document.Drawn = drawn.Task;
+        List<MyTaskRow> rows = Enumerable.Range(1, TaskRowEditing.FIRST_ROWS + 1).Select(id => new MyTaskRow(new TaskRow(id, $"Shot {id}", WorkStatus.ToDo, 0), null, true)).ToList();
+        MyTaskGroup second = MyTaskLists.Group(rows[^1]) with { SectionId = SECTION, Name = "Later" };
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([MyTaskLists.Group([.. rows.SkipLast(1)]), second]));
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        page.WaitForElement("#my-task-1");
+        Assert.Equal(TaskRowEditing.FIRST_ROWS, page.FindAll("li[id^=my-task-]").Count);
+        Assert.Equal(string.Empty, page.Find(".list-empty").TextContent);
+
+        await page.InvokeAsync(drawn.SetResult);
+
+        page.WaitForElement($"#my-task-{rows.Count}");
+        Assert.Empty(page.FindAll(".list-empty"));
+    }
+
     [Theory]
     [MemberData(nameof(LAYOUTS))]
     public void Opening_and_closing_a_task_renders_its_row_alone(bool isBoard)
