@@ -1,25 +1,20 @@
 @using Hasana.Application.Reports
 @using Hasana.Server.Client.Reports
-@inject IStringLocalizer<Strings> Localizer
 
-@if (Lead is not null || Reports.Count > 0)
+@if (Reports.Count > 0)
 {
     <PageSection Id="@Id" Heading="@Heading">
         <ul class="report-cards" aria-label="@Heading">
-            @Lead
             @foreach (ReportLink report in Reports)
             {
-                <ReportCard @key="report.Subject" Id="@($"{Id}-{report.Key}")" Href="@report.Path" Detail="@report.DetailIn(Localizer)">
-                    <Tile><NameTile ItemId="report.Subject.Id" Name="@report.Name"/></Tile>
-                    <ChildContent><UserText Text="@report.Name"/></ChildContent>
-                </ReportCard>
+                <ReportCard @key="report.Subject" Id="@($"{Id}-{report.Key}")" Report="report" Glance="Glances.Of(report.Subject)" IsReading="IsAwaited(report)"/>
             }
         </ul>
     </PageSection>
 }
 
 @code {
-    /// <summary>The section's element id, which its rows' ids start with.</summary>
+    /// <summary>The section's element id, which its cards' ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
@@ -27,11 +22,15 @@
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
 
-    /// <summary>The Reports it lists; the section is left out when there are none and no <see cref="Lead" />.</summary>
+    /// <summary>The Reports it lists; the section is left out when there are none.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ReportLink> Reports { get; set; } = [];
 
-    /// <summary>A card before those of the Reports; null for none.</summary>
-    [Parameter]
-    public RenderFragment? Lead { get; set; }
+    /// <summary>The main figures read so far.</summary>
+    [Parameter, EditorRequired]
+    public ReportGlances Glances { get; set; } = ReportGlances.NONE;
+
+    /// <summary>Whether the figures of a Report are still to come.</summary>
+    [Parameter, EditorRequired]
+    public Func<ReportLink, bool> IsAwaited { get; set; } = null!;
 }

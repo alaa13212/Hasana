@@ -1,7 +1,8 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<a id="@Id" class="@($"overview-fact {(IsProblem ? "is-problem" : null)}".TrimEnd())" href="@Href" aria-label="@Localizer["OverviewCountLink", Text.Isolated(), Count]">
+<a id="@Id" class="@($"overview-fact {(IsProblem ? "is-problem" : null)}".TrimEnd())" href="@Href" aria-label="@Localizer["OverviewCountLink".PluralKey(Count), Text.Isolated(), Count]">
     <span class="fact-name">@Text</span>
     <span class="fact-value" aria-hidden="true">@Count</span>
 </a>

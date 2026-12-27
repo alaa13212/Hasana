@@ -64,6 +64,26 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_list_asked_unfolded_holds_every_goal_under_its_top_goals_as_the_filters_leave_them()
+    {
+        GoalsQuery query = OfArt();
+        query.IsUnfolded = true;
+
+        GoalList list = await ReadAsync(_omar, query);
+
+        Assert.Equal([_growth], IdsOf(list.Goals));
+        Assert.Equal([_installs, _airFirst], IdsOf(list.SubgoalsOf(_growth)));
+        Assert.Equal([_android], IdsOf(list.SubgoalsOf(_installs)));
+        Assert.False(list.IsOpened(_airFirst));
+        Assert.Equal(list.Total, list.Goals.Count + list.Opened.Sum(opened => opened.Subgoals.Count));
+        await CloseAsync(_android);
+        Assert.Equal([_growth], (await ReadAsync(_omar, query)).Opened.Select(opened => opened.GoalId));
+        query.OpenedIds = Enumerable.Range(1, GoalsQuery.MAX_OPENED - 1).Select(number => TestWorkspace.UNKNOWN_ID + number).ToArray();
+        query.IsClosedShown = true;
+        Assert.Equal([_growth], (await ReadAsync(_omar, query)).Opened.Select(opened => opened.GoalId));
+    }
+
+    [Fact]
     public async Task Each_goal_says_how_far_it_is_whatever_is_folded()
     {
         await Progress(_lina).SetMeasureAsync(new GoalMeasureForm { GoalId = _installs, Kind = GoalMeasureKind.Percentage, Start = 0, Target = 100 }, Ct);

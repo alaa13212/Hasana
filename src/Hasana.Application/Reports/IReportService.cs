@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Reports;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authorization;
 
@@ -37,4 +38,15 @@ public interface IReportService
     /// </summary>
     [Authorize]
     Task<WorkReport> GetPortfolioAsync(long portfolioId, ReportQuery query, CancellationToken cancellationToken);
+
+    /// <summary>The main figures of the caller's own Report.</summary>
+    [Authorize]
+    Task<ReportGlance> GetMyGlanceAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The main figures of the Report of <paramref name="subject" />, not remembered as opened; refuses with <see cref="Refusal.UnknownTeam" />,
+    ///     <see cref="Refusal.ReportNotAllowed" />, <see cref="Refusal.UnknownProject" /> and <see cref="Refusal.UnknownPortfolio" />.
+    /// </summary>
+    [Authorize]
+    Task<ReportGlance> GetGlanceAsync(ReportSubject subject, CancellationToken cancellationToken);
 }

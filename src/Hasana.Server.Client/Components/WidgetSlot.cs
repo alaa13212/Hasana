@@ -15,18 +15,20 @@ public sealed record WidgetSlot(WidgetPlace Place, WidgetKind? Previous, WidgetK
     /// <summary>The ids of the teams the Widget is told to be about, as one text; null when it follows the person's own.</summary>
     public string? TeamsKey => Place.TeamIds is { } teamIds ? string.Join(',', teamIds) : null;
 
-    /// <summary>The slots of <paramref name="arrangement" /> in order, a half with none beside it filling its row.</summary>
-    public static IReadOnlyList<WidgetSlot> ListOf(WidgetArrangement arrangement)
+    /// <summary>The slots of <paramref name="arrangement" /> in order. A half fills its row when none stands beside it, and so do both halves of a row when only one of them is of <paramref name="quiet" />.</summary>
+    public static IReadOnlyList<WidgetSlot> ListOf(WidgetArrangement arrangement, IReadOnlySet<WidgetKind> quiet)
     {
         List<WidgetSlot> slots = [];
         IReadOnlyList<WidgetPlace> places = arrangement.Places;
-        bool isSecondHalf = false;
+        WidgetPlace? firstHalf = null;
         for (int index = 0; index < places.Count; index++)
         {
+            WidgetPlace place = places[index];
             WidgetPlace? next = places.ElementAtOrDefault(index + 1);
-            bool isWide = places[index].IsFullWidth || (!isSecondHalf && next is null or { IsFullWidth: true });
-            slots.Add(new WidgetSlot(places[index], index > 0 ? places[index - 1].Kind : null, next?.Kind, isWide));
-            isSecondHalf = !isWide && !isSecondHalf;
+            WidgetPlace? beside = place.IsFullWidth ? null : firstHalf ?? (next is { IsFullWidth: false } ? next : null);
+            bool isWide = beside is null || quiet.Contains(place.Kind) != quiet.Contains(beside.Kind);
+            slots.Add(new WidgetSlot(place, index > 0 ? places[index - 1].Kind : null, next?.Kind, isWide));
+            firstHalf = beside is not null && firstHalf is null ? place : null;
         }
 
         return slots;

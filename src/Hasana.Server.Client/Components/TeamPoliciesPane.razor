@@ -58,7 +58,7 @@
                         <p id="preview-claiming">@(_form.IsClaimingAllowed ? Localizer["PreviewClaimingOn"] : Localizer["PreviewClaimingOff"])</p>
                         <p id="preview-form-required">@FormRequirementPreview</p>
                         <p id="preview-dispatchers">@DispatcherPreview()</p>
-                        <p id="preview-triage-target">@Localizer["PreviewTriageTarget", Math.Max(1, _form.TriageTargetWorkingDays)]</p>
+                        <p id="preview-triage-target">@Localizer["PreviewTriageTarget".PluralKey(PreviewedTarget), PreviewedTarget]</p>
                     </section>
                 }
                 else
@@ -74,7 +74,7 @@
                             @FormRequirementIdle
                         </dd>
                         <dt>@Localizer.Name(TeamPolicy.TriageTarget)</dt>
-                        <dd>@Localizer["WorkingDaysCount", _policies.Shown.TriageTargetWorkingDays]</dd>
+                        <dd>@Localizer["DurationWorkingDays".PluralKey(_policies.Shown.TriageTargetWorkingDays), _policies.Shown.TriageTargetWorkingDays]</dd>
                         <dt>@Localizer.Name(TeamPolicy.Dispatchers)</dt>
                         <dd>
                             @if (_policies.Shown.Dispatchers.Count == 0)
@@ -110,6 +110,9 @@
 
     /// <summary>The id of what was added last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
+
+    /// <summary>The Triage target the preview tells, in working days.</summary>
+    private int PreviewedTarget => Math.Max(1, _form.TriageTargetWorkingDays);
 
     /// <summary>The id of the team whose policies are shown.</summary>
     [Parameter, EditorRequired]

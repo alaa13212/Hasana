@@ -61,6 +61,9 @@ public static class ReportAddress
     /// <summary>The day that <paramref name="text" /> writes; null for none or no date.</summary>
     public static DateOnly? ReadDay(string? text) => text.TryParseIsoDate(out DateOnly day) ? day : null;
 
+    /// <summary>The address of the Report at <paramref name="path" /> opened on <paramref name="period" />.</summary>
+    public static string On(string path, ReportPeriod period) => NAMES.TryGetValue(period, out string? name) ? $"{path}{(path.Contains('?', StringComparison.Ordinal) ? '&' : '?')}{PERIOD_QUERY}={name}" : path;
+
     /// <summary>What the address holds for <paramref name="period" /> with the reader's own <paramref name="dates" />.</summary>
     public static Dictionary<string, object?> Write(ReportPeriod period, DateRange dates) => new()
     {

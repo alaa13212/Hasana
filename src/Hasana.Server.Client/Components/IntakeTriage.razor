@@ -328,8 +328,8 @@
         {
             { TotalMinutes: < 1 } => Localizer["IntakeAgeNow"],
             { TotalHours: < 1 } => Localizer["IntakeAgeMinutes", ((int)waited.TotalMinutes).ToString(CultureInfo.CurrentCulture)],
-            { TotalDays: < 1 } => Localizer["IntakeAgeHours", ((int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)],
-            _ => Localizer["IntakeAgeDays", ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)],
+            { TotalDays: < 1 } => Localizer["IntakeAgeHours".PluralKey((int)waited.TotalHours), ((int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)],
+            _ => Localizer["IntakeAgeDays".PluralKey((int)waited.TotalDays), ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)],
         };
     }
 

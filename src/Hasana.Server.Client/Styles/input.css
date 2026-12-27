@@ -3329,19 +3329,87 @@
         gap: 1rem;
     }
 
+    main:has(.reports) {
+        background: var(--color-base-200);
+    }
+
+    .reports {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        inline-size: 100%;
+        max-inline-size: 74rem;
+        margin-inline: auto;
+    }
+
+    .reports .report-figures {
+        padding: 0;
+    }
+
     .report-cards {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
         gap: 0.75rem;
     }
 
     .report-card {
         display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    .report-card-head {
+        display: flex;
         align-items: center;
         gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--color-base-300);
-        border-radius: var(--radius-box);
+    }
+
+    .report-card-figures {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .report-card-figures .report-figure {
+        padding: 0;
+    }
+
+    .report-card-facts {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    /* As tall as the figures it stands for. */
+    .report-card-wait {
+        block-size: 7.25rem;
+    }
+
+    /* A bar for each week, the last one the latest. */
+    .week-bars {
+        display: flex;
+        flex: none;
+        align-items: flex-end;
+        gap: 0.25rem;
+        block-size: 2.75rem;
+    }
+
+    .week-bar {
+        inline-size: 0.75rem;
+        block-size: max(var(--share), 0.2rem);
+        border-radius: 0.2rem 0.2rem 0 0;
+        background: color-mix(in oklab, var(--color-primary) 45%, transparent);
+    }
+
+    .week-bar:last-child {
+        background: var(--color-primary);
+    }
+
+    .week-bar.is-none {
+        background: var(--color-base-300);
     }
 
     .report-card-words {
@@ -6026,7 +6094,7 @@
     .owning-team-link {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
+        gap: 0.5rem;
         min-inline-size: 0;
         border-radius: var(--radius-field);
         color: var(--color-base-content);
@@ -6036,13 +6104,13 @@
 
     .page-facts > .owning-team {
         flex: none;
-        gap: 0.25rem;
+        gap: 0.15rem;
         color: var(--color-base-content);
         font-weight: 500;
     }
 
-    .owning-team > .cell-edit {
-        margin-inline-end: 0;
+    .page-facts > .owning-team > .cell-edit {
+        margin-inline: 0;
     }
 
     .owning-team .cell-button {
@@ -8514,6 +8582,21 @@
         border-radius: 999px;
     }
 
+    .portfolio-mix {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.3rem;
+        padding-block: 0.4rem;
+    }
+
+    .status-mix-words {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+        line-height: 1.3;
+        white-space: normal;
+    }
+
     .status-mix-part {
         flex: var(--count) 1 0;
         min-inline-size: 4px;
@@ -8544,6 +8627,10 @@
         padding: 0.9rem 1.25rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
+    }
+
+    .page-head + .portfolio-standing {
+        margin-block-start: 0.5rem;
     }
 
     .standing-statuses {
@@ -11212,7 +11299,7 @@
             inset-inline-end: 0;
         }
 
-        /* A goal is a card, whose page lists the goals under it. */
+        /* A goal is a card, with the goals under it set in after it. */
         .goal-cards .list {
             display: flex;
             flex-direction: column;
@@ -11236,7 +11323,14 @@
             order: 1;
         }
 
-        .item-table.item-table.goal-cards .is-nested,
+        .goal-cards .list-row.is-nested {
+            margin-inline-start: 1rem;
+        }
+
+        .goal-cards .list-row.is-deep {
+            margin-inline-start: 2rem;
+        }
+
         .goal-cards :is(.goal-fold, .is-table-only) {
             display: none;
         }

@@ -153,7 +153,7 @@
     private const string LIST_ROUTE = GoalLink.ROOT + "/{List}";
     private const string TEAM_ROUTE = GoalLink.TEAMS + "/{TeamId:long}";
     private const string LAST_LIST_KEY = "hasana.goal-list";
-    private const string OPEN_GOALS_KEY = "hasana.open-goals";
+    private const string FOLDED_GOALS_KEY = "hasana.folded-goals";
     private const string PERIOD_QUERY = "period";
     private const string STATUS_QUERY = "status";
     private const string OWNER_QUERY = "owner";
@@ -170,7 +170,11 @@
     private readonly ShownWithChanges<GoalList> _list;
     private readonly ShownWithChanges<TeamList> _teamsRead;
     private readonly ShownWithChanges<GoalChoices> _choicesRead;
-    private StoredNames _open = null!;
+    private StoredNames _folded = null!;
+
+    /// <summary>The ids of the goals opened by hand past those a list opens by itself.</summary>
+    private IReadOnlyList<long> _openedIds = [];
+
     private IReadOnlyList<PersonSummary> _people = [];
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
@@ -299,7 +303,7 @@
         }
     }
 
-    private IReadOnlyList<GoalLine>? Lines => Choices is null || Goals is null ? null : GoalLine.LinesOf(Goals, _open.Contains);
+    private IReadOnlyList<GoalLine>? Lines => Choices is null || Goals is null ? null : GoalLine.LinesOf(Goals, path => !_isPhone && _folded.Contains(path));
 
     private IReadOnlyList<ItemColumn> Columns =>
     [
@@ -360,9 +364,9 @@
         {
             _shown = (Scope, ShownTeamId);
             _list.Clear();
-            StoredNames open = new(Storage, OPEN_GOALS_KEY + ShownPath);
-            await open.LoadAsync();
-            _open = open;
+            StoredNames folded = new(Storage, FOLDED_GOALS_KEY + ShownPath);
+            await folded.LoadAsync();
+            (_folded, _openedIds) = (folded, []);
             _newGoal.TeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
         }
 
@@ -388,10 +392,11 @@
             Statuses = Statuses,
             OwnerIds = OwnerIds,
             IsClosedShown = IsClosedShown,
-            OpenedIds = _isPhone ? [] : GoalLine.OpenedIdsOf(_open.Names),
+            OpenedIds = _openedIds,
+            IsUnfolded = true,
         }, cancellationToken));
         if (!isNarrowed && _list.Read is { } read)
-            await _open.KeepAsync(path => GoalLine.IsLeading(read, path));
+            await _folded.KeepAsync(path => GoalLine.IsLeading(read, path));
     }
 
     private static string KeyOf(GoalPeriod period) => KeyOf(GoalPeriodDates.From(period));
@@ -407,28 +412,30 @@
             : null;
 
     private static string ClassOf(GoalLine line) =>
-        string.Join(' ', new[] { "row-linked", line.Depth > 0 ? "is-nested" : null, line.Row.Goal.IsClosed ? "goal-closed" : null }.OfType<string>());
+        string.Join(' ', new[] { "row-linked", line.Depth > 0 ? "is-nested" : null, line.Depth > 1 ? "is-deep" : null, line.Row.Goal.IsClosed ? "goal-closed" : null }.OfType<string>());
 
     /// <summary>The path of the list this browser showed last, or the Organisation's where it showed none or its team is gone.</summary>
     private async Task<string> ReadLastListAsync() =>
         await Storage.GetAsync(LAST_LIST_KEY) is { } path && (path == GoalLink.MINE || Teams.Any(team => GoalLink.TeamPathOf(team.Id) == path)) ? path : GoalLink.ORGANISATION;
 
-    /// <summary>Shows cards that fold nothing on a phone, and reads what is folded open once the screen is wider.</summary>
-    private Task FitAsync(bool isPhone) => InvokeAsync(async () =>
+    /// <summary>Shows every goal as a card on a phone, where none folds.</summary>
+    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
     {
-        if (_isPhone == isPhone)
-            return;
-
         _isPhone = isPhone;
-        if (Goals is not null)
-            await ReloadAsync();
+        StateHasChanged();
     });
 
     private async Task FoldAsync(GoalLine line)
     {
-        await _open.ToggleAsync(line.Path);
-        if (!line.IsOpen)
-            await ReloadAsync();
+        bool isFolded = _folded.Contains(line.Path);
+        if (line.IsOpen || isFolded)
+            await _folded.ToggleAsync(line.Path);
+
+        if (line.IsOpen || Goals?.IsOpened(line.Row.Goal.Id) != false)
+            return;
+
+        _openedIds = [.. _openedIds.Union(GoalLine.IdsOf(line.Path))];
+        await ReloadAsync();
     }
 
     private Task EditAsync(GoalEditBase edit) => ActAsync(() => _list.MakeAsync(list => list.With(edit), () => Editor.SendAsync(edit)));
