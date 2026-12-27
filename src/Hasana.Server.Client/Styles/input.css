@@ -9670,10 +9670,6 @@
         flex: 0 1 auto;
     }
 
-    .item-asked + .item-note::before {
-        content: "· ";
-    }
-
     .inbox-facts {
         display: flex;
         flex: none;
@@ -9770,10 +9766,6 @@
 
         .inbox-words > .item-asked:has(+ .item-note) {
             flex: 1 1 calc(100% - 4rem);
-        }
-
-        .item-asked + .item-note::before {
-            content: none;
         }
 
         /* Words of the other direction start under the sentence too, which is at their own end. */
