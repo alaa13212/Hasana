@@ -23,6 +23,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         List<TaskNode> nodes = trees.SelectMany(tree => tree.Nodes).ToList();
         List<TaskNode> fresh = trees.Where(tree => !existing.ContainsKey(tree.Root.Gid)).SelectMany(tree => tree.Nodes).ToList();
         scope.People = await people.EnsureAsync(fresh.SelectMany(node => node.People()).ToList(), cancellationToken);
+        scope.Mentioned = await people.EnsureListedAsync(fresh.SelectMany(node => node.Mentioned()).ToList(), cancellationToken);
         scope.ActiveApprovers = await ActiveApproversAsync(fresh, scope, cancellationToken);
         if (scope.ProjectKind == ProjectKind.Backlog)
             scope.ReportedMilestones.UnionWith(await ReportedMilestonesAsync(fresh, scope.Source.LoadId, cancellationToken));

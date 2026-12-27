@@ -32,6 +32,9 @@ internal sealed class BuildScope
     /// <summary>The ids of the people by the Asana ids of their users.</summary>
     public IReadOnlyDictionary<string, long> People { get; set; } = new Dictionary<string, long>();
 
+    /// <summary>The ids of the people the texts of the tasks about to be built mention and the crawl lists, by the Asana ids of their users.</summary>
+    public IReadOnlyDictionary<string, long> Mentioned { get; set; } = new Dictionary<string, long>();
+
     /// <summary>The ids of the people among those of the approvals of the tasks about to be built who are not deactivated.</summary>
     public IReadOnlySet<long> ActiveApprovers { get; set; } = new HashSet<long>();
 

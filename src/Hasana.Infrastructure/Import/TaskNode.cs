@@ -37,6 +37,9 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGi
     /// <summary>The tags Asana lists on the task itself.</summary>
     public IEnumerable<JsonObject> Tags => Task["tags"].RecordsOf();
 
+    /// <summary>The Asana users the notes and the comments of the task mention.</summary>
+    public IEnumerable<AsanaPerson> Mentioned() => Comments.Select(AsanaWriting.TextOf).Prepend(AsanaWriting.NotesOf(Task)).SelectMany(writing => writing.Mentioned);
+
     /// <summary>The Asana users the task itself names: its assignee, followers and likers, and the authors and likers of its stories.</summary>
     public IEnumerable<AsanaPerson> People()
     {

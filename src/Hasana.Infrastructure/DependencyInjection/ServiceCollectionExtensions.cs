@@ -626,6 +626,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportMilestones, ImportMilestones>();
         services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
+        services.AddScoped<IImportProjectLinks, ImportProjectLinks>();
         services.AddJob<ImportSlice, ImportSliceHandler>();
         services.AddJob<ReleaseRawCrawlContent, ReleaseRawCrawlContentHandler>();
     }

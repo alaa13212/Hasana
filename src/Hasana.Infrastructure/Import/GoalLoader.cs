@@ -26,6 +26,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
         if (facts.Visibility == ItemVisibility.Private)
             await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
+        facts = facts with { Mentioned = await people.EnsureListedAsync(facts.Notes.Mentioned.ToList(), cancellationToken) };
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IReadOnlyList<PostedStatusUpdate> posted = PostedStatusUpdate.ListOf(facts.StatusUpdates, clock.GetUtcNow());
         PostedGoalUpdates updates = new(posted, await statusUpdates.EnsurePeopleAsync(posted, cancellationToken), calendar);

@@ -30,6 +30,9 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
     /// <summary>What is connected to the goal; null when Asana did not share it.</summary>
     public required AsanaGoalItems? Items { get; init; }
 
+    /// <summary>The ids of the people its notes mention and the crawl lists, by the Asana ids of their users.</summary>
+    public IReadOnlyDictionary<string, long> Mentioned { get; init; } = new Dictionary<string, long>();
+
     /// <summary>What the goal closed as; null for an open one.</summary>
     public GoalStatus? Result => STATUSES.TryGetValue(Record["status"].AsText() ?? string.Empty, out GoalStatus status) && !GoalStatusUpdate.IsOpen(status) ? status : null;
 
@@ -40,6 +43,8 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
 
     /// <summary>Public only when Asana says its whole workspace may see the goal.</summary>
     public ItemVisibility Visibility => Record["privacy_setting"].AsText() == PUBLIC ? ItemVisibility.Public : ItemVisibility.Private;
+
+    public AsanaWriting Notes => AsanaWriting.NotesOf(Record);
 
     /// <summary>When its newest status update was posted; null for a goal with none.</summary>
     public DateTimeOffset? NewestUpdateAt => StatusUpdates.Max(update => update["created_at"].AsMoment());
@@ -53,11 +58,11 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
         IEnumerable<string> lines = Record["custom_fields"].RecordsOf().Select(value => (Name: value["name"].AsText(), Text: value.FieldTextIn(calendar).NullIfBlank()))
             .Where(field => field.Text is not null).Select(field => $"{OnOneLine(field.Name)}: {OnOneLine(field.Text)}");
         string values = AsanaText.ToMarkdown(string.Join('\n', lines)).CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
-        string notes = AsanaText.ToMarkdown(Record["notes"].AsText());
+        string notes = AsanaText.ToMarkdown(Notes, Mentioned);
         if (values.Length == 0)
-            return notes.CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
+            return notes.CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH);
 
-        string kept = notes.CutTo(Math.Max(0, TaskItem.MAX_DESCRIPTION_LENGTH - PARAGRAPH_BREAK.Length - values.Length));
+        string kept = notes.CutMarkdownTo(Math.Max(0, TaskItem.MAX_DESCRIPTION_LENGTH - PARAGRAPH_BREAK.Length - values.Length));
         return kept.Length == 0 ? values : kept + PARAGRAPH_BREAK + values;
     }
 

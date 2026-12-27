@@ -360,21 +360,37 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "The tasks were kept, but the links between them could not be written as mentions.", "links to", "This list shows at most 20")]
-    [InlineData("ar", "بقيت المهام، لكن تعذّرت كتابة الروابط بينها", "تشير إلى", "أكثر من 20")]
-    public void A_trial_whose_link_step_failed_keeps_its_tasks_lists_the_links_it_could_not_make_and_offers_to_be_removed(string code, string failed, string linksTo, string more)
+    [InlineData("en", "These tasks still hold Asana links to other tasks:", "links to", "This list shows at most 20")]
+    [InlineData("ar", "وما زالت هذه المهام تحمل روابط Asana إلى مهام أخرى:", "تشير إلى", "أكثر من 20")]
+    public void A_trial_whose_link_step_failed_keeps_its_tasks_lists_the_links_it_could_not_make_and_offers_to_be_removed(string code, string lead, string linksTo, string more)
     {
         UnmadeImportLinks unmade = new([new UnmadeImportLink(new ImportedTaskView(7, 3, "Build the hero"), new ImportedTaskView(8, 4, "Write copy"))], true);
         ImportLoadView load = LOAD with { State = ImportLoadState.Failed, EndedAt = LOAD.StartedAt, UnmadeLinks = unmade };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 
-        Assert.Contains(failed, Plain(page.Find("#import-links-failed").TextContent));
+        Assert.Equal(lead, Plain(page.Find("#import-unmade-lead").TextContent).Trim());
         Assert.Equal(["Build the hero", linksTo, "Write copy"], page.FindAll("#import-unmade-links li span > *").Select(part => Plain(part.TextContent).Trim()));
         Assert.Equal([ProjectLink.TaskPathOf(3, 7), ProjectLink.TaskPathOf(4, 8)], page.FindAll("#import-unmade-links a").Select(link => link.GetAttribute("href")));
         Assert.Contains(more, Plain(page.Find("#import-unmade-more").TextContent));
         Assert.NotNull(page.Find("#import-added"));
         Assert.NotNull(page.Find("#remove-trial"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.", false)]
+    [InlineData("en", "What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.", true)]
+    [InlineData("ar", "بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.", false)]
+    [InlineData("ar", "بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.", true)]
+    public void A_load_whose_link_step_failed_with_no_link_to_show_says_so_without_a_list(string code, string failed, bool hasMore)
+    {
+        ImportLoadView load = LOAD with { State = ImportLoadState.Failed, EndedAt = LOAD.StartedAt, UnmadeLinks = new UnmadeImportLinks([], hasMore) };
+
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
+
+        Assert.Equal(failed, Plain(page.Find("#import-links-failed").TextContent).Trim());
+        Assert.Empty(page.FindAll("#import-unmade-lead, #import-unmade-links, #import-unmade-more"));
         AssertFitsAPhone(page);
     }
 

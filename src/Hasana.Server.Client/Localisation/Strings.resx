@@ -4831,7 +4831,10 @@
     <value>Added: {0}, {1}, {2}, {3}, {4}, {5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
-    <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
+    <value>What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.</value>
+  </data>
+  <data name="AsanaImportUnmadeLinksLead" xml:space="preserve">
+    <value>These tasks still hold Asana links to other tasks:</value>
   </data>
   <data name="AsanaImportUnmadeLinks" xml:space="preserve">
     <value>Links not made</value>
