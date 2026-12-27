@@ -86,7 +86,7 @@ public sealed class PageReadsTests : LocalisedContextBase
 
         Render<TeamPage>(parameters => parameters.Add(page => page.TeamId, DefaultServerAnswers.CHARACTERS));
 
-        AssertAsked<IProjectService>(service => service.GetActiveProjectsAsync(default));
+        AssertAsked<IProjectService>(service => service.GetProjectsAsync(default));
     }
 
     [Fact]

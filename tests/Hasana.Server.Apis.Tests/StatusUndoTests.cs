@@ -492,11 +492,50 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.MilestoneLate));
     }
 
+    [Theory]
+    [InlineData(WorkStatus.ToDo, WorkStatus.InProgress)]
+    [InlineData(WorkStatus.InProgress, WorkStatus.ToDo)]
+    public async Task Undoing_a_start_or_a_stop_puts_the_status_back_and_erases_its_entry(WorkStatus from, WorkStatus to)
+    {
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = from }, Ct);
+        IReadOnlyList<ActivityView> before = await ActivityAsync(_task);
+
+        StatusChangeResult changed = await SetAsync(_cast.Mona, to);
+        Assert.Equal((from, to), (changed.StatusBefore, changed.Status));
+        await _cast.Mona.Undo.UndoAsync(changed.UndoToken!.Value, Ct);
+
+        Assert.Equal((from, null), await StateAsync(_task));
+        Assert.Equal(before, await ActivityAsync(_task));
+    }
+
     [Fact]
-    public async Task Other_status_changes_and_an_agents_completion_offer_no_Undo_and_tell_at_once()
+    public async Task Undoing_a_start_leaves_a_question_asked_meanwhile_unanswered()
+    {
+        long task = await QuestionedTaskOfOmarAsync();
+        StatusChangeResult started = await _cast.Omar.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress, IsNoticeHeld = true }, Ct);
+        QuestionAsker asker = await AskerAsync(task);
+
+        await _cast.Omar.Undo.UndoAsync(started.UndoToken!.Value, Ct);
+
+        Assert.Equal((WorkStatus.ToDo, null), await StateAsync(task));
+        Assert.Equal(asker, await AskerAsync(task));
+    }
+
+    [Fact]
+    public async Task A_start_cannot_be_undone_once_the_task_is_completed()
+    {
+        StatusChangeResult started = await SetAsync(_cast.Mona, WorkStatus.InProgress);
+        await SetAsync(_cast.Mona, WorkStatus.Done);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UndoChangedSince, () => _cast.Mona.Undo.UndoAsync(started.UndoToken!.Value, Ct));
+
+        Assert.Equal(WorkStatus.Done, (await StateAsync(_task)).Item1);
+    }
+
+    [Fact]
+    public async Task A_status_the_task_has_already_and_an_agents_completion_offer_no_Undo_and_tell_at_once()
     {
         await BlockedBySketchAsync();
-        Assert.Equal(StatusChangeResult.NONE, await SetAsync(_cast.Mona, WorkStatus.InProgress));
         Assert.Equal(StatusChangeResult.NONE, await SetAsync(_cast.Mona, WorkStatus.ToDo));
 
         await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser)).AccessToken);
@@ -621,6 +660,12 @@ public sealed class StatusUndoTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         return await db.ProjectActivities.CountAsync(entry => entry.Kind == ProjectActivityKind.MilestoneReached && entry.MilestoneId == _task, Ct);
+    }
+
+    private async Task<QuestionAsker> AskerAsync(long taskId)
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        return (await db.Tasks.SingleAsync(item => item.Id == taskId, Ct)).QuestionAsker;
     }
 
     private async Task<(WorkStatus Status, DateTimeOffset? ClosedAt)> StateAsync(long taskId)

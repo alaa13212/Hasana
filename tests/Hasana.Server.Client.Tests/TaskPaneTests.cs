@@ -594,8 +594,19 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(1);
 
-        Assert.Null(pane.Find("#task-description-section").GetAttribute("data-edit-by"));
         Assert.Empty(pane.FindAll("#edit-description, #task-addable, #assign-to-me"));
+    }
+
+    [Fact]
+    public void Someone_who_may_only_read_sees_a_description_that_is_written_and_no_section_that_holds_nothing()
+    {
+        UseLanguage("en");
+        TaskDetail bare = DefaultServerAnswers.BARE_TASK_DETAIL with { CanEdit = false, DescriptionHtml = string.Empty };
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), bare);
+        Assert.Empty(Show(1).FindAll("#task-description-section, #subtasks-section"));
+
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), bare with { DescriptionHtml = "<p>Rig the hero</p>" });
+        Assert.Null(Show(1).Find("#task-description-section").GetAttribute("data-edit-by"));
     }
 
     [Theory]

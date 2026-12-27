@@ -168,7 +168,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         UseLanguage("en");
         ProjectSummary project = new(1, "Spring release", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.CHARACTERS, "Characters") { TargetFinish = TODAY };
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Projects = new SearchGroup<ProjectSummary>([project], 1) });
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [project]);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [project]);
         TaskCompletionSource<CalendarSettings> settings = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
         Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(new SearchQuery("spring")));
 

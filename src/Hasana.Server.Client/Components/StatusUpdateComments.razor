@@ -10,7 +10,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="status-update-comments-@StatusUpdateId" class="flex flex-col gap-2" aria-labelledby="status-update-comments-heading-@StatusUpdateId">
-    <h4 id="status-update-comments-heading-@StatusUpdateId" class="update-heading">@Localizer["StatusUpdateCommentsHeading"]</h4>
+    <h4 id="status-update-comments-heading-@StatusUpdateId" class="@(_shown.Shown is { Count: > 0 } ? "update-heading" : "sr-only")">@Localizer["StatusUpdateCommentsHeading"]</h4>
     <RefusalAlert Refusal="Refusal"/>
     @if (_shown.Shown is { Count: > 0 } comments)
     {

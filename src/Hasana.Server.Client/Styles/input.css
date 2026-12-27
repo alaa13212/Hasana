@@ -3213,7 +3213,7 @@
         display: grid;
         gap: 1rem;
         inline-size: 100%;
-        max-inline-size: 74rem;
+        max-inline-size: 84rem;
         margin-inline: auto;
     }
 
@@ -3237,6 +3237,11 @@
         padding-block: 0.25rem;
     }
 
+    /* The counts of a team keep their place while they are read. */
+    #team-numbers {
+        min-block-size: 4.75rem;
+    }
+
     /* A card that holds nothing yet keeps to the line of its name and what fills it. */
     .widget.is-empty {
         padding-block: 0.4rem;
@@ -3256,6 +3261,7 @@
         text-decoration: none;
     }
 
+    .overview-strip > .overview-fact:first-child,
     .overview-strip > :first-child > .overview-fact:first-child,
     .overview-strip > .project-headline > span:first-child {
         padding-inline-start: 0;
@@ -4438,8 +4444,21 @@
         gap: 0.75rem;
     }
 
-    .update-head:not(:has(> *)) {
-        display: none;
+    .update-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        margin-inline-start: auto;
+    }
+
+    /* The earlier updates stand close, their words in line with the heading above them. */
+    #status-update-history .list-row {
+        padding-block: 0;
+    }
+
+    #status-update-history .list-row > div > .btn {
+        margin-inline: -0.5rem;
+        padding-inline: 0.5rem;
     }
 
     .update-heading {
@@ -9481,7 +9500,7 @@
 
     /* On a narrow screen a goal's cards stand in one column by what matters first: how it is said to go, how far it is, what it holds. */
     @media (width < 64rem) {
-        .goal-overview > :is(.overview-main, .overview-side, .overview-more) {
+        :is(.goal-overview, #project-overview) > :is(.overview-main, .overview-side, .overview-more) {
             display: contents;
         }
     }
@@ -10011,7 +10030,7 @@
             min-inline-size: 2.95rem;
         }
 
-        article > .like > .like-button {
+        .update-tools > .like > .like-button {
             min-block-size: 2.95rem;
         }
     }
@@ -11226,11 +11245,20 @@
     .goal-item-table.has-weights { --weight: 5rem; }
     .goal-item-table.has-tools { --tool: 2.75rem; }
     .team-table { --item-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(8rem, 0.2fr) minmax(9rem, 0.2fr); }
-    .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
-    .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
-    .member-table.has-capacity { --item-columns: minmax(0, 1fr) 8.5rem 9rem; }
-    .member-table.has-capacity.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 9rem 2.75rem; }
-    .team-project-table { --item-columns: minmax(0, 1fr) 8rem 11.5rem; }
+    .team-table.has-work { --item-columns: minmax(0, 1fr) minmax(0, 0.6fr) minmax(10.5rem, 0.3fr) minmax(9rem, 0.3fr) minmax(8rem, 0.2fr); }
+    .member-table { --item-columns: minmax(0, 1fr) 8.5rem 9rem; }
+    .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 9rem 2.75rem; }
+    .member-table.has-capacity { --item-columns: minmax(0, 1fr) 8.5rem 9rem 9rem; }
+    .member-table.has-capacity.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 9rem 9rem 2.75rem; }
+    .team-project-table { --item-columns: minmax(0, 1fr) 9rem 8rem 11.5rem; }
+
+    .work-figures,
+    .team-faces {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        white-space: nowrap;
+    }
 
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
@@ -15279,7 +15307,7 @@
     }
 
     .avatar-stack > * + * {
-        margin-inline-start: -0.4rem;
+        margin-inline-start: -0.2rem;
     }
 
     /* What waits for the person themselves: a band across the top of the pane, before everything else. */

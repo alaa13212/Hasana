@@ -20,17 +20,7 @@
             <ProjectOwnerField Id="@($"project-owner-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Owner="project.Owner" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
         </span>
         <span class="item-cell project-progress">
-            @if (project.Tally is { TaskCount: > 0 } tally)
-            {
-                @if (project.Kind == ProjectKind.Backlog)
-                {
-                    <span class="text-muted">@Localizer["BacklogOpenCount", tally.TaskCount - tally.CompletedTaskCount]</span>
-                }
-                else
-                {
-                    <ProgressFigure DoneCount="tally.CompletedTaskCount" Count="tally.TaskCount" Text="@Localizer["ProgressTasks", tally.CompletedTaskCount, tally.TaskCount]"/>
-                }
-            }
+            <ProjectProgress Project="project"/>
         </span>
         <span class="item-cell">
             @if (project.Kind == ProjectKind.Delivery)

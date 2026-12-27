@@ -6,6 +6,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -65,6 +66,34 @@ public sealed class PersonPageTests : LocalisedContextBase
         page.Find("#person-completed-fold").Click();
         Assert.Equal([11L, 12, 13, 14, 15, 31], Shown(page));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Assign a task", "You cannot assign tasks in this project to Sara Nasser, so the task will have no assignee.")]
+    [InlineData("ar", "إسناد مهمة", "لا يمكنك إسناد مهام هذا المشروع إلى Sara Nasser، لذا ستبقى المهمة بلا مُسنَد إليه.")]
+    public async Task A_task_is_begun_for_the_person_in_the_one_project_of_their_teams_and_says_when_they_are_out_of_reach(string code, string assign, string beyond)
+    {
+        UseLanguage(code);
+        Answer(PAGE with { Email = "sara@alnoor.example", Teams = [new PersonTeam(DefaultServerAnswers.CHARACTERS, "Art")] });
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS));
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([PersonSummary.Named(SARA, "Sara Nasser")], false));
+        Server.Answer<ITaskService, long>(service => service.CreateTaskAsync(default!, default), 11);
+        IRenderedComponent<PersonPage> page = Show();
+        Assert.Equal("mailto:sara@alnoor.example", page.Find("#person-email").GetAttribute("href"));
+        Assert.Equal(assign, page.Find("#assign-to-person").TextContent.Trim());
+
+        await page.Find("#assign-to-person").ClickAsync();
+        Assert.Equal("Sara Nasser", page.Find("#new-task-assignee bdi").TextContent);
+        Assert.Empty(page.FindAll("#new-task-beyond-reach"));
+        await page.Find("#new-task-name").ChangeAsync("Draw the map");
+        await page.Find("#new-task-form").SubmitAsync();
+        Assert.Equal((SARA, DefaultServerAnswers.LAUNCH), Assert.Single(Server.Sent<ITaskService, NewTaskForm>(service => service.CreateTaskAsync(default!, default)).Select(form => (form.AssigneeId!.Value, form.ProjectId!.Value))));
+
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), NewTaskReach.NONE);
+        IRenderedComponent<PersonPage> other = Show();
+        await other.Find("#assign-to-person").ClickAsync();
+        Assert.Equal(beyond, other.Find("#new-task-beyond-reach").TextContent);
+        AssertFitsAPhone(other);
     }
 
     [Theory]

@@ -11,7 +11,7 @@ public static class UndoableStatusExtensions
     public static Task SetStatusAsync(this IUndoOffers offers, ITaskService tasks, StatusRequest request)
     {
         TaskStatusForm form = new() { TaskId = request.TaskId, Status = request.Status, IsNoticeHeld = true };
-        return offers.OfferAsync(request.IsUndoable ? UndoOffer.OfStatus(request.Name, StatusChangeResult.Expected(request.Status)) : null, SendAsync());
+        return offers.OfferAsync(request.IsUndoable ? UndoOffer.OfStatus(request.Name, StatusChangeResult.Expected(request.Status, request.Before)) : null, SendAsync());
 
         async Task<UndoOffer?> SendAsync()
         {

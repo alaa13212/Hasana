@@ -260,6 +260,17 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task The_callers_own_open_tasks_are_counted_for_them_alone()
+    {
+        await _mona.QuickAddOwnAsync(_project, "Mine");
+        await SetStatusAsync(await _mona.QuickAddOwnAsync(_project, "Mine but done"), WorkStatus.Done);
+        await _mona.QuickAddAsync(_project, "Nobody's");
+
+        Assert.Equal(1, (await _overviews.GetOverviewAsync(_project, Ct)).Counts.Mine);
+        Assert.Equal(0, (await Overviews(_omar).GetOverviewAsync(_project, Ct)).Counts.Mine);
+    }
+
+    [Fact]
     public async Task A_task_that_only_another_project_lists_is_not_counted()
     {
         long air = await _workspace.CreateTeamAsync("Air");

@@ -40,10 +40,6 @@
             }
         </div>
     </TaskRowEditing>
-    @if (!Detail.CanEdit && Detail.SubtaskSections.Count == 1 && Loose.Tasks.Count == 0)
-    {
-        <p class="text-muted">@Localizer["NoSubtasks"]</p>
-    }
 </PageSection>
 
 @code {

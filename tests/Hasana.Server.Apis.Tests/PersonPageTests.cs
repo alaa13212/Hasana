@@ -47,6 +47,7 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
         PersonDetail page = await PageAsync(_omar);
 
         Assert.Equal((_mona.Id, "Mona Al-Saud", false), (page.Id, page.Name, page.IsDeactivated));
+        Assert.Contains('@', page.Email);
         Assert.Equal([(_art, "Art"), (build, "Build")], page.Teams.Select(team => (team.Id, team.Name)));
         Assert.Empty(page.Groups);
         Assert.Empty(page.CompletedThisWeek);
@@ -118,6 +119,20 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([paused, saturday], IdsOf(page, PersonTaskGroupKind.ThisWeek));
         Assert.Equal([sunday], IdsOf(page, PersonTaskGroupKind.Later));
+    }
+
+    [Fact]
+    public async Task A_teams_work_counts_what_each_members_page_shows_the_reader()
+    {
+        await AddDueAsync("Late", -1);
+        await AddDueAsync("Later", 7);
+        await CloseAsync(await _mona.QuickAddOwnAsync(_project, "Closed"));
+        await _mona.QuickAddOwnAsync(_secret, "Hidden");
+        await _omar.QuickAddOwnAsync(await _omar.CreateProjectAsync("Engine", (await PagesOf(_omar).GetPageAsync(new PersonPageQuery { PersonId = _omar.Id }, Ct)).Teams[0].Id), "Not in the team");
+
+        Assert.Equal([new MemberWork(_mona.Id, 3, 1)], await PagesOf(_huda).GetTeamWorkAsync(_art, Ct));
+        Assert.Equal([new MemberWork(_mona.Id, 2, 1)], await PagesOf(_omar).GetTeamWorkAsync(_art, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => PagesOf(_omar).GetTeamWorkAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
 
     [Fact]

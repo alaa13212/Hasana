@@ -54,6 +54,9 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((2, "Saad Al-Qahtani"), (Find(list, art).MemberCount, Assert.Single(Find(list, art).Leads!).Name));
         Assert.Equal(0, Find(list, characters).MemberCount);
         Assert.Empty(Find(list, characters).Leads!);
+        IReadOnlyList<TeamRoster> rosters = await mona.Teams.GetRostersAsync(Ct);
+        Assert.Equal([("Saad Al-Qahtani", TeamRole.Lead), ("Mona Al-Saud", TeamRole.Member)], rosters.Single(roster => roster.TeamId == art).Members.Select(member => (member.Name, member.Role)));
+        Assert.DoesNotContain(rosters, roster => roster.TeamId == characters);
     }
 
     [Fact]

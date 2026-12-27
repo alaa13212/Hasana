@@ -60,12 +60,13 @@ internal sealed class StatusChangeUndoPart(
         if (change.DidDropStartDate && change.StartDateBefore is { } start && task.CheckStartDate(start, task.DueDate) != StartDateFault.None)
             throw new RefusedException(Refusal.UndoChangedSince);
 
-        await EndQuestionAsync(task, change, cancellationToken);
+        if (!change.IsOpenThroughout)
+            await EndQuestionAsync(task, change, cancellationToken);
 
         if (change.EndedPauseId is { } pauseId && await db.DueDatePauses.SingleOrDefaultAsync(pause => pause.Id == pauseId, cancellationToken) is { } ended)
             ended.ResumedAt = null;
 
-        if (!task.IsClosed)
+        if (!task.IsClosed && !change.IsOpenThroughout)
             await ReopenAroundAsync(task, state, cancellationToken);
 
         await places.PutBackAsync(change.MovedPlaces, cancellationToken);

@@ -40,7 +40,15 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             .Where(membership => membership.TeamId == teamId)
             .Select(membership => new TeamMember(membership.PersonId, membership.Person.Name, membership.Role))
             .ToListAsync(cancellationToken);
-        return members.OrderBy(member => member.Role).ThenBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return TeamRoster.From(teamId, members).Members;
+    }
+
+    public async Task<IReadOnlyList<TeamRoster>> GetRostersAsync(CancellationToken cancellationToken)
+    {
+        _ = CallerId;
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken);
+        return memberships.GroupBy(membership => membership.TeamId, membership => TeamMember.From(PersonSummary.From(membership.Person), membership.Role))
+            .Select(team => TeamRoster.From(team.Key, team)).ToList();
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken)
