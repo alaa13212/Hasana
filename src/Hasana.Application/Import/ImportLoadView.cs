@@ -17,7 +17,7 @@ public sealed record ImportLoadView(ImportLoadKind Kind, ImportLoadState State, 
     /// <summary>Whether what the load added stays in Hasana: once it finished, or failed only in its link step.</summary>
     public bool IsKept { get; init; }
 
-    /// <summary>The links its failed link step could not make; none for any other load.</summary>
+    /// <summary>The links its failed link step did not make; none for any other load.</summary>
     public UnmadeImportLinks UnmadeLinks { get; init; } = UnmadeImportLinks.NONE;
 
     /// <summary>The view of <paramref name="load" />, whose projects are loaded, with what <paramref name="readout" /> read beside it.</summary>

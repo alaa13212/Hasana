@@ -1,3 +1,4 @@
+using Hasana.Application.Comments;
 using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
@@ -50,7 +51,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
             """;
         _crawl.Asana.Changed["projects/1002/tasks"] = """{"data":[{"gid":"2004","name":"Archive the old site","completed":false,"num_subtasks":0}]}""";
         _crawl.Asana.Changed["tasks/2004/stories"] = """
-            {"data":[{"gid":"4005","type":"comment","text":"Wait for https://app.asana.com/0/1001/2001 first","created_by":{"gid":"600","name":"Lina Haddad"}}]}
+            {"data":[{"gid":"4005","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":"Wait for https://app.asana.com/0/1001/2001 first","created_by":{"gid":"600","name":"Lina Haddad"}}]}
             """;
         await _crawl.CrawlAsync();
 
@@ -150,7 +151,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_description_edited_as_the_load_writes_its_links_keeps_the_edit()
+    public async Task A_description_edited_as_the_load_writes_its_links_stays_as_edited()
     {
         OfferHeroLinkingCopy();
         long load = await _crawl.LoadUntilLinkingAsync();
@@ -158,7 +159,7 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         long hero = ids["2001"];
         await using HasanaDbContext rival = _workspace.Server.OpenDatabase();
         await using IDbContextTransaction editing = await rival.Database.BeginTransactionAsync(Ct);
-        await rival.Database.ExecuteSqlAsync($"UPDATE tasks SET description = {"Copy: https://app.asana.com/0/1001/2002 is checked"} WHERE id = {hero}", Ct);
+        await rival.Database.ExecuteSqlAsync($"UPDATE tasks SET description = {"Copy: https://app.asana.com/0/1001/2002 is checked"}, description_version = description_version + 1 WHERE id = {hero}", Ct);
 
         Task linking = _crawl.RunSliceAsync(load);
         await Task.WhenAny(linking, _workspace.WaitForBlockedAsync(1));
@@ -166,7 +167,53 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
         await linking;
 
         await using HasanaDbContext db = _workspace.Server.OpenDatabase();
-        Assert.Equal($"Copy: [](hasana:task/{ids["2002"]}) is checked", (await db.Tasks.SingleAsync(task => task.Id == hero, Ct)).Description);
+        Assert.Equal("Copy: https://app.asana.com/0/1001/2002 is checked", (await db.Tasks.SingleAsync(task => task.Id == hero, Ct)).Description);
+        Assert.Empty(await db.RelatedTasks.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Links_to_Asana_tasks_that_a_person_writes_during_the_load_stay_as_written_and_relate_nothing()
+    {
+        const string described = "Mine: https://app.asana.com/0/1002/2004";
+        const string edited = "Changed: https://app.asana.com/0/1002/2004";
+        const string added = "New: https://app.asana.com/0/1002/2004";
+        _crawl.Staff([("600", "Lina Haddad", _lina.Email)]);
+        OfferHeroLinkingCopy();
+        OfferCommentOnHero();
+        long load = await _crawl.LoadUntilLinkingAsync();
+        long hero = (await TaskIdsAsync())["2001"];
+        await _lina.DescribeAsync(hero, described);
+        ICommentService comments = _workspace.Server.Api<ICommentService>(_lina.Browser);
+        long imported = Assert.Single(await comments.GetCommentsAsync(hero, Ct)).Id;
+        await comments.EditCommentAsync(new EditCommentForm { CommentId = imported, Body = edited }, Ct);
+        await comments.AddCommentAsync(new NewCommentForm { TaskId = hero, Body = added }, Ct);
+
+        await _crawl.RunSliceAsync(load);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(ImportLoadState.Finished, (await db.ImportLoads.SingleAsync(row => row.Id == load, Ct)).State);
+        Assert.Equal(described, (await db.Tasks.SingleAsync(task => task.Id == hero, Ct)).Description);
+        List<Comment> written = await db.Comments.Include(comment => comment.Mentions).Where(comment => comment.TaskId == hero).OrderBy(comment => comment.Id).ToListAsync(Ct);
+        Assert.Equal([edited, added], written.Select(comment => comment.Body));
+        Assert.All(written, comment => Assert.Empty(comment.Mentions));
+        Assert.Empty(await db.RelatedTasks.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task The_links_a_failed_link_step_could_not_make_leave_out_comments_people_added_and_keep_imported_texts_people_changed()
+    {
+        OfferHeroLinkingCopy();
+        OfferCommentOnHero();
+        long load = await _crawl.LoadUntilLinkingAsync();
+        Dictionary<string, long> ids = await TaskIdsAsync();
+        await FailLinkingEveryTryAsync(load);
+        await _lina.DescribeAsync(ids["2001"], "Copy, checked: https://app.asana.com/0/1001/2002");
+        await _workspace.Server.Api<ICommentService>(_lina.Browser).AddCommentAsync(new NewCommentForm { TaskId = ids["2002"], Body = "See https://app.asana.com/0/1001/2001" }, Ct);
+
+        UnmadeImportLinks unmade = (await _crawl.Import.GetAsync(Ct)).Load!.UnmadeLinks;
+
+        Assert.Equal([(ids["2001"], ids["2002"]), (ids["2001"], ids["2004"])], unmade.Shown.Select(link => (link.Task.Id, link.Linked.Id)));
+        Assert.False(unmade.HasMore);
     }
 
     [Fact]
@@ -282,6 +329,11 @@ public sealed class AsanaLinkImportTests(PostgresContainer postgres) : IAsyncLif
     private void OfferHeroLinkingCopy() => _crawl.Asana.Changed["projects/1001/tasks"] = """
         {"data":[{"gid":"2001","name":"Build the hero","completed":false,"num_subtasks":0,"notes":"Copy: https://app.asana.com/0/1001/2002"},
         {"gid":"2002","name":"Write copy","completed":false,"num_subtasks":0}]}
+        """;
+
+    /// <summary>Has the hero task hold a comment that links to the one task of Old site.</summary>
+    private void OfferCommentOnHero() => _crawl.Asana.Changed["tasks/2001/stories"] = """
+        {"data":[{"gid":"4005","type":"comment","created_at":"2025-03-01T09:00:00.000Z","text":"See https://app.asana.com/0/1002/2004","created_by":{"gid":"600","name":"Lina Haddad"}}]}
         """;
 
     /// <summary>Has the hero task link to the one task of Old site.</summary>
