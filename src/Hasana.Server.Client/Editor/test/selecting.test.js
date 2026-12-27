@@ -115,3 +115,19 @@ test("a right click on a task of a page without rows to select tells which task 
     assert.deepEqual(askWithin("timeline-scroll"), { asked: [{ elementId: "timeline-task-7", taskId: 7, left: 7, top: 9 }], isShut: true });
     assert.deepEqual(askWithin("home"), { asked: [], isShut: false });
 });
+
+test("the row of a goal or a portfolio, which opens no task, asks for its menu by its element id", () => {
+    const row = { id: "goal-12" };
+    const name = { closest: selector => selector === "[data-item-menus]" ? { id: "goal-menus" } : selector === "li[id], tr[id]:not(.is-nested)" ? row : null };
+    const asked = [];
+    globalThis.window = new EventTarget();
+    globalThis.document = { getElementById: () => ({ contains: element => element === row }) };
+    const listener = listenForMenus({ invokeMethodAsync: (_, place) => asked.push(place) }, ["goal-menus"]);
+    const event = Object.assign(new Event("contextmenu", { cancelable: true }), { shiftKey: false, pointerType: "mouse", clientX: 7, clientY: 9 });
+    Object.defineProperty(event, "target", { value: name });
+
+    window.dispatchEvent(event);
+    listener.remove();
+
+    assert.deepEqual(asked, [{ elementId: "goal-12", taskId: null, left: 7, top: 9 }]);
+});

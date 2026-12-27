@@ -10,6 +10,7 @@
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Palette
 @inject IPortfolioService PortfolioService
 @inject ITeamService TeamService
 @inject NavigationManager Navigation
@@ -41,9 +42,10 @@
             </div>
         }
 
+        <ItemMenus Id="portfolio-menus" Find="MenuOf">
         <DirectoryList TItem="PortfolioSummary" Id="portfolios" Items="Found" IsByTeam="_isByTeam" YoursHeading="@Localizer["YourPortfolios"]" OthersHeading="@Localizer["OtherPortfolios"]">
             <Table Context="listed">
-                <ItemTable TItem="PortfolioSummary" Id="@listed.Id" Class="portfolio-list" Columns="Columns" Items="listed.Items" ItemKey="portfolio => portfolio.Id"
+                <ItemTable TItem="PortfolioSummary" Id="@listed.Id" Class="portfolio-list" Columns="Columns" Items="listed.Items" ItemKey="portfolio => portfolio.Id" ItemId="ElementIdOf"
                            EmptyText="@EmptyText" EmptyAction="@(CanCreate && !IsSearching ? CreateLink : null)">
                     <ItemTemplate Context="portfolio">
                         <span class="item-name">
@@ -58,7 +60,8 @@
                             <span class="item-cell portfolio-late">
                                 @if (rollup.LateCount > 0)
                                 {
-                                    <span class="text-error">@Localizer["PortfolioLate".PluralKey(rollup.LateCount), rollup.LateCount]</span>
+                                    <span class="cell-value text-error" aria-hidden="true">@rollup.LateCount.ToString(CultureInfo.CurrentCulture)</span>
+                                    <span class="cell-words text-error">@Localizer["PortfolioLate".PluralKey(rollup.LateCount), rollup.LateCount]</span>
                                 }
                             </span>
                             <span class="item-cell portfolio-size">
@@ -70,6 +73,7 @@
                 </ItemTable>
             </Table>
         </DirectoryList>
+        </ItemMenus>
     </ChildContent>
 </PaneLayout>
 
@@ -133,6 +137,29 @@
         form.MemberIds = form.Visibility == ItemVisibility.Private ? form.MemberIds : [];
         _createdId = await PortfolioService.CreatePortfolioAsync(form, CancellationToken.None);
     }
+
+    private static string ElementIdOf(PortfolioSummary portfolio) => $"portfolio-{portfolio.Id}";
+
+    /// <summary>The menu of the portfolio on the row with <paramref name="elementId" />.</summary>
+    private ItemMenu? MenuOf(string elementId) => _portfolios.Shown?.FirstOrDefault(portfolio => ElementIdOf(portfolio) == elementId) is { } portfolio
+        ? new ItemMenu(portfolio.Name, PortfolioLink.PathOf(portfolio.Id),
+        [
+            EntryOf("ViewTimeline", IconName.Timeline, PortfolioLink.TimelinePathOf(portfolio.Id)),
+            EntryOf("Workload", IconName.Table, WorkloadPage.PortfolioPathOf(portfolio.Id)),
+            EntryOf("ViewReport", IconName.Report, PortfolioReportPage.PathOf(portfolio.Id)),
+        ])
+        : null;
+
+    /// <summary>What opens the page of a portfolio at <paramref name="path" />.</summary>
+    private PaletteEntry EntryOf(string key, IconName icon, string path) => PaletteEntry.OfWords(Localizer, key) with
+    {
+        Icon = icon,
+        ActAsync = () =>
+        {
+            Navigation.NavigateTo(path);
+            return Task.CompletedTask;
+        },
+    };
 
     private void OpenCreated() => Navigation.NavigateTo(PortfolioLink.PathOf(_createdId));
 

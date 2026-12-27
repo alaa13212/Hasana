@@ -27,6 +27,9 @@ public sealed record PortfolioProjectFacts(
         return new PortfolioProjectFacts(counts.Owner is null ? null : PersonSummary.From(counts.Owner), milestones, counts.LateTaskCount, counts.LastStatusUpdateAt, counts.StartDate, counts.WaitingInIntakeCount);
     }
 
+    /// <summary>What the columns say of <paramref name="project" />, which holds no counts.</summary>
+    public static PortfolioProjectFacts From(ProjectSummary project) => new(project.Owner, null, 0, null, project.StartDate, 0);
+
     /// <summary>What the columns say once <paramref name="edit" /> is made to the project.</summary>
     public PortfolioProjectFacts With(ProjectEditBase edit) => edit switch
     {

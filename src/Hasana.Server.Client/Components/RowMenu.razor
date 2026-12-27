@@ -69,8 +69,12 @@
     private bool _shouldShow;
 
     /// <summary>The rows the menu acts on: what is selected of them, else the highlighted one.</summary>
-    [Parameter, EditorRequired]
-    public IMenuRows Rows { get; set; } = null!;
+    [Parameter]
+    public IMenuRows? Rows { get; set; }
+
+    /// <summary>What the menu lists where its rows are no tasks; passed over beside <see cref="Rows" />.</summary>
+    [Parameter]
+    public PaletteGroup Acts { get; set; } = new(string.Empty, []);
 
     /// <summary>Runs when the person closes the menu without picking anything, or opens the task in another tab.</summary>
     [Parameter, EditorRequired]
@@ -98,12 +102,12 @@
         long opening = ++_openings;
         _place = place;
         _shouldShow = true;
-        _acts = Actions.ListActsOn(Rows);
+        _acts = Rows is null ? Acts : Actions.ListActsOn(Rows);
         StateHasChanged();
-        if (_acts.AwaitedCount == 0)
+        if (Rows is not { } rows || _acts.AwaitedCount == 0)
             return;
 
-        PaletteGroup acts = await ReadAsync();
+        PaletteGroup acts = await ReadAsync(rows);
         if (opening != _openings)
             return;
 
@@ -122,11 +126,11 @@
     }
 
     /// <summary>Reads what the rows allow; what was known at once when that fails.</summary>
-    private async Task<PaletteGroup> ReadAsync()
+    private async Task<PaletteGroup> ReadAsync(IMenuRows rows)
     {
         try
         {
-            return await Actions.ReadActsOnAsync(Rows, Me?.Id);
+            return await Actions.ReadActsOnAsync(rows, Me?.Id);
         }
         catch (Exception exception)
         {

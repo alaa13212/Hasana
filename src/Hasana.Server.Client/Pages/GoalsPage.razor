@@ -18,6 +18,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.GoalEdits
+@using Hasana.Server.Client.Palette
 @inject IGoalService GoalService
 @inject IGoalEditor Editor
 @inject ITeamService TeamService
@@ -99,8 +100,9 @@
         }
         else if (!IsMissing)
         {
+            <ItemMenus Id="goal-menus" Find="MenuOf">
             <ItemTable TItem="GoalLine" Id="goals" Class="@(Scope == GoalScope.Mine ? "goal-list goal-cards has-team" : "goal-list goal-cards")" Columns="Columns" Items="Lines" ItemKey="line => line.Path"
-                       ItemId="@(line => $"goal-{line.Path}")" ItemClass="ClassOf" EmptyText="@EmptyText" EmptyAction="EmptyAction">
+                       ItemId="ElementIdOf" ItemClass="ClassOf" EmptyText="@EmptyText" EmptyAction="EmptyAction">
                 <ItemTemplate Context="line">
                     <GoalNameCell Goal="line.Row.Goal" IsStatusElsewhere="true">
                         <Lead>
@@ -113,7 +115,7 @@
                         </Lead>
                     </GoalNameCell>
                     <span class="item-cell goal-status">
-                        <GoalStatusField Id="@($"goal-status-{line.Path}")" GoalId="line.Row.Goal.Id" GoalName="@line.Row.Goal.Name" Status="line.Row.Goal.Status" CanEdit="line.Row.CanEdit && !line.Row.Goal.IsClosed" OnEdit="EditAsync"/>
+                        <GoalStatusField Id="@($"goal-status-{line.Path}")" GoalId="line.Row.Goal.Id" GoalName="@line.Row.Goal.Name" Status="line.Row.Goal.Status" IsClosed="line.Row.Goal.IsClosed" CanEdit="line.Row.CanEdit" CanClose="line.Row.CanEdit" OnEdit="EditAsync"/>
                         @if (line.Row.Goal.IsOverdue)
                         {
                             <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
@@ -132,12 +134,13 @@
                     <span class="item-cell goal-item-progress">
                         @if (line.Row.Standing is { } standing)
                         {
-                            <GoalStandingFacts Standing="standing"/>
+                            <GoalStandingFacts Standing="standing" ValueBox="@(line.Row.CanSetValue ? ValueBoxOf(line) : null)"/>
                         }
                     </span>
                     <SubgoalCountCell Count="line.Row.SubgoalCount"/>
                 </ItemTemplate>
             </ItemTable>
+            </ItemMenus>
             @if (IsAddedInPlace)
             {
                 <InlineAdd Id="add-goal" Text="@Localizer["AddGoalPlaceholder"]" Add="AddAsync"/>
@@ -330,6 +333,11 @@
         _ => null,
     };
 
+    /// <summary>What sets the number the goal of <paramref name="line" /> is at.</summary>
+    private RenderFragment ValueBoxOf(GoalLine line) =>
+        @<GoalValueField Id="@($"goal-value-{line.Path}")" Class="goal-value-cell" Label="@Localizer["GoalValueOf", line.Row.Goal.Name.Isolated()]" Standing="line.Row.Standing!"
+                         Set="number => EditAsync(new GoalEditBase.ToValue(line.Row.Goal.Id, line.Row.Line, number))"/>;
+
     private RenderFragment ClearLink => @<ActionButton Id="goals-show-all" Class="btn-link btn-sm px-0" Text="@Localizer["FilterClear"]" OnClick="Clear"/>;
 
     private RenderFragment CreateLink => @<DialogLink DialogId="create-goal" Text="@Localizer["CreateGoal"]" OnOpening="PrepareAsync"/>;
@@ -399,6 +407,8 @@
             await _folded.KeepAsync(path => GoalLine.IsLeading(read, path));
     }
 
+    private static string ElementIdOf(GoalLine line) => $"goal-{line.Path}";
+
     private static string KeyOf(GoalPeriod period) => KeyOf(GoalPeriodDates.From(period));
 
     private static string KeyOf(GoalPeriodDates dates) => $"{dates.StartsOn:O}{PERIOD_MARK}{dates.EndsOn:O}";
@@ -439,6 +449,25 @@
     }
 
     private Task EditAsync(GoalEditBase edit) => ActAsync(() => _list.MakeAsync(list => list.With(edit), () => Editor.SendAsync(edit)));
+
+    /// <summary>The menu of the goal on the row with <paramref name="elementId" />; null for one that is still being made.</summary>
+    private ItemMenu? MenuOf(string elementId)
+    {
+        if (Lines?.FirstOrDefault(line => ElementIdOf(line) == elementId) is not { Row: { Goal: { Id: > 0 } goal } row })
+            return null;
+
+        List<PaletteEntry> entries = [];
+        if (row.CanEdit && !goal.IsClosed)
+            entries.Add(PaletteEntry.OfWords(Localizer, "NewStatusUpdate") with { Icon = IconName.Pencil, ActAsync = () => OpenAsync(GoalLink.NewStatusUpdatePathOf(goal.Id)) });
+
+        return new ItemMenu(goal.Name, GoalLink.PathOf(goal.Id), entries);
+    }
+
+    private Task OpenAsync(string path)
+    {
+        Navigation.NavigateTo(path);
+        return Task.CompletedTask;
+    }
 
     /// <summary>Adds a goal of the list with <paramref name="name" /> for this quarter, or for the one period the list is narrowed to, showing it at once; whether it was accepted.</summary>
     private async Task<bool> AddAsync(string name)

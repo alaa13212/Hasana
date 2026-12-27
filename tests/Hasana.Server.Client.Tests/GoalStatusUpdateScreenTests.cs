@@ -6,6 +6,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Likes;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -54,7 +55,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         Assert.Equal(("Week two", edited), (latest.QuerySelector("[role=heading]")!.TextContent.Trim(), latest.QuerySelector(".status-update-edited")!.TextContent));
         Assert.Equal((figure, amount), (Words(page.Find($"#status-update-progress-{LATEST} .sr-only")), Words(page.Find($"#status-update-progress-{LATEST} .goal-standing-amount"))));
         Assert.Empty(latest.QuerySelectorAll(".status-update-comments, textarea"));
-        Assert.Equal((add, $"/goals/{DefaultServerAnswers.GROWTH}/status-updates/new"), (page.Find("#new-status-update").TextContent, page.Find("#new-status-update").GetAttribute("href")));
+        Assert.Equal((add, $"/goals/{DefaultServerAnswers.GROWTH}/status-updates/new"), (page.Find("#new-status-update").GetAttribute("aria-label"), page.Find("#new-status-update").GetAttribute("href")));
         AssertFitsAPhone(page);
 
         page.Find($"#goal-status-updates #status-update-open-{EARLIER}").Click();
@@ -116,7 +117,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         AnswerUpdates(new GoalStatusUpdateList(false, Update(LATEST, GoalStatus.AtRisk) with { CanEdit = false }, []));
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
         Assert.Single(page.FindAll($"#status-update-{LATEST}"));
-        Assert.Empty(page.FindAll($"#new-status-update, #close-goal-button, #status-update-actions-{LATEST}-button, #goal-status-updates"));
+        Assert.Empty(page.FindAll($"#new-status-update, button#goal-status, #status-update-actions-{LATEST}-button, #goal-status-updates"));
 
         AnswerUpdates(new GoalStatusUpdateList(false, null, []));
         Assert.Empty(Show(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false }).FindAll("#goal-status-update"));
@@ -129,15 +130,22 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
-        Assert.Equal(close, page.Find("#close-goal-button").TextContent.Trim());
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        TaskCompletionSource<object?> closing = Server.Hold<IGoalStatusUpdateService>(service => service.CloseAsync(default!, default));
 
-        page.Find("#close-goal-button").Click();
-        Assert.Equal(results, page.FindAll("#close-goal-menu .btn").Select(button => button.TextContent.Trim()));
+        Assert.Equal(results, page.OptionsOf("goal-status").TakeLast(results.Length));
         AssertFitsAPhone(page);
-        page.Find("#close-goal-PartlyAchieved").Click();
+        page.Find("#goal-status").Click();
+        Assert.Equal(close, page.Find("#goal-status-options .picker-group").TextContent);
+        page.FindAll("#goal-status-options .picker-option").Single(option => option.TextContent.Trim() == results[1]).Click();
+
+        Assert.NotEmpty(page.FindAll("#goal-status [data-update=PartlyAchieved]"));
+        closing.SetResult(null);
 
         page.WaitForAssertion(() => Assert.Equal([(DefaultServerAnswers.GROWTH, (GoalStatus?)GoalStatus.PartlyAchieved)],
             Server.Sent<IGoalStatusUpdateService, GoalClosingForm>(service => service.CloseAsync(default!, default)).Select(form => (form.GoalId, form.Result))));
+        message.WaitForElement("#undo-button").Click();
+        message.WaitForAssertion(() => Assert.Equal([DefaultServerAnswers.GROWTH], Server.Sent<IGoalStatusUpdateService, long>(service => service.ReopenAsync(0, default))));
     }
 
     [Theory]
@@ -150,14 +158,14 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL with { Status = GoalStatus.PartlyAchieved, IsClosed = true });
 
         Assert.Equal(result, page.Find($"#status-update-{LATEST} [role=heading]").TextContent.Trim());
-        Assert.Empty(page.FindAll("#new-status-update, #close-goal-button, #goal-value, #change-goal-measure-open, #sub-goals .dialog-link, #connected-work .dialog-link"));
+        Assert.Empty(page.FindAll("#new-status-update, #goal-value, #change-goal-measure-open, #sub-goals .dialog-link, #connected-work .dialog-link"));
         Assert.Equal(2, page.FindAll("button#goal-name, button#goal-period").Count);
         page.Find($"#status-update-actions-{LATEST}-button").Click();
         Assert.Contains(deleting, page.Markup, StringComparison.Ordinal);
         AssertFitsAPhone(page);
-        Assert.Equal(reopen, page.Find("#reopen-goal").TextContent.Trim());
+        Assert.Equal([reopen], page.OptionsOf("goal-status"));
 
-        page.Find("#reopen-goal").Click();
+        page.Pick("goal-status", 0);
 
         page.WaitForAssertion(() => Assert.Equal([DefaultServerAnswers.GROWTH], Server.Sent<IGoalStatusUpdateService, long>(service => service.ReopenAsync(0, default))));
     }

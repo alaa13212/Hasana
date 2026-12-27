@@ -5,14 +5,29 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<StatusPicker TValue="GoalStatus?" Id="@Id" Label="@Localizer["SetGoalStatus"]" ButtonLabel="@Localizer["GoalStatusOf", GoalName.Isolated(), TextOf(Status).Isolated()]" Items="VALUES" ItemText="TextOf" Value="Status" ValueChanged="SayAsync" CanEdit="CanEdit">@Shown</StatusPicker>
+<StatusPicker TValue="GoalStatus?" Id="@Id" Label="@Localizer["SetGoalStatus"]" ButtonLabel="@Localizer["GoalStatusOf", GoalName.Isolated(), TextOf(Status).Isolated()]" Items="Values" ItemText="ItemText" GroupText="GroupOf" Value="Status" ValueChanged="SayAsync" CanEdit="IsClosed ? CanClose : CanEdit">@Shown</StatusPicker>
 
 @code {
-    private static readonly IReadOnlyList<GoalStatus?> VALUES = GoalStatusUpdate.OPEN_VALUES.Select(value => (GoalStatus?)value).ToList();
+    private static readonly IReadOnlyList<GoalStatus?> OPEN = GoalStatusUpdate.OPEN_VALUES.Select(value => (GoalStatus?)value).ToList();
+
+    private static readonly IReadOnlyList<GoalStatus?> ALL = [.. OPEN, .. GoalStatusUpdate.CLOSING_VALUES];
+
+    /// <summary>What reopens a closed goal.</summary>
+    private static readonly IReadOnlyList<GoalStatus?> REOPENING = [null];
 
     /// <summary>How the goal is going, or how it ended; null before the first Status update.</summary>
     [Parameter, EditorRequired]
     public GoalStatus? Status { get; set; }
+
+    /// <summary>Whether the goal is closed, which leaves only opening it again.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
+    /// <summary>Whether the reader may close the goal and open it again.</summary>
+    [Parameter]
+    public bool CanClose { get; set; }
+
+    private IReadOnlyList<GoalStatus?> Values => IsClosed ? REOPENING : CanClose ? ALL : OPEN;
 
     private RenderFragment Shown =>
         @<text>
@@ -28,5 +43,10 @@
 
     private string TextOf(GoalStatus? value) => value is { } named ? Localizer.Name(named) : Localizer["NoGoalStatus"];
 
-    private Task SayAsync(GoalStatus? value) => value is { } said ? OnEdit.InvokeAsync(new GoalEditBase.ToStatus(GoalId, said)) : Task.CompletedTask;
+    private string ItemText(GoalStatus? value) => value is null ? Localizer["ReopenGoal"] : TextOf(value);
+
+    /// <summary>The words above the results, which close the goal.</summary>
+    private string? GroupOf(GoalStatus? value) => value is { } named && !GoalStatusUpdate.IsOpen(named) ? Localizer["CloseGoal"].Value : null;
+
+    private Task SayAsync(GoalStatus? value) => OnEdit.InvokeAsync(value is { } said ? new GoalEditBase.ToStatus(GoalId, said) : new GoalEditBase.ToOpen(GoalId));
 }

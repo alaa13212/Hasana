@@ -1,20 +1,14 @@
+@inherits RowMenusBase
 @implements IMenuRows
-@implements IRowMenus
-@implements IAsyncDisposable
 @using Hasana.Application.Tasks
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Selecting
-@inject IBrowserSelecting Mouse
-@inject IBrowserShortcuts Browser
 
 <RowActions @ref="_actions" OnChanged="OnChanged"/>
 <RowMenu @ref="_menu" Rows="this" OnDismissed="ReturnFocusAsync"/>
 
 @code {
-    private IAsyncDisposable? _listener;
     private RowActions _actions = null!;
     private RowMenu _menu = null!;
-    private bool _isDisposed;
 
     /// <summary>The element ids of the lists and views whose tasks have a menu.</summary>
     [Parameter, EditorRequired]
@@ -36,14 +30,11 @@
 
     public ISelectedRows? Selected => null;
 
-    public async ValueTask DisposeAsync()
-    {
-        _isDisposed = true;
-        if (_listener is not null)
-            await _listener.DisposeAsync();
-    }
+    protected override IReadOnlyList<string> SurroundingIds => Within;
 
-    public async Task ShowMenuAsync(RowMenuPlace place)
+    protected override string? AskedElementId => Current?.ElementId;
+
+    public override async Task ShowMenuAsync(RowMenuPlace place)
     {
         if (place.TaskId is not { } taskId)
             return;
@@ -62,22 +53,5 @@
 
         await Browser.HighlightAsync(null, false);
         await _actions.ActAsync(current, action, known);
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-            return;
-
-        _listener = await Mouse.ListenForMenusAsync(this, Within);
-        if (_isDisposed)
-            await _listener.DisposeAsync();
-    }
-
-    /// <summary>Puts focus on the task whose menu was closed.</summary>
-    private async Task ReturnFocusAsync()
-    {
-        await Browser.HighlightAsync(Current?.ElementId, true);
-        await Browser.HighlightAsync(null, false);
     }
 }

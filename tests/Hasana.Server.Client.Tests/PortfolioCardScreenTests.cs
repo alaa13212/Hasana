@@ -119,14 +119,14 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
         UseLanguage("en");
         Answer(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
         IRenderedComponent<PortfolioPage> page = Open($"/portfolios/{NESTED}?from=51", NESTED);
-        Assert.NotEmpty(page.FindAll(".breadcrumbs a"));
+        Assert.Equal(2, page.FindAll(".breadcrumbs a").Count);
         TaskCompletionSource<PortfolioDetail> pending = Server.Hold<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default));
 
         Services.GetRequiredService<NavigationManager>().NavigateTo($"/portfolios/{NESTED}");
 
-        Assert.Empty(page.FindAll(".breadcrumbs a"));
+        Assert.Single(page.FindAll(".breadcrumbs a"));
         pending.SetResult(DefaultServerAnswers.ROADMAP_DETAIL with { Id = NESTED });
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".breadcrumbs a")));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".breadcrumbs a")));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
         parent.SetResult(new PortfolioSummary(DefaultServerAnswers.ROADMAP, "Roadmap", ItemVisibility.Public, DefaultServerAnswers.ART, "Art"));
 
         page.WaitForState(() => page.RenderCount > renders);
-        Assert.Empty(page.FindAll(".breadcrumbs a"));
+        Assert.Single(page.FindAll(".breadcrumbs a"));
     }
 
     private static IEnumerable<string> Labels(IRenderedComponent<PortfolioPage> page, string cells) =>

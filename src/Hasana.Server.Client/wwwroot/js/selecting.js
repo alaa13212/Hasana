@@ -19,6 +19,10 @@ const TASK = "[data-opens-task]";
 const LINKED_ROW = ".row-linked";
 const AROUND_TASK = `${LINKED_ROW}, .timeline-row`;
 
+/** What surrounds lists whose rows open no task and have a menu all the same, and such a row. */
+const ITEM_MENUS = "[data-item-menus]";
+const ITEM_ROW = "li[id], tr[id]:not(.is-nested)";
+
 /** What a finger that rests drags: a card without a handle, and a task of a Timeline or Calendar view on a wide screen. */
 const DRAGGED_ITEM = "[data-drop-list] [data-drag-id]";
 const DATED_VIEW = ".timeline-main";
@@ -134,11 +138,11 @@ export function listenForMenus(receiver, withinIds) {
     const on = (type, handle) => window.addEventListener(type, handle, { capture: true, signal: removal.signal });
     listenForMenu(on, target => {
         const opener = target.closest(TASK) ?? target.closest(AROUND_TASK)?.querySelector(TASK);
-        const row = opener && (opener.closest(`${LINKED_ROW}[id]`) ?? opener.closest("[id]"));
+        const row = target.closest(ITEM_MENUS) ? target.closest(ITEM_ROW) : opener && (opener.closest(`${LINKED_ROW}[id]`) ?? opener.closest("[id]"));
         if (!row || !withinIds.some(id => document.getElementById(id)?.contains(row)))
             return null;
 
-        const taskId = Number(opener.dataset.opensTask);
+        const taskId = opener ? Number(opener.dataset.opensTask) : null;
         return { element: row, ask: place => receiver.invokeMethodAsync("MenuAskedAsync", { elementId: row.id, taskId, ...place }) };
     }, removal.signal);
 

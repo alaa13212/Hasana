@@ -12,6 +12,6 @@ public interface IBrowserSelecting
     /// </summary>
     Task<IRowMarks> ListenAsync(ISelectableRows rows);
 
-    /// <summary>Tells <paramref name="menus" /> of a right click, or the long press of a finger, on a task inside the elements with the ids <paramref name="within" />, until the answer is disposed.</summary>
+    /// <summary>Tells <paramref name="menus" /> of a right click, or the long press of a finger, on a task, or on the row of another item, inside the elements with the ids <paramref name="within" />, until the answer is disposed.</summary>
     Task<IAsyncDisposable> ListenForMenusAsync(IRowMenus menus, IReadOnlyList<string> within);
 }

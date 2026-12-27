@@ -1,11 +1,15 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Domain.Projects
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Row.Headline.Backlog is not null)
+@if (Row.Headline.Kind == ProjectKind.Backlog)
 {
     <td class="portfolio-summary" colspan="@PortfolioTableShape.HEADLINE_COLUMN_COUNT">
-        <ProjectHeadlineLine ProjectId="Row.ProjectId" Headline="Row.Headline"/>
+        @if (Row.Headline.Backlog is not null)
+        {
+            <ProjectHeadlineLine ProjectId="Row.ProjectId" Headline="Row.Headline"/>
+        }
     </td>
     return;
 }

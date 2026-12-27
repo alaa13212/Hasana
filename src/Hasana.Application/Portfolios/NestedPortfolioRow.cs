@@ -35,6 +35,10 @@ public sealed record NestedPortfolioRow(
             TeamId = readout.Portfolio.TeamId,
             Goals = listing.Goals,
         };
+
+    /// <summary>The row of <paramref name="portfolio" /> just nested, which the other portfolio lists by no id yet.</summary>
+    public static NestedPortfolioRow FromAdded(PortfolioSummary portfolio) =>
+        new(0, portfolio.Id, portfolio.Name, portfolio.Visibility, portfolio.TeamName, portfolio.Rollup ?? PortfolioRollup.None, []) { TeamId = portfolio.TeamId };
 }
 
 /// <summary>What a nested portfolio's row shows of it: the portfolio, whose team is loaded, and its rollup.</summary>
