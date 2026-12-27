@@ -9,6 +9,7 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -253,6 +254,23 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     [Fact]
+    public async Task A_list_whose_rights_are_known_at_once_shows_its_first_rows_with_them_and_the_rest_once_those_are_drawn()
+    {
+        _rowCount = TaskRowEditing.FIRST_ROWS + 1;
+        TaskCompletionSource drawn = new();
+        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument { Drawn = drawn.Task });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.WaitForElement($"#assignee-of-{CHANGED}");
+        Assert.Equal(FirstRowIds(), page.FindAll(".task-item").Select(row => row.Id));
+
+        await page.InvokeAsync(drawn.SetResult);
+
+        page.WaitForElement($"#task-{FILLER + _rowCount - 2}");
+        Assert.Empty(page.FindAll("[aria-busy='true']"));
+        Assert.All(page.FindComponents<TaskFlags>(), flags => Assert.Equal(1, flags.RenderCount));
+    }
+
+    [Fact]
     public void The_first_rows_of_a_long_list_leave_out_those_folded_away()
     {
         _rowCount = LONG;
@@ -410,7 +428,7 @@ public sealed partial class RowRenderTests : ProjectPageContextBase
     }
 
     private static IEnumerable<string> FirstRowIds() =>
-        Enumerable.Range(1, ListView.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
+        Enumerable.Range(1, TaskRowEditing.FIRST_ROWS - 2).Select(place => FILLER + place).Prepend(OTHER).Prepend(CHANGED).Select(id => $"task-{id}");
 
     private int SubtaskReads() => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(0, default)).Count(id => id == CHANGED);
 

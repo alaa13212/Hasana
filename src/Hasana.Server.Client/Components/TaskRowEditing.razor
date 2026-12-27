@@ -1,10 +1,12 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Undo
 @using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
 @inject IUndoableAssignments UndoableAssignments
 @inject IUndoableDates UndoableDates
+@inject IBrowserDocument Document
 @inject TimeProvider Clock
 @inject ILogger<TaskRowEditing> Logger
 
@@ -18,6 +20,14 @@
 
     /// <summary>One wait for the reader's rights; a browser busy for longer uses up no more than one.</summary>
     public static readonly TimeSpan WAIT = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>How many rows show while the others wait.</summary>
+    public const int FIRST_ROWS = 30;
+
+    private bool _hasRendered;
+
+    /// <summary>Whether the first rows show with the reader's rights, which were known before any row, and the others follow once those are drawn.</summary>
+    private bool _isDrawingFirst;
 
     private IReadOnlyDictionary<long, TaskRowRights> _rights = new Dictionary<long, TaskRowRights>();
     private AssignmentForms _forms = null!;
@@ -43,9 +53,12 @@
     public Func<RowChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
     /// <summary>Whether the rows wait for the reader's rights now.</summary>
-    public bool IsAwaitingRights { get; private set; }
+    private bool IsAwaitingRights { get; set; }
 
     protected override bool ShouldShowRecent => true;
+
+    /// <summary>Whether only the first rows show for now: until the reader's rights are known, or until those rows are drawn.</summary>
+    public bool AreOthersWaiting => IsAwaitingRights || _isDrawingFirst;
 
     protected override ReadSource LoadsFor => new(Source);
 
@@ -58,6 +71,16 @@
     /// <summary>What the reader may change of <paramref name="task" />; null while that is not known.</summary>
     public TaskRowRights? RightsTo(TaskRow task) => _rights.GetValueOrDefault(task.Id);
 
+    /// <summary>Those of <paramref name="rows" /> that show now: all of them, or while others wait those of the first <see cref="FIRST_ROWS" /> that <paramref name="visibleIds" /> finds, the tasks on the page that are not folded away.</summary>
+    public IReadOnlyList<TRow> ShownNow<TRow>(IReadOnlyList<TRow> rows, Func<TRow, long> idOf, Func<IEnumerable<long>> visibleIds)
+    {
+        if (!AreOthersWaiting)
+            return rows;
+
+        HashSet<long> first = visibleIds().Take(FIRST_ROWS).ToHashSet();
+        return rows.Where(row => first.Contains(idOf(row))).ToList();
+    }
+
     /// <summary>Makes the assignment <paramref name="asked" /> and offers to undo it, unless the person fills in a Form of the team it goes to or cancels.</summary>
     public Task AssignAsync(TaskAssignment asked) => _forms.AssignAsync(asked);
 
@@ -67,7 +90,11 @@
 
     protected override void OnInitialized() => IsAwaitingRights = ShouldAwaitRights;
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        _hasRendered = true;
+        return firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
+    }
 
     private Task MakeAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => ShowAndSendAsync(new RowChange(asked.Form.TaskId, asked.RowOnceMade ?? (row => row)), () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form))), shouldReload: false);
 
@@ -93,8 +120,16 @@
             Logger.LogWarning(exception, "Task list: reading the rights to {Count} rows failed.", query.TaskIds.Count);
         }
 
-        if (!cancellationToken.IsCancellationRequested)
-            IsAwaitingRights = false;
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        IsAwaitingRights = false;
+        if (_hasRendered || query.TaskIds.Count <= FIRST_ROWS)
+            return;
+
+        _isDrawingFirst = true;
+        await Document.WhenDrawnAsync();
+        _isDrawingFirst = false;
     }
 
     /// <summary>Shows the rows without the reader's rights when these are not read in time.</summary>

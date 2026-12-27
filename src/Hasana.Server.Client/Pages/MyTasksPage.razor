@@ -416,6 +416,10 @@
         .SelectMany(group => group.YourMove.Select(row => Movable(RowOf(group, row))).Concat(FoldedRows(group).Select(row => RowOf(group, row))))
         .ToList();
 
+    /// <summary>Those of <paramref name="rows" /> that show now.</summary>
+    private IReadOnlyList<MyTaskRow> ShownNow(IReadOnlyList<MyTaskRow> rows) =>
+        _editing?.ShownNow(rows, row => row.Task.Id, () => VisibleRows(GroupsOf(_mine!)).Select(row => row.Id)) ?? rows;
+
     /// <summary>The tasks that show in the open folds of <paramref name="group" />.</summary>
     private IEnumerable<MyTaskRow> FoldedRows(MyTaskGroup group) => FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows);
 
@@ -489,7 +493,7 @@
     private RenderFragment Rows(MyTaskGroup group, MyRows rows) => __builder =>
     {
         string address = PathWith(null);
-        <ItemList TItem="MyTaskRow" Id="@rows.Id" Items="rows.Rows" EmptyText="@rows.EmptyText" IsPlain="true" ItemId="RowId" SectionId="rows.SectionId"
+        <ItemList TItem="MyTaskRow" Id="@rows.Id" Items="ShownNow(rows.Rows)" EmptyText="@(rows.Rows.Count > 0 ? string.Empty : rows.EmptyText)" IsPlain="true" ItemId="RowId" SectionId="rows.SectionId"
                   ItemKey="row => row.Task.Id" DragId="@(rows.IsOrdered ? row => row.Task.Id : null)" ItemClass="RowClass">
             <ItemTemplate Context="row">
                 @{

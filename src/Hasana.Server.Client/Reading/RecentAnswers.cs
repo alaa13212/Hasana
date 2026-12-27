@@ -33,7 +33,7 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
         }
 
         if (kept.AskedAt < reading.NewSince)
-            reading.RenewLater(() => IsStillAsync(read, kept));
+            reading.RenewLater(() => IsStillAsync<TResult>(read, kept));
 
         return new RemoteAnswer<TResult>(JsonSerializer.Deserialize<TResult>(kept.Json.Span, RemoteJson.OPTIONS)!, kept.Json);
     }
@@ -52,8 +52,8 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
     private KeptAnswer? Find(string key) => _kept.GetValueOrDefault(key) is { } kept && clock.GetElapsedTime(kept.AskedAt) <= LIFETIME ? kept : null;
 
     /// <summary>Asks for <paramref name="read" /> anew; whether Hasana still answers with the same text as in <paramref name="kept" />.</summary>
-    private async Task<bool> IsStillAsync(EarlyRead read, KeptAnswer kept) =>
-        (await AskAndKeepAsync<JsonElement>(read, CancellationToken.None)).Json is { } json && kept.Json.Span.SequenceEqual(json.Span);
+    private async Task<bool> IsStillAsync<TResult>(EarlyRead read, KeptAnswer kept) =>
+        (await AskAndKeepAsync<TResult>(read, CancellationToken.None)).Json is { } json && kept.Json.Span.SequenceEqual(json.Span);
 
     private async Task<RemoteAnswer<TResult>> AskAndKeepAsync<TResult>(EarlyRead read, CancellationToken cancellationToken)
     {
