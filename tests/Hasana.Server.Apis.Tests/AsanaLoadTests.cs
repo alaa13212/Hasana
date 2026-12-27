@@ -390,6 +390,41 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(8m, (await db.TaskFieldValues.SingleAsync(value => value.TaskId == onlyHere.Id, Ct)).Number);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fields_of_one_project_that_the_workspace_does_not_list_keep_their_kind_options_and_values(bool isListRefused)
+    {
+        _crawl.Asana.Changed["projects/1001"] = """
+            {"data":{"gid":"1001","name":"Spring release","archived":false,"team":{"gid":"500","name":"Art"},"custom_field_settings":[
+            {"gid":"1","custom_field":{"gid":"c1","name":"Stage","type":"enum","resource_subtype":"enum","enum_options":[{"gid":"o1","name":"Final"},{"gid":"o2","name":"Draft"},{"gid":"o3","name":"Cut"}]}},
+            {"gid":"2","custom_field":{"gid":"c2","name":"Effort","type":"number","resource_subtype":"number"}},
+            {"gid":"3","custom_field":{"gid":"c3","name":"Remark","type":"text","resource_subtype":"text"}},
+            {"gid":"4","custom_field":{"gid":"c4","name":"Platforms","type":"multi_enum","resource_subtype":"multi_enum","enum_options":[{"gid":"o4","name":"Web"},{"gid":"o5","name":"Phone"}]}}]}}
+            """;
+        _crawl.Asana.Changed["projects/1001/tasks"] = """
+            {"data":[{"gid":"2001","name":"Build the hero","num_subtasks":0,"custom_fields":[
+            {"gid":"c1","enum_value":{"gid":"o2","name":"Draft"},"display_value":"Draft"},{"gid":"c2","number_value":5,"display_value":"5"},
+            {"gid":"c3","text_value":"Ask Lina","display_value":"Ask Lina"},{"gid":"c4","display_value":"Web, Phone"}]}]}
+            """;
+        if (!isListRefused)
+            _crawl.Asana.Changed["workspaces/100/custom_fields"] = """{"data":[{"gid":"c9","name":"Budget","type":"number"}]}""";
+        await _crawl.CrawlAsync();
+
+        await _crawl.Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        await _crawl.UntilLoadedAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        List<CustomField> fields = await db.CustomFields.Include(field => field.Options).OrderBy(field => field.Position).ToListAsync(Ct);
+        Assert.Equal([("Stage", CustomFieldKind.Dropdown), ("Effort", CustomFieldKind.Number), ("Remark", CustomFieldKind.Text), ("Platforms", CustomFieldKind.Text)],
+            fields.Select(field => (field.Name, field.Kind)));
+        Assert.Equal(["Final", "Draft", "Cut"], fields[0].Options.OrderBy(option => option.Position).Select(option => option.Name));
+        Assert.All(fields.Skip(1), field => Assert.Empty(field.Options));
+        List<TaskFieldValue> values = await db.TaskFieldValues.Include(value => value.Option).OrderBy(value => value.CustomField.Position).ToListAsync(Ct);
+        Assert.Equal([("Draft", null, null), (null, 5m, null), (null, null, "Ask Lina"), (null, null, "Web, Phone")],
+            values.Select(value => (value.Option?.Name, value.Number, value.Text)));
+    }
+
     [Fact]
     public async Task Sections_among_the_subtasks_become_subtask_sections_and_are_no_tasks()
     {
