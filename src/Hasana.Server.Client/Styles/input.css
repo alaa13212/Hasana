@@ -14533,14 +14533,9 @@
             block-size: var(--topbar-size);
         }
 
-        /*
-         * Leaves the menu and a page wide enough for its filters and columns, and is no wider than keeps a value near its label.
-         * It stays at the edge of the screen beside a page that keeps a width of its own.
-         */
         .task-pane {
             inset-block-start: var(--topbar-size);
-            margin-inline-start: auto;
-            inline-size: clamp(22rem, var(--task-pane-width, min(42%, 56rem)), min(72rem, 100vw - 56rem));
+            inline-size: clamp(22rem, var(--task-pane-width, 42%), calc(100vw - 36rem));
             block-size: calc(100dvh - var(--topbar-size));
             align-self: flex-start;
         }
