@@ -135,6 +135,41 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Private_tasks_come_after_the_readable_ones_that_are_as_open_in_an_order_that_neither_their_names_nor_their_age_change()
+    {
+        long secretProject = await _cast.Mona.CreateProjectAsync("Reorganisation", (_cast.ArtId, ItemVisibility.Private));
+        long older = await _cast.Mona.QuickAddAsync(secretProject, "Appoint a director");
+        long newer = await _cast.Mona.QuickAddAsync(secretProject, "Merge teams");
+        long closed = await _cast.Mona.QuickAddAsync(secretProject, "Announce it");
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = closed, Status = WorkStatus.Done }, Ct);
+        foreach (long blocking in new[] { _sketch, _colour, closed })
+            await Blocks(_cast.Mona, (blocking, _ink));
+
+        (string?, DependencyType, bool)[] expected =
+        [
+            ("Colour the hero", DependencyType.FinishToStart, true), ("Sketch the hero", DependencyType.FinishToStart, true),
+            (null, DependencyType.FinishToStart, true), (null, DependencyType.StartToStart, true), (null, DependencyType.FinishToStart, false),
+        ];
+
+        await RetypeAsync(older, DependencyType.StartToStart);
+        await RetypeAsync(newer, DependencyType.FinishToStart);
+        Assert.Equal(expected, await SeenAsync());
+
+        await RetypeAsync(older, DependencyType.FinishToStart);
+        await RetypeAsync(newer, DependencyType.StartToStart);
+        Assert.Equal(expected, await SeenAsync());
+
+        await _cast.Mona.RenameAsync(older, "Tell the teams");
+        Assert.Equal(expected, await SeenAsync());
+
+        Task RetypeAsync(long blocking, DependencyType type) =>
+            Dependencies(_cast.Mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = blocking, Type = type }, Ct);
+
+        async Task<IEnumerable<(string?, DependencyType, bool)>> SeenAsync() =>
+            (await Detail(_cast.Omar, _ink)).Dependencies.BlockingTasks.Select(view => (view.Name, view.Type, view.IsOpen));
+    }
+
+    [Fact]
     public async Task A_circle_is_refused_whether_it_is_direct_or_through_other_tasks_and_a_task_cannot_wait_on_itself()
     {
         await Blocks(_cast.Mona, (_sketch, _ink));
