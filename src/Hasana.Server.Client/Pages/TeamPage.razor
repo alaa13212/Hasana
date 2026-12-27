@@ -79,7 +79,7 @@ else
                         </Actions>
                         <ChildContent>
                             <ItemTable TItem="TeamMember" Id="members" Class="@($"member-table {(CanSetCapacity ? "has-capacity" : null)} {(CanManage ? "has-tools" : null)}")" Columns="MemberColumns" Items="Members"
-                                       ItemKey="member => member.PersonId" ItemClass="@(member => member.PersonId == _leavingId ? "is-leaving" : null)" EmptyText="@Localizer["NoMembers"]">
+                                       ItemKey="member => member.PersonId" EmptyText="@Localizer["NoMembers"]">
                                 <ItemTemplate Context="member">
                                     <span class="item-name">
                                         <PersonAvatar PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
@@ -172,9 +172,6 @@ else
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
     private RuleUseGuard _uses = null!;
-
-    /// <summary>The id of the member being removed, while the Rules that name them are looked for; null for none.</summary>
-    private long? _leavingId;
 
     /// <summary>The id of the sub-team shown last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
@@ -295,22 +292,10 @@ else
 
     private Task SendMemberAsync(long personId, TeamRole role) => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = personId, Role = role }, CancellationToken.None);
 
-    /// <summary>Removes a member, once the person agrees where a Rule names them; the member's row fades meanwhile.</summary>
-    private async Task RemoveAsync(TeamMember member)
-    {
-        _leavingId = member.PersonId;
-        try
-        {
-            await _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name, () => SendRemovalAsync(member)));
-        }
-        finally
-        {
-            _leavingId = null;
-        }
-    }
-
-    private Task SendRemovalAsync(TeamMember member) =>
-        ActAsync(() => _members.MakeAsync(members => members.Where(other => other.PersonId != member.PersonId).ToList(), () => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None)));
+    /// <summary>Removes a member, who returns to the list until the person agrees where a Rule names them.</summary>
+    private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
+        ifUnused => ActAsync(() => _members.TryMakeAsync(members => members.Where(other => other.PersonId != member.PersonId).ToList(),
+            () => ifUnused(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))))));
 
     private Task RetireAsync()
     {

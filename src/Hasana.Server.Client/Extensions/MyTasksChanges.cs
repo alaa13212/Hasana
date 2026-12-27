@@ -1,5 +1,6 @@
 using Hasana.Application.MyWork;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Selecting;
 
 namespace Hasana.Server.Client.Extensions;
 
@@ -7,7 +8,19 @@ namespace Hasana.Server.Client.Extensions;
 public static class MyTasksChanges
 {
     /// <summary>My Tasks with <paramref name="change" /> made to its task.</summary>
-    public static MyTasks WithRow(this MyTasks mine, RowChange change) => mine.WithGroups(group => group.Changing(row => row.Task.Id == change.TaskId ? row.With(change.Make(row.Task)) : row));
+    public static MyTasks WithRow(this MyTasks mine, RowChange change) => change.IsRemoval
+        ? mine.WithGroups(group => group.Without(change.TaskId))
+        : mine.WithGroups(group => group.Changing(row => row.Task.Id == change.TaskId ? row.With(change.Make(row.Task)).Settling(change.Settled) : row));
+
+    /// <summary>My Tasks with <paramref name="change" /> made to its tasks, those it moves going on top of a group they are not in yet.</summary>
+    public static MyTasks WithSelection(this MyTasks mine, SelectionChange change)
+    {
+        if (change.Move is not { } move)
+            return change.MadeTo(mine, WithRow);
+
+        IEnumerable<long> there = mine.Groups.Where(group => group.SectionId == move.SectionId).SelectMany(group => group.YourMove.Concat(group.WaitingOnOthers)).Select(row => row.Task.Id);
+        return mine.WithTasksMoved(move.TaskIds.Except(there).ToList(), new MoveMyTaskForm { SectionId = move.SectionId, IsOnTop = true });
+    }
 
     /// <summary>My Tasks with the tasks <paramref name="taskIds" /> in the group and before the task <paramref name="form" /> names, each among those it is ordered with.</summary>
     public static MyTasks WithTasksMoved(this MyTasks mine, IReadOnlyList<long> taskIds, MoveMyTaskForm form)
@@ -51,6 +64,18 @@ public static class MyTasksChanges
     /// <summary>My Tasks with the person's own section <paramref name="form" /> names under its new name.</summary>
     public static MyTasks WithSectionRenamed(this MyTasks mine, RenameMyTaskSectionForm form) =>
         mine.WithGroups(group => group.SectionId == form.SectionId ? group.Renamed(form.Name.Trim()) : group);
+
+    /// <summary>My Tasks with <paramref name="added" /> after the last section.</summary>
+    public static MyTasks WithSectionAdded(this MyTasks mine, MyTaskGroup added) => new([.. mine.Groups, added]);
+
+    /// <summary>My Tasks without the person's own section with <paramref name="sectionId" />, whose tasks go after those in Recently assigned.</summary>
+    public static MyTasks WithSectionRemoved(this MyTasks mine, long sectionId)
+    {
+        if (mine.Groups.FirstOrDefault(group => group.SectionId == sectionId) is not { } removed)
+            return mine;
+
+        return new MyTasks(mine.Groups.Where(group => group != removed).Select(group => group.SectionId is null ? group.Taking(removed) : group).ToList());
+    }
 
     private static MyTasks WithGroups(this MyTasks mine, Func<MyTaskGroup, MyTaskGroup> change) => new(mine.Groups.Select(change).ToList());
 }

@@ -1,7 +1,10 @@
 @using Hasana.Application.Attachments
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Attachments
 @using Hasana.Server.Client.Browser
 @inject IAttachmentService Attachments
+@inject TimeProvider Clock
 @inject IBrowserFiles Files
 @inject IStringLocalizer<Strings> Localizer
 
@@ -17,7 +20,7 @@
         }
         @if (Offer != AttachmentOffer.Files)
         {
-            <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
+            <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" IsClosedOnSend="SendLink is null" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
                 <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
                 <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
             </FormDialog>
@@ -36,6 +39,9 @@
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
     private bool _isSending;
+
+    /// <summary>The id told to the last link added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
 
     /// <summary>The element id, which the field and dialog ids start with.</summary>
     [Parameter, EditorRequired]
@@ -68,6 +74,13 @@
     /// <summary>Takes a link that passes its rules; null to attach it to <see cref="Place" /> straight away.</summary>
     [Parameter]
     public Func<NewLinkForm, Task>? SendLink { get; set; }
+
+    /// <summary>Shows a link among those of <see cref="Place" /> at once and sends it; null for a place that shows it once it is read again.</summary>
+    [Parameter]
+    public Func<AttachmentView, Func<Task>, Task>? MakeAtOnce { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>Runs with whether files are on their way, as they set off and once they are sent.</summary>
     [Parameter]
@@ -112,7 +125,14 @@
     private Task SendLinkAsync(NewLinkForm link)
     {
         link.Place = Place;
-        return SendLink is null ? Attachments.AddLinkAsync(link, CancellationToken.None) : SendLink(link);
+        if (SendLink is not null)
+            return SendLink(link);
+
+        if (MakeAtOnce is null)
+            return Attachments.AddLinkAsync(link, CancellationToken.None);
+
+        AttachmentView added = AttachmentView.BeingAdded([link], Clock.GetUtcNow()).Single().Told(--_lastAddingId, Me is null ? null : PersonSummary.Named(Me.Id, Me.Name));
+        return MakeAtOnce(added, () => Attachments.AddLinkAsync(link, CancellationToken.None));
     }
 
     private Task LinkedAsync()

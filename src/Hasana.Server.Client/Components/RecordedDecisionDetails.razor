@@ -5,6 +5,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
@@ -13,6 +14,7 @@
 @inject IRecordedDecisionService RecordedDecisions
 @inject ITeamService Teams
 @inject IBrowserElements Elements
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide" OnClosed="AskBeforeCancelAsync">
@@ -233,6 +235,9 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>The dialog's element id, which buttons open it by.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -389,7 +394,17 @@
 
     private Task OpenOther(long decisionId) => OnOpenDecision.InvokeAsync(decisionId);
 
-    private Task WithdrawAsync() => ActAsync(() => RecordedDecisions.WithdrawAsync(DecisionId!.Value, CancellationToken.None));
+    private Task WithdrawAsync()
+    {
+        long decisionId = DecisionId!.Value;
+        PersonSummary? withdrawer = Me is { } me ? PersonSummary.Named(me.Id, me.Name) : null;
+        DateTimeOffset now = Clock.GetUtcNow();
+        return ActAsync(() => _changes.MakeAsync(view => view.Changed(summary => summary.Withdrawn(withdrawer, now)), () => RecordedDecisions.WithdrawAsync(decisionId, CancellationToken.None)));
+    }
 
-    private Task ReinstateAsync() => ActAsync(() => RecordedDecisions.ReinstateAsync(DecisionId!.Value, CancellationToken.None));
+    private Task ReinstateAsync()
+    {
+        long decisionId = DecisionId!.Value;
+        return ActAsync(() => _changes.MakeAsync(view => view.Changed(summary => summary.Reinstated()), () => RecordedDecisions.ReinstateAsync(decisionId, CancellationToken.None)));
+    }
 }

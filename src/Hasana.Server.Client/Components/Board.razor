@@ -34,7 +34,7 @@
         </div>
     }
 </div>
-<RowHighlight @ref="Highlight" Place="Place" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
@@ -48,7 +48,7 @@
         {
             DoneSplit split = Shown;
             IEnumerable<BoardColumn> sections = ShownSections
-                .Select(section => new BoardColumn(SectionKeys.Of(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
+                .Select(section => new BoardColumn(SectionKeys.Of(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true) { IsBeingAdded = section.IsBeingAdded });
             return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
         }
     }
@@ -70,7 +70,7 @@
             @if (column.IsNamed)
             {
                 long sectionId = column.SectionId!.Value;
-                <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
+                <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit && !column.IsBeingAdded"
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync"
                                 OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
@@ -91,7 +91,7 @@
                     @Card(task, today)
                 }
             </div>
-            @if (column.CanDrop && Detail.CanEdit)
+            @if (column is { CanDrop: true, IsBeingAdded: false } && Detail.CanEdit)
             {
                 <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
             }
@@ -123,5 +123,8 @@
     {
         /// <summary>Whether the column is a named section.</summary>
         public bool IsNamed => SectionId is not null;
+
+        /// <summary>Whether the section is still being added.</summary>
+        public bool IsBeingAdded { get; init; }
     }
 }

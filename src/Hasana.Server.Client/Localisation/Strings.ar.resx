@@ -2568,6 +2568,9 @@
   <data name="RemoveAttachment" xml:space="preserve">
     <value>إزالة {0}</value>
   </data>
+  <data name="DeletingTask" xml:space="preserve">
+    <value>جارٍ حذف المهمة…</value>
+  </data>
   <data name="Uploading" xml:space="preserve">
     <value>جارٍ الرفع…</value>
   </data>

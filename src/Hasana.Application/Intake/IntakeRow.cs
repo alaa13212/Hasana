@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Intake;
@@ -19,4 +20,12 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
         {
             IsOutside = task.IsOutside,
         };
+
+    /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
+    public IntakeRow Following(TaskDetail before, TaskDetail after) => this with
+    {
+        Name = before.Name == after.Name ? Name : after.Name,
+        Status = before.Status == after.Status ? Status : after.Status,
+        RequestedDate = before.RequestedDate == after.RequestedDate ? RequestedDate : after.RequestedDate,
+    };
 }

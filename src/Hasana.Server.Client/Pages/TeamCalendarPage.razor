@@ -45,7 +45,7 @@
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -84,9 +84,10 @@
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
-        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
         await ReadCalendarAsync(cancellationToken);
+        _teams = (await teams).Teams;
+        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
     }
 
     protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>

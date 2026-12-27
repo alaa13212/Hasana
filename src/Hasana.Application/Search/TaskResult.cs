@@ -25,6 +25,13 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
             CanChange = readout.CanChange,
             Reported = readout.Reported,
         };
+
+    /// <summary>The result with what <paramref name="change" /> makes of its task.</summary>
+    public TaskResult Changing(Func<TaskRow, TaskRow> change)
+    {
+        TaskRow changed = change(Row ?? TaskRow.Of(this));
+        return this with { Name = changed.Name, Status = changed.Status, StatusName = changed.StatusName, Row = Row is null ? null : changed };
+    }
 }
 
 /// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, whether the searcher may change it, and what a number of a Report counted it for, or null for a search from no Report.</summary>

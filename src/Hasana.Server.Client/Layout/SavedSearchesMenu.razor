@@ -12,12 +12,12 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_searches.Count > 0)
+@if (Searches.Count > 0)
 {
     <div id="saved-searches" @ref="_root" data-drag-by-handle>
         <ul class="menu app-nav" data-drop-list>
             <li class="menu-title">@Localizer["SavedSearches"]</li>
-            @foreach (SavedSearchListing search in _searches)
+            @foreach (SavedSearchListing search in Searches)
             {
                 RenameSavedSearchForm rename = RenameOf(search);
                 <li @key="search.Id" data-drag-id="@search.Id">
@@ -29,7 +29,7 @@
                         </a>
                         <MoreActionsMenu Id="@($"saved-search-actions-{search.Id}")" IsOpen="_openMenu == search.Id" IsOpenChanged="isOpen => ToggleMenu(search.Id, isOpen)">
                             <FormDialog Id="@($"rename-saved-search-{search.Id}")" Title="@Localizer["RenameSavedSearch"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                        ButtonClass="btn-ghost btn-sm justify-start" Model="rename" Send="RenameAsync" OnAccepted="RenamedAsync">
+                                        ButtonClass="btn-ghost btn-sm justify-start" Model="rename" Send="_ => Task.CompletedTask" OnAccepted="() => RenameAsync(rename)">
                                 <TextField Id="@($"rename-saved-search-{search.Id}-name")" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="rename.Name"/>
                             </FormDialog>
                             <ConfirmButton Id="@($"delete-saved-search-{search.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteSavedSearch"]" Title="@Localizer["DeleteSavedSearch"]"
@@ -48,7 +48,7 @@
 @code {
     private readonly Dictionary<long, RenameSavedSearchForm> _renames = new();
     private readonly Dictionary<long, string> _known = new();
-    private IReadOnlyList<SavedSearchListing> _searches = [];
+    private readonly ShownWithChanges<IReadOnlyList<SavedSearchListing>> _changes;
     private ListDragging? _dragging;
     private ElementReference _root;
     private long? _openMenu;
@@ -56,7 +56,11 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    private IReadOnlyList<SavedSearchListing> Searches => _changes.Shown ?? [];
+
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.SavedSearches, Me.Id)];
+
+    public SavedSearchesMenu() => _changes = new ShownWithChanges<IReadOnlyList<SavedSearchListing>>(StateHasChanged);
 
     public override async ValueTask DisposeAsync()
     {
@@ -72,12 +76,12 @@
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender) =>
-        await _dragging!.FollowAsync(_root, _searches.Count > 0 ? "saved-searches" : string.Empty);
+        await _dragging!.FollowAsync(_root, Searches.Count > 0 ? "saved-searches" : string.Empty);
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _searches = await SavedSearches.GetSavedSearchesAsync(cancellationToken);
-        foreach (SavedSearchListing search in _searches)
+        await _changes.ReadAsync(() => SavedSearches.GetSavedSearchesAsync(cancellationToken));
+        foreach (SavedSearchListing search in Searches)
         {
             if (_known.TryGetValue(search.Id, out string? known) && known == search.Name)
                 continue;
@@ -97,31 +101,32 @@
 
     private void ToggleMenu(long searchId, bool isOpen) => _openMenu = isOpen ? searchId : null;
 
-    private Task RenameAsync(RenameSavedSearchForm form) => SavedSearches.RenameSavedSearchAsync(form, CancellationToken.None);
-
-    private Task RenamedAsync()
+    private Task RenameAsync(RenameSavedSearchForm form)
     {
         _openMenu = null;
-        return ReloadAsync();
+        string name = form.Name.Trim();
+        return ActAsync(() => _changes.MakeAsync(searches => searches.Changing(search => search.Id == form.SavedSearchId, search => search.Renamed(name)),
+            () => SavedSearches.RenameSavedSearchAsync(form, CancellationToken.None)));
     }
 
     private async Task DeleteAsync(long searchId)
     {
         _openMenu = null;
         bool isOpen = IsOpen(searchId);
-        await ActAsync(() => SavedSearches.DeleteSavedSearchAsync(searchId, CancellationToken.None));
+        await ActAsync(() => _changes.MakeAsync(searches => searches.Without(search => search.Id == searchId), () => SavedSearches.DeleteSavedSearchAsync(searchId, CancellationToken.None)));
         if (Refusal is null && isOpen)
             Navigation.NavigateTo(SearchAddress.Write(SearchPage.QueryOf(Navigation)!), replace: true);
     }
 
-    private int IndexOf(long searchId) => _searches.ToList().FindIndex(search => search.Id == searchId);
+    private int IndexOf(long searchId) => Searches.ToList().FindIndex(search => search.Id == searchId);
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a saved search one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
     private Task NudgeAsync(long searchId, int places) =>
-        Elements.NudgeAsync(new ListNudge(IndexOf(searchId), places, _searches.Count) { HandleId = HandleId(searchId) }, () => MoveAsync(searchId, places));
+        Elements.NudgeAsync(new ListNudge(IndexOf(searchId), places, Searches.Count) { HandleId = HandleId(searchId) }, () => MoveAsync(searchId, places));
 
     private Task MoveAsync(long searchId, int places) =>
-        ActAsync(() => SavedSearches.MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = searchId, Places = places }, CancellationToken.None));
+        ActAsync(() => _changes.MakeAsync(searches => searches.Moving(search => search.Id == searchId, places),
+            () => SavedSearches.MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = searchId, Places = places }, CancellationToken.None)));
 }

@@ -9156,12 +9156,6 @@
         }
     }
 
-    /* A row on its way out while Hasana looks for what still names it. */
-    .is-leaving {
-        opacity: 0.45;
-        pointer-events: none;
-    }
-
     .badge:not(.badge-neutral, .badge-ghost, .badge-primary, .badge-error) {
         border-color: transparent;
         background: var(--color-base-200);

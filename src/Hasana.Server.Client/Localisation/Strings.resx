@@ -2568,6 +2568,9 @@
   <data name="RemoveAttachment" xml:space="preserve">
     <value>Remove {0}</value>
   </data>
+  <data name="DeletingTask" xml:space="preserve">
+    <value>Deleting the task…</value>
+  </data>
   <data name="Uploading" xml:space="preserve">
     <value>Uploading…</value>
   </data>

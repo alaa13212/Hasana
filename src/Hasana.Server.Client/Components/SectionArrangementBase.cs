@@ -70,9 +70,6 @@ public abstract class SectionArrangementBase : ActingComponentBase
 
     protected Task RenameSectionAsync(RenameSectionForm form) => ActAsync(() => Calls.Rename(form, CancellationToken.None));
 
-    protected Task RemoveSectionAsync(long sectionId) =>
-        ActAsync(() => Calls.Remove(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None));
-
     /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
     protected async Task NudgeSectionAsync(long sectionId, int places)
     {

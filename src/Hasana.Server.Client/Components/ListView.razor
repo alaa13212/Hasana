@@ -41,7 +41,7 @@
                 string key = SectionKeys.Of(sectionId);
                 bool isFolded = IsFolded(section);
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
-                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit"
+                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit && !section.IsBeingAdded"
                                     IsFolded="isFolded" OnFold="() => TurnAsync(section)" Rename="RenameSectionAsync"
                                     OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                         <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
@@ -85,7 +85,7 @@
     }
     </TaskRowEditing>
 </div>
-<RowHighlight @ref="Highlight" Place="Place" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
@@ -230,7 +230,7 @@
         {
             <p class="task-table-note">@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoTasks"]</p>
         }
-        @if (Detail.CanEdit)
+        @if (Detail.CanEdit && !section.IsBeingAdded)
         {
             <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }

@@ -64,6 +64,12 @@ public sealed record ProjectDetail(
     /// <summary>The view of a project pinned, or not when not <paramref name="isPinned" />.</summary>
     public ProjectDetail Pinned(bool isPinned) => this with { IsPinned = isPinned };
 
+    /// <summary>The view of a project archived, or not when not <paramref name="isArchived" />.</summary>
+    public ProjectDetail Archived(bool isArchived) => this with { IsArchived = isArchived };
+
+    /// <summary>The view of a completed project that is open again.</summary>
+    public ProjectDetail Reopened() => this with { IsCompleted = false };
+
     /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
     public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };
 }

@@ -244,7 +244,8 @@
         return ActAsync(() => Changes.MakeAsync(shown => shown.With(move), () => PortfolioService.MoveItemAsync(move, CancellationToken.None)));
     }
 
-    private Task SetValueAsync(PortfolioFieldValueForm form) => ActAsync(() => FieldService.SetValueAsync(form, CancellationToken.None));
+    private Task SetValueAsync(PortfolioFieldValueForm form) =>
+        ActAsync(() => Changes.MakeAsync(detail => detail.With(form), () => FieldService.SetValueAsync(form, CancellationToken.None)));
 
     private void FillName()
     {

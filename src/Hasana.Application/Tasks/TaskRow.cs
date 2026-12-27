@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
+using Hasana.Application.Search;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
@@ -37,6 +38,9 @@ public sealed record TaskRow(
     /// <summary>The row of a task that is still being added under <paramref name="name" />, told from the others by <paramref name="id" />, which is below zero.</summary>
     public static TaskRow BeingAdded(long id, string name) => new(id, name, WorkStatus.ToDo, 0);
 
+    /// <summary>The row of the task <paramref name="found" />, with what a search says of every task.</summary>
+    public static TaskRow Of(TaskResult found) => new(found.Id, found.Name, found.Status, 0, StatusName: found.StatusName);
+
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)
     {
@@ -68,4 +72,27 @@ public sealed record TaskRow(
 
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
+
+    /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
+    public TaskRow Following(TaskDetail before, TaskDetail after) => this with
+    {
+        Name = After((before.Name, after.Name), Name),
+        Status = After((before.Status, after.Status), Status),
+        StatusName = After((before.StatusName, after.StatusName), StatusName),
+        SubtaskCount = After((before.Subtasks.Count, after.Subtasks.Count), SubtaskCount),
+        Assignee = After((before.Assignee, after.Assignee), Assignee),
+        AssigneeTeamName = After((before.AssigneeTeam?.Name, after.AssigneeTeam?.Name), AssigneeTeamName),
+        IsReviewed = After((before.Review is not null, after.Review is not null), IsReviewed),
+        IsToReassign = After((before.IsToReassign, after.IsToReassign), IsToReassign),
+        StartDate = After((before.StartDate, after.StartDate), StartDate),
+        DueDate = After((before.DueDate, after.DueDate), DueDate),
+        IsLate = After((before.IsLate, after.IsLate), IsLate),
+        IsPaused = After((before.Pause is not null, after.Pause is not null), IsPaused),
+        IsMilestone = After((before.IsMilestone, after.IsMilestone), IsMilestone),
+        IsInIntake = After((before.Triage != default, after.Triage != default), IsInIntake),
+        Likes = After((before.Likes, after.Likes), Likes),
+    };
+
+    /// <summary>What the task has after <paramref name="change" /> when that differs from what it had before; else <paramref name="own" />.</summary>
+    private static T After<T>((T Before, T After) change, T own) => EqualityComparer<T>.Default.Equals(change.Before, change.After) ? own : change.After;
 }

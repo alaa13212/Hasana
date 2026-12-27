@@ -1,5 +1,6 @@
 @implements INewTaskPlace
 @implements IDisposable
+@using Hasana.Application.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Navigation
 @inject IPageInView Page
@@ -11,7 +12,7 @@
 }
 else if (TaskId is { } taskId)
 {
-    <TaskPane @key="(taskId, Opening)" @ref="_pane" TaskId="taskId" ProjectId="ProjectId" OnClose="OnClose" OnOpen="OnOpen" OnChanged="OnChanged" Steps="Steps"/>
+    <TaskPane @key="(taskId, Opening)" @ref="_pane" TaskId="taskId" ProjectId="ProjectId" OnClose="OnClose" OnOpen="OnOpen" OnMade="OnMade" OnChanged="OnChanged" Steps="Steps"/>
 }
 else
 {
@@ -63,6 +64,10 @@ else
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
+    /// <summary>Called with each change of the task as the pane shows it, before the server took it.</summary>
+    [Parameter]
+    public EventCallback<MadeChange<TaskDetail>> OnMade { get; set; }
+
     /// <summary>Called after the task changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
@@ -76,6 +81,16 @@ else
 
     /// <summary>Runs <paramref name="leave" />, which takes the open task off the page, once its description is saved or the person agrees to lose what is not; at once when no task is open.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => TaskId is null || _isNaming || _pane is null ? leave() : _pane.AskBeforeAsync(leave);
+
+    /// <summary>Shows a status that the page gives a task and sends as <paramref name="sending" /> at once when it is the open one.</summary>
+    /// <returns>The sending.</returns>
+    public Task FollowAsync(StatusRequest request, Task sending)
+    {
+        if (TaskId == request.TaskId)
+            _pane?.Follow(request, sending);
+
+        return sending;
+    }
 
     private async Task BeginAsync(NewTaskStart? start)
     {

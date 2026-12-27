@@ -31,7 +31,16 @@
 
     private async Task AddAsync(NewSectionForm form)
     {
-        await Add(form.Name);
+        string name = form.Name;
         form.Name = string.Empty;
+        try
+        {
+            await Add(name);
+        }
+        catch
+        {
+            form.Name = name;
+            throw;
+        }
     }
 }

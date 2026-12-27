@@ -6,7 +6,7 @@
     <Actions>
         @if (Overview.CanEdit)
         {
-            <AttachmentAdder Id="key-resource-attach" Place="@(new AttachmentPlace { ProjectId = ProjectId })" IsCompact="true" OnChanged="OnChanged"/>
+            <AttachmentAdder Id="key-resource-attach" Place="@(new AttachmentPlace { ProjectId = ProjectId })" IsCompact="true" MakeAtOnce="AddAsync" OnChanged="OnChanged"/>
         }
     </Actions>
     <ChildContent>
@@ -19,6 +19,10 @@
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
 
+    /// <summary>What the Overview shows, to add a link that shows at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<ProjectOverview> Changes { get; set; } = null!;
+
     /// <summary>The id of the project whose Key resources are shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
@@ -30,4 +34,6 @@
     /// <summary>Runs after a change.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    private Task AddAsync(AttachmentView added, Func<Task> send) => Changes.MakeAsync(overview => overview.WithKeyResources([.. overview.KeyResources, added]), send);
 }

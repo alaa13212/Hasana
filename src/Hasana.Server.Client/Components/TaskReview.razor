@@ -426,7 +426,7 @@
     }
 
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
+        ChangeAsync(task => task.MovedTo(request.Status), () => TaskService.SetStatusAsync(new TaskStatusForm { TaskId = request.TaskId, Status = request.Status }, CancellationToken.None));
 
     private void Cancel() => Change(task => task.Review is { } review ? task.Reviewed(review.Cancelled()) : task, () => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 

@@ -43,6 +43,9 @@ public sealed record AttachmentView(
     public static IEnumerable<AttachmentView> BeingAdded(IEnumerable<NewLinkForm> links, DateTimeOffset now) =>
         links.Select((link, index) => new AttachmentView(-1 - index, link.Name.Length > 0 ? link.Name : link.Url, link.Url, Size: 0, HasSmallCopy: false, AddedBy: null, now));
 
+    /// <summary>The attachment told from others by <paramref name="id" /> and added by <paramref name="adder" />.</summary>
+    public AttachmentView Told(long id, PersonSummary? adder) => this with { Id = id, AddedBy = adder };
+
     /// <summary>The view of <paramref name="attachment" />, which needs whoever added it loaded.</summary>
     public static AttachmentView From(Attachment attachment, bool canRemove) =>
         new(attachment.Id, attachment.Name, attachment.Url, attachment.Size,

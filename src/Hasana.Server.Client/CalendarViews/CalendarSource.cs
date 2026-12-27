@@ -30,6 +30,9 @@ public sealed record CalendarSource(IReadOnlyList<TimelineTask> Tasks)
     /// <summary>The reader's own tasks, followed by what they owe on tasks.</summary>
     public static CalendarSource From(MyCalendar mine) => From(mine.Tasks, mine.Owed);
 
+    /// <summary>The source with <paramref name="tasks" /> in place of its own.</summary>
+    public CalendarSource Holding(IReadOnlyList<TimelineTask> tasks) => this with { Tasks = tasks };
+
     private static CalendarSource From(IReadOnlyList<CalendarTaskView> tasks, IReadOnlyList<OwedOnDay> owed) =>
         new([.. tasks.Select(TimelineTask.From), .. owed.Select(TimelineTask.From)])
         {

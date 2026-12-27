@@ -6,12 +6,12 @@
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Open is [_, ..] open)
+@if (Listed is [_, ..] listed)
 {
-    <PageSection Id="@(IsAwaited ? "task-decisions" : "task-other-decisions")" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class">
-        @foreach (DecisionRequestView decision in open)
+    <PageSection Id="@(IsAwaited ? "task-decisions" : "task-other-decisions")" Heading="@Localizer["DecisionRequests"]" HeadingLevel="3" Class="@Class" IsHidden="listed.All(decision => !decision.IsOpen)">
+        @foreach (DecisionRequestView decision in listed)
         {
-            <DecisionCard @key="decision.Id" TaskId="Detail.Id" ProjectId="ProjectId" Decision="decision" Options="_options" OnChanged="OnChanged"/>
+            <DecisionCard @key="decision.Id" TaskId="Detail.Id" ProjectId="ProjectId" Decision="decision" Read="ReadOf(decision)" Changes="Changes" Options="_options" OnChanged="OnChanged"/>
         }
     </PageSection>
 }
@@ -23,17 +23,24 @@
     [Parameter]
     public bool IsAwaited { get; set; }
 
-    /// <summary>The task as it was last read, which who can be asked is read for; null for the task shown.</summary>
-    [Parameter]
-    public TaskDetail? LastRead { get; set; }
+    /// <summary>What shows the changes made here at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
 
-    protected override ReadSource LoadsFor => new(LastRead ?? Detail);
+    protected override ReadSource LoadsFor => new(LastRead);
 
-    private IReadOnlyList<DecisionRequestView> Open => (Detail.DecisionRequests ?? []).Where(decision => decision.IsOpen && decision.IsAwaited() == IsAwaited).ToList();
+    /// <summary>The task as it was last read, which who can be asked is read for.</summary>
+    private TaskDetail LastRead => Changes.Read ?? Detail;
+
+    /// <summary>The requests open now or when the task was last read, among those that then waited for the person or for somebody else.</summary>
+    private IReadOnlyList<DecisionRequestView> Listed => (Detail.DecisionRequests ?? []).Where(decision => (decision.IsOpen || ReadOf(decision).IsOpen) && ReadOf(decision).IsAwaited() == IsAwaited).ToList();
+
+    /// <summary>The request as it was last read; as it shows when it was not read yet.</summary>
+    private DecisionRequestView ReadOf(DecisionRequestView decision) => LastRead.DecisionRequests?.FirstOrDefault(read => read.Id == decision.Id) ?? decision;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        if (!Open.Any(decision => decision.CanChange || decision.CanAskAgain))
+        if (!Listed.Select(ReadOf).Any(decision => decision.CanChange || decision.CanAskAgain))
             return;
 
         _options = await Reviews.GetRequestOptionsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync(ReviewRequestOptions.None);

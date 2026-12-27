@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Deletion;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
@@ -89,6 +90,23 @@ public sealed class DeletionScreenTests : LocalisedContextBase
 
         DeletedItemForm sent = Assert.Single(Server.Sent<IDeletionService, DeletedItemForm>(service => service.RestoreAsync(default!, default)));
         Assert.Equal((kind, 4L), (sent.Kind, sent.Id));
+    }
+
+    [Fact]
+    public void A_restored_item_leaves_at_once_and_comes_back_with_the_reason_when_that_is_refused()
+    {
+        UseLanguage("en");
+        Server.Answer<IDeletionService, IReadOnlyList<DeletedItem>>(service => service.GetDeletedAsync(default),
+            [new DeletedItem(DeletedKind.Task, 21, "Set up the rig", "Launch", MONA, DELETED, DELETED.AddDays(30), null)]);
+        TaskCompletionSource<object?> restoring = Server.Hold<IDeletionService>(service => service.RestoreAsync(default!, default));
+        IRenderedComponent<DeletedPage> page = Render<DeletedPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
+
+        page.Find("#restore-Task-21").Click();
+
+        Assert.Empty(page.FindAll("#deleted-Task-21"));
+        restoring.SetException(new RefusedException(Refusal.UnknownDeletedItem));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#deleted-Task-21")));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
     }
 
     [Fact]

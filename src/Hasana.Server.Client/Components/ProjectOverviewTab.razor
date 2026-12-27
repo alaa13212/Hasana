@@ -76,7 +76,7 @@
         }
         @if (Overview.CanEdit || Overview.KeyResources.Count > 0)
         {
-            <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="@SideClass(Overview.KeyResources.Count, "order-4")"/>
+            <ProjectKeyResources ProjectId="ProjectId" Overview="Overview" Changes="Changes" OnChanged="OnChanged" Class="@SideClass(Overview.KeyResources.Count, "order-4")"/>
         }
         @if (Overview.Members is { Count: > 0 } members)
         {

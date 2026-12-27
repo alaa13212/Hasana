@@ -9,7 +9,9 @@ public static class SectionListChanges
 {
     /// <summary>The sections with <paramref name="change" /> made to its task.</summary>
     public static IReadOnlyList<SectionView> WithRow(this IReadOnlyList<SectionView> sections, RowChange change) =>
-        sections.Changing(section => section.Holding(section.Tasks.Select(change.MadeTo).ToList()));
+        change.IsRemoval
+            ? sections.Changing(section => section.Without([change.TaskId]))
+            : sections.Changing(section => section.Holding(section.Tasks.Select(change.MadeTo).ToList()));
 
     /// <summary>The sections with the tasks with <paramref name="taskIds" /> together in the place <paramref name="form" /> names; the same ones when they do not show that place.</summary>
     public static IReadOnlyList<SectionView> WithTasksMoved(this IReadOnlyList<SectionView> sections, IReadOnlyList<long> taskIds, INeighbourMove form)
@@ -47,6 +49,9 @@ public static class SectionListChanges
     /// <summary>The sections with the one <paramref name="form" /> names under its new name.</summary>
     public static IReadOnlyList<SectionView> WithSectionRenamed(this IReadOnlyList<SectionView> sections, RenameSectionForm form) =>
         sections.Changing(section => section.Id == form.SectionId ? section.Renamed(form.Name.Trim()) : section);
+
+    /// <summary>The sections with <paramref name="added" /> after the last one.</summary>
+    public static IReadOnlyList<SectionView> WithSectionAdded(this IReadOnlyList<SectionView> sections, SectionView added) => [.. sections, added];
 
     /// <summary>The sections without the one with <paramref name="sectionId" />, whose tasks go after those in no section.</summary>
     public static IReadOnlyList<SectionView> WithSectionRemoved(this IReadOnlyList<SectionView> sections, long sectionId)

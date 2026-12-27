@@ -31,6 +31,9 @@ public sealed record ProjectRules(RuleHolder Holder, string HolderName, bool Can
     public static ProjectRules From(ProjectTemplate template, ProjectRulesReadout readout) =>
         new(RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID), template.Name, readout.CanChange, IsPaused: false, readout.Choices, readout.Rules) { ConditionNames = readout.ConditionNames };
 
+    /// <summary>These with <paramref name="rules" /> as the Rules, in the order they run.</summary>
+    public ProjectRules Holding(IReadOnlyList<RuleView> rules) => this with { Rules = rules };
+
     /// <summary>These with <paramref name="choices" /> for one of them to be changed with.</summary>
     public ProjectRules WithChoices(RuleChoices choices) => this with { Choices = choices };
 }

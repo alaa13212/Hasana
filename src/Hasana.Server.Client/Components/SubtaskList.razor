@@ -86,8 +86,7 @@
 
     protected override SectionCalls Calls => new(
         (form, cancellationToken) => MakeAsync(sections => sections.WithSectionRenamed(form), () => SectionService.RenameSectionAsync(form, cancellationToken)),
-        (form, cancellationToken) => MakeAsync(sections => sections.WithSectionMoved(form), () => SectionService.MoveSectionAsync(form, cancellationToken)),
-        (form, cancellationToken) => MakeAsync(sections => sections.WithSectionRemoved(form.SectionId), () => SectionService.RemoveSectionAsync(form, cancellationToken)));
+        (form, cancellationToken) => MakeAsync(sections => sections.WithSectionMoved(form), () => SectionService.MoveSectionAsync(form, cancellationToken)));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -98,6 +97,10 @@
         _isSectionBoxDue = false;
         await Elements.FocusAsync(SECTION_BOX_ID);
     }
+
+    private Task RemoveSectionAsync(long sectionId) =>
+        ActAsync(() => MakeAsync(sections => sections.WithSectionRemoved(sectionId),
+            () => SectionService.RemoveSectionAsync(new RemoveSectionForm { OwnerId = OwnerId, SectionId = sectionId }, CancellationToken.None)));
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
     {

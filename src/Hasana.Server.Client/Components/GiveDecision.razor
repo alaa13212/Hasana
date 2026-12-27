@@ -1,6 +1,8 @@
 @using Hasana.Application.Decisions
 @using Hasana.Domain.Reviews
 @using Hasana.Server.Client.Extensions
+@using Hasana.Application.Tasks
+@inject TimeProvider Clock
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
@@ -34,6 +36,10 @@
     /// <summary>The request the person decides.</summary>
     [Parameter, EditorRequired]
     public DecisionRequestView Decision { get; set; } = null!;
+
+    /// <summary>What shows the decision at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
 
     /// <summary>Runs once the server took the decision.</summary>
     [Parameter]
@@ -79,7 +85,9 @@
         answer.TaskId = TaskId;
         answer.DecisionRequestId = Decision.Id;
         answer.Version = Decision.Version;
-        return DecisionRequests.DecideAsync(answer, CancellationToken.None);
+        long decisionId = Decision.Id;
+        DecisionRequestView answered = Decision.Answered(answer, Clock.GetUtcNow());
+        return Changes.MakeAsync(task => task.Deciding(decisionId, decision => decision.IsWaiting ? answered : decision), () => DecisionRequests.DecideAsync(answer, CancellationToken.None));
     }
 
     private Task AcceptedAsync()

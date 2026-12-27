@@ -3,6 +3,7 @@ using Hasana.Application.AccessRequests;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
+using Hasana.Application.Refusals;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
 using Hasana.Server.Client.Browser;
@@ -103,10 +104,22 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
         Assert.Equal(decline, page.Find($"#decline-access-{REQUEST}-open").TextContent.Trim());
         Assert.Equal(reason, page.Find($"label[for=decline-access-reason-{REQUEST}]").TextContent);
         AssertFitsAPhone(page);
-        page.Find($"#grant-access-{REQUEST}").Click();
+        TaskCompletionSource<object?> declining = Server.Hold<IAccessRequestService>(service => service.DeclineAsync(default!, default));
         page.Find($"#decline-access-{REQUEST}-open").Click();
         page.Find($"#decline-access-reason-{REQUEST}").Change("Board only");
         page.Find($"#decline-access-{REQUEST} form").Submit();
+        Assert.Contains("Board only", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll($"#grant-access-{REQUEST}"));
+        declining.SetException(new RefusedException(Refusal.UnknownAccessRequest));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role=alert]")));
+        page.Find($"#decline-access-{REQUEST}-open").Click();
+        Assert.Contains("Board only", page.Find($"#decline-access-{REQUEST}").InnerHtml, StringComparison.Ordinal);
+        TaskCompletionSource<object?> granting = Server.Hold<IAccessRequestService>(service => service.GrantAsync(default, default));
+        page.Find($"#grant-access-{REQUEST}").Click();
+        Assert.NotEmpty(page.FindAll($"#access-state-{REQUEST}"));
+        Assert.Empty(page.FindAll($"#grant-access-{REQUEST}"));
+        granting.SetResult(null);
 
         Assert.Equal([REQUEST], Server.Sent<IAccessRequestService, long>(service => service.GrantAsync(0, default)));
         AccessDeclineForm declined = Assert.Single(Server.Sent<IAccessRequestService, AccessDeclineForm>(service => service.DeclineAsync(default!, default)));
@@ -162,6 +175,6 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
     private IRenderedComponent<InboxPage> ShowTeamIntake()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(InboxLink.PathOf(InboxView.TeamIntake));
-        return Render<InboxPage>();
+        return RenderSignedIn<InboxPage>(DefaultServerAnswers.ADMIN);
     }
 }
