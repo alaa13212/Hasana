@@ -10,11 +10,12 @@ public static class EmailAddress
     /// <summary>The form an email is checked, stored and looked up in: trimmed and in lower case.</summary>
     public static string Normalise(string email) => email.Trim().ToLowerInvariant();
 
-    /// <summary>Whether <paramref name="email" />, normalised, is one bare address such as huda@example.com.</summary>
+    /// <summary>Whether <paramref name="email" />, normalised, is one bare address such as huda@example.com, with no control character.</summary>
     public static bool IsValid(string email)
     {
         string normalised = Normalise(email);
         return normalised.Length <= MAX_LENGTH &&
+               !normalised.Any(char.IsControl) &&
                MailAddress.TryCreate(normalised, out MailAddress? address) &&
                address.Address == normalised;
     }

@@ -129,8 +129,8 @@ internal sealed class ProviderSignIns(
 
         if (person is null)
         {
-            string name = string.IsNullOrWhiteSpace(identity.Name) ? email : identity.Name.Trim();
-            person = new Person { Name = name.CutTo(DisplayName.MAX_LENGTH), Email = email, CreatedAt = clock.GetUtcNow() };
+            string name = identity.Name.AsPlainName(DisplayName.MAX_LENGTH);
+            person = new Person { Name = name.Length == 0 ? email.CutTo(DisplayName.MAX_LENGTH) : name, Email = email, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
 
