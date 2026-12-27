@@ -16,7 +16,6 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Shifting;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -506,24 +505,28 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_move_that_would_follow_more_dependencies_in_a_row_than_a_shift_reaches_is_refused()
     {
-        long previous = _sketch;
-        await using (HasanaDbContext db = _workspace.OpenDatabase())
-        {
-            for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
-            {
-                long next = await _mona.QuickAddAsync(_project, $"Step {step}");
-                db.Dependencies.Add(new Dependency { BlockingTaskId = previous, BlockedTaskId = next, Type = DependencyType.FinishToStart });
-                previous = next;
-            }
-
-            await db.SaveChangesAsync(Ct);
-        }
+        await _workspace.AddLongChainAsync(_sketch, (_mona, _project));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManyDependentsToShift, () => MoveDueAsync(new DueMove(_omar, _sketch, WEDNESDAY)));
 
         Assert.Equal(MONDAY, (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
         await _omar.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_sketch, NEXT_SUNDAY.AddDays(-14)), Ct);
         Assert.Equal(NEXT_SUNDAY.AddDays(-14), (await _omar.Tasks.GetTaskAsync(_sketch, Ct)).DueDate);
+    }
+
+    [Fact]
+    public async Task A_task_with_more_dependents_than_a_shift_reaches_is_unknown_to_whoever_may_not_read_it()
+    {
+        long secretProject = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
+        long secret = await _mona.QuickAddAsync(secretProject, "Merge teams");
+        await _workspace.AddLongChainAsync(secret, (_mona, secretProject));
+
+        foreach (long unread in new[] { secret, TestWorkspace.UNKNOWN_ID })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => BlocksAsync((unread, _sketch)));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => BlocksAsync((_sketch, unread)));
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = unread, PersonId = _omar.Id, StartDate = MONDAY }, Ct));
+        }
     }
 
     [Fact]

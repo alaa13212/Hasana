@@ -18,6 +18,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Shifting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -153,6 +154,20 @@ internal sealed class TestWorkspace : IAsyncDisposable
     {
         await using HasanaDbContext db = OpenDatabase();
         db.DueDatePauses.Add(new DueDatePause { TaskId = taskId, PausedAt = Server.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Has more new tasks at <paramref name="place" /> wait on <paramref name="blockingId" />, one after another, than a shift follows.</summary>
+    public async Task AddLongChainAsync(long blockingId, (Member Maker, long ProjectId) place)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
+        {
+            long next = await place.Maker.QuickAddAsync(place.ProjectId, $"Step {step}");
+            db.Dependencies.Add(new Dependency { BlockingTaskId = blockingId, BlockedTaskId = next, Type = DependencyType.FinishToStart });
+            blockingId = next;
+        }
+
         await db.SaveChangesAsync(Ct);
     }
 

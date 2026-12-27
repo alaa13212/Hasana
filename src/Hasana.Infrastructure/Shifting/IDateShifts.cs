@@ -9,9 +9,9 @@ internal interface IDateShifts
     DateChangeTicket? IssueTicket(bool isNoticeHeld);
 
     /// <summary>
-    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of those that may move later;
-    ///     <paramref name="decide" /> gets the downstream it holds, or null. Refuses with
-    ///     <see cref="Refusal.TooManyDependentsToShift" /> past <see cref="HeldDownstream.MAX_TASKS" /> tasks or <see cref="HeldDownstream.MAX_DEPTH" /> steps.
+    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of those that may move later; <paramref name="decide" /> gets the downstream it holds, or null.
+    ///     Refuses with <see cref="Refusal.TooManyDependentsToShift" /> past <see cref="HeldDownstream.MAX_TASKS" /> tasks or <see cref="HeldDownstream.MAX_DEPTH" /> steps, which tells that a
+    ///     root has dependents, so what a person asks for checks first that they may read the roots.
     /// </summary>
     Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken);
 
