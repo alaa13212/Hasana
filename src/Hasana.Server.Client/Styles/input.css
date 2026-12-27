@@ -6905,6 +6905,7 @@
     }
 
     .row-menu > .action-menu {
+        inline-size: min(19rem, 100vw - 2rem);
         max-block-size: calc(100dvh - 1rem);
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
@@ -11683,6 +11684,15 @@
         outline: none;
     }
 
+    /* The box around the field and what follows it shows the focus. */
+    .board-column > .inline-add .input:focus {
+        background: transparent;
+    }
+
+    .board-column > .inline-add:has(> .typed-parts) .quick-add-template {
+        display: none;
+    }
+
     .board-column > .inline-add:focus-within {
         border-radius: var(--radius-field);
         background: var(--color-base-100);
@@ -11925,6 +11935,23 @@
 
     .inline-add:has(> .typed-parts) .fieldset {
         flex: 1 1 11rem;
+    }
+
+    /* Where the field can be as wide as its text, the parts follow the text. */
+    @media (width >= 40rem) {
+        @supports (field-sizing: content) {
+            .inline-add:has(> .typed-parts) .fieldset {
+                flex: 0 1 auto;
+            }
+
+            .inline-add:has(> .typed-parts) .input {
+                field-sizing: content;
+            }
+
+            .inline-add > .typed-parts {
+                margin-inline: 0.75rem auto;
+            }
+        }
     }
 
     .inline-add-icon {
