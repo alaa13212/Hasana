@@ -21,6 +21,6 @@ internal interface ITaskFacets
     /// <summary>The fields on the lists of <paramref name="homes" />, project by project in list order, with the task's value for each.</summary>
     Task<IReadOnlyList<TaskFieldView>> ReadFieldsAsync(long taskId, IReadOnlyList<TaskHomeView> homes, CancellationToken cancellationToken);
 
-    /// <summary>The tasks the task waits on and those waiting on it, open ones first then by name, a task the caller may not read shown by whether it is open; <paramref name="canChange" /> lets the caller remove those they read.</summary>
+    /// <summary>The tasks the task waits on and those waiting on it, open ones first, then those the caller may read by name; a task the caller may not read is shown by whether it is open; <paramref name="canChange" /> lets the caller remove those they read.</summary>
     Task<TaskDependencies> ReadDependenciesAsync(long taskId, bool canChange, CancellationToken cancellationToken);
 }
