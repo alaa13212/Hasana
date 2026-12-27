@@ -25,7 +25,6 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
     private static readonly DateOnly FEBRUARY_DUE = new(2027, 2, 28);
     private static readonly DateOnly MARCH_DUE = new(2027, 3, 31);
     private static readonly DateOnly YEAR_DUE = new(2027, 12, 30);
-    private static readonly TimeSpan HELD = TimeSpan.FromSeconds(1);
 
     [Fact]
     public async Task The_owner_is_reminded_once_on_the_last_Working_day_of_each_month_without_an_update_and_a_missed_one_tells_nobody()
@@ -278,7 +277,7 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = {Goal} FOR NO KEY UPDATE", Ct);
         await change(db);
         Task running = Task.WhenAll(Enumerable.Range(0, checks).Select(_ => Workspace.Server.RunCheckAsync<GoalReminderWorker>()));
-        await Task.Delay(HELD, TimeProvider.System, Ct);
+        await Workspace.Server.LetQueueAsync(checks);
         await held.CommitAsync(Ct);
         await running;
     }

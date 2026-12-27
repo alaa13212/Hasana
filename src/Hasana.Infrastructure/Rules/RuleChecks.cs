@@ -95,7 +95,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
 
     private Task<List<long>> IdsNamingAsync(NamedThings things, CancellationToken cancellationToken) => db.Rules.Naming(things).Select(rule => rule.Id).ToListAsync(cancellationToken);
 
-    private List<EntityEntry<T>> Entries<T>(Func<EntityEntry<T>, bool> isMeant) where T : class => db.ChangeTracker.Entries<T>().Where(isMeant).ToList();
+    private List<EntityEntry<T>> Entries<T>(Func<EntityEntry<T>, bool> isMeant) where T : class => db.ChangeTracker.TrackedEntries<T>().Where(isMeant).ToList();
 
     private static bool IsChanged(EntityEntry entry, string property) => entry.State == EntityState.Modified && entry.Property(property).IsModified;
 

@@ -41,6 +41,7 @@ using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Infrastructure.Database;
 
@@ -48,6 +49,25 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 {
     private const string TRIGRAM_EXTENSION = "pg_trgm";
     private const string UNACCENT_EXTENSION = "unaccent";
+
+    private static readonly Expression<Func<TaskHome, long>> HOME_TASK_ID_EXPRESSION = home => home.TaskId;
+    private static readonly Func<TaskHome, long> HOME_TASK_ID = home => home.TaskId;
+    private static readonly Expression<Func<TaskItem, long>> TASK_ID_EXPRESSION = task => task.Id;
+    private static readonly Func<TaskItem, long> TASK_ID = task => task.Id;
+    private static readonly Func<HasanaDbContext, long, CancellationToken, Task<bool>> IS_ACTIVE_WORKSPACE_ADMIN =
+        EF.CompileAsyncQuery((HasanaDbContext db, long personId, CancellationToken cancellationToken) =>
+            db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Any(person => person.Id == personId));
+    private static readonly Func<HasanaDbContext, long, IAsyncEnumerable<TeamMembership>> MEMBERSHIPS_OF_PERSON =
+        EF.CompileAsyncQuery((HasanaDbContext db, long personId) =>
+            db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == personId));
+    private static readonly Func<HasanaDbContext, IAsyncEnumerable<TeamNode>> TEAM_NODES =
+        EF.CompileAsyncQuery((HasanaDbContext db) => db.Teams.Select(team => new TeamNode(team.Id, team.ParentId)));
+    private static readonly Func<HasanaDbContext, CancellationToken, Task<TeamSource>> TEAM_SOURCE =
+        EF.CompileAsyncQuery((HasanaDbContext db, CancellationToken cancellationToken) =>
+            db.Organisations.Select(organisation => organisation.TeamSource).Single());
+
+    /// <summary>The services of the scope the context is leased to; null in the pool, and for a context made outside a scope.</summary>
+    private IServiceProvider? _scope;
 
     public DbSet<Job> Jobs => Set<Job>();
 
@@ -429,6 +449,30 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>The Due date pauses still running.</summary>
     public IQueryable<DueDatePause> OpenDueDatePauses => DueDatePauses.Where(pause => pause.ResumedAt == null);
 
+    /// <summary>The context, leased to the scope of <paramref name="services" /> until it is disposed.</summary>
+    public HasanaDbContext LeasedTo(IServiceProvider services)
+    {
+        _scope = services;
+        return this;
+    }
+
+    /// <summary>The <typeparamref name="TService" /> of the scope the context is leased to.</summary>
+    public TService Scoped<TService>() where TService : notnull =>
+        (_scope ?? throw new InvalidOperationException($"HasanaDbContext is leased to no scope, so it has no {typeof(TService).Name}. Resolve the context from a service scope."))
+        .GetRequiredService<TService>();
+
+    public override void Dispose()
+    {
+        _scope = null;
+        base.Dispose();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        _scope = null;
+        return base.DisposeAsync();
+    }
+
     /// <summary>The tasks the project with <paramref name="projectId" /> owns or lists itself.</summary>
     public IQueryable<TaskItem> TasksListedBy(long projectId) =>
         Tasks.Where(task => TaskHomes.Any(home => home.ProjectId == projectId && home.TaskId == task.Id));
@@ -469,19 +513,18 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     /// <summary>The sections of a project and the homes of its tasks in them, those of deleted tasks too.</summary>
     public OrderedSections<Section, TaskHome> SectionsOfProject(long projectId) =>
-        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId), home => home.TaskId);
+        new(Sections.Where(section => section.ProjectId == projectId), TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == projectId), HOME_TASK_ID_EXPRESSION, HOME_TASK_ID);
 
     /// <summary>The subtask sections of a task and its subtasks in them, deleted ones too.</summary>
     public OrderedSections<SubtaskSection, TaskItem> SectionsOfTask(long taskId) =>
-        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.IgnoreQueryFilters().Where(task => task.ParentId == taskId), task => task.Id);
+        new(SubtaskSections.Where(section => section.TaskId == taskId), Tasks.IgnoreQueryFilters().Where(task => task.ParentId == taskId), TASK_ID_EXPRESSION, TASK_ID);
 
     /// <summary>The tags that any of <paramref name="projectIds" /> lists.</summary>
     public IQueryable<Tag> TagsListedBy(IReadOnlyCollection<long> projectIds) =>
         Tags.Where(tag => tag.Listings.Any(listing => projectIds.Contains(listing.ProjectId)));
 
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
-    public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) =>
-        Organisations.Select(organisation => organisation.TeamSource).SingleAsync(cancellationToken);
+    public Task<TeamSource> ReadTeamSourceAsync(CancellationToken cancellationToken) => TEAM_SOURCE(this, cancellationToken);
 
     /// <summary>The workspace's team tree as it stands.</summary>
     public async Task<TeamTree> ReadTeamTreeAsync(CancellationToken cancellationToken) =>
@@ -528,10 +571,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     /// <summary>Whether <paramref name="personId" /> is an active workspace admin, and their role in each team they belong to.</summary>
     public async Task<WorkspaceStanding> ReadStandingAsync(long personId, CancellationToken cancellationToken)
     {
-        bool isWorkspaceAdmin = await People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == personId, cancellationToken);
-        Dictionary<long, TeamRole> roles = await TeamMemberships.AsNoTracking()
-            .Where(membership => membership.PersonId == personId)
-            .ToDictionaryAsync(membership => membership.TeamId, membership => membership.Role, cancellationToken);
+        bool isWorkspaceAdmin = await IS_ACTIVE_WORKSPACE_ADMIN(this, personId, cancellationToken);
+        Dictionary<long, TeamRole> roles = new();
+        await foreach (TeamMembership membership in MEMBERSHIPS_OF_PERSON(this, personId).WithCancellation(cancellationToken))
+            roles[membership.TeamId] = membership.Role;
+
         return new WorkspaceStanding(isWorkspaceAdmin, roles);
     }
 
@@ -548,8 +592,15 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         modelBuilder.HasDbFunction(typeof(SearchFunctions).GetMethod(nameof(SearchFunctions.PrefixQuery))!).HasName(SearchFunctions.PREFIX_QUERY_NAME);
         modelBuilder.HasDbFunction(typeof(CalendarFunctions).GetMethod(nameof(CalendarFunctions.WorkingDays))!).HasName(CalendarFunctions.WORKING_DAYS_NAME);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyMarker).Assembly);
+        CollectionValueComparers.Apply(modelBuilder);
     }
 
-    private Task<List<TeamNode>> ReadTeamNodesAsync(CancellationToken cancellationToken) =>
-        Teams.Select(team => new TeamNode(team.Id, team.ParentId)).ToListAsync(cancellationToken);
+    private async Task<List<TeamNode>> ReadTeamNodesAsync(CancellationToken cancellationToken)
+    {
+        List<TeamNode> nodes = new();
+        await foreach (TeamNode node in TEAM_NODES(this).WithCancellation(cancellationToken))
+            nodes.Add(node);
+
+        return nodes;
+    }
 }

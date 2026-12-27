@@ -136,6 +136,7 @@ using Hasana.Application.Branding;
 using Hasana.Infrastructure.Branding;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -149,17 +150,20 @@ public static class ServiceCollectionExtensions
     /// <summary>The Data Protection application name of every Hasana container.</summary>
     private const string DATA_PROTECTION_APPLICATION = "Hasana";
 
+    private const int CONTEXT_POOL_SIZE = 128;
+
     /// <summary>
     ///     Registers the database, every Application interface Infrastructure implements, SMTP email, live updates that publish nothing, browser state with no
     ///     browser that a host's own registrations replace and, when <paramref name="shouldRunJobs" /> is set, the job worker.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool shouldRunJobs)
     {
-        services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
+        services.AddScoped(provider => provider.GetRequiredService<IDbContextFactory<HasanaDbContext>>().CreateDbContext().LeasedTo(provider));
+        services.AddPooledDbContextFactory<HasanaDbContext>(options => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(new RetiredTeamInterceptor(), DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
-                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider), RuleCheckingInterceptor.Create(provider)));
+            .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
+                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor()), CONTEXT_POOL_SIZE);
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();

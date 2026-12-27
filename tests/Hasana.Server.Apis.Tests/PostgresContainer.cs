@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using DotNet.Testcontainers.Containers;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
@@ -24,10 +23,15 @@ public sealed class PostgresContainer : IAsyncLifetime
     ///     How many statements a connection keeps planned. PostgreSQL plans a statement again on every connection, whenever
     ///     it was dropped for another, and after an ANALYZE of its tables, which took it longer than running the statements.
     /// </summary>
-    private const int STATEMENTS_KEPT_PLANNED = 1000;
+    private const int STATEMENTS_KEPT_PLANNED = 1500;
 
     /// <summary>How many seconds a connection no test uses stays open.</summary>
-    private const int IDLE_CONNECTION_SECONDS = 60;
+    private const int IDLE_CONNECTION_SECONDS = 3600;
+
+    /// <summary>
+    ///     The connections for whoever opens one without a lane of <see cref="DatabaseLanes" />, as the migrations do.
+    /// </summary>
+    private const int POOL_SIZE = 24;
 
     private const int MAX_CONNECTIONS = 300;
 
@@ -36,6 +40,9 @@ public sealed class PostgresContainer : IAsyncLifetime
 
     /// <summary>The signal that ends PostgreSQL without writing what it holds in memory to disk.</summary>
     private const string STOP_AT_ONCE = "SIGQUIT";
+
+    /// <summary>Where PostgreSQL makes its sockets in its container.</summary>
+    private const string SOCKETS_INSIDE = "/var/run/postgresql";
 
     private const string DATABASE = "hasana_shared";
 
@@ -47,7 +54,10 @@ public sealed class PostgresContainer : IAsyncLifetime
         ALTER TABLE attachments ALTER COLUMN id SET START WITH 9530001 RESTART;
         """;
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
+    /// <summary>The directory PostgreSQL answers in, beside its port, where its container shares the kernel with the tests; null elsewhere.</summary>
+    private static readonly string? SOCKETS = OperatingSystem.IsLinux() ? Directory.CreateTempSubdirectory("hasana-postgres-").CreateSubdirectory("sockets").FullName : null;
+
+    private readonly PostgreSqlContainer _container = WithSockets(new PostgreSqlBuilder("postgres:16"))
         .WithCreateParameterModifier(TestContainers.RunInit)
         .WithCreateParameterModifier(container => container.StopSignal = STOP_AT_ONCE)
         .WithCommand(
@@ -57,6 +67,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "full_page_writes=off",
             "-c", "autovacuum=off",
             "-c", "jit=off",
+            "-c", "enable_seqscan=off",
             "-c", "plan_cache_mode=force_generic_plan",
             "-c", $"track_activity_query_size={LONGEST_WATCHED_STATEMENT}",
             "-c", "wal_level=minimal",
@@ -64,16 +75,9 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "shared_buffers=256MB")
         .Build();
 
-    /// <summary>
-    ///     The pool every test draws from: two connections for each test that runs at once, as some hold one while another
-    ///     waits for it. More would plan the same statements again on each.
-    /// </summary>
-    private readonly int _poolSize = Math.Max(16, 2 * Environment.ProcessorCount);
-
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
     private readonly ConcurrentDictionary<ServerKind, Lazy<HasanaServer>> _servers = new();
-    private bool _isReachedDirectly;
     private string _sharedDatabase = string.Empty;
     private HasanaServer _sharedServer = null!;
     private Uri _sharedBaseAddress = null!;
@@ -95,7 +99,9 @@ public sealed class PostgresContainer : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
-        _isReachedDirectly = OperatingSystem.IsLinux() && await AnswersAsync(_container.IpAddress);
+        if (SOCKETS is not null)
+            await _container.ExecAsync(["chmod", "0777", SOCKETS_INSIDE]);
+
         SlowStatements = new SlowStatementWatch(_container.GetConnectionString());
         SlowStatements.Start();
 
@@ -120,6 +126,8 @@ public sealed class PostgresContainer : IAsyncLifetime
 
         SlowStatements?.Dispose();
         await Task.WhenAll(_container.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
+        if (SOCKETS is not null)
+            Directory.Delete(Path.GetDirectoryName(SOCKETS)!, true);
     }
 
     /// <summary>A monotonically increasing number unique within this test run.</summary>
@@ -224,20 +232,22 @@ public sealed class PostgresContainer : IAsyncLifetime
         {
             Database = databaseName,
             MaxAutoPrepare = STATEMENTS_KEPT_PLANNED,
-            AutoPrepareMinUsages = 2,
+            AutoPrepareMinUsages = 1,
             NoResetOnClose = true,
             Enlist = false,
-            MaxPoolSize = _poolSize,
+            MaxPoolSize = POOL_SIZE,
             ConnectionIdleLifetime = IDLE_CONNECTION_SECONDS,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))
             builder.Host = "127.0.0.1";
 
-        if (_isReachedDirectly)
-            (builder.Host, builder.Port) = (_container.IpAddress, PostgreSqlBuilder.PostgreSqlPort);
+        if (SOCKETS is not null)
+            (builder.Host, builder.Port) = (SOCKETS, PostgreSqlBuilder.PostgreSqlPort);
 
         return builder.ConnectionString;
     }
+
+    private static PostgreSqlBuilder WithSockets(PostgreSqlBuilder postgres) => SOCKETS is null ? postgres : postgres.WithBindMount(SOCKETS, SOCKETS_INSIDE);
 
     private Action<IWebHostBuilder> ConfigurationOf(ServerKind kind) => kind switch
     {
@@ -249,22 +259,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         ServerKind.AgentTools => AgentTestTools.ConfigureWebOnly,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
-
-    /// <summary>Whether PostgreSQL can be reached at its container's own address, without Docker's proxy.</summary>
-    private static async Task<bool> AnswersAsync(string address)
-    {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(1));
-        using TcpClient client = new();
-        try
-        {
-            await client.ConnectAsync(address, PostgreSqlBuilder.PostgreSqlPort, timeout.Token);
-            return true;
-        }
-        catch (Exception error) when (error is SocketException or OperationCanceledException)
-        {
-            return false;
-        }
-    }
 
     private static async Task ExecuteAsync(string database, string sql)
     {

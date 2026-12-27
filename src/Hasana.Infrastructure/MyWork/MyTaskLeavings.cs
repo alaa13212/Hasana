@@ -9,18 +9,36 @@ namespace Hasana.Infrastructure.MyWork;
 
 internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswers, IMyTaskPlaces places, IRuleTriggers rules) : IMyTaskLeavings
 {
-    public async Task PrepareAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    /// <summary>What the saves begun and not yet noted change: one save, and those that an interceptor makes once it is written.</summary>
+    private MyTaskHolderChange _change = new();
+
+    public async Task PrepareAsync(CancellationToken cancellationToken)
     {
-        await ReadTasksAsync(change.TaskOfDeliverable,
+        _change.Add(db.ChangeTracker);
+        await ReadTasksAsync(_change.TaskOfDeliverable,
             ids => db.Deliverables.Where(deliverable => ids.Contains(deliverable.Id)).Select(deliverable => new KeyValuePair<long, long>(deliverable.Id, deliverable.Review.TaskId)), cancellationToken);
-        await ReadTasksAsync(change.TaskOfDecisionRequest,
+        await ReadTasksAsync(_change.TaskOfDecisionRequest,
             ids => db.DecisionRequests.Where(request => ids.Contains(request.Id)).Select(request => new KeyValuePair<long, long>(request.Id, request.TaskId)), cancellationToken);
-        long[] teamIds = await ReadReroutedTeamsAsync(change, cancellationToken);
+        long[] teamIds = await ReadReroutedTeamsAsync(_change, cancellationToken);
         foreach ((long teamId, long[] routers) in await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken))
-            change.RoutersBefore.TryAdd(teamId, routers);
+            _change.RoutersBefore.TryAdd(teamId, routers);
     }
 
-    public async Task NoteAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    public async Task<bool> NoteAsync(CancellationToken cancellationToken)
+    {
+        if (_change.IsEmpty)
+            return false;
+
+        MyTaskHolderChange change = _change;
+        _change = new MyTaskHolderChange();
+        await NoteAsync(change, cancellationToken);
+        return true;
+    }
+
+    public void Forget() => _change = new MyTaskHolderChange();
+
+    /// <summary>Notes what <paramref name="change" /> did to people's My Tasks.</summary>
+    private async Task NoteAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
     {
         long[] taskIds = change.AllTaskIds;
         long[] teamIds = change.RoutersBefore.Keys.Union(change.Asked.Select(asked => asked.TeamId).OfType<long>()).ToArray();

@@ -22,7 +22,7 @@ internal sealed class RetiredTeamInterceptor : SaveChangesInterceptor
         HasanaDbContext db = (HasanaDbContext)eventData.Context!;
         HashSet<long> teamIds = [];
         HashSet<long> projectIds = [];
-        foreach (EntityEntry entry in db.ChangeTracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
+        foreach (EntityEntry entry in db.ChangeTracker.TrackedEntries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
         {
             if (TeamWork.Of(entry.Entity) is not { } work || (entry.State != EntityState.Added && !Array.Exists(work.GivenBy, property => entry.Property(property).IsModified)))
                 continue;

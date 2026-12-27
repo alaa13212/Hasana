@@ -30,9 +30,12 @@ internal sealed partial class OwnRows
     /// <summary>The highest id any test noted in each table.</summary>
     private static readonly ConcurrentDictionary<string, long> NEWEST = new();
 
+    private static readonly long[] EMPTY_LONGS = [];
+    private static readonly Guid[] EMPTY_GUIDS = [];
+
     private static long _count;
 
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<object, bool>> _ids = new();
+    private readonly ConcurrentDictionary<string, IdSet> _ids = new();
 
     /// <summary>What names the test in the rows of its <see cref="OwnInstall" />.</summary>
     public string Key { get; } = Interlocked.Increment(ref _count).ToInvariantString();
@@ -61,7 +64,7 @@ internal sealed partial class OwnRows
     /// <summary>Counts the row of <paramref name="table" /> with this id, a number or a <see cref="Guid" />, among the test's own.</summary>
     public void Add(string table, object id)
     {
-        _ids.GetOrAdd(table, _ => new ConcurrentDictionary<object, bool>()).TryAdd(id, true);
+        _ids.GetOrAdd(table, _ => new IdSet()).Add(id);
         if (id is long number)
             NEWEST.AddOrUpdate(table, number, (_, newest) => Math.Max(newest, number));
     }
@@ -69,21 +72,61 @@ internal sealed partial class OwnRows
     /// <summary>The ids of the test's own rows of the table that <paramref name="own" /> goes by, as the parameter its condition names.</summary>
     private NpgsqlParameter IdsFor(OwnColumn own)
     {
-        IEnumerable<object> ids = _ids.TryGetValue(own.Owner, out ConcurrentDictionary<object, bool>? noted) ? noted.Keys : [];
-        return own.IsGuid ? new NpgsqlParameter<Guid[]>(own.Parameter, ids.Cast<Guid>().ToArray()) : new NpgsqlParameter<long[]>(own.Parameter, ids.Cast<long>().ToArray());
+        if (!_ids.TryGetValue(own.Owner, out IdSet? noted))
+            return own.IsGuid ? new NpgsqlParameter<Guid[]>(own.Parameter, EMPTY_GUIDS) : new NpgsqlParameter<long[]>(own.Parameter, EMPTY_LONGS);
+
+        return own.IsGuid ? new NpgsqlParameter<Guid[]>(own.Parameter, noted.GuidIds()) : new NpgsqlParameter<long[]>(own.Parameter, noted.LongIds());
     }
 
     /// <summary>The one property that tells the rows of <paramref name="type" /> apart, a number or a <see cref="Guid" /> of their own; null without one.</summary>
     private static IReadOnlyProperty? IdOf(IReadOnlyEntityType type) =>
         type.FindPrimaryKey() is { Properties: [var id] } && !id.IsForeignKey() && (id.ClrType == typeof(long) || id.ClrType == typeof(Guid)) ? id : null;
 
+    /// <summary>The ids one test noted for a table, with a cached typed array rebuilt on addition.</summary>
+    private sealed class IdSet
+    {
+        private readonly Lock _gate = new();
+        private readonly HashSet<object> _values = new();
+        private long[]? _longs;
+        private Guid[]? _guids;
+
+        public void Add(object id)
+        {
+            lock (_gate)
+            {
+                if (!_values.Add(id))
+                    return;
+
+                _longs = null;
+                _guids = null;
+            }
+        }
+
+        public long[] LongIds()
+        {
+            lock (_gate)
+                return _longs ??= _values.Cast<long>().ToArray();
+        }
+
+        public Guid[] GuidIds()
+        {
+            lock (_gate)
+                return _guids ??= _values.Cast<Guid>().ToArray();
+        }
+    }
+
     /// <summary>Narrows every statement to the rows of <paramref name="only" />, or to those of the calling test when it is null.</summary>
     internal sealed partial class Narrowing(CallingTest? only = null) : DbCommandInterceptor
     {
         private const string WHERE = "WHERE ";
         private const string RETURNING = "RETURNING ";
+        private const byte FLAG_IS_SET_UP = 1;
+        private const byte FLAG_HAS_SHARED_ADMIN = 2;
+        private const byte FLAG_IS_READING_ALL = 4;
+        private const int MAX_CACHED_REWRITES = 8192;
 
         private static readonly ConcurrentDictionary<IModel, Dictionary<string, OwnColumn>> COLUMNS = new();
+        private static readonly ConcurrentDictionary<(IModel Model, string Sql, byte Flags), RewrittenSql> REWRITES = new();
 
         public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
         {
@@ -105,11 +148,51 @@ internal sealed partial class OwnRows
 
         private void Narrow(DbCommand command, CommandEventData eventData)
         {
-            string text = command.CommandText;
             if ((only ?? CallingTest.Current) is not { } test || eventData.Context is not { } db)
                 return;
 
-            Dictionary<string, OwnColumn> columns = COLUMNS.GetOrAdd(db.Model, OwnColumns);
+            string sql = command.CommandText;
+            if (sql.StartsWith("INSERT INTO ", StringComparison.Ordinal)
+                && !sql.Contains("SELECT ", StringComparison.Ordinal)
+                && !sql.Contains("UPDATE ", StringComparison.Ordinal)
+                && !sql.Contains("DELETE ", StringComparison.Ordinal))
+                return;
+
+            OwnRows rows = test.Rows;
+            byte flags = (byte)((rows.IsSetUp ? FLAG_IS_SET_UP : 0) | (rows.HasSharedAdmin ? FLAG_HAS_SHARED_ADMIN : 0) | (rows.IsReadingAll ? FLAG_IS_READING_ALL : 0));
+            (IModel Model, string Sql, byte Flags) key = (db.Model, sql, flags);
+            RewrittenSql rewritten = REWRITES.TryGetValue(key, out RewrittenSql? cached)
+                ? cached
+                : CacheOrRewrite(key);
+            command.CommandText = rewritten.Text;
+            if (rewritten.HasOwnInstall)
+                command.Parameters.Add(OwnInstall.Parameter(rows));
+
+            foreach (OwnColumn own in rewritten.Columns)
+            {
+                command.Parameters.Add(rows.IdsFor(own));
+                if (own.IsNewRead)
+                    command.Parameters.Add(new NpgsqlParameter<long>(own.NewestParameter, NEWEST.GetValueOrDefault(own.Owner)));
+            }
+        }
+
+        private static RewrittenSql CacheOrRewrite((IModel Model, string Sql, byte Flags) key)
+        {
+            RewrittenSql rewritten = Rewrite(key);
+            if (REWRITES.Count < MAX_CACHED_REWRITES)
+                REWRITES.TryAdd(key, rewritten);
+
+            return rewritten;
+        }
+
+        private static RewrittenSql Rewrite((IModel Model, string Sql, byte Flags) key)
+        {
+            string text = key.Sql;
+            Dictionary<string, OwnColumn> columns = COLUMNS.GetOrAdd(key.Model, OwnColumns);
+            bool isSetUp = (key.Flags & FLAG_IS_SET_UP) != 0;
+            bool hasSharedAdmin = (key.Flags & FLAG_HAS_SHARED_ADMIN) != 0;
+            bool isReadingAll = (key.Flags & FLAG_IS_READING_ALL) != 0;
+            OwnRows shape = new() { IsSetUp = isSetUp, HasSharedAdmin = hasSharedAdmin, IsReadingAll = isReadingAll };
             HashSet<OwnColumn> read = [];
             bool isVersioned = text.Contains("xmin", StringComparison.Ordinal);
             bool isBatch = text.Contains(";\n", StringComparison.Ordinal);
@@ -119,16 +202,8 @@ internal sealed partial class OwnRows
                     text = WithCondition(text, (changed.Index, condition));
             }
 
-            command.CommandText = ReadTables().Replace(text, match => ConditionOf(match) is { } condition ? OwnOf(match, condition) : match.Value);
-            if (OwnInstall.IsNamedIn(text))
-                command.Parameters.Add(OwnInstall.Parameter(test.Rows));
-
-            foreach (OwnColumn own in read.DistinctBy(own => own.Parameter))
-            {
-                command.Parameters.Add(test.Rows.IdsFor(own));
-                if (own.IsNewRead)
-                    command.Parameters.Add(new NpgsqlParameter<long>(own.NewestParameter, NEWEST.GetValueOrDefault(own.Owner)));
-            }
+            string rewritten = ReadTables().Replace(text, match => ConditionOf(match) is { } condition ? OwnOf(match, condition) : match.Value);
+            return new RewrittenSql(rewritten, read.DistinctBy(own => own.Parameter).ToArray(), OwnInstall.IsNamedIn(text));
 
             string? ConditionOf(Match match)
             {
@@ -136,9 +211,9 @@ internal sealed partial class OwnRows
                 bool isChange = match.Groups["change"].Success;
                 string alias = isChange && match.Groups["alias"].Success ? match.Groups["alias"].Value : table;
                 if (OwnInstall.Holds(table))
-                    return OwnInstall.Condition(test.Rows, (table, alias));
+                    return OwnInstall.Condition(shape, (table, alias));
 
-                if ((isChange ? !match.Groups["alias"].Success : test.Rows.IsReadingAll) || !columns.TryGetValue(table, out OwnColumn? own))
+                if ((isChange ? !match.Groups["alias"].Success : isReadingAll) || !columns.TryGetValue(table, out OwnColumn? own))
                     return null;
 
                 own = own with { IsNewRead = isBatch && !own.IsGuid };
@@ -251,4 +326,7 @@ internal sealed partial class OwnRows
         /// <summary>That the row <paramref name="alias" /> names is the test's own.</summary>
         public string Condition(string alias) => IsNewRead ? $"({alias}.{Name} = ANY(@{Parameter}) OR {alias}.{Name} > @{NewestParameter})" : $"{alias}.{Name} = ANY(@{Parameter})";
     }
+
+    /// <summary>A narrowed SQL statement and the parameters each execution binds onto it.</summary>
+    private sealed record RewrittenSql(string Text, OwnColumn[] Columns, bool HasOwnInstall);
 }

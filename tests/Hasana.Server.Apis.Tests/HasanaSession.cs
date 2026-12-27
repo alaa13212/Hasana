@@ -24,6 +24,9 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>The longest a call takes to come to the lock it is held up at.</summary>
     private static readonly TimeSpan TURN_TIMEOUT = TimeSpan.FromSeconds(20);
 
+    /// <summary>The longest <see cref="LetQueueAsync" /> waits.</summary>
+    private static readonly TimeSpan QUEUE_PATIENCE = TimeSpan.FromSeconds(1);
+
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
     private readonly ConcurrentDictionary<(CookieContainer Cookies, DelegatingHandler? Language), IServiceScope> _clients = new();
@@ -91,7 +94,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         Clock = new FakeTimeProvider(start);
         _test = new CallingTest(new OutsideWorld(Clock), rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
+        HasanaDatabase.Configure(options, server.ConnectionString).UseMemoryCache(HasanaServer.COMPILED_QUERIES).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
         _database = options.Options;
     }
 
@@ -122,11 +125,14 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
     public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Rows, () => server.DisposeAsync());
 
-    /// <summary>Starts every background worker for this test alone.</summary>
+    /// <summary>Starts every continuous background worker for this test alone; periodic workers are run with <see cref="RunCheckAsync{TWorker}" />.</summary>
     public async Task StartWorkersAsync()
     {
         foreach (Type type in _server.WorkerTypes)
         {
+            if (type.IsSubclassOf(typeof(PeriodicWorkerBase)))
+                continue;
+
             BackgroundService worker = (BackgroundService)ActivatorUtilities.CreateInstance(Services, type);
             _workers.Add(worker);
             await RunAsync(() => worker.StartAsync(CancellationToken.None));
@@ -152,6 +158,9 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
+
+    /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> stamped at <paramref name="issuedAt" />.</summary>
+    public CookieContainer CreateSessionBrowser(long personId, DateTimeOffset issuedAt) => _server.CreateSessionBrowser(personId, issuedAt);
 
     /// <summary>Names this test on <paramref name="request" />, which no client of this session sends.</summary>
     public void Mark(HttpRequest request) => request.Headers[CallingTest.HEADER] = _test.Key;
@@ -185,10 +194,24 @@ internal sealed class HasanaSession : IAsyncDisposable
     public HasanaDbContext OpenDatabase() => new(_database);
 
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
-    public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count);
+    public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count, TestContext.Current.CancellationToken);
+
+    /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock, for a second at most, as some may end or wait for another before they reach one.</summary>
+    public async Task LetQueueAsync(int count)
+    {
+        using CancellationTokenSource patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        patience.CancelAfter(QUEUE_PATIENCE);
+        try
+        {
+            await WaitUntilBlockedAsync(blocked => blocked >= count, patience.Token);
+        }
+        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+        }
+    }
 
     /// <summary>Waits until no call of this test waits for a lock.</summary>
-    public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0);
+    public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0, TestContext.Current.CancellationToken);
 
     /// <summary>How many transactions the calls of this test hold open without a statement running.</summary>
     public async Task<int> CountIdleTransactionsAsync()
@@ -252,11 +275,11 @@ internal sealed class HasanaSession : IAsyncDisposable
             await _onDispose();
     }
 
-    private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough)
+    private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough, CancellationToken cancellationToken)
     {
         await using HasanaDbContext db = OpenDatabase();
-        while (!isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(TestContext.Current.CancellationToken)))
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
+        while (!isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(cancellationToken)))
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, cancellationToken);
     }
 
     /// <summary>How many of <paramref name="connections" /> wait for a lock.</summary>

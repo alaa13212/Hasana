@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Hasana.Analyzers;
 
-/// <summary>Reports services registered without an interface from a layer at or below theirs, and services that take concrete classes.</summary>
+/// <summary>Reports services other than the database context registered without an interface from a layer at or below theirs, and services that take concrete classes.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ServiceAnalyzer : CompilationStartAnalyzerBase
 {
@@ -35,11 +35,11 @@ public sealed class ServiceAnalyzer : CompilationStartAnalyzerBase
     {
         INamedTypeSymbol? dbContext = context.Compilation.GetTypeByMetadataName(DB_CONTEXT);
         Registrations registrations = new();
-        context.RegisterOperationAction(operationContext => AnalyzeRegistration(operationContext, registrations), OperationKind.Invocation);
+        context.RegisterOperationAction(operationContext => AnalyzeRegistration(operationContext, registrations, dbContext), OperationKind.Invocation);
         context.RegisterCompilationEndAction(endContext => AnalyzeDependencies(endContext, registrations, dbContext));
     }
 
-    private static void AnalyzeRegistration(OperationAnalysisContext context, Registrations registrations)
+    private static void AnalyzeRegistration(OperationAnalysisContext context, Registrations registrations, INamedTypeSymbol? dbContext)
     {
         IMethodSymbol method = ((IInvocationOperation)context.Operation).TargetMethod;
         if (!IsRegistration(method) || method.TypeArguments[method.TypeArguments.Length - 1] is not INamedTypeSymbol { TypeKind: TypeKind.Class } service)
@@ -50,6 +50,9 @@ public sealed class ServiceAnalyzer : CompilationStartAnalyzerBase
             registrations.Values.TryAdd(service.OriginalDefinition, true);
             return;
         }
+
+        if (dbContext is not null && service.DerivesFrom(dbContext))
+            return;
 
         if (!LAYERS.TryGetValue(LayerOf(service.ContainingAssembly), out string[]? allowed))
             return;

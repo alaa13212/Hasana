@@ -2,6 +2,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -10,14 +11,17 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out. A new subtask is told as added with no project, which is every project that lists a task above it.</summary>
 internal static class SavedHappenings
 {
-    public static IEnumerable<NotedHappening> Read(ChangeTracker tracker) =>
-        tracker.Entries<TaskHome>().SelectMany(OfHome)
-            .Concat(OfTasks(tracker))
+    public static IEnumerable<NotedHappening> Read(ChangeTracker tracker)
+    {
+        HashSet<long> undone = UndoneIn(tracker);
+        return tracker.TrackedEntries<TaskHome>().SelectMany(OfHome)
+            .Concat(OfTasks(tracker, undone))
             .Concat(OfFields(tracker))
             .Concat(OfTags(tracker))
             .Concat(OfForms(tracker))
-            .Concat(OfReturns(tracker))
+            .Concat(OfReturns(tracker, undone))
             .ToList();
+    }
 
     private static IEnumerable<NotedHappening> OfHome(EntityEntry<TaskHome> home)
     {
@@ -32,24 +36,18 @@ internal static class SavedHappenings
 
     /// <summary>The tasks whose last change the save undoes.</summary>
     private static HashSet<long> UndoneIn(ChangeTracker tracker) =>
-        tracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToHashSet();
+        tracker.TrackedEntries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToHashSet();
 
     /// <summary>The tasks that come back to a person.</summary>
-    private static IEnumerable<NotedHappening> OfReturns(ChangeTracker tracker)
-    {
-        HashSet<long> undone = UndoneIn(tracker);
-        return tracker.Entries<MyTaskPlace>()
+    private static IEnumerable<NotedHappening> OfReturns(ChangeTracker tracker, HashSet<long> undone) =>
+        tracker.TrackedEntries<MyTaskPlace>()
             .Where(entry => entry.Entity.IsBack && !undone.Contains(entry.Entity.TaskId) && (entry.State == EntityState.Added || entry.State == EntityState.Modified && entry.Property(place => place.IsBack).IsModified))
             .Select(entry => new NotedHappening(() => entry.Entity.TaskId, new TaskHappening(RuleTriggerKind.BackToMe) { PersonId = entry.Entity.PersonId }));
-    }
 
-    private static IEnumerable<NotedHappening> OfTasks(ChangeTracker tracker)
-    {
-        HashSet<long> undone = UndoneIn(tracker);
-        return tracker.Entries<TaskItem>()
+    private static IEnumerable<NotedHappening> OfTasks(ChangeTracker tracker, HashSet<long> undone) =>
+        tracker.TrackedEntries<TaskItem>()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified && !undone.Contains(entry.Entity.Id))
             .SelectMany(entry => OfTask(entry).Select(happening => new NotedHappening(() => entry.Entity.Id, happening)));
-    }
 
     private static IEnumerable<TaskHappening> OfTask(EntityEntry<TaskItem> entry)
     {
@@ -91,7 +89,7 @@ internal static class SavedHappenings
     private static RuleTriggerChoice LandingOf(EntityEntry<TaskItem> entry)
     {
         TaskItem task = entry.Entity;
-        List<EntityEntry<TaskActivity>> history = entry.Context.ChangeTracker.Entries<TaskActivity>().Where(item => item.Entity.Task == task || task.Id != 0 && item.Entity.TaskId == task.Id).ToList();
+        List<EntityEntry<TaskActivity>> history = entry.Context.ChangeTracker.TrackedEntries<TaskActivity>().Where(item => item.Entity.Task == task || task.Id != 0 && item.Entity.TaskId == task.Id).ToList();
         if (history.Exists(item => item.Entity.Kind == ActivityKind.CreatedThroughForm))
             return RuleTriggerChoice.ByForm;
 
@@ -106,7 +104,7 @@ internal static class SavedHappenings
 
     private static IEnumerable<NotedHappening> OfFields(ChangeTracker tracker)
     {
-        List<EntityEntry<TaskFieldValue>> values = tracker.Entries<TaskFieldValue>().ToList();
+        List<EntityEntry<TaskFieldValue>> values = tracker.TrackedEntries<TaskFieldValue>().ToList();
         Dictionary<(long TaskId, long FieldId), TaskFieldValue> replaced = values.Where(entry => entry.State == EntityState.Deleted)
             .ToDictionary(entry => (entry.Entity.TaskId, entry.Entity.CustomFieldId), entry => entry.Entity);
         foreach (EntityEntry<TaskFieldValue> entry in values)
@@ -136,7 +134,7 @@ internal static class SavedHappenings
 
     private static IEnumerable<NotedHappening> OfTags(ChangeTracker tracker)
     {
-        ILookup<EntityState, TaskTag> tags = tracker.Entries<TaskTag>().ToLookup(entry => entry.State, entry => entry.Entity);
+        ILookup<EntityState, TaskTag> tags = tracker.TrackedEntries<TaskTag>().ToLookup(entry => entry.State, entry => entry.Entity);
         return OfTags(tags[EntityState.Added].ExceptBy(tags[EntityState.Deleted].Select(KeyOf), KeyOf), RuleTriggerKind.TagAdded)
             .Concat(OfTags(tags[EntityState.Deleted].ExceptBy(tags[EntityState.Added].Select(KeyOf), KeyOf), RuleTriggerKind.TagRemoved));
     }
@@ -144,7 +142,7 @@ internal static class SavedHappenings
     private static IEnumerable<NotedHappening> OfTags(IEnumerable<TaskTag> tags, RuleTriggerKind kind) =>
         tags.Select(tag => new NotedHappening(() => tag.TaskId, new TaskHappening(kind) { TagId = tag.TagId }));
 
-    private static IEnumerable<NotedHappening> OfForms(ChangeTracker tracker) => tracker.Entries<TaskActivity>()
+    private static IEnumerable<NotedHappening> OfForms(ChangeTracker tracker) => tracker.TrackedEntries<TaskActivity>()
         .Where(entry => entry is { State: EntityState.Added, Entity.Kind: ActivityKind.CreatedThroughForm or ActivityKind.FormFilledIn })
         .Select(entry => new NotedHappening(() => entry.Entity.TaskId, new TaskHappening(RuleTriggerKind.FormFilledIn) { FormId = entry.Entity.TargetId }));
 

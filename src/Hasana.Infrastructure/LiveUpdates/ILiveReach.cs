@@ -9,10 +9,16 @@ namespace Hasana.Infrastructure.LiveUpdates;
 internal interface ILiveReach
 {
     /// <summary>Captures the pending entity changes in <paramref name="db" /> before a save.</summary>
-    IReadOnlyList<PendingChange> CaptureSave(HasanaDbContext db);
+    void CaptureSave(HasanaDbContext db);
 
-    /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
-    Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
+    /// <summary>Records the live-update items reached by the captured changes once the save has populated database-generated keys.</summary>
+    Task RecordSaveAsync(HasanaDbContext db, CancellationToken cancellationToken);
+
+    /// <summary>Resolves the changes gathered during an open transaction before it commits.</summary>
+    Task ResolvePendingAsync(HasanaDbContext db, CancellationToken cancellationToken);
+
+    /// <summary>Forgets the captured changes, for a save that failed.</summary>
+    void ForgetSave();
 
     /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it, the goals it is connected to, the calendars and My Tasks that show a task it lists and, when it has an Offered form, the Intake of the team that owns it.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);

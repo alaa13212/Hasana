@@ -40,8 +40,8 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
-        restore-keys: nuget-linux-x64-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-
-        key: nuget-linux-x64-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+        restore-keys: nuget-linux-${{ runner.arch }}-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-
+        key: nuget-linux-${{ runner.arch }}-${{ inputs.tools == 'true' && 'tools' || 'tests' }}-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
     - uses: actions/setup-node@v6
       if: steps.affected.outputs.projects
       with:
@@ -55,7 +55,7 @@ runs:
         path: |
           src/Hasana.Server.Client/Tools
           src/Hasana.Server.Client/Styles/daisyui*.mjs
-        key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
+        key: tailwind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
     # What a build on this machine never reads is over half of the packages, and every job waits for them to be unpacked.
     - name: Fill the package cache with what builds need
       if: steps.affected.outputs.projects && steps.packages.outputs.cache-hit != 'true'
@@ -66,11 +66,12 @@ runs:
         dotnet restore Hasana.slnx
         [ "$TOOLS" = false ] || dotnet tool restore
         cd ~/.nuget/packages
+        [ "$RUNNER_ARCH" = ARM64 ] && foreign=x64 || foreign=arm64
         # The tool that lists the licences reads the packages themselves.
         [ "$TOOLS" = true ] || find . -name '*.nupkg' -delete
         find . -name '*.pdb' -delete
         find . -type d -path '*/runtimes/*' -regextype posix-extended \
-          -regex '.*/(win|osx|maccatalyst|ios|tvos|android|linux-(musl|bionic|arm|loongarch|riscv))[^/]*' -prune -exec rm -rf {} +
+          -regex ".*/((win|osx|maccatalyst|ios|tvos|android|linux-(musl|bionic|loongarch|riscv))[^/]*|linux-(arm|$foreign))" -prune -exec rm -rf {} +
         # They list the files that are gone; the build restores again without them.
         cd "$GITHUB_WORKSPACE"
         find src tests -name project.assets.json -delete

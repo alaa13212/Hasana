@@ -8,11 +8,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Sections;
 
 /// <summary>The ordered sections of one owner and the items in them or in none: reading, moving items, removing a section.</summary>
-internal sealed class OrderedSections<TSection, TItem>(IQueryable<TSection> sections, IQueryable<TItem> items, Expression<Func<TItem, long>> itemId)
+internal sealed class OrderedSections<TSection, TItem>(IQueryable<TSection> sections, IQueryable<TItem> items, Expression<Func<TItem, long>> itemId, Func<TItem, long> idOf)
     where TSection : class, ISection
     where TItem : class, ISectioned
 {
-    private readonly Func<TItem, long> _idOf = itemId.Compile();
+    private readonly Func<TItem, long> _idOf = idOf;
 
     /// <summary>The owner's sections in order, tracked.</summary>
     public async Task<List<TSection>> ReadAsync(CancellationToken cancellationToken) =>

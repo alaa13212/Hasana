@@ -24,6 +24,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Hasana.Domain.Visibility;
+using Hasana.Application.Jobs;
+using Hasana.Infrastructure.Tasks;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -62,6 +64,10 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>Starts a workspace with a workspace admin of its own on the server that runs <paramref name="kind" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, ServerKind kind = ServerKind.Web) =>
         await WithOwnAdminAsync(new TestWorkspace(postgres, await postgres.TakeSessionAsync(kind)));
+
+    /// <summary>Starts a workspace with a workspace admin of its own on <paramref name="server" />.</summary>
+    public static Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, HasanaServer server) =>
+        WithOwnAdminAsync(new TestWorkspace(postgres, new HasanaSession(server, HasanaServer.START, new OwnRows())));
 
     /// <summary>Starts a workspace with a workspace admin of its own on a server built for it with <paramref name="configure" />.</summary>
     public static async Task<TestWorkspace> StartAloneAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure)
@@ -153,14 +159,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
     public Task WaitForBlockedAsync(int count) => Server.WaitForBlockedAsync(count);
 
-    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds for a second the rows <paramref name="holding" /> locks, so they queue for them in either order.</summary>
+    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds the rows <paramref name="holding" /> locks until they queue for them, in either order.</summary>
     public async Task WhileHeldAsync(FormattableString holding, params Func<Task>[] changes)
     {
         await using HasanaDbContext db = OpenDatabase();
         await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync(holding, Ct);
         Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
-        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await Server.LetQueueAsync(changes.Length);
         await held.CommitAsync(Ct);
         await running;
     }
@@ -175,17 +181,16 @@ internal sealed class TestWorkspace : IAsyncDisposable
         return count;
     }
 
-    /// <summary>Moves the clock past the Undo tokens' lifetime and waits for the queued ends of every undoable change to run.</summary>
+    /// <summary>Moves the clock past the Undo tokens' lifetime and runs the queued ends of every undoable change.</summary>
     public async Task ExpireDateChangesAsync()
     {
         Server.Clock.Advance(TimeSpan.FromMinutes(5));
-        await using HasanaDbContext db = OpenDatabase();
-        for (int tries = 0; await db.DateChanges.AnyAsync(Ct) || await db.AssignmentChanges.AnyAsync(Ct) || await db.StatusChanges.AnyAsync(Ct) || await db.MergeChanges.AnyAsync(Ct); tries++)
+        using DueJobs jobs = new(Server, JobRunner<TaskUndoExpiry>.Type);
+        await jobs.RunUntilAsync(async () =>
         {
-            Assert.True(tries < 400, "The expiry job did not run: " + string.Join("; ", await db.Jobs.Select(job => job.Type + " " + job.Attempts + " " + job.LastError).ToListAsync(Ct)));
-            Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
+            await using HasanaDbContext db = OpenDatabase();
+            return !await db.DateChanges.AnyAsync(Ct) && !await db.AssignmentChanges.AnyAsync(Ct) && !await db.StatusChanges.AnyAsync(Ct) && !await db.MergeChanges.AnyAsync(Ct);
+        }, "The expiry job did not run.");
     }
 
     /// <summary>Lets the job worker run until only <paramref name="count" /> files are kept.</summary>
@@ -263,7 +268,39 @@ internal sealed class TestWorkspace : IAsyncDisposable
     public Task<Member> AddPersonToAsync(string name, (long TeamId, TeamRole Role) seat) =>
         AddAccountAsync(new AccountSpec(name, IsAdmin: false, seat));
 
+    /// <summary>Adds teams and people built by <paramref name="build" /> in one database save.</summary>
+    public async Task<T> SeedAsync<T>(Func<Seeder, T> build)
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        T result = build(new Seeder(this, db, Server.Clock.GetUtcNow()));
+        await db.SaveChangesAsync(Ct);
+        return result;
+    }
+
+    /// <summary>A signed-in handle for a <paramref name="person" /> already saved to this workspace.</summary>
+    public Member MemberFor(Person person)
+    {
+        DateTimeOffset issuedAt = Server.Clock.GetUtcNow();
+        return SignedIn(() => Server.CreateSessionBrowser(person.Id, issuedAt), (person.Id, person.Email));
+    }
+
     private async Task<Member> AddAccountAsync(AccountSpec account)
+    {
+        Person person = CreatePerson(account);
+
+        await using (HasanaDbContext db = Server.OpenDatabase())
+        {
+            db.People.Add(person);
+            if (account.Seat is { } membership)
+                db.TeamMemberships.Add(new TeamMembership { TeamId = membership.TeamId, Person = person, Role = membership.Role });
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        return MemberFor(person);
+    }
+
+    private Person CreatePerson(AccountSpec account)
     {
         string email = account.Email ?? $"{account.Name.Replace(' ', '.').ToLowerInvariant()}.{_postgres.NextUniqueId()}@alnoor.example";
         Person person = new()
@@ -277,21 +314,11 @@ internal sealed class TestWorkspace : IAsyncDisposable
         if (account.Language is { } language)
             person.Language = language;
 
-        await using (HasanaDbContext db = Server.OpenDatabase())
-        {
-            db.People.Add(person);
-            if (account.Seat is { } membership)
-                db.TeamMemberships.Add(new TeamMembership { TeamId = membership.TeamId, Person = person, Role = membership.Role });
-
-            await db.SaveChangesAsync(Ct);
-        }
-
-        CookieContainer browser = Server.CreateSessionBrowser(person.Id);
-        return SignedIn(browser, (person.Id, email));
+        return person;
     }
 
-    private Member SignedIn(CookieContainer browser, (long Id, string Email) account) =>
-        new(account.Id, account.Email, browser, Server.Api<ITeamService>(browser), Server.Api<IProjectService>(browser), Server.Api<ITaskService>(browser), Server.Api<ITaskHomeService>(browser), Server.Api<ICustomFieldService>(browser), Server.Api<ITagService>(browser), Server.Api<IFollowerService>(browser), Server.Api<IReviewService>(browser), Server.Api<ISubtaskSectionService>(browser), Server.Api<IDecisionRequestService>(browser), Server.Api<ITaskDateService>(browser), Server.Api<ITaskUndoService>(browser), Server.Api<IPinService>(browser));
+    private Member SignedIn(Func<CookieContainer> createBrowser, (long Id, string Email) account) =>
+        new(account.Id, account.Email, Server, createBrowser);
 
     /// <summary><paramref name="workspace" /> with a workspace admin of its own, like the one all share.</summary>
     private static async Task<TestWorkspace> WithOwnAdminAsync(TestWorkspace workspace)
@@ -303,7 +330,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     private static TestWorkspace SignedInAsAdmin(TestWorkspace workspace)
     {
-        workspace.Admin = workspace.SignedIn(workspace._postgres.NewAdminBrowser(), (workspace._postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
+        workspace.Admin = workspace.SignedIn(workspace._postgres.NewAdminBrowser, (workspace._postgres.AdminId, SetupTests.ADMIN_EMAIL.ToLowerInvariant()));
         return workspace;
     }
 
@@ -322,8 +349,42 @@ internal sealed class TestWorkspace : IAsyncDisposable
     }
 
     /// <summary>A signed-in person and the services as their browser calls them.</summary>
-    internal sealed record Member(long Id, string Email, CookieContainer Browser, ITeamService Teams, IProjectService Projects, ITaskService Tasks, ITaskHomeService Homes, ICustomFieldService Fields, ITagService Tags, IFollowerService Followers, IReviewService Reviews, ISubtaskSectionService SubtaskSections, IDecisionRequestService DecisionRequests, ITaskDateService Dates, ITaskUndoService Undo, IPinService Pins)
+    internal sealed record Member(long Id, string Email, HasanaSession Server, Func<CookieContainer> CreateBrowser)
     {
+        private CookieContainer? _browser;
+
+        public CookieContainer Browser
+        {
+            get => _browser ??= CreateBrowser();
+            init => _browser = value;
+        }
+
+        public ITeamService Teams => Server.Api<ITeamService>(Browser);
+
+        public IProjectService Projects => Server.Api<IProjectService>(Browser);
+
+        public ITaskService Tasks => Server.Api<ITaskService>(Browser);
+
+        public ITaskHomeService Homes => Server.Api<ITaskHomeService>(Browser);
+
+        public ICustomFieldService Fields => Server.Api<ICustomFieldService>(Browser);
+
+        public ITagService Tags => Server.Api<ITagService>(Browser);
+
+        public IFollowerService Followers => Server.Api<IFollowerService>(Browser);
+
+        public IReviewService Reviews => Server.Api<IReviewService>(Browser);
+
+        public ISubtaskSectionService SubtaskSections => Server.Api<ISubtaskSectionService>(Browser);
+
+        public IDecisionRequestService DecisionRequests => Server.Api<IDecisionRequestService>(Browser);
+
+        public ITaskDateService Dates => Server.Api<ITaskDateService>(Browser);
+
+        public ITaskUndoService Undo => Server.Api<ITaskUndoService>(Browser);
+
+        public IPinService Pins => Server.Api<IPinService>(Browser);
+
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ItemVisibility.Public));
 
         public Task<long> CreateProjectAsync(string name, (long TeamId, ItemVisibility Visibility) place) =>
@@ -397,6 +458,28 @@ internal sealed class TestWorkspace : IAsyncDisposable
                 OptionId = request.Rounds[^1].Options[0].Id,
             }, Ct);
             return request.Id;
+        }
+    }
+
+    /// <summary>Queues teams and people on one <see cref="HasanaDbContext" /> for a single save.</summary>
+    internal sealed class Seeder(TestWorkspace workspace, HasanaDbContext db, DateTimeOffset now)
+    {
+        public Team Team(string name, Team? parent = null)
+        {
+            Team team = new() { Name = name.Trim(), Parent = parent, CreatedAt = now };
+            db.Teams.Add(team);
+            db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(team));
+            return team;
+        }
+
+        public Person Person(string name, (Team Team, TeamRole Role)? seat = null)
+        {
+            Person person = workspace.CreatePerson(new AccountSpec(name, IsAdmin: false));
+            db.People.Add(person);
+            if (seat is { } membership)
+                db.TeamMemberships.Add(new TeamMembership { Team = membership.Team, Person = person, Role = membership.Role });
+
+            return person;
         }
     }
 }

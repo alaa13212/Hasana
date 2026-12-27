@@ -1,21 +1,60 @@
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.AccessRequests;
 
 internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visibility, TimeProvider clock) : IAccessRequestSettling
 {
+    private IReadOnlyList<long> _grown = [];
+    private bool _isEveryoneGrown;
+
     public async Task SettleItemAsync(AccessItem item, CancellationToken cancellationToken) =>
         await CloseAsync(await Open().Where(AccessRequest.AskingFor(item)).ToListAsync(cancellationToken), cancellationToken);
 
     public async Task SettleMemberAsync(long personId, AccessItem item, CancellationToken cancellationToken) =>
         await CloseAsync(await Open().Where(request => request.RequesterId == personId).Where(AccessRequest.AskingFor(item)).ToListAsync(cancellationToken), cancellationToken);
 
-    public async Task SettleRequestersAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    public void Note()
+    {
+        _grown = db.ChangeTracker.TrackedEntries<TeamMembership>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity.PersonId)
+            .Concat(db.ChangeTracker.TrackedEntries<Person>()
+                .Where(entry => entry.State == EntityState.Modified && entry.Entity.IsWorkspaceAdmin && entry.Property(person => person.IsWorkspaceAdmin).IsModified)
+                .Select(entry => entry.Entity.Id))
+            .Distinct()
+            .ToList();
+        _isEveryoneGrown = db.ChangeTracker.TrackedEntries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified);
+    }
+
+    public async Task<bool> SettleNotedAsync(CancellationToken cancellationToken)
+    {
+        if (_grown.Count == 0 && !_isEveryoneGrown)
+            return false;
+
+        IReadOnlyList<long> grown = _isEveryoneGrown
+            ? await Open().Select(request => request.RequesterId).Distinct().ToListAsync(cancellationToken)
+            : _grown;
+        Forget();
+        await SettleRequestersAsync(grown, cancellationToken);
+        return true;
+    }
+
+    public void Forget()
+    {
+        _grown = [];
+        _isEveryoneGrown = false;
+    }
+
+    /// <summary>Closes the open requests of the people with <paramref name="personIds" /> for items they may now read.</summary>
+    private async Task SettleRequestersAsync(IReadOnlyList<long> personIds, CancellationToken cancellationToken)
     {
         List<AccessRequest> open = await Open().Where(request => personIds.Contains(request.RequesterId)).ToListAsync(cancellationToken);
         List<AccessRequest> needless = new();

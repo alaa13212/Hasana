@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A sign-in provider that takes a request and does not answer it.</summary>
-public sealed class SlowProviderTests(PostgresContainer postgres)
+public sealed class SlowProviderTests(PostgresContainer postgres, SlowProviderTests.Servers servers) : IClassFixture<SlowProviderTests.Servers>
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan SHORT = TimeSpan.FromSeconds(3);
@@ -118,11 +119,7 @@ public sealed class SlowProviderTests(PostgresContainer postgres)
     /// <summary>A workspace with the provider connected whose requests to it wait <paramref name="timeout" />.</summary>
     private async Task<TestWorkspace> StartAsync(TimeSpan timeout)
     {
-        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigureHttpClient(http => http.Timeout = timeout));
-        });
+        TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, servers.WithTimeout(timeout));
         await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
         return workspace;
     }
@@ -167,6 +164,33 @@ public sealed class SlowProviderTests(PostgresContainer postgres)
         await reached.WaitAsync(LIMIT, Ct);
         await leaving.CancelAsync();
         return (left, answered);
+    }
+
+    /// <summary>One shared server per provider timeout, disposed once the class ends.</summary>
+    public sealed class Servers(PostgresContainer postgres) : IAsyncDisposable
+    {
+        private readonly ConcurrentDictionary<TimeSpan, Lazy<HasanaServer>> _servers = new();
+
+        public HasanaServer WithTimeout(TimeSpan timeout) => _servers.GetOrAdd(timeout, value => new Lazy<HasanaServer>(() =>
+        {
+            HasanaServer server = new(postgres.SharedDatabase, builder =>
+            {
+                HasanaServer.WebOnly(builder);
+                HasanaServer.WorkersStartedByTests(builder);
+                builder.ConfigureTestServices(services => services.AddHttpClient(ProviderClient.HTTP_CLIENT_NAME).ConfigureHttpClient(http => http.Timeout = value));
+            });
+            _ = server.Services;
+            return server;
+        })).Value;
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (Lazy<HasanaServer> server in _servers.Values)
+            {
+                if (server.IsValueCreated)
+                    await server.Value.DisposeAsync();
+            }
+        }
     }
 
     /// <summary>An answer of the provider that Hasana waits for.</summary>

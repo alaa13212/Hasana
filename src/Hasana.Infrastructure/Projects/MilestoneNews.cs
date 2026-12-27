@@ -14,11 +14,15 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
 {
     public async Task NoteAsync(CancellationToken cancellationToken)
     {
-        List<EntityEntry<TaskItem>> milestones = db.ChangeTracker.Entries<TaskItem>().Where(entry => entry.Entity.IsMilestone && entry.State != EntityState.Deleted).ToList();
+        if (!db.ChangeTracker.TrackedEntries<TaskItem>().Any(entry => entry.Entity.IsMilestone && entry.State != EntityState.Deleted))
+            return;
+
+        db.ChangeTracker.DetectChanges();
+        List<EntityEntry<TaskItem>> milestones = db.ChangeTracker.TrackedEntries<TaskItem>().Where(entry => entry.Entity.IsMilestone && entry.State != EntityState.Deleted).ToList();
         if (milestones.Count == 0)
             return;
 
-        long[] undone = db.ChangeTracker.Entries<StatusChange>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToArray();
+        long[] undone = db.ChangeTracker.TrackedEntries<StatusChange>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToArray();
         foreach (EntityEntry<TaskItem> entry in milestones.Where(entry => IsReached(entry) && !undone.Contains(entry.Entity.Id)))
             activity.Record(entry.Entity.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneReached, entry.Entity));
 

@@ -89,17 +89,13 @@ jobs:
           for tests in $(echo "$PROJECTS" | grep '^tests/'); do
             name=$(basename "$tests" .csproj)
             [ "$name" != Hasana.Server.Apis.Tests ] || continue
-            sh scripts/test-shard.sh "$name" 1/1 || failed="$failed $name"
+            sh scripts/run-tests.sh "$name" || failed="$failed $name"
           done
           [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 
-  # Few shares, because each builds the server and warms it up again before its first test.
+  # On an ARM runner, whose four processors are whole cores. Those of ubuntu-latest are two cores shared by four threads.
   api-tests:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04-arm
     steps:
       # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers
@@ -120,7 +116,7 @@ jobs:
         run: dotnet build tests/Hasana.Server.Apis.Tests -m -p:RunAnalyzers=false -p:GenerateDocumentationFile=false
       - name: Test
         if: contains(steps.setup.outputs.projects, 'tests/Hasana.Server.Apis.Tests/')
-        run: sh scripts/test-shard.sh Hasana.Server.Apis.Tests ${{ matrix.share }}/${{ strategy.job-total }}
+        run: sh scripts/run-tests.sh Hasana.Server.Apis.Tests
 
   # Only the Docker image holds the browser's part with methods compiled to WebAssembly, so the other jobs never run that code.
   image:

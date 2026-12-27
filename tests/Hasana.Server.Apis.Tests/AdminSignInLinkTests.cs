@@ -4,6 +4,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -115,11 +116,16 @@ public sealed class AdminSignInLinkTests(PostgresContainer postgres)
         Assert.DoesNotContain(OpenedAdminSignInLink.PATH, output.ToString());
     }
 
-    /// <summary>Signs the first workspace admin in to <paramref name="browser" /> with a link <c>admin-link</c> printed, in place of the session it had.</summary>
+    /// <summary>Signs the first workspace admin in to <paramref name="browser" /> with an admin sign-in link, in place of the session it had.</summary>
     internal static async Task SignInAsync(HasanaSession server, CookieContainer browser)
     {
-        (_, string token) = await IssueAsync(server);
-        await server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token }, Ct);
+        string path = string.Empty;
+        await server.RunAsync(async () =>
+        {
+            await using AsyncServiceScope scope = server.Services.CreateAsyncScope();
+            path = (await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(null, Ct)).Path;
+        });
+        await server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = path[(OpenedAdminSignInLink.PATH.Length + 1)..] }, Ct);
     }
 
     /// <summary>Runs <c>admin-link</c> as the image would, and returns its exit code and the token of the link it printed.</summary>

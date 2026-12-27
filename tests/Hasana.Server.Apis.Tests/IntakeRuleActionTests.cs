@@ -8,6 +8,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Intake;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -144,12 +145,9 @@ public sealed class IntakeRuleActionTests(PostgresContainer postgres) : RuleActi
         Assert.Null((await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Assignee);
 
         Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(6));
-        for (int tries = 0; (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Assignee is null; tries++)
-        {
-            Assert.True(tries < 200, "The rule did not run");
-            await Rules.RunAsync();
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
+        await Cast.Workspace.Server.RunCheckAsync<TriageReminderWorker>();
+        await Rules.RunAsync();
+        Assert.Equal("Dina Saleh", (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Assignee?.Name);
     }
 
     [Fact]

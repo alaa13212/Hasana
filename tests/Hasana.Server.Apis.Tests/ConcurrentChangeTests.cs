@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -38,9 +39,17 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
+        (Team art, Person mona, Person omar) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            return (
+                artTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Omar Haddad", (artTeam, TeamRole.Member)));
+        });
+        _art = art.Id;
+        _mona = _workspace.MemberFor(mona);
+        _omar = _workspace.MemberFor(omar);
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
@@ -90,7 +99,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.ProjectTags.Where(listing => listing.ProjectId == _project).ExecuteDeleteAsync(Ct);
 
         Task edit = _omar.Tags.EditTagAsync(new EditTagForm { TagId = tag.Id, Name = "Later", Colour = tag.Colour }, Ct);
-        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await _workspace.WaitForBlockedAsync(1);
         await removal.CommitAsync(Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => edit);

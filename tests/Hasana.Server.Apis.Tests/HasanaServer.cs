@@ -60,7 +60,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>The compiled queries of every server, without the limit EF Core sets by default.</summary>
-    private static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
+    internal static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
 
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
     private readonly Lock _startLock = new();

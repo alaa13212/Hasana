@@ -53,7 +53,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long teamId = form.TeamId!.Value;
         await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
-        if (await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
+        if (memberIds.Count > 0 && await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
             throw new RefusedException(Refusal.UnknownPerson);
 
         long id = 0;

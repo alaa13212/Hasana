@@ -19,6 +19,21 @@ public sealed class ReadScope
     /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
     public static readonly ReadScope ANYBODY = new(NOBODY_ID, new ReadReach(false, false, [], []));
 
+    private readonly ReadReach _reach;
+    private Expression<Func<Project, bool>>? _projects;
+    private Expression<Func<RuleGoneProject, bool>>? _goneProjects;
+    private Expression<Func<Portfolio, bool>>? _portfolios;
+    private Expression<Func<Goal, bool>>? _goals;
+    private Expression<Func<ProjectTemplate, bool>>? _projectTemplates;
+    private Expression<Func<Form, bool>>? _dispatchedForms;
+    private Expression<Func<TaskItem, bool>>? _tasksThroughProjects;
+    private Expression<Func<TaskItem, bool>>? _tasksAtHand;
+    private Expression<Func<TaskItem, bool>>? _heldTasks;
+    private Expression<Func<TaskItem, bool>>? _followedBelow;
+    private Expression<Func<TaskItem, bool>>? _ownAccess;
+    private Expression<Func<TaskItem, bool>>? _tasks;
+    private Expression<Func<TaskItem, bool>>? _tasksOnlyFromBelow;
+
     /// <summary>The id of the person the scope belongs to; <see cref="NOBODY_ID" /> for an Actor that is no person.</summary>
     public long PersonId { get; }
 
@@ -29,63 +44,127 @@ public sealed class ReadScope
     public bool CanWorkOnProjects { get; }
 
     /// <summary>The projects the person may read.</summary>
-    public Expression<Func<Project, bool>> Projects { get; }
+    public Expression<Func<Project, bool>> Projects => _projects ??= BuildProjects();
 
     /// <summary>The purged projects the person could read.</summary>
-    public Expression<Func<RuleGoneProject, bool>> GoneProjects { get; }
+    public Expression<Func<RuleGoneProject, bool>> GoneProjects => _goneProjects ??= BuildGoneProjects();
 
     /// <summary>The portfolios the person may read.</summary>
-    public Expression<Func<Portfolio, bool>> Portfolios { get; }
+    public Expression<Func<Portfolio, bool>> Portfolios => _portfolios ??= BuildPortfolios();
 
     /// <summary>The goals the person may read, among them the ones they own.</summary>
-    public Expression<Func<Goal, bool>> Goals { get; }
+    public Expression<Func<Goal, bool>> Goals => _goals ??= BuildGoals();
 
     /// <summary>The project templates the person may read and use: the Public ones and those of the teams whose projects they work on, for a workspace admin too.</summary>
-    public Expression<Func<ProjectTemplate, bool>> ProjectTemplates { get; }
+    public Expression<Func<ProjectTemplate, bool>> ProjectTemplates => _projectTemplates ??= BuildProjectTemplates();
 
     /// <summary>The Forms of the projects of teams the person leads or dispatches, whose introduction they may read even while nobody may send the Form.</summary>
-    public Expression<Func<Form, bool>> DispatchedForms { get; }
+    public Expression<Func<Form, bool>> DispatchedForms => _dispatchedForms ??= BuildDispatchedForms();
 
     /// <summary>The tasks the person may read, among them the tasks above a task they follow and the subtasks of one.</summary>
-    public Expression<Func<TaskItem, bool>> Tasks { get; }
+    public Expression<Func<TaskItem, bool>> Tasks => _tasks ??= OwnAccess().Or(FollowedBelow());
 
     /// <summary>Those of <see cref="Tasks" /> that the person may read as the task's Requester or assignee, or because they may read the project that owns it.</summary>
-    public Expression<Func<TaskItem, bool>> TasksAtHand { get; }
+    public Expression<Func<TaskItem, bool>> TasksAtHand => _tasksAtHand ??= BuildTasksAtHand();
 
     /// <summary>The tasks the person may read because they may read a project that lists them.</summary>
-    public Expression<Func<TaskItem, bool>> TasksThroughProjects { get; }
+    public Expression<Func<TaskItem, bool>> TasksThroughProjects => _tasksThroughProjects ??= ThroughProjects(Projects);
 
     /// <summary>The tasks the person may read only because they follow a task below them, which they may not make themselves a Follower of.</summary>
-    public Expression<Func<TaskItem, bool>> TasksOnlyFromBelow { get; }
+    public Expression<Func<TaskItem, bool>> TasksOnlyFromBelow => _tasksOnlyFromBelow ??= FollowedBelow().And(OwnAccess().Not());
 
     /// <summary>The tasks in the person's hands: assigned to them or to a team they lead or dispatch, or given to them by <see cref="ReadReach.HeldTaskIds" />, and the subtasks of those tasks.</summary>
-    public Expression<Func<TaskItem, bool>> HeldTasks { get; }
+    public Expression<Func<TaskItem, bool>> HeldTasks => _heldTasks ??= BuildHeldTasks();
 
     /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
     public ReadScope(long personId, ReadReach reach)
     {
         PersonId = personId;
+        _reach = reach;
         CanWorkOnProjects = reach.WorkedTeamIds.Count > 0;
-        bool isAdmin = reach.IsWorkspaceAdmin;
-        IReadOnlyCollection<long> workedTeamIds = reach.WorkedTeamIds;
-        Projects = new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
+    }
+
+    private Expression<Func<Project, bool>> BuildProjects()
+    {
+        long personId = PersonId;
+        bool isAdmin = _reach.IsWorkspaceAdmin;
+        IReadOnlyCollection<long> workedTeamIds = _reach.WorkedTeamIds;
+        return new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
             project => workedTeamIds.Contains(project.TeamId), project => project.Members.Any(member => member.PersonId == personId)).MayRead;
-        GoneProjects = new ReaderConditions<RuleGoneProject>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
+    }
+
+    private Expression<Func<RuleGoneProject, bool>> BuildGoneProjects()
+    {
+        long personId = PersonId;
+        bool isAdmin = _reach.IsWorkspaceAdmin;
+        IReadOnlyCollection<long> workedTeamIds = _reach.WorkedTeamIds;
+        return new ReaderConditions<RuleGoneProject>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
             project => workedTeamIds.Contains(project.TeamId), project => project.MemberIds.Contains(personId)).MayRead;
-        Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ItemVisibility.Public,
+    }
+
+    private Expression<Func<Portfolio, bool>> BuildPortfolios()
+    {
+        long personId = PersonId;
+        bool isAdmin = _reach.IsWorkspaceAdmin;
+        IReadOnlyCollection<long> workedTeamIds = _reach.WorkedTeamIds;
+        return new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ItemVisibility.Public,
             portfolio => workedTeamIds.Contains(portfolio.TeamId), portfolio => portfolio.Members.Any(member => member.PersonId == personId)).MayRead;
-        bool isTopLead = reach.IsTopLead;
-        Goals = new ReaderConditions<Goal>(_ => isAdmin, goal => goal.Visibility == ItemVisibility.Public,
+    }
+
+    private Expression<Func<Goal, bool>> BuildGoals()
+    {
+        long personId = PersonId;
+        bool isAdmin = _reach.IsWorkspaceAdmin;
+        bool isTopLead = _reach.IsTopLead;
+        IReadOnlyCollection<long> workedTeamIds = _reach.WorkedTeamIds;
+        return new ReaderConditions<Goal>(_ => isAdmin, goal => goal.Visibility == ItemVisibility.Public,
             goal => goal.TeamId == null ? isTopLead : workedTeamIds.Contains(goal.TeamId.Value),
             goal => goal.OwnerId == personId || goal.Members.Any(member => member.PersonId == personId)).MayRead;
-        ProjectTemplates = template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
-        TasksThroughProjects = ThroughProjects(Projects);
-        TasksAtHand = InProjects(Projects).Or(task => task.RequesterId == personId || task.AssigneeId == personId);
-        IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
-        DispatchedForms = form => dispatchedTeamIds.Contains(form.Project.TeamId);
-        IReadOnlyCollection<long> heldTaskIds = reach.HeldTaskIds;
-        HeldTasks = WithSubtasks(task => task.AssigneeId == personId || heldTaskIds.Contains(task.Id)
-                                         || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
+    }
+
+    private Expression<Func<ProjectTemplate, bool>> BuildProjectTemplates()
+    {
+        IReadOnlyCollection<long> workedTeamIds = _reach.WorkedTeamIds;
+        return template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
+    }
+
+    private Expression<Func<Form, bool>> BuildDispatchedForms()
+    {
+        IReadOnlyCollection<long> dispatchedTeamIds = _reach.DispatchedTeamIds;
+        return form => dispatchedTeamIds.Contains(form.Project.TeamId);
+    }
+
+    private Expression<Func<TaskItem, bool>> BuildTasksAtHand()
+    {
+        long personId = PersonId;
+        return InProjects(Projects).Or(task => task.RequesterId == personId || task.AssigneeId == personId);
+    }
+
+    private Expression<Func<TaskItem, bool>> BuildHeldTasks()
+    {
+        long personId = PersonId;
+        IReadOnlyCollection<long> dispatchedTeamIds = _reach.DispatchedTeamIds;
+        IReadOnlyCollection<long> heldTaskIds = _reach.HeldTaskIds;
+        return WithSubtasks(task => task.AssigneeId == personId || heldTaskIds.Contains(task.Id)
+                                    || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
+    }
+
+    private Expression<Func<TaskItem, bool>> FollowedBelow()
+    {
+        if (_followedBelow is { } cached)
+            return cached;
+
+        long personId = PersonId;
+        return _followedBelow = task => task.Descendants.Any(below => below.Task.Followers.Any(follower => follower.PersonId == personId));
+    }
+
+    private Expression<Func<TaskItem, bool>> OwnAccess()
+    {
+        if (_ownAccess is { } cached)
+            return cached;
+
+        long personId = PersonId;
+        IReadOnlyCollection<long> dispatchedTeamIds = _reach.DispatchedTeamIds;
         Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId
                                                                         || task.Followers.Any(follower => follower.PersonId == personId)
                                                                         || (task.Review != null
@@ -96,10 +175,7 @@ public sealed class ReadScope
                                                                         || task.DecisionRequests.Any(decision => decision.Rounds.Any(round =>
                                                                             (round.DeciderId == personId || (round.TeamId != null && dispatchedTeamIds.Contains(round.TeamId.Value)))
                                                                             && round.EndedAt == null && round.Number == decision.Rounds.Count)));
-        Expression<Func<TaskItem, bool>> followedBelow = task => task.Descendants.Any(below => below.Task.Followers.Any(follower => follower.PersonId == personId));
-        Expression<Func<TaskItem, bool>> ownAccess = TasksThroughProjects.Or(HeldTasks.Or(awaited));
-        Tasks = ownAccess.Or(followedBelow);
-        TasksOnlyFromBelow = followedBelow.And(ownAccess.Not());
+        return _ownAccess = TasksThroughProjects.Or(HeldTasks.Or(awaited));
     }
 
     /// <summary>The tasks satisfying <paramref name="tasks" /> and their subtasks at any depth.</summary>

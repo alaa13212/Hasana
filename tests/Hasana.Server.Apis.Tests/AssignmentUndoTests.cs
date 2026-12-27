@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -41,12 +42,24 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _engineering = await _workspace.CreateTeamAsync("Engineering");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_engineering, TeamRole.Lead));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
-        _tariq = await _workspace.AddPersonToAsync("Tariq Nassar", (_art, TeamRole.Member));
+        (Team art, Team engineering, Person mona, Person lina, Person omar, Person tariq) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            Team engineeringTeam = seed.Team("Engineering");
+            return (
+                artTeam,
+                engineeringTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Lina Haddad", (engineeringTeam, TeamRole.Lead)),
+                seed.Person("Omar Salem", (engineeringTeam, TeamRole.Member)),
+                seed.Person("Tariq Nassar", (artTeam, TeamRole.Member)));
+        });
+        _art = art.Id;
+        _engineering = engineering.Id;
+        _mona = _workspace.MemberFor(mona);
+        _lina = _workspace.MemberFor(lina);
+        _omar = _workspace.MemberFor(omar);
+        _tariq = _workspace.MemberFor(tariq);
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _task = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }

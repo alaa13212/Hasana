@@ -252,14 +252,18 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
     /// <summary>Moves the clock on until the import's view shows <paramref name="isDone" />, and returns that view.</summary>
     public async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isDone, string failure)
     {
+        using DueJobs jobs = new(workspace.Server, JobRunner<CrawlSlice>.Type, JobRunner<ImportSlice>.Type);
         for (int attempt = 0; attempt < MAX_TICKS; attempt++)
         {
             AsanaImportView view = await Import.GetAsync(Ct);
             if (isDone(view))
                 return view;
 
-            workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+            if (!await jobs.TryRunNextAsync())
+            {
+                workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
+            }
         }
 
         Assert.Fail(failure);

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text.RegularExpressions;
 using Hasana.Infrastructure.Filtering;
@@ -24,6 +25,8 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
 
     /// <summary>The tables of which each test may use the names another uses.</summary>
     private static readonly string[] NAMED = [.. SETTINGS, "asana_goal_teams", "asana_goals", "asana_portfolios", "asana_projects", "asana_users", "raw_items", "slack_links"];
+
+    private static readonly ConcurrentDictionary<int, string> CONNECTION_KEYS = new();
 
     /// <summary>Adds the test that made a row to it and to what is unique in its table, but for generated ids.</summary>
     public static string Schema { get; } =
@@ -77,18 +80,38 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
 
     private async Task PrepareAsync(DbCommand command, CancellationToken cancellationToken)
     {
+        string text = command.CommandText;
         OwnRows? rows = (test ?? CallingTest.Current)?.Rows;
-        if (rows is not null)
-            command.CommandText = InstallLock().Replace(command.CommandText, $"$1(({rows.Key}::bigint << 40) + $2)");
-
-        bool isAdding = NAMED.Any(table => command.CommandText.Contains($"INSERT INTO {table} ", StringComparison.Ordinal));
-        if (isAdding || command.CommandText.Contains(CalendarFunctions.WORKING_DAYS_NAME, StringComparison.Ordinal))
+        if (rows is not null && text.Contains("pg_advisory_xact_lock", StringComparison.Ordinal))
         {
-            command.CommandText = NamedConflict().Replace(command.CommandText, "ON CONFLICT ($1, test)");
-            await RunAsync(command, ("SELECT set_config('hasana.test', $1, false)", rows?.Key ?? string.Empty), cancellationToken);
+            text = InstallLock().Replace(text, $"$1(({rows.Key}::bigint << 40) + $2)");
+            command.CommandText = text;
         }
 
-        if (rows is { IsSetUp: true } && OrganisationHeld().IsMatch(command.CommandText))
+        bool isAdding = text.Contains("INSERT INTO ", StringComparison.Ordinal)
+                        && NAMED.Any(table => text.Contains($"INSERT INTO {table} ", StringComparison.Ordinal));
+        if (isAdding || text.Contains(CalendarFunctions.WORKING_DAYS_NAME, StringComparison.Ordinal))
+        {
+            if (isAdding && text.Contains("ON CONFLICT (", StringComparison.Ordinal))
+                command.CommandText = NamedConflict().Replace(text, "ON CONFLICT ($1, test)");
+
+            string key = rows?.Key ?? string.Empty;
+            int processId = ((NpgsqlConnection)command.Connection!).ProcessID;
+            if (!CONNECTION_KEYS.TryGetValue(processId, out string? current) || current != key)
+            {
+                if (command.Transaction is null)
+                {
+                    await RunAsync(command, ("SELECT set_config('hasana.test', $1, false)", key), cancellationToken);
+                    CONNECTION_KEYS[processId] = key;
+                }
+                else
+                {
+                    await RunAsync(command, ("SELECT set_config('hasana.test', $1, true)", key), cancellationToken);
+                }
+            }
+        }
+
+        if (rows is { IsSetUp: true } && text.Contains(ORGANISATIONS, StringComparison.Ordinal) && OrganisationHeld().IsMatch(text))
             await RunAsync(command, ($"INSERT INTO {ORGANISATIONS} SELECT (jsonb_populate_record(shared, jsonb_build_object('test', $1))).* FROM {ORGANISATIONS} AS shared WHERE test = '' ON CONFLICT DO NOTHING", rows.Key), cancellationToken);
     }
 

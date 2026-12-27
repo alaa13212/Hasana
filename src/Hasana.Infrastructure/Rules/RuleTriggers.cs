@@ -37,7 +37,7 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
 
     public void Note()
     {
-        foreach (EntityEntry<UndoableChangeBase> change in db.ChangeTracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Added))
+        foreach (EntityEntry<UndoableChangeBase> change in db.ChangeTracker.TrackedEntries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Added))
             change.Entity.CauseId = db.ChangeId();
 
         if (!_isStartingNone)
@@ -57,14 +57,18 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
 
         List<TaskEvent> events = _noted.Select(noted => new TaskEvent(noted.TaskId(), noted.Happening)).ToList();
         _noted = new List<NotedHappening>();
-        long[] taskIds = events.Select(item => item.TaskId).Distinct().ToArray();
+        NoteLandings(events);
+        IntakePlace[] landings = events.Where(item => item.Happening is { Kind: RuleTriggerKind.LandedInIntake, TeamId: not null }).Select(item => new IntakePlace(item.TaskId, item.Happening.TeamId!.Value)).Distinct().ToArray();
+        await intakeCauses.KeepAsync(landings, actor.Rule is null ? [] : CauseOf(actor).Led, cancellationToken);
         RuleTriggerKind[] kinds = events.Select(item => item.Happening.Kind).Distinct().ToArray();
+        if (!await Startable.AnyAsync(rule => kinds.Contains(rule.TriggerKind), cancellationToken))
+            return;
+
+        long[] taskIds = events.Select(item => item.TaskId).Distinct().ToArray();
         IQueryable<TaskListing> listings = db.TaskListings();
         List<Rule> rules = await Startable
             .Where(rule => kinds.Contains(rule.TriggerKind) && listings.Any(listing => taskIds.Contains(listing.TaskId) && listing.ProjectId == rule.ProjectId))
             .ToListAsync(cancellationToken);
-        IntakePlace[] landings = events.Where(item => item.Happening is { Kind: RuleTriggerKind.LandedInIntake, TeamId: not null }).Select(item => new IntakePlace(item.TaskId, item.Happening.TeamId!.Value)).Distinct().ToArray();
-        await intakeCauses.KeepAsync(landings, actor.Rule is null ? [] : CauseOf(actor).Led, cancellationToken);
         List<RuleStart> starts = [.. await ReadIntakeStartsAsync(events, cancellationToken), .. await ReadPersonStartsAsync(events, cancellationToken)];
         if (rules.Count == 0)
         {
@@ -86,15 +90,18 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIn
     /// <summary>What the changes of <paramref name="actor" /> set Rules off with.</summary>
     private static RuleCause CauseOf(IChangeActor actor) => actor.Rule is { } mark ? mark.Cause.Through(mark.RuleId) : RuleCause.Of(actor.Maker);
 
+    private void NoteLandings(List<TaskEvent> events)
+    {
+        List<TaskEvent> landings = events.Where(item => item.Happening.Kind == RuleTriggerKind.LandedInIntake).ToList();
+        if (landings.Count > 0)
+            _landed = (db.ChangeId(), landings.Select(item => item.TaskId).Concat(IsInLandingChange() ? _landed.TaskIds : []).ToHashSet());
+    }
+
     /// <summary>
     ///     The Rules of the Intakes that the tasks of <paramref name="events" /> wait in now that the events start, each with its task. In the change that brings a task there, only its landing counts.
     /// </summary>
     private async Task<List<RuleStart>> ReadIntakeStartsAsync(List<TaskEvent> events, CancellationToken cancellationToken)
     {
-        List<TaskEvent> landings = events.Where(item => item.Happening.Kind == RuleTriggerKind.LandedInIntake).ToList();
-        if (landings.Count > 0)
-            _landed = (db.ChangeId(), landings.Select(item => item.TaskId).Concat(IsInLandingChange() ? _landed.TaskIds : []).ToHashSet());
-
         ILookup<long, TaskHappening> happenings = events
             .Where(item => item.Happening.Kind == RuleTriggerKind.LandedInIntake || !IsInLandingChange() || !_landed.TaskIds.Contains(item.TaskId))
             .ToLookup(item => item.TaskId, item => item.Happening);

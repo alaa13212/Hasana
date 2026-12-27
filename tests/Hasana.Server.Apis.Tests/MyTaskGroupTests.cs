@@ -9,6 +9,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Agents;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -37,10 +38,19 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
-        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
-        _lead = await _workspace.AddPersonToAsync("Tariq Mansour", (_art, TeamRole.Lead));
+        (Team art, Person mona, Person sara, Person lead) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            return (
+                artTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Sara Nasser", (artTeam, TeamRole.Member)),
+                seed.Person("Tariq Mansour", (artTeam, TeamRole.Lead)));
+        });
+        _art = art.Id;
+        _mona = _workspace.MemberFor(mona);
+        _sara = _workspace.MemberFor(sara);
+        _lead = _workspace.MemberFor(lead);
         _project = await _mona.CreateProjectAsync("Spring release", _art);
     }
 
