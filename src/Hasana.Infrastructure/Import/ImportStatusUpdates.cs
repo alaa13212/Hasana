@@ -49,7 +49,7 @@ internal sealed class ImportStatusUpdates(HasanaDbContext db, IImportedWork impo
     }
 
     public async Task<StatusUpdatePeople> EnsurePeopleAsync(IReadOnlyList<PostedStatusUpdate> posted, CancellationToken cancellationToken) => new(
-        await people.EnsureListedAsync(posted.Select(update => update.Author).OfType<AsanaPerson>().ToList(), cancellationToken),
+        await people.EnsureListedAsync(posted.Select(update => update.Author).OfType<AsanaPerson>().Concat(posted.SelectMany(update => update.Writing.Mentioned)).ToList(), cancellationToken),
         await people.EnsureAsync(posted.SelectMany(update => update.Likers).ToList(), cancellationToken));
 
     public GoalStatusUpdate? AddTo(ImportedGoal arrival, PostedGoalUpdates updates)

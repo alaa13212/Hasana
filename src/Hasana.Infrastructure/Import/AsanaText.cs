@@ -12,6 +12,16 @@ internal static partial class AsanaText
 {
     private const char ESCAPE = '\\';
 
+    /// <summary>
+    ///     The plain form of <paramref name="writing" /> as <see cref="ToMarkdown(string)" /> gives it, with each person mentioned as a Mention of who they are among <paramref name="people" />, by
+    ///     Asana id, or as an @ and their name when they are none of these.
+    /// </summary>
+    public static string ToMarkdown(AsanaWriting writing, IReadOnlyDictionary<string, long> people)
+    {
+        MarkedMentions marked = MarkedMentions.In(writing);
+        return marked.Write(ToMarkdown(marked.Text), people);
+    }
+
     /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept, its lists as lists and its checklists as plain ones; empty for no text.</summary>
     public static string ToMarkdown(string? text)
     {

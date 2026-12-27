@@ -15,6 +15,12 @@ internal interface IImportedWork
     /// </summary>
     Task ChangeTasksAsync(ImportedTasks tasks, Func<Task> decide, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="ChangeTasksAsync" />, on <paramref name="projects" /> and their Status updates.</summary>
+    Task ChangeProjectsAsync(ImportedProjects projects, Func<Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ChangeTasksAsync" />, on <paramref name="goals" /> and their Status updates.</summary>
+    Task ChangeGoalsAsync(ImportedGoals goals, Func<Task> decide, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Holds the tasks with the ids <paramref name="taskIds" />, which may come from any load, until the open change of <see cref="ChangeTasksAsync" /> ends, as a change of
     ///     them through <see cref="IWorkChanges" /> holds them.
