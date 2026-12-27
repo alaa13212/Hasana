@@ -80,6 +80,9 @@ public sealed record TaskDetail(
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
+    /// <summary>Whether the reader may make a copy of the task beside it.</summary>
+    public bool CanDuplicate { get; init; }
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
@@ -135,6 +138,7 @@ public sealed record TaskDetail(
             Likes = readout.Likes,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
+            CanDuplicate = readout.CanDuplicate,
             Appreciations = readout.Appreciations,
         };
     }

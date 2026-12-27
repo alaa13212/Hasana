@@ -170,7 +170,7 @@
                     }
                     else if (entry.Comment is { } comment)
                     {
-                        <CommentEntry Comment="comment" MentionTaskId="TaskId" MentionProjectId="ProjectId" OnLiked="ReloadAsync" OnEdit="EditAsync"
+                        <CommentEntry Comment="comment" MentionTaskId="TaskId" MentionProjectId="ProjectId" OnLiked="ReloadAsync" OnEdit="EditAsync" OnQuote="OnQuote"
                                       OnDelete="DeleteAsync"
                                       OnRestore="RestoreAsync">
                             <AttachmentList Id="@($"comment-files-{comment.Id}")" Items="comment.Attachments ?? []" OnChanged="ChangedAsync"/>
@@ -210,6 +210,10 @@
     /// <summary>The id of the project whose tasks come first to mention in a comment that is edited; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
+
+    /// <summary>Runs with a comment that the person quotes to answer.</summary>
+    [Parameter]
+    public EventCallback<CommentView> OnQuote { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }

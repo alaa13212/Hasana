@@ -12,7 +12,7 @@ public static class ProjectDetailChanges
 {
     /// <summary>The project with <paramref name="change" /> made to its task.</summary>
     public static ProjectDetail WithRow(this ProjectDetail detail, RowChange change) => detail.Holding(detail.Sections.WithRow(change))
-        .Holding(detail.Parents.Select(parent => parent.Holding(change.IsRemoval ? parent.Subtasks.Without(row => row.Id == change.TaskId) : parent.Subtasks.Select(change.MadeTo).ToList())).ToList());
+        .Holding(detail.Parents.Select(parent => parent.Holding(change.MadeTo(parent.Subtasks))).ToList());
 
     /// <summary>The project with the subtasks of the task <paramref name="form" /> names expanded or folded.</summary>
     public static ProjectDetail WithSubtasksExpanded(this ProjectDetail detail, ExpandSubtasksForm form) =>

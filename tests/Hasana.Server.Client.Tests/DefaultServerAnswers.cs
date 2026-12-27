@@ -406,6 +406,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
+        server.Answer<ITaskCopyService, long>(service => service.DuplicateAsync(default!, default), 98);
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
         server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
         server.Answer<IDraftService>(service => service.DiscardDraftAsync(default, default));

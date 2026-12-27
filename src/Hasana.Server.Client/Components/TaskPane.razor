@@ -3,6 +3,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using System.Globalization
 @using Hasana.Application.Attachments
+@using Hasana.Application.Comments
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
 @using Hasana.Application.Rules
@@ -36,6 +37,7 @@
 @inject IQuickTaskActions QuickActions
 @inject IShortcuts Shortcuts
 @inject IUndoableAssignments UndoableAssignments
+@inject IUndoableCopies Copies
 @inject IDeletionService Deletion
 @inject IOrganisationCalendar OrganisationCalendar
 @inject ISelection Selection
@@ -123,6 +125,10 @@
                 {
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestone(!menued.IsMilestone)"/>
+                }
+                @if (menued.CanDuplicate)
+                {
+                    <ActionButton Id="duplicate-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["DuplicateTask"]" OnClick="Duplicate"/>
                 }
                 @if (SaveTaskAsTemplateDialog.HomesFor(menued).Count > 0)
                 {
@@ -378,7 +384,7 @@
 
                 <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
+                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnChanged="ReloadPaneAsync"/>
             }
         </div>
         @if (Shown is { IsBeingDeleted: false })
@@ -526,6 +532,8 @@
         await base.DisposeAsync();
     }
 
+    public Task CloseAsync() => InvokeAsync(OnClose.InvokeAsync);
+
     public Task ActAsync(TaskAction action) => _presses.RunAsync(() => ActNowAsync(action));
 
     /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
@@ -619,7 +627,7 @@
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private static bool HasMenu(TaskStanding standing) =>
-        standing.Task.CanDelete || standing.Task.CanMarkMilestone || standing.Task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0
+        standing.Task.CanDelete || standing.Task.CanDuplicate || standing.Task.CanMarkMilestone || standing.Task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0
         || (standing.Task.CanEdit && IsAttentionAwaited(standing.Task)) || standing.CanStop;
 
     /// <summary>A count after a section's heading.</summary>
@@ -650,6 +658,9 @@
                 return true;
             case { ControlId: null } when action.Is(TaskAction.COPY_LINK):
                 await QuickActions.RunAsync(new AskedAction(action, standing));
+                return true;
+            case { ControlId: null } when action.Is(TaskAction.DUPLICATE):
+                Duplicate();
                 return true;
             case { ControlId: null }:
                 Make(MadeBy(action, standing), () => QuickActions.RunAsync(new AskedAction(action, standing)));
@@ -848,6 +859,21 @@
     {
         _isMenuOpen = false;
         Make(task => task.Deleted(), () => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
+    }
+
+    /// <summary>Duplicates the task and opens the copy, unless the person has left the task by then.</summary>
+    private void Duplicate()
+    {
+        _isMenuOpen = false;
+        TaskDetail task = Shown!;
+        Shortcuts.Say(Localizer["DuplicatingTask"]);
+        RunAside(async () =>
+        {
+            long? copyId = null;
+            await ActAsync(() => Before.MakeRowAsync(Copies.ChangeOf(task), async () => copyId = await Copies.DuplicateAsync(task)), shouldReload: false);
+            if (copyId is { } made && !HasLeft)
+                await LeaveForAsync(made);
+        });
     }
 
     private void MarkMilestone(bool isMilestone)

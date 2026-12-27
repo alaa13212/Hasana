@@ -14865,4 +14865,25 @@
   <data name="FilterWordsUnassigned" xml:space="preserve">
     <value>بلا مسؤول، غير مسندة، لا أحد</value>
   </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>إنشاء نسخة من المهمة</value>
+  </data>
+  <data name="DuplicatingTask" xml:space="preserve">
+    <value>يجري إنشاء نسخة…</value>
+  </data>
+  <data name="DuplicatedNamed" xml:space="preserve">
+    <value>أُنشئت نسخة من {0}.</value>
+  </data>
+  <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
+    <value>مهام هذه المهمة الفرعية أكثر من أن تُنسخ دفعة واحدة.</value>
+  </data>
+  <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
+    <value>تغيّرت المهمة أثناء نسخها. حاول من جديد.</value>
+  </data>
+  <data name="QuoteComment" xml:space="preserve">
+    <value>اقتباس</value>
+  </data>
+  <data name="QuoteCommentLabel" xml:space="preserve">
+    <value>اقتباس كلام {0} للرد عليه</value>
+  </data>
 </root>

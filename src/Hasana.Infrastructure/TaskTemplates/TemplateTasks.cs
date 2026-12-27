@@ -33,14 +33,15 @@ internal sealed class TemplateTasks(
     ICurrentSession session,
     TimeProvider clock) : ITemplateTasks
 {
-    public async Task<MadeTasks> MakeAsync(TaskTemplate template, TaskFromTemplateForm form, CancellationToken cancellationToken)
+    public async Task<MadeTasks> MakeAsync(TaskTemplate template, TemplateUse use, CancellationToken cancellationToken)
     {
         Project project = template.Project!;
         List<TaskTemplateTask> planned = template.Tasks.OrderBy(task => task.Position).ToList();
         TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(planned), own: null, cancellationToken);
         LeftOutParts leftOut = new(offer);
-        ActivityChange created = new(ActivityKind.Created);
-        TaskItem task = await newTasks.AddAsync(new NewTask(template.HomeId, form.Name.Trim(), created) { SectionId = form.SectionId }, cancellationToken);
+        TaskItem task = use.Under is { } under
+            ? newTasks.AddSubtask(new NewSubtask(under.Parent, use.Name, under.Position) { SectionId = use.SectionId })
+            : await newTasks.AddAsync(new NewTask(template.HomeId, use.Name, new ActivityChange(ActivityKind.Created)) { SectionId = use.SectionId }, cancellationToken);
         List<PlannedTask> made = new List<TaskItem> { task }.Concat(AddSubtasks(task, planned.Skip(1))).Zip(planned, (added, plan) => new PlannedTask(added, plan)).ToList();
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
@@ -67,13 +68,13 @@ internal sealed class TemplateTasks(
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
             added.Describe(files.Describe(plan, markdownText, cancellationToken));
 
-        foreach (TaskItem subtask in made.Skip(1).Select(item => item.Task))
+        foreach (TaskItem subtask in made.Select(item => item.Task).Where(added => added.Parent is not null))
             activity.Record(subtask.Parent!, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));
 
         foreach (TaskItem milestone in made.Select(item => item.Task).Where(added => added.IsMilestone))
             projectActivity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, milestone));
 
-        IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, project.TeamId, cancellationToken);
+        IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, new Giving(project.TeamId, use.Days), cancellationToken);
         long[] followerIds = planned.SelectMany(plan => plan.Followers).Select(follower => follower.PersonId).Distinct().ToArray();
         IReadOnlySet<long> readerIds = await readers.AmongAsync(project, followerIds, cancellationToken);
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
@@ -173,14 +174,17 @@ internal sealed class TemplateTasks(
     }
 
     /// <summary>
-    ///     Dates each task as its plan says and gives it to the plan's assignee, in a project of the team with <paramref name="teamId" />; answers who follows each given one
-    ///     from then on.
+    ///     Dates each task and gives it to the plan's assignee, as <paramref name="giving" /> says; answers who follows each given one from then on.
     /// </summary>
-    private async Task<IReadOnlyDictionary<TaskItem, long>> GiveAsync(IReadOnlyList<PlannedTask> made, long teamId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<TaskItem, long>> GiveAsync(IReadOnlyList<PlannedTask> made, Giving giving, CancellationToken cancellationToken)
     {
+        long teamId = giving.TeamId;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IEnumerable<DatedTask<TemplateAssignee>> dated = made.Select(planned =>
-            new DatedTask<TemplateAssignee>(planned.Task, TemplateAssignee.From(planned.Plan), DayAfter(calendar, planned.Plan.StartAfter), DayAfter(calendar, planned.Plan.DueAfter)));
+        {
+            TaskDays days = giving.Days?[planned.Plan.Id] ?? new TaskDays(DayAfter(calendar, planned.Plan.StartAfter), DayAfter(calendar, planned.Plan.DueAfter));
+            return new DatedTask<TemplateAssignee>(planned.Task, TemplateAssignee.From(planned.Plan), days.Start, days.Due);
+        });
         IReadOnlyList<PlacedTask> given = await hands.PlaceDatedAsync(dated, new AssigneePlaces<TemplateAssignee>(teamId, assignee => PlaceAsync(assignee, teamId, cancellationToken)));
         HashSet<TaskItem> askedOfOthers = given.Where(placed => placed.Placement.TeamId != teamId).Select(placed => placed.Task).ToHashSet();
         foreach ((TaskItem task, TaskTemplateTask plan) in made)
@@ -206,6 +210,9 @@ internal sealed class TemplateTasks(
 
     private static DateOnly? DayAfter(WorkingCalendar calendar, int? workingDays) =>
         workingDays is { } count ? calendar.AddWorkingDays(calendar.Today, count) : null;
+
+    /// <summary>The team whose project the tasks are in, and the days of each by its id in the template; null for those its plan counts from today.</summary>
+    private readonly record struct Giving(long TeamId, IReadOnlyDictionary<long, TaskDays>? Days);
 
     /// <summary>The template's project, what the caller may use, and what is left out so far.</summary>
     private readonly record struct Listing(long ProjectId, TemplateOffer Offer, LeftOutParts LeftOut);

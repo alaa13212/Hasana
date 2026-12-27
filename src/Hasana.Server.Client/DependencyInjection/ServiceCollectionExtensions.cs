@@ -101,6 +101,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectEditor, ProjectEditor>();
         services.AddScoped<IGoalEditor, GoalEditor>();
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
+        services.AddScoped<IUndoableCopies, UndoableCopies>();
         services.AddScoped<ITriage, IntakeTriaging>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
