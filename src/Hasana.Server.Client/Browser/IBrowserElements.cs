@@ -45,6 +45,9 @@ public interface IBrowserElements
     /// </summary>
     Task<bool> PressAsync(string elementId);
 
+    /// <summary>Presses the control with <paramref name="elementId" /> as a click would and leaves focus on it; false when the page shows none to press.</summary>
+    Task<bool> PressShownAsync(string elementId);
+
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it, and leaves the page where it is.</summary>
     Task FocusIfLostAsync(string elementId);
 
@@ -75,6 +78,12 @@ public interface IBrowserElements
 
     /// <summary>Scrolls the least that shows the whole element with <paramref name="elementId" />.</summary>
     Task RevealAsync(string elementId);
+
+    /// <summary>Scrolls the page until the element with <paramref name="elementId" /> is at its top and moves focus to it.</summary>
+    Task GoToAsync(string elementId);
+
+    /// <summary>Waits until any of the element with <paramref name="elementId" /> is in sight; false when the page shows none, or takes it away first.</summary>
+    Task<bool> WaitUntilInSightAsync(string elementId);
 
     /// <summary>Closes every open dialog and takes focus off what was being written, which saves it where leaving it does.</summary>
     Task LeaveDialogsAsync();

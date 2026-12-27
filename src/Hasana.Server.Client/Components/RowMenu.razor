@@ -24,15 +24,18 @@
             {
                 <p class="sheet-menu-name"><UserText Text="@name"/></p>
             }
+            @{ PaletteEntry? above = null; }
             @foreach (PaletteEntry entry in _acts.Entries.OrderBy(IsDanger))
             {
+                string? start = above is not null && above.Group != entry.Group ? "menu-group" : null;
+                above = entry;
                 @if (entry.Href is { } href)
                 {
-                    <a @key="entry.Key" id="@IdOf(entry)" class="btn btn-ghost" href="@href" target="_blank" rel="noopener" @onclick="DismissAsync"><Icon Name="entry.Icon" Class="size-4"/>@entry.Label</a>
+                    <a @key="entry.Key" id="@IdOf(entry)" class="@($"btn btn-ghost {start}".TrimEnd())" href="@href" target="_blank" rel="noopener" @onclick="DismissAsync"><Icon Name="entry.Icon" Class="size-4"/>@entry.Label</a>
                 }
                 else
                 {
-                    <ActionButton @key="entry.Key" Id="@IdOf(entry)" Class="@($"btn-ghost {(IsDanger(entry) ? "menu-danger" : null)}".TrimEnd())" Text="@entry.Names[0]" OnClick="() => PickAsync(entry)">
+                    <ActionButton @key="entry.Key" Id="@IdOf(entry)" Class="@($"btn-ghost {(IsDanger(entry) ? "menu-danger" : start)}".TrimEnd())" Text="@entry.Names[0]" OnClick="() => PickAsync(entry)">
                         <Icon Name="entry.Icon" Class="size-4"/>
                         <span>@entry.Label</span>
                         @if (entry.Shortcut is { } shortcut && Shortcuts.WorkingKeyOf(shortcut) is { } key)
@@ -102,7 +105,7 @@
         long opening = ++_openings;
         _place = place;
         _shouldShow = true;
-        _acts = Rows is null ? Acts : Actions.ListActsOn(Rows);
+        _acts = Rows is null ? Acts : Actions.ListActsOn(Rows, Me);
         StateHasChanged();
         if (Rows is not { } rows || _acts.AwaitedCount == 0)
             return;

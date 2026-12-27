@@ -59,7 +59,7 @@ public sealed class RowMenuTests : ShortcutContextBase
 
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
         IReadOnlyList<string> told = KeysOf(page);
-        Assert.Equal(["act-MarkComplete", "act-MarkInProgress", "act-ShortcutDescribeTask", "act-ShortcutCommentOnTask", "act-ShortcutAddSubtask", "act-ShortcutTagTask", "act-Like", "act-RequestApproval", "act-CopyTaskLink", "act-OpenInNewTab"], told);
+        Assert.Equal(["act-MarkComplete", "act-MarkInProgress", "act-ShortcutCommentOnTask", "act-ShortcutAddSubtask", "act-ShortcutTagTask", "act-Like", "act-RequestApproval", "act-CopyTaskLink", "act-OpenInNewTab"], told);
         reading.SetResult(READ_ONLY);
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
         Assert.Empty(page.FindAll("#row-menu-act-DeleteTask"));
@@ -83,6 +83,65 @@ public sealed class RowMenuTests : ShortcutContextBase
 
         page.WaitForAssertion(() => Assert.Equal(nameof(WorkStatus.ToDo), StatusOf(page)));
         Assert.NotEmpty(Said);
+    }
+
+    [Fact]
+    public async Task A_row_that_tells_everything_opens_its_whole_menu_and_reads_nothing()
+    {
+        TellRights(TaskActs.Change | TaskActs.TakeOn | TaskActs.HandOff | TaskActs.StopFollowing | TaskActs.AddToProject | TaskActs.MarkMilestone | TaskActs.Duplicate | TaskActs.SaveAsTemplate | TaskActs.Delete);
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        int reads = Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count;
+
+        await AskAsync(page);
+
+        Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row"));
+        Assert.Equal(["act-MarkComplete", "act-MarkInProgress", "act-ShortcutAssignTask", "act-AssignToMe", "act-ShortcutSetTaskDates", "act-ShortcutCommentOnTask", "act-ShortcutAddSubtask", "act-ShortcutTagTask", "act-ShortcutAddToProject",
+            "act-Like", "act-Unfollow", "act-RequestApproval", "act-MarkMilestone", "act-CopyTaskLink", "act-OpenInNewTab", "act-DuplicateTask", "act-SaveAsTemplate", "act-DeleteTask"], KeysOf(page));
+        Assert.Equal(["row-menu-act-ShortcutCommentOnTask", "row-menu-act-Like", "row-menu-act-CopyTaskLink"], page.FindAll($"#{RowMenu.ID} > .menu-group").Select(entry => entry.Id));
+        Assert.Equal(reads, Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count);
+    }
+
+    [Fact]
+    public async Task A_card_of_the_board_tells_everything_as_a_row_does()
+    {
+        TellRights(TaskActs.Change | TaskActs.Duplicate | TaskActs.Delete);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        int reads = Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count;
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace($"board-{ROW}", 0, 0)));
+
+        Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row"));
+        Assert.Contains("act-DuplicateTask", KeysOf(page));
+        Assert.Contains("act-DeleteTask", KeysOf(page));
+        Assert.Equal(reads, Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count);
+    }
+
+    [Fact]
+    public async Task A_row_tells_only_what_the_person_may_do()
+    {
+        TellRights(TaskActs.Follow);
+        IRenderedComponent<ProjectPage> page = ShowPage();
+
+        await AskAsync(page);
+
+        Assert.Equal(["act-ShortcutAssignTask", "act-ShortcutSetTaskDates", "act-ShortcutCommentOnTask", "act-Like", "act-Follow", "act-CopyTaskLink", "act-OpenInNewTab"], KeysOf(page));
+    }
+
+    [Theory]
+    [InlineData("act-ShortcutAssignTask", "assignee-of-21")]
+    [InlineData("act-ShortcutSetTaskDates", "due-of-21")]
+    public async Task Picking_the_assignee_or_dates_opens_the_picker_in_the_row(string entry, string picker)
+    {
+        TellRights(TaskActs.Change);
+        Elements.OnPage.Add(picker);
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        await AskAsync(page);
+
+        await page.InvokeAsync(() => page.Find($"#row-menu-{entry}").Click());
+
+        Assert.Contains(picker, Elements.Pressed);
+        Assert.Empty(page.FindAll("#task-pane"));
     }
 
     [Fact]
@@ -191,10 +250,11 @@ public sealed class RowMenuTests : ShortcutContextBase
         int place = page.FindAll(".task-item").ToList().FindIndex(row => row.QuerySelector($"#check-{TASK}") is not null);
         string copy = NamesOf(page)[place + 1];
         Assert.EndsWith("(copy)", copy, StringComparison.Ordinal);
-        Assert.Empty(message.FindAll("#undo-button"));
+        message.WaitForElement("#undo-button").Click();
+        page.WaitForAssertion(() => Assert.Equal(before, NamesOf(page)));
+        Assert.Empty(Server.Sent<IDeletionService, long>(service => service.DeleteTaskAsync(0, default)));
 
         copying.SetResult(98);
-        message.WaitForElement("#undo-button").Click();
 
         DuplicateTaskForm sent = Assert.Single(Server.Sent<ITaskCopyService, DuplicateTaskForm>(service => service.DuplicateAsync(default!, default)));
         Assert.Equal((TASK, copy), (sent.TaskId, sent.Name));
@@ -210,6 +270,7 @@ public sealed class RowMenuTests : ShortcutContextBase
         await page.Find("[data-menu-backdrop]").ClickAsync();
         Answer(MINE_TO_CHANGE with { CanDuplicate = true });
         Server.Refuse<ITaskCopyService>(service => service.DuplicateAsync(default!, default), Refusal.TooManySubtasksToDuplicate);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         await AskAsync(page);
         IReadOnlyList<string> before = NamesOf(page);
 
@@ -217,6 +278,7 @@ public sealed class RowMenuTests : ShortcutContextBase
 
         page.WaitForAssertion(() => Assert.Contains("too many subtasks", Said, StringComparison.Ordinal));
         Assert.Equal(before, NamesOf(page));
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
     }
 
     [Theory]
@@ -253,6 +315,10 @@ public sealed class RowMenuTests : ShortcutContextBase
     private static IReadOnlyList<string> NamesOf(IRenderedComponent<ProjectPage> page) => page.FindAll(".task-item .task-name").Select(name => name.TextContent.Trim()).ToList();
 
     private static string? StatusOf(IRenderedComponent<ProjectPage> page) => page.Find($"#check-{TASK}").GetAttribute("data-status");
+
+    /// <summary>Has the rows tell that the person may assign the task, change its dates and do <paramref name="acts" />.</summary>
+    private void TellRights(TaskActs acts) => Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default),
+        [new TaskRowRights(TASK, true, new TaskDateRights(TASK, true, true, "Design"), acts)]);
 
     private IRenderedComponent<ProjectPage> ShowPage()
     {

@@ -112,6 +112,8 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([both, one], near.Tasks.Items.Select(task => task.Id));
 
         Assert.Equal([both], (await SearchAsync(_omar, new SearchForm { Text = "wekly", ShouldGuide = true })).Tasks.Items.Select(task => task.Id));
+        long swapped = await _mona.QuickAddAsync(_public, "Send the emails");
+        Assert.Equal([swapped], (await SearchAsync(_omar, new SearchForm { Text = "emials", ShouldGuide = true })).Tasks.Items.Select(task => task.Id));
         Assert.True((await SearchAsync(_omar, "backup chek")).IsEmpty);
         SearchResults nothing = await SearchAsync(_omar, new SearchForm { Text = "zzqx", ShouldGuide = true });
         Assert.Null(nothing.Near);

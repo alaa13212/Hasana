@@ -3,16 +3,23 @@
 @using Hasana.Application.Comments
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ICommentService Comments
 @inject ITaskActivityService History
+@inject ITaskVisitService Visits
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
+@{
+    IReadOnlyList<FeedEntry>? shown = Shown;
+    _news = FeedNews.Of(shown ?? [], _sight);
+}
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
     <Actions>
         <ChoiceChips TValue="FeedMode" Id="feed-mode" Class="is-segmented" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="mode => _mode = mode"/>
@@ -50,9 +57,10 @@
                 }
             </div>
         }
-        <ListWindow TItem="FeedEntry" ListId="task-feed" Items="Shown" IsNewestLast="true" ItemsOf="(_readTaskId, _mode)" Context="drawn">
+        <ListWindow TItem="FeedEntry" ListId="task-feed" Items="shown" IsNewestLast="true" ItemsOf="(_readTaskId, _mode)" KeptPlace="PlaceOf(shown, _news.First)" Context="drawn">
             <ItemList TItem="FeedEntry" Id="task-feed" Items="drawn" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
-                      ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf">
+                      ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf"
+                      ItemId="entry => ReferenceEquals(entry, _news.FirstUnreached) ? FIRST_NEW_ID : null" ItemHeading="@(entry => ReferenceEquals(entry, _news.First) ? Localizer["New"].Value : null)">
                 <ItemTemplate Context="entry">
                     @if (entry.Change is { } change)
                     {
@@ -183,6 +191,9 @@
 </PageSection>
 
 @code {
+    /// <summary>The element id of the first new entry that the person has not come to.</summary>
+    public const string FIRST_NEW_ID = "task-feed-first-new";
+
     private static readonly IReadOnlyList<FeedMode> MODES = Enum.GetValues<FeedMode>();
 
     private long _loaded;
@@ -195,6 +206,20 @@
 
     /// <summary>The element id of a comment to bring into sight once it shows; null for none.</summary>
     private string? _toReveal;
+
+    /// <summary>What the person has seen of the feed.</summary>
+    private FeedSight _sight = new(0, null);
+
+    /// <summary>Which of the entries that show are new to the person.</summary>
+    private FeedNews _news = FeedNews.NONE;
+
+    /// <summary>How many new entries <see cref="OnNewCounted" /> last told of.</summary>
+    private int _toldCount;
+
+    /// <summary>What the entry that the page waits for to come in sight is known by; null while it waits for none.</summary>
+    private object? _awaited;
+
+    private bool _isNoting;
 
     /// <summary>The comments of the task read last.</summary>
     private ShownComments _comments;
@@ -215,6 +240,10 @@
     [Parameter]
     public EventCallback<CommentView> OnQuote { get; set; }
 
+    /// <summary>Runs with how many new entries show that the person has not come to, each time that changes.</summary>
+    [Parameter]
+    public EventCallback<int> OnNewCounted { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -226,12 +255,15 @@
     [Parameter]
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
 
+    /// <summary>Every entry that Hasana told of or that the person is sending, in no order.</summary>
+    private IEnumerable<FeedEntry> Entries => _history
+        .Concat((_comments.Shown ?? []).Select(FeedEntry.Of))
+        .Concat(Review is null ? [] : FeedEntry.Of(Review))
+        .Concat(FeedEntry.Of(DecisionRequests));
+
     private IReadOnlyList<FeedEntry>? Shown => IsMissing
         ? []
-        : _comments.Shown is null ? null : _history
-            .Concat(_comments.Shown.Select(FeedEntry.Of))
-            .Concat(Review is null ? [] : FeedEntry.Of(Review))
-            .Concat(FeedEntry.Of(DecisionRequests))
+        : _comments.Shown is null ? null : Entries
             .Where(entry => _mode switch
             {
                 FeedMode.All => true,
@@ -248,6 +280,12 @@
 
     /// <summary>What an entry is known by when the feed is read again: the id of its comment, or the entry itself.</summary>
     private static object KeyOf(FeedEntry entry) => entry.Comment is { } comment ? comment.Id : entry;
+
+    private static int? PlaceOf(IReadOnlyList<FeedEntry>? shown, FeedEntry? wanted) =>
+        shown is null || wanted is null ? null : shown.TakeWhile(entry => !ReferenceEquals(entry, wanted)).Count();
+
+    /// <summary>Moves the person to the first new entry that they have not come to.</summary>
+    public Task GoToNewAsync() => Elements.GoToAsync(FIRST_NEW_ID);
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>
     public Task RefreshAsync() => ReloadAsync();
@@ -278,6 +316,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _ = NoteVisitAsync();
+        _ = AwaitNewsAsync();
+        if (_toldCount != _news.UnreachedCount)
+        {
+            _toldCount = _news.UnreachedCount;
+            await OnNewCounted.InvokeAsync(_toldCount);
+        }
+
         if (_toReveal is not { } shown)
             return;
 
@@ -300,6 +346,69 @@
         _comments = comments;
         _history = changes.Reverse().Select(FeedEntry.Of).ToList();
         _readTaskId = taskId;
+        _sight = _sight.TaskId == taskId ? _sight with { IsUnknown = false } : new FeedSight(taskId, Me?.Id);
+    }
+
+    /// <summary>Learns at the first time which entries the person had not seen before, and notes all as seen once they have come to the new ones.</summary>
+    private async Task NoteVisitAsync()
+    {
+        FeedSight sight = _sight;
+        if (_isNoting || HasLeft || IsMissing || CopiedAt is not null || sight.IsUnknown || sight.TaskId == 0 || sight.TaskId != TaskId || LatestAt() is not { } latest)
+            return;
+
+        bool isFirst = sight.SeenUntil is null;
+        if (!isFirst && (_news.FirstUnreached is not null || latest <= sight.NotedUntil))
+            return;
+
+        _isNoting = true;
+        TaskVisitView? before = null;
+        try
+        {
+            before = await Visits.VisitAsync(new TaskVisitForm { TaskId = sight.TaskId, SeenUntil = isFirst ? null : latest }, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+        }
+        finally
+        {
+            _isNoting = false;
+        }
+
+        if (HasLeft)
+            return;
+
+        if (_sight.TaskId == sight.TaskId)
+            _sight = before is null ? _sight with { IsUnknown = true }
+                : isFirst ? _sight with { SeenUntil = before.SeenUntil ?? latest, NotedUntil = before.SeenUntil }
+                : _sight with { NotedUntil = latest };
+
+        StateHasChanged();
+    }
+
+    /// <summary>When the latest entry was made that Hasana told of; null for none.</summary>
+    private DateTimeOffset? LatestAt() => Entries.Where(entry => entry.Comment is not { Id: < 0 }).Max(entry => (DateTimeOffset?)entry.At);
+
+    /// <summary>Waits until the first new entry that the person has not come to is in sight, and counts all that show as reached then.</summary>
+    private async Task AwaitNewsAsync()
+    {
+        object? wanted = _news.FirstUnreached is { } first ? KeyOf(first) : null;
+        if (Equals(wanted, _awaited))
+            return;
+
+        _awaited = wanted;
+        if (wanted is null)
+            return;
+
+        bool isReached = await Elements.WaitUntilInSightAsync(FIRST_NEW_ID);
+        if (HasLeft || !Equals(wanted, _awaited))
+            return;
+
+        _awaited = null;
+        if (!isReached)
+            return;
+
+        _sight = _sight with { ReachedUntil = LatestAt() };
+        StateHasChanged();
     }
 
     private async Task EditAsync(CommentEdit edit)

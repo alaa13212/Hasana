@@ -78,6 +78,8 @@
         await taking;
         if (offer.Answer is { } answer)
             await AwaitAnswerAsync(offer, answer);
+        else if (offer.Change is { } change)
+            await WithdrawOnceRefusedAsync(offer, change);
 
         await closing;
     }
@@ -111,6 +113,19 @@
             return;
         }
 
+        Withdraw(offer);
+    }
+
+    /// <summary>Shows <paramref name="offer" /> no more when the server refuses its <paramref name="change" />, which whoever made it tells.</summary>
+    private async Task WithdrawOnceRefusedAsync(UndoOffer offer, SentChange change)
+    {
+        await Task.WhenAny(change.Sending);
+        if (change.HasFailed && _offer == offer)
+            Withdraw(offer);
+    }
+
+    private void Withdraw(UndoOffer offer)
+    {
         _countdown.Stop();
         _offer = null;
         Release(offer);

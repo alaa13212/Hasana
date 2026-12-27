@@ -7,7 +7,7 @@
 @if (Calendar is not null && Dated is { CanChange: true } dated)
 {
     <span class="cell-edit" @onclick:stopPropagation>
-        <DatePicker Id="@($"due-of-{Task.Id}")" Label="@Localizer[Task.IsMilestone ? "MilestoneDate" : "DueDate"]" IsLabelHidden="true" ButtonLabel="@ButtonLabel" IsClearable="true"
+        <DatePicker Id="@($"{ID_PREFIX}{Task.Id}")" Label="@Localizer[Task.IsMilestone ? "MilestoneDate" : "DueDate"]" IsLabelHidden="true" ButtonLabel="@ButtonLabel" IsClearable="true"
                     HasShortcuts="true" HasStart="dated.CanHaveStart" Start="Task.StartDate" Value="Task.DueDate" RangeChanged="ChangeAsync"
                     Notes="DateNotes.From(Task, Editing!.RightsTo(Task))"
                     ValueChanged="date => ChangeAsync(new DateRange(Task.StartDate, date))">
@@ -30,6 +30,9 @@ else
 }
 
 @code {
+    /// <summary>What the element id of the cell's picker starts with, before the id of the task.</summary>
+    public const string ID_PREFIX = "due-of-";
+
     /// <summary>The task whose dates the cell shows, and changes for a reader who may.</summary>
     [Parameter, EditorRequired]
     public TaskRow Task { get; set; } = null!;

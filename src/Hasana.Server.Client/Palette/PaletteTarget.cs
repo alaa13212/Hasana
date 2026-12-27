@@ -30,8 +30,9 @@ internal sealed record PaletteTarget(IShortcutTask? Open, IMenuRows? Rows, Short
     public static PaletteTarget On(IMenuRows rows, IShortcutTask? open) =>
         new(open is not null && open.TaskId == rows.Current?.TaskId ? open : null, rows, rows.Current) { Selected = rows.Selected, IsInRowMenu = true };
 
-    /// <summary>Whether <paramref name="action" /> is known to be allowed or not before the task is read.</summary>
-    public bool IsKnown(TaskAction action) => IsInRowMenu && (action.FixedNameKey is not null || (Told is { } told && action.IsToldBy(told)));
+    /// <summary>Whether the menu of the row shows <paramref name="action" /> before the task is read, so that it keeps its place after that; everywhere else always true.</summary>
+    public bool IsShownUnread(TaskAction action) =>
+        Told is { } told ? action.IsKnownFrom(told) : Open is not null || !IsInRowMenu || action.FixedNameKey is not null;
 
     /// <summary>Runs <paramref name="action" /> in the pane, or on the highlighted row while no pane is open, where the task stands as <paramref name="standing" /> says; null while it is not read.</summary>
     public Task ActAsync(TaskAction action, TaskStanding? standing) => Open?.ActAsync(action) ?? Rows!.ActAsync(action, standing);

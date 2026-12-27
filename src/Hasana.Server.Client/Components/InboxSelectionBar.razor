@@ -71,7 +71,11 @@
 
     public Task ChangeAsync(Func<Task> change) => _queue.RunAsync(() => Count > 0 ? change() : Task.CompletedTask);
 
-    public Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync() => Task.FromResult<IReadOnlyList<SelectionOption>>(Offered.ToList());
+    public bool HasKnownOptions => true;
+
+    public IReadOnlyList<SelectionOption> ListKnownOptions() => Offered.ToList();
+
+    public Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync() => Task.FromResult(ListKnownOptions());
 
     private Task SnoozeAsync(SnoozePeriod period) => ChangeAsync(() => PutAway.SnoozeAsync!(period));
 }

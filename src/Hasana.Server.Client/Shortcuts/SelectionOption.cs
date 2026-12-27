@@ -9,6 +9,11 @@ public sealed record SelectionOption(string NameKey, IconName Icon, Func<Task> A
     /// <summary>The Shortcut that does the same now; null for none.</summary>
     public Shortcut? Shortcut { get; init; }
 
+    public ActGroup Group { get; init; }
+
+    /// <summary>Whether a menu lists it before it is known what the tasks allow; running it finds out.</summary>
+    public bool IsListedAtOnce { get; init; }
+
     /// <summary>The element id of its button in the bar; null for one that has none of its own.</summary>
     public string? ButtonId { get; init; }
 

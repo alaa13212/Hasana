@@ -8,7 +8,7 @@
 @if (Editing?.RightsTo(Task) is { CanAssign: true })
 {
     <span class="cell-edit" @onclick:stopPropagation>
-        <AssigneePicker Id="@($"assignee-of-{Task.Id}")" Detail="_detail" Candidates="_candidates" IsReading="_isReading" ButtonLabel="@ButtonLabel" EmptyText="@Localizer["NobodyToAssign"]"
+        <AssigneePicker Id="@($"{ID_PREFIX}{Task.Id}")" Detail="_detail" Candidates="_candidates" IsReading="_isReading" ButtonLabel="@ButtonLabel" EmptyText="@Localizer["NobodyToAssign"]"
                         OnOpening="ReadAsync" OnAssign="AssignAsync">
             <Face>
                 @if (IsEmpty)
@@ -29,6 +29,9 @@ else
 }
 
 @code {
+    /// <summary>What the element id of the cell's picker starts with, before the id of the task.</summary>
+    public const string ID_PREFIX = "assignee-of-";
+
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private TaskDetail? _detail;
     private bool _isReading;
@@ -62,8 +65,8 @@ else
         _isReading = _detail is null;
         try
         {
-            TaskDetail detail = await TaskService.GetTaskAsync(Task.Id, CancellationToken.None);
-            _candidates = detail.CanAssign ? await AssigneeCandidates.ReadAsync(TaskService, detail) : AssigneeCandidates.NONE;
+            (TaskDetail detail, AssigneeCandidates candidates) = await AssigneeCandidates.ReadWithTaskAsync(TaskService, Task.Id);
+            _candidates = detail.CanAssign ? candidates : AssigneeCandidates.NONE;
             _detail = detail.CanAssign ? detail : null;
         }
         catch (RefusedException)

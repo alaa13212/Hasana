@@ -49,6 +49,18 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>What the page runs when a box is scrolled near its end, by the id of the box.</summary>
     public Dictionary<string, Func<Task>> Neared { get; } = new();
 
+    /// <summary>The ids of the controls the page shows, which it presses only then, unless <see cref="OnPress" /> says.</summary>
+    public HashSet<string> OnPage { get; } = new();
+
+    /// <summary>The ids of the elements the page moved to the top of the screen and focused.</summary>
+    public List<string> GoneTo { get; } = new();
+
+    /// <summary>The ids of the elements the page waits for to come in sight.</summary>
+    public List<string> AwaitedInSight { get; } = new();
+
+    /// <summary>Ends once the elements the page waits for are in sight.</summary>
+    public TaskCompletionSource<bool> InSight { get; } = new();
+
     /// <summary>The ids of the elements the page pressed.</summary>
     public List<string> Pressed { get; } = new();
 
@@ -117,6 +129,15 @@ internal sealed class StubBrowserElements : IBrowserElements
         return Task.FromResult(OnPress?.Invoke(elementId) ?? true);
     }
 
+    public Task<bool> PressShownAsync(string elementId)
+    {
+        bool isShown = OnPress?.Invoke(elementId) ?? OnPage.Contains(elementId);
+        if (isShown)
+            Pressed.Add(elementId);
+
+        return Task.FromResult(isShown);
+    }
+
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);
 
     public Task ShowDialogAsync(string elementId)
@@ -135,6 +156,18 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         Shown.Add(elementId);
         return Task.CompletedTask;
+    }
+
+    public Task GoToAsync(string elementId)
+    {
+        GoneTo.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> WaitUntilInSightAsync(string elementId)
+    {
+        AwaitedInSight.Add(elementId);
+        return InSight.Task;
     }
 
     public Task LeaveDialogsAsync()

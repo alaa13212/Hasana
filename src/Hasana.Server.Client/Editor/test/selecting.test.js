@@ -83,6 +83,25 @@ test("a finger that rests on a row asks for its menu, and lifting it opens nothi
     assert.equal(touch("click", name), false);
 });
 
+test("a finger that rests on a card asks for its menu once it lifts in place, and none once it drags the card", t => {
+    const asked = listenToFinger(t);
+    const card = elementIn(["[data-drop-list] [data-drag-id]"]);
+    card.querySelector = () => null;
+    touch("pointerdown", card);
+    t.mock.timers.tick(500);
+    assert.equal(touch("contextmenu", card), true);
+    assert.deepEqual(asked, []);
+    touch("pointerup", card);
+    assert.deepEqual(asked, [{ elementId: "task-1", left: 7, top: 9 }]);
+    assert.equal(touch("click", card), true);
+
+    touch("pointerdown", card);
+    t.mock.timers.tick(500);
+    touch("pointermove", card, 30);
+    touch("pointerup", card, 30);
+    assert.equal(asked.length, 1);
+});
+
 test("a finger that taps, moves, scrolls or rests on the like button asks for no menu", t => {
     const asked = listenToFinger(t);
     const row = elementIn([]);

@@ -14,7 +14,9 @@ public abstract class ForgettingInvokerBase(IRemoteServiceInvoker server) : IRem
     public Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         ReadRoutes.IsRead(route)
             ? ReadAsync<TResult>(new EarlyRead(route, arguments), cancellationToken)
-            : ForgettingAsync(route, () => server.AskAsync<TResult>(route, arguments, cancellationToken));
+            : ReadRoutes.IsNote(route)
+                ? server.AskAsync<TResult>(route, arguments, cancellationToken)
+                : ForgettingAsync(route, () => server.AskAsync<TResult>(route, arguments, cancellationToken));
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         ForgettingAsync(route, async () =>

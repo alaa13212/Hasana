@@ -100,6 +100,41 @@ public sealed class TaskRowRightsTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Contains(await RightsAsync(_cast.Mona, _sketch, hidden), right => right.TaskId == hidden);
     }
 
+    [Fact]
+    public async Task A_row_says_what_else_the_task_pane_says_the_reader_may_do()
+    {
+        long backlog = await _cast.Mona.CreateBacklogAsync("Ideas", _cast.ArtId);
+        long idea = await _cast.Mona.QuickAddAsync(backlog, "Paint the sky");
+        long asked = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Rig the cape");
+        await _cast.Mona.AssignTeamAsync(asked, _cast.StudioId);
+        long subtask = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _sketch, Name = "Choose the pose" }, Ct);
+        await _huda.Followers.FollowTaskAsync(_sketch, Ct);
+
+        foreach (TestWorkspace.Member reader in new[] { _cast.Mona, _huda, _cast.Dina, _cast.Sami, _cast.Lina, _cast.Omar })
+        {
+            foreach (TaskRowRights right in await RightsAsync(reader, _sketch, idea, asked, subtask))
+            {
+                TaskDetail pane = await reader.Tasks.GetTaskAsync(right.TaskId, Ct);
+                IReadOnlyList<TeamChoice> destinations = await reader.Tasks.GetDestinationsAsync(right.TaskId, Ct);
+                bool isOfTeam = (await reader.Tasks.GetAssignableAsync(right.TaskId, Ct)).Any(person => person.Id == reader.Id);
+                long? otherTeam = isOfTeam ? null : destinations.FirstOrDefault(team => team.People.Any(person => person.Id == reader.Id))?.Id;
+                Assert.Equal(new TaskRowRights(pane.Id, pane.CanAssign, right.Dates, ActsIn(pane, isOfTeam || otherTeam is not null), pane.CanAssign ? otherTeam : null), right);
+            }
+        }
+    }
+
+    private static TaskActs ActsIn(TaskDetail pane, bool canTakeOn) =>
+        TaskActs.HandOff
+        | (pane.CanAssign && canTakeOn ? TaskActs.TakeOn : TaskActs.None)
+        | (pane.CanEdit ? TaskActs.Change : TaskActs.None)
+        | (pane.CanFollow ? TaskActs.Follow : TaskActs.None)
+        | (pane.IsFollowing ? TaskActs.StopFollowing : TaskActs.None)
+        | (pane.CanAddToProject ? TaskActs.AddToProject : TaskActs.None)
+        | (pane.CanMarkMilestone ? TaskActs.MarkMilestone : TaskActs.None)
+        | (pane.CanDuplicate ? TaskActs.Duplicate : TaskActs.None)
+        | (pane.CanDelete ? TaskActs.Delete : TaskActs.None)
+        | (pane.Homes.Any(home => home.CanEdit) ? TaskActs.SaveAsTemplate : TaskActs.None);
+
     private static async Task<IReadOnlyList<TaskRowRights>> RightsAsync(TestWorkspace.Member reader, params long[] taskIds) =>
         await reader.Tasks.GetRowRightsAsync(new TaskRowRightsQuery { TaskIds = taskIds.ToList() }, Ct);
 }

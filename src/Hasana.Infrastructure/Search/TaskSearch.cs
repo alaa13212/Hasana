@@ -24,6 +24,9 @@ internal sealed class TaskSearch(HasanaDbContext db)
     /// <summary>How alike a word in a name and the word typed are at least, from 0 to 1, for one to count as the other misspelled.</summary>
     private const double MIN_LIKENESS = 0.35;
 
+    /// <summary>How much a task counts that has the word typed with two neighbouring letters swapped, from 0 to 1.</summary>
+    private const double SWAPPED_LIKENESS = 0.9;
+
     /// <summary>The ids of the tasks <see cref="Find" /> finds that <paramref name="request" /> shows, in order, and how many it finds in all.</summary>
     public async Task<FoundTasks> ReadAsync(SearchRequest request, CancellationToken cancellationToken)
     {
@@ -103,16 +106,17 @@ internal sealed class TaskSearch(HasanaDbContext db)
             .Aggregate((all, one) => all.Concat(one));
     }
 
-    /// <summary>The newest tasks that have <paramref name="term" />, each worth a whole word, and those with a word like it in their name, worth how alike it is.</summary>
+    /// <summary>The newest tasks that have <paramref name="term" />, each worth a whole word, those that have it with two neighbouring letters swapped, worth a little less, and those with a word like it in their name, worth how alike it is.</summary>
     private async Task<Dictionary<long, double>> ReadLikenessAsync(SearchTerm term, SearchRequest request, CancellationToken cancellationToken)
     {
         string typed = term.Variants[0];
         IQueryable<TaskItem> readable = db.Tasks.Where(request.Scope.Tasks).Where(request.Passes ?? (_ => true));
-        IQueryable<long> ids = IdsOfTasksWith(term, request.Scope);
-        List<long> having = await readable.Where(task => ids.Contains(task.Id)).OrderByDescending(task => task.Id).Take(RARE_LIMIT).Select(task => task.Id).ToListAsync(cancellationToken);
-        Dictionary<long, double> likeness = having.ToDictionary(id => id, _ => 1d);
+        Dictionary<long, double> likeness = (await ReadNewestAsync(term)).ToDictionary(id => id, _ => 1d);
         if (typed.Length < MIN_LIKE_LENGTH)
             return likeness;
+
+        foreach (long id in term.Swapped() is { } swapped ? await ReadNewestAsync(swapped) : [])
+            likeness.TryAdd(id, SWAPPED_LIKENESS);
 
         var alike = await readable.OrderByDescending(task => task.Id).Take(LIKE_LIMIT)
             .Select(task => new { task.Id, Likeness = EF.Functions.TrigramsWordSimilarity(SearchFunctions.Unaccent(typed), SearchFunctions.Unaccent(task.NameSearchText)) })
@@ -124,5 +128,11 @@ internal sealed class TaskSearch(HasanaDbContext db)
             likeness.TryAdd(task.Id, task.Likeness);
 
         return likeness;
+
+        Task<List<long>> ReadNewestAsync(SearchTerm wanted)
+        {
+            IQueryable<long> ids = IdsOfTasksWith(wanted, request.Scope);
+            return readable.Where(task => ids.Contains(task.Id)).OrderByDescending(task => task.Id).Take(RARE_LIMIT).Select(task => task.Id).ToListAsync(cancellationToken);
+        }
     }
 }

@@ -270,6 +270,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportGrouper, ReportGrouper>();
         services.AddScoped<IReportNumberReader, ReportNumberReader>();
         services.AddScoped<ITaskHands, TaskHands>();
+        services.AddScoped<ITaskRowRightsReader, TaskRowRightsReader>();
         services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<INewTaskMentions, NewTaskMentions>();
         services.AddScoped<ITaskStatuses, TaskStatuses>();
@@ -418,6 +419,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGivenAppreciations, GivenAppreciations>();
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
+        services.AddScoped<ITaskVisitService, TaskVisitService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
         services.AddScoped<IPersonalStates, PersonalStates>();

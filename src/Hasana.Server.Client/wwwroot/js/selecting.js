@@ -23,8 +23,10 @@ const AROUND_TASK = `${LINKED_ROW}, .timeline-row`;
 const ITEM_MENUS = "[data-item-menus]";
 const ITEM_ROW = "li[id], tr[id]:not(.is-nested)";
 
-/** What a finger that rests drags: a card without a handle, and a task of a Timeline or Calendar view on a wide screen. */
+/** What a finger that rests drags once it moves: a card without a handle, whose menu shows when the finger lifts in place. */
 const DRAGGED_ITEM = "[data-drop-list] [data-drag-id]";
+
+/** What holds the tasks a finger drags on a wide screen: a Timeline or Calendar view. */
 const DATED_VIEW = ".timeline-main";
 
 /** What a finger presses or holds for its own ends inside a row. */
@@ -179,6 +181,12 @@ function listenForMenu(on, find, signal) {
         ask(row, at);
     };
 
+    const rest = () => {
+        held.hasRested = true;
+        if (!held.isDragged)
+            askHeld();
+    };
+
     finders.add(findAsked);
     signal.addEventListener("abort", () => {
         finders.delete(findAsked);
@@ -194,13 +202,13 @@ function listenForMenu(on, find, signal) {
         letGo();
         const row = pointer === TOUCH && event.isPrimary && !isHeldForItself(event.target) ? findAsked(event.target) : null;
         if (row)
-            held = { row, at: { x: event.clientX, y: event.clientY }, timer: setTimeout(askHeld, LONG_PRESS_MS) };
+            held = { row, at: { x: event.clientX, y: event.clientY }, timer: setTimeout(rest, LONG_PRESS_MS), isDragged: isDragged(event.target), hasRested: false };
     });
     on("pointermove", event => {
         if (held && Math.hypot(event.clientX - held.at.x, event.clientY - held.at.y) > LONG_PRESS_STRAY_PX)
             letGo();
     });
-    on("pointerup", letGo);
+    on("pointerup", () => held?.hasRested ? askHeld() : letGo());
     on("pointercancel", letGo);
     on("scroll", letGo);
     on("click", event => {
@@ -219,7 +227,7 @@ function listenForMenu(on, find, signal) {
 
             event.preventDefault();
             if (held)
-                askHeld();
+                rest();
 
             return;
         }
@@ -243,8 +251,13 @@ function listenForMenu(on, find, signal) {
     });
 }
 
-/** Whether a finger that rests on the element drags it or does something of its own. */
-function isHeldForItself(element) {
+/** Whether a finger that rests on the element and then moves drags a card. */
+function isDragged(element) {
     const item = element.closest(DRAGGED_ITEM);
-    return element.closest(HELD_ALONE) !== null || (item !== null && !item.querySelector(HANDLE)) || (element.closest(DATED_VIEW) !== null && !isNarrow());
+    return item !== null && !item.querySelector(HANDLE);
+}
+
+/** Whether a finger that rests on the element drags it at once or does something of its own. */
+function isHeldForItself(element) {
+    return element.closest(HELD_ALONE) !== null || (element.closest(DATED_VIEW) !== null && !isNarrow());
 }

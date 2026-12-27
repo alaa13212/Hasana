@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227050725_PinMorePlaces";
+    public override string LastMigrationId => "20261227052611_NoteTaskVisits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -9333,6 +9333,29 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("task_tags");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskVisit", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<DateTimeOffset>("SeenUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_until");
+
+                b.HasKey("PersonId", "TaskId")
+                    .HasName("pk_task_visits");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_task_visits_task_id");
+
+                b.ToTable("task_visits");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Teams.GoneTeam", b =>
             {
                 b.Property<long>("Id")
@@ -13601,6 +13624,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_task_tags_tasks_task_id");
 
                 b.Navigation("Tag");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.TaskVisit", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_visits_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_task_visits_tasks_task_id");
+
+                b.Navigation("Person");
 
                 b.Navigation("Task");
             });

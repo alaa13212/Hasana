@@ -313,7 +313,7 @@ else
     {
         IsTask = true,
         IsOpen = row.Task.Id == OpenTask,
-        Told = ToldTask.Of(row.Task, row.ProjectId) is { } told ? told with { CanChange = row.CanChange, Rights = _editing?.RightsTo(row.Task) } : null,
+        Tell = () => ToldTask.Of(row.Task, row.ProjectId) is { } told ? told with { CanChange = row.CanChange, Rights = _editing?.RightsTo(row.Task) } : null,
         Column = IsBoard ? column : null,
     };
 

@@ -384,12 +384,16 @@
 
                 <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnChanged="ReloadPaneAsync"/>
+                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnNewCounted="count => _newCount = count" OnChanged="ReloadPaneAsync"/>
             }
         </div>
         @if (Shown is { IsBeingDeleted: false })
         {
             <footer class="task-pane-foot">
+                @if (_newCount > 0)
+                {
+                    <ActionButton Id="task-feed-to-new" Class="btn-primary btn-sm feed-to-new" Text="@Localizer["NewEntriesCount", _newCount]" LeadingIcon="IconName.ArrowDown" OnClick="() => _feed!.GoToNewAsync()"/>
+                }
                 <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" Add="(written, send) => _feed!.AddAsync(written, send)" OnAdded="RefreshAsync"/>
             </footer>
         }
@@ -443,6 +447,10 @@
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
+
+    /// <summary>How many new entries of the activity the person has not come to.</summary>
+    private int _newCount;
+
     private TaskTriage? _triage;
     private MoreActionsMenu? _menu;
     private TaskTags? _tags;
