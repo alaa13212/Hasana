@@ -32,6 +32,6 @@ public interface IAccessRequestService
     /// </summary>
     Task GrantAsync(long requestId, CancellationToken cancellationToken);
 
-    /// <summary>Declines an open request with an optional reason and tells the requester in Activity, under the same rules as <see cref="GrantAsync" />, a deactivated requester's too.</summary>
+    /// <summary>Declines an open request with an optional reason and tells the requester in Activity, under the same rules as <see cref="GrantAsync" />, but whether or not the requester is deactivated.</summary>
     Task DeclineAsync(AccessDeclineForm form, CancellationToken cancellationToken);
 }

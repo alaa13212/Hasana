@@ -46,7 +46,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
 
         await db.PushDevices.Where(device => device.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await db.SlackLinks.Where(link => link.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
-        await accessRequests.SettleRequesterAsync(personId, cancellationToken);
+        await accessRequests.SettleAllOfAsync(personId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
     }
 }
