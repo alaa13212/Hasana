@@ -91,9 +91,6 @@
     /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
     public const int MAX_ROWS_SHOWN_AT_ONCE = 1000;
 
-    /// <summary>How many rows a longer list shows while it waits.</summary>
-    public const int FIRST_ROWS = 40;
-
     private const string SECTIONS_KEY = "sections";
     private const string FOLDED_KEY = "hasana.folded-sections";
 
@@ -116,8 +113,8 @@
 
     private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
 
-    /// <summary>Whether the rows after the first wait to show with what the reader may change of them.</summary>
-    private bool IsAwaitingRights => _editing?.IsAwaitingRights == true;
+    /// <summary>Whether the rows after the first wait to show.</summary>
+    private bool AreOthersWaiting => _editing?.AreOthersWaiting == true;
 
     protected override bool CanMovePastSection => true;
 
@@ -193,15 +190,9 @@
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 
-    /// <summary>Those of <paramref name="tasks" /> that show now: all of them, or while rows wait those among the first <see cref="FIRST_ROWS" /> that are not folded away.</summary>
-    private IEnumerable<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks)
-    {
-        if (!IsAwaitingRights)
-            return tasks;
-
-        HashSet<long> first = ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Take(FIRST_ROWS).Select(task => task.Id).ToHashSet();
-        return tasks.Where(task => first.Contains(task.Id));
-    }
+    /// <summary>Those of <paramref name="tasks" /> that show now.</summary>
+    private IReadOnlyList<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks) =>
+        _editing?.ShownNow(tasks, task => task.Id, ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
 
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
 
@@ -220,7 +211,7 @@
     /// <summary>A section's rows and, for an editor, its add-task row.</summary>
     private RenderFragment Body(SectionView section) => __builder =>
     {
-        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id" aria-busy="@(IsAwaitingRights ? "true" : null)">
+        <ul id="@($"tasks-{SectionKeys.Of(section.Id)}")" class="list task-drop-list" data-drop-list data-section-id="@section.Id" aria-busy="@(AreOthersWaiting ? "true" : null)">
             @Rows(section.Tasks, Detail.CanEdit)
         </ul>
         @if (section.Tasks.Count == 0 && (IsFiltered || !Detail.CanEdit || ShownSections.Count == 1))

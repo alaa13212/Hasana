@@ -8,6 +8,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
@@ -222,6 +223,22 @@ public sealed class PersonPageTests : LocalisedContextBase
         await page.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Project, 1)));
 
         Assert.Equal(2, Asked().Count);
+    }
+
+    [Fact]
+    public async Task A_page_whose_rights_are_known_at_once_shows_its_first_rows_and_the_rest_once_those_are_drawn()
+    {
+        TaskCompletionSource drawn = new();
+        _document.Drawn = drawn.Task;
+        List<PersonTaskRow> rows = Enumerable.Range(1, TaskRowEditing.FIRST_ROWS + 1).Select(id => Row(new TaskRow(id, $"Shot {id}", WorkStatus.ToDo, 0))).ToList();
+        Answer(PAGE with { Groups = [new PersonTaskGroup(PersonTaskGroupKind.NoDueDate, rows)], CompletedThisWeek = [] });
+        IRenderedComponent<PersonPage> page = Show();
+        page.WaitForElement("#person-task-1");
+        Assert.Equal(rows.SkipLast(1).Select(row => row.Task.Id), Shown(page));
+
+        await page.InvokeAsync(drawn.SetResult);
+
+        page.WaitForAssertion(() => Assert.Equal(rows.Select(row => row.Task.Id), Shown(page)));
     }
 
     private static PersonTaskRow Row(TaskRow task) => new(task, 1, "Spring release", true);

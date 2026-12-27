@@ -23,6 +23,9 @@ public interface IBrowserDocument
     /// </summary>
     Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed);
 
+    /// <summary>Completes once the browser has drawn what the page holds now, at once while the page is hidden.</summary>
+    Task WhenDrawnAsync();
+
     /// <summary>Whether the screen is narrower than 64rem, where panes show over the page instead of beside it.</summary>
     Task<bool> IsNarrowAsync();
 
