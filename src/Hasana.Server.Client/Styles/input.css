@@ -9518,11 +9518,6 @@
         font-size: 0.6875rem;
     }
 
-    /* On a very wide window the time and the tools of an item stay near its words. */
-    .page-content:has(> .inbox-bar, > .inbox-loading) {
-        max-inline-size: 76rem;
-    }
-
     /* On a phone the three tabs and the tools of the Inbox fit in one line, in Arabic too. */
     @media (width < 40rem) {
         .inbox-bar {
