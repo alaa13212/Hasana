@@ -9334,11 +9334,6 @@
      * its sections, names and add rows start on one line. The table's own width says how many columns fit: beside an open pane the status goes
      * first, which the tick still tells, and on a phone a row is two lines.
      */
-    /* On a very wide window a list keeps a width that the eye follows from a task's name to its dates. */
-    .page-content:has(.task-table, .search-tools) {
-        max-inline-size: 112rem;
-    }
-
     .task-table {
         --task-columns: minmax(0, 1fr) 11.5rem 13.5rem 10rem;
         --task-fold-lane: 1.5rem;
@@ -14533,14 +14528,9 @@
             block-size: var(--topbar-size);
         }
 
-        /*
-         * Leaves the menu and a page wide enough for its filters and columns, and is no wider than keeps a value near its label.
-         * It stays at the edge of the screen beside a page that keeps a width of its own.
-         */
         .task-pane {
             inset-block-start: var(--topbar-size);
-            margin-inline-start: auto;
-            inline-size: clamp(22rem, var(--task-pane-width, min(42%, 56rem)), min(72rem, 100vw - 56rem));
+            inline-size: clamp(22rem, var(--task-pane-width, 42%), calc(100vw - 36rem));
             block-size: calc(100dvh - var(--topbar-size));
             align-self: flex-start;
         }
