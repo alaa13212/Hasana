@@ -9,6 +9,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Hasana.Server.Apis.Tests.Extensions;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
 
 namespace Hasana.Server.Apis.Tests;

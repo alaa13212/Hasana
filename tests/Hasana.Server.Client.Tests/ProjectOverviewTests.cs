@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
@@ -316,27 +317,62 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role=alert]")));
     }
 
-    [Fact]
-    public void Show_all_reads_the_whole_activity_and_Show_the_latest_only_goes_back()
+    [Theory]
+    [InlineData("en", "Show earlier changes")]
+    [InlineData("ar", "عرض التغييرات الأقدم")]
+    public void Showing_earlier_changes_reads_the_activity_page_by_page_and_Show_the_latest_only_goes_back(string code, string earlier)
     {
-        ProjectActivityView[] latest = Enumerable.Range(0, 10).Select(index => Entry(index)).ToArray();
-        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Activity = latest, HasMoreActivity = true });
-        Server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Enumerable.Range(0, 12).Select(index => Entry(index)).ToArray());
+        UseLanguage(code);
+        AnswerActivity(45);
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(10, page.FindAll("#project-activity li").Count);
-        page.Find("#project-activity-all").Click();
-        page.WaitForAssertion(() => Assert.Equal(12, page.FindAll("#project-activity li").Count));
+        Assert.Equal(earlier, page.Find("#project-activity-earlier").TextContent.Trim());
+        ShowEarlier(page, 20);
+        ShowEarlier(page, 40);
+        ShowEarlier(page, 45);
+        Assert.Empty(page.FindAll("#project-activity-earlier"));
+        Assert.Equal([null, 26L, 6L], ActivityReads().Select(query => query.Before?.EntryId));
+
         page.Find("#project-activity-latest").Click();
 
         Assert.Equal(10, page.FindAll("#project-activity li").Count);
-        Assert.Single(page.FindAll("#project-activity-all"));
+        Assert.Single(page.FindAll("#project-activity-earlier"));
+        Assert.Empty(page.FindAll("#project-activity-latest"));
     }
 
     [Fact]
-    public void A_project_with_no_more_to_show_offers_no_Show_all()
+    public async Task A_change_made_meanwhile_reads_the_pages_shown_again()
     {
-        Assert.Empty(Show().FindAll("#project-activity-all"));
+        AnswerActivity(45);
+        IRenderedComponent<ProjectPage> page = Show();
+        ShowEarlier(page, 20);
+        ShowEarlier(page, 40);
+        AnswerActivity(46);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.Equal([null, 27L], ActivityReads().TakeLast(2).Select(query => query.Before?.EntryId)));
+        Assert.Equal(40, page.FindAll("#project-activity li").Count);
+    }
+
+    [Fact]
+    public void Earlier_changes_that_are_refused_leave_the_latest_on_the_screen_with_the_reason()
+    {
+        AnswerActivity(45);
+        Server.Refuse<IProjectOverviewService, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), Refusal.UnknownProject);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.Find("#project-activity-earlier").Click();
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#project-activity-section [role=alert]")));
+        Assert.Equal(10, page.FindAll("#project-activity li").Count);
+    }
+
+    [Fact]
+    public void A_project_with_no_more_to_show_offers_no_earlier_changes()
+    {
+        Assert.Empty(Show().FindAll("#project-activity-earlier"));
     }
 
     [Fact]
@@ -462,6 +498,26 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
     private static ProjectActivityView Entry(int index) =>
         new(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), ProjectActivityKind.ReviewRulesChanged, null, null);
+
+    private static void ShowEarlier(IRenderedComponent<ProjectPage> page, int shown)
+    {
+        page.Find("#project-activity-earlier").Click();
+        page.WaitForAssertion(() => Assert.Equal(shown, page.FindAll("#project-activity li").Count));
+    }
+
+    private IReadOnlyList<ProjectActivityQuery> ActivityReads() => Server.Sent<IProjectOverviewService, ProjectActivityQuery>(service => service.GetActivityAsync(default!, default));
+
+    /// <summary>Answers with an activity of <paramref name="count" /> entries, the newest with the highest id, in pages of twenty.</summary>
+    private void AnswerActivity(int count)
+    {
+        ProjectActivityView[] all = Enumerable.Range(0, count).Select(index => Entry(index) with { Id = count - index }).ToArray();
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Activity = all.Take(10).ToArray(), HasMoreActivity = true });
+        Server.Answer<IProjectOverviewService, ProjectActivityQuery, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), query =>
+        {
+            ProjectActivityView[] earlier = all.Where(entry => query.Before is null || entry.Id < query.Before.EntryId).ToArray();
+            return new ActivityPage<ProjectActivityView>(earlier.Take(20).ToArray(), earlier.Length > 20);
+        });
+    }
 
     private static ProjectActivityView OwnerEntry(PersonSummary? from, PersonSummary? to) =>
         new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);

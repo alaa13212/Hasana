@@ -5220,6 +5220,9 @@
   <data name="ShowAllActivity" xml:space="preserve">
     <value>عرض الكل</value>
   </data>
+  <data name="ShowEarlierActivity" xml:space="preserve">
+    <value>عرض التغييرات الأقدم</value>
+  </data>
   <data name="ShowLatestActivity" xml:space="preserve">
     <value>عرض الأحدث فقط</value>
   </data>

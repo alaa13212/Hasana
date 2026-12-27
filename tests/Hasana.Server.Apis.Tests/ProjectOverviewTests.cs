@@ -11,6 +11,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -203,6 +204,49 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task The_activity_comes_in_pages_of_twenty_that_together_hold_every_entry_once_newest_first()
+    {
+        for (int index = 0; index < 40; index++)
+        {
+            await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = index % 2 == 0 ? ItemVisibility.Private : ItemVisibility.Public }, Ct);
+            if (index is 10 or 30)
+                _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        ActivityPage<ProjectActivityView> first = await _overviews.GetActivityAsync(new ProjectActivityQuery { ProjectId = _project }, Ct);
+        ActivityPage<ProjectActivityView> second = await _overviews.GetActivityAsync(EarlierThan(first.Items[^1]), Ct);
+        ActivityPage<ProjectActivityView> last = await _overviews.GetActivityAsync(EarlierThan(second.Items[^1]), Ct);
+
+        Assert.Equal([(20, true), (20, true), (1, false)], new[] { first, second, last }.Select(page => (page.Items.Count, page.HasMore)));
+        ProjectActivityView[] all = [.. first.Items, .. second.Items, .. last.Items];
+        Assert.Equal(41, all.Select(entry => entry.Id).Distinct().Count());
+        Assert.Equal(all.OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id), all);
+        Assert.Equal(ProjectActivityKind.Made, all[^1].Kind);
+    }
+
+    [Fact]
+    public async Task A_page_that_ends_with_the_earliest_entry_has_no_more()
+    {
+        for (int index = 0; index < 19; index++)
+            await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = index % 2 == 0 ? ItemVisibility.Private : ItemVisibility.Public }, Ct);
+
+        ActivityPage<ProjectActivityView> page = await _overviews.GetActivityAsync(new ProjectActivityQuery { ProjectId = _project }, Ct);
+
+        Assert.Equal((20, false), (page.Items.Count, page.HasMore));
+    }
+
+    [Fact]
+    public async Task A_place_written_in_another_time_zone_reads_the_same_page()
+    {
+        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
+        ProjectActivityView latest = (await _overviews.GetOverviewAsync(_project, Ct)).Activity[0];
+
+        ActivityPage<ProjectActivityView> page = await _overviews.GetActivityAsync(EarlierThan(latest with { At = latest.At.ToOffset(TimeSpan.FromHours(3)) }), Ct);
+
+        Assert.Equal(ProjectActivityKind.Made, Assert.Single(page.Items).Kind);
+    }
+
+    [Fact]
     public async Task A_project_with_ten_entries_or_fewer_has_no_more()
     {
         await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
@@ -293,6 +337,8 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     private IProjectOverviewService Overviews(TestWorkspace.Member person) => _workspace.Server.Api<IProjectOverviewService>(person.Browser);
+
+    private ProjectActivityQuery EarlierThan(ProjectActivityView entry) => new() { ProjectId = _project, Before = new ProjectActivityPlace(entry.At, entry.Id) };
 
     private Task DescribeAsync(TestWorkspace.Member person, string description) =>
         Overviews(person).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = description, IsLeaving = true }, Ct);

@@ -452,16 +452,17 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Show_all_reads_the_whole_activity()
+    public void Showing_earlier_changes_reads_the_whole_activity()
     {
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { HasMoreActivity = true });
         Server.Answer<IGoalService, IReadOnlyList<GoalActivityView>>(service => service.GetActivityAsync(0, default),
             Enumerable.Range(0, 12).Select(index => new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED.AddDays(-index), GoalActivityKind.DescriptionChanged, index + 1)).ToArray());
         IRenderedComponent<GoalPage> page = Show();
 
-        page.Find("#goal-activity-all").Click();
+        page.Find("#goal-activity-earlier").Click();
 
         Assert.Equal(12, page.FindAll("#goal-activity li").Count);
+        Assert.Empty(page.FindAll("#goal-activity-earlier"));
         Assert.NotEmpty(page.FindAll("#description-changes-1"));
     }
 

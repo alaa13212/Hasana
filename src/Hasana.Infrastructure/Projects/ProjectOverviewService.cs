@@ -31,17 +31,18 @@ namespace Hasana.Infrastructure.Projects;
 internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, ITextPictures pictures, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals, ISectionProgressReader sectionProgress) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
+    private const int ACTIVITY_PAGE_SIZE = 20;
 
     public async Task<ProjectOverview> GetOverviewAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(projectId, cancellationToken);
         bool canEdit = await access.CanWorkAsync(project.TeamId, cancellationToken);
         IReadOnlyList<ProjectMemberSummary>? members = project.Visibility == ItemVisibility.Private ? await ReadMembersAsync(projectId, cancellationToken) : null;
-        IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
+        ActivityPage<ProjectActivityView> latest = await ReadActivityAsync(new ProjectActivityQuery { ProjectId = projectId }, LATEST_ACTIVITY, cancellationToken);
         Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(project.Description, canEdit, cancellationToken);
         return ProjectOverview.From(project, new ProjectOverviewReadout(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
-            latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner)
+            latest.Items, latest.HasMore, owner)
         {
             Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
             Milestones = project.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
@@ -56,10 +57,10 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         });
     }
 
-    public async Task<IReadOnlyList<ProjectActivityView>> GetActivityAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<ActivityPage<ProjectActivityView>> GetActivityAsync(ProjectActivityQuery query, CancellationToken cancellationToken)
     {
-        await access.RequireReadAsync(projectId, cancellationToken);
-        return await ReadActivityAsync(projectId, null, cancellationToken);
+        await access.RequireReadAsync(query.ProjectId, cancellationToken);
+        return await ReadActivityAsync(query, ACTIVITY_PAGE_SIZE, cancellationToken);
     }
 
     public async Task<SavedDescription> DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken)
@@ -132,17 +133,24 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         return await open.CountAsync(passes, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<ProjectActivityView>> ReadActivityAsync(long projectId, int? count, CancellationToken cancellationToken)
+    /// <summary>The page of <paramref name="size" /> entries that <paramref name="query" /> asks for.</summary>
+    private async Task<ActivityPage<ProjectActivityView>> ReadActivityAsync(ProjectActivityQuery query, int size, CancellationToken cancellationToken)
     {
-        IQueryable<ProjectActivity> newestFirst = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner).Include(entry => entry.RolePerson).Include(entry => entry.Rule)
-            .Where(entry => entry.ProjectId == projectId)
-            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id);
-        List<ProjectActivity> entries = await (count is { } take ? newestFirst.Take(take) : newestFirst).ToListAsync(cancellationToken);
+        IQueryable<ProjectActivity> activity = db.ProjectActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner).Include(entry => entry.RolePerson).Include(entry => entry.Rule)
+            .Where(entry => entry.ProjectId == query.ProjectId);
+        if (query.Before is { } before)
+        {
+            DateTimeOffset at = before.At.ToUniversalTime();
+            activity = activity.Where(entry => entry.At <= at && (entry.At < at || entry.Id < before.EntryId));
+        }
+
+        List<ProjectActivity> read = await activity.OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).Take(size + 1).ToListAsync(cancellationToken);
+        List<ProjectActivity> entries = read.Take(size).ToList();
         long[] ids = entries.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.ProjectDescriptionRevisions.AsNoTracking().Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
         IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), entries.Select(entry => entry.RuleId), cancellationToken);
-        return entries.Select(entry => ProjectActivityView.From(entry,
-            new ProjectActivityReadout(revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null, entry.RuleId is { } ruleId && rules.Contains(ruleId)))).ToList();
+        return new ActivityPage<ProjectActivityView>(entries.Select(entry => ProjectActivityView.From(entry,
+            new ProjectActivityReadout(revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null, entry.RuleId is { } ruleId && rules.Contains(ruleId)))).ToList(), read.Count > size);
     }
 }

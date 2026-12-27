@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
