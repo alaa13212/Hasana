@@ -105,7 +105,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
                 link.ReviewRound.DueDate,
                 link.ReviewRound.Deliverable.TeamId,
                 waiting.Any(round => round.Id == link.ReviewRoundId),
-                wanted.Any(round => round.Id == link.ReviewRoundId)) { Note = link.ReviewRound.Note })
+                wanted.Any(round => round.Id == link.ReviewRoundId))
+            { Note = link.ReviewRound.Note })
             .ToListAsync(cancellationToken);
     }
 
