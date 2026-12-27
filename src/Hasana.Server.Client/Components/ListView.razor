@@ -192,7 +192,7 @@
 
     /// <summary>Those of <paramref name="tasks" /> that show now.</summary>
     private IReadOnlyList<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks) =>
-        _editing?.ShownNow(tasks, task => task.Id, ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
+        _editing?.ShownNow(tasks, task => task.Id, () => ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
 
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
 

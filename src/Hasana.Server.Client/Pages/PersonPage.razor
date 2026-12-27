@@ -275,7 +275,7 @@ else
 
     /// <summary>Those of <paramref name="rows" /> that show now.</summary>
     private IReadOnlyList<PersonTaskRow> ShownNow(IReadOnlyList<PersonTaskRow> rows) =>
-        _editing?.ShownNow(rows, row => row.Task.Id, VisibleRows(Sorted(_page!)).Select(row => row.Id)) ?? rows;
+        _editing?.ShownNow(rows, row => row.Task.Id, () => VisibleRows(Sorted(_page!)).Select(row => row.Id)) ?? rows;
 
     private ShortcutTarget TargetOf(PersonTaskRow row, string column) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
     {

@@ -399,7 +399,7 @@
 
     /// <summary>Those of <paramref name="rows" /> that show now.</summary>
     private IReadOnlyList<MyTaskRow> ShownNow(IReadOnlyList<MyTaskRow> rows) =>
-        _editing?.ShownNow(rows, row => row.Task.Id, VisibleRows(GroupsOf(_mine!)).Select(row => row.Id)) ?? rows;
+        _editing?.ShownNow(rows, row => row.Task.Id, () => VisibleRows(GroupsOf(_mine!)).Select(row => row.Id)) ?? rows;
 
     /// <summary>The tasks that show in the open folds of <paramref name="group" />.</summary>
     private IEnumerable<MyTaskRow> FoldedRows(MyTaskGroup group) => FoldsOf(group).Where(fold => IsOpen(group, fold.Kind)).SelectMany(fold => fold.Rows);
