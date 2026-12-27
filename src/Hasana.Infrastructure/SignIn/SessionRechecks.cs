@@ -132,14 +132,14 @@ internal sealed class SessionRechecks(
         return trade.SignIn with { ProviderRefreshToken = trade.RefreshToken with { Value = given }, GroupsReadAt = groupsReadAt ?? trade.SignIn.GroupsReadAt };
     }
 
-    /// <summary>The connected provider when it gave the token of <paramref name="trade" />; refuses with <see cref="Refusal.ProviderSignInFailed" /> when another issuer did.</summary>
+    /// <summary>The connected provider when it gave the token of <paramref name="trade" />; refuses with <see cref="Refusal.ProviderSignInFailed" /> when another issuer, or none on record, did, and with <see cref="Refusal.NoSignInProvider" /> when none is connected.</summary>
     private async Task<SignInProvider> FindGiverAsync(Trade trade, CancellationToken cancellationToken)
     {
         SignInProvider connected = await connections.FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
         if (trade.RefreshToken.Issuer == connected.Issuer)
             return connected;
 
-        logger.LogWarning("Session re-check sent no refresh token, another provider gave it for PersonId={PersonId} Issuer={Issuer} ConnectedIssuer={ConnectedIssuer}",
+        logger.LogWarning("Session re-check sent no refresh token, the connected provider is not on record as its giver for PersonId={PersonId} Issuer={Issuer} ConnectedIssuer={ConnectedIssuer}",
             trade.Person.Id, trade.RefreshToken.Issuer, connected.Issuer);
         throw new RefusedException(Refusal.ProviderSignInFailed);
     }
