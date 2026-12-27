@@ -49,6 +49,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>What the page runs when a box is scrolled near its end, by the id of the box.</summary>
     public Dictionary<string, Func<Task>> Neared { get; } = new();
 
+    /// <summary>The ids of the controls the page shows, which it presses only then, unless <see cref="OnPress" /> says.</summary>
+    public HashSet<string> OnPage { get; } = new();
+
     /// <summary>The ids of the elements the page pressed.</summary>
     public List<string> Pressed { get; } = new();
 
@@ -115,6 +118,15 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         Pressed.Add(elementId);
         return Task.FromResult(OnPress?.Invoke(elementId) ?? true);
+    }
+
+    public Task<bool> PressShownAsync(string elementId)
+    {
+        bool isShown = OnPress?.Invoke(elementId) ?? OnPage.Contains(elementId);
+        if (isShown)
+            Pressed.Add(elementId);
+
+        return Task.FromResult(isShown);
     }
 
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);

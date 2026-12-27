@@ -31,7 +31,7 @@
     /// <summary>
     ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before it on that task has ended, or opens the task
     ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
-    ///     <paramref name="known" /> is how the task was read or told to stand, which the action shows by at once and is held against once it is read again; null to read it first.
+    ///     <paramref name="known" /> is how the task was read or told to stand, which the action shows by at once; one that <see cref="IsHeldAgainstRead" /> names is held against the task once it is read again; null to read it first.
     /// </summary>
     public Task ActAsync(ShortcutTarget row, TaskAction action, TaskStanding? known = null) => row.TaskId is { } taskId ? QueueOf(taskId).RunAsync(() => ActNowAsync(row, action, known)) : Task.CompletedTask;
 
@@ -61,7 +61,7 @@
             else
             {
                 AskedAction asked = new(action, standing);
-                await RunAsync(known is null || action.Is(TaskAction.COPY_LINK) ? asked : asked with { ConfirmAsync = () => ConfirmAsync(row, action) });
+                await RunAsync(known is null || !IsHeldAgainstRead(action) ? asked : asked with { ConfirmAsync = () => ConfirmAsync(row, action) });
             }
         }
         catch (RefusedException refused)
@@ -79,6 +79,9 @@
 
     /// <summary>Whether <paramref name="asked" /> starts or completes a task that still waits on open tasks, which the pane asks about first.</summary>
     private static bool ShouldWarn(AskedAction asked) => asked.Action.StatusOf is { } statusOf && StatusRequest.From(asked.Standing.Task, statusOf(asked.Standing)).ShouldWarn;
+
+    /// <summary>Whether <paramref name="action" /> sets the status or assignee, which others may have changed since the row was read; the server itself refuses what is no longer allowed of the others.</summary>
+    private static bool IsHeldAgainstRead(TaskAction action) => action.StatusOf is not null || action.Shortcut == Shortcut.AssignToMe;
 
     /// <summary>Reads the task of <paramref name="row" /> again; whether it still allows <paramref name="action" />, about which the pane asks when the task has come to wait on open tasks.</summary>
     private async Task<bool> ConfirmAsync(ShortcutTarget row, TaskAction action)

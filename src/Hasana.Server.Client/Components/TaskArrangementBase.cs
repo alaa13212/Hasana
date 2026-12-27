@@ -75,6 +75,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The rows or cards as Shortcuts and a Selection act on them.</summary>
     protected RowHighlight Highlight { get; set; } = null!;
 
+    /// <summary>What reads the reader's rights to the rows or cards.</summary>
+    protected TaskRowEditing? Editing { get; set; }
+
+    /// <summary>The read the tasks came with, whatever was changed here since.</summary>
+    protected object Source => Changes.Read ?? Detail;
+
+    /// <summary>Every task of the project.</summary>
+    protected IEnumerable<TaskRow> AllTasks => Detail.Sections.SelectMany(section => section.Tasks);
+
     /// <summary>The page as a Selection on it moves between its sections.</summary>
     protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
 
@@ -173,11 +182,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     {
         IsTask = true,
         IsOpen = task.Id == OpenTaskId,
-        Told = ToldTask.Of(task, Detail.Id) is { } told ? told with { CanChange = CanComplete(task), Rights = RightsTo(task) } : null,
+        Tell = () => ToldTask.Of(task, Detail.Id) is { } told ? told with { CanChange = CanComplete(task), Rights = RightsTo(task) } : null,
     };
 
-    /// <summary>What the reader may change of the assignee and dates of <paramref name="task" />; null while that is not known.</summary>
-    protected virtual TaskRowRights? RightsTo(TaskRow task) => null;
+    /// <summary>What the reader may do to <paramref name="task" /> from its row or card; null while that is not known.</summary>
+    protected TaskRowRights? RightsTo(TaskRow task) => Editing?.RightsTo(task);
 
     /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
     protected ShortcutTarget Movable(ShortcutTarget row) =>

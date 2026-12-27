@@ -94,16 +94,21 @@ public sealed record TaskDetail(
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
 
-    /// <summary>What <paramref name="told" /> says of its task, with no completing by hand where a review or a decision may stand in the way.</summary>
-    public static TaskDetail Of(ToldTask told)
+    /// <summary>What <paramref name="told" /> says of its task to the reader with <paramref name="readerId" />, null for one not known, with no completing by hand where a review or a decision may stand in the way.</summary>
+    public static TaskDetail Of(ToldTask told, long? readerId)
     {
         TaskRow row = told.Row;
-        return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, told.CanChange, [], row.Assignee, told.Rights is { CanAssign: true }, [], [], [], [],
-            IsFollowing: false, CanAddToProject: false, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount }, Review: row.IsReviewed ? WorkReviewView.Empty : null,
-            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: told.Rights is { CanChangeDates: true }, IsLate: row.IsLate, StatusName: row.StatusName, StartDate: row.StartDate, IsMilestone: row.IsMilestone)
+        TaskRowRights? rights = told.Rights;
+        bool canChange = rights?.Acts is null ? told.CanChange : rights.Allows(TaskActs.Change);
+        return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, canChange, [], row.Assignee, rights is { CanAssign: true }, [], [], [], [],
+            IsFollowing: rights?.Allows(TaskActs.StopFollowing) == true, CanAddToProject: rights?.Allows(TaskActs.AddToProject) == true, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount },
+            CanReturn: AssignmentRule.MayPassOn(row.Assignee?.Id, readerId) && !row.Status.IsClosed(), Review: row.IsReviewed ? WorkReviewView.Empty : null,
+            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
+            StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
         {
             Likes = row.Likes,
             CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
+            CanDuplicate = rights?.Allows(TaskActs.Duplicate) == true,
         };
     }
 

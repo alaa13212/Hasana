@@ -26,6 +26,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SCROLL_TO_OPENING = "scrollToOpening";
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
     private const string PRESS = "press";
+    private const string PRESS_SHOWN = "pressShown";
     private const string REVEAL = "reveal";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
@@ -52,6 +53,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task FocusRowAsync(string listId, int place) => CallAsync(FOCUS_ROW, listId, place);
 
     public Task<bool> PressAsync(string elementId) => AskAsync(PRESS, elementId);
+
+    public Task<bool> PressShownAsync(string elementId) => AskAsync(PRESS_SHOWN, elementId);
 
     public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 

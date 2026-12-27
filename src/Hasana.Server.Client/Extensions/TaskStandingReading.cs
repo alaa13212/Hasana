@@ -10,7 +10,7 @@ public static class TaskStandingReading
     /// <summary>Reads the task <paramref name="taskId" /> as it stands for the person <paramref name="personId" />.</summary>
     public static async Task<TaskStanding> ReadStandingAsync(this ITaskService tasks, long taskId, long? personId)
     {
-        TaskDetail task = await tasks.GetTaskAsync(taskId, CancellationToken.None);
-        return new TaskStanding(task, await AssigneeCandidates.ReadAsync(tasks, task), personId);
+        (TaskDetail task, AssigneeCandidates candidates) = await AssigneeCandidates.ReadWithTaskAsync(tasks, taskId);
+        return new TaskStanding(task, candidates, personId);
     }
 }

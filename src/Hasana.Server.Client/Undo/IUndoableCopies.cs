@@ -9,6 +9,6 @@ public interface IUndoableCopies
     /// <summary>What duplicating <paramref name="task" /> makes of the lists that show it.</summary>
     RowChange ChangeOf(TaskDetail task);
 
-    /// <summary>Makes the copy, answers its id and shows an offer to delete it again.</summary>
+    /// <summary>Shows an offer to delete the copy again, makes it and answers its id.</summary>
     Task<long> DuplicateAsync(TaskDetail task);
 }

@@ -9,6 +9,7 @@
 {
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
+<TaskRowEditing @ref="Editing" Source="Source" Tasks="AllTasks" ChildContent="@(_ => { })"/>
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {

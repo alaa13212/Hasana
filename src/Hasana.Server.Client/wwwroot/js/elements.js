@@ -177,6 +177,12 @@ export function press(elementId) {
     return true;
 }
 
+/** Presses the control with this id as a click would, leaving focus on it; false when the page shows none to press. */
+export function pressShown(elementId) {
+    const control = document.getElementById(elementId);
+    return control?.checkVisibility({ visibilityProperty: true }) === true && press(elementId);
+}
+
 /** Moves focus to the element with this id. */
 export function focus(elementId) {
     document.getElementById(elementId)?.focus();

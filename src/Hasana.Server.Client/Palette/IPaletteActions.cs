@@ -1,3 +1,4 @@
+using Hasana.Application.SignIn;
 using Hasana.Server.Client.Shortcuts;
 
 namespace Hasana.Server.Client.Palette;
@@ -11,8 +12,8 @@ public interface IPaletteActions
     /// <summary>Reads the actions that everything selected allows, else those on the task that is open or highlighted, or leaves them out when the task is refused, then those on the project whose page is open.</summary>
     Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId);
 
-    /// <summary>What is known at once of the actions on what is selected of <paramref name="rows" />, else on the highlighted one, with the others awaited.</summary>
-    PaletteGroup ListActsOn(IMenuRows rows);
+    /// <summary>What is known at once of the actions on what is selected of <paramref name="rows" />, else on the highlighted one, for <paramref name="reader" />, with the others awaited unless the row tells them all.</summary>
+    PaletteGroup ListActsOn(IMenuRows rows, SignedInPerson? reader);
 
     /// <summary>Reads the actions that what is selected of <paramref name="rows" /> allows, else the highlighted one; the row's own are left when its task is refused.</summary>
     Task<PaletteGroup> ReadActsOnAsync(IMenuRows rows, long? personId);

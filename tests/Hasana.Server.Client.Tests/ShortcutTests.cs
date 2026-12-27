@@ -95,7 +95,7 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.False(_keyboard.HasLetters);
         Assert.False(shell.Find("a[href=my-tasks]").HasAttribute("title"));
         Assert.False(shell.Find("#search-box").HasAttribute("aria-keyshortcuts"));
-        Assert.Equal(["Shift then Shift", "Q", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "A", "M", "I", "W", "B", "X", "D", "R", "C", "S", "N", "T", "P", "F", "L", "H", "E", "Z", "U", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
+        Assert.Equal(["Shift then Shift", "Q", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "A", "M", "D", "I", "W", "B", "X", "C", "S", "N", "R", "T", "P", "L", "F", "H", "E", "Z", "U", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
         Assert.Equal("Shortcut: Ctrl+/", Plain(shell.Find("#account-shortcuts").GetAttribute("title")));
         Assert.Equal("Control+/", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
     }

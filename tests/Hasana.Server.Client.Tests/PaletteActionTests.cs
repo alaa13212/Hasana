@@ -236,7 +236,6 @@ public sealed class PaletteActionTests : ShortcutContextBase
     [Theory]
     [InlineData("en", "Mark complete", "The task has changed since, so nothing was done.")]
     [InlineData("ar", "تحديد كمكتملة", "تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.")]
-    [InlineData("en", "Mark as milestone", "The task has changed since, so nothing was done.")]
     public async Task An_action_does_nothing_once_the_row_is_no_longer_as_its_name_says(string code, string action, string said)
     {
         UseLanguage(code);

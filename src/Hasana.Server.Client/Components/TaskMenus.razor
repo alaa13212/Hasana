@@ -39,7 +39,7 @@
         if (place.TaskId is not { } taskId)
             return;
 
-        Current = new ShortcutTarget(place.ElementId, taskId, () => InvokeAsync(() => OnOpen.InvokeAsync(taskId))) { TaskId = taskId, Told = Find(taskId) };
+        Current = new ShortcutTarget(place.ElementId, taskId, () => InvokeAsync(() => OnOpen.InvokeAsync(taskId))) { TaskId = taskId, Tell = () => Find(taskId) };
         await Browser.HighlightAsync(place.ElementId, false);
         await _menu.OpenAsync(place);
     }

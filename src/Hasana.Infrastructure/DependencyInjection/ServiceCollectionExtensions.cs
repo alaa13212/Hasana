@@ -268,6 +268,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportGrouper, ReportGrouper>();
         services.AddScoped<IReportNumberReader, ReportNumberReader>();
         services.AddScoped<ITaskHands, TaskHands>();
+        services.AddScoped<ITaskRowRightsReader, TaskRowRightsReader>();
         services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<INewTaskMentions, NewTaskMentions>();
         services.AddScoped<ITaskStatuses, TaskStatuses>();

@@ -21,16 +21,18 @@ internal sealed class UndoableCopies(ITaskCopyService copies, IDeletionService d
 
     public async Task<long> DuplicateAsync(TaskDetail task)
     {
-        long copyId = await copies.DuplicateAsync(new DuplicateTaskForm { TaskId = task.Id, Name = NameOf(task) }, CancellationToken.None);
-        offers.Offer(UndoOffer.OfArrangement(localizer["DuplicatedNamed", task.Name.Isolated()], () => deletion.DeleteTaskAsync(copyId, CancellationToken.None)) with
+        Task<long> copying = copies.DuplicateAsync(new DuplicateTaskForm { TaskId = task.Id, Name = NameOf(task) }, CancellationToken.None);
+        offers.Offer(UndoOffer.OfArrangement(localizer["DuplicatedNamed", task.Name.Isolated()], async () => await deletion.DeleteTaskAsync(await copying, CancellationToken.None)) with
         {
-            OnUndo = undoing =>
+            OnUndo = async undoing =>
             {
+                long copyId = await copying;
                 before.Follow(new SentRowChange(RowChange.RemovalOf(copyId), undoing), null);
-                return shortcuts.OpenTask is { } open && open.TaskId == copyId ? open.CloseAsync() : Task.CompletedTask;
+                if (shortcuts.OpenTask is { } open && open.TaskId == copyId)
+                    await open.CloseAsync();
             },
         });
-        return copyId;
+        return await copying;
     }
 
     private string NameOf(TaskDetail task) => localizer.CopyNameOf(task.Name, TaskItem.MAX_NAME_LENGTH);
