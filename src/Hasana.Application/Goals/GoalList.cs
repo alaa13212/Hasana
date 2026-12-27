@@ -18,6 +18,9 @@ public sealed record GoalList(IReadOnlyList<GoalListRow> Goals, IReadOnlyList<Op
     /// <summary>Whether the list has any goal the caller may read, shown or not.</summary>
     public bool HasGoals => Periods.Count > 0;
 
+    /// <summary>Whether the list holds the goals under the one with <paramref name="goalId" />.</summary>
+    public bool IsOpened(long goalId) => Opened.Any(opened => opened.GoalId == goalId);
+
     /// <summary>The goals listed under the one with <paramref name="goalId" />; none unless it is folded open.</summary>
     public IReadOnlyList<GoalListRow> SubgoalsOf(long goalId) => Opened.FirstOrDefault(opened => opened.GoalId == goalId)?.Subgoals ?? [];
 

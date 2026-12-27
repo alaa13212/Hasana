@@ -26,13 +26,13 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     private static readonly GoalSummary RENDERS = DefaultServerAnswers.GOALS[1];
 
     /// <summary>A goal on track with a sub-goal at risk, which has a sub-goal without a status.</summary>
-    private static readonly GoalList FOLDED = new(
+    private static readonly GoalList TOP_ONLY = new(
         [new GoalListRow(DefaultServerAnswers.GOALS[0] with { Id = PARENT, Status = GoalStatus.OnTrack, IsOverdue = false }, HALF, 2, 1)],
         [],
         [DefaultServerAnswers.GOALS[0].Period, RENDERS.Period],
         [DefaultServerAnswers.HUDA]);
 
-    private static readonly GoalList UNFOLDED = FOLDED with
+    private static readonly GoalList UNFOLDED = TOP_ONLY with
     {
         Opened =
         [
@@ -87,7 +87,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void The_table_tells_the_status_owner_period_and_progress_and_a_card_the_number_of_sub_goals(string code, string heads, string status, string subgoals)
     {
         UseLanguage(code);
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
 
         IRenderedComponent<GoalsPage> page = Show();
 
@@ -103,27 +103,43 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Show the sub-goals of", "No status")]
     [InlineData("ar", "إظهار الأهداف الفرعية للهدف", "بلا حالة")]
-    public void Sub_goals_fold_open_in_place_and_stay_open_in_the_browser(string code, string label, string none)
+    public void Sub_goals_show_under_their_goal_at_once_and_stay_folded_in_the_browser_without_another_read(string code, string label, string none)
     {
         UseLanguage(code);
-        Answer(FOLDED);
+        Answer(UNFOLDED);
+
         IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.True(Assert.Single(Sent()).IsUnfolded);
+        Assert.Equal([$"goal-{PARENT}", $"goal-{PARENT}-{CHILD}", $"goal-{PARENT}-{CHILD}-{GRANDCHILD}"], RowsOf(page));
+        Assert.Equal(["--depth: 0", "--depth: 1", "--depth: 2"], page.FindAll("#goals .goal-fold").Select(cell => cell.GetAttribute("style")));
+        Assert.Equal(none, page.Find($"#goal-{PARENT}-{CHILD}-{GRANDCHILD} .goal-status").TextContent.Trim());
         IElement fold = page.Find($"#goal-fold-{PARENT}");
-        Assert.Equal("false", fold.GetAttribute("aria-expanded"));
+        Assert.Equal("true", fold.GetAttribute("aria-expanded"));
         Assert.StartsWith(label, fold.GetAttribute("aria-label"), StringComparison.Ordinal);
 
-        Answer(UNFOLDED);
         fold.Click();
+
+        Assert.Equal([$"goal-{PARENT}"], RowsOf(page));
+        Assert.Single(Sent());
+        Assert.Equal([$"goal-{PARENT}"], RowsOf(Show()));
+        page.Find($"#goal-fold-{PARENT}").Click();
+        Assert.Equal(3, RowsOf(page).Count);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_goal_whose_sub_goals_the_list_had_no_room_for_is_asked_for_with_those_above_it_when_it_is_opened()
+    {
+        Answer(UNFOLDED with { Opened = [UNFOLDED.Opened[0]] });
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Equal("false", page.Find($"#goal-fold-{PARENT}-{CHILD}").GetAttribute("aria-expanded"));
+        Answer(UNFOLDED);
+
         page.Find($"#goal-fold-{PARENT}-{CHILD}").Click();
 
         Assert.Equal([PARENT, CHILD], Sent()[^1].OpenedIds);
-        Assert.Equal([$"goal-{PARENT}", $"goal-{PARENT}-{CHILD}", $"goal-{PARENT}-{CHILD}-{GRANDCHILD}"], page.FindAll("#goals > li").Select(row => row.Id));
-        Assert.Equal(["--depth: 0", "--depth: 1", "--depth: 2"], page.FindAll("#goals .goal-fold").Select(cell => cell.GetAttribute("style")));
-        Assert.Equal(none, page.Find($"#goal-{PARENT}-{CHILD}-{GRANDCHILD} .goal-status").TextContent.Trim());
-        Assert.Equal(3, Show().FindAll("#goals > li").Count);
-        page.Find($"#goal-fold-{PARENT}").Click();
-        Assert.Single(page.FindAll("#goals > li"));
-        AssertFitsAPhone(page);
+        Assert.Equal(3, RowsOf(page).Count);
     }
 
     [Theory]
@@ -132,7 +148,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void The_filter_offers_the_periods_statuses_and_owners_of_the_list(string code, string periods, string statuses, string noOwner, string? quick)
     {
         UseLanguage(code);
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         IRenderedComponent<GoalsPage> page = Show();
 
         Assert.Equal(periods.Split(',').Order(), page.OpenFilter($"{FILTER}-period").Order());
@@ -150,7 +166,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void Several_values_narrow_the_list_at_once_stay_in_the_address_and_show_as_chips(string code, string onTrack, string overdue, string chip)
     {
         UseLanguage(code);
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         IRenderedComponent<GoalsPage> page = Show();
         GoalsQuery opened = Assert.Single(Sent());
         Assert.Equal((0, 0, 0, false), (opened.Periods.Count, opened.Statuses.Count, opened.OwnerIds.Count, opened.IsClosedShown));
@@ -175,7 +191,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Fact]
     public void Quick_filters_narrow_the_list_in_one_press_and_let_go_in_another()
     {
-        Answer(FOLDED with { Counts = [new GoalStatusCount(GoalStatusFilter.AtRisk, 2)] });
+        Answer(TOP_ONLY with { Counts = [new GoalStatusCount(GoalStatusFilter.AtRisk, 2)] });
         IRenderedComponent<GoalsPage> page = Show();
 
         page.Find("#quick-goals-quarter").Click();
@@ -195,7 +211,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void A_filter_no_goal_of_the_list_has_shows_as_a_chip_and_is_taken_off_there(string code, string period, string owner)
     {
         UseLanguage(code);
-        Answer(FOLDED with { Goals = [] });
+        Answer(TOP_ONLY with { Goals = [] });
         Navigation.NavigateTo("/goals/organisation?period=2025-04-01_2025-06-30&owner=9999");
         IRenderedComponent<GoalsPage> page = Show();
         Assert.Equal([period, owner], page.FilterChips(FILTER));
@@ -226,7 +242,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [InlineData("2025-06-30_2025-04-01")]
     public void What_is_no_whole_period_in_the_address_filters_nothing(string period)
     {
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         Navigation.NavigateTo($"/goals/organisation?period={period}");
 
         IRenderedComponent<GoalsPage> page = Show();
@@ -238,7 +254,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Fact]
     public void A_goal_is_added_by_its_name_alone_and_shows_before_the_server_answers()
     {
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         Server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(true, DefaultServerAnswers.GOAL_CALENDAR));
         TaskCompletionSource<long> made = Server.Hold<IGoalService, long>(service => service.CreateGoalAsync(default!, default));
         IRenderedComponent<GoalsPage> page = Show();
@@ -259,9 +275,9 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Fact]
     public void A_goals_status_is_set_in_its_row_by_who_may_change_it()
     {
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         Assert.Empty(Show().FindAll($"button#goal-status-{PARENT}"));
-        Answer(FOLDED with { Goals = [FOLDED.Goals[0] with { CanEdit = true }] });
+        Answer(TOP_ONLY with { Goals = [TOP_ONLY.Goals[0] with { CanEdit = true }] });
         Server.Hold<IGoalStatusUpdateService, long>(service => service.PostAsync(default!, default));
         IRenderedComponent<GoalsPage> page = Show();
 
@@ -273,32 +289,33 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Goals_are_asked_open_only_in_the_list_they_were_opened_in_and_forgotten_once_gone()
+    public void Goals_stay_folded_only_in_the_list_they_were_folded_in_and_are_forgotten_once_gone()
     {
-        string kept = $"hasana.open-goals{GoalLink.ORGANISATION}";
-        _storage.Values[$"hasana.open-goals{GoalLink.MINE}"] = "77";
-        _storage.Values[kept] = $"{PARENT} {PARENT}-{CHILD} {PARENT}-88 99 99-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6";
+        string kept = $"hasana.folded-goals{GoalLink.ORGANISATION}";
+        _storage.Values[$"hasana.folded-goals{GoalLink.MINE}"] = $"{PARENT}";
+        _storage.Values[kept] = $"{PARENT}-{CHILD} {PARENT}-88 99 99-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5";
         Answer(UNFOLDED);
 
-        Show();
+        IRenderedComponent<GoalsPage> page = Show();
 
-        Assert.Equal([PARENT, 99, CHILD, 88], Assert.Single(Sent()).OpenedIds);
-        Assert.Equal($"{PARENT} {PARENT}-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6", _storage.Values[kept]);
-        Assert.Equal("77", _storage.Values[$"hasana.open-goals{GoalLink.MINE}"]);
+        Assert.Equal([$"goal-{PARENT}", $"goal-{PARENT}-{CHILD}"], RowsOf(page));
+        Assert.Equal($"{PARENT}-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5", _storage.Values[kept]);
+        Assert.Equal($"{PARENT}", _storage.Values[$"hasana.folded-goals{GoalLink.MINE}"]);
     }
 
     [Fact]
-    public async Task A_phone_asks_no_goal_open_until_its_screen_is_wider()
+    public async Task A_phone_shows_every_goal_as_a_card_whatever_is_folded_on_a_wider_screen()
     {
         _document.IsPhone = true;
-        _storage.Values[$"hasana.open-goals{GoalLink.ORGANISATION}"] = $"{PARENT}";
-        Answer(FOLDED);
+        _storage.Values[$"hasana.folded-goals{GoalLink.ORGANISATION}"] = $"{PARENT}";
+        Answer(UNFOLDED);
         IRenderedComponent<GoalsPage> page = Show();
-        Assert.Empty(Assert.Single(Sent()).OpenedIds);
+        Assert.Equal(3, RowsOf(page).Count);
 
         await page.InvokeAsync(() => _document.ResizeAsync(false));
 
-        Assert.Equal([PARENT], Sent()[^1].OpenedIds);
+        Assert.Single(RowsOf(page));
+        Assert.Single(Sent());
     }
 
     [Theory]
@@ -326,7 +343,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Fact]
     public void A_result_shows_closed_goals_and_is_no_longer_filtered_by_once_they_are_hidden_again()
     {
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
         IRenderedComponent<GoalsPage> page = Show();
         page.PickFilter($"{FILTER}-status", "Missed");
         Assert.Equal([GoalStatusFilter.Missed], Sent()[^1].Statuses);
@@ -344,7 +361,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     public void An_empty_list_says_whether_goals_are_left_out_or_there_are_none(string code, string onlyClosed, string filtered, string none)
     {
         UseLanguage(code);
-        Answer(FOLDED with { Goals = [] });
+        Answer(TOP_ONLY with { Goals = [] });
         IRenderedComponent<GoalsPage> page = Show();
         Assert.Contains(onlyClosed, page.Markup, StringComparison.Ordinal);
 
@@ -362,7 +379,7 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     [Fact]
     public void My_goals_offers_no_owner_to_filter_by()
     {
-        Answer(FOLDED);
+        Answer(TOP_ONLY);
 
         IRenderedComponent<GoalsPage> page = Render<GoalsPage>(parameters => parameters.Add(shown => shown.List, "mine"));
 
@@ -410,6 +427,8 @@ public sealed class GoalListScreenTests : LocalisedContextBase
         AssertFitsAPhone(tab);
         Assert.Empty(Overview(overview with { Goals = [] }).FindAll("#overview-goals-card"));
     }
+
+    private static List<string?> RowsOf(IRenderedComponent<GoalsPage> page) => page.FindAll("#goals > li").Select(row => row.Id).ToList();
 
     private IRenderedComponent<GoalsPage> Show() => Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
 

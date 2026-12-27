@@ -49,6 +49,21 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "2 On track, 1 At risk")]
+    [InlineData("ar", "2 على المسار، 1 معرّض للخطر")]
+    public void The_portfolios_list_says_in_words_how_the_projects_are_going(string code, string words)
+    {
+        UseLanguage(code);
+        PortfolioSummary roadmap = DefaultServerAnswers.PORTFOLIOS[0] with { Rollup = new PortfolioRollup(2, 1, 0, null) { ProjectCount = 3 } };
+        Server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), [roadmap]);
+
+        IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
+
+        Assert.Equal(words, page.Find("#portfolios .status-mix-words").TextContent);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void Only_a_lead_sees_Create_portfolio_and_picks_among_the_teams_they_lead()
     {

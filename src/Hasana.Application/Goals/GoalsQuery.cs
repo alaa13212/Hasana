@@ -30,4 +30,7 @@ public sealed class GoalsQuery
 
     /// <summary>The ids of the goals folded open, whose sub-goals are listed too: those of the first <see cref="MAX_OPENED" /> that stand in the list.</summary>
     public IReadOnlyList<long> OpenedIds { get; set; } = [];
+
+    /// <summary>Whether every goal with sub-goals is folded open, beside those of <see cref="OpenedIds" />, the ones nearest the top first and no more than <see cref="MAX_OPENED" /> in all.</summary>
+    public bool IsUnfolded { get; set; }
 }

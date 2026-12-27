@@ -11,6 +11,10 @@
             <i @key="standing" class="status-mix-part" data-standing="@standing" style="@($"--count: {Rollup.CountOf(standing).ToInvariantString()}")"></i>
         }
     </span>
+    @if (HasWords)
+    {
+        <span class="status-mix-words" aria-hidden="true">@Words</span>
+    }
 }
 
 @code {
@@ -20,6 +24,10 @@
     /// <summary>The projects whose statuses are drawn as one bar, a part for each status; nothing shows without any.</summary>
     [Parameter, EditorRequired]
     public PortfolioRollup Rollup { get; set; } = null!;
+
+    /// <summary>Whether the counts stand under the bar too.</summary>
+    [Parameter]
+    public bool HasWords { get; set; }
 
     private IReadOnlyList<PortfolioStanding> Shown => PARTS.Where(standing => Rollup.CountOf(standing) > 0).ToList();
 

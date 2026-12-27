@@ -54,7 +54,7 @@
                         <span class="item-cell portfolio-owner"><a class="truncate link link-hover" href="@TeamLink.PathOf(portfolio.TeamId)" title="@portfolio.TeamName"><UserText Text="@portfolio.TeamName"/></a></span>
                         @if (portfolio.Rollup is { } rollup)
                         {
-                            <span class="item-cell portfolio-mix"><PortfolioStatusMix Rollup="rollup"/></span>
+                            <span class="item-cell portfolio-mix"><PortfolioStatusMix Rollup="rollup" HasWords="true"/></span>
                             <span class="item-cell portfolio-late">
                                 @if (rollup.LateCount > 0)
                                 {

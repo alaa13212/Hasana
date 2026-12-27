@@ -20,6 +20,24 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
     public Task<WorkReport> GetPortfolioAsync(long portfolioId, ReportQuery query, CancellationToken cancellationToken) =>
         GetAsync(new ReportSubject(ReportSubjectKind.Portfolio, portfolioId), query, cancellationToken);
 
+    public Task<ReportGlance> GetMyGlanceAsync(CancellationToken cancellationToken) => GlanceAsync(reader.OpenMine(), cancellationToken);
+
+    public async Task<ReportGlance> GetGlanceAsync(ReportSubject subject, CancellationToken cancellationToken) =>
+        await GlanceAsync(await reader.OpenAsync(subject, cancellationToken), cancellationToken);
+
+    private async Task<ReportGlance> GlanceAsync(ReportedWork work, CancellationToken cancellationToken)
+    {
+        ReportWindow window = await reader.ReadWindowAsync(new ReportQuery { Period = ReportPeriod.FourWeeks }, cancellationToken);
+        ReportWindow before = window.Before;
+        ReportReading reading = await reader.ReadAsync(work, new ReportSpan(before.Start, window.End, window.Calendar), cancellationToken);
+        CountedWork now = reading.In(window);
+        CountedWork then = reading.In(before);
+        return new ReportGlance(window.Dates, CycleFigures.From(now.Tasks), CycleFigures.From(then.Tasks), ReviewFigures.From(now.Reviews, window.Moment), ReviewFigures.From(then.Reviews, window.MomentBefore))
+        {
+            CompletedByWeek = window.Weeks().Select(week => CycleFigures.From(now.Tasks.Where(task => week.Holds(task.CompletedAt)).ToList()).Completed).ToList(),
+        };
+    }
+
     private async Task<WorkReport> GetAsync(ReportSubject subject, ReportQuery query, CancellationToken cancellationToken)
     {
         ReportWindow window = await reader.ReadWindowAsync(query, cancellationToken);

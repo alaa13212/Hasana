@@ -19,7 +19,7 @@
 }
 <div id="widgets" class="widget-grid" @ref="_root">
     <CascadingValue Value="this" IsFixed="true">
-        @foreach (WidgetSlot slot in Arrangement is null ? [] : WidgetSlot.ListOf(Arrangement))
+        @foreach (WidgetSlot slot in Arrangement is null ? [] : WidgetSlot.ListOf(Arrangement, _quiet))
         {
             <div @key="slot.Kind" id="@IdOf(slot.Kind)" class="@($"widget {(slot.IsWide ? "is-wide" : null)} {(slot.Kind == Marked ? "is-marked" : null)}")" data-widget="@((int)slot.Kind)">
                 <CascadingValue Value="slot">@ChildContent(slot.Kind)</CascadingValue>
@@ -29,6 +29,9 @@
 </div>
 
 @code {
+    /// <summary>The Widgets with nothing to show.</summary>
+    private readonly HashSet<WidgetKind> _quiet = [];
+
     private ElementReference _root;
     private IAsyncDisposable? _dragging;
 
@@ -88,6 +91,13 @@
 
         WidgetKind? before = isEarlier ? neighbour : Arrangement?.Places.SkipWhile(place => place.Kind != neighbour).ElementAtOrDefault(1)?.Kind;
         return OnMove.InvokeAsync(new WidgetDrop(slot.Kind, before));
+    }
+
+    /// <summary>Gives the Widget of <paramref name="kind" /> and the one beside it the room they need now that it has nothing to show, or has something again.</summary>
+    public void Fit(WidgetKind kind, bool isQuiet)
+    {
+        if (isQuiet ? _quiet.Add(kind) : _quiet.Remove(kind))
+            StateHasChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -14,6 +14,9 @@ internal static class ReportLinkText
         /// <summary>The address of the Report.</summary>
         public string Path => report.Subject.ReportPath;
 
+        /// <summary>The address of the Report on the period its <see cref="ReportGlance" /> covers.</summary>
+        public string GlancePath => ReportAddress.On(report.Path, ReportPeriod.FourWeeks);
+
         /// <summary>What tells the Report apart in an element id.</summary>
         public string Key => string.Create(CultureInfo.InvariantCulture, $"{report.Subject.Kind.ToString().ToLowerInvariant()}-{report.Subject.Id}");
 

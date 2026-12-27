@@ -26,14 +26,16 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         IQueryable<Goal> matches = narrowing.Of(all);
         IReadOnlyList<GoalListRow> top = await ReadRowsAsync(
             matches.Where(goal => !db.GoalConnections.Any(connection => connection.SubgoalId == goal.Id && matches.Any(parent => parent.Id == connection.GoalId))), among, cancellationToken);
-        long[] askedIds = query.OpenedIds.Distinct().Take(GoalsQuery.MAX_OPENED).ToArray();
-        IReadOnlyList<GoalConnection> connections = await ReadConnectionsAsync(askedIds, among.Passing, cancellationToken);
-        long[] openedIds = WithAllUnder(askedIds.Intersect(top.Select(row => row.Goal.Id)), connections.Where(connection => askedIds.Contains(connection.SubgoalId!.Value)));
+        Unfolding unfolding = new(query);
+        for (IReadOnlyList<long> level = unfolding.Start(top); level.Count > 0;)
+            level = unfolding.Open(level, await ReadConnectionsAsync(level, among.Passing, cancellationToken));
+
+        long[] openedIds = unfolding.OpenedIds.ToArray();
         IReadOnlyList<GoalListRow> subgoals = openedIds.Length == 0 ? [] : await ReadRowsAsync(
             among.Passing.Where(goal => db.GoalConnections.Any(connection => connection.SubgoalId == goal.Id && openedIds.Contains(connection.GoalId))), among, cancellationToken);
         long[] ownerIds = query.OwnerIds.OfType<long>().ToArray();
         List<Person> owners = await db.People.AsNoTracking().Where(person => ownerIds.Contains(person.Id) || all.Any(goal => goal.OwnerId == person.Id)).ToListAsync(cancellationToken);
-        return GoalList.From(new GoalListReadout(top, openedIds, connections, subgoals, await ReadPeriodsAsync(all, cancellationToken), owners)
+        return GoalList.From(new GoalListReadout(top, openedIds, unfolding.Connections, subgoals, await ReadPeriodsAsync(all, cancellationToken), owners)
         {
             Counts = await CountStatusesAsync(narrowing.OfAllButStatus(all), today, cancellationToken),
         });
@@ -51,24 +53,6 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         return counts.OrderBy(count => count.Status).ToList();
     }
 
-    /// <summary><paramref name="goalIds" /> and the ids of the goals under them at any depth by <paramref name="connections" />, each once.</summary>
-    private static long[] WithAllUnder(IEnumerable<long> goalIds, IEnumerable<GoalConnection> connections)
-    {
-        ILookup<long, long> subgoalIds = connections.ToLookup(connection => connection.GoalId, connection => connection.SubgoalId!.Value);
-        HashSet<long> reached = new();
-        Queue<long> waiting = new(goalIds);
-        while (waiting.TryDequeue(out long goalId))
-        {
-            if (!reached.Add(goalId))
-                continue;
-
-            foreach (long subgoalId in subgoalIds[goalId])
-                waiting.Enqueue(subgoalId);
-        }
-
-        return reached.ToArray();
-    }
-
     /// <summary>The Goal periods of <paramref name="goals" />, each once, the first to start leading and the longest of those that start together last.</summary>
     private static async Task<IReadOnlyList<GoalPeriod>> ReadPeriodsAsync(IQueryable<Goal> goals, CancellationToken cancellationToken) =>
         (await goals.Select(goal => new { goal.Period.Kind, goal.Period.Number, goal.Period.StartsOn, goal.Period.EndsOn }).Distinct()
@@ -76,9 +60,8 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         .Select(period => new GoalPeriod(period.Kind, period.Number, period.StartsOn, period.EndsOn)).ToList();
 
     /// <summary>What connects the goals with <paramref name="goalIds" /> to those of <paramref name="passing" /> right under them.</summary>
-    private async Task<IReadOnlyList<GoalConnection>> ReadConnectionsAsync(long[] goalIds, IQueryable<Goal> passing, CancellationToken cancellationToken) =>
-        goalIds.Length == 0 ? [] : await db.GoalConnections.AsNoTracking()
-            .Where(connection => goalIds.Contains(connection.GoalId) && passing.Any(goal => goal.Id == connection.SubgoalId)).ToListAsync(cancellationToken);
+    private async Task<IReadOnlyList<GoalConnection>> ReadConnectionsAsync(IReadOnlyList<long> goalIds, IQueryable<Goal> passing, CancellationToken cancellationToken) =>
+        await db.GoalConnections.AsNoTracking().Where(connection => goalIds.Contains(connection.GoalId) && passing.Any(goal => goal.Id == connection.SubgoalId)).ToListAsync(cancellationToken);
 
     /// <summary>Those of <paramref name="readable" /> that the list <paramref name="query" /> asks for can show, at its top or under other goals of it.</summary>
     private async Task<IQueryable<Goal>> ReadListableAsync(IQueryable<Goal> readable, GoalsQuery query, CancellationToken cancellationToken)

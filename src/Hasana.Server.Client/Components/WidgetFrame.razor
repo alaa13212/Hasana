@@ -85,6 +85,8 @@
 
     private string Name => Localizer.Name(Slot.Kind);
 
+    protected override void OnParametersSet() => Grid.Fit(Slot.Kind, IsQuiet);
+
     private RenderFragment WidthChoice(bool isFullWidth) => __builder =>
     {
         bool isChosen = Slot.Place.IsFullWidth == isFullWidth;

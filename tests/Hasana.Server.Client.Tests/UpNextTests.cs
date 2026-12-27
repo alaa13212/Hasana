@@ -191,6 +191,7 @@ public sealed class UpNextTests : LocalisedContextBase
     public void A_long_list_shows_its_first_five_or_at_full_width_ten_and_the_rest_on_asking()
     {
         AnswerMine(Enumerable.Range(1, 12).Select(day => Assigned(100 + day, TODAY.AddDays(day))).ToArray());
+        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([new TodayTask(99, "Late task", TODAY.AddDays(-1), true)], [], [], []));
         Assert.Equal(5, RowIds(Render<Home>()).Count);
         Server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START.Sized(WidgetKind.UpNext, true));
         IRenderedComponent<Home> home = Render<Home>();

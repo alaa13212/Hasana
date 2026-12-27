@@ -356,6 +356,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         AnswerWaiting(12, Enumerable.Range(1, 10).Select(id => Waiting(id, id == 1 ? TimeSpan.FromHours(75) : TimeSpan.FromMinutes(330))).ToArray());
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), [new DraftSummary(DraftPlace.OfComment(1), "Task 1", "Words", 0, NOW) { TaskId = 1 }]);
 
         IRenderedComponent<Home> home = Render<Home>();
 
@@ -423,8 +424,31 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void An_empty_half_beside_a_full_one_leaves_it_the_row_and_the_order_and_what_is_stored_stay()
+    {
+        AnswerWaiting(1, Waiting(7, TimeSpan.FromHours(2)));
+        WidgetArrangement stored = _stored;
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        home.WaitForAssertion(() => Assert.Equal([WAITING, DRAFTS], Wide(home)));
+        Assert.Equal([TODAY, UP_NEXT, WAITING, DRAFTS], Order(home));
+        Assert.Same(stored, _stored);
+        Assert.Empty(Server.CallsTo<IHomePageService>(service => service.SizeWidgetAsync(default!, default)));
+    }
+
+    [Fact]
+    public void Two_empty_halves_share_a_row()
+    {
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Empty(Wide(home));
+    }
+
+    [Fact]
     public void Drafts_shows_five_at_half_and_the_rest_on_asking()
     {
+        AnswerWaiting(1, Waiting(9, TimeSpan.FromHours(2)));
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
             Enumerable.Range(1, 7).Select(id => new DraftSummary(DraftPlace.OfComment(id), $"Task {id}", "Words", 0, NOW) { TaskId = id }).ToList());
         IRenderedComponent<Home> home = Render<Home>();
