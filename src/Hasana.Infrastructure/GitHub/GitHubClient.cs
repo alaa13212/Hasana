@@ -134,15 +134,23 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         for (int index = 0; index < query.Batch.Count; index++)
         {
             PullRequestAddress address = query.Batch[index];
-            JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
-            if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull)
+            try
             {
-                reads[address] = new PullRequestRead(SnapshotOf(pull, askedAt));
-                continue;
-            }
+                JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
+                if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull)
+                {
+                    reads[address] = new PullRequestRead(SnapshotOf(pull, askedAt));
+                    continue;
+                }
 
-            logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
-            reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
+                logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
+                reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or KeyNotFoundException or FormatException)
+            {
+                logger.LogWarning(exception, "GitHub's answer about pull request {Number} in {Owner}/{Repository} could not be read.", address.Number, address.Owner, address.Repository);
+                reads[address] = new PullRequestRead(null, Refusal.GitHubUnreachable);
+            }
         }
     }
 
@@ -207,11 +215,11 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
 
     private static PullRequestSnapshot SnapshotOf(JsonElement pull, DateTimeOffset askedAt)
     {
-        List<SnapshotReview> reviews = pull.GetProperty("latestOpinionatedReviews").GetProperty("nodes").EnumerateArray()
+        List<SnapshotReview> reviews = NodesOf(pull.GetProperty("latestOpinionatedReviews"))
             .Select(ReviewOf)
             .OfType<SnapshotReview>()
             .ToList();
-        List<string> requested = pull.GetProperty("reviewRequests").GetProperty("nodes").EnumerateArray()
+        List<string> requested = NodesOf(pull.GetProperty("reviewRequests"))
             .Select(node => node.GetProperty("requestedReviewer"))
             .Where(reviewer => reviewer.ValueKind == JsonValueKind.Object)
             .Select(reviewer => reviewer.TryGetProperty("login", out JsonElement login) ? login.GetString() : reviewer.TryGetProperty("name", out JsonElement name) ? name.GetString() : null)
@@ -232,6 +240,10 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         };
         return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, askedAt);
     }
+
+    /// <summary>The nodes of a GraphQL connection, without its null ones.</summary>
+    private static IEnumerable<JsonElement> NodesOf(JsonElement connection) =>
+        connection.GetProperty("nodes").EnumerateArray().Where(node => node.ValueKind != JsonValueKind.Null);
 
     private static SnapshotReview? ReviewOf(JsonElement review)
     {
