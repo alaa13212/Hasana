@@ -384,6 +384,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
         public ITaskUndoService Undo => Server.Api<ITaskUndoService>(Browser);
 
         public IPinService Pins => Server.Api<IPinService>(Browser);
+
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ItemVisibility.Public));
 
         public Task<long> CreateProjectAsync(string name, (long TeamId, ItemVisibility Visibility) place) =>
