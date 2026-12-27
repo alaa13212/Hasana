@@ -5,6 +5,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
@@ -43,9 +44,7 @@ internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storag
         }
         catch
         {
-            foreach (string key in keys)
-                await DropContentAsync(key);
-
+            await DropUnheldAsync(keys);
             throw;
         }
     }
@@ -73,6 +72,24 @@ internal sealed class UploadIntake(HasanaDbContext db, IAttachmentStorage storag
         }
 
         return new StoredFile(new Attachment { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count }, content.Whole);
+    }
+
+    /// <summary>Deletes what a failed upload stored under <paramref name="keys" />, but for what a saved attachment holds; deletes nothing when the attachments cannot be read.</summary>
+    private async Task DropUnheldAsync(List<string> keys)
+    {
+        List<string?> held;
+        try
+        {
+            held = await db.Attachments.IgnoreQueryFilters().Where(attachment => keys.Contains(attachment.StorageKey!)).Select(attachment => attachment.StorageKey).ToListAsync(CancellationToken.None);
+        }
+        catch (Exception failure)
+        {
+            logger.LogWarning(failure, "Attachment storage: whether a failed upload was saved could not be read; the ReleaseAttachmentContent jobs delete what was not. Keys={Keys}", string.Join(", ", keys));
+            return;
+        }
+
+        foreach (string key in keys.Where(key => !held.Contains(key)))
+            await DropContentAsync(key);
     }
 
     /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>

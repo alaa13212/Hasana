@@ -9,6 +9,9 @@ internal sealed class FailingCommits(string words) : DbCommandInterceptor, IDbTr
 {
     private DbTransaction? _doomed;
 
+    /// <summary>Whether the commits it fails are made all the same.</summary>
+    public bool IsMade { get; init; }
+
     /// <summary>How many commits it failed.</summary>
     public int Count { get; private set; }
 
@@ -22,8 +25,22 @@ internal sealed class FailingCommits(string words) : DbCommandInterceptor, IDbTr
 
     public ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
     {
+        if (!IsMade)
+            FailDoomed(transaction);
+
+        return ValueTask.FromResult(result);
+    }
+
+    public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        FailDoomed(transaction);
+        return Task.CompletedTask;
+    }
+
+    private void FailDoomed(DbTransaction transaction)
+    {
         if (transaction != _doomed)
-            return ValueTask.FromResult(result);
+            return;
 
         Count++;
         throw new NpgsqlException("The test fails this commit");

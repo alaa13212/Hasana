@@ -21,7 +21,7 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
 
-    /// <summary>Is in no team, so reads nothing of the private project.</summary>
+    /// <summary>Someone in no team.</summary>
     private TestWorkspace.Member _omar = null!;
 
     private long _project;
@@ -83,6 +83,21 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
     [InlineData("create_task", "tasks")]
     [InlineData("add_comment", "comments")]
     [InlineData("add_attachments", "attachments")]
+    public async Task A_call_whose_commit_is_made_though_its_answer_is_lost_keeps_its_files(string tool, string table)
+    {
+        FailingCommits commits = new($"INSERT INTO {table}") { IsMade = true };
+        _workspace.Server.Intercept(commits);
+
+        await FailAsync(tool);
+
+        Assert.Equal(1, commits.Count);
+        Assert.Equal(2, Files.Keys.Count);
+    }
+
+    [Theory]
+    [InlineData("create_task", "tasks")]
+    [InlineData("add_comment", "comments")]
+    [InlineData("add_attachments", "attachments")]
     public async Task Files_a_failed_call_could_not_delete_are_deleted_a_day_later(string tool, string table)
     {
         FailingCommits commits = new($"INSERT INTO {table}");
@@ -108,6 +123,7 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
         await _agent.AssertRefusedAsync(Refusal.CommentTooLong, ("add_comment", McpClientCalls.Args(new { comment = new { taskId = _task, body = new string('a', Comment.MAX_TYPED_BODY_LENGTH + 1), files } })));
         await _agent.AssertRefusedAsync(Refusal.InvalidLink, ("add_attachments", McpClientCalls.Args(new { attachments = new { taskId = _task, files, links = script } })));
         await _agent.AssertRefusedAsync(Refusal.InvalidLink, ("create_task", McpClientCalls.Args(new { task = new { projectId = _project, name = "Ink", files, links = script } })));
+        await outsider.AssertRefusedAsync(Refusal.UnknownProject, ("create_task", McpClientCalls.Args(new { task = new { projectId = _project, name = "Ink", files } })));
         await outsider.AssertRefusedAsync(Refusal.UnknownTask, ("add_comment", McpClientCalls.Args(new { comment = new { taskId = _task, body = "See", files } })));
         await outsider.AssertRefusedAsync(Refusal.UnknownTask, ("add_attachments", McpClientCalls.Args(new { attachments = new { taskId = _task, files } })));
 

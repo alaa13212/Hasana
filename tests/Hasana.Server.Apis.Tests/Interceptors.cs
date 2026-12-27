@@ -32,6 +32,12 @@ internal sealed class Interceptors : DbCommandInterceptor, IDbTransactionInterce
         return result;
     }
 
+    public async Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        foreach (IDbTransactionInterceptor interceptor in Current.OfType<IDbTransactionInterceptor>())
+            await interceptor.TransactionCommittedAsync(transaction, eventData, cancellationToken);
+    }
+
     public override async Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
     {
         foreach (DbCommandInterceptor interceptor in Current)

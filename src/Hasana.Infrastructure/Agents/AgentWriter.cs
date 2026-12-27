@@ -15,13 +15,14 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Portfolios;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Shifting;
 using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskTemplates;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates, ITaskTemplateAccess templateAccess) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates, ITaskTemplateAccess templateAccess, IProjectAccess projectAccess) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -31,11 +32,14 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             return await CreateFromTemplateAsync(task, templateId, cancellationToken);
 
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
+        QuickAddForm added = new() { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name };
+        RefusalRules.Enforce(added);
+        await projectAccess.RequireWorkOnProjectAsync(task.ProjectId, cancellationToken);
         await attachments.RequireAsync(null, task.Links ?? [], cancellationToken);
         long id = 0;
         await attachments.ChangeWithFilesAsync(files, async stored =>
         {
-            id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name }, cancellationToken);
+            id = await tasks.QuickAddAsync(added, cancellationToken);
             if (!string.IsNullOrWhiteSpace(task.Description))
                 await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = task.Description }, cancellationToken);
 
