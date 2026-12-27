@@ -16,7 +16,7 @@ internal interface IAgentAttachments
     Task RequireAsync(AttachmentPlace? place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Stores <paramref name="files" />, then runs <paramref name="steps" /> on them as <see cref="IWorkChanges.ChangeTogetherAsync" /> does; a change made again runs on the same stored files, and one
+    ///     Stores <paramref name="files" />, then runs <paramref name="steps" /> on them as <see cref="IWorkChanges.ChangeTogetherAsync(Func{Task}, CancellationToken)" /> does; a change made again runs on the same stored files, and one
     ///     that fails leaves none.
     /// </summary>
     Task ChangeWithFilesAsync(IReadOnlyList<DecodedFile> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken);
