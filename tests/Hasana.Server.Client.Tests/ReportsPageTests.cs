@@ -133,6 +133,17 @@ public sealed class ReportsPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Figures_that_arrive_together_all_show()
+    {
+        TaskCompletionSource<ReportGlance> reading = Server.Hold<IReportService, ReportGlance>(service => service.GetGlanceAsync(default, default));
+        IRenderedComponent<ReportsPage> page = Render<ReportsPage>();
+
+        reading.SetResult(BUSY);
+
+        page.WaitForAssertion(() => Assert.Equal(page.FindAll(".report-card").Count, page.FindAll(".report-card .report-figure").Count));
+    }
+
+    [Fact]
     public void Figures_are_read_for_the_first_Reports_of_a_long_list_alone()
     {
         Answer(new ReportList(Enumerable.Range(1, ReportsPage.MAX_GLANCES + 3).Select(id => new ReportLink(new ReportSubject(ReportSubjectKind.Team, id), $"Team {id}", null)).ToList(), [], [], []));

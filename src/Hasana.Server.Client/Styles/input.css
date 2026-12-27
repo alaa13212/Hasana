@@ -3540,6 +3540,10 @@
         line-height: 1.3;
     }
 
+    .report-detail:empty {
+        display: none;
+    }
+
     /* Nothing to measure reads as a quiet word and not as a figure. */
     .report-value.is-none {
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);

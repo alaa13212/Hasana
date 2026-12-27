@@ -696,7 +696,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage(code);
         AnswerInbox(
             ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Note = "Look at the errors first", Standing = new InboxItemStanding(TOMORROW, MoreCount: 2) },
-            ItemAbout(2, NoticeKind.DecisionRequested) with { Asked = "هل نطلق الميزة الآن؟", Standing = new InboxItemStanding(IsSettled: true) },
+            ItemAbout(2, NoticeKind.DecisionRequested) with { Asked = "هل نطلق الميزة الآن؟", Note = "No longer needed", Standing = new InboxItemStanding(IsSettled: true) },
             ItemAbout(3, NoticeKind.MentionedYou));
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();

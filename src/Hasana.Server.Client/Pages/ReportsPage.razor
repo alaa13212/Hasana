@@ -107,7 +107,8 @@
         {
             try
             {
-                Show(Glances.With(subject, await ReportFigures.GetGlanceAsync(subject, cancellationToken)));
+                ReportGlance glance = await ReportFigures.GetGlanceAsync(subject, cancellationToken);
+                Show(Glances.With(subject, glance));
             }
             catch (RefusedException refused) when (refused.Reason != Application.Refusals.Refusal.NoConnection)
             {

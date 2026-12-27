@@ -65,20 +65,18 @@
     private Task MoveAsync(ItemPlace place) =>
         PinOf(place.ItemId) is { } moved && Pins.Items.ElementAtOrDefault(place.Place) is { } there ? ActAsync(() => Pins.MoveAsync(moved.Subject, there.Subject), shouldReload: false) : Task.CompletedTask;
 
-    /// <summary>Takes a Pin off the menu at once and offers to put it back where it stood.</summary>
+    /// <summary>Takes a Pin off the menu at once and, once that is saved, offers to put it back where it stood.</summary>
     private Task UnpinAsync(long rowId)
     {
         if (PinOf(rowId) is not { } pin)
             return Task.CompletedTask;
 
         PinSubject? next = Pins.Items.SkipWhile(other => other.Subject != pin.Subject).Skip(1).FirstOrDefault()?.Subject;
-        Task unpinning = Pins.UnpinAsync(pin.Subject);
-        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["UnpinnedNamed", pin.Name.Isolated()], async () =>
+        return ActAsync(async () =>
         {
-            await unpinning;
-            await Pins.PinAsync(pin, next);
-        }));
-        return ActAsync(() => unpinning, shouldReload: false);
+            await Pins.UnpinAsync(pin.Subject);
+            UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["UnpinnedNamed", pin.Name.Isolated()], () => Pins.PinAsync(pin, next)));
+        }, shouldReload: false);
     }
 
     private void RefreshOnPins(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);

@@ -157,7 +157,7 @@
                                     {
                                         <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
                                     }
-                                    @if (!string.IsNullOrEmpty(row.Item.Note))
+                                    @if (!row.Item.Standing.IsSettled && !string.IsNullOrEmpty(row.Item.Note))
                                     {
                                         <p class="item-asked item-note text-muted" dir="auto" title="@row.Item.Note">@row.Item.Note</p>
                                     }
