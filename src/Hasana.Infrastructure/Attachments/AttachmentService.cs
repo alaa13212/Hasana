@@ -51,6 +51,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
     public Task<long> AddAsync(NewAttachment file, Func<Attachment, Task> follow, CancellationToken cancellationToken) => StoreAsync(file, follow, cancellationToken);
 
+    public Task RequireAsync(AttachmentPlace place, CancellationToken cancellationToken) => RequirePlaceAsync(place, cancellationToken);
+
+    public Task<long> AttachAsync(AttachmentPlace place, StoredFile file, CancellationToken cancellationToken) => AttachAsync(place, UploadOf(file), cancellationToken);
+
     public async Task<AttachmentRun> GetRunAsync(long attachmentId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -134,7 +138,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             throw new RefusedException(Refusal.TextTakesPicturesOnly);
 
         FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
-        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, new Upload(stored.Attachment, RoundTitleOf(stored.Whole)) { Follow = follow }, cancellationToken), cancellationToken);
+        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, UploadOf(stored) with { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
@@ -204,6 +208,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         attachment.Delete(session.RequirePersonId(), clock.GetUtcNow());
         activity.Record(task, onTask);
     }
+
+    private static Upload UploadOf(StoredFile file) => new(file.Attachment, RoundTitleOf(file.Whole));
 
     /// <summary>The title of the Wizard round that <paramref name="content" /> holds; null when it holds none.</summary>
     private static string? RoundTitleOf(byte[]? content) =>

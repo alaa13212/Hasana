@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Shows each statement the server sends to the interceptors of the test it is sent for.</summary>
-internal sealed class Interceptors : DbCommandInterceptor
+/// <summary>Shows each statement the server sends, and each commit, to the interceptors of the test it is sent for.</summary>
+internal sealed class Interceptors : DbCommandInterceptor, IDbTransactionInterceptor
 {
     private static IEnumerable<DbCommandInterceptor> Current => CallingTest.Current?.Interceptors ?? Enumerable.Empty<DbCommandInterceptor>();
 
@@ -20,6 +20,14 @@ internal sealed class Interceptors : DbCommandInterceptor
     {
         foreach (DbCommandInterceptor interceptor in Current)
             result = await interceptor.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+
+        return result;
+    }
+
+    public async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+    {
+        foreach (IDbTransactionInterceptor interceptor in Current.OfType<IDbTransactionInterceptor>())
+            result = await interceptor.TransactionCommittingAsync(transaction, eventData, result, cancellationToken);
 
         return result;
     }

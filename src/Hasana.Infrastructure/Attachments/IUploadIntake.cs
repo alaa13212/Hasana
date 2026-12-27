@@ -15,6 +15,12 @@ internal interface IUploadIntake
     /// </summary>
     Task<T> StoreAsync<T>(FileIntake file, Func<StoredFile, Task<T>> attach, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     As <see cref="StoreAsync{T}(FileIntake, Func{StoredFile, Task{T}}, CancellationToken)" />, storing all <paramref name="files" /> before <paramref name="attach" /> runs and deleting all of them
+    ///     when one of them or <paramref name="attach" /> fails. Throws inside an open transaction.
+    /// </summary>
+    Task<T> StoreAsync<T>(IReadOnlyList<FileIntake> files, Func<IReadOnlyList<StoredFile>, Task<T>> attach, CancellationToken cancellationToken);
+
     /// <summary>Has <paramref name="added" />, a new file or link, scanned or, once nothing needs scanning, shrunk to a small copy.</summary>
     Task FollowUpAsync(Attachment added, CancellationToken cancellationToken);
 }

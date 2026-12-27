@@ -20,6 +20,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>Whether saving content fails.</summary>
     public bool IsFailingSaves { get; set; }
 
+    /// <summary>How many more saves succeed before every later one fails; null for no end.</summary>
+    public int? SavesLeft { get; set; }
+
     /// <summary>Whether it takes a request for content and never answers it.</summary>
     public bool IsSilent { get; set; }
 
@@ -46,7 +49,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
-        if (IsFailingSaves)
+        if (IsFailingSaves || SavesLeft-- <= 0)
             throw new IOException("Save failed.");
 
         using MemoryStream copy = new();

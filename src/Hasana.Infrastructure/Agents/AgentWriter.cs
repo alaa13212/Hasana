@@ -31,8 +31,9 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             return await CreateFromTemplateAsync(task, templateId, cancellationToken);
 
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
+        await attachments.RequireAsync(null, task.Links ?? [], cancellationToken);
         long id = 0;
-        await changes.ChangeTogetherAsync(async () =>
+        await attachments.ChangeWithFilesAsync(files, async stored =>
         {
             id = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = task.ProjectId, SectionId = task.SectionId, Name = task.Name }, cancellationToken);
             if (!string.IsNullOrWhiteSpace(task.Description))
@@ -56,7 +57,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
             AttachmentPlace place = new() { TaskId = id };
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
-            await attachments.StoreAsync(place, files, cancellationToken);
+            await attachments.AttachAsync(place, stored, cancellationToken);
         }, cancellationToken);
         return AgentMadeTask.Of(id);
     }
@@ -238,19 +239,21 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
         long taskId = comment.TaskId ?? throw new RefusedException(Refusal.InvalidCommentPlace);
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(comment.Files ?? [], cancellationToken);
+        AttachmentPlace place = new() { TaskId = taskId, IsForComment = true };
+        RefusalRules.Enforce(FormOf(files.Select(_ => DecodedFile.NOT_STORED_ID)));
+        await attachments.RequireAsync(place, [], cancellationToken);
         long id = 0;
-        await changes.ChangeTogetherAsync(async () =>
-        {
-            NewCommentForm form = new()
-            {
-                TaskId = taskId,
-                Body = comment.Body ?? string.Empty,
-                Links = attachments.LinkFormsOf(new AttachmentPlace { TaskId = taskId }, comment.Links ?? []).ToList(),
-                AttachmentIds = (await attachments.StoreAsync(new AttachmentPlace { TaskId = taskId, IsForComment = true }, files, cancellationToken)).ToList(),
-            };
-            id = await comments.AddCommentAsync(form, cancellationToken);
-        }, cancellationToken);
+        await attachments.ChangeWithFilesAsync(files, async stored =>
+            id = await comments.AddCommentAsync(FormOf(await attachments.AttachAsync(place, stored, cancellationToken)), cancellationToken), cancellationToken);
         return id;
+
+        NewCommentForm FormOf(IEnumerable<long> attachmentIds) => new()
+        {
+            TaskId = taskId,
+            Body = comment.Body ?? string.Empty,
+            Links = attachments.LinkFormsOf(new AttachmentPlace { TaskId = taskId }, comment.Links ?? []).ToList(),
+            AttachmentIds = attachmentIds.ToList(),
+        };
     }
 
     public Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> fieldValues, CancellationToken cancellationToken)
@@ -286,10 +289,11 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
         AttachmentPlace place = new() { TaskId = added.TaskId, DeliverableId = added.DeliverableId, Round = added.Round };
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(added.Files ?? [], cancellationToken);
-        await changes.ChangeTogetherAsync(async () =>
+        await attachments.RequireAsync(place, added.Links ?? [], cancellationToken);
+        await attachments.ChangeWithFilesAsync(files, async stored =>
         {
             await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
-            await attachments.StoreAsync(place, files, cancellationToken);
+            await attachments.AttachAsync(place, stored, cancellationToken);
         }, cancellationToken);
     }
 
