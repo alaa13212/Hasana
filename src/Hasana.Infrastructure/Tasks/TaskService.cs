@@ -151,6 +151,16 @@ internal sealed class TaskService(
         return (await QuickAddEachAsync(QuickAddManyForm.Of(form, [form.Name]), cancellationToken))[0];
     }
 
+    public Task<NewTaskReach> GetNewTaskReachAsync(long projectId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
+    {
+        long callerId = session.RequirePersonId();
+        if (await db.Projects.Where(project => project.Id == projectId).Select(project => (long?)project.TeamId).SingleOrDefaultAsync(cancellationToken) is not { } teamId
+            || !(await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.WorkOnProjects))
+            return NewTaskReach.NONE;
+
+        return new NewTaskReach(await hands.ListAssignableAsync(teamId, cancellationToken), await MayDateAnyAsync(teamId, cancellationToken));
+    });
+
     public Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
@@ -410,8 +420,33 @@ internal sealed class TaskService(
     {
         List<NewTask> wanted = form.Names.Select(name => new NewTask(form.ProjectId, name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }).ToList();
         return AddToProjectAsync(wanted,
-            added => form.OwnDueDate is null ? Task.CompletedTask : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+            added => form.OwnDueDate is null ? GiveAsAskedAsync(added, form, cancellationToken) : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
     }
+
+    /// <summary>Dates <paramref name="added" />, at least one and all just added to one project, and assigns them, as <paramref name="form" /> asks; nothing when it asks neither.</summary>
+    private async Task GiveAsAskedAsync(IReadOnlyList<TaskItem> added, QuickAddManyForm form, CancellationToken cancellationToken)
+    {
+        if (form is { AssigneeId: null, DueDate: null })
+            return;
+
+        long teamId = await OwningTeamOfAsync(form.ProjectId, cancellationToken);
+        if (form.DueDate is not null && form.AssigneeId != session.RequirePersonId() && !await MayDateAnyAsync(teamId, cancellationToken))
+            throw new RefusedException(Refusal.DueDateNotAllowed);
+
+        if (form.AssigneeId is not { } assigneeId)
+        {
+            Date(added, form.DueDate);
+            return;
+        }
+
+        AssignmentPlacement placement = await hands.PlaceNewAsAskedAsync(teamId, new AssignTaskForm { PersonId = assigneeId, TeamId = teamId }, cancellationToken);
+        Date(added, form.DueDate);
+        await GiveAsync(added, placement, cancellationToken);
+    }
+
+    /// <summary>Whether the caller may date the tasks of the team with <paramref name="teamId" /> that are not theirs.</summary>
+    private async Task<bool> MayDateAnyAsync(long teamId, CancellationToken cancellationToken) =>
+        (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(TeamRight.Dispatch);
 
     /// <summary>Adds a subtask for each name of <paramref name="form" />, whose answers passed their rules.</summary>
     private async Task<IReadOnlyList<long>> AddEachSubtaskAsync(NewSubtasksForm form, CancellationToken cancellationToken)
@@ -447,12 +482,23 @@ internal sealed class TaskService(
     private async Task GiveToCallerAsync(IReadOnlyList<TaskItem> added, DateOnly? due, CancellationToken cancellationToken)
     {
         AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(await OwningTeamOfAsync(added[0].ProjectId, cancellationToken), cancellationToken);
-        if (due is { } day)
-        {
-            foreach (TaskItem task in added)
-                task.AcceptDueDate(day);
-        }
+        Date(added, due);
+        await GiveAsync(added, placement, cancellationToken);
+    }
 
+    /// <summary>Makes <paramref name="due" />, if any, the Due date of <paramref name="added" />, all just added.</summary>
+    private static void Date(IReadOnlyList<TaskItem> added, DateOnly? due)
+    {
+        if (due is not { } day)
+            return;
+
+        foreach (TaskItem task in added)
+            task.AcceptDueDate(day);
+    }
+
+    /// <summary>Gives <paramref name="added" />, all just added, to where <paramref name="placement" /> says.</summary>
+    private async Task GiveAsync(IReadOnlyList<TaskItem> added, AssignmentPlacement placement, CancellationToken cancellationToken)
+    {
         await changes.SaveSoFarAsync(cancellationToken);
         await hands.GiveNewAsync(added.Select(task => new PlacedTask(task, placement)).ToList(), cancellationToken);
     }

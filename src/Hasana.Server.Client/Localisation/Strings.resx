@@ -14373,4 +14373,19 @@
   <data name="ChangeTakenBack" xml:space="preserve">
     <value>Your last change was not saved: {0}</value>
   </data>
+  <data name="TypedParts" xml:space="preserve">
+    <value>Read from the name</value>
+  </data>
+  <data name="KeepInName" xml:space="preserve">
+    <value>Keep {0} in the name</value>
+  </data>
+  <data name="AssignInstead" xml:space="preserve">
+    <value>Assign {0} instead</value>
+  </data>
+  <data name="TypedDayRefused" xml:space="preserve">
+    <value>Only the assignee or the team’s lead can set the day</value>
+  </data>
+  <data name="AddTaskTypedPlaceholder" xml:space="preserve">
+    <value>Name @person Friday</value>
+  </data>
 </root>

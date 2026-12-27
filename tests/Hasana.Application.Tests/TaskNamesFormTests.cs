@@ -10,7 +10,7 @@ public sealed class TaskNamesFormTests
 
     [Fact]
     public void Quick_add_of_several_tasks_carries_every_other_answer_of_quick_add_of_one() =>
-        AssertCarried(new QuickAddForm { ProjectId = 3, SectionId = 4, OwnDueDate = DUE }, form => QuickAddManyForm.Of(form, ["Shade"]));
+        AssertCarried(new QuickAddForm { ProjectId = 3, SectionId = 4, OwnDueDate = DUE, AssigneeId = 5, DueDate = DUE }, form => QuickAddManyForm.Of(form, ["Shade"]));
 
     [Fact]
     public void Adding_several_subtasks_carries_every_other_answer_of_adding_one() =>

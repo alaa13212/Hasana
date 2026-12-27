@@ -15,12 +15,15 @@ public interface ITaskService
     /// <summary>What the caller may change of each task from its row, by the rules of <see cref="AssignTaskAsync" /> and <see cref="ITaskDateService.ChangeDatesAsync" />; a task they may not read is left out.</summary>
     Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Adds a To do task named in one step after the last task of the section, the caller's own when it has an <see cref="QuickAddForm.OwnDueDate" />, and answers its id. Refuses with
-    ///     <see cref="Refusal.ProjectChangeNotAllowed" /> whoever does not work on the owning team's projects, and an own task with <see cref="Refusal.AssignmentNotAllowed" />,
-    ///     <see cref="Refusal.AssigneeNotInTeam" /> or <see cref="Refusal.GuestCannotBeAssigned" /> when they may not assign themselves in that team.
-    /// </summary>
+    /// <summary>Adds a To do task named in one step after the last task of the section, for whoever works on the owning team's projects, and answers its id.</summary>
+    /// <remarks>
+    ///     Refuses others with <see cref="Refusal.ProjectChangeNotAllowed" />, its assignee, the caller when it has an <see cref="QuickAddForm.OwnDueDate" />, as assigning a task
+    ///     does, and a <see cref="QuickAddForm.DueDate" /> with <see cref="Refusal.DueDateNotAllowed" /> unless the task is the caller's or they lead or dispatch for the team.
+    /// </remarks>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
+
+    /// <summary>Whom and with what days the caller may add a task to a project by <see cref="QuickAddAsync" />; nobody and none when they may not add one.</summary>
+    Task<NewTaskReach> GetNewTaskReachAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Adds a task for each name, in their order and all or none, each under the rules of <see cref="QuickAddAsync" />, and answers their ids. Also refuses with
