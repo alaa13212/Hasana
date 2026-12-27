@@ -28,6 +28,8 @@ on("Runtime.consoleAPICalled", ({ type, args }) => {
 });
 await send("Runtime.enable");
 await send("Page.enable");
+// Without this a browser without a window tells no element that it got the focus.
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
 
 function fail(message) {
