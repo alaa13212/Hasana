@@ -90,9 +90,8 @@ public sealed class LiveUpdateLimitTests(PostgresContainer postgres) : IAsyncLif
         IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
         ChangeSignal signal = new();
         int opened = _hub.Opened;
-        LiveItem last = new(LiveItemKind.Drafts, _workspace.Admin.Id);
-        LiveItem[] items = Enumerable.Range(0, LISTS_TO_THE_LIMIT + 1).SelectMany(ListOf).ToArray();
-        await using IAsyncDisposable open = await feed.WatchAsync(last, signal.SignalAsync);
+        LiveItem drafts = new(LiveItemKind.Drafts, _workspace.Admin.Id);
+        LiveItem[] items = [.. Enumerable.Range(0, LISTS_TO_THE_LIMIT + 1).SelectMany(ListOf), drafts];
 
         IAsyncDisposable[] watches = await Dispatcher.CreateDefault().InvokeAsync(() => Task.WhenAll(items.Select(item => feed.WatchAsync(item, signal.SignalAsync))));
 
@@ -103,7 +102,24 @@ public sealed class LiveUpdateLimitTests(PostgresContainer postgres) : IAsyncLif
         await signal.AssertNoneAsync();
         Assert.Equal(asked, _hub.Asked);
         Assert.Equal(opened + 1, _hub.Opened);
-        Assert.Contains(last.ToGroupName(), _hub.Joined);
+        Assert.Contains(drafts.ToGroupName(), _hub.Joined);
+    }
+
+    [Fact]
+    public async Task A_full_browser_that_changes_what_it_watches_at_once_gets_all_of_the_new()
+    {
+        IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
+        Dispatcher dispatcher = Dispatcher.CreateDefault();
+        LiveItem[] first = Enumerable.Range(0, LISTS_TO_THE_LIMIT).SelectMany(ListOf).ToArray();
+        LiveItem[] second = ListOf(LISTS_TO_THE_LIMIT);
+        IAsyncDisposable[] watches = await dispatcher.InvokeAsync(() => Task.WhenAll(first.Select(WatchAsync)));
+
+        await dispatcher.InvokeAsync(() => Task.WhenAll([.. watches.Take(second.Length).Select(watch => watch.DisposeAsync().AsTask()), .. second.Select(WatchAsync)]));
+
+        Assert.Equal(LiveUpdateMessages.MAX_WATCHED, _hub.Joined.Count);
+        Assert.Subset(_hub.Joined.ToHashSet(), second.Select(item => item.ToGroupName()).ToHashSet());
+
+        Task<IAsyncDisposable> WatchAsync(LiveItem item) => feed.WatchAsync(item, () => Task.CompletedTask);
     }
 
     /// <summary>The full list of tasks <paramref name="number" />, which shares none with another.</summary>

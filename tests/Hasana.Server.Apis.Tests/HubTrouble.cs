@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Makes a server's hub fail or answer slowly when asked for a list, and tells what the hub has for each connection.</summary>
+/// <summary>Makes a server's hub fail or answer slowly when asked for a list, or let everyone watch any task and project, and tells what the hub has for each connection.</summary>
 internal sealed class HubTrouble
 {
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _groups = new();
