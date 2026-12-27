@@ -288,7 +288,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     {
         AllInOne(builder);
         builder.UseSetting(FakeClamAv.SETTING, "scanner-of-each-test");
-        builder.ConfigureTestServices(services => services.AddSingleton<IMalwareScanner>(new WorldScanner(() => CallingTest.Current!.World.Scanner)));
+        builder.ConfigureTestServices(services => services.AddSingleton<IMalwareScanner>(new WorldScanner(() => CallingTest.Current!.World.Scanner, TimeProvider.System)));
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

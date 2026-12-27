@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
@@ -103,6 +104,10 @@ internal static class DbContextExtensions
             await steps();
             await transaction.CommitAsync();
         });
+
+    /// <summary>Has each wait for a lock fail after <paramref name="maxWait" /> until the open transaction ends.</summary>
+    public static Task LimitLockWaitsAsync(this DbContext db, TimeSpan maxWait, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {((long)maxWait.TotalMilliseconds).ToInvariantString()}, true)", cancellationToken);
 
     /// <summary>As <see cref="ChangeHoldingAsync" />, holding the row of the portfolio with <paramref name="portfolioId" />.</summary>
     public static Task ChangeHoldingPortfolioAsync(this DbContext db, long portfolioId, Func<Task> change) =>
