@@ -19,7 +19,8 @@ public sealed record StatusRequest(long TaskId, string Name, WorkStatus Status, 
     /// <summary>Whether the server is known to offer Undo once it takes the request.</summary>
     public bool IsUndoable => Status switch
     {
-        WorkStatus.ToDo => Before == WorkStatus.Done,
+        WorkStatus.ToDo => Before is WorkStatus.Done or WorkStatus.InProgress,
+        WorkStatus.InProgress => Before == WorkStatus.ToDo,
         WorkStatus.Done => Before?.IsClosed() == false && !IsRepeating,
         _ => false,
     };

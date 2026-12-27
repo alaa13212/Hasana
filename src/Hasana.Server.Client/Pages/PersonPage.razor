@@ -13,6 +13,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Undo
 @inject IPersonPageService People
 @inject ITaskService TaskService
@@ -20,6 +21,7 @@
 @inject IBrowserDocument Document
 @inject IOrganisationCalendar OrganisationCalendar
 @inject NavigationManager Navigation
+@inject IKnownNames Names
 
 @if (IsMissing && Refusal == Application.Refusals.Refusal.UnknownPerson)
 {
@@ -31,13 +33,19 @@ else
         <ChildContent>
             @if (Page is { } person)
             {
-                <PageHeading Text="@person.Name" IsTyped="true" PersonId="person.Id" Facts="@(person.Teams.Count > 0 ? TeamsOf(person) : null)">
+                <PageHeading Text="@person.Name" IsTyped="true" PersonId="person.Id" Facts="@(person.Teams.Count > 0 || person.Email.Length > 0 ? FactsOf(person) : null)" Actions="@(person.IsDeactivated ? null : AssignButton)">
                     <Beside>
                         @if (person.IsDeactivated)
                         {
                             <span id="person-deactivated" class="badge badge-ghost badge-sm">@Localizer["Deactivated"]</span>
                         }
                     </Beside>
+                </PageHeading>
+            }
+            else if (Refusal is null && Names.Find(PersonLink.PathOf(PersonId)) is { } name)
+            {
+                <PageHeading Text="@name" IsTyped="true" PersonId="PersonId">
+                    <Facts><i class="placeholder-line"></i></Facts>
                 </PageHeading>
             }
 
@@ -132,6 +140,7 @@ else
 
     private const string TASK_QUERY = "task";
     private const string COMPLETED_KEY = "completed";
+    private const string ASSIGN_ID = "assign-to-person";
 
     private static readonly IReadOnlyList<TaskSort> SORTS = [TaskSort.Position, TaskSort.DueDate];
 
@@ -228,10 +237,15 @@ else
     private static IEnumerable<LiveItem> Holding(PersonDetail page) => AllRows(page)
         .Select(row => row.ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, row.Task.Id)).Distinct();
 
-    /// <summary>The teams of <paramref name="person" />, each a link to its page.</summary>
-    private RenderFragment TeamsOf(PersonDetail person) => __builder =>
+    private RenderFragment AssignButton => @<ActionButton Id="@ASSIGN_ID" Class="btn-primary btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AssignTaskToPerson"]" OnClick="BeginTaskAsync"/>;
+
+    /// <summary>The teams of <paramref name="person" />, each a link to its page, then the address they are written to.</summary>
+    private RenderFragment FactsOf(PersonDetail person) => __builder =>
     {
-        <span class="sr-only">@Localizer["Teams"]</span>
+        if (person.Teams.Count > 0)
+        {
+            <span class="sr-only">@Localizer["Teams"]</span>
+        }
         foreach (PersonTeam team in person.Teams)
         {
             @if (team != person.Teams[0])
@@ -239,6 +253,14 @@ else
                 <span aria-hidden="true">·</span>
             }
             <a class="person-team link link-hover" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
+        }
+        if (person.Email.Length > 0)
+        {
+            @if (person.Teams.Count > 0)
+            {
+                <span aria-hidden="true">·</span>
+            }
+            <a id="person-email" class="link link-hover" href="mailto:@person.Email" dir="ltr">@person.Email</a>
         }
     };
 
@@ -315,6 +337,9 @@ else
         [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
         [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,
     });
+
+    /// <summary>Opens the pane of a new task that is given to the person.</summary>
+    private Task BeginTaskAsync() => _pane!.BeginTaskAsync(new NewTaskHand(PersonSummary.Named(PersonId, Page!.Name), Page.Teams.Select(team => team.Id).ToList(), ASSIGN_ID));
 
     private void Open(long taskId) => Navigation.NavigateTo(PathWith(Layout, taskId));
 

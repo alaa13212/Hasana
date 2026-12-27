@@ -5229,6 +5229,9 @@
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>المهام</value>
   </data>
+  <data name="AssignedToYou" xml:space="preserve">
+    <value>المُسندة إليك</value>
+  </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
     <value>بانتظار طلبات الفريق</value>
   </data>
@@ -5900,6 +5903,12 @@
   </data>
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>حُدّدت المهمة كمكتملة</value>
+  </data>
+  <data name="TaskMarkedInProgress" xml:space="preserve">
+    <value>حُدّدت المهمة كقيد التنفيذ</value>
+  </data>
+  <data name="TaskMarkedNotStarted" xml:space="preserve">
+    <value>حُدّدت المهمة كغير مبدوءة</value>
   </data>
   <data name="TaskReopened" xml:space="preserve">
     <value>أُعيد فتح المهمة</value>
@@ -6870,6 +6879,12 @@
   <data name="AssignToMe" xml:space="preserve">
     <value>أسندها إليّ</value>
   </data>
+  <data name="AssignTaskToPerson" xml:space="preserve">
+    <value>إسناد مهمة</value>
+  </data>
+  <data name="PersonBeyondReach" xml:space="preserve">
+    <value>لا يمكنك إسناد مهام هذا المشروع إلى {0}، لذا ستبقى المهمة بلا مُسنَد إليه.</value>
+  </data>
   <data name="PersonYou" xml:space="preserve">
     <value>{0} (أنت)</value>
   </data>
@@ -6881,6 +6896,9 @@
   </data>
   <data name="FindTeam" xml:space="preserve">
     <value>ابحث عن فريق</value>
+  </data>
+  <data name="FindTeamOrMember" xml:space="preserve">
+    <value>ابحث عن فريق أو شخص</value>
   </data>
   <data name="FollowersCount" xml:space="preserve">
     <value>المتابعون: {0}</value>
@@ -14135,6 +14153,9 @@
   </data>
   <data name="BacklogOpenCount" xml:space="preserve">
     <value>{0} مفتوحة</value>
+  </data>
+  <data name="WorkLateCount" xml:space="preserve">
+    <value>{0} متأخرة</value>
   </data>
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>كل النتائج عن «{0}»</value>

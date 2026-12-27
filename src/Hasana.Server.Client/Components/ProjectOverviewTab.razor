@@ -55,10 +55,6 @@
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Changes.Read ?? Overview" OnChanged="OnChanged" Class="widget order-1"/>
         }
-        @if (Overview.Milestones is { Listed.Count: > 0 } or { Progress.Count: > 0 })
-        {
-            <ProjectMilestonesCard Milestones="Overview.Milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="widget order-1"/>
-        }
         @if (Overview.Sections.Count > 0)
         {
             <ProjectSectionsCard ProjectId="ProjectId" Sections="Overview.Sections" Class="widget order-1"/>
@@ -73,6 +69,10 @@
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="widget order-8"/>
     </div>
     <div class="overview-side">
+        @if (Overview.Milestones is { Listed.Count: > 0 } or { Progress.Count: > 0 })
+        {
+            <ProjectMilestonesCard Milestones="Overview.Milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="widget order-1"/>
+        }
         @if (Overview.CanEdit || Overview.Roles.Count > 0)
         {
             <ProjectRoles ProjectId="ProjectId" Overview="Overview" Changes="Changes" OnChanged="OnChanged" Class="@SideClass(Overview.Roles.Count, "order-3")"/>
@@ -145,9 +145,10 @@
 
     private ProjectOverview Overview => Changes.Shown!;
 
-    /// <summary>The counts of tasks that wait for something, without those that count none.</summary>
+    /// <summary>The counts of the reader's own tasks and of those that wait for something, without those that count none.</summary>
     private IReadOnlyList<TaskCount> Attention => new TaskCount[]
     {
+        new("overview-count-mine", Localizer["AssignedToYou"], Overview.Counts.Mine, OverviewCounts.MineFilter()),
         new("overview-count-late", Localizer["Late"], Overview.Counts.Late, OverviewCounts.LateFilter()) { IsProblem = true },
         new("overview-count-intake", Localizer["OverviewWaitingInIntake"], Overview.Counts.WaitingInIntake, OverviewCounts.IntakeFilter()),
         new("overview-count-review", Localizer.Name(WorkStatus.InReview), Overview.Counts.InReview, OverviewCounts.ReviewFilter()),

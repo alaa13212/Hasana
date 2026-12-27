@@ -33,8 +33,11 @@ public sealed record UndoOffer
     /// <summary>The assignment made, when the change assigned the task.</summary>
     public AssignmentChangeResult? Assignment { get; init; }
 
-    /// <summary>The status given, when the change completed, reopened, declined or merged the task.</summary>
+    /// <summary>The status given, when the change started, stopped, completed, reopened, declined or merged the task.</summary>
     public WorkStatus? Status { get; init; }
+
+    /// <summary>The status the task had before it was given <see cref="Status" />; null when that is not known.</summary>
+    public WorkStatus? StatusBefore { get; init; }
 
     /// <summary>The change as the screens show it, which shows as undone at once; null for one that shows as undone once it is read again.</summary>
     public SentChange? Change { get; init; }
@@ -74,9 +77,9 @@ public sealed record UndoOffer
     public static UndoOffer OfAssignment(string taskName, AssignmentChangeResult change) =>
         new() { TaskName = taskName, UndoToken = change.UndoToken, Assignment = change, Dates = change.Dates, IsReasonAsked = change.Dates?.IsPushedLater == true };
 
-    /// <summary>An offer for completing, reopening, declining or merging a task.</summary>
+    /// <summary>An offer for starting, stopping, completing, reopening, declining or merging a task.</summary>
     public static UndoOffer OfStatus(string taskName, StatusChangeResult change) =>
-        new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status };
+        new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status, StatusBefore = change.StatusBefore };
 
     /// <summary>An offer for a Workload move: dates, assignment, or both under one token.</summary>
     public static UndoOffer OfWorkloadMove(string taskName, WorkloadMoveResult move)

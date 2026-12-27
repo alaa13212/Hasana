@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A completing, reopening, declining or merging of one task that its maker may still undo, with the state it replaced, what it closed and the notices it still holds.</summary>
+/// <summary>A starting, stopping, completing, reopening, declining or merging of one task that its maker may still undo, with the state it replaced, what it closed and the notices it still holds.</summary>
 [Index(nameof(Token), IsUnique = true)]
 [Index(nameof(TaskId))]
 public sealed class StatusChange : LateNewsChangeBase
@@ -21,6 +21,9 @@ public sealed class StatusChange : LateNewsChangeBase
 
     /// <summary>Whether the change merged the task, in triage, into the one it repeats.</summary>
     public bool IsMerge { get; set; }
+
+    /// <summary>Whether the task was open before the change and after it.</summary>
+    public bool IsOpenThroughout => !StatusBefore.IsClosed() && !StatusAfter.IsClosed();
 
     /// <summary>Whether the change was made in triage, by the right to triage.</summary>
     public bool IsTriage => IsDecline || IsMerge;
@@ -67,7 +70,7 @@ public sealed class StatusChange : LateNewsChangeBase
     public long[] HeldReleasedTaskIds { get; set; } = [];
 
     /// <summary>Whether the change took the task out of an Intake or into one.</summary>
-    public bool DidMoveIntake => IntakeEnteredAtBefore is not null || IntakeEnteredAtAfter is not null;
+    public bool DidMoveIntake => !IsOpenThroughout && (IntakeEnteredAtBefore is not null || IntakeEnteredAtAfter is not null);
 
     /// <summary>The record of a change about to be made to <paramref name="task" />, holding how the task stands now.</summary>
     public static StatusChange Before(TaskItem task) => new()
@@ -100,7 +103,7 @@ public sealed class StatusChange : LateNewsChangeBase
         && task.ClosedAt == ClosedAtAfter
         && !(StatusBefore.IsClosed() && task.Repeat is not null)
         && task.IsMilestone == IsMilestone
-        && task.QuestionAsker.IsNobody
+        && (IsOpenThroughout || task.QuestionAsker.IsNobody)
         && (!DidMoveIntake || task.AssigneeId == AssigneeId && task.AssigneeTeamId == AssigneeTeamId && task.IntakeEnteredAt == IntakeEnteredAtAfter)
         && !(DidDropStartDate && task.StartDate is not null);
 }

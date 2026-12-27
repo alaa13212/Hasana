@@ -5229,6 +5229,9 @@
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
   </data>
+  <data name="AssignedToYou" xml:space="preserve">
+    <value>Assigned to you</value>
+  </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
     <value>Waiting in Intake</value>
   </data>
@@ -5900,6 +5903,12 @@
   </data>
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>Marked complete</value>
+  </data>
+  <data name="TaskMarkedInProgress" xml:space="preserve">
+    <value>Marked in progress</value>
+  </data>
+  <data name="TaskMarkedNotStarted" xml:space="preserve">
+    <value>Marked not started</value>
   </data>
   <data name="TaskReopened" xml:space="preserve">
     <value>Reopened</value>
@@ -6870,6 +6879,12 @@
   <data name="AssignToMe" xml:space="preserve">
     <value>Assign to me</value>
   </data>
+  <data name="AssignTaskToPerson" xml:space="preserve">
+    <value>Assign a task</value>
+  </data>
+  <data name="PersonBeyondReach" xml:space="preserve">
+    <value>You cannot assign tasks in this project to {0}, so the task will have no assignee.</value>
+  </data>
   <data name="PersonYou" xml:space="preserve">
     <value>{0} (you)</value>
   </data>
@@ -6881,6 +6896,9 @@
   </data>
   <data name="FindTeam" xml:space="preserve">
     <value>Find a team</value>
+  </data>
+  <data name="FindTeamOrMember" xml:space="preserve">
+    <value>Find a team or person</value>
   </data>
   <data name="FollowersCount" xml:space="preserve">
     <value>Followers: {0}</value>
@@ -14135,6 +14153,9 @@
   </data>
   <data name="BacklogOpenCount" xml:space="preserve">
     <value>{0} open</value>
+  </data>
+  <data name="WorkLateCount" xml:space="preserve">
+    <value>{0} late</value>
   </data>
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>All results for “{0}”</value>

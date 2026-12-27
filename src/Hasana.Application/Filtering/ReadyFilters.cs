@@ -23,5 +23,11 @@ public static class ReadyFilters
         Conditions = [Mine(FilterField.Assignee), Mine(FilterField.WhoMustAct).With(FilterOperator.IsNot), new FilterCondition { Field = FilterField.CompletedOn, Operator = FilterOperator.IsEmpty }],
     };
 
+    /// <summary>The filter of the open tasks assigned to the reader.</summary>
+    public static FilterGroup MyOpen() => new()
+    {
+        Conditions = [Mine(FilterField.Assignee), new FilterCondition { Field = FilterField.CompletedOn, Operator = FilterOperator.IsEmpty }],
+    };
+
     private static FilterCondition Mine(FilterField field) => new() { Field = field, Operator = FilterOperator.Is, Values = [FilterValues.ME] };
 }

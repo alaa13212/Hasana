@@ -1,4 +1,5 @@
 using Hasana.Application.Capacity;
+using Hasana.Application.HomePages;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
@@ -24,6 +25,7 @@ internal sealed class PageReads(
     ITeamService teams,
     IWeeklyCapacityService capacities,
     IReportService reports,
+    IWidgetNumbersService numbers,
     IPortfolioService portfolios) : IPageReads
 {
     public Task ReadAsync(OpenableAddress address) => address.IsNarrowed ? Task.CompletedTask : (address.Root, address.Id, address.Rest) switch
@@ -33,7 +35,7 @@ internal sealed class PageReads(
         (ProjectLink.ROOT, { } projectId, null) => ReadProjectAsync(projectId, address.View),
         (ProjectLink.ROOT, { } projectId, ProjectLink.SETTINGS_SEGMENT) => projects.GetProjectSettingsAsync(projectId, CancellationToken.None),
         (PersonLink.ROOT, { } personId, null) => people.GetPageAsync(new PersonPageQuery { PersonId = personId }, CancellationToken.None),
-        (TeamsPage.ROUTE, null, null) => teams.GetTeamsAsync(CancellationToken.None),
+        (TeamsPage.ROUTE, null, null) => ReadTeamsAsync(),
         (TeamsPage.ROUTE, { } teamId, null) => ReadTeamAsync(teamId),
         (TeamsPage.ROUTE, { } teamId, TeamReportPage.SEGMENT) => Task.WhenAll(teams.GetTeamsAsync(CancellationToken.None), reports.GetTeamAsync(teamId, new ReportQuery { Period = ReportAddress.ReadPeriod(null), By = ReportAddress.ReadGrouping(null) }, CancellationToken.None)),
         (PortfoliosPage.ROUTE, null, null) => Task.WhenAll(teams.GetTeamsAsync(CancellationToken.None), portfolios.GetPortfoliosAsync(CancellationToken.None)),
@@ -71,11 +73,20 @@ internal sealed class PageReads(
         return projects.GetProjectAsync(query, CancellationToken.None);
     }
 
+    /// <summary>Reads the list of teams with who is in each and how much work it has.</summary>
+    private async Task ReadTeamsAsync()
+    {
+        Task<IReadOnlyList<TeamRoster>> rosters = teams.GetRostersAsync(CancellationToken.None);
+        TeamList list = await teams.GetTeamsAsync(CancellationToken.None);
+        await Task.WhenAll(rosters, numbers.GetTeamsAsync(new WidgetTeamsQuery { TeamIds = list.Teams.Select(team => team.Id).ToList() }, CancellationToken.None));
+    }
+
     /// <summary>Reads a team as its page does, its Weekly capacities only for a reader who may set them.</summary>
     private async Task ReadTeamAsync(long teamId)
     {
         Task<TeamList> list = teams.GetTeamsAsync(CancellationToken.None);
-        await Task.WhenAll(list, teams.GetMembersAsync(teamId, CancellationToken.None), projects.GetActiveProjectsAsync(CancellationToken.None));
+        await Task.WhenAll(list, teams.GetMembersAsync(teamId, CancellationToken.None), projects.GetProjectsAsync(CancellationToken.None), people.GetTeamWorkAsync(teamId, CancellationToken.None),
+            numbers.GetTeamsAsync(new WidgetTeamsQuery { TeamIds = [teamId] }, CancellationToken.None));
         if ((await list).Teams.FirstOrDefault(team => team.Id == teamId) is { } team && WeeklyCapacityOverride.MayBeSetBy(team.Rights))
             await capacities.GetForTeamAsync(teamId, CancellationToken.None);
     }

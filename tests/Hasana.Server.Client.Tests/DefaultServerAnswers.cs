@@ -618,6 +618,8 @@ internal static class DefaultServerAnswers
         server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), []);
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
+        server.Answer<ITeamService, IReadOnlyList<TeamRoster>>(service => service.GetRostersAsync(default), []);
+        server.Answer<IPersonPageService, IReadOnlyList<MemberWork>>(service => service.GetTeamWorkAsync(0, default), []);
         server.Answer<IWidgetProjectsService, WidgetProjects>(service => service.GetAsync(default!, default), new WidgetProjects(true, [], 0, 0));
         server.Answer<IWidgetDeadlinesService, WidgetDeadlines>(service => service.GetAsync(default!, default), new WidgetDeadlines(true, [], 0, 0, 0));
         server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), new RecentActivity(true, [], false));

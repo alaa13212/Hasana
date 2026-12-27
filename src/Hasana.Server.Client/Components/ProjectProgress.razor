@@ -1,0 +1,21 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Project.Tally is { TaskCount: > 0 } tally)
+{
+    @if (Project.Kind == ProjectKind.Backlog)
+    {
+        <span class="text-muted">@Localizer["BacklogOpenCount", tally.TaskCount - tally.CompletedTaskCount]</span>
+    }
+    else
+    {
+        <ProgressFigure DoneCount="tally.CompletedTaskCount" Count="tally.TaskCount" Text="@Localizer["ProgressTasks", tally.CompletedTaskCount, tally.TaskCount]"/>
+    }
+}
+
+@code {
+    /// <summary>The project whose completed tasks show of all it has, or the open ones of a Backlog; nothing shows while it has none.</summary>
+    [Parameter, EditorRequired]
+    public ProjectSummary Project { get; set; } = null!;
+}

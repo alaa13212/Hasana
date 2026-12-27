@@ -544,6 +544,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public void UndoStatusChange(StatusChange change)
     {
         Status = change.StatusBefore;
+        if (change.IsOpenThroughout)
+            return;
+
         ClosedAt = change.ClosedAtBefore;
         QuestionAsker = change.QuestionAskerBefore;
         IntakeEnteredAt = change.IntakeEnteredAtBefore;

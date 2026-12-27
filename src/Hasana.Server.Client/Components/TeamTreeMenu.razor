@@ -3,15 +3,19 @@
 
 @if (Teams.Any(team => team.ParentId == ParentId))
 {
-    <div class="item-table team-table">
+    <div class="@(HasWork ? "item-table team-table has-work" : "item-table team-table")">
         <div class="item-table-head" aria-hidden="true">
             <span class="item-name">@Localizer["Name"]</span>
             <span class="item-cell">@Localizer["TeamRoleLead"]</span>
             <span class="item-cell">@Localizer["Members"]</span>
+            @if (HasWork)
+            {
+                <span class="item-cell">@Localizer["NumberOpen"]</span>
+            }
             <span class="item-cell">@Localizer["YourRoleColumn"]</span>
         </div>
         <ul id="@Id" class="team-tree">
-            <TeamBranch Teams="Teams" ParentId="ParentId"/>
+            <TeamBranch Teams="Teams" ParentId="ParentId" HasWork="HasWork" Work="Work"/>
         </ul>
     </div>
 }
@@ -32,6 +36,14 @@ else
     /// <summary>The team whose sub-teams the tree shows; null for the whole tree.</summary>
     [Parameter]
     public long? ParentId { get; set; }
+
+    /// <summary>Whether each team tells how much work it has.</summary>
+    [Parameter]
+    public bool HasWork { get; set; }
+
+    /// <summary>The members of the teams and their work; null while they are read, or where <see cref="HasWork" /> is not set.</summary>
+    [Parameter]
+    public TeamsAtWork? Work { get; set; }
 
     /// <summary>The words shown when there are no teams under <see cref="ParentId" />.</summary>
     [Parameter, EditorRequired]

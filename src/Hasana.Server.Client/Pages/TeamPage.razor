@@ -2,6 +2,7 @@
 @inherits LoadOnParametersComponentBase
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.Capacity
+@using Hasana.Application.HomePages
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
@@ -19,6 +20,8 @@
 @inject NavigationManager Navigation
 @inject IWeeklyCapacityService CapacityService
 @inject IProjectService ProjectService
+@inject IPersonPageService PeoplePages
+@inject IWidgetNumbersService Numbers
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -70,6 +73,18 @@ else
             <RefusalAlert Refusal="Refusal"/>
 
             <div id="team" class="overview team-overview">
+                @if (!team.IsRetired)
+                {
+                    <div id="team-numbers" class="overview-strip widget" role="group" aria-label="@Localizer["OverviewTaskCounts"]">
+                        @if (_contents.Shown?.Numbers is { } numbers)
+                        {
+                            @foreach (CountedNumber number in CountedNumber.ListOf(numbers, Localizer).Where(number => number.Kind != NumberKind.Projects))
+                            {
+                                <OverviewCount @key="number.Kind" Id="@($"team-number-{number.Kind.ToString().ToLowerInvariant()}")" Text="@number.Label" Count="number.Count" Href="@number.Href" IsProblem="number.IsLate"/>
+                            }
+                        }
+                    </div>
+                }
                 <div class="overview-main">
                     <PageSection Id="team-members" Heading="@Localizer["Members"]" Class="is-tabled widget">
                         <Actions>
@@ -89,6 +104,12 @@ else
                                     <span class="item-cell">
                                         <PlainField TValue="TeamRole" Id="@($"role-{member.PersonId}")" Label="@Localizer["RoleOf", member.Name.Isolated()]" Items="ROLES" ItemText="Localizer.Name" Value="member.Role"
                                                     CanEdit="CanManage" ValueChanged="role => SetRoleAsync(member, role)"/>
+                                    </span>
+                                    <span class="item-cell member-work">
+                                        @if (_contents.Shown is { } contents)
+                                        {
+                                            <WorkFigures OpenCount="contents.Work.GetValueOrDefault(member.PersonId)?.OpenCount ?? 0" LateCount="contents.Work.GetValueOrDefault(member.PersonId)?.LateCount ?? 0"/>
+                                        }
                                     </span>
                                     @if (CanSetCapacity)
                                     {
@@ -119,17 +140,26 @@ else
                         </ChildContent>
                     </PageSection>
                     <PageSection Heading="@Localizer["Projects"]" Class="is-tabled widget">
-                        <ItemTable TItem="ProjectSummary" Id="team-projects" Class="team-project-table is-headless" Columns="[]" Items="_contents.Shown?.Projects" ItemKey="project => project.Id" EmptyText="@Localizer["NoTeamProjects"]">
-                            <ItemTemplate Context="project">
-                                <span class="item-name">
-                                    <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
-                                    <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
-                                    <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
-                                </span>
-                                <span class="item-cell"><ProjectStanding Project="project"/></span>
-                                <span class="item-cell"><ProjectWhen Project="project"/></span>
-                            </ItemTemplate>
-                        </ItemTable>
+                        <Actions>
+                            @if (!team.IsRetired && team.Rights.Has(TeamRight.WorkOnProjects))
+                            {
+                                <NewProjectDialog @key="team.Id" Id="new-team-project" Title="@Localizer["CreateProject"]" ButtonClass="btn-ghost btn-sm" Team="team" OnMadeInPart="made => Navigation.NavigateTo(ProjectPage.RouteOf(made.ProjectId))"/>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            <ItemTable TItem="ProjectSummary" Id="team-projects" Class="team-project-table is-headless" Columns="[]" Items="_contents.Shown?.Projects" ItemKey="project => project.Id" EmptyText="@Localizer["NoTeamProjects"]">
+                                <ItemTemplate Context="project">
+                                    <span class="item-name">
+                                        <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
+                                        <a class="row-link font-medium" href="@ProjectPage.RouteOf(project.Id)" title="@project.Name"><UserText Text="@project.Name"/></a>
+                                        <VisibilityBadge Visibility="project.Visibility" Class="badge-sm"/>
+                                    </span>
+                                    <span class="item-cell project-progress"><ProjectProgress Project="project"/></span>
+                                    <span class="item-cell"><ProjectStanding Project="project"/></span>
+                                    <span class="item-cell"><ProjectWhen Project="project"/></span>
+                                </ItemTemplate>
+                            </ItemTable>
+                        </ChildContent>
                     </PageSection>
                 </div>
                 <div class="overview-side">
@@ -203,6 +233,7 @@ else
     [
         new(Localizer["Name"]),
         new(Localizer["Role"]),
+        new(Localizer["NumberOpen"]),
         .. CanSetCapacity ? [new ItemColumn(Localizer["WeeklyCapacity"])] : Array.Empty<ItemColumn>(),
         .. CanManage ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>(),
     ];
@@ -270,10 +301,16 @@ else
     private async Task<TeamContents> ReadContentsAsync(CancellationToken cancellationToken)
     {
         Task<IReadOnlyList<TeamMember>> members = TeamService.GetMembersAsync(TeamId, cancellationToken);
-        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetActiveProjectsAsync(cancellationToken);
+        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetProjectsAsync(cancellationToken);
         Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = Team is null || CanSetCapacity ? ReadCapacitiesAsync(cancellationToken) : Task.FromResult<IReadOnlyList<MemberWeeklyCapacities>>([]);
-        await Task.WhenAll(members, projects, capacities, OrganisationCalendar.ReadAsync(cancellationToken));
-        return new TeamContents(await members, (await projects).Where(project => project.TeamId == TeamId).ToList(), (await capacities).ToDictionary(own => own.PersonId));
+        Task<IReadOnlyList<MemberWork>> work = PeoplePages.GetTeamWorkAsync(TeamId, cancellationToken);
+        Task<IReadOnlyList<TeamNumbers>> numbers = Numbers.GetTeamsAsync(new WidgetTeamsQuery { TeamIds = [TeamId] }, cancellationToken);
+        await Task.WhenAll(members, projects, capacities, work, numbers, OrganisationCalendar.ReadAsync(cancellationToken));
+        return new TeamContents(await members, (await projects).Where(project => project.TeamId == TeamId && !project.IsArchived).ToList(), (await capacities).ToDictionary(own => own.PersonId))
+        {
+            Numbers = (await numbers).FirstOrDefault(),
+            Work = (await work).ToDictionary(own => own.PersonId),
+        };
     }
 
     /// <summary>The Weekly capacities of the members; none for a reader who may not read them.</summary>

@@ -1,5 +1,7 @@
 using Bunit;
+using Hasana.Application.HomePages;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Rules;
@@ -208,6 +210,65 @@ public sealed class TeamPageTests : LocalisedContextBase
 
         MoveTeamForm moved = Assert.Single(Server.Sent<ITeamService, MoveTeamForm>(service => service.MoveTeamAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.CHARACTERS, (long?)DefaultServerAnswers.ENGINEERING), (moved.TeamId, moved.ParentId));
+    }
+
+    [Theory]
+    [InlineData("en", "Open tasks", "2 open", "1 late", "0 open")]
+    [InlineData("ar", "المهام المفتوحة", "2 مفتوحة", "1 متأخرة", "0 مفتوحة")]
+    public void A_team_page_counts_the_teams_work_and_each_members(string code, string openTasks, string open, string late, string none)
+    {
+        UseLanguage(code);
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [new TeamNumbers(DefaultServerAnswers.CHARACTERS, "Characters", 7, 2, 4, 1, 3, 1)]);
+        Server.Answer<IPersonPageService, IReadOnlyList<MemberWork>>(service => service.GetTeamWorkAsync(0, default), [new MemberWork(DefaultServerAnswers.SAAD.Id, 2, 1)]);
+
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+
+        Assert.Equal(["7", "2", "4", "1", "3"], page.FindAll("#team-numbers .fact-value").Select(count => count.TextContent));
+        Assert.Equal(openTasks, page.Find("#team-number-open .fact-name").TextContent);
+        Assert.Contains("is-problem", page.Find("#team-number-late").ClassList);
+        Assert.Equal([open, late, none], page.FindAll("#members .work-figures > span").Select(figure => figure.TextContent));
+    }
+
+    [Fact]
+    public void A_retired_team_shows_no_counts_and_no_way_to_make_a_project()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TEAM_LIST with
+        {
+            Teams = DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS).Teams.Select(team => team.Retired(true)).ToList(),
+        });
+
+        Assert.Empty(Show(DefaultServerAnswers.CHARACTERS).FindAll("#team-numbers, #new-team-project-open"));
+    }
+
+    [Fact]
+    public async Task A_project_made_on_a_team_page_belongs_to_the_team_unless_another_is_picked()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS));
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        Assert.Empty(Server.CallsTo<ITeamService>(service => service.GetPeopleAsync(default)));
+
+        await page.Find("#new-team-project-open").ClickAsync();
+        await page.Find("#project-name").ChangeAsync("Spring");
+        await page.Find("#new-team-project form").SubmitAsync();
+
+        Assert.Equal(("Spring", (long?)DefaultServerAnswers.CHARACTERS), Assert.Single(Server.Sent<IProjectService, NewProjectForm>(service => service.CreateProjectAsync(default!, default)).Select(form => (form.Name, form.TeamId))));
+    }
+
+    [Fact]
+    public async Task The_dialog_names_the_team_before_the_other_teams_are_read()
+    {
+        UseLanguage("en");
+        TeamList teams = DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), teams);
+        IRenderedComponent<TeamPage> page = Show(DefaultServerAnswers.CHARACTERS);
+        TaskCompletionSource<TeamList> reading = Server.Hold<ITeamService, TeamList>(service => service.GetTeamsAsync(default));
+
+        Task opening = page.Find("#new-team-project-open").ClickAsync();
+
+        Assert.Contains(teams.Teams.Single(team => team.Id == DefaultServerAnswers.CHARACTERS).Name, page.Find("#project-team").TextContent);
+        reading.SetResult(teams);
+        await opening;
     }
 
     [Fact]

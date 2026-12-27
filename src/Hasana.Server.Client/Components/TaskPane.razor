@@ -352,9 +352,15 @@
 
                 <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
-                <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                @if (task.CanEdit || task.DescriptionHtml.Length > 0)
+                {
+                    <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                }
 
-                <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                @if (task.CanEdit || task.SubtaskSections.Count > 1 || task.Subtasks.Count > 0)
+                {
+                    <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                }
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">

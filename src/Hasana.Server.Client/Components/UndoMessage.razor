@@ -152,7 +152,7 @@
                         }
                         else if (offer.Status is { } status)
                         {
-                            <p class="text-sm font-semibold">@StatusSentence(status)</p>
+                            <p class="text-sm font-semibold">@StatusSentence(status, offer.StatusBefore)</p>
                         }
                         @if (offer.TaskName is { } taskName)
                         {
@@ -203,9 +203,11 @@
         return Localizer.WithUserText("AssignedToPerson", assignment.TeamName ?? string.Empty);
     }
 
-    private string StatusSentence(WorkStatus status) => status switch
+    private string StatusSentence(WorkStatus status, WorkStatus? before) => status switch
     {
         WorkStatus.Done => Localizer["TaskMarkedComplete"],
+        WorkStatus.InProgress => Localizer["TaskMarkedInProgress"],
+        WorkStatus.ToDo when before == WorkStatus.InProgress => Localizer["TaskMarkedNotStarted"],
         WorkStatus.Rejected => Localizer["TaskDeclined"],
         _ => Localizer["TaskReopened"],
     };

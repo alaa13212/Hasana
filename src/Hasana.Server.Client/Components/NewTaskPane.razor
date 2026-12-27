@@ -23,7 +23,18 @@
                 <TaskNameField @ref="_name" Id="@NAME_ID" Label="@Localizer["TaskName"]" Placeholder="@Localizer["TaskName"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]" IsWrapping="true" InputClass="task-title-input"
                                ReadReach="ReadReach" ReachOf="_form.ProjectId" NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
                 <FormSection>
-                    <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
+                    <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId" @bind-Value:after="CheckReachAsync"/>
+                    @if (Hand is { Person: var person })
+                    {
+                        <div id="new-task-assignee" class="assignee-field">
+                            <span class="assignee-field-label">@Localizer["Assignee"]</span>
+                            <span class="property-value"><PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/><UserText Text="@person.Name"/></span>
+                        </div>
+                        @if (_isBeyondReach)
+                        {
+                            <p id="new-task-beyond-reach" class="alert alert-warning alert-soft text-sm" role="note">@Localizer.WithUserText("PersonBeyondReach", person.Name)</p>
+                        }
+                    }
                 </FormSection>
                 @Start?.Details
             </RefusalForm>
@@ -39,6 +50,9 @@
     private Task _reading = Task.CompletedTask;
     private TaskNameField _name = null!;
 
+    /// <summary>Whether the reader may not give <see cref="Hand" /> a task of the picked project.</summary>
+    private bool _isBeyondReach;
+
     /// <summary>The id of the project picked at first, when the person may add a task to it; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
@@ -50,6 +64,10 @@
     /// <summary>What the task is made of; null for an empty task.</summary>
     [Parameter]
     public NewTaskStart? Start { get; set; }
+
+    /// <summary>Whom the task is given to unless its name says someone else; null for nobody.</summary>
+    [Parameter]
+    public NewTaskHand? Hand { get; set; }
 
     /// <summary>Runs when the person closes the pane, which leaves no task behind.</summary>
     [Parameter, EditorRequired]
@@ -81,9 +99,26 @@
     /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
     private async Task ReadProjectsAsync()
     {
-        _projects = (await Projects.GetWorkedProjectsAsync(Teams)).Select(ProjectChoice.From).ToList();
+        _projects = (await Projects.GetWorkedProjectsAsync(Teams)).Where(project => Hand is null || Hand.TeamIds.Contains(project.TeamId)).Select(ProjectChoice.From).ToList();
         if (_projects.All(project => project.Id != _form.ProjectId))
             _form.ProjectId = null;
+        if (Hand is null || _projects.Count != 1)
+            return;
+
+        _form.ProjectId = _projects[0].Id;
+        await CheckReachAsync();
+    }
+
+    /// <summary>Finds out whether <see cref="Hand" /> can be given a task of the picked project.</summary>
+    private async Task CheckReachAsync()
+    {
+        _isBeyondReach = false;
+        if (Hand is null || _form.ProjectId is not { } projectId)
+            return;
+
+        NewTaskReach reach = await Tasks.GetNewTaskReachAsync(projectId, CancellationToken.None);
+        if (projectId == _form.ProjectId)
+            _isBeyondReach = reach.People.All(person => person.Id != Hand.Person.Id);
     }
 
     private async Task CreateAsync(NewTaskForm form)
@@ -95,7 +130,7 @@
         if (await _name.ReadAsync() is not { } typed)
             return;
 
-        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, AssigneeId = typed.Assignee?.Id, DueDate = typed.Day?.Day };
+        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, AssigneeId = typed.Assignee?.Id ?? (_isBeyondReach ? null : Hand?.Person.Id), DueDate = typed.Day?.Day };
         await OnCreated.InvokeAsync(await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None)));
     }
 }

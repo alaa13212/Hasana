@@ -73,6 +73,7 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
 
         IRenderedComponent<StatusUpdateComments> comments = Show([]);
 
+        Assert.Contains("sr-only", comments.Find($"#status-update-comments-heading-{UPDATE}").ClassList);
         Assert.Equal(prompt, comments.Find($"#status-update-comment-body-{UPDATE}").GetAttribute("placeholder"));
         Assert.Empty(comments.FindAll($"#status-update-comment-list-{UPDATE}"));
     }
