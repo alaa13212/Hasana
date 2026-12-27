@@ -13,7 +13,7 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork imported, IMarkdownText markdown) : IImportProjectLinks
 {
-    private const string LINK_MARK = AsanaTaskLinks.LINK_MARK;
+    private const string LINK_MARK = AsanaLinks.LINK_MARK;
 
     /// <summary>How many tasks, projects or goals with links are changed at once.</summary>
     private const int ITEMS_PER_PAGE = 100;
@@ -85,8 +85,8 @@ internal sealed class ImportProjectLinks(HasanaDbContext db, IImportedWork impor
             verdict.Comment = Linked(verdict.Comment, projectIds)?.Value ?? verdict.Comment;
     }
 
-    private async Task LinkProjectsAsync(long[] linkingIds, CancellationToken cancellationToken) =>
-        await LinkUpdatesAsync(await ProjectUpdates.Where(update => linkingIds.Contains(update.ProjectId)).ToListAsync(cancellationToken), cancellationToken);
+    private async Task LinkProjectsAsync(long[] projectIds, CancellationToken cancellationToken) =>
+        await LinkUpdatesAsync(await ProjectUpdates.Where(update => projectIds.Contains(update.ProjectId)).ToListAsync(cancellationToken), cancellationToken);
 
     private async Task LinkGoalsAsync(long[] goalIds, CancellationToken cancellationToken)
     {

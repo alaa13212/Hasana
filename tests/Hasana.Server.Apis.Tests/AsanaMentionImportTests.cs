@@ -6,6 +6,8 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -173,6 +175,72 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         Assert.Equal($"See\\!{mention}, or {mention}", await DescriptionAsync());
     }
 
+    [Theory]
+    [InlineData("https://app.asana.com/1/100/project/1002/list?focus=true", "project")]
+    [InlineData("https://app.asana.com/1/100/project/1002/task/2002?focus=true", "task")]
+    public async Task A_link_with_a_query_right_before_a_mentioned_person_keeps_the_person_and_the_marks_between(string address, string kind)
+    {
+        string lina = Mention(LINA_ADDRESS, ("600", "Lina Haddad"));
+        (string plain, string html) = ($"See {address},{LINA_ADDRESS} or {address}{LINA_ADDRESS}", $"<body>See {address},{lina} or {address}{lina}</body>");
+        FillLinked();
+        Crawl.Asana.Changed["tasks/2001/stories"] = $$"""
+            {"data":[{"gid":"4001","type":"comment","text":{{Json(plain)}},"html_text":{{Json(html)}},"created_by":{"gid":"600","name":"Lina Haddad"} }]}
+            """;
+
+        await LoadAsync();
+
+        string link = await LinkedAsync(kind);
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Comment comment = await db.Comments.Include(row => row.Mentions).SingleAsync(Ct);
+        Assert.Equal($"See {link},[](hasana:person/{Lead.Id}) or {link}[](hasana:person/{Lead.Id})", comment.Body);
+        Assert.Contains(comment.Mentions, mention => mention.Kind == MentionKind.Person && mention.TargetId == Lead.Id);
+    }
+
+    [Theory]
+    [InlineData("https://app.asana.com/1/100/project/1002/list?focus=true", "project")]
+    [InlineData("https://app.asana.com/1/100/project/1002/task/2002?focus=true", "task")]
+    public async Task A_link_with_a_query_at_the_end_of_an_approvals_name_leaves_the_name_bold(string address, string kind)
+    {
+        FillLinked("\"num_subtasks\":1");
+        Crawl.Asana.Changed["tasks/2001/subtasks"] = $$"""
+            {"data":[{"gid":"2020","name":{{Json($"Sign off {address}")}},"resource_subtype":"approval","approval_status":"pending","completed":false,"assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
+            """;
+        Crawl.Asana.Changed["tasks/2020/stories"] = """{"data":[{"gid":"4002","type":"comment","text":"Soon","created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
+
+        await LoadAsync();
+
+        string link = await LinkedAsync(kind);
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal($"**Sign off {link}**\n\nSoon", await db.Comments.Where(comment => comment.Body.EndsWith("Soon")).Select(comment => comment.Body).SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_link_with_a_query_at_the_end_of_a_bold_heading_of_a_status_update_leaves_the_heading_bold()
+    {
+        const string heading = "Moved to https://app.asana.com/1/100/project/1002/list?focus=true";
+        Fill(("None", null));
+        Crawl.Asana.Changed["status_updates/1001"] = $$"""{"data":[{"gid":"7001","title":"Week 1","status_type":"on_track","text":{{Json($"{heading}\nAll of it")}},"html_text":{{Json($"<body><strong>{heading}</strong>\nAll of it</body>")}},"created_at":"2025-03-01T09:00:00.000Z"}]}""";
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal($"**Moved to [](hasana:project/{await ProjectIdAsync("1002")})**\n\nAll of it", await db.StatusUpdates.Select(update => update.CurrentProgress).SingleAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("https://app.asana.com/1/100/project/1002/list?focus=true", "project")]
+    [InlineData("https://app.asana.com/1/100/project/1002/task/2002?focus=true", "task")]
+    public async Task The_punctuation_after_a_link_with_a_query_stays_in_the_text(string address, string kind)
+    {
+        FillLinked("\"num_subtasks\":0", $"See {address}, {address}. {address}\u060C {address}\u061B {address}\u061F");
+
+        await LoadAsync();
+
+        string link = await LinkedAsync(kind);
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal($"See {link}, {link}. {link}\u060C {link}\u061B {link}\u061F", await db.Tasks.Where(task => task.AsanaGid == "2001").Select(task => task.Description).SingleAsync(Ct));
+    }
+
     [Fact]
     public async Task A_link_to_a_project_of_an_earlier_load_becomes_a_Mention_and_one_to_a_project_not_in_Hasana_stays()
     {
@@ -242,10 +310,62 @@ public sealed class AsanaMentionImportTests(PostgresContainer postgres) : AsanaG
         Assert.Equal([filler, filler[..^20]], await db.Comments.OrderBy(comment => comment.Id).Select(comment => comment.Body).ToListAsync(Ct));
     }
 
+    [Fact]
+    public async Task Descriptions_verdicts_goals_and_status_updates_cut_to_their_longest_never_end_in_half_a_Mention()
+    {
+        string filler = new('x', TaskItem.MAX_DESCRIPTION_LENGTH - 10);
+        string verdictFiller = new('x', ReviewVerdict.MAX_COMMENT_LENGTH - 10);
+        const string fields = "Region: North";
+        string goalFiller = filler[..^(fields.Length + 2)];
+        Fill(TooLong(filler), "\"num_subtasks\":1");
+        Crawl.Asana.Changed["tasks/2001/subtasks"] = """
+            {"data":[{"gid":"2020","name":"Sign off","resource_subtype":"approval","approval_status":"approved","completed":true,"assignee":{"gid":"601","name":"Nour Aziz"},"num_subtasks":0}]}
+            """;
+        Crawl.Asana.Changed["tasks/2020/stories"] = $$"""{"data":[{"gid":"4002","type":"comment",{{TextOf(TooLong(verdictFiller))}},"created_by":{"gid":"601","name":"Nour Aziz"} }]}""";
+        Crawl.Asana.Changed["status_updates/1001"] = $$"""
+            {"data":[{"gid":"7001","title":"Week 1","status_type":"on_track",{{TextOf(TooLong(filler))}},"created_at":"2025-03-01T09:00:00.000Z"},
+            {"gid":"7002","title":"Week 2","status_type":"on_track",{{TextOf(TooLong(filler, "Next steps\n"))}},"created_at":"2025-03-02T09:00:00.000Z"}]}
+            """;
+        Crawl.OfferGoals(("6001", "Grow", "Art", []));
+        (string goalPlain, string goalHtml) = TooLong(goalFiller);
+        Crawl.DescribeGoal("6001", $$"""{"notes":{{Json(goalPlain)}},"html_notes":{{Json(goalHtml)}},"custom_fields":[{"gid":"9001","name":"Region","display_value":"North"}]}""");
+
+        await LoadAsync();
+
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        Assert.Equal(filler, await DescriptionAsync());
+        Assert.Equal(verdictFiller, await db.ReviewVerdicts.Select(verdict => verdict.Comment).SingleAsync(Ct));
+        Assert.Equal($"{goalFiller}\n\n{fields}", await db.Goals.Select(goal => goal.Description).SingleAsync(Ct));
+        Assert.Equal([(filler, string.Empty), (string.Empty, filler)],
+            (await db.StatusUpdates.OrderBy(update => update.PostedAt).ToListAsync(Ct)).Select(update => (update.CurrentProgress, update.NextSteps)));
+    }
+
     private static string Mention(string address, (string Gid, string Name) user) =>
         $"<a href=\"{address}\" data-asana-gid=\"{user.Gid}\" data-asana-accessible=\"true\" data-asana-type=\"user\" data-asana-dynamic=\"true\">@{user.Name}</a>";
 
     private static string Json(string? text) => JsonSerializer.Serialize(text);
+
+    /// <summary>A text, plain and rich, that starts with <paramref name="start" /> and mentions Lina right after <paramref name="filler" />.</summary>
+    private static (string Plain, string Html) TooLong(string filler, string start = "") =>
+        ($"{start}{filler} {LINA_ADDRESS}", $"<body>{start}{filler} {Mention(LINA_ADDRESS, ("600", "Lina Haddad"))}</body>");
+
+    /// <summary>The JSON members that hold <paramref name="text" />.</summary>
+    private static string TextOf((string Plain, string Html) text) => $"\"text\":{Json(text.Plain)},\"html_text\":{Json(text.Html)}";
+
+    /// <summary>Has Spring release hold a task with the JSON member <paramref name="more" /> and the notes given, and Old site another.</summary>
+    private void FillLinked(string more = "\"num_subtasks\":0", string? notes = null)
+    {
+        Fill((notes ?? string.Empty, null), more);
+        Crawl.Fill("1002", """[{"gid":"2002","name":"Archive it","completed":false,"num_subtasks":0}]""");
+    }
+
+    /// <summary>The Mention of Old site, or of its task when <paramref name="kind" /> is task.</summary>
+    private async Task<string> LinkedAsync(string kind)
+    {
+        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
+        long id = kind == "project" ? await ProjectIdAsync("1002") : await db.Tasks.Where(task => task.AsanaGid == "2002").Select(task => task.Id).SingleAsync(Ct);
+        return $"[](hasana:{kind}/{id})";
+    }
 
     /// <summary>Has Spring release hold one task with the notes given and the JSON member <paramref name="more" />.</summary>
     private void Fill((string Plain, string? Html) notes, string more = "\"num_subtasks\":0") => Crawl.Fill("1001",

@@ -55,7 +55,7 @@ internal sealed class ImportLinks(HasanaDbContext db, IImportedWork imported, IR
     private Task<long[]> PageAfterAsync(long loadId, long after, CancellationToken cancellationToken) =>
         db.Tasks.IgnoreQueryFilters().AsNoTracking()
             .Where(task => task.ImportLoadId == loadId && task.Id > after
-                           && (task.Description.Contains(AsanaTaskLinks.LINK_MARK) || db.Comments.Any(comment => comment.TaskId == task.Id && comment.Body.Contains(AsanaTaskLinks.LINK_MARK))))
+                           && (task.Description.Contains(AsanaLinks.LINK_MARK) || db.Comments.Any(comment => comment.TaskId == task.Id && comment.Body.Contains(AsanaLinks.LINK_MARK))))
             .OrderBy(task => task.Id).Select(task => task.Id).Take(TASKS_PER_PAGE).ToArrayAsync(cancellationToken);
 
     /// <summary>Each task among <paramref name="taskIds" /> paired with each Hasana task it still links to as an Asana task, once, in the order of the tasks.</summary>
@@ -64,7 +64,7 @@ internal sealed class ImportLinks(HasanaDbContext db, IImportedWork imported, IR
         List<(long TaskId, string Text)> texts = (await db.Tasks.IgnoreQueryFilters().AsNoTracking().Where(task => taskIds.Contains(task.Id))
                 .Select(task => new { TaskId = task.Id, Text = task.Description }).ToListAsync(cancellationToken))
             .Select(row => (row.TaskId, row.Text))
-            .Concat((await db.Comments.AsNoTracking().Where(comment => taskIds.Contains(comment.TaskId) && comment.Body.Contains(AsanaTaskLinks.LINK_MARK)).OrderBy(comment => comment.Id)
+            .Concat((await db.Comments.AsNoTracking().Where(comment => taskIds.Contains(comment.TaskId) && comment.Body.Contains(AsanaLinks.LINK_MARK)).OrderBy(comment => comment.Id)
                     .Select(comment => new { comment.TaskId, Text = comment.Body }).ToListAsync(cancellationToken))
                 .Select(row => (row.TaskId, row.Text)))
             .ToList();
@@ -77,9 +77,9 @@ internal sealed class ImportLinks(HasanaDbContext db, IImportedWork imported, IR
     /// <summary>Writes the links of the tasks with the ids <paramref name="taskIds" /> as Mentions and relates what they newly mention, holding the mentioned tasks too.</summary>
     private async Task LinkPageAsync(long[] taskIds, CancellationToken cancellationToken)
     {
-        List<TaskItem> tasks = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.Description.Contains(AsanaTaskLinks.LINK_MARK))
+        List<TaskItem> tasks = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.Description.Contains(AsanaLinks.LINK_MARK))
             .ToListAsync(cancellationToken);
-        List<Comment> comments = await db.Comments.Where(comment => taskIds.Contains(comment.TaskId) && comment.Body.Contains(AsanaTaskLinks.LINK_MARK)).OrderBy(comment => comment.Id)
+        List<Comment> comments = await db.Comments.Where(comment => taskIds.Contains(comment.TaskId) && comment.Body.Contains(AsanaLinks.LINK_MARK)).OrderBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         Dictionary<string, long> taskIdsByGid = await TaskIdsAsync(tasks.Select(task => task.Description).Concat(comments.Select(comment => comment.Body)), cancellationToken);
         if (taskIdsByGid.Count == 0)

@@ -1,14 +1,10 @@
 using System.Text.RegularExpressions;
-using Hasana.Domain.Comments;
 
 namespace Hasana.Infrastructure.Extensions;
 
 /// <summary>Helpers for the Markdown an import makes of Asana's texts.</summary>
 internal static partial class AsanaMarkdownExtensions
 {
-    /// <summary>The Mention of <paramref name="link" />, as it is stored.</summary>
-    public static string ToMarkdown(this MentionLink link) => $"[]({link.ToAddress()})";
-
     /// <summary><paramref name="markdown" /> with each exclamation mark right before a Mention kept a character of the text.</summary>
     public static string KeepExclamationMarks(this string markdown) => PictureMark().Replace(markdown, @"\!");
 
