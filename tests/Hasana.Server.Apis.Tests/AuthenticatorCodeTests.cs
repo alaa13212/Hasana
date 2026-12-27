@@ -432,7 +432,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         Outbox outbox = server.Outbox;
         await using Install install = await InviteOmarAsync(server, postgres.NewAdminBrowser());
         string secret = await install.OmarAddsACodeAsync();
-        await install.Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = install.OmarEmail }, Ct);
+        await install.Server.RequestPasswordResetAsync(install.OmarEmail);
 
         CookieContainer browser = new();
         await install.Server.Api<IPasswordResetService>(browser).ResetAsync(

@@ -406,9 +406,8 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
 
     private async Task<SavedPassword> ResetInAsync(CookieContainer browser, string email)
     {
-        IPasswordResetService resets = _server.Api<IPasswordResetService>(browser);
-        await resets.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
-        return await resets.ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
+        await _server.RequestPasswordResetAsync(email);
+        return await _server.Api<IPasswordResetService>(browser).ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(email.ToLowerInvariant()), Password = NEW_PASSWORD }, Ct);
     }
 
     private async Task TakeAdminAwayAsync()

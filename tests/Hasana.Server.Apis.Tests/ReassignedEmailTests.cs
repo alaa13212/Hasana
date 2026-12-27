@@ -303,7 +303,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         await Server.Api<IInviteService>(new CookieContainer()).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
     }
 
-    private Task RequestResetAsync(string email) => Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+    private Task RequestResetAsync(string email) => Server.RequestPasswordResetAsync(email);
 
     /// <summary>A new password for the last link sent to the old email.</summary>
     private PasswordResetForm ResetForm() => new() { Token = Outbox.LastTokenTo(OLD), Password = InviteTests.INVITED_PASSWORD };

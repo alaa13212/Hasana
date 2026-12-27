@@ -225,6 +225,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<IPasswordResetQueue, PasswordResetQueue>();
+        services.AddJob<SendPasswordReset, SendPasswordResetHandler>();
         services.AddScoped<IPersonLanguageService, PersonLanguageService>();
         services.AddScoped<ILetterShortcutService, LetterShortcutService>();
         services.AddSingleton(EmailSettings.Read(configuration));
