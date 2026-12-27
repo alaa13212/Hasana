@@ -69,7 +69,7 @@ else
             }
             else
             {
-                PersonDetail shown = ShownSort == TaskSort.DueDate ? Page.ByDueDate() : Page;
+                PersonDetail shown = Sorted(Page);
                 @if (shown.Groups.Count == 0)
                 {
                     <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered && shown.CompletedThisWeek.Count == 0 ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
@@ -98,7 +98,7 @@ else
                 else if (shown.Groups.Count > 0 || shown.CompletedThisWeek.Count > 0)
                 {
                     <div class="task-table my-task-table">
-                        <TaskRowEditing Source="@(_page.Read ?? Page)" MakeAtOnce="(change, send) => _page.MakeAsync(page => page.WithRow(change), send)" Tasks="AllRows(Page).Select(row => row.Task)" OnChanged="ReloadAsync">
+                        <TaskRowEditing @ref="_editing" Source="@(_page.Read ?? Page)" MakeAtOnce="(change, send) => _page.MakeAsync(page => page.WithRow(change), send)" Tasks="AllRows(Page).Select(row => row.Task)" OnChanged="ReloadAsync">
                             <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                             @foreach (PersonTaskGroup group in shown.Groups)
                             {
@@ -140,6 +140,7 @@ else
 
     private OpenTaskPane? _pane;
     private StatusGuard _guard = null!;
+    private TaskRowEditing? _editing;
     private readonly ShownWithChanges<PersonDetail> _page;
     private bool _isPhone;
 
@@ -240,7 +241,7 @@ else
     };
 
     private RenderFragment Rows(IReadOnlyList<PersonTaskRow> rows) =>
-        @<ItemList TItem="PersonTaskRow" Items="rows" EmptyText="" IsPlain="true" ItemId="RowId" ItemKey="row => row.Task.Id" ItemClass="@(row => $"row-linked {StateOf(row, "task-row-open")}")">
+        @<ItemList TItem="PersonTaskRow" Items="ShownNow(rows)" EmptyText="" IsPlain="true" ItemId="RowId" ItemKey="row => row.Task.Id" ItemClass="@(row => $"row-linked {StateOf(row, "task-row-open")}")">
             <ItemTemplate Context="row">
                 <div class="task-cell-name">
                     <CompletionCheck Task="row.Task" CanEdit="row.CanChange" OnToggle="isDone => ToggleAsync(row, isDone)"/>
@@ -280,6 +281,13 @@ else
         .. page.Groups.Where(group => IsBoard || !_folded.Contains(group.Kind)).SelectMany(group => group.Rows.Select(row => TargetOf(row, group.Kind.ToString()))),
         .. IsCompletedOpen ? page.CompletedThisWeek.Select(row => TargetOf(row, COMPLETED_KEY)) : [],
     ];
+
+    /// <summary><paramref name="page" /> in the order the reader picked.</summary>
+    private PersonDetail Sorted(PersonDetail page) => ShownSort == TaskSort.DueDate ? page.ByDueDate() : page;
+
+    /// <summary>Those of <paramref name="rows" /> that show now.</summary>
+    private IReadOnlyList<PersonTaskRow> ShownNow(IReadOnlyList<PersonTaskRow> rows) =>
+        _editing?.ShownNow(rows, row => row.Task.Id, () => VisibleRows(Sorted(Page!)).Select(row => row.Id)) ?? rows;
 
     private ShortcutTarget TargetOf(PersonTaskRow row, string column) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
     {
