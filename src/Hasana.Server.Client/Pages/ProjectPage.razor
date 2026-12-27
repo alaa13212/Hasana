@@ -155,6 +155,13 @@ else
                     </div>
                 </div>
             }
+            else if ((IsTimeline || IsCalendar) && IsPhone)
+            {
+                <div class="view-toolbar">
+                    @Narrowed
+                    @FilterTools(detail)
+                </div>
+            }
             else if (IsTimeline || IsCalendar)
             {
                 @Narrowed
@@ -185,11 +192,11 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
-                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
+                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)

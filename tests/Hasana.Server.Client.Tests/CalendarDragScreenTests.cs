@@ -10,6 +10,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -21,6 +22,7 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     private const string THIS_WEEK = "calendar-2026-12-06";
     private const string PANEL = "#calendar-unscheduled";
     private const string ADD_TENTH = "#calendar-add-2026-12-10";
+    private const string PHONE_ADD = "#calendar-phone-add";
     private const string NEW_NAME = "#quick-add-none";
 
     private static readonly string CALENDAR_PATH = ProjectLink.CalendarPathOf(DefaultServerAnswers.LAUNCH);
@@ -415,11 +417,104 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { CanAddOwn = false });
 
-        Assert.Empty(ShowKeepingOffers(CALENDAR_PATH).FindAll(".calendar-add"));
+        Assert.Empty(ShowKeepingOffers(CALENDAR_PATH).FindAll($".calendar-add, {PHONE_ADD}"));
+    }
+
+    [Theory]
+    [InlineData("en", "Add task", "Add a task on Thursday 10 December", "Cancel")]
+    [InlineData("ar", "إضافة مهمة", "إضافة مهمة في الخميس 10 ديسمبر", "إلغاء")]
+    public async Task On_a_phone_the_chosen_day_adds_the_readers_own_task_which_shows_there_at_once(string code, string words, string label, string cancel)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers($"{CALENDAR_PATH}&day=2026-12-10");
+        Assert.Equal((words, label), (page.Find(PHONE_ADD).TextContent.Trim(), page.Find(PHONE_ADD).GetAttribute("aria-label")));
+
+        await page.Find(PHONE_ADD).ClickAsync();
+
+        Assert.Equal(cancel, page.Find(PHONE_ADD).TextContent.Trim());
+        Assert.Equal(NEW_NAME[1..], Elements.Focused[^1]);
+        Assert.Single(page.FindAll(NEW_NAME));
+
+        await page.Find(NEW_NAME).ChangeAsync("Ink the hero");
+        await page.Find("#calendar-phone form").SubmitAsync();
+
+        Assert.Equal(TENTH, Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default))).OwnDueDate);
+        Assert.Empty(page.FindAll("#calendar-phone form"));
+        Assert.Contains("Ink the hero", page.Find("#calendar-chosen").TextContent, StringComparison.Ordinal);
+
+        adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        page.WaitForAssertion(() => Assert.Equal("Ink the hero", page.Find($"#calendar-phone {NEW_NAME}").GetAttribute("value")));
     }
 
     [Fact]
-    public void A_phone_has_nothing_to_drag_or_add_and_lists_the_undated_tasks()
+    public async Task On_a_phone_the_task_being_added_goes_with_the_reader_to_another_day_and_is_left_by_the_same_button()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 50);
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers($"{CALENDAR_PATH}&day=2026-12-10");
+        await page.Find(PHONE_ADD).ClickAsync();
+        await page.Find(PHONE_ADD).ClickAsync();
+        Assert.Empty(page.FindAll(NEW_NAME));
+
+        await page.Find(PHONE_ADD).ClickAsync();
+        await page.Find(NEW_NAME).ChangeAsync("Ink the hero");
+        await page.Find("#calendar-day-2026-12-17").ClickAsync();
+        await page.Find("#calendar-phone form").SubmitAsync();
+
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal(("Ink the hero", new DateOnly(2026, 12, 17)), (sent.Name, sent.OwnDueDate));
+        Assert.Equal(PHONE_ADD[1..], Elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", -80, 10, "January 2027")]
+    [InlineData("en", 80, -10, "November 2026")]
+    [InlineData("ar", 80, 10, "يناير 2027")]
+    [InlineData("en", -80, 60, "December 2026")]
+    [InlineData("en", -20, 0, "December 2026")]
+    public async Task On_a_phone_a_swipe_along_the_days_turns_the_month(string code, double along, double down, string month)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+
+        await page.Find(".calendar-days").TriggerEventAsync("ontouchstart", new TouchEventArgs { Touches = [new TouchPoint { ClientX = 200, ClientY = 300 }] });
+        await page.Find(".calendar-days").TriggerEventAsync("ontouchend", new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 200 + along, ClientY = 300 + down }] });
+
+        Assert.Equal(month, page.Find("#calendar-heading").TextContent);
+    }
+
+    [Fact]
+    public async Task Today_stands_with_the_chosen_day_of_a_phone_only_while_that_is_another()
+    {
+        UseLanguage("en");
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers($"{CALENDAR_PATH}&day=2026-12-10");
+
+        await page.Find("#calendar-phone-today").ClickAsync();
+
+        Assert.Equal("true", page.Find("#calendar-day-2026-12-08").GetAttribute("aria-pressed"));
+        Assert.Empty(page.FindAll("#calendar-phone-today"));
+    }
+
+    [Theory]
+    [InlineData("calendar", true)]
+    [InlineData("calendar", false)]
+    [InlineData("timeline", true)]
+    [InlineData("timeline", false)]
+    public void On_a_phone_what_picks_the_tasks_shares_one_line_with_the_common_filters(string view, bool isPhone)
+    {
+        UseLanguage("en");
+        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument { IsPhone = isPhone });
+
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(view == "calendar" ? CALENDAR_PATH : ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
+
+        Assert.Equal(isPhone ? 1 : 0, page.FindAll(".filter-bar + .view-tools > #show-tasks-button").Count);
+        Assert.Single(page.FindAll("#show-tasks-button"));
+        Assert.Single(page.FindAll("#filter-button"));
+    }
+
+    [Fact]
+    public void A_phone_has_nothing_to_drag_and_lists_the_undated_tasks()
     {
         UseLanguage("en");
 

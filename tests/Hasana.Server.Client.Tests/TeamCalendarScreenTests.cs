@@ -38,6 +38,20 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
     }
 
     [Fact]
+    public async Task On_a_phone_what_picks_the_tasks_leaves_the_line_of_the_tabs_for_that_of_the_common_filters()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TeamCalendarPage> page = Show();
+        Assert.Single(page.FindAll(".view-bar #show-tasks-button"));
+
+        await page.InvokeAsync(() => Document.ResizeAsync(true));
+
+        Assert.Single(page.FindAll(".filter-bar + .view-tools #show-tasks-button"));
+        Assert.Empty(page.FindAll(".view-bar :is(#show-tasks-button, #filter-button)"));
+        Assert.Single(page.FindAll(".view-bar #view-menu"));
+    }
+
+    [Fact]
     public void Someone_with_no_part_in_the_team_has_its_Calendar_but_not_its_Workload()
     {
         UseLanguage("en");

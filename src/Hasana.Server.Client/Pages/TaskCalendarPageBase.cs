@@ -62,10 +62,12 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
 
     protected TaskCalendarPageBase() => _source = new ShownWithChanges<CalendarSource>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
 
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         Task taking = TakeCalendarAsync();
-        return IsCalendar ? taking : Task.CompletedTask;
+        await base.OnInitializedAsync();
+        if (IsCalendar)
+            await taking;
     }
 
     protected override void ShowAfresh()

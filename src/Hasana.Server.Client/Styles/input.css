@@ -181,6 +181,29 @@
     to { mask-position: 100% 0; }
 }
 
+/* How wide the two edges of a line that scrolls sideways fade: nothing at an end it has reached. */
+@property --fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes fade-start {
+    from { --fade-start: 0px; }
+    to { --fade-start: 2.25rem; }
+}
+
+@keyframes fade-end {
+    from { --fade-end: 2.25rem; }
+    to { --fade-end: 0px; }
+}
+
 @layer components {
     .rich-text {
         overflow-wrap: anywhere;
@@ -2185,6 +2208,10 @@
         max-inline-size: min(18rem, 100%);
     }
 
+    .search-chip-name {
+        display: none;
+    }
+
     /* The number's name is what tells this chip from another, so where they came from gives way first. */
     .search-chip.is-report {
         max-inline-size: calc(100% - 8rem);
@@ -2220,6 +2247,17 @@
         .search-field:not(.flex-wrap) .search-chip,
         .search-field .search-chip.is-report {
             max-inline-size: 55%;
+        }
+
+        /* The name alone says where the search looks, and leaves room to type. */
+        .search-field:not(.flex-wrap) #search-chip-scope {
+            display: none;
+        }
+
+        .search-field:not(.flex-wrap) .search-chip-name {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         /* The bar stays one line high. */
@@ -3482,6 +3520,24 @@
 
     .report-tools {
         flex-wrap: wrap;
+    }
+
+    /* On a phone the periods are one line that scrolls. */
+    @media (width < 40rem) {
+        #report-period {
+            flex-wrap: nowrap;
+            max-inline-size: 100%;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        #report-period > .btn {
+            flex: none;
+        }
+
+        #report-period > .btn:checked:nth-of-type(n + 3) {
+            scroll-initial-target: nearest;
+        }
     }
 
     .report {
@@ -5823,9 +5879,32 @@
         flex: none;
     }
 
-    /* A page opened on a tab past the edge shows that tab. */
-    .view-bar > .tabs > .tab-active {
+    /* A page opened on a tab past the edge shows that tab; the first four fit any phone without scrolling. */
+    .view-bar > .tabs > .tab-active:nth-of-type(n + 5),
+    #team-views > .tab-active:nth-of-type(n + 4) {
         scroll-initial-target: nearest;
+    }
+
+    /* A line that scrolls sideways fades at each side where it goes on. */
+    .view-bar > .tabs,
+    .filter-bar > .quick-filters,
+    #report-period {
+        scroll-padding-inline: 2.5rem;
+    }
+
+    @supports (animation-timeline: scroll(self inline)) {
+        .view-bar > .tabs,
+        .filter-bar > .quick-filters,
+        #report-period {
+            mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+            animation: fade-start linear both, fade-end linear both;
+            animation-timeline: scroll(self inline), scroll(self inline);
+            animation-range: 0 2.25rem, calc(100% - 2.25rem) 100%;
+        }
+
+        [dir=rtl] :is(.view-bar > .tabs, .filter-bar > .quick-filters, #report-period) {
+            mask-image: linear-gradient(to left, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+        }
     }
 
     #view-gone {
@@ -5930,6 +6009,51 @@
     .add-task > .dropdown > .btn {
         border-start-start-radius: 0;
         border-end-start-radius: 0;
+    }
+
+    @media (pointer: coarse) {
+        .view-toolbar .add-task > .dropdown > .btn.btn-sm.btn-square {
+            min-block-size: 2.95rem;
+        }
+    }
+
+    /* On a phone what a page adds is a round button where the thumb is; it makes way for the keyboard, the bar of a Selection and an open pane. */
+    @media (width < 40rem) {
+        .view-toolbar > .add-task {
+            display: contents;
+        }
+
+        .view-toolbar > .add-task > .dropdown {
+            display: none;
+        }
+
+        :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary:has(> .icon:first-child) {
+            position: fixed;
+            inset-block-end: calc(var(--foot) + 1rem);
+            inset-inline-end: 1rem;
+            z-index: 13;
+            inline-size: 3.6rem;
+            block-size: 3.6rem;
+            padding: 0;
+            border-radius: 9999px;
+            box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+            font-size: 0;
+            gap: 0;
+        }
+
+        :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary > .icon:first-child {
+            inline-size: 1.5rem;
+            block-size: 1.5rem;
+        }
+
+        body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus, .selection-bar) :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary:has(> .icon:first-child) {
+            display: none;
+        }
+
+        /* The last of the page scrolls clear of the button. */
+        .page-content:has(> .view-toolbar) {
+            padding-block-end: 5.5rem;
+        }
     }
 
     .view-toolbar > .select {
@@ -8320,15 +8444,29 @@
         }
     }
 
-    /* On a phone the filters take a line of their own under the tools, the common ones on one line that scrolls. */
+    /* On a phone the common filters scroll on one line with the tools, and the other filters set go under them. */
     @media (width < 40rem) {
         .view-toolbar:has(> .filter-bar) {
             flex-wrap: wrap;
         }
 
         .view-toolbar > .filter-bar {
+            display: contents;
+        }
+
+        .view-toolbar > .filter-bar > .quick-filters {
+            flex: 1 1 0;
+        }
+
+        .view-toolbar > .filter-bar > :not(.quick-filters) {
             order: 1;
             flex-basis: 100%;
+        }
+
+        .view-toolbar > .view-tools {
+            flex: none;
+            flex-wrap: nowrap;
+            gap: 0;
         }
 
         .filter-bar > .quick-filters {
@@ -12235,6 +12373,18 @@
         font-weight: 500;
     }
 
+    /* On a phone the box needs the room of the words. */
+    @media (width < 40rem) {
+        .inline-add .quick-add-template > .btn-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
     .inline-add > .dropdown {
         order: 1;
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
@@ -12870,6 +13020,10 @@
     }
 
     @media (width < 40rem) {
+        .timeline-tools {
+            display: contents;
+        }
+
         .timeline-tools > :not(.view-tools, .add-task, .modal) {
             display: none;
         }
@@ -13922,6 +14076,38 @@
         font-weight: 600;
     }
 
+    /* What a day offers stands at the end of its heading, and stays in sight with it. */
+    .agenda-head {
+        display: contents;
+    }
+
+    .agenda-head:has(> .agenda-tools) {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        padding-block: 0.25rem;
+        padding-inline-end: 0.35rem;
+        border-block-end: 1px solid var(--color-base-300);
+        background: var(--color-base-200);
+    }
+
+    .agenda-head:has(> .agenda-tools) > .agenda-heading {
+        flex: 1;
+        position: static;
+        min-inline-size: 0;
+        border: none;
+    }
+
+    .agenda-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
     .agenda-heading[aria-current] {
         color: var(--color-primary);
     }
@@ -14489,22 +14675,60 @@
 
         .calendar-phone {
             display: block;
+            margin-block-start: -0.6rem;
         }
 
-        /* The month and the filter share the first line, Today and the choice of month or week the second. */
-        .calendar-heading {
-            flex: 1 1 50%;
-            min-inline-size: 0;
+        /* One line: the month between its two arrows, then the choice of month or week. The day chosen brings Today and adding a task. */
+        .calendar-tools {
+            flex-wrap: nowrap;
+            gap: 0;
         }
 
-        #calendar-today,
-        #calendar-span {
+        .calendar-tools > :is(.calendar-add-anywhere, #calendar-today) {
+            display: none;
+        }
+
+        .calendar-turn {
+            display: contents;
+        }
+
+        .calendar-turn > :first-child {
+            margin-inline-start: -0.65rem;
+        }
+
+        .calendar-turn > :last-child {
             order: 1;
         }
 
+        .calendar-heading {
+            min-inline-size: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .calendar-tools > :is(#calendar-span, .view-tools) {
+            order: 2;
+        }
+
         #calendar-span {
+            flex: none;
             margin-inline-start: auto;
         }
+    }
+
+    /* A finger scrolls the page up and down over the days, and turns the month along them. */
+    .calendar-phone > .calendar-days {
+        touch-action: pan-y;
+        user-select: none;
+    }
+
+    .calendar-phone .calendar-add-card {
+        inline-size: auto;
+        border: none;
+        border-block-end: 1px solid var(--color-base-300);
+        border-radius: 0;
+        box-shadow: none;
     }
 
     .calendar-days > .calendar-day-name {
