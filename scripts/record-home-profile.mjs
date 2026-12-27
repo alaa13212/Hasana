@@ -4,12 +4,10 @@
 //   docker build --build-arg CLIENT="-p:WasmProfilers=aot -p:EnableDiagnostics=false" -t hasana-record .
 // Run: node scripts/record-home-profile.mjs <address of that Hasana> <path of the browser>
 // and sign in, in the window that opens.
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { openBrowser } from "./browser.mjs";
 
 const PROFILE = fileURLToPath(new URL("../src/Hasana.Server.Client/Build/home.aotprofile", import.meta.url));
 
@@ -26,36 +24,7 @@ if (!address || !browserPath) {
     process.exit(1);
 }
 
-const folder = mkdtempSync(join(tmpdir(), "hasana-record-"));
-const browser = spawn(browserPath, ["--remote-debugging-port=0", `--user-data-dir=${folder}`, "--no-first-run", "about:blank"]);
-const portFile = join(folder, "DevToolsActivePort");
-while (!existsSync(portFile))
-    await sleep(200);
-
-const [port] = readFileSync(portFile, "utf8").split("\n");
-const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(target => target.type === "page");
-const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise(resolve => socket.addEventListener("open", resolve, { once: true }));
-
-const answers = new Map();
-let lastId = 0;
-socket.addEventListener("close", () => {
-    console.error("The browser closed before the recording was complete.");
-    process.exit(1);
-});
-socket.addEventListener("message", ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.method === "Fetch.requestPaused")
-        addSettings(message.params);
-
-    answers.get(message.id)?.(message.result ?? {});
-    answers.delete(message.id);
-});
-
-function send(method, params = {}) {
-    socket.send(JSON.stringify({ id: ++lastId, method, params }));
-    return new Promise(resolve => answers.set(lastId, resolve));
-}
+const { send, on, read, until, close } = await openBrowser(browserPath, false);
 
 /** Adds the recorder's settings to the runtime's own, which dotnet.js holds. */
 async function addSettings({ requestId, responseHeaders }) {
@@ -71,20 +40,7 @@ async function addSettings({ requestId, responseHeaders }) {
     });
 }
 
-async function read(expression) {
-    return (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
-}
-
-async function until(expression) {
-    for (;;) {
-        const value = await read(expression);
-        if (value)
-            return value;
-
-        await sleep(500);
-    }
-}
-
+on("Fetch.requestPaused", addSettings);
 const IS_HOME_OPEN = "location.pathname === '/' && !!document.querySelector('#search-box')";
 await send("Network.enable");
 await send("Network.setBypassServiceWorker", { bypass: true });
@@ -106,5 +62,5 @@ for (let start = 0; start < length; start += PART_BYTES) {
 const profile = Buffer.concat(parts);
 writeFileSync(PROFILE, profile);
 console.log(`Wrote ${profile.length} bytes to ${PROFILE}.`);
-browser.kill();
+close();
 process.exit(0);
