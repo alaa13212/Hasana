@@ -85,7 +85,7 @@
                         {
                             @Localizer[NothingListedKey]
                         }
-                        else if (IsTasksOnly)
+                        else if (IsTasksOnly && (Query.Where is not null || Query.Text.Length == 0))
                         {
                             @Localizer["NoFilterResults"]
                         }
@@ -98,8 +98,8 @@
 
                 @if (Results.Near is { } near)
                 {
-                    <p id="search-near" class="text-muted">
-                        @Localizer.WithUserText($"SearchNear{near}", Query.Text)
+                    <p id="search-near" class="text-muted flex flex-wrap items-baseline gap-x-2">
+                        <span>@Localizer.WithUserText($"SearchNear{near}", Query.Text)</span>
                         @if (Query.Scope is not null)
                         {
                             <a id="search-everywhere" class="link text-sm" href="@AddressOf(Query.In(null))">@Localizer["SearchEverywhere"]</a>

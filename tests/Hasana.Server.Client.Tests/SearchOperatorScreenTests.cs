@@ -348,7 +348,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 
-        page.WaitForAssertion(() => Assert.Equal("No tasks match this filter.", page.Find("#search-empty").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Nothing matches “rig”.", page.Find("#search-empty").TextContent.Trim()));
         SearchForm form = Assert.Single(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)));
         Assert.Equal(("rig", "project:5"), (form.Text, form.Scope!.Write()));
         Assert.Empty(page.FindAll("#search-all-results"));

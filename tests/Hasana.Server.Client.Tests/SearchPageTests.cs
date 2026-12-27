@@ -434,6 +434,19 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#search-empty"));
     }
 
+    [Theory]
+    [InlineData("?q=rig&scope=project%3A2", "Nothing matches “rig”.")]
+    [InlineData("?scope=project%3A2", "No tasks match this filter.")]
+    public void A_search_within_a_place_that_finds_nothing_names_the_words_it_looked_for(string address, string expected)
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.ROUTE + address);
+
+        page.WaitForAssertion(() => Assert.Equal(expected, WithoutIsolation(page.Find("#search-empty").TextContent)));
+    }
+
     [Fact]
     public void Words_that_find_nothing_at_all_say_so_under_the_box()
     {

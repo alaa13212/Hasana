@@ -3884,9 +3884,12 @@
     }
 
     /* Under a task that a Report's number counts, each of its reviews counted. */
-    .list-row > .found-excerpt {
+    .item-table .list-row > .found-excerpt {
         grid-area: 2 / 1 / auto / -1;
         flex: 1 0 100%;
+        min-block-size: 0;
+        margin-block-start: -0.45rem;
+        padding-block-end: 0.55rem;
         padding-inline-start: var(--item-indent, 1.8rem);
     }
 
@@ -11260,6 +11263,11 @@
         /* The row itself is indented here. */
         .list-row > .reported-reviews {
             padding-inline-start: 0;
+        }
+
+        .item-table .list-row > .found-excerpt {
+            margin-block-start: 0;
+            padding: 0;
         }
 
         .item-table.item-table .item-cell:has(> .avatar-initials) {

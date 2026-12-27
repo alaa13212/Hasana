@@ -14439,4 +14439,10 @@
   <data name="SearchEverywhere" xml:space="preserve">
     <value>ابحث في مساحة العمل كلها</value>
   </data>
+  <data name="FilterWordsLate" xml:space="preserve">
+    <value>متأخرة، فات موعدها، تجاوزت الموعد</value>
+  </data>
+  <data name="FilterWordsUnassigned" xml:space="preserve">
+    <value>بلا مسؤول، غير مسندة، لا أحد</value>
+  </data>
 </root>

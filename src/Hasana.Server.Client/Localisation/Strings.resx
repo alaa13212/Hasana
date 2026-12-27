@@ -14439,4 +14439,10 @@
   <data name="SearchEverywhere" xml:space="preserve">
     <value>Search the whole workspace</value>
   </data>
+  <data name="FilterWordsLate" xml:space="preserve">
+    <value>overdue, past due, delayed</value>
+  </data>
+  <data name="FilterWordsUnassigned" xml:space="preserve">
+    <value>unassigned, nobody, no one</value>
+  </data>
 </root>
