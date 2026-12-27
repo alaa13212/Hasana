@@ -122,8 +122,8 @@ internal sealed class TaskFacets(HasanaDbContext db, IProjectAccess access, IVis
     }
 
     private static List<DependencyView> ViewsOf(List<DependencyEntry> entries) =>
-        entries.OrderByDescending(entry => entry.IsOpen).ThenBy(entry => entry.Name, StringComparer.Ordinal).ThenBy(entry => entry.TaskId)
-            .Select(entry => DependencyView.From(new DependencySide(entry.TaskId, entry.Name, entry.Type, entry.IsOpen, entry.IsReadable), entry.CanChange)).ToList();
+        entries.Select(entry => DependencyView.From(new DependencySide(entry.TaskId, entry.Name, entry.Type, entry.IsOpen, entry.IsReadable), entry.CanChange))
+            .OrderByDescending(view => view.IsOpen).ThenBy(view => view.TaskId is null).ThenBy(view => view.Name, StringComparer.Ordinal).ThenBy(view => view.TaskId).ThenBy(view => view.Type).ToList();
 
     /// <summary>The task at the other end of a dependency, whether it blocks the task asked about, whether it is open, whether the caller may read it, the team of its project, whether the caller holds it and whether the caller may change the dependency.</summary>
     private sealed record DependencyEntry(bool IsBlocking, long TaskId, string Name, DependencyType Type, bool IsOpen, bool IsReadable, long TeamId, bool IsHeld)
