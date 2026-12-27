@@ -28,8 +28,6 @@ on("Runtime.consoleAPICalled", ({ type, args }) => {
 });
 await send("Runtime.enable");
 await send("Page.enable");
-// Without this a browser whose window is not in front tells no element that it got the focus.
-await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
 
 function fail(message) {
@@ -49,8 +47,7 @@ async function call(method, ...args) {
 
 async function mustSee(expression, what) {
     if (!await until(expression, PAGE_MS))
-        fail(`${what} did not show within ${PAGE_MS / 1000} s. The page shows: ${await read("document.body.innerText.slice(0, 500)")}
-Focus: ${await read("document.hasFocus() + ' ' + (document.activeElement?.id || document.activeElement?.tagName)")}`);
+        fail(`${what} did not show within ${PAGE_MS / 1000} s. The page shows: ${await read("document.body.innerText.slice(0, 500)")}`);
 }
 
 /** Waits until a page has a heading, everything it reads and the text given. */
@@ -91,7 +88,7 @@ if (!(runtimeBytes > MIN_RUNTIME_BYTES))
 await send("Page.navigate", { url: new URL(projectPath, address).href });
 await mustOpen(projectPath, TASK);
 await read("document.querySelector('.task-item a.task-name, .task-item [id^=task-name-]').click()");
-await mustSee("!!document.querySelector('#comment-body')", "The comment field of an opened task");
+await mustSee("!!document.querySelector('#comment-body:enabled')", "The comment field of an opened task");
 await read("document.querySelector('#comment-body').focus()");
 await mustSee("!!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
 await read("document.querySelector('#comment-form [contenteditable=true]').focus()");
