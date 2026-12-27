@@ -213,9 +213,11 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         }
     }
 
+    /// <summary>What GitHub says of <paramref name="pull" />; throws when it cannot be read, or when it holds a null review that may be the objection which decides the outcome.</summary>
     private static PullRequestSnapshot SnapshotOf(JsonElement pull, DateTimeOffset askedAt)
     {
-        List<SnapshotReview> reviews = NodesOf(pull.GetProperty("latestOpinionatedReviews"))
+        JsonElement given = pull.GetProperty("latestOpinionatedReviews");
+        List<SnapshotReview> reviews = NodesOf(given)
             .Select(ReviewOf)
             .OfType<SnapshotReview>()
             .ToList();
@@ -238,6 +240,10 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             "REVIEW_REQUIRED" => ReviewDecision.ReviewRequired,
             _ => null,
         };
+        bool isDecidedByReviews = state == PullRequestState.Open && (decision is null or ReviewDecision.ChangesRequested);
+        if (isDecidedByReviews && NodesOf(given).Count() < given.GetProperty("nodes").GetArrayLength())
+            throw new InvalidOperationException("GitHub hides a review that may decide the outcome.");
+
         return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, askedAt);
     }
 

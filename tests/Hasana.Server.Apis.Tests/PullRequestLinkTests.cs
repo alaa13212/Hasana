@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -75,6 +76,21 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         GitHub.IsDown = barred is null;
         if (barred is { } status)
             GitHub.Barred[REPOSITORY] = status;
+
+        Assert.Equal(Refusal.GitHubUnreachable, await PassTimeUntilAsync(TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)))));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("CHANGES_REQUESTED")]
+    public async Task A_null_review_that_may_be_the_deciding_objection_leaves_the_pull_request_unread(string? decision)
+    {
+        FakePullRequest pull = GitHub.Pull(7);
+        pull.Decision = decision;
+        pull.Review("octocat", "APPROVED");
+        JsonObject reply = pull.ToJson();
+        reply["latestOpinionatedReviews"]!["nodes"]!.AsArray().Add(null);
+        pull.Recorded = reply;
 
         Assert.Equal(Refusal.GitHubUnreachable, await PassTimeUntilAsync(TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)))));
     }

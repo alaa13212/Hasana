@@ -668,10 +668,11 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Null_reviews_and_review_requests_in_a_reply_are_passed_over()
+    public async Task Null_reviews_and_review_requests_in_a_reply_are_passed_over_when_GitHub_decides()
     {
         await ConnectAsync();
         FakePullRequest pull = GitHub.Pull(7);
+        pull.Decision = "REVIEW_REQUIRED";
         pull.Review("octocat", "CHANGES_REQUESTED");
         pull.Requested.Add("hubot");
         JsonObject reply = pull.ToJson();
@@ -682,7 +683,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await RequestAsync(Linked(pull));
 
         DeliverableView read = await OnlyAsync();
-        Assert.Equal(ReviewOutcome.ChangesRequested, read.Outcome);
+        Assert.Equal(ReviewOutcome.Pending, read.Outcome);
         Assert.Equal("octocat", Assert.Single(read.Rounds[^1].GitHubReviews!).Login);
         Assert.Equal(["hubot"], read.PullRequest!.RequestedNames);
     }
