@@ -91,7 +91,7 @@ public sealed record Notice
     /// <summary>Whether the words of the decider mention the recipients or their team, rather than the context of the Decision request; false for any other kind.</summary>
     public bool IsMentionedInAnswer { get; init; }
 
-    /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task; false for a passed Triage target and a Milestone that time made late.</summary>
+    /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task but the earlier reminders it replaces; false for a passed Triage target and a Milestone that time made late.</summary>
     public bool IsReminder { get; init; }
 
     /// <summary>Whether Notice channels send it from the Reminder hour on: Hasana made it as a day started, or a Rule did as a day it waited for came.</summary>

@@ -41,11 +41,15 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     private static readonly Func<TaskItem, bool> WAITS_IN_INTAKE = IS_IN_INTAKE.Compile();
 
-    /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
-    private static readonly Expression<Func<TaskItem, DateOnly, bool>> MILESTONE_LATE_NEWS =
-        (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today && task.MilestoneLateToldFor != task.DueDate;
+    /// <summary>Whether a task is an open Milestone whose date is before the given day.</summary>
+    private static readonly Expression<Func<TaskItem, DateOnly, bool>> LATE_MILESTONE = (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today;
 
-    private static readonly Func<TaskItem, DateOnly, bool> HAS_MILESTONE_LATE_NEWS = MILESTONE_LATE_NEWS.Compile();
+    private static readonly Func<TaskItem, DateOnly, bool> IS_LATE_MILESTONE = LATE_MILESTONE.Compile();
+
+    /// <summary>Whether nobody was told yet of the task's date passing.</summary>
+    private static readonly Expression<Func<TaskItem, bool>> MILESTONE_LATE_UNTOLD = task => task.MilestoneLateToldFor != task.DueDate;
+
+    private static readonly Func<TaskItem, bool> IS_MILESTONE_LATE_UNTOLD = MILESTONE_LATE_UNTOLD.Compile();
 
     /// <summary>The words of the description; null while nobody has read them.</summary>
     private string? _descriptionWords;
@@ -244,10 +248,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         IsInIntake && IntakeEnteredAt is { } entered && calendar.WorkingDaysBetween(calendar.DayOf(entered), calendar.Today) > targetWorkingDays;
 
     /// <summary>Whether the task is a Milestone past its date on <paramref name="today" /> while open, with nobody told yet of that date passing.</summary>
-    public bool HasMilestoneLateNewsOn(DateOnly today) => HAS_MILESTONE_LATE_NEWS(this, today);
+    public bool HasMilestoneLateNewsOn(DateOnly today) => IS_LATE_MILESTONE(this, today) && IS_MILESTONE_LATE_UNTOLD(this);
+
+    /// <summary>The open Milestones past their date on <paramref name="today" />.</summary>
+    public static Expression<Func<TaskItem, bool>> LateMilestoneOn(DateOnly today) => LATE_MILESTONE.With(today);
 
     /// <summary>The open Milestones past their date on <paramref name="today" /> that nobody was told of passing it yet.</summary>
-    public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => MILESTONE_LATE_NEWS.With(today);
+    public static Expression<Func<TaskItem, bool>> MilestoneLateNewsOn(DateOnly today) => LATE_MILESTONE.With(today).And(MILESTONE_LATE_UNTOLD);
 
     /// <summary>Brings a deleted task back, no longer marked as gone with a task or project.</summary>
     public override void Restore()

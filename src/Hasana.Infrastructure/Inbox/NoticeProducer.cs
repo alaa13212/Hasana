@@ -301,9 +301,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusUpdateDue, recipients), cancellationToken);
     }
 
-    public async Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken) =>
-        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken)),
-            cancellationToken);
+    public async Task ProduceStatusLateAsync(Project project, CancellationToken cancellationToken)
+    {
+        long[] leaders = await TeamLeadersOrAncestorLeadsAsync(project.TeamId, exceptPersonId: null, cancellationToken);
+        long[] owing = leaders.Where(leaderId => project.OwnerId is null || project.OwnerId == leaderId).ToArray();
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.OwedStatusLate, owing), cancellationToken);
+        await ProduceAboutProjectAsync(new ProjectNotice(project, NoticeKind.StatusLate, leaders.Except(owing).ToArray()), cancellationToken);
+    }
 
     public async Task ProducePastTargetFinishAsync(Project project, long? changedById, CancellationToken cancellationToken)
     {

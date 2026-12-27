@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IInboxGroups groups, IEnumerable<INoticeChannel> channels) : IGatheredNotices
+internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IInboxGroups groups, IReplacedItems replaced, IEnumerable<INoticeChannel> channels) : IGatheredNotices
 {
     private readonly List<Told> _gathered = [];
 
@@ -57,8 +57,9 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
 
         List<ToldTogether> told = OnePerTask(_gathered);
         IReadOnlyDictionary<PersonalNotice, InboxGroupKey> keys = await groups.ReadKeysAsync(told.Select(together => new PersonalNotice(together.Leading, together.Recipient.Id)).ToList(), cancellationToken);
-        if (keys.Count > 0 || EarlierChangeId is not null)
-            await db.HoldInboxGroupsAsync(ToldGroups.Of(keys, new EarlierItems(EarlierChangeId, TaskIdsOf(told))), cancellationToken);
+        long[] replacedIds = await replaced.FindIdsAsync(told.Select(together => new PersonalNotice(together.Leading, together.Recipient.Id)).ToList(), cancellationToken);
+        if (keys.Count > 0 || EarlierChangeId is not null || replacedIds.Length > 0)
+            await db.HoldInboxGroupsAsync(ToldGroups.Of(keys, new EarlierItems(EarlierChangeId, TaskIdsOf(told))) with { ReplacedIds = replacedIds }, cancellationToken);
 
         Dictionary<(long, long?), InboxItem> earlier = await ReadEarlierAsync(told, cancellationToken);
         await PutForwardAsync(earlier.Values.Where(IsLeft).ToList(), cancellationToken);
@@ -87,7 +88,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
         db.InboxItems.RemoveRange(earlier.Values.Where(IsLeft));
         _gathered.Clear();
         _movedOn.Clear();
-        IReadOnlyList<DeliveredNotice> placed = await groups.PlaceAsync(delivered, keys, cancellationToken);
+        IReadOnlyList<DeliveredNotice> placed = await replaced.PlaceAsync(await groups.PlaceAsync(delivered, keys, cancellationToken), replacedIds, cancellationToken);
         db.InboxItems.AddRange(placed.Select(notice => notice.Item).Where(item => item.Id == 0));
         db.InboxItems.AddRange(placed.SelectMany(notice => notice.Behind).Concat(behind).Where(item => NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind)));
         foreach (INoticeChannel channel in channels)

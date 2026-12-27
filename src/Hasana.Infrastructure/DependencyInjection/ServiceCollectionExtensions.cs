@@ -420,6 +420,7 @@ public static class ServiceCollectionExtensions
         AddSlack(services);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<IInboxGroups, InboxGroups>();
+        services.AddScoped<IReplacedItems, ReplacedItems>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxItemReader, InboxItemReader>();
