@@ -5,6 +5,12 @@ namespace Hasana.Server.Client.Palette;
 /// <summary>What the Command palette acts on: the task open in the pane, and the highlighted row unless that shows another task.</summary>
 internal sealed record PaletteTarget(IShortcutTask? Open, IShortcutRows? Rows, ShortcutTarget? Row)
 {
+    /// <summary>What is selected, which is acted on in place of the task and the row; null while nothing is.</summary>
+    public ISelectedRows? Selected { get; private init; }
+
+    /// <summary>Whether the row's own menu shows the actions, which opens the task in another tab too.</summary>
+    public bool IsInRowMenu { get; private init; }
+
     /// <summary>The id of the task to act on; null for none.</summary>
     public long? TaskId => Open?.TaskId ?? Row?.TaskId;
 
@@ -13,9 +19,13 @@ internal sealed record PaletteTarget(IShortcutTask? Open, IShortcutRows? Rows, S
     {
         IShortcutTask? open = shortcuts.OpenTask;
         ShortcutTarget? row = shortcuts.Rows?.Current;
-        return new PaletteTarget(open, shortcuts.Rows, open is not null && row?.TaskId != open.TaskId ? null : row);
+        return new PaletteTarget(open, shortcuts.Rows, open is not null && row?.TaskId != open.TaskId ? null : row) { Selected = shortcuts.Rows?.Selected };
     }
 
-    /// <summary>Runs <paramref name="action" /> in the pane, or on the highlighted row while no pane is open.</summary>
-    public Task ActAsync(TaskAction action) => Open?.ActAsync(action) ?? Rows!.ActAsync(action);
+    /// <summary>What the menu of <paramref name="rows" /> acts on: what is selected, else the highlighted row, in the pane when <paramref name="open" /> is its task.</summary>
+    public static PaletteTarget On(IShortcutRows rows, IShortcutTask? open) =>
+        new(open is not null && open.TaskId == rows.Current?.TaskId ? open : null, rows, rows.Current) { Selected = rows.Selected, IsInRowMenu = true };
+
+    /// <summary>Runs <paramref name="action" /> in the pane, or on the highlighted row while no pane is open, where the task stands as <paramref name="standing" /> says.</summary>
+    public Task ActAsync(TaskAction action, TaskStanding standing) => Open?.ActAsync(action) ?? Rows!.ActAsync(action, standing);
 }

@@ -1,10 +1,12 @@
 @implements IDisposable
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
 @inject ITaskService Tasks
 @inject IQuickTaskActions QuickActions
 @inject IShortcuts Shortcuts
@@ -18,6 +20,10 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    /// <summary>Shows what an action makes of the page at once and runs it; null for a page that changes once it is read again.</summary>
+    [Parameter]
+    public Func<SelectionChange, Func<Task>, Task>? MakeAtOnce { get; set; }
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -26,17 +32,18 @@
     /// <summary>
     ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
     ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
+    ///     <paramref name="known" /> is how the task was read to stand, which the action shows by at once and is held against once it is read again; null to read it first.
     /// </summary>
-    public Task ActAsync(ShortcutTarget row, TaskAction action) => _queue.RunAsync(() => ActNowAsync(row, action));
+    public Task ActAsync(ShortcutTarget row, TaskAction action, TaskStanding? known = null) => _queue.RunAsync(() => ActNowAsync(row, action, known));
 
-    private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
+    private async Task ActNowAsync(ShortcutTarget row, TaskAction action, TaskStanding? known)
     {
         if (row.TaskId is not { } taskId)
             return;
 
         try
         {
-            TaskStanding standing = await Tasks.ReadStandingAsync(taskId, Me?.Id);
+            TaskStanding standing = known ?? await Tasks.ReadStandingAsync(taskId, Me?.Id);
             if (_isDisposed)
                 return;
 
@@ -47,7 +54,7 @@
             else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
                 await OpenForAsync(row, action);
             else
-                await RunAsync(action, standing);
+                await RunAsync(action, standing, isReadAgain: known is not null);
         }
         catch (RefusedException refused)
         {
@@ -62,15 +69,40 @@
         return row.OpenAsync();
     }
 
-    private async Task RunAsync(TaskAction action, TaskStanding standing)
+    private async Task RunAsync(TaskAction action, TaskStanding standing, bool isReadAgain)
     {
-        await QuickActions.RunAsync(action, standing);
-        if (DoneKeyOf(action, standing) is { } done)
+        bool isSent = false;
+        if (MakeAtOnce is not null && MadeBy(action, standing) is { } make)
+            await MakeAtOnce(SelectionChange.Of([standing.Task.Id], make), SendAsync);
+        else
+            await SendAsync();
+
+        if (isSent && DoneKeyOf(action, standing) is { } done)
             Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
+
+        async Task SendAsync()
+        {
+            TaskStanding now = isReadAgain ? await Tasks.ReadStandingAsync(standing.Task.Id, Me?.Id) : standing;
+            isSent = action.IsAllowed(now);
+            if (isSent)
+                await QuickActions.RunAsync(action, now);
+            else
+                Shortcuts.Say(Localizer.WhyNot(action, now));
+        }
     }
+
+    /// <summary>What <paramref name="action" /> makes of the row of a task that stands as <paramref name="standing" /> says; null for what the row does not show, or not before the server answers.</summary>
+    private Func<TaskRow, TaskRow>? MadeBy(TaskAction action, TaskStanding standing) => action switch
+    {
+        { StatusOf: { } statusOf } => row => row.MovedTo(statusOf(standing)),
+        { Shortcut: Shortcut.AssignToMe } when Me is { } me && !standing.Task.Triage.CanClaim && !standing.Task.IsTriageAwaited() => row => row.AssignedTo(PersonSummary.Named(me.Id, me.Name), null),
+        { Shortcut: Shortcut.LikeTask } when Me is { } me => row => row.LikedBy(me.Name, !standing.Task.Likes.IsLiked),
+        _ when action.Is(TaskAction.MARK_MILESTONE) => row => row.Marked(!standing.Task.IsMilestone),
+        _ => null,
+    };
 
     /// <summary>The key of the words for what was done to the task as <paramref name="standing" /> showed it before; null for what another message says.</summary>
     private static string? DoneKeyOf(TaskAction action, TaskStanding standing) => action switch

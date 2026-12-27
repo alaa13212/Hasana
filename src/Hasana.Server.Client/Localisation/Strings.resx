@@ -14388,4 +14388,7 @@
   <data name="AddTaskTypedPlaceholder" xml:space="preserve">
     <value>Name @person Friday</value>
   </data>
+  <data name="RowMenuNothing" xml:space="preserve">
+    <value>Nothing to do here</value>
+  </data>
 </root>

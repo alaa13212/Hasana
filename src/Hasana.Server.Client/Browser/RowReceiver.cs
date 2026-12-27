@@ -14,4 +14,7 @@ public sealed class RowReceiver(ISelectableRows rows)
 
     [JSInvokable]
     public Task ClickedAsync() => rows.EndAsync();
+
+    [JSInvokable]
+    public Task MenuAskedAsync(RowMenuPlace place) => rows.ShowMenuAsync(place);
 }

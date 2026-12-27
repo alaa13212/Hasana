@@ -6898,6 +6898,30 @@
         font-weight: 400;
     }
 
+    /* The point a right click was at, which the menu of a row opens from. */
+    .row-menu {
+        position: fixed;
+        inset: var(--pointer-top) auto auto var(--pointer-left);
+    }
+
+    .row-menu > .action-menu {
+        max-block-size: calc(100dvh - 1rem);
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        color: var(--color-base-content);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .row-menu > .action-menu:focus {
+        outline: none;
+    }
+
+    .row-menu .palette-waiting > .placeholder-row {
+        min-block-size: 2.15rem;
+    }
+
     /* A menu over everything, which no column or list cuts off: beside its button, and on a phone a sheet from the bottom under the name of what it acts on. */
     .sheet-menu {
         max-block-size: min(26rem, 100dvh - 2rem);
@@ -7049,13 +7073,13 @@
         overscroll-behavior: contain;
     }
 
-    .dropdown-content:is(.date-menu, .picker-menu)[popover] {
+    .dropdown-content:is(.date-menu, .picker-menu, .row-menu > *)[popover] {
         position: fixed;
         inset: auto;
         margin: 0;
     }
 
-    .dropdown-content:is(.date-menu, .picker-menu)[popover]:not(:popover-open) {
+    .dropdown-content:is(.date-menu, .picker-menu, .row-menu > *)[popover]:not(:popover-open) {
         display: none;
     }
 
@@ -11887,6 +11911,11 @@
 
     .typed-other {
         font-weight: 400;
+    }
+
+    /* Room for the parts read in the name, which stand under it on a phone. */
+    .inline-add .input {
+        scroll-margin-block-end: 3rem;
     }
 
     .inline-add:has(> .typed-parts) {

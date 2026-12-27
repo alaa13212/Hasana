@@ -33,6 +33,9 @@ internal sealed class StubBrowserSelecting : IBrowserSelecting
     /// <summary>Clicks a row without a key.</summary>
     public Task ClickAsync() => _rows!.EndAsync();
 
+    /// <summary>Clicks a row with the right button.</summary>
+    public Task AskMenuAsync(RowMenuPlace place) => _rows!.ShowMenuAsync(place);
+
     private sealed class Marks(StubBrowserSelecting mouse) : IRowMarks
     {
         public Task MarkAsync(IReadOnlyList<string> rowIds, IReadOnlyList<string> selectedIds)

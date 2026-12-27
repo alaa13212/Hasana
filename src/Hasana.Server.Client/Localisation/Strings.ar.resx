@@ -14388,4 +14388,7 @@
   <data name="AddTaskTypedPlaceholder" xml:space="preserve">
     <value>اسم المهمة @شخص الجمعة</value>
   </data>
+  <data name="RowMenuNothing" xml:space="preserve">
+    <value>لا إجراءات متاحة هنا</value>
+  </data>
 </root>

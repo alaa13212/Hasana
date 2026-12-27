@@ -77,6 +77,12 @@ public sealed record TaskRow(
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 
+    /// <summary>The row once the reader, called <paramref name="name" />, gave their Like or took it back, as <paramref name="isLiked" /> says.</summary>
+    public TaskRow LikedBy(string name, bool isLiked) => this with { Likes = Likes.With(name, isLiked) };
+
+    /// <summary>The row marked as a milestone, or not.</summary>
+    public TaskRow Marked(bool isMilestone) => this with { IsMilestone = isMilestone };
+
     /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
     public TaskRow Following(TaskDetail before, TaskDetail after) => this with
     {

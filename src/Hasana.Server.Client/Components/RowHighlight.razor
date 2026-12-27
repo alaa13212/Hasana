@@ -13,8 +13,9 @@
 {
     <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row is { IsTask: false, Actions.Count: > 0 }) ? "" : null)" data-selectable="@(Rows.Any(row => row.IsSelectable) ? "" : null)"></span>
 }
-<RowSelection @ref="_selection" Rows="Rows" Place="Place" MakeAtOnce="MakeAtOnce" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
-<RowActions @ref="_actions" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" Place="Place" MakeAtOnce="MakeAtOnce" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OpenMenuAsync="OpenMenuAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
+<RowActions @ref="_actions" MakeAtOnce="MakeAtOnce" OnChanged="OnChanged"/>
+<RowMenu @ref="_menu" Rows="this" OnDismissed="ReturnFocusAsync"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -26,6 +27,7 @@
     private Task _lastMove = Task.CompletedTask;
     private RowSelection? _selection;
     private RowActions _actions = null!;
+    private RowMenu _menu = null!;
 
     /// <summary>Draws the row with an element id when the page has not drawn it yet; null for a page that draws every row.</summary>
     [Parameter]
@@ -147,7 +149,7 @@
     /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
     public Task ChangeSelectionAsync(Func<Task> change) => _selection!.ChangeAsync(change);
 
-    public Task ActAsync(TaskAction action) => Current is { } current ? _actions.ActAsync(current, action) : Task.CompletedTask;
+    public Task ActAsync(TaskAction action, TaskStanding? known) => Current is { } current ? _actions.ActAsync(current, action, known) : Task.CompletedTask;
 
     public Task CopyAsync() => _selection!.CopyAsync();
 
@@ -189,6 +191,15 @@
         OnReach?.Invoke(elementId);
         return Browser.HighlightAsync(elementId, shouldReach);
     }
+
+    private async Task OpenMenuAsync(RowMenuPlace place)
+    {
+        await HighlightAsync(place.ElementId, false);
+        await _menu.OpenAsync(place);
+    }
+
+    /// <summary>Puts focus on the name of the row whose menu was closed.</summary>
+    private Task ReturnFocusAsync() => Browser.HighlightAsync(_elementId, true);
 
     /// <summary>Runs <paramref name="shortcut" />, which works on one task at a time, on the only one selected.</summary>
     private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? _actions.ActAsync(only, action) : Task.CompletedTask;

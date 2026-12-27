@@ -96,6 +96,7 @@ public static class TablerIcons
         [IconName.Confetti] = ["M4 5h2", "M5 4v2", "M11.5 4l-.5 2", "M18 5h2", "M19 4v2", "M15 9l-1 1", "M18 13l2 -.5", "M18 19h2", "M19 18v2", "M14 16.518l-6.518 -6.518l-4.39 9.58a1 1 0 0 0 1.329 1.329l9.579 -4.39"],
         [IconName.Table] = ["M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14", "M3 10h18", "M10 3v18"],
         [IconName.LetterCase] = ["M14 15.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0", "M3 19v-10.5a3.5 3.5 0 0 1 7 0v10.5", "M3 13h7", "M21 12v7"],
+        [IconName.ExternalLink] = ["M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6", "M11 13l9 -9", "M15 4h5v5"],
     }.ToFrozenDictionary();
 
     /// <summary>The SVG path data that draws <paramref name="name" />.</summary>
