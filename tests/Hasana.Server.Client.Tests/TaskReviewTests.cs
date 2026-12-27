@@ -416,6 +416,21 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Approved_work_asks_again_only_once_its_button_opens_the_form()
+    {
+        UseLanguage("en");
+        Reviewed(Deliverable(ReviewOutcome.Approved) with { CanResubmit = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#resubmit-note-5"));
+        pane.Find("#resubmit-review-dialog-5-open").Click();
+        pane.Find("#resubmit-note-5").Change("New card logos");
+        pane.Find("#resubmit-review-dialog-5-form").Submit();
+
+        Assert.Equal("New card logos", Assert.Single(Server.Sent<IReviewService, ResubmitForm>(service => service.ResubmitAsync(default!, default))).Note);
+    }
+
+    [Fact]
     public void What_changed_goes_with_the_next_round_and_shows_at_once()
     {
         UseLanguage("en");

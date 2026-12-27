@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
@@ -51,6 +52,18 @@ public sealed record MyTaskGroup(
     /// <summary>The group with <paramref name="change" /> made to each of its rows.</summary>
     public MyTaskGroup Changing(Func<MyTaskRow, MyTaskRow> change) =>
         this with { YourMove = YourMove.Select(change).ToList(), WaitingOnOthers = WaitingOnOthers.Select(change).ToList(), CompletedThisWeek = CompletedThisWeek.Select(change).ToList() };
+
+    /// <summary>The group with <paramref name="copy" />, a copy of its task with <paramref name="taskId" />, as the person's move: right after that task, or last when that one is not their move. A task that is not assigned to them gives them no copy.</summary>
+    public MyTaskGroup Copying(long taskId, TaskRow copy)
+    {
+        if (YourMove.Concat(WaitingOnOthers).Concat(CompletedThisWeek).FirstOrDefault(row => row.Task.Id == taskId) is not { IsAssigned: true } copied)
+            return this;
+
+        List<MyTaskRow> yourMove = YourMove.ToList();
+        int place = yourMove.IndexOf(copied);
+        yourMove.Insert(place < 0 ? yourMove.Count : place + 1, copied.CopiedAs(copy));
+        return this with { YourMove = yourMove };
+    }
 
     /// <summary>The group with the tasks of <paramref name="other" /> after its own.</summary>
     public MyTaskGroup Taking(MyTaskGroup other) => this with

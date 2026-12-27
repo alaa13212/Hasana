@@ -345,13 +345,18 @@
                 </Face>
             </AskedPicker>
         }
-        @if (deliverable is { CanResubmit: true, Kind.Carries: DeliverableCarries.Link })
+        bool isLinked = deliverable.Kind is { Carries: DeliverableCarries.Link };
+        bool isApproved = deliverable.Outcome == ReviewOutcome.Approved;
+        @if (deliverable.CanResubmit && (isLinked || isApproved))
         {
             ResubmitForm resubmitForm = ResubmitFormFor(deliverable);
-            <InlineForm Id="@($"resubmit-review-dialog-{deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{ActionClass} btn-sm")" FocusId="@($"resubmit-link-{deliverable.Id}")"
+            <InlineForm Id="@($"resubmit-review-dialog-{deliverable.Id}")" Title="@Localizer["ResubmitReview"]" ButtonIcon="IconName.Checks" ButtonClass="@($"{(isApproved ? "btn-ghost" : ActionClass)} btn-sm")" FocusId="@($"resubmit-{(isLinked ? "link" : "note")}-{deliverable.Id}")"
                         Model="resubmitForm" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged">
-                <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
-                           MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+                @if (isLinked)
+                {
+                    <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
+                               MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+                }
                 <TextField Id="@($"resubmit-note-{deliverable.Id}")" Label="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="resubmitForm.Note"/>
             </InlineForm>
         }

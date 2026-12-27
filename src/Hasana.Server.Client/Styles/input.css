@@ -8109,7 +8109,7 @@
         border-block-start: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
     }
 
-    .review-asides:not(:has(*)) {
+    .review-asides:not([hidden], :has(*)) {
         display: none;
     }
 
@@ -8950,7 +8950,7 @@
 
     /* A portfolio's table scrolls sideways under its names, which stay in view. */
     .portfolio-scroll {
-        --portfolio-name: clamp(18rem, 22vw, 40rem);
+        --portfolio-name: clamp(16rem, 18vw, 40rem);
         overflow-x: auto;
         scroll-padding-inline-start: var(--portfolio-name);
         max-inline-size: 100%;
