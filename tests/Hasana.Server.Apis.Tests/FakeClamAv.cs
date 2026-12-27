@@ -25,6 +25,9 @@ internal sealed class FakeClamAv : IDisposable
     /// <summary>Content the fake hangs up on without an answer every time.</summary>
     public const string CRASHING = "CRASHING";
 
+    /// <summary>Content the fake goes down on every time, for that connection and the next.</summary>
+    public const string KILLING = "KILLING";
+
     /// <summary>Content the fake takes and never answers for.</summary>
     public const string HANGING = "HANGING";
 
@@ -34,10 +37,13 @@ internal sealed class FakeClamAv : IDisposable
     private const string SCAN_COMMAND = "zINSTREAM";
     private const string PING_COMMAND = "zPING";
     private const string ERROR = "stream: Can't allocate memory ERROR";
+    private const string SIZE_ERROR = "INSTREAM size limit exceeded. ERROR";
+    private const string SPACE_ERROR = "INSTREAM: Can't write to temporary file. ERROR";
 
     private readonly TaskCompletionSource _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly int _port;
     private TcpListener _listener = new(IPAddress.Loopback, 0);
+    private bool _isRestarting;
 
     /// <summary>Whether it hangs up without an answer, as an unreachable daemon.</summary>
     public bool IsDown { get; set; }
@@ -48,8 +54,8 @@ internal sealed class FakeClamAv : IDisposable
     /// <summary>Whether it answers a PING and never a stream.</summary>
     public bool IsStuck { get; set; }
 
-    /// <summary>Whether it answers a stream with an error before any content of it.</summary>
-    public bool IsGivingUp { get; set; }
+    /// <summary>The size over which it answers a stream with an error and hangs up before the end; below <see cref="STREAM_LIMIT" /> to matter.</summary>
+    public int FreeSpace { get; set; } = STREAM_LIMIT;
 
     /// <summary>How many PINGs and whole streams it took and never answered.</summary>
     public int Unanswered { get; private set; }
@@ -112,20 +118,19 @@ internal sealed class FakeClamAv : IDisposable
             if (IsDown)
                 return;
 
-            NetworkStream stream = client.GetStream();
-            string command = await ReadCommandAsync(stream);
-            if (command == SCAN_COMMAND && IsGivingUp)
+            if (_isRestarting)
             {
-                await stream.WriteAsync(Encoding.ASCII.GetBytes(ERROR + "\0"));
-                await stream.CopyToAsync(Stream.Null);
+                _isRestarting = false;
                 return;
             }
 
+            NetworkStream stream = client.GetStream();
+            string command = await ReadCommandAsync(stream);
             string? reply = command switch
             {
                 PING_COMMAND when IsSilent => await LeaveUnansweredAsync(stream),
                 PING_COMMAND => "PONG",
-                SCAN_COMMAND => await ReadContentAsync(stream) is { } content ? await ReplyToAsync(stream, Encoding.UTF8.GetString(content)) : "INSTREAM size limit exceeded. ERROR",
+                SCAN_COMMAND => await ReadContentAsync(stream) is { } content ? await ReplyToAsync(stream, Encoding.UTF8.GetString(content)) : FreeSpace < STREAM_LIMIT ? SPACE_ERROR : SIZE_ERROR,
                 _ => "UNKNOWN COMMAND",
             };
             if (reply is not null)
@@ -164,6 +169,12 @@ internal sealed class FakeClamAv : IDisposable
             return ERROR;
         }
 
+        if (content.Contains(KILLING))
+        {
+            _isRestarting = true;
+            return null;
+        }
+
         return content.Contains(INFECTED) ? "stream: Eicar-Signature FOUND"
             : content.Contains(OVER_SCAN_LIMIT) ? "stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND"
             : content.Contains(FAILING) ? ERROR
@@ -180,12 +191,12 @@ internal sealed class FakeClamAv : IDisposable
         return null;
     }
 
-    /// <summary>The streamed content; null once it is over <see cref="STREAM_LIMIT" />, with the rest left unread.</summary>
-    private static async Task<byte[]?> ReadContentAsync(NetworkStream stream)
+    /// <summary>The streamed content; null once it is over <see cref="STREAM_LIMIT" /> or <see cref="FreeSpace" />, with the rest left unread.</summary>
+    private async Task<byte[]?> ReadContentAsync(NetworkStream stream)
     {
         using MemoryStream content = new();
         byte[] length = new byte[sizeof(int)];
-        while (content.Length <= STREAM_LIMIT)
+        while (content.Length <= Math.Min(STREAM_LIMIT, FreeSpace))
         {
             await stream.ReadExactlyAsync(length);
             byte[] chunk = new byte[BinaryPrimitives.ReadInt32BigEndian(length)];

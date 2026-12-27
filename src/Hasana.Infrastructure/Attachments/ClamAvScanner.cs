@@ -13,7 +13,6 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings, TimeProvider c
     private const string CLEAN_REPLY = "OK";
     private const string FOUND_REPLY = "FOUND";
     private const string SIZE_LIMIT_REPLY = "size limit exceeded";
-    private const string ERROR_REPLY = "ERROR";
 
     /// <summary>What names a finding that says only that a file is over one of the daemon's scan limits.</summary>
     private const string SCAN_LIMIT_FINDING = "Heuristics.Limits.Exceeded";
@@ -36,44 +35,45 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings, TimeProvider c
     public async Task<ScanState> ScanAsync(Stream content, CancellationToken cancellationToken)
     {
         await RequireAsync(PING, cancellationToken);
-        Answer answer = await AskAboutAsync(content, cancellationToken);
-        if (StateOf(answer.Reply) is { } state)
+        string reply = await AskAboutAsync(content, cancellationToken);
+        if (StateOf(reply) is { } state)
             return state;
 
-        if (!answer.Reply.EndsWith(ERROR_REPLY, StringComparison.Ordinal))
+        string failure = reply.Length == 0 ? $"hung up or took over {SCAN_TIMEOUT.TotalMinutes} minutes" : $"answered '{reply}'";
+        try
         {
             await RequireAsync(CLEAN_SCAN, cancellationToken);
-            throw new ScanFailedException($"ClamAV scans other content, and for the file hung up, took over {SCAN_TIMEOUT.TotalMinutes} minutes or gave no usable answer: '{answer.Reply}'.");
+        }
+        catch (IOException outage)
+        {
+            throw new ScanUnclearException($"ClamAV {failure} for the file, and did not scan a few clean bytes right after.", outage);
         }
 
-        if (!answer.IsOfWholeFile)
-            throw new IOException($"ClamAV gave up before it had the whole file: '{answer.Reply}'.");
-
-        throw new ScanFailedException($"ClamAV answered '{answer.Reply}'.");
+        throw new ScanFailedException($"ClamAV {failure} for the file, and still scans other content.");
     }
 
-    /// <summary>What the daemon says of the content, with an empty reply when it hangs up or runs out of time.</summary>
-    private async Task<Answer> AskAboutAsync(Stream content, CancellationToken cancellationToken)
+    /// <summary>What the daemon says of the content; empty when it hangs up or runs out of time.</summary>
+    private async Task<string> AskAboutAsync(Stream content, CancellationToken cancellationToken)
     {
         using TcpClient client = await ConnectAsync(cancellationToken);
         using CancellationTokenSource limit = new(SCAN_TIMEOUT, clock);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         NetworkStream stream = client.GetStream();
         Task<string> reply = ReadReplyAsync(stream, timeout.Token);
-        bool isWhole = await TrySendAsync(new Transfer(content, stream, reply), timeout.Token, cancellationToken);
+        await SendAsync(new Transfer(content, stream, reply), timeout.Token, cancellationToken);
         limit.CancelAfter(SCAN_TIMEOUT);
         try
         {
-            return new Answer(await reply, isWhole);
+            return await reply;
         }
         catch (Exception failure) when (IsNoAnswer(failure, cancellationToken))
         {
-            return new Answer(string.Empty, isWhole);
+            return string.Empty;
         }
     }
 
     /// <summary>Has the daemon pass <paramref name="check" />.</summary>
-    /// <exception cref="IOException">It does not, so what failed is the daemon and no file.</exception>
+    /// <exception cref="IOException">It does not.</exception>
     private async Task RequireAsync(Check check, CancellationToken cancellationToken)
     {
         using TcpClient client = await ConnectAsync(cancellationToken);
@@ -119,9 +119,9 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings, TimeProvider c
     private static bool IsNoAnswer(Exception failure, CancellationToken stopping) =>
         (failure is IOException or SocketException or OperationCanceledException) && !stopping.IsCancellationRequested;
 
-    /// <summary>Sends the content to the daemon for as long as it listens; whether it took all of it.</summary>
+    /// <summary>Sends the content to the daemon for as long as it listens.</summary>
     /// <exception cref="TimeoutException">The content was not read in time.</exception>
-    private async Task<bool> TrySendAsync(Transfer transfer, CancellationToken timeout, CancellationToken stopping)
+    private async Task SendAsync(Transfer transfer, CancellationToken timeout, CancellationToken stopping)
     {
         (Stream content, Stream daemon, Task reply) = transfer;
         bool isListening = await TryWriteAsync(daemon, Encoding.ASCII.GetBytes(SCAN_COMMAND), timeout);
@@ -141,8 +141,6 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings, TimeProvider c
             BinaryPrimitives.WriteInt32BigEndian(chunk, length);
             isListening = await TryWriteAsync(daemon, chunk.AsMemory(0, sizeof(int) + length), timeout);
         }
-
-        return isListening && length == 0;
     }
 
     /// <summary>Whether the daemon took the bytes; false once it hung up or time ran out.</summary>
@@ -188,9 +186,6 @@ internal sealed class ClamAvScanner(MalwareScanSettings settings, TimeProvider c
 
         return reply.EndsWith(CLEAN_REPLY, StringComparison.Ordinal) ? ScanState.Ready : null;
     }
-
-    /// <summary>What the daemon said of a file, and whether it had all of it by then.</summary>
-    private readonly record struct Answer(string Reply, bool IsOfWholeFile);
 
     /// <summary>A request without a file, and the reply of a daemon that passes.</summary>
     private readonly record struct Check(byte[] Request, string Reply);

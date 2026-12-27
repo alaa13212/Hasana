@@ -24,6 +24,9 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     /// <summary>The wait before a file is tried again while ClamAV or file storage is away, or scanning is off.</summary>
     private static readonly TimeSpan OUTAGE_DELAY = TimeSpan.FromMinutes(1);
 
+    /// <summary>The longest wait after tries that leave open whether the file or ClamAV is at fault.</summary>
+    private static readonly TimeSpan LONGEST_UNCLEAR_DELAY = TimeSpan.FromDays(1);
+
     /// <summary>The longest wait for whoever holds what a file is on.</summary>
     private static readonly TimeSpan HOLD_TIMEOUT = TimeSpan.FromSeconds(2);
 
@@ -50,6 +53,11 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
             logger.LogWarning("Malware scanning: a file was not scanned and is tried again. Key={Key} Reason={Reason}", job.Key, failure.Message);
             await RetryAfterFailureAsync(job, cancellationToken);
         }
+        catch (ScanUnclearException failure)
+        {
+            logger.LogWarning(failure, "Malware scanning: a file was not scanned, and is tried again after a wait that doubles each time because ClamAV fails on other content too. Key={Key} UnclearTries={UnclearTries}. Check ClamAV's log, memory and temporary space.", job.Key, job.UnclearTries + 1);
+            await RetryAfterUnclearTryAsync(job, cancellationToken);
+        }
         catch (Exception failure) when (job.Answer is not null && !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(failure, "Malware scanning: the answer for a file could not be recorded, or an infected file not deleted, and is tried again without a new scan. Key={Key} Answer={Answer}", job.Key, job.Answer);
@@ -68,7 +76,14 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     private Task RetryAfterFailureAsync(ScanAttachment job, CancellationToken cancellationToken)
     {
         int failures = job.Failures + 1;
-        return RetryAsync(job with { Failures = failures }, JobLeases.RetryDelay(Math.Min(failures, LONGEST_WAIT_FAILURES)), cancellationToken);
+        return RetryAsync(job with { Failures = failures, UnclearTries = 0 }, JobLeases.RetryDelay(Math.Min(failures, LONGEST_WAIT_FAILURES)), cancellationToken);
+    }
+
+    /// <summary>Tries again after a wait that doubles with each unclear try in a row, up to <see cref="LONGEST_UNCLEAR_DELAY" />.</summary>
+    private Task RetryAfterUnclearTryAsync(ScanAttachment job, CancellationToken cancellationToken)
+    {
+        double minutes = Math.Min(Math.Pow(2, job.UnclearTries), LONGEST_UNCLEAR_DELAY.TotalMinutes);
+        return RetryAsync(job with { UnclearTries = job.UnclearTries + 1 }, TimeSpan.FromMinutes(minutes), cancellationToken);
     }
 
     private Task RetryAsync(ScanAttachment job, TimeSpan delay, CancellationToken cancellationToken) =>
