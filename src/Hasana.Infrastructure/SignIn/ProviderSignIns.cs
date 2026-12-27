@@ -129,7 +129,7 @@ internal sealed class ProviderSignIns(
         if (person is null)
         {
             string name = identity.Name.AsPlainName(DisplayName.MAX_LENGTH);
-            person = new Person { Name = name.Length == 0 ? email.AsPlainName(DisplayName.MAX_LENGTH) : name, Email = email, CreatedAt = clock.GetUtcNow() };
+            person = new Person { Name = name.Length == 0 ? email.CutTo(DisplayName.MAX_LENGTH) : name, Email = email, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
 

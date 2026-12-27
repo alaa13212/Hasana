@@ -66,15 +66,14 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     [Theory]
-    [InlineData("  Sara\u001b[2J Al-\u009bQahtani\r\n", "sara@alnoor.example", "Sara[2J Al-Qahtani")]
-    [InlineData("\u001b\u0007 \u009b", "sara@alnoor.example", "sara@alnoor.example")]
-    [InlineData("\u001b", "sa\u009bra@alnoor.example", "sara@alnoor.example")]
-    public async Task A_new_member_gets_the_providers_name_without_control_characters_or_else_their_email(string given, string email, string expected)
+    [InlineData("  Sara\u001b[2J Al-\u009bQahtani\r\n", "Sara[2J Al-Qahtani")]
+    [InlineData("\u001b\u0007 \u009b", "sara@alnoor.example")]
+    public async Task A_new_member_gets_the_providers_name_without_control_characters_or_else_their_email(string given, string expected)
     {
         await using HasanaSession server = HasanaServer.Start(postgres);
         await ConnectAsync(server, await SetUpAsync(server));
 
-        SignedInPerson? sara = await server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Name = given, Email = email });
+        SignedInPerson? sara = await server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Name = given });
 
         Assert.Equal(expected, sara?.Name);
     }
@@ -92,6 +91,8 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Theory]
     [InlineData("sara@alnoor.example", false, false, Refusal.ProviderEmailNotVerified)]
     [InlineData("sara@alnoor.example", false, true, Refusal.ProviderEmailNotVerified)]
+    [InlineData("sa\u009bra@alnoor.example", true, false, Refusal.ProviderEmailNotVerified)]
+    [InlineData("\"sa\u001bra\"@alnoor.example", true, false, Refusal.ProviderEmailNotVerified)]
     [InlineData("sara@outsider.example", true, false, Refusal.ProviderEmailNotAllowed)]
     [InlineData("sara@sub.alnoor.example", true, false, Refusal.ProviderEmailNotAllowed)]
     public async Task Only_verified_emails_on_listed_domains_sign_in_through_the_provider(string email, bool isVerified, bool isText, Refusal expected)
