@@ -11931,6 +11931,54 @@
   <data name="NoPrivateNotes" xml:space="preserve">
     <value>لا ملاحظات بعد. ما تكتبه هنا لك وحدك، إلى أن تحوّله إلى مهمة.</value>
   </data>
+  <data name="NoNumbers" xml:space="preserve">
+    <value>لا شيء للعدّ بعد. تظهر هنا مهامك المفتوحة والمتأخرة والمكتملة، مع المراجعات والقرارات المطلوبة منك.</value>
+  </data>
+  <data name="HomeStart" xml:space="preserve">
+    <value>من أين تبدأ</value>
+  </data>
+  <data name="HomeStartInTeam" xml:space="preserve">
+    <value>ليس لديك عمل مفتوح. ابدأ شيئًا من هنا؛ وما يطلبه الآخرون منك يظهر في هذه الصفحة تلقائيًا.</value>
+  </data>
+  <data name="HomeStartNoTeam" xml:space="preserve">
+    <value>لست في أي فريق بعد. يضيفك قائد فريق أو مشرف مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
+  </data>
+  <data name="HomeStartNoTeamAdmin" xml:space="preserve">
+    <value>لست في أي فريق بعد. أنشئ الفرق وادعُ الأشخاص أولًا.</value>
+  </data>
+  <data name="HomeStartTask" xml:space="preserve">
+    <value>اكتب شيئًا واحدًا تريد إنجازه. يُفتح بجانب هذه الصفحة.</value>
+  </data>
+  <data name="HomeStartProject" xml:space="preserve">
+    <value>اجمع مهام عمل واحد لفريقك.</value>
+  </data>
+  <data name="HomeStartInvite" xml:space="preserve">
+    <value>أرسل إلى من تعمل معهم رابطًا للانضمام.</value>
+  </data>
+  <data name="HomeStartTeams" xml:space="preserve">
+    <value>إعداد الفرق</value>
+  </data>
+  <data name="HomeStartTeamsHint" xml:space="preserve">
+    <value>تتبع المشاريع والمهام الفرق، فهي تأتي أولًا.</value>
+  </data>
+  <data name="HomeStartSeeTeams" xml:space="preserve">
+    <value>عرض الفرق</value>
+  </data>
+  <data name="HomeStartSeeTeamsHint" xml:space="preserve">
+    <value>ابحث عن الفريق الذي تعمل معه ومن يقوده.</value>
+  </data>
+  <data name="HomeStartSeeProjects" xml:space="preserve">
+    <value>عرض المشاريع</value>
+  </data>
+  <data name="HomeStartSeeProjectsHint" xml:space="preserve">
+    <value>اطّلع على ما يجري في المؤسسة.</value>
+  </data>
+  <data name="HomeStartRequest" xml:space="preserve">
+    <value>اطلب شيئًا من فريق عبر أحد نماذجه.</value>
+  </data>
+  <data name="HomeStartDismiss" xml:space="preserve">
+    <value>إخفاء هذا وعدم عرضه مرة أخرى على هذا الجهاز</value>
+  </data>
   <data name="UntitledPrivateNote" xml:space="preserve">
     <value>ملاحظة بلا عنوان</value>
   </data>
@@ -12019,7 +12067,7 @@
     <value>{0}، {1}: {2}</value>
   </data>
   <data name="NoTeamsForNumbers" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى أرقامها هنا.</value>
+    <value>اختر أي فرق لترى أرقامها هنا.</value>
   </data>
   <data name="WidgetTeamsOf" xml:space="preserve">
     <value>فرق {0}: {1}</value>
@@ -13534,13 +13582,13 @@
     <value>ما أكملته فرقك ونشرته ونقلته مؤخرًا</value>
   </data>
   <data name="NoTeamsForProjects" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى مشاريعها هنا.</value>
+    <value>اختر أي فرق لترى مشاريعها هنا.</value>
   </data>
   <data name="NoTeamsForDeadlines" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى مواعيدها هنا.</value>
+    <value>اختر أي فرق لترى مواعيدها هنا.</value>
   </data>
   <data name="NoTeamsForActivity" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى نشاطها هنا.</value>
+    <value>اختر أي فرق لترى نشاطها هنا.</value>
   </data>
   <data name="NoWidgetProjects" xml:space="preserve">
     <value>لا توجد مشاريع بعد. تظهر هنا مشاريع فرقك، المتعثرة أولًا.</value>

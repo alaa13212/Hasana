@@ -7,7 +7,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="private-notes" Count="_notes?.Count ?? 0">
+<WidgetFrame Id="private-notes" Count="_notes?.Count ?? 0" IsQuiet="_notes is []">
     <Adder>
         <ActionButton Id="@ADD_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddPrivateNote"]" OnClick="AddAsync"/>
     </Adder>

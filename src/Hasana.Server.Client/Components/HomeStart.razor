@@ -1,0 +1,81 @@
+@inherits ActingComponentBase
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Palette
+@inject IPaletteActions Actions
+@inject IOfferedForms Offered
+@inject IBrowserStorage Storage
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_creates is { } creates)
+{
+    <section id="home-start" class="home-start" aria-labelledby="home-start-heading">
+        <div class="home-start-head">
+            <h2 id="home-start-heading" class="section-title">@Localizer["HomeStart"]</h2>
+            <ActionButton Id="home-start-dismiss" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["HomeStartDismiss"]" AriaLabel="@Localizer["HomeStartDismiss"]" OnClick="DismissAsync"/>
+        </div>
+        <p class="text-muted text-sm">@Localizer[creates.Count > 0 ? "HomeStartInTeam" : IsAdmin ? "HomeStartNoTeamAdmin" : "HomeStartNoTeam"]</p>
+        <div class="home-start-steps">
+            @foreach (HomeStep step in HomeStep.ListOf(new HomeStartFacts(creates, IsAdmin, Offered.HasAny), Localizer))
+            {
+                @if (step.Href is { } href)
+                {
+                    <a id="@($"home-start-{step.Key}")" class="btn btn-ghost home-start-step" href="@href">@FaceOf(step)</a>
+                }
+                else
+                {
+                    <ActionButton Id="@($"home-start-{step.Key}")" Class="btn-ghost home-start-step" Text="@step.Name" OnClick="step.ActAsync">@FaceOf(step)</ActionButton>
+                }
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>What this browser's storage keeps, with the person's id after it, once they dismissed the card.</summary>
+    public const string DISMISSED_KEY = "hasana.home-start-dismissed.";
+
+    /// <summary>What the person may create; null while it is read and once they dismissed the card.</summary>
+    private IReadOnlyList<PaletteEntry>? _creates;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private bool IsAdmin => Me is { IsWorkspaceAdmin: true };
+
+    private string DismissedKey => DISMISSED_KEY + Me?.Id.ToInvariantString();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Offered.Changed += Refresh;
+        if (Me is not null && await Storage.GetAsync(DismissedKey) is null)
+            await LoadAsync();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Offered.Changed -= Refresh;
+        return base.DisposeAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _creates = await Actions.ReadCreatesAsync(cancellationToken);
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private static RenderFragment FaceOf(HomeStep step) =>
+        @<text>
+            <Icon Name="step.Icon" Class="size-5"/>
+            <span class="home-start-words">
+                <span class="home-start-name">@step.Name</span>
+                <span class="home-start-hint">@step.Hint</span>
+            </span>
+        </text>;
+
+    private async Task DismissAsync()
+    {
+        _creates = null;
+        await Storage.SetAsync(DismissedKey, bool.TrueString);
+    }
+}

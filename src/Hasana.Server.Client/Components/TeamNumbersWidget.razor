@@ -3,7 +3,7 @@
 @inject IWidgetNumbersService Numbers
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="team-numbers">
+<WidgetFrame Id="team-numbers" IsQuiet="_teams is []">
     <RefusalAlert Refusal="Refusal"/>
     @switch (_teams)
     {

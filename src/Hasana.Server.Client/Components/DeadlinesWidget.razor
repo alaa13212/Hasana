@@ -3,12 +3,12 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="OpenItems" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" OnShowAll="ReadAllAsync">
+<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="OpenItems" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" HasOther="Read is { LateCount: > 0 } or { PrivateCount: > 0 }" OnShowAll="ReadAllAsync">
     <ChildContent Context="shown">
         <RefusalAlert Refusal="Refusal"/>
         @if (Read is { LateCount: > 0 and var late })
         {
-            <ActionButton Id="deadlines-late" Class="btn-ghost btn-sm -ms-3 self-start text-error" LeadingIcon="@(_isLateOpen ? IconName.ChevronDown : IconName.ChevronRight)" Text="@Localizer["LateDeadlines".PluralKey(late), late]"
+            <ActionButton Id="deadlines-late" Class="btn-ghost btn-sm late-toggle -ms-3 self-start text-error" LeadingIcon="@(_isLateOpen ? IconName.ChevronDown : IconName.ChevronRight)" Text="@Localizer["LateDeadlines".PluralKey(late), late]"
                           aria-expanded="@(_isLateOpen ? "true" : "false")" OnClick="() => _isLateOpen = !_isLateOpen"/>
             @if (_isLateOpen)
             {

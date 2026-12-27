@@ -11931,6 +11931,54 @@
   <data name="NoPrivateNotes" xml:space="preserve">
     <value>No notes yet. What you write here is for you alone, until you turn it into a task.</value>
   </data>
+  <data name="NoNumbers" xml:space="preserve">
+    <value>Nothing to count yet. Your open, late and completed tasks show here, with the reviews and decisions asked of you.</value>
+  </data>
+  <data name="HomeStart" xml:space="preserve">
+    <value>Where to start</value>
+  </data>
+  <data name="HomeStartInTeam" xml:space="preserve">
+    <value>You have no open work. Start something here; what others ask of you shows up on this page by itself.</value>
+  </data>
+  <data name="HomeStartNoTeam" xml:space="preserve">
+    <value>You are in no team yet. A team lead or a workspace admin adds you. Until then, look around.</value>
+  </data>
+  <data name="HomeStartNoTeamAdmin" xml:space="preserve">
+    <value>You are in no team yet. Set up the teams and bring in the people first.</value>
+  </data>
+  <data name="HomeStartTask" xml:space="preserve">
+    <value>Write down one thing to do. It opens beside this page.</value>
+  </data>
+  <data name="HomeStartProject" xml:space="preserve">
+    <value>Gather the tasks of one piece of work for your team.</value>
+  </data>
+  <data name="HomeStartInvite" xml:space="preserve">
+    <value>Send the people you work with a link to join.</value>
+  </data>
+  <data name="HomeStartTeams" xml:space="preserve">
+    <value>Set up teams</value>
+  </data>
+  <data name="HomeStartTeamsHint" xml:space="preserve">
+    <value>Projects and tasks belong to teams, so they come first.</value>
+  </data>
+  <data name="HomeStartSeeTeams" xml:space="preserve">
+    <value>See the teams</value>
+  </data>
+  <data name="HomeStartSeeTeamsHint" xml:space="preserve">
+    <value>Find the team you work with and who leads it.</value>
+  </data>
+  <data name="HomeStartSeeProjects" xml:space="preserve">
+    <value>See the projects</value>
+  </data>
+  <data name="HomeStartSeeProjectsHint" xml:space="preserve">
+    <value>Read what is going on in the organisation.</value>
+  </data>
+  <data name="HomeStartRequest" xml:space="preserve">
+    <value>Ask a team for something through one of its forms.</value>
+  </data>
+  <data name="HomeStartDismiss" xml:space="preserve">
+    <value>Hide this and do not show it again on this device</value>
+  </data>
   <data name="UntitledPrivateNote" xml:space="preserve">
     <value>Untitled note</value>
   </data>
@@ -12019,7 +12067,7 @@
     <value>{0}, {1}: {2}</value>
   </data>
   <data name="NoTeamsForNumbers" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their numbers here.</value>
+    <value>Pick any teams to see their numbers here.</value>
   </data>
   <data name="WidgetTeamsOf" xml:space="preserve">
     <value>Teams of {0}: {1}</value>
@@ -13534,13 +13582,13 @@
     <value>What your teams completed, posted and moved lately</value>
   </data>
   <data name="NoTeamsForProjects" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their projects here.</value>
+    <value>Pick any teams to see their projects here.</value>
   </data>
   <data name="NoTeamsForDeadlines" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their deadlines here.</value>
+    <value>Pick any teams to see their deadlines here.</value>
   </data>
   <data name="NoTeamsForActivity" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their activity here.</value>
+    <value>Pick any teams to see their activity here.</value>
   </data>
   <data name="NoWidgetProjects" xml:space="preserve">
     <value>No projects yet. Your teams' projects show here, those in trouble first.</value>

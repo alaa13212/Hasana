@@ -2855,6 +2855,106 @@
         }
     }
 
+    /* A Widget with nothing to show keeps its place in the order as a slim card, whatever stands beside it. */
+    .widget:has(> .is-quiet) {
+        align-self: start;
+        padding-block: 0.4rem;
+    }
+
+    .is-quiet .empty-line {
+        padding-block: 0 0.35rem;
+    }
+
+    /* With a whole row, its name and what it says stand on one line, its menu at the end. */
+    @container home (width >= 45rem) {
+        .widget.is-wide > .is-quiet {
+            flex-flow: row wrap;
+            align-items: center;
+            gap: 0 0.75rem;
+        }
+
+        .widget.is-wide > .is-quiet > .section-head {
+            display: contents;
+        }
+
+        .widget.is-wide > .is-quiet > .section-head > .drag-handle {
+            margin-inline-end: -0.75rem;
+        }
+
+        .widget.is-wide > .is-quiet > .section-head > .section-name {
+            flex: none;
+        }
+
+        .widget.is-wide > .is-quiet > .section-head > :is(.btn, .widget-menu) {
+            order: 1;
+        }
+
+        .widget.is-wide > .is-quiet > :last-child {
+            flex: 1 1 18rem;
+            min-inline-size: 0;
+        }
+
+        .widget.is-wide > .is-quiet .empty-line {
+            padding-block: 0.35rem;
+        }
+    }
+
+    /* What a person without work can begin with, over the Widgets. */
+    .home-start {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.75rem 1.25rem 1rem;
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    .home-start-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-inline-end: -0.5rem;
+    }
+
+    .home-start-steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+        gap: 0.5rem;
+        padding-block-start: 0.5rem;
+    }
+
+    .home-start-step {
+        justify-content: flex-start;
+        gap: 0.75rem;
+        block-size: auto;
+        padding: 0.65rem 0.75rem;
+        border: 1px solid var(--color-base-300);
+        font-weight: 400;
+        text-align: start;
+        white-space: normal;
+    }
+
+    .home-start-step > svg {
+        flex: none;
+        color: var(--color-primary);
+    }
+
+    .home-start-words {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+        min-inline-size: 0;
+    }
+
+    .home-start-name {
+        font-weight: 600;
+    }
+
+    .home-start-hint {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+    }
+
     @container home (width < 45rem) {
         .widget {
             grid-column: 1 / -1;
@@ -8801,6 +8901,26 @@
         font-size: 0.6875rem;
     }
 
+    /* On a very wide window the time and the tools of an item stay near its words. */
+    .page-content:has(> .inbox-bar, > .inbox-loading) {
+        max-inline-size: 76rem;
+    }
+
+    /* On a phone the three tabs and the tools of the Inbox fit in one line, in Arabic too. */
+    @media (width < 40rem) {
+        .inbox-bar {
+            column-gap: 0.25rem;
+        }
+
+        .inbox-bar .view-tools {
+            column-gap: 0;
+        }
+
+        .inbox-bar .tab {
+            padding-inline: 0.3rem;
+        }
+    }
+
     /* The Inbox: who, what and which in one line, then what stands now and when it came, whose place the row's tools take under the pointer. */
     .list-heading {
         padding-block: 1.1rem 0.35rem;
@@ -9073,7 +9193,7 @@
         padding-inline-start: calc(var(--team-depth) * 1.75rem);
     }
 
-    [dir=rtl] :is(:is(.expand-button, .workload-toggle, .inbox-fold):not([aria-expanded=true]) .icon, .subtask-of .icon) {
+    [dir=rtl] :is(:is(.expand-button, .workload-toggle, .inbox-fold, .late-toggle):not([aria-expanded=true]) .icon, .subtask-of .icon) {
         transform: scaleX(-1);
     }
 
@@ -14255,6 +14375,12 @@
         font-weight: 500;
     }
 
+    /* Whom the requester has in mind goes under a name it does not fit beside. */
+    .intake-table .item-name {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+
     .item-name > .intake-suggested {
         flex: 0 1000 auto;
         min-inline-size: 0;
@@ -14473,12 +14599,6 @@
         .intake-table :is(.list-row, .item-row),
         .reassign-table :is(.list-row, .item-row) {
             --item-indent: 0rem;
-        }
-
-        /* Whom the requester has in mind goes under a name it does not fit beside. */
-        .intake-table .item-name {
-            flex-wrap: wrap;
-            row-gap: 0;
         }
 
         .item-table .list-row > .item-cell.intake-actions {
