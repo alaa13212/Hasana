@@ -74,7 +74,7 @@
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync"
                                 OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
-                    <Tools>@SelectMenu(column)</Tools>
+                    <Tools>@SelectMenu(column, RemovalOf(column))</Tools>
                 </SectionHeading>
             }
             else
@@ -98,8 +98,12 @@
         </section>
     };
 
-    private static RenderFragment? SelectMenu(BoardColumn column) => column.Tasks.Count == 0 ? null
-        : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key"/>;
+    private RenderFragment? SelectMenu(BoardColumn column, EventCallback onRemove = default) => column.Tasks.Count == 0 ? null
+        : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key" OnRemove="onRemove"/>;
+
+    /// <summary>What removes the section of <paramref name="column" />; nothing where the reader may not.</summary>
+    private EventCallback RemovalOf(BoardColumn column) =>
+        Detail.CanEdit && column is { IsBeingAdded: false, SectionId: { } sectionId, Name: { } name } ? EventCallback.Factory.Create(this, () => AskToRemoveSectionAsync(sectionId, name)) : default;
 
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task, DateOnly? today) => __builder =>

@@ -102,7 +102,7 @@ internal sealed class GoalListReader(HasanaDbContext db, IVisibility visibility,
         Dictionary<long, int> subgoals = await db.CountSubgoalsAsync(goals, among.Readable, cancellationToken);
         Dictionary<long, int> listed = await db.CountSubgoalsAsync(goals, among.Passing, cancellationToken);
         GoalTree tree = await trees.ReadAsync(summaries.Select(goal => goal.Id).ToList(), cancellationToken);
-        return summaries.Select(goal => GoalListRow.From(goal, new GoalListRowReadout(tree.StandingOf(goal.Id), subgoals.GetValueOrDefault(goal.Id), listed.GetValueOrDefault(goal.Id), among.Rights?.CanChange(goal.TeamId) == true))).ToList();
+        return summaries.Select(goal => GoalListRow.From(goal, new GoalListRowReadout(tree.StandingOf(goal.Id), subgoals.GetValueOrDefault(goal.Id), listed.GetValueOrDefault(goal.Id), among.Rights?.CanChange(goal.TeamId) == true, tree.LineOf(goal.Id)))).ToList();
     }
 
     /// <summary>The goals a list counts sub-goals among: those the caller may read and those of them that pass its filters, as they stand on <paramref name="Today" />.</summary>

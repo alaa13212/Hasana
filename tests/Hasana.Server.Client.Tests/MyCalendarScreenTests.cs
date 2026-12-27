@@ -15,6 +15,7 @@ using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -35,6 +36,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
 
     public MyCalendarScreenTests()
     {
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), MINE);
         Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), [new ProjectChoice(SPRING, "Spring release"), new ProjectChoice(72, "الحملة")]);
     }
@@ -118,9 +120,21 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         Assert.Empty(page.FindAll(FORM));
 
         await page.Find(ADD_TENTH).ClickAsync();
-        Assert.Contains(choose, page.Find("#calendar-own-project").TextContent);
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
         await page.Find("#calendar-own-name").KeyDownAsync("Escape");
         Assert.Empty(page.FindAll(FORM));
+    }
+
+    [Fact]
+    public async Task The_only_project_there_is_needs_no_picking()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), [new ProjectChoice(SPRING, "Spring release")]);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await page.Find(ADD_TENTH).ClickAsync();
+
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
     }
 
     [Fact]

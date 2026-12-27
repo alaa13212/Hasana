@@ -18,6 +18,9 @@ public static class PortfolioLink
     /// <summary>The path of a portfolio's page.</summary>
     public static string PathOf(long portfolioId) => $"{ROOT}/{portfolioId}";
 
+    /// <summary>The path of a portfolio's page on its Timeline.</summary>
+    public static string TimelinePathOf(long portfolioId) => $"{PathOf(portfolioId)}?{VIEW_QUERY}={TIMELINE_VIEW}";
+
     /// <summary>The path of a portfolio's page reached through the portfolios with <paramref name="openedFromIds" />, the outermost first; its own page alone when there are none.</summary>
     public static string PathWithTrailOf(long portfolioId, IReadOnlyList<long> openedFromIds) =>
         openedFromIds.Count == 0 ? PathOf(portfolioId) : $"{PathOf(portfolioId)}?{string.Join('&', openedFromIds.Select(id => $"{FROM_QUERY}={id}"))}";

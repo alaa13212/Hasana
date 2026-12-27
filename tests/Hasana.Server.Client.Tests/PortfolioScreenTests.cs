@@ -7,8 +7,10 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Selecting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
@@ -20,14 +22,17 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 {
     private const long LAUNCHES = 70;
     private const long SPRING = 71;
+    private const string NESTED_ROWS = "tr[id^=portfolio-portfolio-]";
     private const string PROJECT_ROWS = "tr[id^=portfolio-project-]";
 
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserSelecting _mouse = new();
 
     public PortfolioScreenTests()
     {
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IBrowserSelecting>(_mouse);
     }
 
     [Theory]
@@ -183,21 +188,38 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.NotEmpty(page.FindAll("#portfolio-project-9 .headline-completed"));
     }
 
+    [Theory]
+    [InlineData("en", "Copy link", "Remove")]
+    [InlineData("ar", "نسخ الرابط", "إزالة")]
+    public async Task A_right_click_on_a_project_opens_what_can_be_done_with_it(string code, string copy, string remove)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace($"portfolio-project-{DefaultServerAnswers.IDEAS}", 10, 10)));
+
+        Assert.Equal([copy, remove], page.FindAll($"#{RowMenu.ID} > button.btn").Select(button => button.TextContent.Trim()));
+        Assert.Equal(ProjectLink.OverviewPathOf(DefaultServerAnswers.IDEAS), page.Find("#row-menu-OpenInNewTab").GetAttribute("href"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void An_editor_adds_a_project_the_portfolio_does_not_list_and_removes_one()
     {
         UseLanguage("en");
         ProjectSummary summer = new(3, "Summer", ProjectKind.Delivery, ItemVisibility.Public, DefaultServerAnswers.ART, "Art");
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), [.. DefaultServerAnswers.PROJECTS, summer]);
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), [.. DefaultServerAnswers.PROJECTS, summer]);
         IRenderedComponent<PortfolioPage> page = Show();
 
-        page.Find("#add-portfolio-project-open").Click();
-        Assert.Equal(["Summer"], page.OptionsOf("portfolio-project"));
-        page.Pick("portfolio-project", 0);
-        page.Find("#add-portfolio-project-form").Submit();
+        Assert.Equal("Summer", page.OptionsOf("add-to-portfolio")[0]);
+        TaskCompletionSource<object?> adding = Server.Hold<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
+        page.Pick("add-to-portfolio", 0);
+        Assert.NotEmpty(page.FindAll("#portfolio-project-3"));
+        adding.SetResult(null);
         page.Find($"#remove-portfolio-project-{DefaultServerAnswers.IDEAS}").Click();
 
-        IReadOnlyList<PortfolioItemsForm> sent = Server.Sent<IPortfolioService, PortfolioItemsForm>(service => service.ChangeItemsAsync(default!, default));
+        page.WaitForAssertion(() => Assert.Equal(2, Changed().Count));
+        IReadOnlyList<PortfolioItemsForm> sent = Changed();
         Assert.Equal([(DefaultServerAnswers.ROADMAP, [3L], [])], sent.Select(form => (form.PortfolioId, form.AddedProjectIds, form.RemovedProjectIds)).Take(1));
         Assert.Equal([DefaultServerAnswers.IDEAS], sent[1].RemovedProjectIds);
     }
@@ -235,14 +257,16 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         AnswerNested();
         IRenderedComponent<PortfolioPage> page = Show();
 
-        page.Find("#portfolio-actions-button").Click();
-        page.Find("#add-portfolio-portfolio-open").Click();
-        Assert.Equal(["Hiring"], page.OptionsOf("portfolio-portfolio"));
-        page.Pick("portfolio-portfolio", 0);
-        page.Find("#add-portfolio-portfolio-form").Submit();
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), []);
+        Assert.Equal(["Hiring"], page.OptionsOf("add-to-portfolio"));
+        TaskCompletionSource<object?> adding = Server.Hold<IPortfolioService>(service => service.ChangeItemsAsync(default!, default));
+        page.Pick("add-to-portfolio", 0);
+        Assert.NotEmpty(page.FindAll("#portfolio-portfolio-52"));
+        adding.SetResult(null);
         page.Find($"#remove-portfolio-portfolio-{LAUNCHES}").Click();
 
-        IReadOnlyList<PortfolioItemsForm> sent = Server.Sent<IPortfolioService, PortfolioItemsForm>(service => service.ChangeItemsAsync(default!, default));
+        page.WaitForAssertion(() => Assert.Equal(2, Changed().Count));
+        IReadOnlyList<PortfolioItemsForm> sent = Changed();
         Assert.Equal([52L], sent[0].AddedPortfolioIds);
         Assert.Equal([LAUNCHES], sent[1].RemovedPortfolioIds);
     }
@@ -256,12 +280,12 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Server.Refuse<IPortfolioService>(service => service.ChangeItemsAsync(default!, default), Refusal.PortfolioCycle);
         IRenderedComponent<PortfolioPage> page = Show();
 
-        page.Find("#portfolio-actions-button").Click();
-        page.Find("#add-portfolio-portfolio-open").Click();
-        page.Pick("portfolio-portfolio", 0);
-        page.Find("#add-portfolio-portfolio-form").Submit();
+        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), []);
+        int listed = page.FindAll(NESTED_ROWS).Count;
+        page.Pick("add-to-portfolio", 0);
 
-        Assert.StartsWith(reason, page.Find("#add-portfolio-portfolio-form [role=alert]").TextContent.Trim(), StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Equal(listed, page.FindAll(NESTED_ROWS).Count));
+        Assert.StartsWith(reason, page.Find("[role=alert]").TextContent.Trim(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -329,7 +353,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = ShowOpenedFromRoadmap();
 
         Assert.NotEmpty(page.FindAll("h1"));
-        Assert.Empty(page.FindAll(".breadcrumbs a"));
+        Assert.Equal(PortfoliosPage.ROUTE, Assert.Single(page.FindAll(".breadcrumbs a")).GetAttribute("href"));
     }
 
     [Fact]
@@ -340,7 +364,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfolioPage> page = Show();
 
-        Assert.Empty(page.FindAll("#add-portfolio-project-open, #rename-portfolio-open, [id^=remove-portfolio-project-]"));
+        Assert.Empty(page.FindAll("#add-to-portfolio, #rename-portfolio-open, [id^=remove-portfolio-project-]"));
         Assert.Equal(2, page.FindAll(PROJECT_ROWS).Count);
     }
 
@@ -438,6 +462,8 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
     private void AnswerPortfolio(PortfolioDetail detail) =>
         Server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), detail);
+
+    private IReadOnlyList<PortfolioItemsForm> Changed() => Server.Sent<IPortfolioService, PortfolioItemsForm>(service => service.ChangeItemsAsync(default!, default));
 
     private IRenderedComponent<PortfolioPage> Show() =>
         Render<PortfolioPage>(parameters => parameters.Add(page => page.PortfolioId, DefaultServerAnswers.ROADMAP));

@@ -224,6 +224,28 @@ public sealed class GoalListScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_number_measured_by_hand_is_typed_in_the_list_and_goes_back_when_it_is_refused()
+    {
+        UseLanguage("en");
+        Answer(TOP_ONLY with { Goals = [TOP_ONLY.Goals[0] with { CanEdit = true, Line = 4 }] });
+        TaskCompletionSource<object?> setting = Server.Hold<IGoalProgressService>(service => service.SetValueAsync(default!, default));
+        IRenderedComponent<GoalsPage> page = Show();
+        string box = $"#goal-value-{PARENT}";
+        Assert.Equal("50", page.Find(box).GetAttribute("value"));
+
+        page.Find(box).Change("70");
+
+        page.WaitForAssertion(() => Assert.Contains("70%", page.Find("#goals .goal-standing-facts").TextContent, StringComparison.Ordinal));
+        GoalValueForm sent = Assert.Single(Server.Sent<IGoalProgressService, GoalValueForm>(service => service.SetValueAsync(default!, default)));
+        Assert.Equal((PARENT, 4, 70m), (sent.GoalId, sent.Line, sent.Number));
+
+        setting.SetException(new RefusedException(Refusal.GoalChangeNotAllowed));
+
+        page.WaitForAssertion(() => Assert.Contains("50%", page.Find("#goals .goal-standing-facts").TextContent, StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Fact]
     public void A_filter_can_be_cleared_where_the_reader_has_no_goal_to_see()
     {
         Answer(new GoalList([], [], [], []));

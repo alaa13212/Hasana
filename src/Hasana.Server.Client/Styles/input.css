@@ -4335,6 +4335,49 @@
         outline: none;
     }
 
+    /* In a list the value reads as text until the pointer or the keyboard reaches it, and a finger always sees the box. */
+    input.goal-value-cell {
+        field-sizing: content;
+        min-inline-size: 2.2ch;
+        max-inline-size: 12ch;
+        padding: 0.15rem 0.35rem;
+        border: 1px solid transparent;
+        border-radius: var(--radius-field);
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+        text-align: start;
+    }
+
+    input.goal-value-cell:hover,
+    .list-row:hover input.goal-value-cell {
+        border-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+    }
+
+    input.goal-value-cell:focus {
+        border-color: var(--color-primary);
+        background: var(--color-base-100);
+        outline: none;
+    }
+
+    @media (pointer: coarse) {
+        input.goal-value-cell {
+            min-block-size: 2.75rem;
+            border-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+        }
+    }
+
+    .goal-standing-value {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        margin-inline-start: calc(-0.35rem - 1px);
+    }
+
+    .goal-standing-value > .goal-value-unit {
+        font-size: inherit;
+        font-weight: inherit;
+    }
+
     .goal-value-unit {
         flex: none;
         font-size: 1rem;
@@ -5989,8 +6032,18 @@
         }
     }
 
-    .view-toolbar > .btn-primary {
+    .view-toolbar > .btn-primary,
+    .add-picked > .btn {
         padding-inline: 0.65rem 0.85rem;
+    }
+
+    .add-picked > .btn > .icon:last-child {
+        display: none;
+    }
+
+    .add-picked > .btn > bdi {
+        color: inherit;
+        font-weight: inherit;
     }
 
     /* Adding a task by its name, and beside it from a template. */
@@ -6048,6 +6101,34 @@
 
         body:has(:is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="file"])):focus, .selection-bar) :is(.view-toolbar, .view-toolbar > .add-task) > .btn-primary:has(> .icon:first-child) {
             display: none;
+        }
+
+        .view-toolbar > .add-picked {
+            position: fixed;
+            inset-block-end: calc(var(--foot) + 1rem);
+            inset-inline-end: 1rem;
+            z-index: 13;
+        }
+
+        .view-toolbar > .add-picked > .btn {
+            inline-size: 3.6rem;
+            block-size: 3.6rem;
+            padding: 0;
+            border-radius: 9999px;
+            box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+        }
+
+        .view-toolbar > .add-picked > .btn > :not(.icon:first-child) {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
+        .view-toolbar > .add-picked > .btn > .icon:first-child {
+            inline-size: 1.5rem;
+            block-size: 1.5rem;
         }
 
         /* The last of the page scrolls clear of the button. */
@@ -6159,6 +6240,43 @@
 
         .page-actions:has(> a, > .btn > .btn-words) {
             flex-basis: 100%;
+        }
+
+        /* The other views of a portfolio are their icons, on the line of its name. */
+        .page-head.page-head:has(> .page-actions > .is-icon-on-phone) {
+            flex-wrap: nowrap;
+        }
+
+        .page-head.page-head:has(> .page-actions > .is-icon-on-phone) > .page-head-text {
+            flex-basis: auto;
+        }
+
+        .page-actions.page-actions:has(> .is-icon-on-phone) {
+            flex: none;
+            flex-wrap: nowrap;
+            gap: 0;
+        }
+
+        .page-actions > .is-icon-on-phone {
+            inline-size: 2.95rem;
+            padding: 0;
+            gap: 0;
+            font-size: 0;
+        }
+
+        .page-actions > .is-icon-on-phone > .icon {
+            inline-size: 1.25rem;
+            block-size: 1.25rem;
+        }
+
+        /* A lone tool stands on the line of the tabs. */
+        .view-toolbar.is-by-tabs {
+            margin-block-start: -3.75rem;
+            pointer-events: none;
+        }
+
+        .view-toolbar.is-by-tabs > * {
+            pointer-events: auto;
         }
     }
 
@@ -8730,7 +8848,7 @@
 
     /* A portfolio's table scrolls sideways under its names, which stay in view. */
     .portfolio-scroll {
-        --portfolio-name: clamp(14rem, 16vw, 32rem);
+        --portfolio-name: clamp(18rem, 22vw, 40rem);
         overflow-x: auto;
         scroll-padding-inline-start: var(--portfolio-name);
         max-inline-size: 100%;
@@ -8808,7 +8926,20 @@
         padding-block: 0.4rem;
     }
 
+    @container item-table (width < 38rem) {
+        .item-table.portfolio-list .list-row > .item-cell.portfolio-mix {
+            flex: 1 0 100%;
+            order: 1;
+            padding-block: 0.3rem 0.1rem;
+        }
+    }
+
+    .portfolio-goals:not([open]) {
+        margin-block: -0.5rem;
+    }
+
     .status-mix-words {
+        align-self: flex-start;
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
         line-height: 1.3;
@@ -11095,6 +11226,7 @@
         .task-name-line > :is(.owed-marks, .waits-on) {
             flex: 1 0 100%;
             order: 1;
+            padding-block: 0.3rem 0.1rem;
             max-inline-size: 100%;
         }
 
@@ -11354,7 +11486,7 @@
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
-    .portfolio-list { --item-columns: minmax(0, 1fr) 13rem 13rem 6rem 7rem; }
+    .portfolio-list { --item-columns: minmax(12rem, 1fr) 11rem minmax(13rem, 21rem) 5rem 6rem; }
     .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
     .goal-list { --item-columns: minmax(0, 1fr) minmax(12rem, 0.18fr) minmax(13rem, 0.2fr) var(--team,) minmax(10rem, 0.15fr) minmax(11rem, 0.2fr); --item-indent: 0rem; }
     .goal-list.has-team { --team: minmax(9rem, 0.18fr); }
@@ -11402,7 +11534,7 @@
         }
 
         .portfolio-list {
-            --item-columns: minmax(0, 2fr) minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(6rem, 1fr) minmax(7rem, 1fr);
+            --item-columns: minmax(0, 2fr) minmax(13rem, 1fr) minmax(21rem, 1fr) minmax(6rem, 0.6fr) minmax(7rem, 0.6fr);
         }
     }
 
@@ -11705,6 +11837,13 @@
     .section-tools {
         display: flex;
         margin-inline-start: auto;
+    }
+
+    /* Under a finger, which always sees the buttons, removing the section is in its menu alone. */
+    @media (hover: none) {
+        .section-tools:has(> .select-tasks) > .btn {
+            display: none;
+        }
     }
 
     /* A section's name as the button that changes it in place, and the box that takes its place. */

@@ -1,6 +1,12 @@
+@inject IStringLocalizer<Strings> Localizer
+
 <span class="section-tools select-tasks">
     <MoreActionsMenu Id="@Id" Name="@Name" @bind-IsOpen="_isOpen">
         <SelectTasksItem MenuId="@Id" Group="@Group"/>
+        @if (OnRemove.HasDelegate)
+        {
+            <MoreActionsItem Id="@($"{Id}-remove")" MenuId="@Id" Class="menu-danger" Text="@Localizer["RemoveSectionShort"]" Icon="IconName.Trash" OnClick="OnRemove"/>
+        }
     </MoreActionsMenu>
 </span>
 
@@ -18,4 +24,8 @@
     /// <summary>The section whose tasks the menu selects, as their rows name it.</summary>
     [Parameter, EditorRequired]
     public string Group { get; set; } = string.Empty;
+
+    /// <summary>Runs when the person removes the section; unset where they may not.</summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
 }

@@ -93,6 +93,8 @@ public sealed class GoalListTests(PostgresContainer postgres) : IAsyncLifetime
         GoalList list = await ReadAsync(_omar, new GoalsQuery { Scope = GoalScope.Team, TeamId = _art, OpenedIds = [_growth] });
 
         Assert.Equal(40, Assert.Single(list.Goals).Standing!.Current);
+        GoalListRow installs = list.SubgoalsOf(_growth).Single(row => row.Goal.Id == _installs);
+        Assert.Equal(1, installs.Line);
         Assert.Equal([40m, null], list.SubgoalsOf(_growth).Select(row => row.Standing?.Current));
     }
 

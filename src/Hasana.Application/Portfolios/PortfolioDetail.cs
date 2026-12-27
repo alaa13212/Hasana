@@ -56,6 +56,14 @@ public sealed record PortfolioDetail(
     /// <summary>The page with <paramref name="fields" /> as its Portfolio fields.</summary>
     public PortfolioDetail With(IReadOnlyList<PortfolioFieldSummary> fields) => this with { Fields = fields };
 
+    /// <summary>The page with <paramref name="project" /> just added to it, last.</summary>
+    public PortfolioDetail With(ProjectSummary project) =>
+        Projects.Any(row => row.ProjectId == project.Id) ? this : this with { Projects = [.. Projects, PortfolioProjectRow.FromAdded(project)] };
+
+    /// <summary>The page with <paramref name="portfolio" /> just nested in it, last.</summary>
+    public PortfolioDetail With(PortfolioSummary portfolio) =>
+        Portfolios.Any(row => row.PortfolioId == portfolio.Id) ? this : this with { Portfolios = [.. Portfolios, NestedPortfolioRow.FromAdded(portfolio)] };
+
     /// <summary>The page without the item listed by <paramref name="itemId" />.</summary>
     public PortfolioDetail Without(long itemId) => this with
     {

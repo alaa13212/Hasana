@@ -1,5 +1,4 @@
 @inherits ActingComponentBase
-@using Hasana.Application.Validation
 @using Hasana.Application.Goals
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
@@ -51,11 +50,7 @@
                             @if (Progress.CanSetValue && Measure.Kind.IsByHand())
                             {
                                 <span class="goal-current">
-                                    <CommitField Id="goal-value" Class="goal-value-box" Label="@Localizer.FieldName("GoalCurrentValue", Measure.AmountOf(0))" InputMode="decimal" Direction="TextDirection.Ltr" MaxLength="MAX_VALUE_LENGTH"
-                                                 Saved="@current.ToInvariantString()" SaveOf="SaveOf">
-                                        <Refused><div class="goal-weight-refusal"><RefusalAlert Refusal="Application.Refusals.Refusal.InvalidGoalNumber" IsSmall="true"/></div></Refused>
-                                    </CommitField>
-                                    <span class="goal-value-unit">@(Measure.Kind.HasUnit() ? Measure.Unit : "%")</span>
+                                    <GoalValueField Id="goal-value" Label="@Localizer.FieldName("GoalCurrentValue", Measure.AmountOf(0))" Standing="new GoalStanding(Measure, current)" Set="SetValueAsync"/>
                                 </span>
                             }
                             else
@@ -94,7 +89,6 @@
 
 @code {
     private const string MEASURE_DIALOG = "change-goal-measure";
-    private const int MAX_VALUE_LENGTH = 30;
 
     private static readonly IReadOnlyList<GoalMeasureKind> KINDS = Enum.GetValues<GoalMeasureKind>();
 
@@ -173,13 +167,9 @@
 
     private Task SetMeasureAsync(GoalMeasureForm form) => ProgressService.SetMeasureAsync(form, CancellationToken.None);
 
-    /// <summary>The save of the number typed; null for what is no number a goal can be at.</summary>
-    private Func<Task>? SaveOf(string text)
+    private Task SetValueAsync(decimal number)
     {
-        GoalValueForm form = new() { GoalId = Goal.Id, Line = Progress.Line, Number = text.ReadTyped<decimal>() };
-        return RefusalRules.Check(form).Count == 0 ? () => SetValueAsync(form) : null;
+        GoalValueForm form = new() { GoalId = Goal.Id, Line = Progress.Line, Number = number };
+        return ActAsync(() => Changes.MakeAsync(view => view.At(number), () => ProgressService.SetValueAsync(form, CancellationToken.None)), shouldReload: false);
     }
-
-    private Task SetValueAsync(GoalValueForm form) =>
-        form.Number == Progress.Current ? Task.CompletedTask : ActAsync(() => Changes.MakeAsync(view => view.At(form.Number!.Value), () => ProgressService.SetValueAsync(form, CancellationToken.None)), shouldReload: false);
 }

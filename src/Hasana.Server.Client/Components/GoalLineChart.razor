@@ -83,6 +83,9 @@
 
     private DateTimeOffset PeriodEnd => new(EndsOn.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
+    /// <summary>Whether the line of <paramref name="progress" /> runs over more than one day.</summary>
+    public static bool IsDrawn(GoalProgress progress) => StopsOf(progress).Select(stop => stop.At.UtcDateTime.Date).Distinct().Count() > 1;
+
     /// <summary>
     ///     What the line of <paramref name="progress" /> passes: the starting value and those set by hand or imported, or for an automatic goal the ones kept by the day and how far it
     ///     is now, or was at its closing.

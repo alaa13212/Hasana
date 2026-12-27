@@ -338,9 +338,22 @@ export function scrollToOpening(elementId) {
         sizes.disconnect();
         openings.disconnect();
         if (item)
-            element.scrollBy({ top: item.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop });
+            element.scrollTo({ top: startOf(firstInSight(item)) });
         else
             element.scrollTo({ left: Number(opensAt) });
+    }
+
+    function startOf(child) {
+        return element.scrollTop + child.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop;
+    }
+
+    /* The item, or near the end the nearest one before it that the element can scroll to the top. */
+    function firstInSight(item) {
+        let first = item;
+        while (first.previousElementSibling && startOf(first) > element.scrollHeight - element.clientHeight)
+            first = first.previousElementSibling;
+
+        return first;
     }
 
     open();

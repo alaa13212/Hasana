@@ -35,6 +35,9 @@ internal sealed class GoalTree(IReadOnlyList<GoalNode> goals, IReadOnlyList<Goal
         return _standings[goalId];
     }
 
+    /// <summary>The number of the progress line of the goal with <paramref name="goalId" />; 0 for one that is gone.</summary>
+    public int LineOf(long goalId) => _goals.TryGetValue(goalId, out GoalNode? goal) ? goal.Line : 0;
+
     /// <summary>What <paramref name="connection" /> gives to the goal it is of, which is one of the tree.</summary>
     public GoalContribution ContributionOf(GoalConnection connection)
     {

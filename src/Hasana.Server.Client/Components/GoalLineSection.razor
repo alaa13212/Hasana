@@ -9,7 +9,10 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (Progress.Values.Count > 0)
         {
-            <GoalLineChart Progress="Progress" EndsOn="Goal.Period.EndsOn" Today="Goal.Calendar.Today"/>
+            @if (GoalLineChart.IsDrawn(Progress))
+            {
+                <GoalLineChart Progress="Progress" EndsOn="Goal.Period.EndsOn" Today="Goal.Calendar.Today"/>
+            }
             <GoalValueList Id="goal-values" Heading="@Localizer["GoalValues", Progress.Values.Count]" Values="Progress.Values.Reverse().ToList()" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
         }
         @if (Progress.EarlierValues.Count > 0)

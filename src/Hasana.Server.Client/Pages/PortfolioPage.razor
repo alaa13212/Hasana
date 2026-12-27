@@ -7,11 +7,14 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.ActivityGrids
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Palette
 @using Hasana.Server.Client.ProjectEdits
 @inject IPortfolioFieldService FieldService
 @inject IAccessRequestService AccessRequests
 @inject IProjectEditor Editor
+@inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -26,11 +29,11 @@
                 <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
             </Facts>
             <Actions>
-                <a id="portfolio-workload" class="btn btn-ghost btn-sm" href="@WorkloadPage.PortfolioPathOf(PortfolioId)">
+                <a id="portfolio-workload" class="btn btn-ghost btn-sm is-icon-on-phone" title="@Localizer["Workload"]" href="@WorkloadPage.PortfolioPathOf(PortfolioId)">
                     <Icon Name="IconName.Table" Class="size-4"/>
                     @Localizer["Workload"]
                 </a>
-                <a id="portfolio-report" class="btn btn-ghost btn-sm" href="@PortfolioReportPage.PathOf(PortfolioId)">
+                <a id="portfolio-report" class="btn btn-ghost btn-sm is-icon-on-phone" title="@Localizer["ViewReport"]" href="@PortfolioReportPage.PathOf(PortfolioId)">
                     <Icon Name="IconName.Report" Class="size-4"/>
                     @Localizer["ViewReport"]
                 </a>
@@ -39,7 +42,6 @@
                 <MoreActionsMenu Id="portfolio-actions" @bind-IsOpen="_isMenuOpen">
                     @if (detail.CanEdit)
                     {
-                        <AddToPortfolioDialog Detail="detail" IsPortfolio="true" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
                         <NewPortfolioFieldDialog PortfolioId="PortfolioId" Create="CreateFieldAsync" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
                     }
                     <a id="portfolio-settings" class="btn btn-ghost btn-sm justify-start" href="@PortfolioSettingsPage.RouteOf(PortfolioId)">
@@ -67,7 +69,7 @@
 
         @if (!IsTimeline && (detail.CanEdit || CompletedCount > 0))
         {
-            <div class="view-toolbar">
+            <div class="@($"view-toolbar {(CompletedCount > 0 ? null : "is-by-tabs")}".TrimEnd())">
                 @AddButton(detail)
                 <div class="view-tools">
                     @CompletedToggle
@@ -89,10 +91,12 @@
         }
         else
         {
+            <ItemMenus Id="portfolio-menus" Find="MenuOf">
             <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)" OnDropped="drop => MoveAsync(new ItemPlace(drop.ItemId, drop.Position - 1))">
                 <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                                OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
             </PortfolioTable>
+            </ItemMenus>
         }
 
         <ActivityGrid @key="@($"grid-{PortfolioId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Portfolio, PortfolioId)"/>
@@ -131,16 +135,18 @@
 
     private int CompletedCount => Detail?.Projects.Count(row => row.IsCompletedDelivery) ?? 0;
 
-    /// <summary>The list of portfolios, then the portfolio this nested one was opened from; null for one opened by itself.</summary>
-    private IReadOnlyList<Crumb>? Crumbs => _parent is { } parent
-        ? [new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), new Crumb(PathOf(parent), parent.Name, IsTyped: true)]
-        : null;
+    /// <summary>The list of portfolios, then the portfolio this nested one was opened from.</summary>
+    private IReadOnlyList<Crumb> Crumbs =>
+    [
+        new(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false),
+        .. _parent is { } parent ? [new Crumb(PathOf(parent), parent.Name, IsTyped: true)] : Array.Empty<Crumb>(),
+    ];
 
     private RenderFragment AddButton(PortfolioDetail detail) =>
         @<text>
             @if (detail.CanEdit)
             {
-                <AddToPortfolioDialog Detail="detail" ButtonClass="btn-primary btn-sm" OnAccepted="ReloadAsync"/>
+                <AddToPortfolioPicker Detail="detail" OnProject="AddProjectAsync" OnPortfolio="AddPortfolioAsync"/>
             }
         </text>;
 
@@ -206,6 +212,22 @@
     /// <summary>The page's address with another view shown, null for the List.</summary>
     private string AddressOf(string? view) => Navigation.GetUriWithQueryParameter(PortfolioLink.VIEW_QUERY, view);
 
+    /// <summary>The menu of the project or nested portfolio on the row with <paramref name="elementId" />; null for a row in one opened in place.</summary>
+    private ItemMenu? MenuOf(string elementId)
+    {
+        if (Detail?.Projects.FirstOrDefault(row => $"portfolio-project-{row.ProjectId}" == elementId) is { } project)
+            return new ItemMenu(project.Name, ProjectLink.OverviewPathOf(project.ProjectId), RemovalOf(project.ItemId, $"remove-portfolio-project-{project.ProjectId}"));
+
+        return Detail?.Portfolios.FirstOrDefault(row => $"portfolio-portfolio-{row.PortfolioId}" == elementId) is { } nested
+            ? new ItemMenu(nested.Name, PortfolioLink.PathWithTrailOf(nested.PortfolioId, [.. OpenedFrom, PortfolioId]), RemovalOf(nested.ItemId, $"remove-portfolio-portfolio-{nested.PortfolioId}"))
+            : null;
+    }
+
+    /// <summary>What presses the button with <paramref name="removeId" /> of a listed item's row; nothing for a reader who may not take it out.</summary>
+    private IReadOnlyList<PaletteEntry> RemovalOf(long itemId, string removeId) => Detail is { CanEdit: true } && itemId > 0
+        ? [PaletteEntry.OfWords(Localizer, "Remove") with { Icon = IconName.Close, ActAsync = () => Elements.PressAsync(removeId) }]
+        : [];
+
     private Task MenuDoneAsync()
     {
         _isMenuOpen = false;
@@ -213,6 +235,17 @@
     }
 
     private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
+
+    /// <summary>Lists <paramref name="project" /> at once, and in the portfolio.</summary>
+    private Task AddProjectAsync(ProjectSummary project) =>
+        AddAsync(detail => detail.With(project), new PortfolioItemsForm { PortfolioId = PortfolioId, AddedProjectIds = [project.Id] });
+
+    /// <summary>Nests <paramref name="portfolio" /> at once, and in the portfolio.</summary>
+    private Task AddPortfolioAsync(PortfolioSummary portfolio) =>
+        AddAsync(detail => detail.With(portfolio), new PortfolioItemsForm { PortfolioId = PortfolioId, AddedPortfolioIds = [portfolio.Id] });
+
+    private Task AddAsync(Func<PortfolioDetail, PortfolioDetail> make, PortfolioItemsForm form) =>
+        ActAsync(() => Changes.MakeAsync(make, () => PortfolioService.ChangeItemsAsync(form, CancellationToken.None)));
 
     private Task RemoveProjectAsync(long projectId) =>
         RemoveAsync(detail => detail.Projects.First(row => row.ProjectId == projectId).ItemId, new PortfolioItemsForm { PortfolioId = PortfolioId, RemovedProjectIds = [projectId] });

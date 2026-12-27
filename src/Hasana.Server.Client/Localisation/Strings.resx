@@ -6549,9 +6549,6 @@
   <data name="PortfolioNotFound" xml:space="preserve">
     <value>This portfolio does not exist.</value>
   </data>
-  <data name="AddProjectToPortfolio" xml:space="preserve">
-    <value>Add project</value>
-  </data>
   <data name="AddToPortfolio" xml:space="preserve">
     <value>Add to portfolio</value>
   </data>
@@ -6671,9 +6668,6 @@
   </data>
   <data name="NoPortfolioItems" xml:space="preserve">
     <value>No projects or portfolios in this portfolio yet.</value>
-  </data>
-  <data name="AddPortfolioToPortfolio" xml:space="preserve">
-    <value>Add portfolio</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>Portfolio</value>
@@ -8167,7 +8161,7 @@
     <value>No projects or portfolios are connected yet.</value>
   </data>
   <data name="ConnectToGoalGoal" xml:space="preserve">
-    <value>Add sub-goal</value>
+    <value>Connect a goal</value>
   </data>
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>Connect project</value>
@@ -14843,5 +14837,23 @@
   </data>
   <data name="FilterWordsUnassigned" xml:space="preserve">
     <value>unassigned, nobody, no one</value>
+  </data>
+  <data name="GoalClosedAs" xml:space="preserve">
+    <value>Goal closed: {0}</value>
+  </data>
+  <data name="GoalValueOf" xml:space="preserve">
+    <value>Current value of {0}</value>
+  </data>
+  <data name="NewStatusUpdateShort" xml:space="preserve">
+    <value>New update</value>
+  </data>
+  <data name="CopyLink" xml:space="preserve">
+    <value>Copy link</value>
+  </data>
+  <data name="FindToAddToPortfolio" xml:space="preserve">
+    <value>Find a project or portfolio</value>
+  </data>
+  <data name="RemoveSectionShort" xml:space="preserve">
+    <value>Remove section</value>
   </data>
 </root>

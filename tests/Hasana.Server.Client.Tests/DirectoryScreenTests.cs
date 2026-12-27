@@ -79,7 +79,8 @@ public sealed class DirectoryScreenTests : LocalisedContextBase
 
         IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
 
-        Assert.Equal(late, page.Find(".portfolio-late").TextContent.Trim());
+        Assert.Equal(late, page.Find(".portfolio-late .cell-words").TextContent);
+        Assert.Equal("3", page.Find(".portfolio-late .cell-value").TextContent);
         Assert.Equal(standings, page.Find("[role=img]").GetAttribute("aria-label"));
         Assert.Equal("4", page.Find(".portfolio-size .cell-value").TextContent);
     }

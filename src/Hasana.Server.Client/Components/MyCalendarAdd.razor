@@ -4,11 +4,13 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.TaskCalendars
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
 @inject ITaskCalendarService Calendars
 @inject ITaskService Tasks
 @inject IBrowserElements Elements
+@inject IBrowserStorage Storage
 @inject IStringLocalizer<Strings> Localizer
 
 <CalendarAddCard Adding="Adding">
@@ -26,6 +28,9 @@
     public static readonly RenderFragment<CalendarAdding> FORM = adding => @<MyCalendarAdd Adding="adding"/>;
 
     private const string NAME_ID = "calendar-own-name";
+
+    /// <summary>The key the browser keeps the project picked last under.</summary>
+    private const string PROJECT_KEY = "hasana.calendar-project";
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
@@ -54,7 +59,19 @@
             await Elements.FocusAsync(NAME_ID);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _projects = await Calendars.GetProjectsTakingOwnAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _projects = await Calendars.GetProjectsTakingOwnAsync(cancellationToken);
+        _form.ProjectId ??= await GuessProjectAsync(_projects);
+    }
+
+    /// <summary>The project of <paramref name="projects" /> a task was added to last on this device, or the only one there is; null for neither.</summary>
+    private async Task<long?> GuessProjectAsync(IReadOnlyList<ProjectChoice> projects)
+    {
+        string? kept = await Storage.GetAsync(PROJECT_KEY);
+        ProjectChoice? last = projects.FirstOrDefault(project => project.Id.ToInvariantString() == kept);
+        return (last ?? (projects.Count == 1 ? projects[0] : null))?.Id;
+    }
 
     /// <summary>Adds the task to the project picked, the reader's own and due on the day unless its words say otherwise.</summary>
     private async Task AddAsync(NewTaskForm form)
@@ -65,6 +82,7 @@
         if (await _name.ReadAsync() is not { } typed)
             return;
 
+        await Storage.SetAsync(PROJECT_KEY, projectId.ToInvariantString());
         AddedTask added = typed.AddTo(new QuickAddForm { ProjectId = projectId, Name = form.Name, OwnDueDate = Adding.Day }, Me);
         RunAside(() => Adding.AddAtOnce(added with { ProjectName = _projects?.FirstOrDefault(project => project.Id == projectId)?.Name }));
     }

@@ -516,8 +516,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add sub-goal", "Connect project", "Connect portfolio", "Organisation goal")]
-    [InlineData("ar", "إضافة هدف فرعي", "ربط مشروع", "ربط محفظة", "هدف المنظمة")]
+    [InlineData("en", "Connect a goal", "Connect project", "Connect portfolio", "Organisation goal")]
+    [InlineData("ar", "ربط هدف", "ربط مشروع", "ربط محفظة", "هدف المنظمة")]
     public void Whoever_may_change_the_goal_picks_what_to_connect_by_team(string code, string goal, string project, string portfolio, string organisation)
     {
         UseLanguage(code);

@@ -6549,9 +6549,6 @@
   <data name="PortfolioNotFound" xml:space="preserve">
     <value>هذه المحفظة غير موجودة.</value>
   </data>
-  <data name="AddProjectToPortfolio" xml:space="preserve">
-    <value>إضافة مشروع</value>
-  </data>
   <data name="AddToPortfolio" xml:space="preserve">
     <value>إضافة إلى المحفظة</value>
   </data>
@@ -6671,9 +6668,6 @@
   </data>
   <data name="NoPortfolioItems" xml:space="preserve">
     <value>لا توجد مشاريع أو محافظ في هذه المحفظة بعد.</value>
-  </data>
-  <data name="AddPortfolioToPortfolio" xml:space="preserve">
-    <value>إضافة محفظة</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>المحفظة</value>
@@ -8167,7 +8161,7 @@
     <value>لا مشاريع ولا محافظ مرتبطة بعد.</value>
   </data>
   <data name="ConnectToGoalGoal" xml:space="preserve">
-    <value>إضافة هدف فرعي</value>
+    <value>ربط هدف</value>
   </data>
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>ربط مشروع</value>
@@ -14843,5 +14837,23 @@
   </data>
   <data name="FilterWordsUnassigned" xml:space="preserve">
     <value>بلا مسؤول، غير مسندة، لا أحد</value>
+  </data>
+  <data name="GoalClosedAs" xml:space="preserve">
+    <value>أُغلق الهدف: {0}</value>
+  </data>
+  <data name="GoalValueOf" xml:space="preserve">
+    <value>القيمة الحالية للهدف {0}</value>
+  </data>
+  <data name="NewStatusUpdateShort" xml:space="preserve">
+    <value>تحديث جديد</value>
+  </data>
+  <data name="CopyLink" xml:space="preserve">
+    <value>نسخ الرابط</value>
+  </data>
+  <data name="FindToAddToPortfolio" xml:space="preserve">
+    <value>ابحث عن مشروع أو محفظة</value>
+  </data>
+  <data name="RemoveSectionShort" xml:space="preserve">
+    <value>إزالة القسم</value>
   </data>
 </root>
