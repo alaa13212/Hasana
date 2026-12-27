@@ -1,5 +1,6 @@
 @inherits DeadlinesComponentBase
 @using Hasana.Application.HomePages
+@using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -31,6 +32,8 @@
 @code {
     private LateDeadlines? _late;
     private bool _isLateOpen;
+
+    public override ToldTask? FindTold(long taskId) => base.FindTold(taskId) ?? _late?.FindTold(taskId);
 
     public override Task RefreshAsync() => Task.WhenAll(base.RefreshAsync(), _late?.RefreshAsync() ?? Task.CompletedTask);
 }

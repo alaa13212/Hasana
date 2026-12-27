@@ -7,7 +7,7 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="calendar-phone" class="calendar-phone">
+<div id="@ID" class="calendar-phone">
     <div class="calendar-days">
         @foreach (CalendarDay day in Weeks[0].Days)
         {
@@ -57,6 +57,9 @@
 </div>
 
 @code {
+    /// <summary>The element id of the calendar as a phone shows it.</summary>
+    public const string ID = "calendar-phone";
+
     /// <summary>The weeks shown, in order.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<CalendarWeek> Weeks { get; set; } = [];

@@ -449,6 +449,7 @@
         IsOpen = row.Task.Id == OpenTask,
         Column = IsBoard ? KeyOf(group) : null,
         Group = KeyOf(group),
+        Told = ToldTask.Of(row.Task, row.ProjectId) is { } told ? told with { CanChange = row.CanChange, Rights = _editing?.RightsTo(row.Task) } : null,
     };
 
     private ShortcutTarget Movable(ShortcutTarget row) => row with { CanMove = CanArrange, WhyFixed = WhyNotArranged };

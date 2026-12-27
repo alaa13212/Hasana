@@ -10,6 +10,9 @@ public sealed record CalendarSource(IReadOnlyList<TimelineTask> Tasks)
     /// <summary>The dates of the project shown to flag on their days; none away from a project.</summary>
     public IReadOnlyList<TimelineLine> Flags { get; private init; } = [];
 
+    /// <summary>The id of the project shown; null away from a project.</summary>
+    public long? ProjectId { get; private init; }
+
     /// <summary>The ids of the tasks whose dates break a dependency.</summary>
     public IReadOnlySet<long> TaskIdsInConflict { get; private init; } = new HashSet<long>();
 
@@ -19,6 +22,7 @@ public sealed record CalendarSource(IReadOnlyList<TimelineTask> Tasks)
         TimelineTasks tasks = new(detail);
         return new CalendarSource(tasks.Dated.Concat(tasks.Unscheduled).Select(task => task.LeftToItsOwner() with { CanComplete = detail.CanEdit }).ToList())
         {
+            ProjectId = detail.Id,
             Flags = TimelineLine.ListOf(detail.Dates).Where(line => line.Flag is not null).ToList(),
             TaskIdsInConflict = detail.Dependencies.FindTaskIdsInConflict(),
         };

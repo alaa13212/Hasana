@@ -15,6 +15,9 @@ public static class UndoableStatusExtensions
 
         async Task<UndoOffer?> SendAsync()
         {
+            if (request.ConfirmAsync is { } confirm && !await confirm())
+                return null;
+
             StatusChangeResult changed = await tasks.SetStatusAsync(form, CancellationToken.None);
             return changed.UndoToken is null ? null : UndoOffer.OfStatus(request.Name, changed);
         }

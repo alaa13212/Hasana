@@ -28,9 +28,9 @@ public sealed class RowMenuTests : ShortcutContextBase
     }
 
     [Theory]
-    [InlineData("en", "Mark complete", "Open in a new tab", "Delete task")]
-    [InlineData("ar", "تحديد كمكتملة", "فتح في علامة تبويب جديدة", "حذف المهمة")]
-    public async Task A_right_click_highlights_the_row_and_lists_what_the_person_may_do(string code, string first, string beforeLast, string last)
+    [InlineData("en", "Mark complete", "Delete task")]
+    [InlineData("ar", "تحديد كمكتملة", "حذف المهمة")]
+    public async Task A_right_click_highlights_the_row_and_lists_what_the_person_may_do(string code, string first, string last)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = ShowPage();
@@ -41,7 +41,7 @@ public sealed class RowMenuTests : ShortcutContextBase
         Assert.Equal("--pointer-left: 120.5px; --pointer-top: 80px", page.Find(".row-menu").GetAttribute("style"));
         Assert.Contains(RowMenu.ID, Elements.Focused);
         IReadOnlyList<string> names = page.FindAll($"#{RowMenu.ID} > .btn").Select(NameOf).ToList();
-        Assert.Equal((first, beforeLast, last), (names[0], names[^2], names[^1]));
+        Assert.Equal((first, last), (names[0], names[^1]));
         IElement tab = page.Find("#row-menu-act-OpenInNewTab");
         Assert.Equal(("_blank", ProjectLink.TaskPathOf(DefaultServerAnswers.LAUNCH, TASK)), (tab.GetAttribute("target"), tab.GetAttribute("href")));
         AssertFitsAPhone(page);
@@ -56,6 +56,8 @@ public sealed class RowMenuTests : ShortcutContextBase
         _ = AskAsync(page);
 
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
+        IReadOnlyList<string> told = KeysOf(page);
+        Assert.Equal(["act-MarkComplete", "act-MarkInProgress", "act-ShortcutDescribeTask", "act-ShortcutCommentOnTask", "act-ShortcutAddSubtask", "act-ShortcutTagTask", "act-Like", "act-RequestApproval", "act-CopyTaskLink", "act-OpenInNewTab"], told);
         reading.SetResult(READ_ONLY);
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
         Assert.Empty(page.FindAll("#row-menu-act-DeleteTask"));
@@ -78,6 +80,61 @@ public sealed class RowMenuTests : ShortcutContextBase
         saving.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
 
         page.WaitForAssertion(() => Assert.Equal(nameof(WorkStatus.ToDo), StatusOf(page)));
+        Assert.NotEmpty(Said);
+    }
+
+    [Fact]
+    public async Task What_the_row_tells_keeps_its_place_once_the_task_is_read()
+    {
+        TaskCompletionSource<TaskDetail> reading = Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        _ = AskAsync(page);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
+        IReadOnlyList<string> told = KeysOf(page);
+
+        reading.SetResult(MINE_TO_CHANGE with { Status = WorkStatus.ToDo, CanDelete = true });
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
+        IReadOnlyList<string> all = KeysOf(page);
+        Assert.Equal(told, all.Take(told.Count));
+        Assert.Equal("act-DeleteTask", all[^1]);
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.ToDo, true)]
+    [InlineData(WorkStatus.InReview, false)]
+    public async Task A_task_under_review_is_not_told_to_be_completed(WorkStatus status, bool isReviewed)
+    {
+        Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        ShowKeys();
+        IRenderedComponent<ProjectPage> page = ShowProject(row => row with { Status = status, IsReviewed = isReviewed });
+
+        _ = AskAsync(page);
+
+        page.WaitForAssertion(() => Assert.Contains("act-ShortcutCommentOnTask", KeysOf(page)));
+        Assert.DoesNotContain("act-MarkComplete", KeysOf(page));
+    }
+
+    [Fact]
+    public async Task Undo_is_offered_while_the_task_is_read_again_and_withdrawn_when_it_no_longer_allows_the_change()
+    {
+        TaskCompletionSource<TaskDetail> reading = Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        _ = AskAsync(page);
+        page.WaitForAssertion(() => Assert.Contains("act-MarkComplete", KeysOf(page)));
+
+        _ = page.InvokeAsync(() => page.Find("#row-menu-act-MarkComplete").Click());
+
+        message.WaitForElement("#undo-button");
+        Assert.Equal(nameof(WorkStatus.Done), StatusOf(page));
+        Assert.Empty(Statuses());
+
+        reading.SetResult(READ_ONLY);
+
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+        page.WaitForAssertion(() => Assert.Equal(nameof(WorkStatus.ToDo), StatusOf(page)));
+        Assert.Empty(Statuses());
         Assert.NotEmpty(Said);
     }
 
@@ -119,6 +176,8 @@ public sealed class RowMenuTests : ShortcutContextBase
 
         Assert.Empty(page.FindAll(".row-menu"));
     }
+
+    private static IReadOnlyList<string> KeysOf(IRenderedComponent<ProjectPage> page) => page.FindAll($"#{RowMenu.ID} > .btn").Select(line => line.Id!["row-menu-".Length..]).ToList();
 
     private static string NameOf(IElement line) => line.QuerySelector("span:not(.palette-keys)")?.TextContent ?? line.TextContent.Trim();
 

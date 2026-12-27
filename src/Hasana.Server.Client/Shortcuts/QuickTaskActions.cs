@@ -25,15 +25,36 @@ internal sealed class QuickTaskActions(
     NavigationManager navigation,
     IStringLocalizer<Strings> localizer) : IQuickTaskActions
 {
-    public Task RunAsync(TaskAction action, TaskStanding standing)
+    public Task RunAsync(AskedAction asked)
+    {
+        (TaskAction action, TaskStanding standing) = asked;
+        TaskDetail task = standing.Task;
+        return action switch
+        {
+            { StatusOf: { } statusOf } => undoOffers.SetStatusAsync(tasks, StatusRequest.From(task, statusOf(standing)) with { ConfirmAsync = asked.ConfirmAsync }),
+            { Shortcut: Shortcut.AssignToMe } when !task.Triage.CanClaim && !task.IsTriageAwaited() => assignments.AssignAsync(new TaskAssignment(task.Name, standing.OwnChoice!.Value.FormFor(task.Id))
+            {
+                AssigneeName = standing.Candidates.NameOf(standing.OwnChoice.Value),
+                ConfirmAsync = asked.ConfirmAsync,
+            }),
+            _ => SendOnceConfirmedAsync(asked),
+        };
+    }
+
+    /// <summary>Sends what <paramref name="asked" /> asks for, which offers no Undo.</summary>
+    private async Task SendOnceConfirmedAsync(AskedAction asked)
+    {
+        if (asked.ConfirmAsync is null || await asked.ConfirmAsync())
+            await SendAsync(asked.Action, asked.Standing);
+    }
+
+    private Task SendAsync(TaskAction action, TaskStanding standing)
     {
         TaskDetail task = standing.Task;
         return action switch
         {
-            { StatusOf: { } statusOf } => undoOffers.SetStatusAsync(tasks, StatusRequest.From(task, statusOf(standing))),
             { Shortcut: Shortcut.AssignToMe } when task.Triage.CanClaim => triage.ClaimAsync(new TriagedTask(task.Id, task.Name), standing.PersonId),
-            { Shortcut: Shortcut.AssignToMe } when task.IsTriageAwaited() => triage.AcceptAsync(new TriagedTask(task.Id, task.Name), standing.OwnChoice!.Value.FormFor(task.Id)),
-            { Shortcut: Shortcut.AssignToMe } => assignments.AssignAsync(new TaskAssignment(task.Name, standing.OwnChoice!.Value.FormFor(task.Id)) { AssigneeName = standing.Candidates.NameOf(standing.OwnChoice.Value) }),
+            { Shortcut: Shortcut.AssignToMe } => triage.AcceptAsync(new TriagedTask(task.Id, task.Name), standing.OwnChoice!.Value.FormFor(task.Id)),
             { Shortcut: Shortcut.FollowTask } when task.IsFollowing => followers.UnfollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.FollowTask } => followers.FollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.LikeTask } => likes.SetLikeAsync(new LikeForm { Kind = LikedKind.Task, ItemId = task.Id, IsLiked = !task.Likes.IsLiked }, CancellationToken.None),

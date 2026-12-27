@@ -13,7 +13,8 @@
 @inject IStringLocalizer<Strings> Localizer
 
 @code {
-    private readonly ActionQueue _queue = new();
+    /// <summary>The actions on each task, by its id, which run one at a time.</summary>
+    private readonly Dictionary<long, ActionQueue> _queues = new();
     private bool _isDisposed;
 
     /// <summary>Runs after a task was changed.</summary>
@@ -26,17 +27,23 @@
     public void Dispose() => _isDisposed = true;
 
     /// <summary>
-    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
+    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before it on that task has ended, or opens the task
     ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
-    ///     <paramref name="known" /> is how the task was read to stand, which the action shows by at once and is held against once it is read again; null to read it first.
+    ///     <paramref name="known" /> is how the task was read or told to stand, which the action shows by at once and is held against once it is read again; null to read it first.
     /// </summary>
-    public Task ActAsync(ShortcutTarget row, TaskAction action, TaskStanding? known = null) => _queue.RunAsync(() => ActNowAsync(row, action, known));
+    public Task ActAsync(ShortcutTarget row, TaskAction action, TaskStanding? known = null) => row.TaskId is { } taskId ? QueueOf(taskId).RunAsync(() => ActNowAsync(row, action, known)) : Task.CompletedTask;
+
+    private ActionQueue QueueOf(long taskId)
+    {
+        if (!_queues.TryGetValue(taskId, out ActionQueue? queue))
+            _queues[taskId] = queue = new ActionQueue();
+
+        return queue;
+    }
 
     private async Task ActNowAsync(ShortcutTarget row, TaskAction action, TaskStanding? known)
     {
-        if (row.TaskId is not { } taskId)
-            return;
-
+        long taskId = row.TaskId!.Value;
         try
         {
             TaskStanding standing = known ?? await Tasks.ReadStandingAsync(taskId, Me?.Id);
@@ -47,10 +54,13 @@
                 await open.ActAsync(action);
             else if (!action.IsAllowed(standing))
                 Shortcuts.Say(Localizer.WhyNot(action, standing));
-            else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
+            else if (action.ControlId is not null || ShouldWarn(new AskedAction(action, standing)))
                 await OpenForAsync(row, action);
             else
-                await RunAsync(action, standing, isReadAgain: known is not null);
+            {
+                AskedAction asked = new(action, standing);
+                await RunAsync(known is null || action.Is(TaskAction.COPY_LINK) ? asked : asked with { ConfirmAsync = () => ConfirmAsync(row, action) });
+            }
         }
         catch (RefusedException refused)
         {
@@ -65,29 +75,39 @@
         return row.OpenAsync();
     }
 
-    private async Task RunAsync(TaskAction action, TaskStanding standing, bool isReadAgain)
-    {
-        bool isSent = false;
-        if (MadeBy(action, standing) is { } change)
-            await Before.MakeRowAsync(change, SendAsync);
-        else
-            await SendAsync();
+    /// <summary>Whether <paramref name="asked" /> starts or completes a task that still waits on open tasks, which the pane asks about first.</summary>
+    private static bool ShouldWarn(AskedAction asked) => asked.Action.StatusOf is { } statusOf && StatusRequest.From(asked.Standing.Task, statusOf(asked.Standing)).ShouldWarn;
 
-        if (isSent && DoneKeyOf(action, standing) is { } done)
+    /// <summary>Reads the task of <paramref name="row" /> again; whether it still allows <paramref name="action" />, about which the pane asks when the task has come to wait on open tasks.</summary>
+    private async Task<bool> ConfirmAsync(ShortcutTarget row, TaskAction action)
+    {
+        TaskStanding now = await Tasks.ReadStandingAsync(row.TaskId!.Value, Me?.Id);
+        if (!action.IsAllowed(now))
+        {
+            Shortcuts.Say(Localizer.WhyNot(action, now));
+            return false;
+        }
+
+        if (!ShouldWarn(new AskedAction(action, now)))
+            return true;
+
+        await OpenForAsync(row, action);
+        return false;
+    }
+
+    private async Task RunAsync(AskedAction asked)
+    {
+        (TaskAction action, TaskStanding standing) = asked;
+        if (DoneKeyOf(action, standing) is { } done)
             Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
+
+        if (MadeBy(action, standing) is { } change)
+            await Before.MakeRowAsync(change, () => QuickActions.RunAsync(asked));
+        else
+            await QuickActions.RunAsync(asked);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
-
-        async Task SendAsync()
-        {
-            TaskStanding now = isReadAgain ? await Tasks.ReadStandingAsync(standing.Task.Id, Me?.Id) : standing;
-            isSent = action.IsAllowed(now);
-            if (isSent)
-                await QuickActions.RunAsync(action, now);
-            else
-                Shortcuts.Say(Localizer.WhyNot(action, now));
-        }
     }
 
     /// <summary>What <paramref name="action" /> makes of the row of a task that stands as <paramref name="standing" /> says, which every list of the task shows at once; null for what the row does not show, or not before the server answers.</summary>

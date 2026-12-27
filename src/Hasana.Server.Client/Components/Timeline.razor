@@ -110,6 +110,7 @@
         }
     </div>
     <TimelineAgenda Detail="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    <TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="OnOpen" OnChanged="OnChanged"/>
 }
 else
 {
@@ -125,6 +126,9 @@ else
 
     private const string SCROLL_ID = "timeline-scroll";
     private const string UNSCHEDULED_ID = "timeline-unscheduled";
+
+    /// <summary>The element ids of what holds the tasks of the Timeline, whether wide or on a phone.</summary>
+    private static readonly IReadOnlyList<string> MENUS_WITHIN = [SCROLL_ID, UNSCHEDULED_ID, TimelineAgenda.AGENDA_ID];
 
     private static readonly IReadOnlyList<TimelineZoom> ZOOMS = Enum.GetValues<TimelineZoom>();
 
@@ -346,6 +350,12 @@ else
     }
 
     private Task ShowBarAsync(TimelineTask task) => Elements.ScrollSidewaysToAsync(SCROLL_ID, Math.Max(0, task.EdgesOn(_scale!).Left - ROOM_BEFORE_BAR));
+
+    /// <summary>What the Timeline tells of the task with <paramref name="taskId" />; null for one of another project.</summary>
+    private ToldTask? FindTold(long taskId) =>
+        _rows.Select(row => row.Task).OfType<TimelineTask>().Concat(_unscheduled).FirstOrDefault(task => task.Row.Id == taskId) is { IsOutside: false } shown && ToldTask.Of(shown.Row, Detail.Id) is { } told
+            ? told with { CanChange = Detail.CanEdit }
+            : null;
 
     private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, _scale!.Opening);
 

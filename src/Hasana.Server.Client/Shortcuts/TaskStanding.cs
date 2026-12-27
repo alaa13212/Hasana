@@ -41,4 +41,7 @@ public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates
 
     /// <summary>Whether the person may hand the task off to another team.</summary>
     public bool CanHandOff => Task.CanReturn && Candidates.Destinations.Any(destination => destination.Id != Task.AssigneeTeam?.Id);
+
+    /// <summary>The task as its row in a list tells it, to whom it can go left out.</summary>
+    public static TaskStanding Of(ToldTask told) => new(TaskDetail.Of(told), AssigneeCandidates.NONE, null);
 }

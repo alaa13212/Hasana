@@ -13,6 +13,9 @@ public sealed record StatusRequest(long TaskId, string Name, WorkStatus Status, 
     /// <summary>Whether the task repeats, which has completing it make its next copy.</summary>
     public bool IsRepeating { get; init; }
 
+    /// <summary>Says, while the change shows already, whether it is still to be sent; null to send it at once.</summary>
+    public Func<Task<bool>>? ConfirmAsync { get; init; }
+
     /// <summary>Whether the server is known to offer Undo once it takes the request.</summary>
     public bool IsUndoable => Status switch
     {

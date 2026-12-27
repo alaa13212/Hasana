@@ -7062,7 +7062,8 @@
     }
 
     @media (width < 40rem) {
-        .dropdown-content.sheet-menu {
+        .dropdown-content.sheet-menu,
+        .row-menu > .dropdown-content.action-menu[popover] {
             inset: auto 0 0;
             inline-size: 100%;
             max-inline-size: none;
@@ -7074,12 +7075,18 @@
             border-end-end-radius: 0;
         }
 
-        .sheet-menu::backdrop {
+        .sheet-menu::backdrop,
+        .row-menu > [data-menu-backdrop] {
             background: rgb(0 0 0 / 0.4);
         }
 
-        .dropdown-content.sheet-menu .btn:not(dialog *) {
+        .dropdown-content.sheet-menu .btn:not(dialog *),
+        .row-menu > .dropdown-content.action-menu .btn:not(dialog *) {
             --aim: 2.95rem;
+        }
+
+        .row-menu .palette-keys {
+            display: none;
         }
 
         .sheet-menu-name {
@@ -10409,6 +10416,24 @@
 
     .task-item[data-highlighted] {
         scroll-margin-block: 5rem;
+    }
+
+    :is(.calendar-task-open, .timeline-task, .agenda-task)[data-highlighted] {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+
+    #timeline-grid [role=row][data-highlighted] {
+        background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+        box-shadow: inset 0 2px 0 var(--color-primary), inset 0 -2px 0 var(--color-primary);
+    }
+
+    /* A finger that rests on a task opens its menu, not the browser's. */
+    @media (pointer: coarse) {
+        :is([data-opens-task], .row-linked, .task-item) {
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
     }
 
     .board-card[data-highlighted] {

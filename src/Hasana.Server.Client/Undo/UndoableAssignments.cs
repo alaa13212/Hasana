@@ -12,6 +12,9 @@ internal sealed class UndoableAssignments(ITaskService tasks, IUndoOffers offers
 
         async Task<UndoOffer?> SendAsync()
         {
+            if (asked.ConfirmAsync is { } confirm && !await confirm())
+                return null;
+
             AssignmentChangeResult assigned = await tasks.AssignTaskAsync(asked.Form, CancellationToken.None);
             return assigned.UndoToken is null ? null : UndoOffer.OfAssignment(asked.TaskName, assigned);
         }

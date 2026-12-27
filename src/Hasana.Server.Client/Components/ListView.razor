@@ -197,6 +197,8 @@
     private IReadOnlyList<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks) =>
         _editing?.ShownNow(tasks, task => task.Id, () => ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
 
+    protected override TaskRowRights? RightsTo(TaskRow task) => _editing?.RightsTo(task);
+
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
 
     private static string RowId(TaskRow task) => $"task-{task.Id}";
@@ -232,7 +234,7 @@
         DateOnly? today = Calendar?.Today;
         @foreach (TaskRow task in ShownNow(tasks))
         {
-            TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
+            TaskRowInputs inputs = InputsOf(task, today) with { Rights = RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
             <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">

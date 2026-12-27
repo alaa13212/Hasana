@@ -1,3 +1,4 @@
+using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 
 namespace Hasana.Server.Client.Shortcuts;
@@ -24,6 +25,9 @@ public sealed record ShortcutTarget(string ElementId, long Id, Func<Task> OpenAs
 
     /// <summary>The id of the task the row is about, which Shortcuts act on; null for a row about none.</summary>
     public long? TaskId { get => field ?? (IsTask ? Id : null); init; }
+
+    /// <summary>What the row tells of its task, which is acted on by that before it is read; null for a row that tells too little.</summary>
+    public ToldTask? Told { get; init; }
 
     /// <summary>The actions of the row itself, whatever its task allows.</summary>
     public IReadOnlyList<RowAction> Actions { get; init; } = [];

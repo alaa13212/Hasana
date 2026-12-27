@@ -293,7 +293,9 @@ else
 
     private ShortcutTarget TargetOf(PersonTaskRow row, string column) => new(IsBoard ? CardId(row) : RowId(row), row.Task.Id, () => InvokeAsync(() => Open(row.Task.Id)))
     {
+        IsTask = true,
         IsOpen = row.Task.Id == OpenTask,
+        Told = ToldTask.Of(row.Task, row.ProjectId) is { } told ? told with { CanChange = row.CanChange, Rights = _editing?.RightsTo(row.Task) } : null,
         Column = IsBoard ? column : null,
     };
 

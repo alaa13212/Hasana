@@ -1,4 +1,5 @@
 using Hasana.Application.HomePages;
+using Hasana.Application.Tasks;
 using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
@@ -37,6 +38,10 @@ public abstract class DeadlinesComponentBase : ActingComponentBase
     protected override ReadSource LoadsFor => new(this, Slot.TeamsKey);
 
     protected DeadlinesComponentBase() => _deadlines = new ShownWithChanges<WidgetDeadlines>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
+
+    /// <summary>What the list tells of the task with <paramref name="taskId" />; null when it does not list it.</summary>
+    public virtual ToldTask? FindTold(long taskId) =>
+        Read?.Items.FirstOrDefault(item => item.Task?.Id == taskId) is { Task: { } task } item && ToldTask.Of(task, item.ProjectId) is { } told ? told with { CanChange = item.CanChange } : null;
 
     /// <summary>Reads the deadlines again after a task was changed on the page.</summary>
     public virtual Task RefreshAsync() => ReloadAsync();
