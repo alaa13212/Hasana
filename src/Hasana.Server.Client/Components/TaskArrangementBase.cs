@@ -156,6 +156,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
 
+    /// <summary>The id of the task that pressing <paramref name="task" /> opens; null while it is still being added.</summary>
+    protected static long? OpenedId(TaskRow task) => task.IsBeingAdded ? null : task.Id;
+
     /// <summary>Opens <paramref name="task" /> beside the layout, once it was added.</summary>
     protected Task OpenAsync(TaskRow task) => task.IsBeingAdded ? Task.CompletedTask : OnOpen.InvokeAsync(task.Id);
 

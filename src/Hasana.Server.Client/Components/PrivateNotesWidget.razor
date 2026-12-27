@@ -175,6 +175,7 @@
         if (_openId != addingId)
             return;
 
+        await Elements.NoteCaretAsync(PrivateNoteEditor.TITLE_ID);
         _addedId = addedId;
         _begunTitle = _typedTitle;
         Show(addedId);

@@ -99,7 +99,7 @@ public sealed class KeptPagesScreenTests : ProjectPageContextBase
     [Fact]
     public async Task A_change_refused_after_its_page_was_left_is_said_on_the_page_that_shows_then()
     {
-        List<string> said = [];
+        TaskCompletionSource<string> said = new();
         Services.GetRequiredService<IShortcuts>().Said += Hear;
         TaskCompletionSource<object?> deleting = Server.Hold<IGoalService>(service => service.DeleteAsync(0, default));
         Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), DefaultServerAnswers.GROWTH_DETAIL with { CanDelete = true });
@@ -111,9 +111,9 @@ public sealed class KeptPagesScreenTests : ProjectPageContextBase
         await page.InvokeAsync(() => page.Instance.DisposeAsync().AsTask());
         deleting.SetException(new RefusedException(Refusal.GoalDeleteNotAllowed));
 
-        page.WaitForAssertion(() => Assert.Contains("Only the lead of the goal’s team", Assert.Single(said), StringComparison.Ordinal));
+        Assert.Contains("Only the lead of the goal’s team", await said.Task.WaitAsync(Xunit.TestContext.Current.CancellationToken), StringComparison.Ordinal);
 
-        void Hear(object? sender, string words) => said.Add(words);
+        void Hear(object? sender, string words) => said.SetResult(words);
     }
 
     private IRenderedComponent<TeamPage> ShowTeam() => Render<TeamPage>(parameters => parameters.Add(page => page.TeamId, DefaultServerAnswers.CHARACTERS));

@@ -19,6 +19,9 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
 
     private readonly Dictionary<string, KeptAnswer> _kept = new();
 
+    /// <summary>The reads made ahead that are not answered yet, which nothing changed since.</summary>
+    private readonly Dictionary<string, AheadRead> _ahead = new();
+
     /// <summary>Grows as a call that may change something else than a saved view begins and as it ends.</summary>
     private long _changes;
 
@@ -41,18 +44,25 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
         if (RecentReading.Current is not { } reading)
             return await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
 
-        if (Find(read.Key) is not { } kept || (!IsNew(kept) && !reading.CanShowOlder))
+        bool isAwaitedNew = false;
+        if ((reading.CanShowOlder || reading.IsAhead) && _ahead.GetValueOrDefault(read.Key) is { } ahead)
         {
-            await reading.WhenReady;
-            return await AskAndKeepAsync<TResult>(read, cancellationToken);
+            isAwaitedNew = reading.TryTake(ahead.AskedAt, true);
+            await Task.WhenAny(ahead.Asking).WaitAsync(cancellationToken);
         }
 
-        if (!IsNew(kept))
+        if (Find(read.Key) is not { } kept || (!IsNew(kept) && !reading.CanShowOlder && !reading.IsAhead))
+        {
+            await reading.WhenReady;
+            return await (reading.IsAhead ? AskAheadAsync<TResult>(read) : AskAndKeepAsync<TResult>(read, cancellationToken));
+        }
+
+        if (!IsNew(kept) && !reading.IsAhead)
             reading.RenewLater(() => IsStillAsync<TResult>(read, kept));
 
         return new RemoteAnswer<TResult>(JsonSerializer.Deserialize<TResult>(kept.Json.Span, RemoteJson.OPTIONS)!, kept.Json);
 
-        bool IsNew(KeptAnswer answer) => answer.AskedAt >= reading.NewSince && !answer.IsOutdated;
+        bool IsNew(KeptAnswer answer) => !answer.IsOutdated && (isAwaitedNew || reading.TryTake(answer.AskedAt, answer.IsAhead));
     }
 
     protected override void BeginChange(string route) => Forget(route);
@@ -71,6 +81,26 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
 
         foreach (string key in _kept.Keys.Where(key => IsOfViews(key) == IsOfViews(route)).ToList())
             _kept.Remove(key);
+
+        foreach (string key in _ahead.Keys.Where(key => IsOfViews(key) == IsOfViews(route)).ToList())
+            _ahead.Remove(key);
+    }
+
+    /// <summary>Asks for <paramref name="read" />, which is made ahead, letting whoever needs the answer meanwhile wait for it.</summary>
+    private async Task<RemoteAnswer<TResult>> AskAheadAsync<TResult>(EarlyRead read)
+    {
+        long askedAt = clock.GetTimestamp();
+        Task<RemoteAnswer<TResult>> asking = AskAndKeepAsync<TResult>(read, CancellationToken.None);
+        _ahead[read.Key] = new AheadRead(asking, askedAt);
+        try
+        {
+            return await asking;
+        }
+        finally
+        {
+            if (_ahead.GetValueOrDefault(read.Key)?.Asking == asking)
+                _ahead.Remove(read.Key);
+        }
     }
 
     /// <summary>How often answers to <paramref name="read" /> were forgotten.</summary>
@@ -84,6 +114,7 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
 
     private async Task<RemoteAnswer<TResult>> AskAndKeepAsync<TResult>(EarlyRead read, CancellationToken cancellationToken)
     {
+        bool isAhead = RecentReading.Current is { IsAhead: true };
         long changes = ChangesOf(read);
         long updates = _updates;
         long askedAt = clock.GetTimestamp();
@@ -91,7 +122,7 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
         {
             RemoteAnswer<TResult> answer = await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken);
             if (changes == ChangesOf(read))
-                Keep(read.Key, answer.Json is { } json ? new KeptAnswer(json, askedAt, updates != _updates) : null);
+                Keep(read.Key, answer.Json is { } json ? new KeptAnswer(json, askedAt, updates != _updates) { IsAhead = isAhead } : null);
 
             return answer;
         }
@@ -114,6 +145,13 @@ public sealed class RecentAnswers(IRemoteServiceInvoker server, TimeProvider clo
             _kept.Remove(_kept.MinBy(kept => kept.Value.AskedAt).Key);
     }
 
+    /// <summary>A read made ahead at the clock's timestamp <paramref name="AskedAt" />, whose answer is still to come.</summary>
+    private sealed record AheadRead(Task Asking, long AskedAt);
+
     /// <summary>The text <paramref name="Json" /> of an answer asked for at the clock's timestamp <paramref name="AskedAt" />, and whether something may have changed since.</summary>
-    private sealed record KeptAnswer(ReadOnlyMemory<byte> Json, long AskedAt, bool IsOutdated);
+    private sealed record KeptAnswer(ReadOnlyMemory<byte> Json, long AskedAt, bool IsOutdated)
+    {
+        /// <summary>Whether it was asked for before anybody opened what it is for.</summary>
+        public bool IsAhead { get; init; }
+    }
 }

@@ -44,6 +44,10 @@
     [Parameter]
     public DateOnly? OwnDueDate { get; set; }
 
+    /// <summary>The name the box begins with; null for an empty box.</summary>
+    [Parameter]
+    public string? BegunName { get; set; }
+
     /// <summary>Shows a task at once and adds it, answering whether it was accepted; null for a list that shows it once it is read again.</summary>
     [Parameter]
     public Func<QuickAddForm, Task<bool>>? AddAtOnce { get; set; }
@@ -60,6 +64,8 @@
         get => _form.Name;
         set => _form.Name = value;
     }
+
+    protected override void OnInitialized() => _form.Name = BegunName ?? string.Empty;
 
     private string Key => SectionKeys.Of(SectionId);
 

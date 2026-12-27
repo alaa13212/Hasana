@@ -422,6 +422,9 @@
     private LiveWatches _watches = null!;
     private SharedRefresh _refresh = null!;
 
+    /// <summary>Whether what the pane reads next is answered already.</summary>
+    private bool _isNewerRead;
+
     /// <summary>The read of the organisation's calendar, which the task waits for before it shows.</summary>
     private Task _calendarRead = Task.CompletedTask;
 
@@ -552,8 +555,7 @@
             _awaited.Add(awaited);
 
         _watches = new LiveWatches(LiveFeed);
-        long readAt = Clock.GetTimestamp();
-        BeginOpening();
+        long readAt = Opening.Begin(Query, () => InvokeAsync(ShowNewerAsync));
         Task watching = WatchAsync(readAt);
         _calendarRead = OrganisationCalendar.ReadAsync(CancellationToken.None);
         bool isKept = Shown is not null;
@@ -680,12 +682,22 @@
     /// <summary>Reads the task and its feed again, leaving alone a name or description being typed.</summary>
     private Task RefreshAsync() => _refresh.AskAsync();
 
-    /// <summary>Asks in one call for all the pane shows.</summary>
-    private void BeginOpening() => Opening.Begin(new TaskPaneQuery { TaskId = TaskId, OpenedFromProjectId = ProjectId });
+    /// <summary>What asks in one call for all the pane shows.</summary>
+    private TaskPaneQuery Query => new() { TaskId = TaskId, OpenedFromProjectId = ProjectId };
+
+    /// <summary>Shows what Hasana answered since the pane opened with what was read before.</summary>
+    private Task ShowNewerAsync()
+    {
+        _isNewerRead = true;
+        return RefreshAsync();
+    }
 
     private async Task ReadAgainAsync()
     {
-        BeginOpening();
+        if (!_isNewerRead)
+            Opening.Begin(Query);
+
+        _isNewerRead = false;
         bool wasMissing = _isMissing;
         if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(Shown!.Name, _name.Name)))
             ResetName();

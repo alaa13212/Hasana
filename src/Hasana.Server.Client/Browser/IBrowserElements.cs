@@ -30,6 +30,12 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 
+    /// <summary>Notes where the caret of the text input with <paramref name="elementId" /> is, for the input with the same id that is about to take its place; nothing unless it is being written in.</summary>
+    Task NoteCaretAsync(string elementId);
+
+    /// <summary>Moves focus to the text input with <paramref name="elementId" /> and puts the caret noted for it there, unless none was noted or another input is being written in.</summary>
+    Task PutCaretBackAsync(string elementId);
+
     /// <summary>Moves focus to the row at <paramref name="place" />, counted from 0, of the list with <paramref name="listId" />.</summary>
     Task FocusRowAsync(string listId, int place);
 

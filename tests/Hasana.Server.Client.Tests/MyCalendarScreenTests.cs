@@ -3,6 +3,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
@@ -232,6 +233,27 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.InvokeAsync(() => Feed.RaiseAsync(Feed.Watching.Single(item => item.Kind == LiveItemKind.MyWork)));
 
         page.WaitForAssertion(() => Assert.Equal(["Cape"], Names(page, "#calendar")));
+    }
+
+    [Fact]
+    public async Task A_refused_task_of_ones_own_leaves_its_day_and_gives_back_its_name_and_project()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+        await page.Find(ADD_TENTH).ClickAsync();
+        await page.Find("#calendar-own-name").ChangeAsync("Ink the hero");
+        page.Pick("calendar-own-project", 0);
+
+        await page.Find(FORM).SubmitAsync();
+
+        Assert.Empty(page.FindAll(FORM));
+        Assert.Contains("Ink the hero", Names(page, "#calendar"));
+
+        adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        page.WaitForAssertion(() => Assert.Equal("Ink the hero", page.Find("#calendar-own-name").GetAttribute("value")));
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ink the hero", Names(page, "#calendar"));
     }
 
     [Fact]

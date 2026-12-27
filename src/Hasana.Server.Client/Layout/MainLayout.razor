@@ -4,10 +4,12 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Reading
 @inject NavigationManager Navigation
 @inject IBrowserStorage Storage
 @inject IBrowserDocument Document
 @inject IKnownNames Names
+@inject IReadingAhead Ahead
 
 <SignInGate Route="@Home.ROUTE" Visitor="Visitor">
     <ChildContent Context="state">
@@ -18,6 +20,7 @@
         else
         {
             <CascadingValue Value="state.Person!" IsFixed="true">
+                <UsualReader/>
                 <div class="@(_isFolded ? "drawer" : "drawer lg:drawer-open")">
                     <input @key="_drawerKey" id="@DRAWER_ID" type="checkbox" class="drawer-toggle"/>
                     <div class="drawer-content flex min-h-screen flex-col">
@@ -51,6 +54,7 @@
     private const string FOLDED_KEY = "hasana-side-nav-folded";
 
     private IAsyncDisposable? _pressedLinks;
+    private IAsyncDisposable? _neared;
     private int _drawerKey;
     private bool _isFolded;
 
@@ -62,6 +66,7 @@
         Navigation.LocationChanged += CloseDrawer;
         _isFolded = await Storage.GetAsync(FOLDED_KEY) is not null;
         _pressedLinks = await Document.WatchPressedLinksAsync(Names.Note);
+        _neared = await Document.WatchNearedAsync(Ahead.Begin);
     }
 
     public async ValueTask DisposeAsync()
@@ -69,6 +74,9 @@
         Navigation.LocationChanged -= CloseDrawer;
         if (_pressedLinks is not null)
             await _pressedLinks.DisposeAsync();
+
+        if (_neared is not null)
+            await _neared.DisposeAsync();
     }
 
     /// <summary>Folds the side navigation away on a wide screen, or brings it back, and keeps that in this browser.</summary>

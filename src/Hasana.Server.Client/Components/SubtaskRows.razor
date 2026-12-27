@@ -15,7 +15,7 @@
             <div class="task-cell-name">
                 <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="CanComplete(subtask)" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>
                 <div class="task-name-line">
-                    <button type="button" class="task-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
+                    <button type="button" class="task-name link" data-opens-task="@subtask.Id" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)" @onclick:stopPropagation>
                         <UserText Text="@subtask.Name"/>
                     </button>
                     <TaskFlags Task="subtask"/>

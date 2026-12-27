@@ -41,6 +41,10 @@ else
     [Parameter]
     public EventCallback<bool> IsRenamingChanged { get; set; }
 
+    /// <summary>What the box begins with in place of the name, such as words refused before; null for the name.</summary>
+    [Parameter]
+    public string? BegunName { get; set; }
+
     /// <summary>What the box is called; null for the name of a section.</summary>
     [Parameter]
     public string? BoxLabel { get; set; }
@@ -62,7 +66,7 @@ else
     {
         if (!IsRenaming && parameters.TryGetValue(nameof(IsRenaming), out bool isRenaming) && isRenaming)
         {
-            _typed = parameters.GetValueOrDefault(nameof(Name), Name);
+            _typed = parameters.GetValueOrDefault<string>(nameof(BegunName)) ?? parameters.GetValueOrDefault(nameof(Name), Name);
             _isBoxDue = true;
         }
 

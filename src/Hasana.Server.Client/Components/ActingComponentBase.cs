@@ -28,8 +28,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isReloadOwed;
     private bool _isAwaitingConnection;
     private bool _isReadAgainAtOnce;
-    /// <summary>The clock's timestamp when the read of what is shown began; null before the first.</summary>
-    private long? _readAt;
+    /// <summary>The read of what is shown; null before the first.</summary>
+    private RecentReading? _shownRead;
     private ReadSource? _readFor;
     private CopyReading? _reading;
     private CopyReading? _late;
@@ -361,7 +361,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>Reads what is not shown yet.</summary>
-    private Task RunFirstLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()) { CanShowOlder = ShouldShowRecent, WhenReady = _watchesOfParameters });
+    private Task RunFirstLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()) { CanShowOlder = ShouldShowRecent, AheadSince = ReadingAhead.FreshSince(Clock), WhenReady = _watchesOfParameters });
 
     private Task RunLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()));
 
@@ -373,7 +373,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isReloadOwed = false;
         if (_answered is null)
-            _readAt = recent.NewSince;
+            _shownRead = recent;
 
         long version = ++_loadVersion;
         CancelInFlightLoad();
@@ -553,7 +553,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         List<Task> ready = new();
         foreach (LiveItem item in wanted.Where(item => !_watches.ContainsKey(item)).ToList())
         {
-            StartedWatch watch = Feed.Start(new ReadItem(item, _readAt), OnLiveUpdateAsync);
+            StartedWatch watch = Feed.Start(new ReadItem(item, _shownRead?.WatchSince()), OnLiveUpdateAsync);
             _watches[item] = watch.Watch;
             ready.Add(watch.Ready);
         }

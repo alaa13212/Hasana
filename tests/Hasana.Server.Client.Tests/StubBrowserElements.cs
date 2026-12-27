@@ -10,6 +10,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page moved focus to, those it moved to only when focus was lost included.</summary>
     public List<string> Focused { get; } = new();
 
+    /// <summary>The ids of the text inputs whose caret the page put back after others took their place.</summary>
+    public List<string> CaretsPutBack { get; } = new();
+
+    /// <summary>The id of the text input whose caret the page noted; null for none.</summary>
+    private string? NotedCaret { get; set; }
+
     /// <summary>The rows the page moved focus to: the id of their list and their place in it.</summary>
     public List<(string ListId, int Place)> FocusedRows { get; } = new();
 
@@ -81,6 +87,21 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task FocusAsync(string elementId)
     {
         Focused.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task NoteCaretAsync(string elementId)
+    {
+        NotedCaret = elementId;
+        return Task.CompletedTask;
+    }
+
+    public Task PutCaretBackAsync(string elementId)
+    {
+        if (NotedCaret == elementId)
+            CaretsPutBack.Add(elementId);
+
+        NotedCaret = null;
         return Task.CompletedTask;
     }
 

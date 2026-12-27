@@ -1,0 +1,7 @@
+@using Hasana.Server.Client.Reading
+@inject IReadingAhead Ahead
+
+@code {
+    /// <summary>Reads the pages everybody uses once someone signed in has the app open for a while.</summary>
+    protected override void OnInitialized() => _ = Ahead.BeginUsualAsync();
+}

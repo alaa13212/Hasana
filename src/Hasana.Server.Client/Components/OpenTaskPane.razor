@@ -36,6 +36,10 @@ else
     [Parameter]
     public long? ProjectId { get; set; }
 
+    /// <summary>Finds the project that a task of the page opens in; null for <see cref="ProjectId" />, whichever the task.</summary>
+    [Parameter]
+    public Func<long?, long?>? FindProject { get; set; }
+
     /// <summary>How often the page opened a task; another number starts the pane of the same task anew.</summary>
     [Parameter]
     public int Opening { get; set; }
@@ -75,6 +79,8 @@ else
     public void Dispose() => Page.Leave(this);
 
     public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(null));
+
+    public long? ProjectOf(long taskId) => FindProject is null ? ProjectId : FindProject(taskId);
 
     /// <summary>Opens the pane of a new task that is made of something else.</summary>
     public Task BeginTaskAsync(NewTaskStart start) => AskBeforeAsync(() => BeginAsync(start));

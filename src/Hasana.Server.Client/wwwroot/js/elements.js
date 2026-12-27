@@ -182,6 +182,28 @@ export function focus(elementId) {
     document.getElementById(elementId)?.focus();
 }
 
+/** The id of a text field being written in that something takes the place of, with its caret or marked text; null for none. */
+let notedCaret = null;
+
+/** Notes where the caret of the text field with this id is, for the field with the same id that takes its place; nothing unless it is being written in. */
+export function noteCaret(elementId) {
+    const field = document.activeElement;
+    notedCaret = field?.id === elementId ? { elementId, start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection } : null;
+}
+
+/** Moves focus to the text field with this id and puts the caret noted for it there, unless none was noted or another field is being written in. */
+export function putCaretBack(elementId) {
+    const noted = notedCaret;
+    notedCaret = null;
+    if (noted?.elementId !== elementId)
+        return;
+
+    focusIfLost(elementId);
+    const field = document.activeElement;
+    if (field.id === elementId)
+        field.setSelectionRange(noted.start, noted.end, noted.direction);
+}
+
 /** Moves focus to the row at this place, counted from 0, of the list with this id. */
 export function focusRow(listId, place) {
     const row = document.getElementById(listId)?.children[place];

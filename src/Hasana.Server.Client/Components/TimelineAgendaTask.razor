@@ -4,7 +4,7 @@
 @inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@Id" type="button" class="@($"agenda-task {Task.Class}")" aria-current="@(IsOpen ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
+<button id="@Id" type="button" data-opens-task="@(Task.Row.IsBeingAdded ? null : Task.Row.Id)" class="@($"agenda-task {Task.Class}")" aria-current="@(IsOpen ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="agenda-line">
         <span class="agenda-label">
             @if (Task.Owed is { } marked)

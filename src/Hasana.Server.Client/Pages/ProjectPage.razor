@@ -189,7 +189,7 @@ else
             }
             else if (IsCalendar)
             {
-                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
+                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
@@ -236,6 +236,9 @@ else
     private long? _openTaskId;
     private long? _namedTaskId;
     private int _opening;
+
+    /// <summary>The id told to the last task added in the Calendar view, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
     private OpenTaskPane? _pane;
     private bool _isMenuOpen;
     private bool _isRenaming;
@@ -386,26 +389,14 @@ else
     /// <summary>What the page asks of its project to show it in <paramref name="layout" />.</summary>
     private ProjectQuery QueryFor(ViewLayout layout)
     {
-        bool isTimeline = layout == ViewLayout.Timeline;
-        bool isByDate = isTimeline || layout == ViewLayout.Calendar;
-        return new ProjectQuery
-        {
-            ProjectId = ProjectId,
-            Filter = isByDate ? WithoutWindow(PickedCompletionFilter) : PickedCompletionFilter,
-            WindowDays = _windowDays,
-            Since = _since,
-            Sort = isByDate ? TaskSort.Position : Sort,
-            IsSortDescending = !isByDate && IsSortDescending,
-            Where = Filter,
-            IsHeaderOnly = IsHeaderOnly,
-            Layout = layout,
-            ShouldReadDateRights = isByDate,
-            ShouldReadDependencies = isByDate,
-            ShouldReadSubtasks = isTimeline,
-            ShouldReadParentNames = layout == ViewLayout.Calendar,
-            ExpandedTaskIds = _expandedHere.ToList(),
-            FoldedTaskIds = _foldedHere.ToList(),
-        };
+        SavedViewSettings shown = Current;
+        shown.Layout = layout;
+        shown.WindowDays = _windowDays;
+        ProjectQuery query = ProjectPageQuery.Of(ProjectId, shown);
+        query.IsHeaderOnly = IsHeaderOnly;
+        query.ExpandedTaskIds = _expandedHere.ToList();
+        query.FoldedTaskIds = _foldedHere.ToList();
+        return query;
     }
 
     protected override TaskFilter? OwnCompletionFilter => Loaded is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
@@ -594,6 +585,14 @@ else
             <RefusalAlert Refusal="Refusal"/>
             @Guard
         </text>;
+
+    /// <summary>Shows <paramref name="added" /> on its day at once and adds it; whether it was accepted.</summary>
+    private async Task<bool> AddOnCalendarAsync(CalendarNewTask added)
+    {
+        TaskRow row = added.RowOf(--_lastAddingId, Me);
+        await ActAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(added.Form.SectionId, row), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
+        return Refusal is null;
+    }
 
     private static RenderFragment<CalendarAdding> AddTo(ProjectDetail detail) => adding => @<CalendarAdd Detail="detail" Adding="adding"/>;
 

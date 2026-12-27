@@ -1,3 +1,4 @@
+using Hasana.Application.SignIn;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
@@ -5,6 +6,7 @@ using Hasana.Domain.Projects;
 using Hasana.Server.Client.CalendarViews;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Timelines;
 using Hasana.Server.Client.Undo;
 using Microsoft.AspNetCore.Components;
 
@@ -15,6 +17,9 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
 {
     private readonly ShownWithChanges<CalendarSource> _source;
     private WorkingCalendar? _calendar;
+
+    /// <summary>The id told to the last task added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
 
     /// <summary>The first and last days <see cref="Source" /> was read for; null before the first read.</summary>
     private (DateOnly First, DateOnly Last)? _readDays;
@@ -42,6 +47,9 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
 
     [Inject]
     protected IUndoOffers UndoOffers { get; set; } = null!;
+
+    [CascadingParameter]
+    protected SignedInPerson? Me { get; set; }
 
     /// <summary>The first and last days the address has the Calendar view show; null while the organisation's calendar is read.</summary>
     private (DateOnly First, DateOnly Last)? ShownDays => _calendar is { } calendar ? new CalendarPlace(CalendarSpan, CalendarDay ?? calendar.Today).DaysIn(calendar) : null;
@@ -97,6 +105,14 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
 
     /// <summary>Shows <paramref name="change" /> in the Calendar view at once and runs <paramref name="send" />, taking it back when that fails.</summary>
     protected Task MakeOnCalendarAsync(RowChange change, Func<Task> send) => _source.MakeRowAsync(change, send);
+
+    /// <summary>Shows <paramref name="added" /> on its day at once and adds it; whether it was accepted.</summary>
+    protected async Task<bool> AddOnCalendarAsync(CalendarNewTask added)
+    {
+        TimelineTask task = TimelineTask.BeingAdded(added.RowOf(--_lastAddingId, Me), added.ProjectName);
+        await ActAsync(() => _source.MakeAsync(source => source.Holding([.. source.Tasks, task]), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
+        return Refusal is null;
+    }
 
     /// <summary>Shows a change of the open task in the Calendar view at once.</summary>
     protected Task FollowOnCalendarAsync(MadeChange<TaskDetail> made) => _source.FollowRowAsync(RowChange.From(made), made.Sending);
