@@ -29,7 +29,7 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         RefusalRules.Enforce(form);
         string secret = form.Secret.Trim();
-        string encrypted = secrets.Encrypt(secret);
+        string encrypted = secrets.Encrypt(secret, SecretPlace.TURNSTILE_SECRET);
         TurnstileAnswer answer = await client.AskAsync(secret, NO_TOKEN, cancellationToken);
         if (answer == TurnstileAnswer.KeysRefused)
             throw new RefusedException(Refusal.TurnstileKeysRefused);
@@ -77,7 +77,7 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
     {
         try
         {
-            secrets.Decrypt(keys.EncryptedSecret);
+            secrets.Decrypt(keys.EncryptedSecret, SecretPlace.TURNSTILE_SECRET);
             return true;
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))

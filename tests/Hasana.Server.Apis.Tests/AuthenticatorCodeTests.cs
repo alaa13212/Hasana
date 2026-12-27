@@ -68,6 +68,24 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task One_persons_authenticator_secret_signs_in_nobody_else()
+    {
+        await using Install install = await SharedInstallAsync();
+        Install other = await InviteOmarAsync(install.Server, install.AdminBrowser);
+        string secret = await install.OmarAddsACodeAsync();
+        await other.OmarAddsACodeAsync();
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        string? moved = await db.People.Where(person => person.Email == install.OmarEmail).Select(person => person.EncryptedAuthenticatorSecret).SingleAsync(Ct);
+        await db.People.Where(person => person.Email == other.OmarEmail).ExecuteUpdateAsync(set => set.SetProperty(person => person.EncryptedAuthenticatorSecret, moved), Ct);
+        ISignInService signIn = install.Server.Api<ISignInService>(new CookieContainer());
+
+        await Assert.ThrowsAnyAsync<Exception>(() => signIn.SignInAsync(other.OmarSignIn(install.CodeFor(secret)), Ct));
+
+        Assert.Null((await signIn.GetStateAsync(Ct)).Person);
+        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(install.CodeFor(secret)), Ct);
+    }
+
+    [Fact]
     public async Task A_wrong_password_is_refused_the_same_way_whether_or_not_the_account_has_a_code()
     {
         await using Install install = await SharedInstallAsync();

@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
@@ -34,7 +35,21 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.DoesNotContain(FakeSignInProvider.CLIENT_SECRET, stored);
         OrganisationSecrets secrets = new(new ConfigurationBuilder()
             .AddInMemoryCollection([new(OrganisationSecrets.KEY_SETTING, HasanaServer.SECRET_KEY)]).Build());
-        Assert.Equal(FakeSignInProvider.CLIENT_SECRET, secrets.Decrypt(stored));
+        Assert.Equal(FakeSignInProvider.CLIENT_SECRET, secrets.Decrypt(stored, SecretPlace.PROVIDER_CLIENT_SECRET));
+    }
+
+    [Fact]
+    public async Task A_secret_kept_for_GitHub_is_never_sent_as_the_client_secret()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        await server.Api<IGitHubService>(admin).SaveKeysAsync(GitHubTests.Keys(), Ct);
+        await using HasanaDbContext db = server.OpenDatabase();
+        string moved = (await db.GitHubConnections.SingleAsync(Ct)).PrivateKey;
+        await db.SignInProviders.ExecuteUpdateAsync(set => set.SetProperty(provider => provider.EncryptedClientSecret, moved), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => HasanaServer.StartProviderSignInAsync(server.Api<ISignInService>()));
     }
 
     [Fact]

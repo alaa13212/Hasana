@@ -47,9 +47,10 @@ internal sealed class AgentApprovals(
         DateTimeOffset now = clock.GetUtcNow();
         await db.AgentAuthorizationCodes.Where(expired => expired.ExpiresAt < now).ExecuteDeleteAsync(cancellationToken);
         string code = RandomTokens.Create();
+        string hash = TokenHashes.Of(code);
         db.AgentAuthorizationCodes.Add(new AgentAuthorizationCode
         {
-            Hash = TokenHashes.Of(code),
+            Hash = hash,
             AgentClientId = check.Client.Id,
             PersonId = approval.PersonId,
             ReturnAddress = check.ReturnAddress,
@@ -58,7 +59,7 @@ internal sealed class AgentApprovals(
             Resource = check.Resource,
             SignInMethod = signIn.Method,
             SessionVersion = signIn.Version,
-            EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null,
+            EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token, SecretPlace.ProviderTokenOfCode(hash)) : null,
             GroupsReadAt = signIn.GroupsReadAt,
             ExpiresAt = now + AgentAuthorizationCode.LIFETIME,
         });

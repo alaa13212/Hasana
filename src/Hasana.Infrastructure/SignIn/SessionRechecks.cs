@@ -116,7 +116,7 @@ internal sealed class SessionRechecks(
         ProviderTokenTrade? made = await db.ProviderTokenTrades.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.TradedTokenHash == hash && candidate.TradedAt > reusableSince, untilAsked);
         if (made is not null)
-            return trade.SignIn with { ProviderRefreshToken = secrets.Decrypt(made.EncryptedGivenToken), GroupsReadAt = made.GroupsReadAt ?? trade.SignIn.GroupsReadAt };
+            return trade.SignIn with { ProviderRefreshToken = secrets.Decrypt(made.EncryptedGivenToken, SecretPlace.TokenGivenFor(hash)), GroupsReadAt = made.GroupsReadAt ?? trade.SignIn.GroupsReadAt };
 
         TradeAnswer answer = await AskProviderAsync(trade, untilAsked);
         string given = answer.Refresh.RefreshToken;
@@ -124,7 +124,7 @@ internal sealed class SessionRechecks(
         if (given != trade.RefreshToken)
         {
             await db.ProviderTokenTrades.Where(old => old.TradedAt <= reusableSince || old.TradedTokenHash == hash).ExecuteDeleteAsync();
-            db.ProviderTokenTrades.Add(new ProviderTokenTrade { TradedTokenHash = hash, EncryptedGivenToken = secrets.Encrypt(given), TradedAt = now, GroupsReadAt = groupsReadAt });
+            db.ProviderTokenTrades.Add(new ProviderTokenTrade { TradedTokenHash = hash, EncryptedGivenToken = secrets.Encrypt(given, SecretPlace.TokenGivenFor(hash)), TradedAt = now, GroupsReadAt = groupsReadAt });
             await db.SaveChangesAsync();
         }
 

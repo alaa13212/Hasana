@@ -142,7 +142,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     {
         try
         {
-            token = secrets.Decrypt(sealedToken);
+            token = secrets.Decrypt(sealedToken, SecretPlace.ASANA_TOKEN);
             return true;
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))

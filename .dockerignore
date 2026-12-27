@@ -10,3 +10,4 @@ src/Hasana.Server.Client/wwwroot/css/app.css
 src/Hasana.Server.Client/Editor/node_modules/
 src/Hasana.Server.Client/wwwroot/js/editor.js
 src/Hasana.Server/attachments/
+.env

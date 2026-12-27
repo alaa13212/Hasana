@@ -33,7 +33,7 @@ internal sealed class ProviderConnections(
     {
         RefusalRules.Enforce(form);
 
-        string encryptedSecret = secrets.Encrypt(form.ClientSecret.Trim());
+        string encryptedSecret = secrets.Encrypt(form.ClientSecret.Trim(), SecretPlace.PROVIDER_CLIENT_SECRET);
         OpenIdConnectConfiguration configuration = await client.DiscoverAsync(form.Issuer, cancellationToken);
         await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await FindAsync(cancellationToken);
@@ -84,7 +84,7 @@ internal sealed class ProviderConnections(
     {
         try
         {
-            return secrets.Decrypt(provider.EncryptedClientSecret);
+            return secrets.Decrypt(provider.EncryptedClientSecret, SecretPlace.PROVIDER_CLIENT_SECRET);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

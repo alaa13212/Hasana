@@ -126,7 +126,7 @@ internal sealed class AgentTokenService(
         connection.AccessTokenHash = TokenHashes.Of(access);
         connection.AccessExpiresAt = signIn.NoLaterThanGroups(now + AgentConnection.ACCESS_TOKEN_LIFETIME);
         connection.RefreshSecretHash = TokenHashes.Of(secret);
-        connection.EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null;
+        connection.EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token, SecretPlace.ProviderTokenOfConnection(connection.RefreshFamilyHash)) : null;
         connection.GroupsReadAt = signIn.GroupsReadAt;
         return new IssuedTokens(access, connection.AccessExpiresAt - now, $"{family}{FAMILY_SEPARATOR}{secret}", AgentScopes.Of(connection.Access));
     }
@@ -154,7 +154,7 @@ internal sealed class AgentTokenService(
         if (code.ExpiresAt <= now || await clients.IsBlockedAsync(code.AgentClient, cancellationToken))
             return null;
 
-        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, code.SessionVersion, Decrypted(code.EncryptedProviderToken), code.GroupsReadAt), cancellationToken);
+        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, code.SessionVersion, Decrypted(code.EncryptedProviderToken, SecretPlace.ProviderTokenOfCode(code.Hash)), code.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
             return null;
 
@@ -203,7 +203,7 @@ internal sealed class AgentTokenService(
 
         SessionRecheck recheck = await clients.IsBlockedAsync(connection.AgentClient, cancellationToken)
             ? SessionRecheck.ENDED
-            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, Decrypted(connection.EncryptedProviderToken), connection.GroupsReadAt), cancellationToken);
+            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, connection.SessionVersion, Decrypted(connection.EncryptedProviderToken, SecretPlace.ProviderTokenOfConnection(connection.RefreshFamilyHash)), connection.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
         {
             connection.End(now);
@@ -227,7 +227,7 @@ internal sealed class AgentTokenService(
     private Task<SessionRecheck> RecheckAsync(long personId, SessionSignIn signIn, CancellationToken cancellationToken) =>
         rechecks.RecheckAsync(new SessionToRecheck(personId, signIn), cancellationToken);
 
-    private string? Decrypted(string? encryptedProviderToken) => encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken);
+    private string? Decrypted(string? encryptedProviderToken, SecretPlace place) => encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken, place);
 
     private readonly record struct RefreshAttempt(string Family, string Secret, TokenRefresh Request);
 

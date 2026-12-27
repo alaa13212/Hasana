@@ -41,7 +41,7 @@ internal sealed class RobotChecks(HasanaDbContext db, ITurnstileClient client, I
     {
         try
         {
-            return secrets.Decrypt(keys.EncryptedSecret);
+            return secrets.Decrypt(keys.EncryptedSecret, SecretPlace.TURNSTILE_SECRET);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

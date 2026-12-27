@@ -197,7 +197,7 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
     private Task<GitHubConnection?> FindConnectionAsync(CancellationToken cancellationToken) =>
         db.GitHubConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
-    private GitHubCredentials CredentialsOf(GitHubConnection connection) => new(connection.ServerAddress, connection.AppId, secrets.Decrypt(connection.PrivateKey));
+    private GitHubCredentials CredentialsOf(GitHubConnection connection) => new(connection.ServerAddress, connection.AppId, secrets.Decrypt(connection.PrivateKey, SecretPlace.GITHUB_PRIVATE_KEY));
 
     private static PullRequestLink LinkOf(GitHubConnection connection, string url)
     {
