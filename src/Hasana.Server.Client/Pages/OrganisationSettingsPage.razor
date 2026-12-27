@@ -98,8 +98,10 @@
         if (!Person.IsWorkspaceAdmin)
             return;
 
-        OrganisationSettings settings = await SettingsService.GetAsync(CancellationToken.None);
-        _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
+        Task<OrganisationSettings> read = SettingsService.GetAsync(CancellationToken.None);
+        Task changes = LoadChangesAsync();
+        OrganisationSettings settings = await read;
+        await changes;
         _uploadCeilingMegabytes = settings.UploadCeilingMegabytes;
         await CountFormsBecomingPublicAsync(settings.CanOpenFormsToAnyone);
         _form = settings.ToForm();
@@ -111,11 +113,11 @@
         return SettingsService.ChangeAsync(form, CancellationToken.None);
     }
 
+    /// <summary>Says that the changes were saved, then reads what they changed.</summary>
     private async Task ShowSavedAsync()
     {
-        await LoadChangesAsync();
-        await CountFormsBecomingPublicAsync(_form!.CanOpenFormsToAnyone);
         _isSaved = true;
+        await Task.WhenAll(LoadChangesAsync(), CountFormsBecomingPublicAsync(_form!.CanOpenFormsToAnyone));
     }
 
     /// <summary>Counts the Forms that turning Public forms on makes public, none while <paramref name="isOn" />.</summary>

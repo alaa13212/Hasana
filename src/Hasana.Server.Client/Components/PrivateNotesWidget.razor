@@ -1,24 +1,27 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.PrivateNotes
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.PrivateNotes
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IPrivateNoteService Notes
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="private-notes" Count="_notes?.Count ?? 0">
+<WidgetFrame Id="private-notes" Count="_notes.Shown?.Count ?? 0">
     <Adder>
         <ActionButton Id="@ADD_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddPrivateNote"]" OnClick="AddAsync"/>
     </Adder>
     <ChildContent>
         <CopyNote At="CopiedAt"/>
         <RefusalAlert Refusal="Refusal"/>
-        @if (_notes is [])
+        @if (_notes.Shown is [])
         {
             <EmptyLine Text="@Localizer["NoPrivateNotes"]"/>
         }
-        else if (_notes is { } notes)
+        else if (_notes.Shown is { } notes)
         {
             <div id="private-note-titles" class="note-titles" role="group" aria-label="@Localizer["WidgetKindPrivateNotes"]">
                 @foreach (PrivateNoteSummary note in notes)
@@ -29,10 +32,18 @@
                     </ActionButton>
                 }
             </div>
-            @if (_openId is { } openId)
+            @if (_openId < 0)
             {
-                <PrivateNoteEditor @key="openId" @ref="_editor" NoteId="openId" IsNew="openId == _addedId" OnTitled="title => _typedTitle = title" OnTurn="OnTurn"
-                                   RequireShownSaved="RequireShownSavedAsync" OnDeleted="ShowNextAsync"/>
+                <div id="private-note-adding" class="note">
+                    <input id="@PrivateNoteEditor.TITLE_ID" type="text" class="input task-title-input note-title" dir="auto" autocomplete="off" maxlength="@PrivateNote.MAX_TITLE_LENGTH" aria-label="@Localizer["PrivateNoteTitle"]"
+                           placeholder="@Localizer["PrivateNoteTitle"]" value="@_typedTitle" @oninput="change => _typedTitle = (string?)change.Value"/>
+                    <Loading RowCount="1"/>
+                </div>
+            }
+            else if (_openId is { } openId)
+            {
+                <PrivateNoteEditor @key="openId" @ref="_editor" NoteId="openId" IsNew="openId == _addedId" BegunTitle="@_begunTitle" OnTitled="title => _typedTitle = title" OnTurn="OnTurn"
+                                   RequireShownSaved="RequireShownSavedAsync" OnDelete="DeleteAsync"/>
             }
         }
         else if (!IsMissing)
@@ -45,11 +56,17 @@
 @code {
     private const string ADD_ID = "add-private-note";
 
-    private IReadOnlyList<PrivateNoteSummary>? _notes;
+    private readonly ShownWithChanges<IReadOnlyList<PrivateNoteSummary>> _notes;
     private PrivateNoteEditor? _editor;
     private long? _openId;
     private long? _addedId;
     private string? _typedTitle;
+
+    /// <summary>What was typed as the title of the note added last before it had an id.</summary>
+    private string? _begunTitle;
+
+    /// <summary>The id told to the last note added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
 
     /// <summary>Runs with what the pane of a new task starts with, when the person makes a task of a note.</summary>
     [Parameter]
@@ -60,25 +77,37 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new LiveItem(LiveItemKind.PrivateNotes, Me.Id)];
 
+    public PrivateNotesWidget() => _notes = new ShownWithChanges<IReadOnlyList<PrivateNoteSummary>>(StateHasChanged);
+
     /// <summary>Reads the notes again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
     /// <summary>Runs <paramref name="leave" />, which takes the open note off the page, once its words are saved or the person agrees to lose what is not.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _openId is null || _editor is null ? leave() : _editor.AskBeforeAsync(leave);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        if (_notes.Resume(Before, ADD_ID))
+            _openId = _notes.Shown!.FirstOrDefault(note => note.Id > 0)?.Id;
+
+        return LoadAsync();
+    }
 
     /// <summary>Reads the notes, and opens the one now in the place of an open one that is gone.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<PrivateNoteSummary> notes = await Notes.GetNotesAsync(cancellationToken);
-        if (notes.All(note => note.Id != _openId))
-        {
-            int index = (_notes ?? []).TakeWhile(note => note.Id != _openId).Count();
-            Show(notes.ElementAtOrDefault(Math.Min(index, notes.Count - 1))?.Id);
-        }
+        IReadOnlyList<PrivateNoteSummary> before = _notes.Shown ?? [];
+        await _notes.ReadAsync(() => Notes.GetNotesAsync(cancellationToken));
+        if (_notes.Shown!.All(note => note.Id != _openId))
+            Show(InPlaceOf(_openId, before));
+    }
 
-        _notes = notes;
+    /// <summary>The id of the note now in the place that the one with <paramref name="noteId" /> had among those shown <paramref name="before" />; null when there is none.</summary>
+    private long? InPlaceOf(long? noteId, IReadOnlyList<PrivateNoteSummary> before)
+    {
+        IReadOnlyList<PrivateNoteSummary> notes = _notes.Shown!;
+        int index = before.TakeWhile(note => note.Id != noteId).Count();
+        return notes.ElementAtOrDefault(Math.Min(index, notes.Count - 1))?.Id;
     }
 
     private static string ButtonOf(long noteId) => $"private-note-{noteId}-open";
@@ -89,7 +118,7 @@
         if (WordsOf(note) is { Length: > 0 } words)
             return words;
 
-        int olderCount = notes.Count(other => other.Id < note.Id && WordsOf(other).Length == 0);
+        int olderCount = notes.Count(other => other.Id != note.Id && (note.Id < 0 || (other.Id > 0 && other.Id < note.Id)) && WordsOf(other).Length == 0);
         return olderCount == 0 ? Localizer["UntitledPrivateNote"] : Localizer["UntitledPrivateNoteNumbered", olderCount + 1];
     }
 
@@ -117,17 +146,46 @@
         StateHasChanged();
     }
 
-    private Task AddAsync() => AskBeforeAsync(() => ActAsync(async () =>
+    /// <summary>Opens a new note at once, whose title can be typed while it is added; nothing while another one is.</summary>
+    private Task AddAsync() => _openId < 0 ? Task.CompletedTask : AskBeforeAsync(async () =>
     {
-        long added = await Notes.AddNoteAsync(CancellationToken.None);
-        _notes = await Notes.GetNotesAsync(CancellationToken.None);
-        _addedId = added;
-        Show(added);
-    }, false));
+        long addingId = --_lastAddingId;
+        long? openedId = _openId;
+        Show(addingId);
+        RunAside(() => ActAsync(() => AddAsync(addingId, openedId)));
+        await Task.Yield();
+        await Elements.FocusAsync(PrivateNoteEditor.TITLE_ID);
+    });
 
-    private async Task ShowNextAsync()
+    /// <summary>Adds the note shown under <paramref name="addingId" />, opening the one with <paramref name="openedId" /> again when that is refused.</summary>
+    private async Task AddAsync(long addingId, long? openedId)
     {
-        await ReloadAsync();
+        long addedId = 0;
+        try
+        {
+            await _notes.MakeAsync(notes => [PrivateNoteSummary.BeingAdded(addingId), .. notes], async () => addedId = await Notes.AddNoteAsync(CancellationToken.None));
+        }
+        catch (RefusedException) when (_openId == addingId)
+        {
+            Show(openedId);
+            throw;
+        }
+
+        _notes.Take([PrivateNoteSummary.BeingAdded(addedId), .. _notes.Read ?? []]);
+        if (_openId != addingId)
+            return;
+
+        _addedId = addedId;
+        _begunTitle = _typedTitle;
+        Show(addedId);
+    }
+
+    /// <summary>Takes the note with <paramref name="noteId" /> off the list at once, opens the one now in its place, and deletes it.</summary>
+    private async Task DeleteAsync(long noteId)
+    {
+        IReadOnlyList<PrivateNoteSummary> before = _notes.Shown!;
+        RunAside(() => ActAsync(() => _notes.MakeAsync(notes => notes.Without(note => note.Id == noteId), () => Notes.DeleteNoteAsync(noteId, CancellationToken.None))));
+        Show(InPlaceOf(noteId, before));
         await Elements.FocusIfLostAsync(_openId is { } openId ? ButtonOf(openId) : ADD_ID);
     }
 }

@@ -108,7 +108,11 @@
         WorkloadTaskQuery[] queries = Movable().Select(task => new WorkloadTaskQuery { Scope = Workload.Scope, TaskId = task.TaskId!.Value }).ToArray();
         Dictionary<long, WorkloadMoveChoices> choices = new();
         Dictionary<long, Refusal> refusals = new();
-        foreach (WorkloadTaskQuery query in queries)
+        await Task.WhenAll(queries.Select(ReadChoicesAsync));
+        _choices = choices;
+        _refusals = refusals;
+
+        async Task ReadChoicesAsync(WorkloadTaskQuery query)
         {
             try
             {
@@ -119,9 +123,6 @@
                 refusals[query.TaskId] = refused.Reason;
             }
         }
-
-        _choices = choices;
-        _refusals = refusals;
     }
 
     /// <summary>The week's tasks that move from the Workload.</summary>

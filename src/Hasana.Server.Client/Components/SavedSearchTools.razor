@@ -1,3 +1,4 @@
+@using Hasana.Application.Refusals
 @inherits ActingComponentBase
 @using Hasana.Application.Search
 @using Hasana.Application.SavedSearches
@@ -5,12 +6,12 @@
 @inject ISavedSearchService SavedSearches
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Saved is { IsOwn: true } owned && !owned.Holds(Query))
+@if (Saved is { IsOwn: true } owned && !owned.Holds(Query) && _changedTo != SearchAddress.Write(Query, owned.Id))
 {
     <ActionButton Id="save-search-changes" Class="btn-sm" Text="@Localizer["SaveSearchChanges"]" OnClick="ChangeAsync"/>
 }
 <FormDialog Id="save-search" Title="@(Saved is null ? Localizer["SaveSearch"] : Localizer["SaveSearchCopy"])" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pin"
-            Model="_new" Send="SaveAsync" OnAccepted="SavedAsync">
+            Model="_new" IsClosedOnSend="true" Send="SaveAsync" OnAccepted="SavedAsync">
     <TextField Id="save-search-name" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
 </FormDialog>
 <RefusalAlert Refusal="Refusal"/>
@@ -19,6 +20,9 @@
     private NewSavedSearchForm _new = new();
     private string? _prefilledFor;
     private long _savedId;
+
+    /// <summary>The address of the search last sent as what the saved one holds now; null for none, or after a refusal.</summary>
+    private string? _changedTo;
 
     /// <summary>The search the page shows now.</summary>
     [Parameter, EditorRequired]
@@ -58,6 +62,21 @@
 
     private Task SavedAsync() => OnSaved.InvokeAsync(_savedId);
 
-    private Task ChangeAsync() =>
-        ActAsync(() => SavedSearches.ChangeSavedSearchAsync(new ChangeSavedSearchForm { SavedSearchId = Saved!.Id, Content = SavedSearchContent.From(Query) }, CancellationToken.None));
+    private Task ChangeAsync()
+    {
+        ChangeSavedSearchForm form = new() { SavedSearchId = Saved!.Id, Content = SavedSearchContent.From(Query) };
+        _changedTo = SearchAddress.Write(Query, Saved.Id);
+        return ActAsync(async () =>
+        {
+            try
+            {
+                await SavedSearches.ChangeSavedSearchAsync(form, CancellationToken.None);
+            }
+            catch (RefusedException)
+            {
+                _changedTo = null;
+                throw;
+            }
+        });
+    }
 }

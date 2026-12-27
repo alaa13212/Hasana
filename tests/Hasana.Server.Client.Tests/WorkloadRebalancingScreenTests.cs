@@ -377,15 +377,16 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Drop(page, new SlotDrop(POSTER, "intake-1", 2, MONAS_ROW, 9, null));
         page.Find("#workload-intake-tasks-1 .workload-task").Click();
         page.WaitForElement("#reassign-21-1-3");
+        Assert.Equal(pane, page.Find("#workload-intake-pane header h2").TextContent.Trim());
         page.Find("#reassign-21-1-3").Click();
 
+        Assert.Empty(page.FindAll("#workload-intake-pane"));
         Assert.Equal(row, page.Find("#workload-intake-1").TextContent.Trim());
         Assert.Equal(["workload-intake-1", "workload-member-1-3", "workload-member-1-4", "workload-member-1-6", "workload-member-2-5"],
             page.FindAll(".workload-name[id]").Select(name => name.Id));
         Assert.True(page.Find("#workload-intake-tasks-1 .workload-task").HasAttribute("data-slot-item"));
         Assert.Equal("intake-1", page.Find("#workload-intake-tasks-1").GetAttribute("data-drop-slot"));
         Assert.Equal([(POSTER, 7, new WorkloadSeat(ART, MONA.Id)), (POSTER, 0, new WorkloadSeat(ART, LINA.Id))], SentMoves().Select(form => (form.TaskId, form.Days, form.Seat)));
-        Assert.Equal(pane, page.Find("#workload-intake-pane header h2").TextContent.Trim());
         Assert.Empty(page.FindAll("#workload-claim-21"));
         AssertFitsAPhone(page);
     }
@@ -501,6 +502,26 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     }
 
     /// <summary>Asserts the week pane rises from the bottom of a narrow screen, leaving the page above it in view, instead of covering the page.</summary>
+    [Fact]
+    public void A_task_moved_to_another_member_is_theirs_before_the_server_answers_and_returns_when_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<WorkloadMoveResult> moving = Server.Hold<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+        page.Find("#workload-toggle-1-4").Click();
+        Assert.Equal(2, CountOf(page, MONA));
+
+        page.InvokeAsync(() => _ = _dragging.DropOnSlotAsync(new SlotDrop(RIG, MONAS_ROW, 3, "2-5", 3, null)));
+
+        page.WaitForAssertion(() => Assert.Equal((1, 1), (CountOf(page, MONA), CountOf(page, SARA))));
+        moving.SetException(new RefusedException(Refusal.AssignmentNotAllowed));
+        page.WaitForAssertion(() => Assert.Equal((2, 0), (CountOf(page, MONA), CountOf(page, SARA))));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+
+        static int CountOf(IRenderedComponent<WorkloadPage> shown, PersonSummary person) =>
+            shown.FindComponent<WorkloadGrid>().Instance.Workload.Groups.SelectMany(group => group.Members).Single(member => member.Person.Id == person.Id).Tasks.Count(task => task.TaskId is not null);
+    }
+
     private static void AssertIsSheet(IRenderedComponent<WorkloadPage> page)
     {
         IReadOnlyList<string> classes = page.Find("#workload-week-pane").ClassList.ToList();

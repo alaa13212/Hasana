@@ -9,4 +9,7 @@ public sealed record StatusCadenceView(StatusCadence Cadence, bool IsDelivery, b
 {
     /// <summary>The cadence of <paramref name="project" /> for a caller who may change it or not as <paramref name="canEdit" /> says.</summary>
     public static StatusCadenceView From(Project project, bool canEdit) => new(project.StatusCadence, project.Kind == ProjectKind.Delivery, canEdit);
+
+    /// <summary>The view with another cadence.</summary>
+    public StatusCadenceView With(StatusCadence cadence) => this with { Cadence = cadence };
 }

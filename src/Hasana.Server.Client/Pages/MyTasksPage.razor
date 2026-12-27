@@ -150,7 +150,7 @@
                 }
                 IReadOnlyList<MyTaskGroup> listed = ListedOf(groups);
                 <div class="task-table my-task-table">
-                    <TaskRowEditing @ref="_editing" Source="@(_changes.Read ?? _mine)" MakeAtOnce="(change, send) => _changes.MakeAsync(mine => mine.WithRow(change), send)" Tasks="AllRows().Select(row => row.Task)" OnChanged="ReloadAsync">
+                    <TaskRowEditing @ref="_editing" Source="@(_changes.Read ?? _mine)" MakeAtOnce="_changes.MakeRowAsync" Tasks="AllRows().Select(row => row.Task)" OnChanged="ReloadAsync">
                     <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                     <CascadingValue Value="_editing" IsFixed="true">
                     <div id="my-lists" data-drag-by-handle @ref="_root">
@@ -342,7 +342,15 @@
         [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout),
     };
 
-    public MyTasksPage() => _changes = new ShownWithChanges<MyTasks>(TakeUpChange);
+    public MyTasksPage() => _changes = new ShownWithChanges<MyTasks>(TakeUpChange) { WithRow = MyTasksChanges.WithRow };
+
+    protected override void ShowKept()
+    {
+        if (IsCalendar)
+            base.ShowKept();
+        else
+            _changes.Resume(Before, KeptAs);
+    }
 
     private void TakeUpChange()
     {
@@ -720,11 +728,11 @@
 
     protected override Task SetStatusAsync(StatusRequest request) => IsCalendar
         ? base.SetStatusAsync(request)
-        : ActAsync(() => _pane!.FollowAsync(request, _changes.MakeAsync(mine => mine.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
+        : ActAsync(() => _pane!.FollowAsync(request, _changes.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     /// <summary>Shows a change of the open task on its row at once.</summary>
     private Task FollowAsync(MadeChange<TaskDetail> made) =>
-        IsCalendar ? FollowOnCalendarAsync(made) : _changes.FollowAsync(mine => mine.WithRow(RowChange.From(made)), made.Sending);
+        IsCalendar ? FollowOnCalendarAsync(made) : _changes.FollowRowAsync(RowChange.From(made), made.Sending);
 
     private long? ProjectOf(long? taskId) => IsCalendar ? CalendarProjectOf(taskId) : AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 

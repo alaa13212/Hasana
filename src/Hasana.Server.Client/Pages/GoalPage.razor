@@ -72,7 +72,7 @@ else
                 @if (goal.CanDelete)
                 {
                     <MoreActionsMenu Id="goal-actions" Name="@goal.Name" @bind-IsOpen="_isMenuOpen">
-                        <ConfirmButton Id="delete-goal" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteGoal"]" Title="@Localizer["DeleteGoal"]" OnConfirm="DeleteAsync">
+                        <ConfirmButton Id="delete-goal" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteGoal"]" Title="@Localizer["DeleteGoal"]" OnConfirm="Delete">
                             <Message>@Localizer.WithUserText("DeleteGoalIntro", goal.Name, DeletionRetention.DAYS)</Message>
                         </ConfirmButton>
                     </MoreActionsMenu>
@@ -278,6 +278,8 @@ else
             _isRenaming = false;
         }
 
+        _view.Resume(Before, GoalId);
+
         await base.OnParametersSetAsync();
         await LoadAsync();
     }
@@ -322,12 +324,16 @@ else
     }
 
     /// <summary>Deletes the goal and leaves its page for the list it was in.</summary>
-    private async Task DeleteAsync()
+    /// <summary>Opens the list of the goal without it at once, which returns there when it is not deleted after all.</summary>
+    private void Delete()
     {
         _isMenuOpen = false;
+        long goalId = GoalId;
         string list = ListOf(_view.Shown!.Goal);
-        await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(list);
+        Task deleting = GoalService.DeleteAsync(goalId, CancellationToken.None);
+        Before.ForgetLike<GoalList>();
+        Before.Change(new KeptChange<GoalList>(list, goals => goals.Without(goalId), deleting));
+        RunAside(() => ActAsync(() => deleting, shouldReload: false));
+        Navigation.NavigateTo(list);
     }
 }

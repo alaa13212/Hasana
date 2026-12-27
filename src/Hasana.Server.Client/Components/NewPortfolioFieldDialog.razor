@@ -2,7 +2,7 @@
 @inject IPortfolioFieldService FieldService
 @inject IStringLocalizer<Strings> Localizer
 
-<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" ButtonClass="@ButtonClass" Send="CreateAsync" OnAccepted="OnAccepted"/>
+<NewFieldDialog TForm="NewPortfolioFieldForm" Title="@Localizer["NewPortfolioField"]" ButtonClass="@ButtonClass" IsClosedOnSend="Create is not null" Send="CreateAsync" OnAccepted="OnAccepted"/>
 
 @code {
     /// <summary>The id of the portfolio that gets the field.</summary>
@@ -13,6 +13,10 @@
     [Parameter]
     public string ButtonClass { get; set; } = "btn-ghost btn-sm";
 
+    /// <summary>Creates the field where it shows at once, the dialog closing as it does; null to only send it.</summary>
+    [Parameter]
+    public Func<NewPortfolioFieldForm, Task>? Create { get; set; }
+
     /// <summary>Runs once the field is created and the dialog closed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
@@ -20,6 +24,6 @@
     private Task CreateAsync(NewPortfolioFieldForm form)
     {
         form.PortfolioId = PortfolioId;
-        return FieldService.CreateFieldAsync(form, CancellationToken.None);
+        return Create is null ? FieldService.CreateFieldAsync(form, CancellationToken.None) : Create(form);
     }
 }

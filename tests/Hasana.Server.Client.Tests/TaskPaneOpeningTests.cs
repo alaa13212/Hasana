@@ -79,15 +79,14 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_task_is_asked_for_only_once_the_pane_hears_of_changes()
+    public void A_task_is_asked_for_at_once_and_watched_from_when_that_read_began()
     {
         _changes.Held = new TaskCompletionSource();
-        IRenderedComponent<TaskPane> pane = Render();
-        Assert.Empty(PanesAsked());
 
-        await pane.InvokeAsync(_changes.Held.SetResult);
+        Render();
 
-        pane.WaitForAssertion(() => Assert.Single(PanesAsked()));
+        Assert.Single(PanesAsked());
+        Assert.Contains(new ReadItem(TASK_ITEM, _clock.GetTimestamp()), _changes.Reads);
     }
 
     [Fact]

@@ -1,5 +1,9 @@
 @using Hasana.Server.Client.Offline
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @inject IConnection Connection
+@inject IKnownNames Names
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Connection.IsOffline)
@@ -10,7 +14,13 @@ else
 {
     <div class="@($"placeholder is-{Shape.ToString().ToLowerInvariant()}")" role="status">
         <span class="sr-only">@Localizer["Loading"]</span>
-        @if (HasHeading)
+        @if (HasHeading && Names.Find($"/{Navigation.PagePath()}") is { } name)
+        {
+            <PageHeading Text="@name" IsTyped="true" TileId="TileId">
+                <Facts><i class="placeholder-line"></i></Facts>
+            </PageHeading>
+        }
+        else if (HasHeading)
         {
             <div class="placeholder-head" aria-hidden="true">
                 <i class="placeholder-tile"></i>
@@ -108,6 +118,10 @@ else
     /// <summary>Whether the name of the page is being read too.</summary>
     [Parameter]
     public bool HasHeading { get; set; }
+
+    /// <summary>The id of the project, portfolio or team being read, which colours the tile before its name once that is known; null for no tile.</summary>
+    [Parameter]
+    public long? TileId { get; set; }
 
     /// <summary>How many tabs stand under the page's name; 0 for a page without any.</summary>
     [Parameter]

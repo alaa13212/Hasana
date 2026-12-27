@@ -7,6 +7,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Hasana.Server.Client.Tests.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +38,9 @@ public sealed class RecentAnswersTests : BunitContext
         _connection = new Connection(_clock);
         _copies = new DeviceCopies(new StubBrowserCopies(), _clock);
         _recent = new RecentAnswers(new CopiedReads(_server, _connection, _copies, _clock), _clock);
+        Services.AddActing();
         Services.AddSingleton<IRemoteServiceInvoker>(_recent);
-        _feed.Heard += _recent.ForgetAtChange;
+        _feed.Heard += _recent.OutdateAtChange;
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IConnection>(_connection);
         Services.AddSingleton<TimeProvider>(_clock);
@@ -149,14 +151,17 @@ public sealed class RecentAnswersTests : BunitContext
     }
 
     [Fact]
-    public async Task A_live_update_has_the_next_screen_wait_for_Hasana()
+    public async Task After_a_live_update_what_was_read_before_shows_only_until_Hasana_answers()
     {
         Visit(OLD);
         await _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 11));
 
-        _server.Hold();
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        Assert.Equal(OLD, again.Markup);
 
-        Assert.Empty(Open().Markup);
+        answer.SetResult(NEW);
+        again.WaitForAssertion(() => Assert.Equal(NEW, again.Markup));
     }
 
     [Fact]

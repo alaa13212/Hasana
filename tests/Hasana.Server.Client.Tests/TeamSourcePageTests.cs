@@ -115,6 +115,22 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_mapping_removed_goes_before_the_server_answers_and_returns_when_that_is_refused()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamSourceService, TeamSourceSettings>(service => service.GetAsync(default), _settings with { Mappings = [ADMINS, ART_LEADS] });
+        TaskCompletionSource<object?> removing = Server.Hold<ITeamSourceService>(service => service.UnmapGroupAsync(0, default));
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        page.Find("#remove-mapping-2").Click();
+
+        Assert.Single(page.FindAll("#group-mappings li"));
+        removing.SetException(new RefusedException(Refusal.UnknownGroupMapping));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("#group-mappings li").Count));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Fact]
     public void A_retired_team_is_offered_no_mapping()
     {
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TEAM_LIST, DefaultServerAnswers.ART));

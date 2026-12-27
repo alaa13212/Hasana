@@ -21,7 +21,7 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
-        @if (CanCreate || _portfolios?.Count > 1)
+        @if (CanCreate || _portfolios.Shown?.Count > 1)
         {
             <div class="view-toolbar">
                 @if (CanCreate)
@@ -36,7 +36,7 @@
                     <DialogByAddress DialogId="@CREATE_ID"/>
                 }
                 <div class="view-tools">
-                    <DirectoryTools Kind="portfolio" Count="_portfolios?.Count ?? 0" FindText="@Localizer["FindPortfolioOrTeam"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
+                    <DirectoryTools Kind="portfolio" Count="_portfolios.Shown?.Count ?? 0" FindText="@Localizer["FindPortfolioOrTeam"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
                 </div>
             </div>
         }
@@ -80,7 +80,7 @@
     private const string CREATE_ID = "create-portfolio";
 
     private readonly NewPortfolioForm _newPortfolio = new();
-    private IReadOnlyList<PortfolioSummary>? _portfolios;
+    private readonly ShownWithChanges<IReadOnlyList<PortfolioSummary>> _portfolios;
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
     private long _createdId;
@@ -91,7 +91,7 @@
 
     /// <summary>The portfolios whose name or team holds what the person typed.</summary>
     private IReadOnlyList<PortfolioSummary>? Found =>
-        _portfolios?.Where(portfolio => new[] { portfolio.Name, portfolio.TeamName }.Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
+        _portfolios.Shown?.Where(portfolio => new[] { portfolio.Name, portfolio.TeamName }.Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
 
     private string EmptyText => IsSearching ? Localizer["NoPortfolioFound", _search.Trim().Isolated()] : Localizer["NoPortfolios"];
 
@@ -106,14 +106,20 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
 
-    protected override async Task OnInitializedAsync()
+    public PortfoliosPage() => _portfolios = new ShownWithChanges<IReadOnlyList<PortfolioSummary>>(StateHasChanged);
+
+    protected override Task OnInitializedAsync()
     {
-        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
-        await LoadAsync();
+        _portfolios.Resume(Before, ROUTE);
+        return LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _portfolios = await PortfolioService.GetPortfoliosAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
+        await Task.WhenAll(teams, _portfolios.ReadAsync(() => PortfolioService.GetPortfoliosAsync(cancellationToken)));
+        _teams = await teams;
+    }
 
     /// <summary>Picks the only team there is to pick, and reads who a private portfolio can be shared with.</summary>
     private async Task PrepareAsync()

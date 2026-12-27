@@ -4,6 +4,7 @@
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @using Hasana.Application.Teams
 @using Hasana.Domain.Capacity
@@ -23,7 +24,7 @@
 
 @if (Teams is null)
 {
-    <Loading Shape="LoadingShape.Rows" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
+    <Loading Shape="LoadingShape.Rows" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT"/>
 }
 else if (Team is not { } team)
 {
@@ -57,7 +58,7 @@ else
                                     <Details><TeamRemovalNote Id="retire-team-note" Team="team" Removal="TeamRemoval.Retire"/></Details>
                                 </ConfirmButton>
                             }
-                            <ConfirmButton Id="delete-team" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTeam"]" Title="@Localizer["DeleteTeam"]" OnConfirm="DeleteAsync">
+                            <ConfirmButton Id="delete-team" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTeam"]" Title="@Localizer["DeleteTeam"]" OnConfirm="Delete">
                                 <Message>@Localizer.WithUserText("DeleteTeamMessage", team.Name)</Message>
                                 <Details><TeamRemovalNote Id="delete-team-note" Team="team" Removal="TeamRemoval.Delete"/></Details>
                             </ConfirmButton>
@@ -74,7 +75,7 @@ else
                         <Actions>
                             @if (CanManage)
                             {
-                                <PersonAdder Id="add-member" Text="@Localizer["AddPerson"]" AddedIds="Members.Select(member => member.PersonId)" OnAdd="AddMemberAsync"/>
+                                <PersonAdder Id="add-member" Text="@Localizer["AddPerson"]" AddedIds="(Members ?? []).Select(member => member.PersonId)" OnAdd="AddMemberAsync"/>
                             }
                         </Actions>
                         <ChildContent>
@@ -92,7 +93,7 @@ else
                                     @if (CanSetCapacity)
                                     {
                                         <span class="item-cell">
-                                            @if (_capacities.GetValueOrDefault(member.PersonId) is { } capacities)
+                                            @if (_contents.Shown?.Capacities.GetValueOrDefault(member.PersonId) is { } capacities)
                                             {
                                                 <MemberWeeklyCapacityDialog Id="@($"capacity-{member.PersonId}")" Name="@member.Name" Capacities="capacities" IsBrief="true" OnChanged="ReloadAsync"/>
                                             }
@@ -118,7 +119,7 @@ else
                         </ChildContent>
                     </PageSection>
                     <PageSection Heading="@Localizer["Projects"]" Class="is-tabled widget">
-                        <ItemTable TItem="ProjectSummary" Id="team-projects" Class="team-project-table is-headless" Columns="[]" Items="_projects" ItemKey="project => project.Id" EmptyText="@Localizer["NoTeamProjects"]">
+                        <ItemTable TItem="ProjectSummary" Id="team-projects" Class="team-project-table is-headless" Columns="[]" Items="_contents.Shown?.Projects" ItemKey="project => project.Id" EmptyText="@Localizer["NoTeamProjects"]">
                             <ItemTemplate Context="project">
                                 <span class="item-name">
                                     <NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/>
@@ -166,9 +167,7 @@ else
     private static readonly IReadOnlyList<TeamRole> ROLES = Enum.GetValues<TeamRole>();
 
     private readonly ShownWithChanges<TeamList> _teams;
-    private readonly ShownWithChanges<IReadOnlyList<TeamMember>> _members;
-    private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
-    private IReadOnlyList<ProjectSummary> _projects = [];
+    private readonly ShownWithChanges<TeamContents> _contents;
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
     private RuleUseGuard _uses = null!;
@@ -176,7 +175,7 @@ else
     /// <summary>The id of the sub-team shown last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
 
-    /// <summary>The id of the team whose members are held.</summary>
+    /// <summary>The id of the team whose contents are held.</summary>
     private long _shownId;
 
     /// <summary>The id of the team the page shows.</summary>
@@ -185,7 +184,8 @@ else
 
     private IReadOnlyList<TeamSummary>? Teams => _teams.Shown?.Teams;
 
-    private IReadOnlyList<TeamMember> Members => _members.Shown ?? [];
+    /// <summary>Those in the team; null until they are read.</summary>
+    private IReadOnlyList<TeamMember>? Members => _contents.Shown?.Members;
 
     private TeamSummary? Team => Teams?.FirstOrDefault(team => team.Id == TeamId);
 
@@ -236,7 +236,7 @@ else
     public TeamPage()
     {
         _teams = new ShownWithChanges<TeamList>(StateHasChanged);
-        _members = new ShownWithChanges<IReadOnlyList<TeamMember>>(StateHasChanged);
+        _contents = new ShownWithChanges<TeamContents>(StateHasChanged);
     }
 
     /// <summary>The page of the team with <paramref name="teamId" />.</summary>
@@ -248,23 +248,49 @@ else
             return;
 
         _shownId = TeamId;
-        _members.Clear();
+        _contents.Clear();
+        _contents.Resume(Before, TeamId);
+        _teams.Resume(Before, TeamsPage.ROUTE);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        Task calendar = OrganisationCalendar.ReadAsync(cancellationToken);
-        await _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
-        if (Team is null)
-            return;
-
-        Task members = _members.ReadAsync(() => TeamService.GetMembersAsync(TeamId, cancellationToken));
-        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetActiveProjectsAsync(cancellationToken);
-        Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = CanSetCapacity ? CapacityService.GetForTeamAsync(TeamId, cancellationToken) : Task.FromResult<IReadOnlyList<MemberWeeklyCapacities>>([]);
-        await Task.WhenAll(members, projects, capacities, calendar);
-        _projects = (await projects).Where(project => project.TeamId == TeamId).ToList();
-        _capacities = (await capacities).ToDictionary(own => own.PersonId);
+        Task contents = _contents.ReadAsync(() => ReadContentsAsync(cancellationToken));
+        try
+        {
+            await _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+            StateHasChanged();
+            await contents;
+        }
+        catch (RefusedException) when (_teams.Read is not null && Team is null)
+        {
+        }
     }
+
+    private async Task<TeamContents> ReadContentsAsync(CancellationToken cancellationToken)
+    {
+        Task<IReadOnlyList<TeamMember>> members = TeamService.GetMembersAsync(TeamId, cancellationToken);
+        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetActiveProjectsAsync(cancellationToken);
+        Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = Team is null || CanSetCapacity ? ReadCapacitiesAsync(cancellationToken) : Task.FromResult<IReadOnlyList<MemberWeeklyCapacities>>([]);
+        await Task.WhenAll(members, projects, capacities, OrganisationCalendar.ReadAsync(cancellationToken));
+        return new TeamContents(await members, (await projects).Where(project => project.TeamId == TeamId).ToList(), (await capacities).ToDictionary(own => own.PersonId));
+    }
+
+    /// <summary>The Weekly capacities of the members; none for a reader who may not read them.</summary>
+    private async Task<IReadOnlyList<MemberWeeklyCapacities>> ReadCapacitiesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await CapacityService.GetForTeamAsync(TeamId, cancellationToken);
+        }
+        catch (RefusedException refused) when (refused.Reason != Application.Refusals.Refusal.NoConnection)
+        {
+            return [];
+        }
+    }
+
+    private Task ChangeMembersAsync(Func<IReadOnlyList<TeamMember>, IReadOnlyList<TeamMember>> make, Func<Task> send) =>
+        ActAsync(() => _contents.MakeAsync(contents => contents with { Members = make(contents.Members) }, send));
 
     private string ParentText(long? teamId) =>
         Teams!.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["TopOfTree"];
@@ -285,36 +311,41 @@ else
     }
 
     private Task AddMemberAsync(PersonSummary person) =>
-        ActAsync(() => _members.MakeAsync(members => [.. members, TeamMember.From(person, TeamRole.Member)], () => SendMemberAsync(person.Id, TeamRole.Member)));
+        ChangeMembersAsync(members => [.. members, TeamMember.From(person, TeamRole.Member)], () => SendMemberAsync(person.Id, TeamRole.Member));
 
     private Task SetRoleAsync(TeamMember member, TeamRole role) =>
-        ActAsync(() => _members.MakeAsync(members => members.Select(other => other.PersonId == member.PersonId ? other.With(role) : other).ToList(), () => SendMemberAsync(member.PersonId, role)));
+        ChangeMembersAsync(members => members.Changing(other => other.PersonId == member.PersonId, other => other.With(role)), () => SendMemberAsync(member.PersonId, role));
 
     private Task SendMemberAsync(long personId, TeamRole role) => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = personId, Role = role }, CancellationToken.None);
 
     /// <summary>Removes a member, who returns to the list until the person agrees where a Rule names them.</summary>
     private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
-        ifUnused => ActAsync(() => _members.TryMakeAsync(members => members.Where(other => other.PersonId != member.PersonId).ToList(),
+        ifUnused => ActAsync(() => _contents.TryMakeAsync(contents => contents with { Members = contents.Members.Without(other => other.PersonId == member.PersonId) },
             () => ifUnused(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))))));
 
     private Task RetireAsync()
     {
         _isMenuOpen = false;
-        return ActAsync(() => Removals.RetireAsync(TeamId, CancellationToken.None));
+        return ShowRetiredAsync(true, () => Removals.RetireAsync(TeamId, CancellationToken.None));
     }
 
     private Task BringBackAsync()
     {
         _isMenuOpen = false;
-        return ActAsync(() => Removals.BringBackAsync(TeamId, CancellationToken.None));
+        return ShowRetiredAsync(false, () => Removals.BringBackAsync(TeamId, CancellationToken.None));
     }
 
-    private async Task DeleteAsync()
+    /// <summary>Shows the team retired, or in use, at once and runs <paramref name="send" />.</summary>
+    private Task ShowRetiredAsync(bool isRetired, Func<Task> send) =>
+        ActAsync(() => _teams.MakeAsync(teams => teams with { Teams = teams.Teams.Changing(team => team.Id == TeamId, team => team.Retired(isRetired)) }, send));
+
+    /// <summary>Opens the team tree without the team at once, which returns there when it is not deleted after all.</summary>
+    private void Delete()
     {
         _isMenuOpen = false;
-        await ActAsync(() => Removals.DeleteAsync(TeamId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(TeamsPage.ROUTE);
+        long teamId = TeamId;
+        RunAside(() => ActAsync(() => _teams.MakeAsync(teams => teams with { Teams = teams.Teams.Without(team => team.Id == teamId) }, () => Removals.DeleteAsync(teamId, CancellationToken.None)), shouldReload: false));
+        Navigation.NavigateTo(TeamsPage.ROUTE);
     }
 
     private void OpenPolicies()

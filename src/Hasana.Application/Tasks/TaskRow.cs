@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Application.Intake;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Search;
@@ -40,6 +41,9 @@ public sealed record TaskRow(
 
     /// <summary>The row of the task <paramref name="found" />, with what a search says of every task.</summary>
     public static TaskRow Of(TaskResult found) => new(found.Id, found.Name, found.Status, 0, StatusName: found.StatusName);
+
+    /// <summary>The row of the task <paramref name="waiting" />, with what an Intake says of every task.</summary>
+    public static TaskRow Of(IntakeRow waiting) => new(waiting.Id, waiting.Name, waiting.Status, 0, StatusName: waiting.StatusName, IsInIntake: true);
 
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)

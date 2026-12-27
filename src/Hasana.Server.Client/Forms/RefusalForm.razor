@@ -82,6 +82,10 @@
     [Parameter]
     public bool IsMarkedOnSend { get; set; }
 
+    /// <summary>What the answers were refused for before the form showed; null for nothing.</summary>
+    [Parameter]
+    public Refusal? Returned { get; set; }
+
     /// <summary>Runs as an answer changes.</summary>
     [Parameter]
     public EventCallback OnAnswerChanged { get; set; }
@@ -207,9 +211,7 @@
             return;
         }
 
-        string? field = RefusalRules.FieldOf(Model.GetType(), refused.Reason);
-        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refused.Reason));
-        _editContext.NotifyValidationStateChanged();
+        Mark(refused.Reason);
         await OnRefused.InvokeAsync(refused.Reason);
     }
 
@@ -219,6 +221,16 @@
         _messages = new ValidationMessageStore(_editContext);
         _editContext.OnValidationRequested += CheckAnswers;
         _editContext.OnFieldChanged += CheckChangedAnswer;
+        if (Returned is { } reason)
+            Mark(reason);
+    }
+
+    /// <summary>Shows <paramref name="reason" /> at the answer it is about, or for the whole form when it is about none.</summary>
+    private void Mark(Refusal reason)
+    {
+        string? field = RefusalRules.FieldOf(Model.GetType(), reason);
+        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(reason));
+        _editContext.NotifyValidationStateChanged();
     }
 
     private void CheckAnswers(object? sender, ValidationRequestedEventArgs args)

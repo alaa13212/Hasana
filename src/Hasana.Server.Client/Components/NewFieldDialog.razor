@@ -4,7 +4,7 @@
 @using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" Model="_form" DialogSection="@DialogSection"
+<FormDialog Id="new-field" Title="@Title" SubmitText="@Localizer["CreateField"]" ButtonClass="@ButtonClass" @bind-Model="_form" Renew="() => new TForm()" IsClosedOnSend="IsClosedOnSend" DialogSection="@DialogSection"
             OnOpening="() => OnOpening.InvokeAsync(_form)" Send="Send" OnAccepted="AcceptedAsync">
     <TextField Id="new-field-name" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     @if (!IsKindFixed)
@@ -19,7 +19,7 @@
 </FormDialog>
 
 @code {
-    private readonly TForm _form = new();
+    private TForm _form = new();
 
     /// <summary>What the dialog makes, on its button and heading.</summary>
     [Parameter, EditorRequired]
@@ -28,6 +28,10 @@
     /// <summary>Creates the field the answers describe.</summary>
     [Parameter, EditorRequired]
     public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Whether the dialog closes as its answers are sent, where the field shows at once.</summary>
+    [Parameter]
+    public bool IsClosedOnSend { get; set; }
 
     /// <summary>The daisyUI classes of the button that opens the dialog.</summary>
     [Parameter]
@@ -53,9 +57,9 @@
 
     private Task AcceptedAsync()
     {
-        _form.Name = string.Empty;
-        _form.Kind = CustomFieldKind.Text;
-        _form.OptionNames = [];
+        if (!IsClosedOnSend)
+            _form = new TForm();
+
         return OnAccepted.InvokeAsync();
     }
 }

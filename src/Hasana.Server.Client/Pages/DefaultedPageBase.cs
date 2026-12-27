@@ -61,10 +61,11 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>What the address names, whose saved views a read keeps only while it still names it.</summary>
     protected virtual object Named => Target;
 
-    protected override bool ShouldShowRecent => true;
-
     /// <summary>Whether the page is read beside its default, for one that shows nothing read before <see cref="WhenSettledAsync" />.</summary>
     protected virtual bool IsReadAhead => false;
+
+    /// <summary>What the page shows now: which page it is and what it asks the server by.</summary>
+    protected (SavedViewTarget Page, object Asked) KeptAs => (Target, Asked);
 
     /// <summary>Whether the page shows a default or a view that its address does not hold yet.</summary>
     protected bool IsAddressBehind => _addressAfterRender is not null;
@@ -120,6 +121,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
         if (isAskedAnew)
             _settled = new TaskCompletionSource();
 
+        ShowKept();
         _settled.TrySetResult();
         if (isAskedAnew)
             _loading = LoadAsync();
@@ -134,6 +136,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     protected sealed override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _loaded = Asked;
+        if (_settled.Task.IsCompleted)
+            ShowKept();
+
         CancellationToken pageLeft = _pageLeft.Token;
         using CancellationTokenSource dropped = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, pageLeft);
         try
@@ -158,6 +163,11 @@ public abstract class DefaultedPageBase : ActingComponentBase
 
     /// <summary>Forgets what the page kept of the page it showed before the address named another.</summary>
     protected virtual void ShowAfresh()
+    {
+    }
+
+    /// <summary>Shows what screens showed lately of the page's <see cref="KeptAs" />, once that is settled, until it is read anew.</summary>
+    protected virtual void ShowKept()
     {
     }
 

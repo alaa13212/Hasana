@@ -398,6 +398,37 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         Assert.Equal([second, "Buy A4", untitled], TitlesOf(Show()));
     }
 
+    [Fact]
+    public void A_new_note_takes_its_title_before_the_server_answers_which_is_kept_after()
+    {
+        TaskCompletionSource<long> adding = Server.Hold<IPrivateNoteService, long>(service => service.AddNoteAsync(default));
+        IRenderedComponent<Home> home = Show();
+
+        home.Find("#add-private-note").Click();
+        home.WaitForElement("#private-note-adding input").Input("Ink");
+        _notes.Insert(0, NoteOf(ADDED, (string.Empty, string.Empty)));
+        adding.SetResult(ADDED);
+
+        home.WaitForAssertion(() => Assert.Equal("Ink", home.Find(TITLE).GetAttribute("value")));
+        Assert.Empty(home.FindAll("#private-note-adding"));
+        Assert.Single(Server.CallsTo<IPrivateNoteService>(service => service.AddNoteAsync(default)));
+    }
+
+    [Fact]
+    public void A_deleted_note_goes_before_the_server_answers_and_returns_when_that_is_refused()
+    {
+        TaskCompletionSource<object?> deleting = Server.Hold<IPrivateNoteService>(service => service.DeleteNoteAsync(0, default));
+        IRenderedComponent<Home> home = Show();
+
+        home.Find("#delete-private-note").Click();
+        home.Find("#delete-private-note-confirm").Click();
+
+        home.WaitForAssertion(() => Assert.Equal(["Ideas"], TitlesOf(home)));
+        deleting.SetException(new RefusedException(Refusal.UnknownPrivateNote));
+        home.WaitForAssertion(() => Assert.Equal(["Paper", "Ideas"], TitlesOf(home)));
+        Assert.NotEmpty(home.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [InlineData("en", "You can keep 100 private notes at most. Delete one, or turn one into a task.")]
     [InlineData("ar", "يمكنك الاحتفاظ بـ100 ملاحظة خاصة على الأكثر. احذف واحدة أو حوّلها إلى مهمة.")]

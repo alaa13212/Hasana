@@ -1,3 +1,4 @@
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.Capacity
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
@@ -17,10 +18,12 @@
     }
 </button>
 <Modal Id="@Id" Title="@Localizer["WeeklyCapacityOf", Name.Isolated()]">
-    <WeeklyCapacityRows Id="@($"{Id}-rows")" Lines="Capacities.Lines" IsOverride="true" Save="SaveAsync" OnChanged="OnChanged"/>
+    <WeeklyCapacityRows Id="@($"{Id}-rows")" Lines="Lines" IsOverride="true" Save="SaveAsync" OnChanged="OnChanged"/>
 </Modal>
 
 @code {
+    private readonly ShownWithChanges<IReadOnlyList<WeeklyCapacityLine>> _lines;
+
     /// <summary>The dialog's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -41,8 +44,14 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private decimal Tasks => Capacities.Lines.FirstOrDefault(line => line.Measure.IsTaskCount)?.Effective ?? 0;
+    private IReadOnlyList<WeeklyCapacityLine> Lines => _lines.Shown!;
+
+    private decimal Tasks => Lines.FirstOrDefault(line => line.Measure.IsTaskCount)?.Effective ?? 0;
+
+    public MemberWeeklyCapacityDialog() => _lines = new ShownWithChanges<IReadOnlyList<WeeklyCapacityLine>>(StateHasChanged);
+
+    protected override void OnParametersSet() => _lines.Take(Capacities.Lines);
 
     private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value) =>
-        CapacityService.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = Capacities.PersonId, Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None);
+        _lines.MakeAsync(lines => lines.Changing(line => line.Measure == measure, line => line.WithOverride(value)), () => CapacityService.SetOverrideAsync(new MemberWeeklyCapacityForm { PersonId = Capacities.PersonId, Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None));
 }

@@ -15,6 +15,9 @@ public sealed record SignInProviderSettings(ConnectedProvider? Provider, bool Is
         SignInProvider.IsPasswordSignInOn(provider),
         provider is not null && readout.Admin.ProviderSubject is not null,
         readout.TeamSource == TeamSource.ProviderGroups);
+
+    /// <summary>The settings with password sign-in on or off.</summary>
+    public SignInProviderSettings WithPasswordSignIn(bool isOn) => this with { IsPasswordSignInOn = isOn };
 }
 
 /// <summary>The admin asking, whether the provider's sign-ins bring refresh tokens, and where memberships come from.</summary>

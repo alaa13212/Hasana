@@ -14283,4 +14283,7 @@
   <data name="InboxSettledOther" xml:space="preserve">
     <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
   </data>
+  <data name="ChangeTakenBack" xml:space="preserve">
+    <value>لم يُحفظ تغييرك الأخير: {0}</value>
+  </data>
 </root>

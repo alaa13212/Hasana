@@ -159,6 +159,22 @@ public sealed class TimelineSubtaskScreenTests : ProjectPageContextBase
         Assert.Equal("false", page.Find("#timeline-fold-20").GetAttribute("aria-expanded"));
     }
 
+    [Fact]
+    public void Subtasks_expand_before_the_server_answers_and_fold_again_when_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> expanding = Server.Hold<IProjectService>(service => service.ExpandSubtasksAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowWith(FOLDED with { Parents = [EXPANDED.Parents[0] with { IsExpanded = false }] });
+        Assert.Equal(["timeline-task-20", "timeline-task-23"], Bars(page));
+
+        page.Find("#timeline-fold-20").Click();
+
+        Assert.Equal(["timeline-task-20", "timeline-task-21", "timeline-task-23"], Bars(page));
+        expanding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        page.WaitForAssertion(() => Assert.Equal(["timeline-task-20", "timeline-task-23"], Bars(page)));
+        Assert.NotEmpty(page.FindAll(".timeline-refusal [role=alert]"));
+    }
+
     private static IEnumerable<string?> Bars(IRenderedComponent<ProjectPage> page) => page.FindAll(".timeline-canvas .timeline-task").Select(bar => bar.Id);
 
     /// <summary>The count on the task with subtasks, whether it says they are expanded, and what a screen reader says for it.</summary>

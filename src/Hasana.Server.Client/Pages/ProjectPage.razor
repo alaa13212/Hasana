@@ -41,7 +41,7 @@ else
         <ChildContent>
             @if (Loaded is not { } detail)
             {
-                <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
+                <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TileId="ProjectId" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
                 return;
             }
 
@@ -183,7 +183,7 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
@@ -204,7 +204,7 @@ else
         </ChildContent>
         <Pane>
             <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id)"
-                          OnMade="made => _changes.FollowAsync(detail => detail.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync">
+                          OnMade="made => _changes.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync">
                 <Otherwise>
                     <LinkedFile/>
                 </Otherwise>
@@ -274,7 +274,7 @@ else
 
     public ProjectPage()
     {
-        _changes = new ShownWithChanges<ProjectDetail>(StateHasChanged);
+        _changes = new ShownWithChanges<ProjectDetail>(StateHasChanged) { WithRow = ProjectDetailChanges.WithRow };
         _overview = new ShownWithChanges<ProjectOverview>(StateHasChanged);
     }
 
@@ -330,6 +330,13 @@ else
         PickCompletionFilterOfAddress();
         _windowDays = null;
         _since = null;
+    }
+
+    protected override void ShowKept()
+    {
+        _changes.Resume(Before, KeptAs);
+        if (IsOverview)
+            _overview.Resume(Before, ProjectId);
     }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
@@ -497,7 +504,7 @@ else
 
     /// <summary>Moves a task to a status from its row, without opening it.</summary>
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => _pane!.FollowAsync(request, _changes.MakeAsync(detail => detail.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
+        ActAsync(() => _pane!.FollowAsync(request, _changes.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     private Task SetArchivedAsync(bool isArchived)
     {
@@ -517,7 +524,7 @@ else
         (HashSet<long> chosen, HashSet<long> other) = form.IsExpanded ? (_expandedHere, _foldedHere) : (_foldedHere, _expandedHere);
         chosen.Add(form.TaskId);
         other.Remove(form.TaskId);
-        return LoadAsync();
+        return Task.WhenAll(_changes.MakeAsync(detail => detail.WithSubtasksExpanded(form), () => Task.CompletedTask), LoadAsync());
     }
 
     protected override Task PickCompletionFilterAsync(TaskFilter filter)

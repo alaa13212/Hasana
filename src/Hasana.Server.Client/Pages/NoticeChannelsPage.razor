@@ -17,7 +17,7 @@
 <SettingsLayout Heading="@Localizer["NoticeChannels"]" Intro="@Localizer["NoticeChannelsIntro"]">
     <RefusalAlert Refusal="Refusal"/>
 
-    @if (_setup is not { } setup)
+    @if (_setup.Shown is not { } setup)
     {
         <Loading Shape="LoadingShape.Rows" RowCount="2"/>
     }
@@ -88,7 +88,7 @@
     /// <summary>Where a person turns push on and off, sees their devices, links their Slack account and chooses what is sent.</summary>
     public const string ROUTE = SlackRoutes.NOTICE_CHANNELS_PAGE;
 
-    private PushSetup? _setup;
+    private readonly ShownWithChanges<PushSetup> _setup;
     private PushAbility _ability;
 
     /// <summary>The code Slack sends the browser back with once the person signed in there.</summary>
@@ -99,29 +99,31 @@
     [Parameter, SupplyParameterFromQuery(Name = "state")]
     public string? State { get; set; }
 
+    public NoticeChannelsPage() => _setup = new ShownWithChanges<PushSetup>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _ability = await Push.ReadAbilityAsync();
-        _setup = await Devices.GetAsync(cancellationToken);
+        await _setup.ReadAsync(() => Devices.GetAsync(cancellationToken));
     }
 
     /// <summary>The browser and system of <paramref name="device" />, numbered in the order push was turned on when the person has several alike.</summary>
     private string NameOf(PushDeviceView device)
     {
-        List<long> alike = _setup!.Devices.Where(other => (other.Browser, other.System) == (device.Browser, device.System)).Select(other => other.Id).Order().ToList();
+        List<long> alike = _setup.Shown!.Devices.Where(other => (other.Browser, other.System) == (device.Browser, device.System)).Select(other => other.Id).Order().ToList();
         return alike.Count == 1
             ? Localizer["PushDeviceName", Localizer.Name(device.Browser), Localizer.Name(device.System)]
             : Localizer["PushDeviceNumbered", Localizer.Name(device.Browser), Localizer.Name(device.System), alike.IndexOf(device.Id) + 1];
     }
 
-    private Task RemoveAsync(PushDeviceView device) => ActAsync(async () =>
+    private Task RemoveAsync(PushDeviceView device) => ActAsync(() => _setup.MakeAsync(setup => setup.Without(device), async () =>
     {
         await EndAsync(device);
         if (device.IsHere)
             await Push.EndAsync();
-    });
+    }));
 
     /// <summary>Ends push on <paramref name="device" />, which may have ended already.</summary>
     private async Task EndAsync(PushDeviceView device)

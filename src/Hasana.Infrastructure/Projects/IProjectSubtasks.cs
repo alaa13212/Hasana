@@ -10,7 +10,7 @@ internal interface IProjectSubtasks
     /// <summary>The subtasks that show under the tasks <paramref name="request" /> shows, unread.</summary>
     IQueryable<TaskItem> ExpandedOf(SubtasksRequest request);
 
-    /// <summary>The tasks <paramref name="request" /> shows that have subtasks to expand, with the subtasks of those expanded.</summary>
+    /// <summary>The tasks <paramref name="request" /> shows that have subtasks to expand, with those subtasks, folded or not.</summary>
     Task<IReadOnlyList<ParentTask>> ReadAsync(SubtasksRequest request, CancellationToken cancellationToken);
 
     /// <summary>By the id of each subtask among the tasks <paramref name="shown" /> lists, the name of its parent; one whose parent is outside <paramref name="scope" /> is left out.</summary>

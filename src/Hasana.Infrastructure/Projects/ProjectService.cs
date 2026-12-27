@@ -372,7 +372,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             OwnFoldedIds = canWork ? [] : query.FoldedTaskIds,
         };
         IReadOnlyList<ParentTask> parents = query.ShouldReadSubtasks ? await subtasks.ReadAsync(expanding, cancellationToken) : [];
-        List<TaskRow> expanded = parents.SelectMany(parent => parent.Subtasks).ToList();
+        List<TaskRow> expanded = parents.Where(parent => parent.IsExpanded).SelectMany(parent => parent.Subtasks).ToList();
         DependencyLinesRequest lines = new(project.Id, [.. listedRows, .. expanded], isOpenOnly, reader);
         ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
         IQueryable<TaskItem> shown = db.Tasks.Where(task => homes.Any(home => home.TaskId == task.Id));

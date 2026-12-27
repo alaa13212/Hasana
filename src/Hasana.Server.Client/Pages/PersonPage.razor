@@ -98,7 +98,7 @@ else
                 else if (shown.Groups.Count > 0 || shown.CompletedThisWeek.Count > 0)
                 {
                     <div class="task-table my-task-table">
-                        <TaskRowEditing Source="@(_page.Read ?? Page)" MakeAtOnce="(change, send) => _page.MakeAsync(page => page.WithRow(change), send)" Tasks="AllRows(Page).Select(row => row.Task)" OnChanged="ReloadAsync">
+                        <TaskRowEditing Source="@(_page.Read ?? Page)" MakeAtOnce="_page.MakeRowAsync" Tasks="AllRows(Page).Select(row => row.Task)" OnChanged="ReloadAsync">
                             <TaskTableHead LeadText="@Localizer["ProjectColumn"]"/>
                             @foreach (PersonTaskGroup group in shown.Groups)
                             {
@@ -121,7 +121,7 @@ else
             }
         </ChildContent>
         <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowAsync(page => page.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync"/>
+            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
         </Pane>
     </PaneLayout>
 }
@@ -169,7 +169,7 @@ else
     /// <summary>The page as last read, with the changes made here since; null until it is read.</summary>
     private PersonDetail? Page => _page.Shown;
 
-    public PersonPage() => _page = new ShownWithChanges<PersonDetail>(StateHasChanged);
+    public PersonPage() => _page = new ShownWithChanges<PersonDetail>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
 
     protected override IEnumerable<LiveItem> Watching => Page is null ? [] : Holding(Page);
 
@@ -197,11 +197,13 @@ else
     protected override void Forget()
     {
         _isCompletedOpen = null;
-        if (Page?.Id == PersonId)
-            return;
+        if (Page?.Id != PersonId)
+        {
+            _page.Clear();
+            _folded.Clear();
+        }
 
-        _page.Clear();
-        _folded.Clear();
+        _page.Resume(Before, Address);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
@@ -322,5 +324,5 @@ else
 
     private Task ToggleAsync(PersonTaskRow row, bool isDone) => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)));
 
-    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => _pane!.FollowAsync(request, _page.MakeAsync(page => page.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
+    private Task SetStatusAsync(StatusRequest request) => ActAsync(() => _pane!.FollowAsync(request, _page.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 }

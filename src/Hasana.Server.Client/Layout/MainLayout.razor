@@ -1,10 +1,13 @@
 @inherits LayoutComponentBase
-@implements IDisposable
+@implements IAsyncDisposable
 @using Hasana.Application.Forms
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @inject NavigationManager Navigation
 @inject IBrowserStorage Storage
+@inject IBrowserDocument Document
+@inject IKnownNames Names
 
 <SignInGate Route="@Home.ROUTE" Visitor="Visitor">
     <ChildContent Context="state">
@@ -47,6 +50,7 @@
 
     private const string FOLDED_KEY = "hasana-side-nav-folded";
 
+    private IAsyncDisposable? _pressedLinks;
     private int _drawerKey;
     private bool _isFolded;
 
@@ -57,9 +61,15 @@
     {
         Navigation.LocationChanged += CloseDrawer;
         _isFolded = await Storage.GetAsync(FOLDED_KEY) is not null;
+        _pressedLinks = await Document.WatchPressedLinksAsync(Names.Note);
     }
 
-    public void Dispose() => Navigation.LocationChanged -= CloseDrawer;
+    public async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= CloseDrawer;
+        if (_pressedLinks is not null)
+            await _pressedLinks.DisposeAsync();
+    }
 
     /// <summary>Folds the side navigation away on a wide screen, or brings it back, and keeps that in this browser.</summary>
     private Task FoldAsync()

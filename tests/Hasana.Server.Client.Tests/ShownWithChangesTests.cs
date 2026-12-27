@@ -134,4 +134,32 @@ public sealed class ShownWithChangesTests
         Assert.Equal(("a", "ac"), (told.Before, told.After));
         await told.Sending;
     }
+
+    [Fact]
+    public async Task What_the_server_answers_a_change_with_takes_its_place()
+    {
+        _changes.Take("a");
+        TaskCompletionSource<string> answer = new();
+
+        Task exchanging = _changes.ExchangeAsync(shown => shown + "b", () => answer.Task);
+        Assert.Equal("ab", _changes.Shown);
+        answer.SetResult("abc");
+        await exchanging;
+
+        Assert.Equal("abc", _changes.Shown);
+    }
+
+    [Fact]
+    public async Task A_change_that_was_not_sent_after_all_is_taken_back_quietly()
+    {
+        _changes.Take("a");
+        TaskCompletionSource<bool> asking = new();
+
+        Task trying = _changes.TryMakeAsync(shown => shown + "b", () => asking.Task);
+        Assert.Equal("ab", _changes.Shown);
+        asking.SetResult(false);
+        await trying;
+
+        Assert.Equal("a", _changes.Shown);
+    }
 }

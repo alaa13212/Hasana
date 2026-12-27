@@ -72,4 +72,10 @@ public sealed record ProjectDetail(
 
     /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
     public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };
+
+    /// <summary>The view with <paramref name="parents" /> in place of its tasks with subtasks to expand.</summary>
+    public ProjectDetail Holding(IReadOnlyList<ParentTask> parents) => this with { Parents = parents };
+
+    /// <summary>The view with <paramref name="dependencies" /> in place of its own.</summary>
+    public ProjectDetail Holding(ProjectDependencies dependencies) => this with { Dependencies = dependencies };
 }

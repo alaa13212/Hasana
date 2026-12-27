@@ -53,7 +53,7 @@
                         {
                             <p id="goal-team-hint" class="field-hint">@Localizer["GoalTeamHint"]</p>
                         }
-                        <GoalPeriodFields Id="goal-period" Calendar="_choices!.Calendar" Value="_newGoal.Period!" ValueChanged="period => _newGoal.Period = period" ValueExpression="() => _newGoal.Period!"/>
+                        <GoalPeriodFields Id="goal-period" Calendar="Choices!.Calendar" Value="_newGoal.Period!" ValueChanged="period => _newGoal.Period = period" ValueExpression="() => _newGoal.Period!"/>
                         <VisibilityFields Kind="goal" Label="@Localizer["GoalVisibility"]" TeamHint="@Localizer[_newGoal.TeamId is null ? "GoalSharedWithOrganisation" : "GoalSharedWithTeam"]"
                                           Form="_newGoal" People="_people"/>
                     </FormDialog>
@@ -93,7 +93,7 @@
         {
             <Loading Shape="LoadingShape.Rows"/>
         }
-        else if (Scope == GoalScope.Team && _teams is { Teams.Count: 0 })
+        else if (Scope == GoalScope.Team && _teamsRead.Shown is { Teams.Count: 0 })
         {
             <EmptyLine Text="@Localizer["NoTeams"]"/>
         }
@@ -127,7 +127,7 @@
                         <GoalTeamCell Goal="line.Row.Goal"/>
                     }
                     <span class="item-cell goal-period">
-                        <GoalPeriodField Id="@($"goal-period-{line.Path}")" GoalId="line.Row.Goal.Id" GoalName="@line.Row.Goal.Name" Calendar="_choices!.Calendar" Period="line.Row.Goal.Period" CanEdit="line.Row.CanEdit" OnEdit="EditAsync"/>
+                        <GoalPeriodField Id="@($"goal-period-{line.Path}")" GoalId="line.Row.Goal.Id" GoalName="@line.Row.Goal.Name" Calendar="Choices!.Calendar" Period="line.Row.Goal.Period" CanEdit="line.Row.CanEdit" OnEdit="EditAsync"/>
                     </span>
                     <span class="item-cell goal-item-progress">
                         @if (line.Row.Standing is { } standing)
@@ -168,9 +168,9 @@
 
     private readonly NewGoalForm _newGoal = new();
     private readonly ShownWithChanges<GoalList> _list;
+    private readonly ShownWithChanges<TeamList> _teamsRead;
+    private readonly ShownWithChanges<GoalChoices> _choicesRead;
     private StoredNames _open = null!;
-    private TeamList? _teams;
-    private GoalChoices? _choices;
     private IReadOnlyList<PersonSummary> _people = [];
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
@@ -231,9 +231,9 @@
         _ => GoalLink.ORGANISATION,
     };
 
-    private IReadOnlyList<TeamSummary> Teams => _teams?.Teams ?? [];
+    private IReadOnlyList<TeamSummary> Teams => _teamsRead.Shown?.Teams ?? [];
 
-    private IReadOnlyList<TeamSummary> TeamsInUse => _teams?.ListInUse() ?? [];
+    private IReadOnlyList<TeamSummary> TeamsInUse => _teamsRead.Shown?.ListInUse() ?? [];
 
     private IReadOnlyList<TeamSummary> LedTeams => TeamsInUse.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
 
@@ -242,9 +242,9 @@
 
     /// <summary>What a new goal may belong to: the Organisation, as null, and the teams the person leads, directly or from a team above.</summary>
     private IReadOnlyList<long?> Makeable =>
-        [.. _choices is { CanMakeOrganisationGoals: true } ? new long?[] { null } : [], .. LedTeams.Select(team => (long?)team.Id)];
+        [.. Choices is { CanMakeOrganisationGoals: true } ? new long?[] { null } : [], .. LedTeams.Select(team => (long?)team.Id)];
 
-    private bool CanCreate => _choices is not null && Makeable.Count > 0;
+    private bool CanCreate => Choices is not null && Makeable.Count > 0;
 
     /// <summary>Whether a goal the person makes can show in the list shown.</summary>
     private bool CanFill => CanCreate && (Scope == GoalScope.Mine || Makeable.Contains(ShownTeamId));
@@ -262,12 +262,12 @@
     /// <summary>The owners the address asks for, null for goals without one.</summary>
     private IReadOnlyList<long?> OwnerIds => Scope == GoalScope.Mine ? [] : (Owner ?? []).Where(key => key == NO_OWNER || long.TryParse(key, out _)).Distinct().Select(key => key == NO_OWNER ? (long?)null : long.Parse(key, CultureInfo.InvariantCulture)).ToList();
 
-    private GoalPeriod ThisYear => _choices!.Calendar.Year.PeriodOf(GoalPeriodKind.Year, 1);
+    private GoalPeriod ThisYear => Choices!.Calendar.Year.PeriodOf(GoalPeriodKind.Year, 1);
 
-    private GoalPeriod ThisQuarter => _choices!.Calendar.Year.QuarterOf(_choices.Calendar.Today);
+    private GoalPeriod ThisQuarter => Choices!.Calendar.Year.QuarterOf(Choices.Calendar.Today);
 
     /// <summary>Whether the list has goals to filter, or a filter to clear.</summary>
-    private bool CanFilter => _choices is not null && Goals is not null && (Goals.HasGoals || IsNarrowed);
+    private bool CanFilter => Choices is not null && Goals is not null && (Goals.HasGoals || IsNarrowed);
 
     private bool IsNarrowed => Statuses.Count + AskedPeriods.Count + OwnerIds.Count > 0;
 
@@ -275,12 +275,12 @@
     private IReadOnlyList<ListFilterField> Fields =>
     [
         new(STATUS_QUERY, Localizer["Status"], IconName.Flag, Enum.GetValues<GoalStatusFilter>().Select(status => new ChecklistItem(status.ToString(), Localizer.FilterName(status))).ToList(), Statuses.Select(status => status.ToString()).ToList()),
-        new(PERIOD_QUERY, Localizer["GoalPeriod"], IconName.Calendar, Periods.Select(period => new ChecklistItem(KeyOf(period), Localizer.PeriodName(period, _choices!.Calendar.Today))).ToList(), AskedPeriods.Select(KeyOf).ToList()),
+        new(PERIOD_QUERY, Localizer["GoalPeriod"], IconName.Calendar, Periods.Select(period => new ChecklistItem(KeyOf(period), Localizer.PeriodName(period, Choices!.Calendar.Today))).ToList(), AskedPeriods.Select(KeyOf).ToList()),
         .. Scope == GoalScope.Mine ? Array.Empty<ListFilterField>() : [new ListFilterField(OWNER_QUERY, Localizer["GoalOwner"], IconName.Person, Owners, OwnerIds.Select(KeyOf).ToList())],
     ];
 
     /// <summary>The periods of the list's goals, this quarter and year and those picked, each once, the first to start leading.</summary>
-    private IReadOnlyList<GoalPeriod> Periods => (Goals?.Periods ?? []).Append(ThisYear).Append(ThisQuarter).Concat(AskedPeriods.Select(dates => GoalPeriod.Between(dates.StartsOn, dates.EndsOn).NamedInYearsFrom(_choices!.Calendar.YearStartMonth)))
+    private IReadOnlyList<GoalPeriod> Periods => (Goals?.Periods ?? []).Append(ThisYear).Append(ThisQuarter).Concat(AskedPeriods.Select(dates => GoalPeriod.Between(dates.StartsOn, dates.EndsOn).NamedInYearsFrom(Choices!.Calendar.YearStartMonth)))
         .DistinctBy(period => (period.StartsOn, period.EndsOn)).OrderBy(period => period.StartsOn).ThenByDescending(period => period.EndsOn).ToList();
 
     /// <summary>Nobody, then the owners of the list's goals and those picked.</summary>
@@ -299,7 +299,7 @@
         }
     }
 
-    private IReadOnlyList<GoalLine>? Lines => _choices is null || Goals is null ? null : GoalLine.LinesOf(Goals, _open.Contains);
+    private IReadOnlyList<GoalLine>? Lines => Choices is null || Goals is null ? null : GoalLine.LinesOf(Goals, _open.Contains);
 
     private IReadOnlyList<ItemColumn> Columns =>
     [
@@ -330,14 +330,22 @@
 
     private RenderFragment CreateLink => @<DialogLink DialogId="create-goal" Text="@Localizer["CreateGoal"]" OnOpening="PrepareAsync"/>;
 
-    public GoalsPage() => _list = new ShownWithChanges<GoalList>(StateHasChanged);
+    /// <summary>What a goal may be made with; null until it is read.</summary>
+    private GoalChoices? Choices => _choicesRead.Shown;
+
+    public GoalsPage()
+    {
+        _list = new ShownWithChanges<GoalList>(StateHasChanged);
+        _teamsRead = new ShownWithChanges<TeamList>(StateHasChanged);
+        _choicesRead = new ShownWithChanges<GoalChoices>(StateHasChanged);
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        _teamsRead.Resume(Before, ROUTE);
+        _choicesRead.Resume(Before, ROUTE);
         DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
-        Task<TeamList> teams = TeamService.GetTeamsAsync(CancellationToken.None);
-        await Task.WhenAll(teams, OrganisationCalendar.ReadAsync(CancellationToken.None), ReadChoicesAsync());
-        _teams = await teams;
+        await Task.WhenAll(_teamsRead.ReadAsync(() => TeamService.GetTeamsAsync(CancellationToken.None)), OrganisationCalendar.ReadAsync(CancellationToken.None), ReadChoicesAsync());
     }
 
     protected override async Task OnParametersSetAsync()
@@ -358,6 +366,7 @@
             _newGoal.TeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
         }
 
+        _list.Resume(Before, Navigation.PathAndQuery());
         await base.OnParametersSetAsync();
         string shown = ShownPath;
         await LoadAsync();
@@ -429,7 +438,7 @@
     {
         GoalPeriod period = AskedPeriods is [{ } only] ? Periods.First(period => KeyOf(period) == KeyOf(only)) : ThisQuarter;
         NewGoalForm form = new() { Name = name, TeamId = ShownTeamId, Period = period };
-        GoalSummary goal = GoalSummary.From(form, new UnsavedGoal(--_unsavedId, ShownTeamId is null ? null : TeamText(ShownTeamId), Me is { } me ? PersonSummary.From(me) : null, _choices!.Calendar.Today));
+        GoalSummary goal = GoalSummary.From(form, new UnsavedGoal(--_unsavedId, ShownTeamId is null ? null : TeamText(ShownTeamId), Me is { } me ? PersonSummary.From(me) : null, Choices!.Calendar.Today));
         await ActAsync(() => _list.MakeAsync(list => list.With(goal), () => GoalService.CreateGoalAsync(form, CancellationToken.None)));
         return Refusal is null;
     }
@@ -460,9 +469,9 @@
     /// <summary>Reads what a new goal may be, and starts its period on this quarter unless the one picked still fits.</summary>
     private async Task ReadChoicesAsync()
     {
-        _choices = await GoalService.GetChoicesAsync(CancellationToken.None);
-        if (_newGoal.Period?.FitsYearsFrom(_choices.Calendar.YearStartMonth) != true)
-            _newGoal.Period = _choices.Calendar.Year.QuarterOf(_choices.Calendar.Today);
+        await _choicesRead.ReadAsync(() => GoalService.GetChoicesAsync(CancellationToken.None));
+        if (_newGoal.Period?.FitsYearsFrom(Choices!.Calendar.YearStartMonth) != true)
+            _newGoal.Period = Choices!.Calendar.Year.QuarterOf(Choices.Calendar.Today);
     }
 
     private async Task CreateAsync(NewGoalForm form)

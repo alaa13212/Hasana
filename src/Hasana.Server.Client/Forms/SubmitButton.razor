@@ -1,4 +1,4 @@
-<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending">@Text</button>
+<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending" aria-busy="@(IsSending ? "true" : null)">@Text</button>
 
 @code {
     /// <summary>The button's element id; null for none.</summary>

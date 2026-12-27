@@ -118,3 +118,19 @@ export function watchShown(listener) {
         }
     };
 }
+
+/** Tells the listener the address and the name of a link of this site that is pressed and names one thing, before anything else hears of the press. */
+export function watchPressedLinks(listener) {
+    const pressed = press => {
+        const link = press.target.closest?.('a[href]');
+        const names = link?.querySelectorAll('bdi') ?? [];
+        if (names.length === 1 && link.origin === location.origin)
+            listener.invokeMethodAsync('Pressed', link.pathname + link.search, names[0].textContent);
+    };
+    document.addEventListener('click', pressed, true);
+    return {
+        remove() {
+            document.removeEventListener('click', pressed, true);
+        }
+    };
+}

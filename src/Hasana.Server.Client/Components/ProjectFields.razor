@@ -16,11 +16,11 @@
             <div class="flex flex-wrap gap-1">
                 @if (_cloneable.Count > 0)
                 {
-                    <FormDialog Id="copy-field" Title="@Localizer["CopyField"]" Model="_copy" Send="CopyAsync" OnAccepted="CopiedAsync">
+                    <FormDialog Id="copy-field" Title="@Localizer["CopyField"]" @bind-Model="_copy" Renew="() => new CloneFieldForm()" IsClosedOnSend="true" Send="CopyAsync" OnAccepted="ReloadAsync">
                         <OptionField TValue="long?" Id="copy-field-source" Label="@Localizer["FieldToCopy"]" Items="CloneableIds" ItemText="CloneableText" @bind-Value="_copy.FieldId"/>
                     </FormDialog>
                 }
-                <NewFieldDialog TForm="NewCustomFieldForm" Title="@Localizer["NewCustomField"]" Send="CreateAsync" OnAccepted="ReloadAsync"/>
+                <NewFieldDialog TForm="NewCustomFieldForm" Title="@Localizer["NewCustomField"]" IsClosedOnSend="true" Send="CreateAsync" OnAccepted="ReloadAsync"/>
             </div>
         }
     </Actions>
@@ -30,8 +30,11 @@
         <FieldList TField="CustomFieldSummary" TEdit="EditCustomFieldForm" Id="project-fields" Fields="Listed" CanEdit="CanEdit" EmptyText="@Localizer["NoProjectFields"]"
                    Edit="EditAsync" OnEdited="ReloadAsync" OnMove="MoveAsync">
             <RowAction Context="field">
+                @if (field.Id > 0)
+                {
                 <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
                               AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => TakeOffAsync(field)"/>
+                }
             </RowAction>
         </FieldList>
         @if (CanEdit && Unlisted.Any())
@@ -57,11 +60,14 @@
 }
 
 @code {
-    private readonly CloneFieldForm _copy = new();
+    private CloneFieldForm _copy = new();
     private readonly ShownWithChanges<IReadOnlyList<CustomFieldSummary>> _fields;
     private IReadOnlyList<CloneableField> _cloneable = [];
     private long _loadedProjectId;
     private RuleUseGuard _uses = null!;
+
+    /// <summary>The id of the field shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The id of the project whose fields are managed.</summary>
     [Parameter, EditorRequired]
@@ -98,32 +104,31 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        await _fields.ReadAsync(() => FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken));
-        _cloneable = CanEdit ? await FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken) : [];
+        Task<IReadOnlyList<CloneableField>> cloneable = CanEdit ? FieldService.GetCloneableFieldsAsync(ProjectId, cancellationToken) : Task.FromResult<IReadOnlyList<CloneableField>>([]);
+        await Task.WhenAll(cloneable, _fields.ReadAsync(() => FieldService.GetProjectFieldsAsync(ProjectId, cancellationToken)));
+        _cloneable = await cloneable;
     }
 
     private string CloneableText(long? fieldId) =>
         _cloneable.FirstOrDefault(item => item.Id == fieldId) is { } chosen ? Localizer.OptionText(new OptionWords("FieldOfProject", chosen.Name), chosen.ProjectName) : Localizer["ChooseField"];
 
-    private async Task CreateAsync(NewCustomFieldForm form)
+    private Task CreateAsync(NewCustomFieldForm form)
     {
         form.ProjectId = ProjectId;
-        await FieldService.CreateCustomFieldAsync(form, CancellationToken.None);
+        return AddAsync(CustomFieldSummary.From(form, --_unsavedId), () => FieldService.CreateCustomFieldAsync(form, CancellationToken.None));
     }
 
-    private async Task CopyAsync(CloneFieldForm form)
+    private Task CopyAsync(CloneFieldForm form)
     {
         form.ProjectId = ProjectId;
-        await FieldService.CloneCustomFieldAsync(form, CancellationToken.None);
+        Func<Task> send = () => FieldService.CloneCustomFieldAsync(form, CancellationToken.None);
+        return _cloneable.FirstOrDefault(field => field.Id == form.FieldId) is { } source ? AddAsync(CustomFieldSummary.From(source, --_unsavedId), send) : send();
     }
 
-    private Task CopiedAsync()
-    {
-        _copy.FieldId = null;
-        return ReloadAsync();
-    }
+    private Task AddAsync(CustomFieldSummary field, Func<Task> send) => _fields.MakeAsync(fields => [.. fields, field], send);
 
-    private Task EditAsync(EditCustomFieldForm form) => FieldService.EditCustomFieldAsync(form, CancellationToken.None);
+    private Task EditAsync(EditCustomFieldForm form) =>
+        _fields.MakeAsync(fields => fields.Changing(field => field.Id == form.FieldId, field => field.With(form)), () => FieldService.EditCustomFieldAsync(form, CancellationToken.None));
 
     private Task TakeOffAsync(CustomFieldSummary field) =>
         _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Field, field.Id).In(ProjectId), field.Name,

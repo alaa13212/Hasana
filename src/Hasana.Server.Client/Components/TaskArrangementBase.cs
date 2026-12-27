@@ -244,7 +244,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     }
 
     /// <summary>Shows <paramref name="change" /> at once and runs <paramref name="send" />.</summary>
-    protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithRow(change), send);
+    protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeRowAsync(change, send);
 
     /// <summary>Shows <paramref name="change" /> of the Selection at once and runs <paramref name="send" />.</summary>
     protected Task ChangeSelectionAsync(SelectionChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithSelection(change), send);

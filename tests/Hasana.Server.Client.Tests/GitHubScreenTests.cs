@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.GitHub;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -36,6 +37,22 @@ public sealed class GitHubScreenTests : LocalisedContextBase
         page.Find("#github-bot-reviews").Change(true);
         Assert.True(Assert.Single(Server.Sent<IGitHubService, BotReviewsSwitch>(service => service.SwitchBotReviewsAsync(default!, default))).IsOn);
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Bot_reviews_switch_before_the_server_answers_and_back_when_that_is_refused()
+    {
+        UseLanguage("en");
+        Server.Answer<IGitHubService, GitHubSettings>(service => service.GetSettingsAsync(default), CONNECTED);
+        TaskCompletionSource<GitHubSettings> switching = Server.Hold<IGitHubService, GitHubSettings>(service => service.SwitchBotReviewsAsync(default!, default));
+        IRenderedComponent<GitHubPage> page = Render<GitHubPage>();
+
+        page.Find("#github-bot-reviews").Change(true);
+
+        Assert.True(page.Find("#github-bot-reviews").HasAttribute("checked"));
+        switching.SetException(new RefusedException(Refusal.NotWorkspaceAdmin));
+        page.WaitForAssertion(() => Assert.False(page.Find("#github-bot-reviews").HasAttribute("checked")));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
     }
 
     [Theory]

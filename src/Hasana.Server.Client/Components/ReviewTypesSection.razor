@@ -1,11 +1,8 @@
-@inherits ActingComponentBase
 @using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
-@inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="team-review-types" Heading="@Localizer["ReviewTypes"]" Actions="@(CanEdit ? AddDialog : null)">
-    <RefusalAlert Refusal="Refusal"/>
     <ItemList TItem="ReviewTypeView" Id="review-type-list" IsPlain="true" Items="Types" EmptyText="@Localizer["NoReviewTypes"]" ItemId="@(type => $"review-type-{type.Id}")" ItemKey="@(type => type.Id)">
         <ItemTemplate Context="type">
             <div class="list-col-grow flex min-w-0 flex-col">
@@ -16,15 +13,15 @@
                     <span class="text-muted text-sm">@Localizer.WithUserText("ReviewTypeFrom", type.TeamName)</span>
                 }
             </div>
-            @if (CanEdit && type.TeamId == TeamId)
+            @if (CanEdit && type.TeamId == TeamId && type.Id > 0)
             {
                 ReviewTypeForm form = _forms.For(type);
                 <FormDialog Id="@($"edit-review-type-{type.Id}")" Title="@Localizer["ChangeReviewType"]" SubmitText="@Localizer["SaveChanges"]" ButtonIcon="IconName.Pencil" IsIconOnly="true"
-                            ButtonClass="btn-ghost btn-sm" Model="form" Send="SaveAsync" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(type)">
+                            ButtonClass="btn-ghost btn-sm" Model="form" IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.SavedAsync(OnChanged)" OnClosed="() => _forms.Forget(type)">
                     <ReviewTypeFields Id="@($"review-type-{type.Id}-fields")" Form="form" Kinds="Kinds"/>
                 </FormDialog>
                 <ConfirmButton Id="@($"remove-review-type-{type.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RemoveReviewType"]" Title="@Localizer["RemoveReviewType"]"
-                               Message="RemoveMessage(type)" OnConfirm="() => RemoveAsync(type)"/>
+                               Message="RemoveMessage(type)" OnConfirm="() => Remove(type)"/>
             }
         </ItemTemplate>
     </ItemList>
@@ -49,12 +46,22 @@
     [Parameter]
     public bool CanEdit { get; set; }
 
+    /// <summary>Shows and saves what a form adds or changes.</summary>
+    [Parameter, EditorRequired]
+    public Func<ReviewTypeForm, Task> Save { get; set; } = null!;
+
+    /// <summary>Takes a Review type away.</summary>
+    [Parameter, EditorRequired]
+    public Func<ReviewTypeView, Task> Remove { get; set; } = null!;
+
+    /// <summary>Runs after something was saved.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     private RenderFragment AddDialog => @<FormDialog Id="new-review-type" Title="@Localizer["NewReviewType"]" ButtonClass="btn-ghost btn-sm" Model="_forms.New(Seat)"
-                                                     Send="SaveAsync" OnAccepted="() => _forms.AddedAsync(OnChanged)">
+                                                     IsClosedOnSend="true" Send="Save" OnAccepted="() => _forms.AddedAsync(OnChanged)">
         <ReviewTypeFields Id="new-review-type-fields" Form="_forms.New(Seat)" Kinds="Kinds"/>
     </FormDialog>;
-
-    private Task SaveAsync(ReviewTypeForm form) => TeamService.SaveReviewTypeAsync(form, CancellationToken.None);
 
     private static ReviewTypeForm FormFor(ReviewTypeView type) =>
         new()
@@ -81,6 +88,4 @@
     private void Seat(ReviewTypeForm form) => form.TeamId = TeamId;
 
     private RenderFragment RemoveMessage(ReviewTypeView type) => builder => Localizer.WithUserText("RemoveReviewTypeConfirm", type.Name)(builder);
-
-    private Task RemoveAsync(ReviewTypeView type) => ActAsync(() => TeamService.RemoveReviewTypeAsync(TeamId, type.Id, CancellationToken.None));
 }

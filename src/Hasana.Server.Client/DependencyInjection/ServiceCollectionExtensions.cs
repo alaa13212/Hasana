@@ -78,9 +78,11 @@ public static class ServiceCollectionExtensions
         {
             TimeProvider clock = provider.GetRequiredService<TimeProvider>();
             RecentAnswers recent = new(new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), clock), clock);
-            provider.GetRequiredService<IChangeFeed>().Heard += recent.ForgetAtChange;
+            provider.GetRequiredService<IChangeFeed>().Heard += recent.OutdateAtChange;
             return recent;
         });
+        services.AddScoped<IShownBefore, ShownBefore>();
+        services.AddScoped<IKnownNames, KnownNames>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
         services.AddSingleton<IInboxCount, InboxCount>();
