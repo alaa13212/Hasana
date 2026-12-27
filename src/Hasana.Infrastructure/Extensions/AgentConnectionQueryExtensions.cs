@@ -9,5 +9,6 @@ internal static class AgentConnectionQueryExtensions
     public static Task EndAsync(this IQueryable<AgentConnection> connections, DateTimeOffset now, CancellationToken cancellationToken) =>
         connections.Where(connection => connection.EndedAt == null).ExecuteUpdateAsync(setters => setters
             .SetProperty(connection => connection.EndedAt, now)
-            .SetProperty(connection => connection.EncryptedProviderToken, (string?)null), cancellationToken);
+            .SetProperty(connection => connection.EncryptedProviderToken, (string?)null)
+            .SetProperty(connection => connection.ProviderIssuer, (string?)null), cancellationToken);
 }

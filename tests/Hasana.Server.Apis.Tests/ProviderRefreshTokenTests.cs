@@ -148,6 +148,13 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
         return admin;
     }
 
+    /// <summary>Connects Google in place of the provider of <paramref name="server" /> as the workspace admin in <paramref name="admin" />.</summary>
+    internal static Task<SignInProviderSettings> ReplaceWithGoogleAsync(HasanaSession server, CookieContainer admin)
+    {
+        server.Provider.IsGoogle = true;
+        return ConnectGoogleAsync(server, admin);
+    }
+
     private static Task<SignInProviderSettings> ConnectGoogleAsync(HasanaSession server, CookieContainer admin) =>
         server.Api<ISignInProviderService>(admin).ConnectAsync(SignInProviderTests.Form(form => form.Issuer = FakeSignInProvider.GOOGLE_ISSUER), Ct);
 

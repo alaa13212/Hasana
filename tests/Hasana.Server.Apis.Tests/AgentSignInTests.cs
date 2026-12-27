@@ -53,6 +53,40 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Connecting_another_provider_ends_an_agent_at_its_next_refresh_and_sends_that_provider_nothing()
+    {
+        await using TestWorkspace workspace = await StartAloneAsync(postgres);
+        CookieContainer browser = await SignInThroughProviderAsync(workspace, HUDA);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+        Answer tokens = await workspace.Server.Agents.PostTokenAsync(CodeForm(attempt, await ApproveThroughProviderAsync(new Approval(workspace, browser, attempt), HUDA)));
+        Connected agent = new(attempt.Query.ClientId!, tokens.Text("access_token"), tokens.Text("refresh_token"));
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(workspace.Server, workspace.Admin.Browser);
+        int requestCount = workspace.Server.Provider.RequestCount;
+
+        Answer refused = await workspace.Server.Agents.PostTokenAsync(RefreshForm(agent));
+
+        Assert.Equal("invalid_grant", refused.Text("error"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await workspace.Server.Agents.CallMcpAsync(agent.AccessToken));
+        Assert.Equal(requestCount, workspace.Server.Provider.RequestCount);
+    }
+
+    [Fact]
+    public async Task Connecting_another_provider_refuses_a_code_allowed_through_the_one_before_and_sends_the_new_one_nothing()
+    {
+        await using TestWorkspace workspace = await StartAloneAsync(postgres);
+        CookieContainer browser = await SignInThroughProviderAsync(workspace, HUDA);
+        Attempt attempt = NewAttempt(await workspace.Server.Agents.RegisterAsync());
+        string code = await ApproveThroughProviderAsync(new Approval(workspace, browser, attempt), HUDA);
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(workspace.Server, workspace.Admin.Browser);
+        int requestCount = workspace.Server.Provider.RequestCount;
+
+        Answer refused = await workspace.Server.Agents.PostTokenAsync(CodeForm(attempt, code));
+
+        Assert.Equal("invalid_grant", refused.Text("error"));
+        Assert.Equal(requestCount, workspace.Server.Provider.RequestCount);
+    }
+
+    [Fact]
     public async Task Turning_password_sign_in_off_ends_an_agent_allowed_from_a_password_session_at_its_next_refresh()
     {
         await using TestWorkspace workspace = await StartAloneAsync(postgres);
