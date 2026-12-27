@@ -101,12 +101,12 @@
     private async Task GiveAsync(PersonSummary person, string label)
     {
         ProjectRoleForm form = new() { ProjectId = ProjectId, PersonId = person.Id, Label = label };
-        await ActAsync(() => Changes.MakeAsync(overview => overview.WithRole(ProjectRoleView.Of(person, label)), () => RoleService.SetRoleAsync(form, CancellationToken.None)), shouldReload: false);
-        if (Refusal is null || _namedId is not null)
+        if (await IsAcceptedAsync(() => Changes.MakeAsync(overview => overview.WithRole(ProjectRoleView.Of(person, label)), () => RoleService.SetRoleAsync(form, CancellationToken.None)), shouldReload: false) || _namedId is not null)
             return;
 
         Begin(person);
         _returned = label;
+        StateHasChanged();
     }
 
     private Task RemoveAsync(long personId) =>

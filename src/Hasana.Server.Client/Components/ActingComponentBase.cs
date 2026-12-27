@@ -213,6 +213,25 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>Makes <paramref name="change" />, and says whether it was accepted as soon as that is known, before the page has read anew.</summary>
+    protected async Task<bool> IsAcceptedAsync(Func<Task> change, bool shouldReload = true)
+    {
+        TaskCompletionSource<bool> accepted = new();
+        RunAside(() => ActAsync(async () =>
+        {
+            try
+            {
+                await change();
+                accepted.TrySetResult(true);
+            }
+            finally
+            {
+                accepted.TrySetResult(false);
+            }
+        }, shouldReload));
+        return await accepted.Task;
+    }
+
     /// <summary>Runs <paramref name="work" /> without holding up what asked for it, such as a button that waits until its click is dealt with.</summary>
     protected void RunAside(Func<Task> work) => _ = RunAsideAsync(work);
 

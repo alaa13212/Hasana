@@ -587,11 +587,10 @@ else
         </text>;
 
     /// <summary>Shows <paramref name="added" /> on its day at once and adds it; whether it was accepted.</summary>
-    private async Task<bool> AddOnCalendarAsync(CalendarNewTask added)
+    private Task<bool> AddOnCalendarAsync(CalendarNewTask added)
     {
         TaskRow row = added.RowOf(--_lastAddingId, Me);
-        await ActAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(added.Form.SectionId, row), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
-        return Refusal is null;
+        return IsAcceptedAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(added.Form.SectionId, row), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
     }
 
     private static RenderFragment<CalendarAdding> AddTo(ProjectDetail detail) => adding => @<CalendarAdd Detail="detail" Adding="adding"/>;

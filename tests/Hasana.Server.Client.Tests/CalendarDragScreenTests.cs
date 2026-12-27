@@ -381,6 +381,7 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
         TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
         IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
         await AddOnTenthAsync(page, "Ink the hero");
+        Server.Hold<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
 
         adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
 

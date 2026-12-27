@@ -147,6 +147,23 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Assert.Equal(["Copy", "Copy"], Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)).Select(form => form.Label));
     }
 
+    [Fact]
+    public void The_first_role_refused_later_opens_its_box_with_the_words_typed()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        TaskCompletionSource<object?> giving = Server.Hold<IProjectRoleService>(service => service.SetRoleAsync(default!, default));
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+        page.EnterName("project-role-8-name", "Copy");
+        Assert.Empty(page.FindAll("#project-role-8-name"));
+
+        giving.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+
+        page.WaitForAssertion(() => Assert.Equal("Copy", page.Find("#project-role-8-name").GetAttribute("value")));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#project-roles-card [role=alert]")));
+    }
+
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]

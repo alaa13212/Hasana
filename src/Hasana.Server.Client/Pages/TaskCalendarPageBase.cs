@@ -107,11 +107,10 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
     protected Task MakeOnCalendarAsync(RowChange change, Func<Task> send) => _source.MakeRowAsync(change, send);
 
     /// <summary>Shows <paramref name="added" /> on its day at once and adds it; whether it was accepted.</summary>
-    protected async Task<bool> AddOnCalendarAsync(CalendarNewTask added)
+    protected Task<bool> AddOnCalendarAsync(CalendarNewTask added)
     {
         TimelineTask task = TimelineTask.BeingAdded(added.RowOf(--_lastAddingId, Me), added.ProjectName);
-        await ActAsync(() => _source.MakeAsync(source => source.Holding([.. source.Tasks, task]), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
-        return Refusal is null;
+        return IsAcceptedAsync(() => _source.MakeAsync(source => source.Holding([.. source.Tasks, task]), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
     }
 
     /// <summary>Shows a change of the open task in the Calendar view at once.</summary>
