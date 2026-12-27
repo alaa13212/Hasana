@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Deletion;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
@@ -37,7 +38,7 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long launches = await PortfolioAsync(_cast.Lina, ("Launches", _cast.ArtId, ItemVisibility.Public));
         await PortfolioAsync(_omar, ("Engines", _engineering, ItemVisibility.Public));
-        await _cast.Mona.Projects.PinProjectAsync(_cast.ProjectId, Ct);
+        await _cast.Mona.Pins.PinAsync(NewPinForm.OfProject(_cast.ProjectId), Ct);
 
         ReportList mona = await ListAsync(_cast.Mona);
         ReportList lina = await ListAsync(_cast.Lina);
@@ -118,7 +119,7 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
         long board = await PortfolioAsync(_omar, ("Secret board", _engineering, ItemVisibility.Private));
         long gone = await _cast.Mona.CreateProjectAsync("Secret garden", _cast.ArtId);
         await _omar.Teams.SetMemberAsync(new MembershipForm { TeamId = _engineering, PersonId = _cast.Mona.Id, Role = TeamRole.Member }, Ct);
-        await _cast.Mona.Projects.PinProjectAsync(_secret, Ct);
+        await _cast.Mona.Pins.PinAsync(NewPinForm.OfProject(_secret), Ct);
         await OpenAsync(_cast.Mona, Team(_engineering), Project(_secret), Portfolio(board), Project(gone));
         Assert.Equal((4, 1, 1), await CountsAsync());
         Assert.Equal(["Secret board", "Secret engine", "Secret garden"], await FindAsync(_cast.Mona, "secret"));

@@ -1707,7 +1707,10 @@
   <data name="PinnedProjects" xml:space="preserve">
     <value>Pinned projects</value>
   </data>
-  <data name="PinProject" xml:space="preserve">
+  <data name="Pinned" xml:space="preserve">
+    <value>Pinned</value>
+  </data>
+  <data name="PinNamed" xml:space="preserve">
     <value>Pin {0} to the menu</value>
   </data>
   <data name="Pin" xml:space="preserve">
@@ -1715,6 +1718,12 @@
   </data>
   <data name="Unpin" xml:space="preserve">
     <value>Unpin from the menu</value>
+  </data>
+  <data name="UnpinNamed" xml:space="preserve">
+    <value>Unpin {0} from the menu</value>
+  </data>
+  <data name="UnpinnedNamed" xml:space="preserve">
+    <value>Unpinned {0}.</value>
   </data>
   <data name="SharedWith" xml:space="preserve">
     <value>Shared with</value>

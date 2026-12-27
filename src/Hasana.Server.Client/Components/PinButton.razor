@@ -1,45 +1,41 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Pins
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Pins
 @using Hasana.Server.Client.Navigation
-@inject IPinnedProjects Pins
+@inject IPins Pins
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"pin-{ProjectId}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsShownPinned ? "true" : "false")"
-        aria-label="@Localizer["PinProject", Name.Isolated()]" title="@Localizer[IsShownPinned ? "Unpin" : "Pin"]" @onclick="PinAsync" @onclick:stopPropagation>
+<button id="@($"pin-{PinAddress.KeyOf(Subject)}")" type="button" class="btn btn-ghost btn-sm btn-square pin-button" aria-pressed="@(IsShownPinned ? "true" : "false")"
+        aria-label="@Localizer["PinNamed", Name.Isolated()]" title="@Localizer[IsShownPinned ? "Unpin" : "Pin"]" @onclick="PinAsync" @onclick:stopPropagation>
     <Icon Name="IconName.Pin" Class="size-4"/>
 </button>
 
 @code {
-    /// <summary>What the person last asked for, shown until the project says so itself; null for nothing.</summary>
-    private bool? _asked;
-
-    /// <summary>The id of the project the button pins to the side navigation.</summary>
+    /// <summary>What the button pins to the side navigation.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public PinSubject Subject { get; set; }
 
-    /// <summary>The project's name, which names the button for a screen reader.</summary>
+    /// <summary>The name of what is pinned, which names the button for a screen reader.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Whether the project is pinned now.</summary>
+    /// <summary>Whether it is pinned, as the page read it, shown until the Pins are read.</summary>
     [Parameter]
     public bool IsPinned { get; set; }
 
-    private bool IsShownPinned => _asked ?? IsPinned;
+    private bool IsShownPinned => Pins.IsPinned(Subject) ?? IsPinned;
 
-    /// <summary>Pins or unpins the project, which shows at once and is taken back when it is refused.</summary>
-    private async Task PinAsync()
+    public override ValueTask DisposeAsync()
     {
-        bool isPinned = !IsShownPinned;
-        _asked = isPinned;
-        try
-        {
-            await ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
-        }
-        finally
-        {
-            if (_asked == isPinned)
-                _asked = null;
-        }
+        Pins.Changed -= Refresh;
+        return base.DisposeAsync();
     }
+
+    protected override void OnInitialized() => Pins.Changed += Refresh;
+
+    /// <summary>Pins or unpins it, which shows at once and is taken back when it is refused.</summary>
+    private Task PinAsync() => ActAsync(() => IsShownPinned ? Pins.UnpinAsync(Subject) : Pins.PinAsync(PinListing.BeingPinned(Subject, Name)));
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 }

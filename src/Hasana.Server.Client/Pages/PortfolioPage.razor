@@ -1,5 +1,6 @@
 @attribute [Route(PortfolioPage.ROUTE)]
 @inherits PortfolioPageBase
+@using Hasana.Domain.Pins
 @using Hasana.Application.AccessRequests
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.LiveUpdates
@@ -24,6 +25,9 @@
             <Title>
                 <SectionName Id="portfolio-name" Name="@detail.Name" Rename="@(detail.CanEdit ? RenameAsync : null)" BoxLabel="@Localizer["PortfolioName"]" RenameLabel="@Localizer["RenamePortfolio"]" @bind-IsRenaming="_isRenaming"/>
             </Title>
+            <Beside>
+                <PinButton Subject="new PinSubject(PinKind.Portfolio, PortfolioId)" Name="@detail.Name"/>
+            </Beside>
             <Facts>
                 <OwningTeamLink Id="portfolio-owned-by" TeamId="detail.TeamId" TeamName="@detail.TeamName"/>
                 <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>

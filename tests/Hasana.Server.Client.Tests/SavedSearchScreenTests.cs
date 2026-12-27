@@ -54,7 +54,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         Assert.Equal(heading, shell.Find("#saved-searches .menu-title").TextContent);
-        Assert.Equal(["Logo work", "Posters"], shell.FindAll("#saved-searches .saved-search-link").Select(link => link.TextContent.Trim()).ToArray());
+        Assert.Equal(["Logo work", "Posters"], shell.FindAll("#saved-searches .nav-row-link").Select(link => link.TextContent.Trim()).ToArray());
         Assert.Equal($"search?saved={LOGO}", shell.Find($"#saved-search-{LOGO}").GetAttribute("href"));
         Assert.Contains(new LiveItem(LiveItemKind.SavedSearches, DefaultServerAnswers.ADMIN.Id), _changes.Watching);
         AssertFitsAPhone(shell);
@@ -80,7 +80,7 @@ public sealed class SavedSearchScreenTests : LocalisedContextBase
 
         await shell.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.SavedSearches, DefaultServerAnswers.ADMIN.Id)));
 
-        Assert.Equal(["Posters"], shell.FindAll("#saved-searches .saved-search-link").Select(link => link.TextContent.Trim()).ToArray());
+        Assert.Equal(["Posters"], shell.FindAll("#saved-searches .nav-row-link").Select(link => link.TextContent.Trim()).ToArray());
     }
 
     [Fact]

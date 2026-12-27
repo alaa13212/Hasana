@@ -368,20 +368,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             reach.Record(db, [new LiveItem(LiveItemKind.Project, form.ProjectId)]);
     }
 
-    public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)
-    {
-        await access.RequireReadAsync(projectId, cancellationToken);
-        if (await db.Database.ExecuteSqlAsync($"INSERT INTO project_pins (person_id, project_id) VALUES ({session.RequirePersonId()}, {projectId}) ON CONFLICT DO NOTHING", cancellationToken) > 0)
-            RecordPin(projectId);
-    }
-
-    public async Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken)
-    {
-        long callerId = session.RequirePersonId();
-        if (await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken) > 0)
-            RecordPin(projectId);
-    }
-
     private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
@@ -437,8 +423,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         return db.SectionFolds.Where(fold => fold.PersonId == callerId && fold.Section.ProjectId == projectId);
     }
 
-    private void RecordPin(long projectId) => reach.Record(db, [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)]);
-
     /// <summary>The ids of the projects the caller owns, shares, works in the team of or has an open task in.</summary>
     private async Task<HashSet<long>> CallersProjectIdsAsync(CancellationToken cancellationToken)
     {
@@ -473,5 +457,5 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
 
     private Task<bool> IsPinnedAsync(long projectId, CancellationToken cancellationToken) =>
-        db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);
+        db.Pins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);
 }

@@ -4,53 +4,36 @@
 @using Hasana.Application.SavedSearches
 @using Hasana.Application.SignIn
 @using Hasana.Domain.SavedSearches
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ISavedSearchService SavedSearches
 @inject NavigationManager Navigation
-@inject IBrowserDragging Dragging
-@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Searches.Count > 0)
 {
-    <div id="saved-searches" @ref="_root" data-drag-by-handle>
-        <ul class="menu app-nav" data-drop-list>
-            <li class="menu-title">@Localizer["SavedSearches"]</li>
-            @foreach (SavedSearchListing search in Searches)
-            {
-                RenameSavedSearchForm rename = RenameOf(search);
-                <li @key="search.Id" data-drag-id="@search.Id">
-                    <div class="@($"saved-search {(IsOpen(search.Id) ? "menu-active" : null)}")">
-                        <DragHandle Id="@HandleId(search.Id)" Name="@search.Name" OnNudged="places => NudgeAsync(search.Id, places)"/>
-                        <a id="@($"saved-search-{search.Id}")" class="saved-search-link" href="@SearchAddress.WriteSaved(search.Id).TrimStart('/')" aria-current="@(IsOpen(search.Id) ? "page" : null)">
-                            <Icon Name="IconName.Search" Class="nav-icon"/>
-                            <span class="truncate"><UserText Text="@search.Name"/></span>
-                        </a>
-                        <MoreActionsMenu Id="@($"saved-search-actions-{search.Id}")" IsOpen="_openMenu == search.Id" IsOpenChanged="isOpen => ToggleMenu(search.Id, isOpen)">
-                            <FormDialog Id="@($"rename-saved-search-{search.Id}")" Title="@Localizer["RenameSavedSearch"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                        ButtonClass="btn-ghost btn-sm justify-start" Model="rename" Send="_ => Task.CompletedTask" OnAccepted="() => RenameAsync(rename)">
-                                <TextField Id="@($"rename-saved-search-{search.Id}-name")" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="rename.Name"/>
-                            </FormDialog>
-                            <ConfirmButton Id="@($"delete-saved-search-{search.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteSavedSearch"]" Title="@Localizer["DeleteSavedSearch"]"
-                                           OnConfirm="() => DeleteAsync(search.Id)">
-                                <Message>@Localizer.WithUserText("DeleteSavedSearchIntro", search.Name)</Message>
-                            </ConfirmButton>
-                        </MoreActionsMenu>
-                    </div>
-                </li>
-            }
-        </ul>
-        <RefusalAlert Refusal="Refusal"/>
-    </div>
+    <SideNavRows Id="saved-searches" Heading="@Localizer["SavedSearches"]" Rows="Searches.Select(RowOf).ToList()" OnMoved="place => MoveAsync(place.ItemId, place.Place - IndexOf(place.ItemId))">
+        <Face><Icon Name="IconName.Search" Class="nav-icon"/></Face>
+        <Tools>
+            @{ RenameSavedSearchForm rename = _renames[context.Id]; }
+            <MoreActionsMenu Id="@($"saved-search-actions-{context.Id}")" IsOpen="_openMenu == context.Id" IsOpenChanged="isOpen => ToggleMenu(context.Id, isOpen)">
+                <FormDialog Id="@($"rename-saved-search-{context.Id}")" Title="@Localizer["RenameSavedSearch"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
+                            ButtonClass="btn-ghost btn-sm justify-start" Model="rename" Send="_ => Task.CompletedTask" OnAccepted="() => RenameAsync(rename)">
+                    <TextField Id="@($"rename-saved-search-{context.Id}-name")" Label="@Localizer["SearchName"]" MaxLength="SavedSearch.MAX_NAME_LENGTH" @bind-Value="rename.Name"/>
+                </FormDialog>
+                <ConfirmButton Id="@($"delete-saved-search-{context.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteSavedSearch"]" Title="@Localizer["DeleteSavedSearch"]"
+                               OnConfirm="() => DeleteAsync(context.Id)">
+                    <Message>@Localizer.WithUserText("DeleteSavedSearchIntro", context.Name)</Message>
+                </ConfirmButton>
+            </MoreActionsMenu>
+        </Tools>
+    </SideNavRows>
+    <RefusalAlert Refusal="Refusal"/>
 }
 
 @code {
     private readonly Dictionary<long, RenameSavedSearchForm> _renames = new();
     private readonly Dictionary<long, string> _known = new();
     private readonly ShownWithChanges<IReadOnlyList<SavedSearchListing>> _changes;
-    private ListDragging? _dragging;
-    private ElementReference _root;
     private long? _openMenu;
 
     [CascadingParameter]
@@ -68,15 +51,11 @@
         await base.DisposeAsync();
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        _dragging = DisposeWithComponent(new ListDragging(Dragging, DropAsync));
         Navigation.LocationChanged += Refresh;
-        await LoadAsync();
+        return LoadAsync();
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender) =>
-        await _dragging!.FollowAsync(_root, Searches.Count > 0 ? "saved-searches" : string.Empty);
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -91,11 +70,9 @@
         }
     }
 
-    private static string HandleId(long searchId) => $"saved-search-handle-{searchId}";
+    private SideNavRow RowOf(SavedSearchListing search) => SideNavRow.From(search, IsOpen(search.Id));
 
     private bool IsOpen(long searchId) => SearchPage.SavedIdOf(Navigation) == searchId;
-
-    private RenameSavedSearchForm RenameOf(SavedSearchListing search) => _renames[search.Id];
 
     private void Refresh(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
 
@@ -118,13 +95,7 @@
             Navigation.NavigateTo(SearchAddress.Write(SearchPage.QueryOf(Navigation)!), replace: true);
     }
 
-    private int IndexOf(long searchId) => Searches.ToList().FindIndex(search => search.Id == searchId);
-
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
-
-    /// <summary>Moves a saved search one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private Task NudgeAsync(long searchId, int places) =>
-        Elements.NudgeAsync(new ListNudge(IndexOf(searchId), places, Searches.Count) { HandleId = HandleId(searchId) }, () => MoveAsync(searchId, places));
+    private int IndexOf(long searchId) => Searches.TakeWhile(search => search.Id != searchId).Count();
 
     private Task MoveAsync(long searchId, int places) =>
         ActAsync(() => _changes.MakeAsync(searches => searches.Moving(search => search.Id == searchId, places),

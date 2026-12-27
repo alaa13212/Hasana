@@ -17,6 +17,7 @@ using Hasana.Domain.Jobs;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
@@ -89,6 +90,7 @@ internal static class EntityReach
         On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
         On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
         On<SavedView>(AddSavedView),
+        OnChange<Pin>(AddPin),
         On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
@@ -226,7 +228,6 @@ internal static class EntityReach
     /// <summary>The entities whose services record what they reach, those written past the change tracker among them.</summary>
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
-        typeof(ProjectPin),
         typeof(RuleGoneName),
         typeof(RuleGoneProject),
         typeof(RuleFieldNaming),
@@ -467,6 +468,18 @@ internal static class EntityReach
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.TeamCalendar ? LiveItemKind.TeamCalendar : LiveItemKind.Intake, teamId));
         else if (view.OwnerId is { } ownerId)
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
+    }
+
+    /// <summary>Adds the person's Pins and, for a project pinned or unpinned, the project and the list, which show whether it is.</summary>
+    private static void AddPin(PendingChange change, SaveReach reach)
+    {
+        Pin pin = (Pin)change.Entity;
+        reach.Add(LiveItemKind.Pins, pin.PersonId);
+        if (change.State == EntityState.Modified || pin.ProjectId is not { } projectId)
+            return;
+
+        reach.Items.Add(LiveItem.ProjectList);
+        reach.Add(LiveItemKind.Project, projectId);
     }
 
     private static void AddAttachment(Attachment file, SaveReach reach)

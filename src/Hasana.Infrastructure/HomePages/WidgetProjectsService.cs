@@ -5,6 +5,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.HomePages;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -29,7 +30,7 @@ internal sealed class WidgetProjectsService(
         long[] teamIds = (await widgetTeams.ReadAsync(query, cancellationToken)).Select(team => team.Id).ToArray();
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        IQueryable<ProjectPin> pins = db.ProjectPins.Where(pin => pin.PersonId == scope.PersonId);
+        IQueryable<Pin> pins = db.Pins.Where(pin => pin.PersonId == scope.PersonId);
         IQueryable<Project> readable = db.Projects.Where(scope.Projects);
         IQueryable<Project> ofTeams = db.Projects.Where(Project.IS_IN_WORK).Where(project => teamIds.Contains(project.TeamId));
         IQueryable<Project> listed = readable.Where(Project.IS_IN_WORK).Where(project => teamIds.Contains(project.TeamId) || pins.Any(pin => pin.ProjectId == project.Id));

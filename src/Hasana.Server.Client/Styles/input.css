@@ -1851,30 +1851,44 @@
         font-weight: 600;
     }
 
-    /* A saved search in the sidebar: its handle, its link and what changes it, the handle and the actions waiting for the row to be pointed at. */
-    .saved-search {
+    /* A Pin or saved search in the sidebar: its link, its handle and what changes it, the handle and the actions waiting for the row to be pointed at. */
+    .nav-row {
         display: flex;
         align-items: center;
         gap: 0.1rem;
+        padding: 0;
+        padding-inline-end: 0.25rem;
         border-radius: var(--radius-field);
-        padding-inline: 0.15rem;
     }
 
-    .saved-search-link {
+    .nav-row-link {
         display: flex;
         flex: 1;
         min-inline-size: 0;
         align-items: center;
         gap: 0.6rem;
         padding-block: 0.4rem;
+        padding-inline-start: 0.75rem;
+    }
+
+    .nav-row-within {
+        flex: 1 9999 0;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     }
 
     @media (hover: hover) {
-        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .sheet-menu-button) {
+        .nav-row:not(:hover, :focus-within) > :is(.drag-handle, .btn),
+        .nav-row:not(:hover, :focus-within) .sheet-menu-button {
+            position: absolute;
             opacity: 0;
         }
 
-        .saved-search:hover .drag-handle {
+        .nav-row:hover .drag-handle {
             opacity: 1;
         }
     }

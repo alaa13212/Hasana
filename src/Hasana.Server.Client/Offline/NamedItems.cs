@@ -8,11 +8,13 @@ using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
+using Hasana.Application.Pins;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.People;
+using Hasana.Domain.Pins;
 using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Offline;
@@ -30,6 +32,7 @@ public static class NamedItems
         [RemoteRoutes.RouteOf(nameof(IIntakeService), nameof(IIntakeService.GetIntakeAsync))] = In<IReadOnlyList<IntakeGroup>>(OfIntake),
         [RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))] =
             In<IReadOnlyList<ProjectSummary>>(projects => ListOf([], projects.Select(project => (long?)project.Id))),
+        [RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync))] = In<IReadOnlyList<PinListing>>(OfPins),
         [RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IHomePageService), nameof(IHomePageService.GetArrangementAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync))] = Nothing,
@@ -61,6 +64,10 @@ public static class NamedItems
         List<MyTaskRow> rows = listed.YourMove.Concat(listed.WaitingOnOthers).Concat(listed.CompletedThisWeek).ToList();
         return ListOf(rows.SelectMany(row => row.WaitsOn.Select(wait => wait.TaskId).Prepend(row.Task.Id)), rows.Select(row => row.ProjectId));
     }
+
+    /// <summary>The projects pinned and those of pinned views; null with a portfolio pinned, which a copy tells no id of.</summary>
+    private static CopiedItems? OfPins(IReadOnlyList<PinListing> pins) =>
+        pins.Any(pin => pin.Subject.Kind == PinKind.Portfolio) ? null : ListOf([], pins.Select(pin => pin.Subject.ProjectId ?? pin.ViewOf?.ProjectId));
 
     private static CopiedItems OfProject(ProjectDetail project) =>
         ListOf(project.Sections.SelectMany(section => section.Tasks).Concat(project.Parents.SelectMany(parent => parent.Subtasks)).Concat(project.Dependencies.OutsideTasks).Select(row => (long?)row.Id), []);

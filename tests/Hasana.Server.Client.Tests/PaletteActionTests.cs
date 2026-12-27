@@ -1,3 +1,5 @@
+using Hasana.Application.Pins;
+using Hasana.Domain.Pins;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
@@ -472,7 +474,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await PickFirstAsync("Pin to the menu");
 
-        Assert.Equal([DefaultServerAnswers.LAUNCH], Server.Sent<IProjectService, long>(service => service.PinProjectAsync(0, default)));
+        Assert.Equal(new PinSubject(PinKind.Project, DefaultServerAnswers.LAUNCH), Assert.Single(Server.Sent<IPinService, NewPinForm>(service => service.PinAsync(default!, default))).Subject);
     }
 
     [Fact]

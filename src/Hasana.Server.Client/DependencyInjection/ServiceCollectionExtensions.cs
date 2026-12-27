@@ -54,7 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserViewer, BrowserViewer>();
         services.AddScoped<IViewerRequests, ViewerRequests>();
         services.AddSingleton<IFormatter, Formatter>();
-        services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddScoped<IPins, Pins>();
         services.AddScoped<IOfferedForms, OfferedForms>();
         services.AddScoped<IRuleUseLookup, RuleUseLookup>();
         services.AddScoped<IRecentItems, RecentItems>();

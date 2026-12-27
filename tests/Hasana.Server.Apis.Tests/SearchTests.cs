@@ -1,9 +1,9 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.PrivateNotes;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -556,7 +556,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_found_project_says_whether_the_searcher_pinned_it()
     {
         long other = await _mona.CreateProjectAsync("Spring fair", _art);
-        await _workspace.Server.Api<IProjectService>(_omar.Browser).PinProjectAsync(other, Ct);
+        await _workspace.Server.Api<IPinService>(_omar.Browser).PinAsync(NewPinForm.OfProject(other), Ct);
 
         SearchResults found = await SearchAsync(_omar, "spring");
 

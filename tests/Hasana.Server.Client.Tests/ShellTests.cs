@@ -7,12 +7,10 @@ using Hasana.Application.Branding;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
-using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.LiveUpdates;
-using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -39,43 +37,6 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(home, shell.Find(".drawer-side a[href='']").TextContent);
         Assert.Equal(language, shell.Find("dialog h2").TextContent);
         Assert.Equal(signOut, shell.Find("#sign-out").TextContent.Trim());
-    }
-
-    [Fact]
-    public async Task Pinned_projects_are_listed_under_the_work_menu_and_follow_each_pin()
-    {
-        UseLanguage("en");
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        Assert.Empty(shell.FindAll("#pinned-projects"));
-
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, true));
-
-        Assert.Equal("Pinned projects", shell.Find("#pinned-projects .menu-title").TextContent);
-        Assert.Equal("projects/1", Assert.Single(shell.FindAll("#pinned-projects a")).GetAttribute("href"));
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), DefaultServerAnswers.PROJECTS);
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, false));
-        Assert.Empty(shell.FindAll("#pinned-projects"));
-    }
-
-    [Fact]
-    public async Task Only_the_pinned_project_shows_as_current_on_its_page_and_Projects_does_on_any_other()
-    {
-        UseLanguage("en");
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0], DefaultServerAnswers.PROJECTS[1] with { IsPinned = true }]);
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
-        await shell.InvokeAsync(() => Services.GetRequiredService<IPinnedProjects>().SetAsync(DefaultServerAnswers.LAUNCH, true));
-        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
-
-        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH));
-        Assert.Equal(["projects/1"], CurrentPlaces());
-
-        navigation.NavigateTo(ProjectPage.RouteOf(DefaultServerAnswers.LAUNCH + 10));
-        Assert.Equal(["projects"], CurrentPlaces());
-
-        IEnumerable<string?> CurrentPlaces() => shell.FindAll(".app-sidebar a.active, .app-sidebar a.menu-active").Select(link => link.GetAttribute("href"));
     }
 
     [Theory]

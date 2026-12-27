@@ -1,0 +1,87 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Pins
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Pins
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Undo
+@inject IPins Pins
+@inject IUndoOffers UndoOffers
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Pins.Items is { Count: > 0 } pins)
+{
+    <SideNavRows Id="pins" Heading="@Localizer["Pinned"]" Rows="RowsOf(pins)" OnMoved="MoveAsync">
+        <Face>
+            @if (PinOf(context.Id) is { ViewOf: null } pin)
+            {
+                <NameTile ItemId="pin.Subject.Id" Name="@pin.Name" IsSmall="true"/>
+            }
+            else
+            {
+                <Icon Name="IconName.Bookmark" Class="nav-icon"/>
+            }
+        </Face>
+        <Tools>
+            <ActionButton Id="@($"un{context.Key}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["Unpin"]" AriaLabel="@Localizer["UnpinNamed", context.Name.Isolated()]" OnClick="() => UnpinAsync(context.Id)"/>
+        </Tools>
+    </SideNavRows>
+}
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.Pins, Me.Id), LiveItem.ProjectList, LiveItem.PortfolioList];
+
+    public override ValueTask DisposeAsync()
+    {
+        Pins.Changed -= RefreshOnPins;
+        Navigation.LocationChanged -= RefreshOnMove;
+        return base.DisposeAsync();
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        Pins.Changed += RefreshOnPins;
+        Navigation.LocationChanged += RefreshOnMove;
+        return LoadAsync();
+    }
+
+    protected override Task ReadAsync(CancellationToken cancellationToken) => Pins.LoadAsync();
+
+    private IReadOnlyList<SideNavRow> RowsOf(IReadOnlyList<PinListing> pins)
+    {
+        PinListing? current = Pins.CurrentOf(Navigation);
+        return pins.Select(pin => SideNavRow.From(pin, pin.Subject == current?.Subject)).ToList();
+    }
+
+    private PinListing? PinOf(long rowId) => Pins.Items.FirstOrDefault(pin => SideNavRow.IdOf(pin.Subject) == rowId);
+
+    private Task MoveAsync(ItemPlace place) =>
+        PinOf(place.ItemId) is { } moved && Pins.Items.ElementAtOrDefault(place.Place) is { } there ? ActAsync(() => Pins.MoveAsync(moved.Subject, there.Subject), shouldReload: false) : Task.CompletedTask;
+
+    /// <summary>Takes a Pin off the menu at once and offers to put it back where it stood.</summary>
+    private Task UnpinAsync(long rowId)
+    {
+        if (PinOf(rowId) is not { } pin)
+            return Task.CompletedTask;
+
+        PinSubject? next = Pins.Items.SkipWhile(other => other.Subject != pin.Subject).Skip(1).FirstOrDefault()?.Subject;
+        Task unpinning = Pins.UnpinAsync(pin.Subject);
+        UndoOffers.Offer(UndoOffer.OfArrangement(Localizer["UnpinnedNamed", pin.Name.Isolated()], async () =>
+        {
+            await unpinning;
+            await Pins.PinAsync(pin, next);
+        }));
+        return ActAsync(() => unpinning, shouldReload: false);
+    }
+
+    private void RefreshOnPins(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private void RefreshOnMove(object? sender, LocationChangedEventArgs args) => StateHasChanged();
+}

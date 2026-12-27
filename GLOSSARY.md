@@ -294,9 +294,9 @@ _Avoid_: Blueprint, project copy
 A label in a Project template, such as "Designer", that is filled with a person or a team, or skipped, each time the template is used. A person who fills it becomes that Project role.
 _Avoid_: Project role (that is a person on a real project), placeholder
 
-**Pinned project**:
-A project a person keeps in their own menu; a pin is theirs alone and gives no rights.
-_Avoid_: Favourite, starred project
+**Pin**:
+A project, portfolio, team or named view a person keeps in their own menu, in the order they choose; it is theirs alone and gives no rights.
+_Avoid_: Favourite, starred project, bookmark
 
 **Visibility**:
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path. An item a person may not read is shown as if it did not exist, except where it is named only as a private item of its kind or counted in a bare number. A task is read through any project that lists it, and by those tied to it, such as its Requester, assignee, Followers and reviewers.

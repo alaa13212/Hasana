@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.HomePages;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
@@ -71,7 +72,7 @@ public sealed class WidgetProjectsTests(PostgresContainer postgres) : IAsyncLife
         TestWorkspace.Member seller = await _cast.Workspace.AddPersonToAsync("Huda Nasser", (sales, TeamRole.Member));
         long pinned = await seller.CreateProjectAsync("New market", sales);
         await seller.CreateProjectAsync("Secret deal", (sales, ItemVisibility.Private));
-        await _cast.Omar.Projects.PinProjectAsync(pinned, Ct);
+        await _cast.Omar.Pins.PinAsync(NewPinForm.OfProject(pinned), Ct);
 
         WidgetProjects withoutTeams = await ReadAsync(_cast.Omar);
         WidgetProjects ofSales = await ReadAsync(_cast.Mona, sales);
