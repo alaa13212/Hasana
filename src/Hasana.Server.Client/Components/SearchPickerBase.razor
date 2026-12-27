@@ -1,11 +1,10 @@
-@using Hasana.Application.Refusals
 @using Hasana.Application.Search
 @using Hasana.Domain.Extensions
 @typeparam TItem
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_found" ItemText="NameOf"
-                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_isReading" NothingFound="NoMatch" IsSamePickTold="true"
+<PropertyPicker TValue="TItem" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" ButtonClass="@(Face is null ? "btn btn-ghost btn-sm property-button" : ButtonClass)" Class="@Class" Shortcut="Shortcut" Header="Header" Items="_finds.Items" ItemText="NameOf"
+                ItemDetail="DetailOf" SearchLabel="@Placeholder" MaxSearchLength="MaxLength" OnSearch="SearchAsync" IsReading="_finds.IsReading" NothingFound="NoMatch" IsSamePickTold="true"
                 ValueChanged="OnPick">
     <Face>
         @if (Face is not null)
@@ -28,9 +27,7 @@
 </PropertyPicker>
 
 @code {
-    private IReadOnlyList<TItem> _found = [];
-    private long _version;
-    private bool _isReading;
+    private readonly LatestFinds<TItem> _finds = new();
 
     /// <summary>The element id of the picker's button, which the ids of its parts start with.</summary>
     [Parameter, EditorRequired]
@@ -80,23 +77,5 @@
 
     private string ButtonLabel => ChosenName is null ? Label : Localizer["SettingValue", Label.Isolated(), ChosenName.Isolated()];
 
-    private async Task SearchAsync(string text)
-    {
-        long version = ++_version;
-        _isReading = true;
-        try
-        {
-            IReadOnlyList<TItem> found = await Find(text);
-            if (version == _version)
-                _found = found;
-        }
-        catch (RefusedException)
-        {
-        }
-        finally
-        {
-            if (version == _version)
-                _isReading = false;
-        }
-    }
+    private Task SearchAsync(string text) => _finds.SearchAsync(() => Find(text));
 }
