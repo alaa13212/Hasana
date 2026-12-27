@@ -48,6 +48,8 @@ internal sealed class AccessRequestService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await HoldingAsync(item, async () =>
         {
+            await db.HoldPersonSharedAsync(scope.PersonId, cancellationToken);
+            await RequireActiveAsync(scope.PersonId, cancellationToken);
             ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(UnknownOf(item));
             if ((await visibility.ReadableAmongAsync(scope, [item], cancellationToken)).Contains(item))
                 throw new RefusedException(Refusal.AccessNotNeeded);
@@ -68,6 +70,7 @@ internal sealed class AccessRequestService(
     public Task GrantAsync(long requestId, CancellationToken cancellationToken) =>
         AnswerAsync(requestId, async (request, answer) =>
         {
+            await RequireActiveAsync(request.RequesterId, cancellationToken);
             request.Grant(answer);
             await members.AddAsync(request.Item, request.RequesterId, cancellationToken);
         }, cancellationToken);
@@ -130,7 +133,7 @@ internal sealed class AccessRequestService(
     }
 
     /// <summary>
-    ///     Runs <paramref name="answer" /> on the open request with <paramref name="requestId" /> while holding it and its item, makes it stop being new for
+    ///     Runs <paramref name="answer" /> on the open request with <paramref name="requestId" /> while holding it, its item and its requester, makes it stop being new for
     ///     everyone told of it and tells the requester; refuses unless the caller is asked to answer for the item and the request is still open.
     /// </summary>
     private async Task AnswerAsync(long requestId, Func<AccessRequest, AccessAct, Task> answer, CancellationToken cancellationToken)
@@ -141,6 +144,7 @@ internal sealed class AccessRequestService(
         await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
         await HoldingAsync(found.Item, async () =>
         {
+            await db.HoldPersonSharedAsync(found.RequesterId, cancellationToken);
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM access_requests WHERE id = {requestId} FOR NO KEY UPDATE", cancellationToken);
             await RequireAnswererAsync(found.Item, scope.PersonId, cancellationToken);
             AccessRequest request = await db.AccessRequests.SingleAsync(candidate => candidate.Id == requestId, cancellationToken);
@@ -154,6 +158,13 @@ internal sealed class AccessRequestService(
 
             await notices.ProduceAccessAnsweredAsync(request, cancellationToken);
         }, cancellationToken);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.PersonDeactivated" /> unless the person with <paramref name="personId" /> is active.</summary>
+    private async Task RequireActiveAsync(long personId, CancellationToken cancellationToken)
+    {
+        if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
+            throw new RefusedException(Refusal.PersonDeactivated);
     }
 
     /// <summary>Refuses with <see cref="Refusal.UnknownAccessRequest" /> unless the person with <paramref name="personId" /> is asked to answer for <paramref name="item" />.</summary>
