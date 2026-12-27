@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -37,7 +38,7 @@ internal static class JsonNodeExtensions
         if (date?["date_time"].AsMoment() is { } moment)
             return calendar.LocalTimeOf(moment).ToString(DAY_AND_TIME_FORMAT, CultureInfo.InvariantCulture);
 
-        return date?["date"].AsDay()?.ToString(DAY_FORMAT, CultureInfo.InvariantCulture) ?? value["display_value"].AsText();
+        return date?["date"].AsDay().ToIsoDate() ?? value["display_value"].AsText();
     }
 
     /// <summary>The records of <paramref name="node" />, none when it is no list.</summary>
