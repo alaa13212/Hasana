@@ -10,7 +10,7 @@
 else if (IsWrapping)
 {
     <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="1" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
-                   maxlength="@MaxLength" aria-describedby="@DescribedBy" Value="@Value" ValueChanged="ChangeLineAsync" ValueExpression="ValueExpression"/>
+                   maxlength="@MaxLength" aria-describedby="@DescribedBy" @attributes="TypingAttributes" Value="@Value" ValueChanged="ChangeLineAsync" ValueExpression="ValueExpression"/>
 }
 else
 {
@@ -105,10 +105,14 @@ else
     [Parameter]
     public EventCallback OnFocused { get; set; }
 
+    /// <summary>Attributes added to an input whose <see cref="OnTyping" /> something listens to, such as those of the list it opens; null for none.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, object>? InputAttributes { get; set; }
+
     /// <summary>What tells of the cursor coming in and of typing, while something listens.</summary>
     private Dictionary<string, object>? TypingAttributes =>
         OnTyping.HasDelegate
-            ? new Dictionary<string, object>
+            ? new Dictionary<string, object>(InputAttributes ?? new Dictionary<string, object>())
             {
                 [TYPED_EVENT] = EventCallback.Factory.Create<ChangeEventArgs>(this, TellTypingAsync),
                 [FOCUSED_EVENT] = EventCallback.Factory.Create<FocusEventArgs>(this, OnFocused),

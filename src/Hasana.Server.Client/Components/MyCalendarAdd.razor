@@ -1,8 +1,8 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
 @using Hasana.Application.TaskCalendars
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
 @inject ITaskCalendarService Calendars
@@ -11,9 +11,10 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <CalendarAddCard Adding="Adding">
-    <RefusalForm Id="calendar-own-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="Adding.OnAdded" Class="field-form" IsMarkedOnSend="true">
+    <RefusalForm Id="calendar-own-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" Class="field-form" IsMarkedOnSend="true">
+        <TaskNameField @ref="_name" Id="@NAME_ID" Label="@Localizer["TaskName"]" Placeholder="@Localizer["TaskName"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]" ReadReach="ReadReach" ReachOf="_form.ProjectId" IsDated="true"
+                       NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
         <FormSection>
-            <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" Placeholder="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
             <ProjectPickField Id="calendar-own-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
         </FormSection>
     </RefusalForm>
@@ -27,12 +28,24 @@
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
+    private TaskNameField _name = null!;
 
     /// <summary>The task being added, and its day.</summary>
     [Parameter, EditorRequired]
     public CalendarAdding Adding { get; set; } = null!;
 
-    protected override async Task OnInitializedAsync() => _projects = await Calendars.GetProjectsTakingOwnAsync(CancellationToken.None);
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private Func<Task<NewTaskReach>>? ReadReach => _form.ProjectId is { } projectId ? () => Tasks.GetNewTaskReachAsync(projectId, CancellationToken.None) : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Adding.Refused is { } refused)
+            (_form.Name, _form.ProjectId) = (refused.Typed, refused.Form.ProjectId);
+
+        _projects = await Calendars.GetProjectsTakingOwnAsync(CancellationToken.None);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -40,12 +53,16 @@
             await Elements.FocusAsync(NAME_ID);
     }
 
-    /// <summary>Adds the task to the project picked, the reader's own and due on the day.</summary>
-    private Task AddAsync(NewTaskForm form)
+    /// <summary>Adds the task to the project picked, the reader's own and due on the day unless its words say otherwise.</summary>
+    private async Task AddAsync(NewTaskForm form)
     {
         if (form.ProjectId is not { } projectId)
             throw new RefusedException(Refusal.MissingProject);
 
-        return Tasks.QuickAddAsync(new QuickAddForm { ProjectId = projectId, Name = form.Name, OwnDueDate = Adding.Day }, CancellationToken.None);
+        if (await _name.ReadAsync() is not { } typed)
+            return;
+
+        AddedTask added = typed.AddTo(new QuickAddForm { ProjectId = projectId, Name = form.Name, OwnDueDate = Adding.Day }, Me);
+        _ = Adding.AddAtOnce(added with { ProjectName = _projects?.FirstOrDefault(project => project.Id == projectId)?.Name });
     }
 }

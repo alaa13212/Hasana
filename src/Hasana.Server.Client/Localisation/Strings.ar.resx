@@ -14391,4 +14391,13 @@
   <data name="RowMenuNothing" xml:space="preserve">
     <value>لا إجراءات متاحة هنا</value>
   </data>
+  <data name="PeopleToAssign" xml:space="preserve">
+    <value>من يمكن إسناد المهمة إليهم</value>
+  </data>
+  <data name="PickProjectToName" xml:space="preserve">
+    <value>اختر المشروع لتكتب هنا شخصًا أو يومًا.</value>
+  </data>
+  <data name="TaskAddedFor" xml:space="preserve">
+    <value>أُضيفت {0} إلى مهام {1}.</value>
+  </data>
 </root>

@@ -25,16 +25,20 @@ public interface ITaskService
     /// <summary>Whom and with what days the caller may add a task to a project by <see cref="QuickAddAsync" />; nobody and none when they may not add one.</summary>
     Task<NewTaskReach> GetNewTaskReachAsync(long projectId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="GetNewTaskReachAsync" />, for a subtask the caller adds to a task by <see cref="AddSubtaskAsync" />; refuses as that does.</summary>
+    Task<NewTaskReach> GetNewSubtaskReachAsync(long parentId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Adds a task for each name, in their order and all or none, each under the rules of <see cref="QuickAddAsync" />, and answers their ids. Also refuses with
     ///     <see cref="Refusal.TooManyTaskLines" /> and <see cref="Refusal.InvalidTaskLine" />.
     /// </summary>
     Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken);
 
-    /// <summary>Adds a To do task with no section after the last one of its project and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    /// <summary>Adds a To do task with no section after the last one of its project and answers its id, under the same rules as <see cref="QuickAddAsync" />.</summary>
     Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
+    /// <remarks>Refuses its assignee and its Due date as <see cref="QuickAddAsync" /> does.</remarks>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 
     /// <summary>

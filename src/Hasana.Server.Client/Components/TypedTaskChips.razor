@@ -62,10 +62,14 @@
     [Parameter]
     public EventCallback<PersonSummary> OnPick { get; set; }
 
+    /// <summary>Whether the other people the words may name are offered.</summary>
+    [Parameter]
+    public bool AreOthersOffered { get; set; }
+
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    private IEnumerable<PersonSummary> Others => Typed.Person?.Matches.Skip(1).Take(MAX_OTHERS) ?? [];
+    private IEnumerable<PersonSummary> Others => AreOthersOffered ? Typed.Person?.Matches.Skip(1).Take(MAX_OTHERS) ?? [] : [];
 
     private string WordsOf(DateOnly day) => (Calendar is { } calendar ? Localizer.DayName(day, calendar.Today) : null) ?? Localizer.ShortDate(day, Calendar);
 }

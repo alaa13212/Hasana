@@ -38,6 +38,27 @@ public sealed class TypedTaskTests
     }
 
     [Theory]
+    [InlineData("Draft @", new long[] { YUSUF, 1, OMAR, 3 })]
+    [InlineData("@", new long[] { YUSUF, 1, OMAR, 3 })]
+    [InlineData("Draft @oma", new long[] { OMAR, 1 })]
+    [InlineData("Draft @yus", null)]
+    [InlineData("Draft @ ", null)]
+    [InlineData("Draft @oma ", null)]
+    [InlineData("mail@", null)]
+    [InlineData("Draft @yusuf with @", null)]
+    public void An_at_sign_at_the_end_offers_its_maker_then_everybody_and_a_started_name_those_it_fits(string text, long[]? offered) =>
+        Assert.Equal(offered, OfferedPeople.Read(text, ReadingOf(YUSUF, canDateAny: true))?.People.Select(person => person.Id));
+
+    [Fact]
+    public void Naming_somebody_offered_leaves_room_for_more_words()
+    {
+        const string text = "Draft @oma";
+        OfferedPeople offered = OfferedPeople.Read(text, ReadingOf(YUSUF, canDateAny: true))!;
+
+        Assert.Equal("Draft @Omar Haddad ", offered.Name(offered.People[0], text));
+    }
+
+    [Theory]
     [InlineData("Friday")]
     [InlineData("by Friday")]
     [InlineData("@Omar")]

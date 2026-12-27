@@ -14391,4 +14391,13 @@
   <data name="RowMenuNothing" xml:space="preserve">
     <value>Nothing to do here</value>
   </data>
+  <data name="PeopleToAssign" xml:space="preserve">
+    <value>People to assign</value>
+  </data>
+  <data name="PickProjectToName" xml:space="preserve">
+    <value>Pick the project to name a person or a day here.</value>
+  </data>
+  <data name="TaskAddedFor" xml:space="preserve">
+    <value>{0} was added for {1}.</value>
+  </data>
 </root>

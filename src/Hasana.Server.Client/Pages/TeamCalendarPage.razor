@@ -40,7 +40,7 @@
             {
                 @Messages
             }
-            <CalendarView Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+            <CalendarView Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                           OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
         }
     </ChildContent>

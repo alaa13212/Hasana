@@ -1,16 +1,15 @@
 @inherits TaskAddingBase<NewSubtasksForm>
+@using Hasana.Application.People
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="@($"subtask-form-{SectionKeys.Of(SectionId)}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="CloseOffer" OnTyped="CloseOffer" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
-    <FormSection>
-        <TextField Id="@BoxId" Label="@Label" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
-    </FormSection>
+    <TaskNameField @ref="_name" Id="@BoxId" Label="@Label" Placeholder="@Localizer["AddSubtaskPlaceholder"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]"
+                   ReadReach="() => TaskService.GetNewSubtaskReachAsync(TaskId, CancellationToken.None)" ReachOf="TaskId" @bind-Value="_form.Name"/>
 </RefusalForm>
 <PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@BoxId" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
 
@@ -19,6 +18,7 @@
     public const string FIELD_ID = "subtask-name";
 
     private readonly NewSubtaskForm _form = new();
+    private TaskNameField _name = null!;
 
     /// <summary>The id of the task the subtask goes under.</summary>
     [Parameter, EditorRequired]
@@ -32,9 +32,9 @@
     [Parameter]
     public string? SectionName { get; set; }
 
-    /// <summary>Shows a subtask at once and adds it, answering whether it was accepted.</summary>
+    /// <summary>Shows a subtask, with whom it is assigned to, at once and adds it, answering whether it was accepted.</summary>
     [Parameter, EditorRequired]
-    public Func<NewSubtaskForm, Task<bool>> AddAtOnce { get; set; } = null!;
+    public Func<NewSubtaskForm, PersonSummary?, Task<bool>> AddAtOnce { get; set; } = null!;
 
     protected override string TypedName
     {
@@ -46,11 +46,13 @@
 
     private string Label => SectionName is { } section ? Localizer["SubtaskNameLabelIn", section.Isolated()] : Localizer["SubtaskNameLabel"];
 
-    private Task AddAsync(NewSubtaskForm form)
+    private async Task AddAsync(NewSubtaskForm form)
     {
-        NewSubtaskForm sent = new() { ParentId = TaskId, SectionId = SectionId, Name = form.Name };
-        AddAside(() => AddAtOnce(sent));
-        return Task.CompletedTask;
+        if (await _name.ReadAsync() is not { } typed)
+            return;
+
+        NewSubtaskForm sent = new() { ParentId = TaskId, SectionId = SectionId, Name = typed.Name, AssigneeId = typed.Assignee?.Id, DueDate = typed.Day?.Day };
+        AddAside(() => AddAtOnce(sent, typed.Assignee));
     }
 
     private async Task AddManyAsync(NewSubtasksForm form)

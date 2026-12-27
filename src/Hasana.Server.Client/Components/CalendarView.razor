@@ -26,7 +26,7 @@
             <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="ToggleAddingAnywhere" aria-expanded="@(_newTaskDay is null ? "false" : "true")"/>
             @if (_newTaskDay is { } newTaskDay)
             {
-                @addAnywhere(new CalendarAdding(newTaskDay, false, EventCallback.Factory.Create(this, CloseAddedAsync), EventCallback.Factory.Create(this, CloseAddingAsync)) { OnDay = EventCallback.Factory.Create<DateOnly?>(this, day => _newTaskDay = day ?? newTaskDay) })
+                @addAnywhere(AddingOn(newTaskDay) with { OnDay = EventCallback.Factory.Create<DateOnly?>(this, day => _newTaskDay = day ?? newTaskDay) })
             }
         </div>
     }
@@ -93,7 +93,7 @@
                     @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.Date == _addingOn))
                     {
                         <div @key="@($"add-{day.Date.ToIsoDate()}")" class="calendar-adding" style="@($"--day: {index.ToInvariantString()}")">
-                            @addForm(new CalendarAdding(day.Date, index > WorkingCalendar.DAYS_IN_WEEK / 2, EventCallback.Factory.Create(this, CloseAddedAsync), EventCallback.Factory.Create(this, CloseAddingAsync)))
+                            @addForm(AddingOn(day.Date) with { IsAtWeekEnd = index > WorkingCalendar.DAYS_IN_WEEK / 2 })
                         </div>
                     }
                 }
@@ -142,6 +142,7 @@
     private bool _isUnscheduledOpen;
     private bool _isDraggable;
     private DateOnly? _addingOn;
+    private AddedTask? _refused;
 
     /// <summary>The day of the task being added from the toolbar; null for none.</summary>
     private DateOnly? _newTaskDay;
@@ -160,6 +161,10 @@
     /// <summary>What adds a task on a day; null where the reader adds none.</summary>
     [Parameter]
     public RenderFragment<CalendarAdding>? AddForm { get; set; }
+
+    /// <summary>Shows a task at once and adds it, answering whether it was accepted; null where <see cref="AddForm" /> is.</summary>
+    [Parameter]
+    public Func<AddedTask, Task<bool>>? AddAtOnce { get; set; }
 
     /// <summary>What the calendar shows at a time.</summary>
     [Parameter]
@@ -241,12 +246,14 @@
     private void ToggleAdding(DateOnly day)
     {
         _newTaskDay = null;
+        _refused = null;
         _addingOn = _addingOn == day ? null : day;
     }
 
     private void ToggleAddingAnywhere()
     {
         _addingOn = null;
+        _refused = null;
         _newTaskDay = _newTaskDay is null ? _place.Day : null;
     }
 
@@ -255,6 +262,7 @@
         string openerId = _addingOn is { } day ? AddIdOf(day) : ADD_ID;
         _addingOn = null;
         _newTaskDay = null;
+        _refused = null;
         await Elements.FocusAsync(openerId);
     }
 
@@ -262,6 +270,25 @@
     {
         await CloseAddingAsync();
         await OnChanged.InvokeAsync();
+    }
+
+    private CalendarAdding AddingOn(DateOnly day) =>
+        new(day, false, EventCallback.Factory.Create(this, CloseAddedAsync), EventCallback.Factory.Create(this, CloseAddingAsync)) { AddAtOnce = AddAsync, Refused = _refused };
+
+    /// <summary>Closes the card and adds <paramref name="task" />, opening the card again with it when it is refused and no other task is being added; whether it was accepted.</summary>
+    private async Task<bool> AddAsync(AddedTask task)
+    {
+        (DateOnly? addingOn, DateOnly? newTaskDay) = (_addingOn, _newTaskDay);
+        await CloseAddingAsync();
+        StateHasChanged();
+        if (await AddAtOnce!(task))
+            return true;
+
+        if (_addingOn is null && _newTaskDay is null)
+            (_addingOn, _newTaskDay, _refused) = (addingOn, newTaskDay, task);
+
+        StateHasChanged();
+        return false;
     }
 
     private Task ListDayAsync(DateOnly day)

@@ -158,7 +158,13 @@ internal sealed class TaskService(
             || !(await rights.GetAsync(callerId, teamId, cancellationToken)).Has(TeamRight.WorkOnProjects))
             return NewTaskReach.NONE;
 
-        return new NewTaskReach(await hands.ListAssignableAsync(teamId, cancellationToken), await MayDateAnyAsync(teamId, cancellationToken));
+        return await ReadReachAsync(teamId, cancellationToken);
+    });
+
+    public Task<NewTaskReach> GetNewSubtaskReachAsync(long parentId, CancellationToken cancellationToken) => reads.ReadTogetherAsync(async () =>
+    {
+        TaskItem parent = await tasks.FindForChangeAsync(parentId, cancellationToken);
+        return await ReadReachAsync(parent.Project.TeamId, cancellationToken);
     });
 
     public Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken)
@@ -173,8 +179,11 @@ internal sealed class TaskService(
         long projectId = form.ProjectId!.Value;
         return (await AddToProjectAsync([new NewTask(projectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created))], async added =>
         {
-            if (form.IsOwnWhereAllowed && await hands.MayAssignSelfAsync(await OwningTeamOfAsync(projectId, cancellationToken), cancellationToken))
-                await GiveToCallerAsync(added, null, cancellationToken);
+            long teamId = await OwningTeamOfAsync(projectId, cancellationToken);
+            if (form is { IsOwnWhereAllowed: true, AssigneeId: null } && await hands.MayAssignSelfAsync(teamId, cancellationToken))
+                await GiveToCallerAsync(added, form.DueDate, cancellationToken);
+            else
+                await GiveAsAskedAsync(added, new GivenAtStart(teamId, form.AssigneeId, form.DueDate), cancellationToken);
         }, cancellationToken))[0];
     }
 
@@ -419,30 +428,38 @@ internal sealed class TaskService(
     private Task<IReadOnlyList<long>> QuickAddEachAsync(QuickAddManyForm form, CancellationToken cancellationToken)
     {
         List<NewTask> wanted = form.Names.Select(name => new NewTask(form.ProjectId, name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }).ToList();
-        return AddToProjectAsync(wanted,
-            added => form.OwnDueDate is null ? GiveAsAskedAsync(added, form, cancellationToken) : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+        return AddToProjectAsync(wanted, async added =>
+        {
+            if (form.OwnDueDate is not null)
+                await GiveToCallerAsync(added, form.OwnDueDate, cancellationToken);
+            else
+                await GiveAsAskedAsync(added, new GivenAtStart(await OwningTeamOfAsync(form.ProjectId, cancellationToken), form.AssigneeId, form.DueDate), cancellationToken);
+        }, cancellationToken);
     }
 
-    /// <summary>Dates <paramref name="added" />, at least one and all just added to one project, and assigns them, as <paramref name="form" /> asks; nothing when it asks neither.</summary>
-    private async Task GiveAsAskedAsync(IReadOnlyList<TaskItem> added, QuickAddManyForm form, CancellationToken cancellationToken)
+    /// <summary>Dates <paramref name="added" />, at least one and all just added to one project, and assigns them, as <paramref name="given" /> asks; nothing when it asks neither.</summary>
+    private async Task GiveAsAskedAsync(IReadOnlyList<TaskItem> added, GivenAtStart given, CancellationToken cancellationToken)
     {
-        if (form is { AssigneeId: null, DueDate: null })
+        if (given is { AssigneeId: null, DueDate: null })
             return;
 
-        long teamId = await OwningTeamOfAsync(form.ProjectId, cancellationToken);
-        if (form.DueDate is not null && form.AssigneeId != session.RequirePersonId() && !await MayDateAnyAsync(teamId, cancellationToken))
+        if (given.DueDate is not null && given.AssigneeId != session.RequirePersonId() && !await MayDateAnyAsync(given.TeamId, cancellationToken))
             throw new RefusedException(Refusal.DueDateNotAllowed);
 
-        if (form.AssigneeId is not { } assigneeId)
+        if (given.AssigneeId is not { } assigneeId)
         {
-            Date(added, form.DueDate);
+            Date(added, given.DueDate);
             return;
         }
 
-        AssignmentPlacement placement = await hands.PlaceNewAsAskedAsync(teamId, new AssignTaskForm { PersonId = assigneeId, TeamId = teamId }, cancellationToken);
-        Date(added, form.DueDate);
+        AssignmentPlacement placement = await hands.PlaceNewAsAskedAsync(given.TeamId, new AssignTaskForm { PersonId = assigneeId, TeamId = given.TeamId }, cancellationToken);
+        Date(added, given.DueDate);
         await GiveAsync(added, placement, cancellationToken);
     }
+
+    /// <summary>Whom and with what days the caller may give a new task of the team with <paramref name="teamId" />.</summary>
+    private async Task<NewTaskReach> ReadReachAsync(long teamId, CancellationToken cancellationToken) =>
+        new(await hands.ListAssignableAsync(teamId, cancellationToken), await MayDateAnyAsync(teamId, cancellationToken));
 
     /// <summary>Whether the caller may date the tasks of the team with <paramref name="teamId" /> that are not theirs.</summary>
     private async Task<bool> MayDateAnyAsync(long teamId, CancellationToken cancellationToken) =>
@@ -462,6 +479,8 @@ internal sealed class TaskService(
             await changes.SaveSoFarAsync(cancellationToken);
             foreach (TaskItem subtask in added)
                 activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));
+
+            await GiveAsAskedAsync(added, new GivenAtStart(parent.Project.TeamId, form.AssigneeId, form.DueDate), cancellationToken);
         }, cancellationToken);
         return added.Select(task => task.Id).ToList();
     }

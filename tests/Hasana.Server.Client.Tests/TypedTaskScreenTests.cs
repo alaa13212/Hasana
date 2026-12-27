@@ -69,7 +69,7 @@ public sealed class TypedTaskScreenTests : ProjectPageContextBase
     [Fact]
     public void Another_person_the_words_name_can_be_picked()
     {
-        const string ambiguous = "Rig the horse @a";
+        const string ambiguous = "Rig @a the horse";
         PeopleNamed("Adam Noor", "Aziz Noor");
         IRenderedComponent<ProjectPage> page = ShowTyping("list", ambiguous);
         page.WaitForElement($"{BOX}-parts-person-12");
@@ -82,6 +82,57 @@ public sealed class TypedTaskScreenTests : ProjectPageContextBase
         Assert.Equal(("Rig the horse", 12L), (sent.Name, sent.AssigneeId));
     }
 
+    [Theory]
+    [InlineData("en", "People to assign")]
+    [InlineData("ar", "من يمكن إسناد المهمة إليهم")]
+    public void An_at_sign_lists_whom_the_task_may_go_to_and_Enter_names_the_one_highlighted(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectPage> page = ShowTyping("list", "Rig the horse @");
+
+        Assert.Equal(label, page.Find($"{BOX}-people").GetAttribute("aria-label"));
+        Assert.Equal(["Huda Karim", "Mona Al-Saud"], OfferedIn(page));
+        Assert.Equal("quick-add-31-people-7", page.Find(BOX).GetAttribute("aria-activedescendant"));
+        AssertFitsAPhone(page);
+        page.Find(BOX).KeyDown("ArrowDown");
+        AddTyped(page, "Rig the horse @");
+
+        Assert.Empty(Added());
+        Assert.Equal("Rig the horse @Mona Al-Saud ", page.Find(BOX).GetAttribute("value"));
+        Assert.Empty(page.FindAll($"{BOX}-people"));
+
+        page.Find(FORM).Submit();
+
+        Assert.Equal(("Rig the horse", MONA.Id), (Assert.Single(Added()).Name, Added()[0].AssigneeId));
+    }
+
+    [Fact]
+    public void A_started_name_is_added_at_once_or_picked_from_those_it_fits()
+    {
+        PeopleNamed("Adam Noor", "Aziz Noor");
+        IRenderedComponent<ProjectPage> page = ShowTyping("list", "Rig the horse @a");
+        Assert.Equal(["Adam Noor", "Aziz Noor"], OfferedIn(page));
+
+        AddTyped(page, "Rig the horse @a");
+        page.Find(BOX).Input("Rig the cart @a");
+        page.Find($"{BOX}-people-12").Click();
+        page.Find(FORM).Submit();
+
+        Assert.Equal([("Rig the horse", 11L), ("Rig the cart", 12L)], Added().Select(form => (form.Name, form.AssigneeId!.Value)));
+    }
+
+    [Fact]
+    public void Escape_closes_the_list_and_leaves_the_line()
+    {
+        IRenderedComponent<ProjectPage> page = ShowTyping("list", "Meet @");
+
+        page.Find(BOX).KeyDown("Escape");
+        Assert.Empty(page.FindAll($"{BOX}-people"));
+        AddTyped(page, "Meet @");
+
+        Assert.Equal("Meet @", Assert.Single(Added()).Name);
+    }
+
     [Fact]
     public void A_line_is_added_as_typed_when_it_is_not_known_whom_a_task_may_go_to()
     {
@@ -92,6 +143,10 @@ public sealed class TypedTaskScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.Equal(LINE, Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default))).Name));
     }
+
+    private IReadOnlyList<QuickAddForm> Added() => Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default));
+
+    private static IEnumerable<string> OfferedIn(IRenderedComponent<ProjectPage> page) => page.FindAll($"{BOX}-people [role=option] .search-find-name").Select(name => name.TextContent.Trim());
 
     private void PeopleNamed(params string[] names) =>
         Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default),

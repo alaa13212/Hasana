@@ -638,6 +638,7 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), Array.Empty<TaskRowRights>());
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
         server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), NewTaskReach.NONE);
+        server.Answer<ITaskService, NewTaskReach>(service => service.GetNewSubtaskReachAsync(0, default), NewTaskReach.NONE);
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
             [HUDA_KARIM, MONA_AL_SAUD]);
         server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());

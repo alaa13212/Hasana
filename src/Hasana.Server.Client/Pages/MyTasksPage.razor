@@ -86,7 +86,7 @@
             @Narrowed
             @if (Source is { } source)
             {
-                <CalendarView Source="source" IsReading="IsReadingDays" AddForm="MyCalendarAdd.FORM" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+                <CalendarView Source="source" IsReading="IsReadingDays" AddForm="MyCalendarAdd.FORM" AddAtOnce="AddOnCalendarAsync" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                               OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
@@ -338,6 +338,8 @@
         View = LayoutAddress.Write(settings.Layout);
         base.Show(settings);
     }
+
+    protected override bool IsShownOnceAdded(AddedTask task) => task.Assignee is null || task.Assignee.Id == Me?.Id;
 
     protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>
         CalendarSource.From(await TaskCalendars.GetMineAsync(query, cancellationToken));

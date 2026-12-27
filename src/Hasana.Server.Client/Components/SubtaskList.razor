@@ -1,5 +1,6 @@
 @inherits SectionArrangementBase
 @using System.Globalization
+@using Hasana.Application.People
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -168,10 +169,10 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Shows the subtask <paramref name="form" /> adds at the end of its section at once and adds it; whether it was accepted.</summary>
-    private async Task<bool> AddSubtaskAsync(NewSubtaskForm form)
+    /// <summary>Shows the subtask <paramref name="form" /> adds for <paramref name="assignee" />, if anyone, at the end of its section at once and adds it; whether it was accepted.</summary>
+    private async Task<bool> AddSubtaskAsync(NewSubtaskForm form, PersonSummary? assignee)
     {
-        TaskRow added = TaskRow.BeingAdded(--_lastAddingId, form.Name.Trim());
+        TaskRow added = TaskRow.BeingAdded(--_lastAddingId, form.Name.Trim()).Dated(null, form.DueDate).AssignedTo(assignee, null);
         bool isAccepted = false;
         await ActAsync(() => MakeAsync(sections => sections.WithTaskAdded(form.SectionId, added), async () =>
         {

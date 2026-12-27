@@ -1,0 +1,35 @@
+@using Hasana.Application.People
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="typed-people" role="listbox" aria-label="@Localizer["PeopleToAssign"]" @onmousedown:preventDefault>
+    @foreach ((int index, PersonSummary person) in People.Index())
+    {
+        <button @key="person.Id" id="@OptionIdOf(Id, person)" type="button" class="search-find" role="option" tabindex="-1" aria-selected="@(index == Highlighted ? "true" : "false")" aria-current="@(index == Highlighted ? "true" : null)"
+                @onclick="() => OnPick.InvokeAsync(person)">
+            <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+            <span class="search-find-name"><UserText Text="@person.Name"/></span>
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The people offered, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The index of the person the next Enter picks; -1 for none.</summary>
+    [Parameter]
+    public int Highlighted { get; set; } = -1;
+
+    /// <summary>Runs with the person picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<PersonSummary> OnPick { get; set; }
+
+    /// <summary>The element id of <paramref name="person" /> in the list with <paramref name="listId" />.</summary>
+    public static string OptionIdOf(string listId, PersonSummary person) => $"{listId}-{person.Id.ToInvariantString()}";
+}

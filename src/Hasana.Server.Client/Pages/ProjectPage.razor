@@ -189,7 +189,7 @@ else
             }
             else if (IsCalendar)
             {
-                <CalendarView Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
+                <CalendarView Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
@@ -225,6 +225,7 @@ else
     private readonly HashSet<long> _foldedHere = [];
 
     private readonly ShownWithChanges<ProjectDetail> _changes;
+    private long _lastAddingId;
     private readonly ShownWithChanges<ProjectOverview> _overview;
     private WorkingCalendar? _calendar;
     private StatusGuard _guard = null!;
@@ -594,6 +595,14 @@ else
             <RefusalAlert Refusal="Refusal"/>
             @Guard
         </text>;
+
+    /// <summary>Shows <paramref name="task" /> in the Calendar view at once and adds it; whether it was accepted.</summary>
+    private async Task<bool> AddOnCalendarAsync(AddedTask task)
+    {
+        TaskRow added = task.RowAs(--_lastAddingId);
+        await ActAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
+        return Refusal is null;
+    }
 
     private static RenderFragment<CalendarAdding> AddTo(ProjectDetail detail) => adding => @<CalendarAdd Detail="detail" Adding="adding"/>;
 

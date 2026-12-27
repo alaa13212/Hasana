@@ -116,6 +116,9 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
         CanComplete = shown.CanChange,
     };
 
+    /// <summary>The task <paramref name="added" />, still being added under <paramref name="id" />, as a calendar across projects shows it.</summary>
+    public static TimelineTask From(AddedTask added, long id) => new(added.RowAs(id)) { ProjectId = added.Form.ProjectId, ProjectName = added.ProjectName, IsAcrossProjects = true };
+
     /// <summary>What the reader owes on a task by one day, which nobody moves.</summary>
     public static TimelineTask From(OwedOnDay owed) => new(owed.OnTask.Task)
     {

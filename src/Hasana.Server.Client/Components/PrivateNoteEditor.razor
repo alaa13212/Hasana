@@ -227,7 +227,8 @@
         if (_isGone)
             await RequireShownSaved(NoteId);
 
-        return await Notes.TurnIntoTaskAsync(new PrivateNoteTaskForm { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId }, CancellationToken.None);
+        PrivateNoteTaskForm asked = new() { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId, AssigneeId = form.AssigneeId, DueDate = form.DueDate };
+        return await Notes.TurnIntoTaskAsync(asked, CancellationToken.None);
     }
 
     private Task KeepAsync()

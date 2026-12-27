@@ -4,7 +4,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
 
-/// <summary>What creating a task in any project asks: its name and the project.</summary>
+/// <summary>What creating a task in any project asks: its name, the project and, if it has them from the start, its assignee and Due date.</summary>
 public sealed class NewTaskForm
 {
     [RequiredText(Refusal.MissingTaskName, TaskItem.MAX_NAME_LENGTH)]
@@ -14,6 +14,12 @@ public sealed class NewTaskForm
     [Chosen(Refusal.MissingProject)]
     public long? ProjectId { get; set; }
 
-    /// <summary>Whether the task is the caller's own where they may assign themselves; nobody has it otherwise.</summary>
+    /// <summary>Whether a task with no <see cref="AssigneeId" /> is the caller's own where they may assign themselves; nobody has it otherwise.</summary>
     public bool IsOwnWhereAllowed { get; set; }
+
+    /// <summary>The id of the person of the owning team the task is assigned to; null for nobody picked.</summary>
+    public long? AssigneeId { get; set; }
+
+    /// <summary>The Due date of the task; null for none.</summary>
+    public DateOnly? DueDate { get; set; }
 }

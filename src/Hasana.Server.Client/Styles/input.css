@@ -11923,6 +11923,50 @@
         font-weight: 400;
     }
 
+    /* The people an "@" lists stand at the box, over whatever it scrolls in. */
+    .typed-task-box {
+        position: relative;
+        min-inline-size: 0;
+    }
+
+    .typed-people {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline-start: 0;
+        z-index: 40;
+        inline-size: min(18rem, 100vw - 2rem);
+        max-block-size: min(16rem, 50vh);
+        padding: 0.375rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    }
+
+    @supports (position-area: block-end) {
+        .typed-task-box:has(> .typed-people) {
+            anchor-name: --typed-people;
+        }
+
+        .typed-people {
+            position: fixed;
+            position-anchor: --typed-people;
+            position-area: block-end span-inline-end;
+            position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+            inset: auto;
+            margin-block: 0.25rem;
+        }
+
+        /* Over the box on a phone, whose keyboard covers what is under it. */
+        @media (width < 40rem) {
+            .typed-people {
+                position-area: block-start span-inline-end;
+            }
+        }
+    }
+
     /* Room for the parts read in the name, which stand under it on a phone. */
     .inline-add .input {
         scroll-margin-block-end: 3rem;

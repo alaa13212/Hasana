@@ -6,7 +6,7 @@
 @inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")" data-calendar-task="@(Task.Owed is null ? Task.Row.Id.ToInvariantString() : null)" data-timeline-fixed="@(!Task.CanMove)">
+<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {(Task.Row.IsBeingAdded ? "is-being-added" : null)} {Class}")" data-calendar-task="@(Task.Owed is null ? Task.Row.Id.ToInvariantString() : null)" data-timeline-fixed="@(!Task.CanMove)">
     @if (Task.Owed is { } marked)
     {
         <Icon Name="marked.Kind.IconOf()" Class="calendar-owed-icon size-4"/>
@@ -15,7 +15,7 @@
     {
         <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="Task.CanComplete" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
     }
-    <button id="@($"{IdPrefix}task-{Task.Key}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
+    <button id="@($"{IdPrefix}task-{Task.Key}")" type="button" class="calendar-task-open" title="@Title" disabled="@Task.Row.IsBeingAdded" aria-current="@(IsOpen ? "true" : null)"
             commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
         <span class="calendar-task-text">
             <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
