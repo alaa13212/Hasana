@@ -1,3 +1,5 @@
+using Hasana.Application.Pins;
+using Hasana.Domain.Pins;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
@@ -236,7 +238,6 @@ public sealed class PaletteActionTests : ShortcutContextBase
     [Theory]
     [InlineData("en", "Mark complete", "The task has changed since, so nothing was done.")]
     [InlineData("ar", "تحديد كمكتملة", "تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.")]
-    [InlineData("en", "Mark as milestone", "The task has changed since, so nothing was done.")]
     public async Task An_action_does_nothing_once_the_row_is_no_longer_as_its_name_says(string code, string action, string said)
     {
         UseLanguage(code);
@@ -472,7 +473,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await PickFirstAsync("Pin to the menu");
 
-        Assert.Equal([DefaultServerAnswers.LAUNCH], Server.Sent<IProjectService, long>(service => service.PinProjectAsync(0, default)));
+        Assert.Equal(new PinSubject(PinKind.Project, DefaultServerAnswers.LAUNCH), Assert.Single(Server.Sent<IPinService, NewPinForm>(service => service.PinAsync(default!, default))).Subject);
     }
 
     [Fact]

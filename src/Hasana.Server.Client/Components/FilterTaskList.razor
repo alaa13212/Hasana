@@ -1,0 +1,37 @@
+@inherits FilterTasksBase
+@using System.Globalization
+@using Hasana.Application.Search
+
+<SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Items="Offered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
+              IsPicked="item => Condition.Values.Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" OnPick="ToggleAsync" OnBack="OnBack"/>
+
+@code {
+    private readonly LatestFinds<SearchSuggestion> _finds = new();
+    private List<string> _first = [];
+    private string _words = string.Empty;
+
+    /// <summary>The tasks found, after those picked as the list opened while nothing is searched for.</summary>
+    private IReadOnlyList<ChecklistItem> Offered
+    {
+        get
+        {
+            IEnumerable<string> first = _words.Length == 0 ? _first : [];
+            return first.Select(value => new ChecklistItem(value, NameOf(value))).Concat(_finds.Items.Select(task => new ChecklistItem(ValueOf(task.Id), task.Name))).DistinctBy(item => item.Key).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        _first = [.. Condition.Values];
+        return SearchAsync(string.Empty);
+    }
+
+    private Task ToggleAsync(ChecklistItem item) =>
+        Condition.Values.Contains(item.Key) ? RemoveAsync(item.Key) : AddAsync(long.Parse(item.Key, CultureInfo.InvariantCulture), item.Text);
+
+    private Task SearchAsync(string words)
+    {
+        _words = words;
+        return _finds.SearchAsync(() => FindAsync(words));
+    }
+}

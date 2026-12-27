@@ -3,7 +3,7 @@
 @inject IRecentActivityService Activity
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="recent-activity">
+<WidgetFrame Id="recent-activity" IsQuiet="_activity is { Items.Count: 0, HasMore: false }">
     <RefusalAlert Refusal="Refusal"/>
     @if (_activity is not null || !IsMissing)
     {

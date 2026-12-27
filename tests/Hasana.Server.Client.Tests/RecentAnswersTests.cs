@@ -7,6 +7,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Hasana.Server.Client.Tests.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +38,9 @@ public sealed class RecentAnswersTests : BunitContext
         _connection = new Connection(_clock);
         _copies = new DeviceCopies(new StubBrowserCopies(), _clock);
         _recent = new RecentAnswers(new CopiedReads(_server, _connection, _copies, _clock), _clock);
+        Services.AddActing();
         Services.AddSingleton<IRemoteServiceInvoker>(_recent);
-        _feed.Heard += _recent.ForgetAtChange;
+        _feed.Heard += _recent.OutdateAtChange;
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IConnection>(_connection);
         Services.AddSingleton<TimeProvider>(_clock);
@@ -149,14 +151,17 @@ public sealed class RecentAnswersTests : BunitContext
     }
 
     [Fact]
-    public async Task A_live_update_has_the_next_screen_wait_for_Hasana()
+    public async Task After_a_live_update_what_was_read_before_shows_only_until_Hasana_answers()
     {
         Visit(OLD);
         await _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 11));
 
-        _server.Hold();
+        TaskCompletionSource<string> answer = _server.Hold();
+        IRenderedComponent<Screen> again = Open();
+        Assert.Equal(OLD, again.Markup);
 
-        Assert.Empty(Open().Markup);
+        answer.SetResult(NEW);
+        again.WaitForAssertion(() => Assert.Equal(NEW, again.Markup));
     }
 
     [Fact]
@@ -188,6 +193,83 @@ public sealed class RecentAnswersTests : BunitContext
         Assert.Equal([OLD], await ReadListAsync());
         Assert.Equal(1, _server.ReadCount);
     }
+
+    [Fact]
+    public async Task What_was_read_ahead_lately_shows_at_once_without_asking_again()
+    {
+        _server.Text = OLD;
+        await ReadAheadAsync();
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        _server.Hold();
+
+        Assert.Equal(OLD, Open().Markup);
+        Assert.Equal(1, _server.ReadCount);
+    }
+
+    [Fact]
+    public async Task What_was_read_ahead_longer_ago_shows_at_once_until_Hasana_answers()
+    {
+        _server.Text = OLD;
+        await ReadAheadAsync();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        TaskCompletionSource<string> answer = _server.Hold();
+
+        IRenderedComponent<Screen> opened = Open();
+        Assert.Equal(OLD, opened.Markup);
+
+        answer.SetResult(NEW);
+        opened.WaitForAssertion(() => Assert.Equal(NEW, opened.Markup));
+    }
+
+    [Fact]
+    public async Task A_screen_opened_while_it_is_read_ahead_takes_that_answer()
+    {
+        TaskCompletionSource<string> answer = _server.Hold();
+        Task ahead = ReadAheadAsync();
+        IRenderedComponent<Screen> opened = Open();
+        Assert.Empty(opened.Markup);
+
+        answer.SetResult(NEW);
+        await ahead;
+
+        opened.WaitForAssertion(() => Assert.Equal(NEW, opened.Markup));
+        Assert.Equal(1, _server.ReadCount);
+    }
+
+    [Fact]
+    public async Task A_screen_asks_for_itself_when_reading_ahead_failed_or_was_overtaken_by_a_change()
+    {
+        TaskCompletionSource<string> answer = _server.Hold();
+        Task ahead = ReadAheadAsync();
+        IRenderedComponent<Screen> opened = Open();
+        _server.Release(NEW);
+        answer.SetException(new RemoteServiceException("Down", 500));
+        await Assert.ThrowsAsync<RemoteServiceException>(() => ahead);
+        opened.WaitForAssertion(() => Assert.Equal(NEW, opened.Markup));
+
+        await _recent.InvokeAsync(CHANGE, [], CancellationToken.None);
+        TaskCompletionSource<string> overtaken = _server.Hold();
+        ahead = ReadAheadAsync();
+        await _recent.InvokeAsync(CHANGE, [], CancellationToken.None);
+        _server.Release(NEW);
+
+        Assert.Equal(NEW, Open().Markup);
+        overtaken.SetResult(OLD);
+        await ahead;
+    }
+
+    [Fact]
+    public async Task What_is_kept_is_not_read_ahead()
+    {
+        Visit(OLD);
+
+        await ReadAheadAsync();
+
+        Assert.Equal(1, _server.ReadCount);
+    }
+
+    private Task<string> ReadAheadAsync() =>
+        new RecentReading(_clock.GetTimestamp()) { IsAhead = true }.RunAsync(() => _recent.InvokeAsync<string>(READ, ARGUMENTS, CancellationToken.None), _ => { });
 
     /// <summary>Reads a list as a screen that takes what was read before.</summary>
     private Task<List<string>> ReadListAsync()
@@ -239,6 +321,13 @@ public sealed class RecentAnswersTests : BunitContext
 
         /// <summary>Holds the next read until the returned source completes, which then answers every later one too.</summary>
         public TaskCompletionSource<string> Hold() => _held = new TaskCompletionSource<string>();
+
+        /// <summary>Answers later reads with <paramref name="text" /> again, those held staying so.</summary>
+        public void Release(string text)
+        {
+            _held = null;
+            Text = text;
+        }
 
         public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
             (await AskAsync<TResult>(route, arguments, cancellationToken)).Value;

@@ -11,7 +11,7 @@ public static class SectionListChanges
     public static IReadOnlyList<SectionView> WithRow(this IReadOnlyList<SectionView> sections, RowChange change) =>
         change.IsRemoval
             ? sections.Changing(section => section.Without([change.TaskId]))
-            : sections.Changing(section => section.Holding(section.Tasks.Select(change.MadeTo).ToList()));
+            : sections.Changing(section => section.Holding(change.MadeTo(section.Tasks)));
 
     /// <summary>The sections with the tasks with <paramref name="taskIds" /> together in the place <paramref name="form" /> names; the same ones when they do not show that place.</summary>
     public static IReadOnlyList<SectionView> WithTasksMoved(this IReadOnlyList<SectionView> sections, IReadOnlyList<long> taskIds, INeighbourMove form)

@@ -14,6 +14,9 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
     /// <summary>Whether the searcher may change the task, and so complete it.</summary>
     public bool CanChange { get; init; }
 
+    /// <summary>Where the task has a word of the search that its name lacks; null when the name has them all.</summary>
+    public SearchExcerpt? Excerpt { get; init; }
+
     /// <summary>What a number of a Report counted the task for; null for a search from no Report.</summary>
     public ReportedTask? Reported { get; init; }
 
@@ -24,6 +27,7 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
             Row = readout.Row,
             CanChange = readout.CanChange,
             Reported = readout.Reported,
+            Excerpt = readout.Excerpt,
         };
 
     /// <summary>The result with what <paramref name="change" /> makes of its task.</summary>
@@ -34,5 +38,5 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
     }
 }
 
-/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, whether the searcher may change it, and what a number of a Report counted it for, or null for a search from no Report.</summary>
-public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, bool CanChange, ReportedTask? Reported);
+/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, whether the searcher may change it, what a number of a Report counted it for, or null for a search from no Report, and where it has a word its name lacks, or null for nowhere.</summary>
+public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, bool CanChange, ReportedTask? Reported, SearchExcerpt? Excerpt);

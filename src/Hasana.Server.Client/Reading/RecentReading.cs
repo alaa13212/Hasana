@@ -19,12 +19,22 @@ public sealed class RecentReading(long newSince)
 
     private readonly List<Func<Task<bool>>> _renewals = [];
     private bool _isOver;
+    private bool _isWatched;
+
+    /// <summary>The clock's timestamp from which on an answer that was read ahead is taken as if it was asked for now, as long as <see cref="ReadSince" /> can still tell of it.</summary>
+    public long AheadSince { get; init; } = newSince;
+
+    /// <summary>The clock's timestamp when the oldest answer taken as new was asked for, after which any change is to be told of.</summary>
+    public long ReadSince { get; private set; } = newSince;
 
     /// <summary>The clock's timestamp from which on an answer asked for is new enough to take without asking.</summary>
-    public long NewSince => newSince;
+    public long NewSince { get; } = newSince;
 
     /// <summary>Whether an answer asked for before <see cref="NewSince" /> is taken too, and asked for anew.</summary>
     public bool CanShowOlder { get; init; }
+
+    /// <summary>Whether it is for something the person has not opened yet, which any answer kept will do for.</summary>
+    public bool IsAhead { get; init; }
 
     /// <summary>Whether an answer that Hasana took too long for has been waited for already.</summary>
     public bool IsOverdue { get; private set; }
@@ -52,7 +62,14 @@ public sealed class RecentReading(long newSince)
     }
 
     /// <summary>A reading of the same after <see cref="HasNewerAsync" />, which takes nothing older and does not wait again for what took too long.</summary>
-    public RecentReading Again() => new(newSince) { IsOverdue = IsOverdue };
+    public RecentReading Again() => new(NewSince) { IsOverdue = IsOverdue };
+
+    /// <summary>What <see cref="ReadSince" /> is by now, for a watch that begins with it and so keeps it from going back any further.</summary>
+    public long WatchSince()
+    {
+        _isWatched = true;
+        return ReadSince;
+    }
 
     /// <summary>Has later calls belong to no reading.</summary>
     public void End() => _isOver = true;
@@ -76,6 +93,19 @@ public sealed class RecentReading(long newSince)
             asked.End();
             IsOverdue = asked.IsAnswerLate;
         }
+    }
+
+    /// <summary>Whether an answer asked for at <paramref name="askedAt" /> is new enough to take without asking; one read ahead moves <see cref="ReadSince" /> back to when it was.</summary>
+    internal bool TryTake(long askedAt, bool isAhead)
+    {
+        if (askedAt >= NewSince)
+            return true;
+
+        if (!isAhead || _isWatched || askedAt < AheadSince)
+            return false;
+
+        ReadSince = Math.Min(ReadSince, askedAt);
+        return true;
     }
 
     /// <summary>Notes that an older answer stood in for the one that <paramref name="renewal" /> asks for, which tells whether it is still the same.</summary>

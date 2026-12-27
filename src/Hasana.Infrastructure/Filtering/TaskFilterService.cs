@@ -53,7 +53,7 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         if (projectId is { } shown)
             await access.RequireReadAsync(shown, cancellationToken);
 
-        await stale.MarkAsync(filter, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), projectId), cancellationToken);
+        await stale.MarkAsync(filter, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), projectId) { IsTaskAnywhere = true }, cancellationToken);
         return filter;
     }
 

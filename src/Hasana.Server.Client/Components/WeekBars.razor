@@ -1,0 +1,25 @@
+@using System.Globalization
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="week-bars" role="img" aria-label="@Words" title="@Words">
+    @for (int week = 0; week < Counts.Count; week++)
+    {
+        <span @key="week" class="@($"week-bar {(Counts[week] == 0 ? "is-none" : null)}".TrimEnd())" style="@ChartScale.ShareStyle(ShareOf(Counts[week]))"></span>
+    }
+</span>
+
+@code {
+    /// <summary>How many things each week had, first to last.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<int> Counts { get; set; } = [];
+
+    /// <summary>What is counted.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    private string Words => Localizer["ReportFact", Name.Isolated(), Localizer["WeekBars", string.Join(Localizer["ListSeparator"], Counts.Select(count => count.ToString(CultureInfo.CurrentCulture))).Isolated()]];
+
+    private double ShareOf(int count) => (double)count / Math.Max(1, Counts.Max()) * ChartScale.WHOLE;
+}

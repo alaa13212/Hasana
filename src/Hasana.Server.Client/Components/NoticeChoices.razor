@@ -9,7 +9,7 @@
 {
     <PageSection Id="notice-choices" Heading="@Localizer["NoticeChoices"]" Hint="@Localizer["NoticeChoicesHint"]">
         <RefusalAlert Refusal="Refusal"/>
-        @if (_choices is not { } choices)
+        @if (_choices.Shown is not { } choices)
         {
             if (Refusal is null)
             {
@@ -51,17 +51,19 @@
 }
 
 @code {
-    private IReadOnlyList<NoticeChoiceView>? _choices;
+    private readonly ShownWithChanges<IReadOnlyList<NoticeChoiceView>> _choices;
 
     /// <summary>Whether the install can send push messages.</summary>
     [Parameter]
     public bool HasPush { get; set; }
 
-    private bool HasSlack => _choices?[0].IsSlackOn is not null;
+    private bool HasSlack => _choices.Shown?[0].IsSlackOn is not null;
+
+    public NoticeChoices() => _choices = new ShownWithChanges<IReadOnlyList<NoticeChoiceView>>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Choices.GetAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _choices.ReadAsync(() => Choices.GetAsync(cancellationToken));
 
     /// <summary>The switch of <paramref name="choice" /> for <paramref name="channel" />, whose words only a screen reader gets where the grid shows them.</summary>
     private RenderFragment SwitchOf(NoticeChoiceView choice, NoticeChannel channel)
@@ -72,5 +74,5 @@
                              IsLabelHidden="isInGrid" Value="isOn" ValueChanged="value => SetAsync(new NoticeChoiceForm { Channel = channel, Topic = choice.Topic, IsOn = value })" ValueExpression="() => isOn"/>;
     }
 
-    private Task SetAsync(NoticeChoiceForm form) => ActAsync(() => Choices.SetAsync(form, CancellationToken.None));
+    private Task SetAsync(NoticeChoiceForm form) => ActAsync(() => _choices.MakeAsync(choices => choices.Changing(choice => choice.Topic == form.Topic, choice => choice.With(form)), () => Choices.SetAsync(form, CancellationToken.None)));
 }

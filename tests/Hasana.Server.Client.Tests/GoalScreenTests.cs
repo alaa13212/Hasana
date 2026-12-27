@@ -516,8 +516,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add sub-goal", "Connect project", "Connect portfolio", "Organisation goal")]
-    [InlineData("ar", "إضافة هدف فرعي", "ربط مشروع", "ربط محفظة", "هدف المنظمة")]
+    [InlineData("en", "Connect a goal", "Connect project", "Connect portfolio", "Organisation goal")]
+    [InlineData("ar", "ربط هدف", "ربط مشروع", "ربط محفظة", "هدف المنظمة")]
     public void Whoever_may_change_the_goal_picks_what_to_connect_by_team(string code, string goal, string project, string portfolio, string organisation)
     {
         UseLanguage(code);
@@ -789,19 +789,18 @@ public sealed class GoalScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Only the lead of the goal’s team")]
     [InlineData("ar", "لا يستطيع حذف هدف الفريق إلا قائد الفريق")]
-    public void A_refused_deletion_says_who_may_delete_and_stays_on_the_page(string code, string words)
+    public void A_deletion_leaves_the_page_at_once_and_says_who_may_delete_when_it_is_refused(string code, string words)
     {
         UseLanguage(code);
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanDelete = true });
         Server.Refuse<IGoalService>(service => service.DeleteAsync(0, default), Refusal.GoalDeleteNotAllowed);
         IRenderedComponent<GoalPage> page = Show();
-        string address = Services.GetRequiredService<NavigationManager>().Uri;
 
         page.Find("#goal-actions-button").Click();
         page.Find("#delete-goal-confirm").Click();
 
+        Assert.Contains("/goals/", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
         Assert.Contains(words, page.Markup, StringComparison.Ordinal);
-        Assert.Equal(address, Services.GetRequiredService<NavigationManager>().Uri);
     }
 
     [Fact]

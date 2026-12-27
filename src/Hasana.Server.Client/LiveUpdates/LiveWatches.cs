@@ -10,9 +10,12 @@ internal sealed class LiveWatches(IChangeFeed feed) : IAsyncDisposable
     private bool _isDisposed;
 
     /// <summary>Runs <paramref name="onChanged" /> whenever <paramref name="item" /> changes, until disposed; returns when the component may read what it shows.</summary>
-    public async Task AddAsync(LiveItem item, EventCallback onChanged)
+    public Task AddAsync(LiveItem item, EventCallback onChanged) => AddAsync(new ReadItem(item, null), onChanged);
+
+    /// <summary>As the other, for an item that is being read already: runs <paramref name="onChanged" /> as well when it may have changed between that read and the watch.</summary>
+    public async Task AddAsync(ReadItem read, EventCallback onChanged)
     {
-        StartedWatch started = feed.Start(new ReadItem(item, null), onChanged.InvokeAsync);
+        StartedWatch started = feed.Start(read, onChanged.InvokeAsync);
         if (_isDisposed)
             _ = StopAsync(started.Watch);
         else

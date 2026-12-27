@@ -10,7 +10,7 @@
 
 <PageSection Id="turnstile" Heading="@Localizer["TurnstileHeading"]" Hint="@Localizer["TurnstileHint"]">
     <RefusalAlert Refusal="Refusal"/>
-    @if (_settings is not { } settings)
+    @if (_settings.Shown is not { } settings)
     {
         <Loading/>
     }
@@ -49,11 +49,13 @@
     private const string CHECK_ID = "turnstile-check";
 
     private readonly TurnstileKeysForm _form = new();
-    private TurnstileSettings? _settings;
+    private readonly ShownWithChanges<TurnstileSettings> _settings;
+
+    public TurnstileSection() => _settings = new ShownWithChanges<TurnstileSettings>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _settings = await Turnstile.GetSettingsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Turnstile.GetSettingsAsync(cancellationToken));
 
     private static string StateClass(TurnstileKeyState state) => state switch
     {
@@ -67,7 +69,7 @@
     {
         TurnstileKeysForm keys = new() { SiteKey = form.SiteKey.Trim(), Secret = form.Secret };
         keys.IsSiteKeyChecked = await TryAsync(keys.SiteKey);
-        _settings = await Turnstile.SaveKeysAsync(keys, CancellationToken.None);
+        _settings.Take(await Turnstile.SaveKeysAsync(keys, CancellationToken.None));
     }
 
     /// <summary>Whether Cloudflare accepts <paramref name="siteKey" /> in this browser, false when it does not say; refuses a key it rejects.</summary>
@@ -90,5 +92,5 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task RemoveAsync() => ActAsync(async () => _settings = await Turnstile.RemoveKeysAsync(CancellationToken.None), shouldReload: false);
+    private Task RemoveAsync() => ActAsync(() => _settings.ExchangeAsync(settings => settings.WithoutKeys(), () => Turnstile.RemoveKeysAsync(CancellationToken.None)), shouldReload: false);
 }

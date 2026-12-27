@@ -23,7 +23,7 @@
 
 <PaneLayout>
     <ChildContent>
-        <div class="home">
+        <div id="@ID" class="home">
             <PageHeading Text="@Localizer["Home"]" Title="Greeting">
                 <Facts><p id="home-date">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p></Facts>
                 <Actions>
@@ -47,19 +47,23 @@
             {
                 <Loading Shape="LoadingShape.Rows"/>
             }
+            @if (HasNoWork)
+            {
+                <HomeStart/>
+            }
             <WidgetGrid Arrangement="Arrangement" Marked="_marked" OnMove="MoveAsync" OnSize="SizeAsync" OnRemove="RemoveAsync"
                         OnTickTeams="TickTeamsAsync" OnUntickTeam="UntickTeamAsync" OnFollowOwnTeams="FollowOwnTeamsAsync" Context="kind">
                 @switch (kind)
                 {
                     case WidgetKind.TodayStrip:
-                        <AttentionWidget @ref="_today" Id="today" Lines="OpenOf(_attention?.TodayLines(Localizer))" Mine="_attention?.Mine" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_today" Id="today" Lines="_attention?.TodayLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingToday"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.UpNext:
-                        <AttentionWidget @ref="_next" Id="up-next" Lines="OpenOf(_attention?.NextLines(Localizer))" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_next" Id="up-next" Lines="_attention?.NextLines(Localizer)" Mine="_attention?.Mine" EmptyText="@Localizer["NothingNext"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.WaitingOnOthers:
                         <WaitingReader @ref="_waitingReader" OnRead="read => _waitingTasks = read"/>
-                        <AttentionWidget @ref="_waiting" Id="waiting" Lines="OpenOf(WaitingLines)" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
+                        <AttentionWidget @ref="_waiting" Id="waiting" Lines="WaitingLines" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.PrivateNotes:
                         <PrivateNotesWidget @ref="_privateNotes" OnTurn="start => _pane.BeginTaskAsync(start)"/>
@@ -68,7 +72,7 @@
                         <DraftsWidget @ref="_drafts"/>
                         break;
                     case WidgetKind.MyNumbers:
-                        <MyNumbersWidget @ref="_myNumbers"/>
+                        <MyNumbersWidget @ref="_myNumbers" OnRead="read => _mine = read"/>
                         break;
                     case WidgetKind.TeamNumbers:
                         <TeamNumbersWidget @ref="_teamNumbers"/>
@@ -77,7 +81,7 @@
                         <ProjectsWidget @ref="_projects" OnOpenTask="KeepLink"/>
                         break;
                     case WidgetKind.UpcomingDeadlines:
-                        <DeadlinesWidget @ref="_deadlines" ClosedTaskIds="_closedTaskIds" OpenTaskId="OpenTask" OnOpenTask="KeepLink" OnStatus="_guard.RequestAsync"/>
+                        <DeadlinesWidget @ref="_deadlines" OpenTaskId="OpenTask" OnOpenTask="KeepLink" OnStatus="_guard.RequestAsync"/>
                         break;
                     case WidgetKind.ActivityGrid:
                         <ActivityGrid @ref="_finishedWork" Subject="ActivityGridSubject.Organisation" DayOnPage="_openDay" OnPick="PickDayAsync"/>
@@ -88,6 +92,7 @@
                 }
             </WidgetGrid>
         </div>
+        <TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="Open" OnChanged="RefreshAsync"/>
     </ChildContent>
     <Pane>
         <OpenTaskPane @ref="_pane" TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnMade="FollowAsync" OnChanged="RefreshAsync">
@@ -109,13 +114,17 @@
     /// <summary>Where the home page lives.</summary>
     public const string ROUTE = "/";
 
+    private const string ID = "home";
     private const string ADD_ID = "add-widget";
     private const string TASK_QUERY = "task";
     private const string DATE_FORMAT = "dddd, d MMMM";
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
 
-    private readonly ArrangementChanges _changes = new();
+    /// <summary>The element ids of what holds the tasks of the page.</summary>
+    private static readonly IReadOnlyList<string> MENUS_WITHIN = [ID];
+
+    private readonly ShownWithChanges<WidgetArrangement> _changes;
     private StatusGuard _guard = null!;
     private OpenTaskPane _pane = null!;
     private AttentionReader? _reader;
@@ -128,6 +137,7 @@
     private PrivateNotesWidget? _privateNotes;
     private DraftsWidget? _drafts;
     private MyNumbersWidget? _myNumbers;
+    private MyNumbers? _mine;
     private TeamNumbersWidget? _teamNumbers;
     private ProjectsWidget? _projects;
     private DeadlinesWidget? _deadlines;
@@ -141,9 +151,6 @@
     private OpenedLine? _opened;
     private long? _shownTask;
 
-    /// <summary>The tasks closed here whose lines the Widgets leave out until they are read again.</summary>
-    private IReadOnlyList<long> _closedTaskIds = [];
-
     private long? _closedTask;
 
     /// <summary>The person the page greets; null when no one is signed in.</summary>
@@ -154,6 +161,10 @@
 
     /// <summary>Whether a Widget there lists what waits for the person.</summary>
     private bool ShowsAttention => Arrangement is { } arrangement && (arrangement.Holds(WidgetKind.TodayStrip) || arrangement.Holds(WidgetKind.UpNext));
+
+    /// <summary>Whether the page counted the person's work and found none, and nothing waits for them.</summary>
+    private bool HasNoWork => Arrangement is { } arrangement && arrangement.Holds(WidgetKind.MyNumbers) && _mine is { IsNone: true }
+                              && (!ShowsAttention || (_attention is { } attention && attention.TodayLines(Localizer).Count + attention.NextLines(Localizer).Count == 0));
 
     private DateTimeOffset Now => Clock.GetLocalNow();
 
@@ -176,6 +187,8 @@
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
+
+    public Home() => _changes = new ShownWithChanges<WidgetArrangement>(StateHasChanged);
 
     /// <summary>The address of the home page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
@@ -216,36 +229,23 @@
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => HomePages.GetArrangementAsync(cancellationToken));
 
-    /// <summary>Moves a task to the status its tick asks for, leaving out the lines of one that closes at once and bringing them back when that is refused.</summary>
+    /// <summary>Moves a task to the status its tick asks for, which every Widget shows at once.</summary>
     private async Task SetStatusAsync(StatusRequest request)
     {
-        if (request.Status.IsClosed())
-            _closedTaskIds = [.. _closedTaskIds, request.TaskId];
-
-        await ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request), false);
+        await ActAsync(() => _pane.FollowAsync(request, Before.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))), false);
         if (Refusal is null)
             await RefreshWidgetsAsync();
-
-        _closedTaskIds = _closedTaskIds.Without(taskId => taskId == request.TaskId);
     }
 
-    /// <summary>Leaves out the lines of the open task at once when a change closes or deletes it, until that is refused.</summary>
+    /// <summary>Has every Widget show a change of the open task at once.</summary>
     private async Task FollowAsync(MadeChange<TaskDetail> made)
     {
-        long taskId = made.After.Id;
-        if (made.After is { IsBeingDeleted: false, Status: var status } && !status.IsClosed())
-            return;
-
-        _closedTaskIds = [.. _closedTaskIds, taskId];
+        RowChange change = RowChange.From(made);
+        Before.Follow(new SentRowChange(change, made.Sending) { Before = Before.FindRow(made.After.Id) }, null);
         await Task.WhenAny(made.Sending);
-        if (made.Sending.IsCompletedSuccessfully)
+        if (change is not { IsRemoval: false, IsClosing: false } && made.Sending.IsCompletedSuccessfully)
             await RefreshWidgetsAsync();
-
-        _closedTaskIds = _closedTaskIds.Without(closed => closed == taskId);
     }
-
-    /// <summary>The <paramref name="lines" /> without those of tasks closed here.</summary>
-    private IReadOnlyList<AttentionLine>? OpenOf(IReadOnlyList<AttentionLine>? lines) => lines?.Without(line => line.TaskId is { } taskId && _closedTaskIds.Contains(taskId));
 
     private Task MoveAsync(WidgetDrop drop)
     {
@@ -253,7 +253,7 @@
             return Task.CompletedTask;
 
         MoveWidgetForm form = new() { Kind = drop.Kind, Before = drop.Before };
-        return ArrangeAsync(arrangement.Moved(drop.Kind, drop.Before), () => HomePages.MoveWidgetAsync(form, CancellationToken.None));
+        return ArrangeAsync(shown => shown.Holds(drop.Kind) ? shown.Moved(drop.Kind, drop.Before) : shown, () => HomePages.MoveWidgetAsync(form, CancellationToken.None));
     }
 
     private Task SizeAsync(WidgetPlace place)
@@ -262,23 +262,23 @@
             return Task.CompletedTask;
 
         SizeWidgetForm form = new() { Kind = place.Kind, IsFullWidth = place.IsFullWidth };
-        return ArrangeAsync(arrangement.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
+        return ArrangeAsync(shown => shown.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
     }
 
-    private Task TickTeamsAsync(WidgetTeamsForm form) => Arrangement is { } arrangement
-        ? ArrangeAsync(arrangement.WithTeamsTicked(form.Kind, form.TeamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None))
+    private Task TickTeamsAsync(WidgetTeamsForm form) => Arrangement is not null
+        ? ArrangeAsync(shown => shown.WithTeamsTicked(form.Kind, form.TeamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None))
         : Task.CompletedTask;
 
-    private Task UntickTeamAsync(WidgetTeamForm form) => Arrangement is { } arrangement
-        ? ArrangeAsync(arrangement.WithTeamUnticked(form.Kind, form.TeamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None))
+    private Task UntickTeamAsync(WidgetTeamForm form) => Arrangement is not null
+        ? ArrangeAsync(shown => shown.WithTeamUnticked(form.Kind, form.TeamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None))
         : Task.CompletedTask;
 
     private Task FollowOwnTeamsAsync(WidgetKind kind)
     {
-        if (Arrangement is not { } arrangement)
+        if (Arrangement is null)
             return Task.CompletedTask;
 
-        return ArrangeAsync(arrangement.FollowingOwnTeams(kind), () => HomePages.FollowOwnTeamsAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
+        return ArrangeAsync(shown => shown.FollowingOwnTeams(kind), () => HomePages.FollowOwnTeamsAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
     }
 
     private Task RemoveAsync(WidgetKind kind) => kind == WidgetKind.PrivateNotes && _privateNotes is not null ? _privateNotes.AskBeforeAsync(() => TakeOffAsync(kind)) : TakeOffAsync(kind);
@@ -294,7 +294,7 @@
         WidgetArrangement left = arrangement.Without(kind);
         int index = arrangement.Places.TakeWhile(place => place.Kind != kind).Count();
         WidgetPlace? neighbour = left.Places.ElementAtOrDefault(Math.Min(index, left.Places.Count - 1));
-        await ArrangeAsync(left, async () =>
+        await ArrangeAsync(shown => shown.Without(kind), async () =>
         {
             WidgetArrangement earlier = await HomePages.RemoveWidgetAsync(new WidgetForm { Kind = kind }, CancellationToken.None);
             PutWidgetBackForm form = new() { Kind = kind, Earlier = earlier };
@@ -305,10 +305,10 @@
 
     private async Task AddAsync(WidgetKind kind)
     {
-        if (Arrangement is not { } arrangement)
+        if (Arrangement is null)
             return;
 
-        await ArrangeAsync(arrangement.Added(kind), () => HomePages.AddWidgetAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
+        await ArrangeAsync(shown => shown.Added(kind), () => HomePages.AddWidgetAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
         _marked = kind;
         await Elements.ScrollIntoViewAsync(WidgetGrid.IdOf(kind));
         await Elements.FocusIfLostAsync(AddWidgetPane.CLOSE_ID);
@@ -319,7 +319,7 @@
         _isMenuOpen = false;
         if (Arrangement is { IsChanged: true })
         {
-            await ArrangeAsync(WidgetArrangement.START, async () =>
+            await ArrangeAsync(_ => WidgetArrangement.START, async () =>
             {
                 WidgetArrangement earlier = await HomePages.ResetAsync(CancellationToken.None);
                 UndoHomePageResetForm form = new() { Earlier = earlier };
@@ -330,28 +330,15 @@
         await Elements.FocusIfLostAsync("home-actions-button");
     }
 
-    /// <summary>Shows the page as <paramref name="next" /> at once, sends the change after those before it, and reads the arrangement again after the last.</summary>
-    private async Task ArrangeAsync(WidgetArrangement next, Func<Task> send)
+    /// <summary>Shows what <paramref name="make" /> makes of the page at once, sends the change after those before it, and reads the arrangement again.</summary>
+    private Task ArrangeAsync(Func<WidgetArrangement, WidgetArrangement> make, Func<Task> send)
     {
         _marked = null;
-        Task sending = _changes.MakeAsync(next, () => ActAsync(send, false));
-        StateHasChanged();
-        await sending;
-        if (_changes.HasSentAll)
-            await ReloadAsync();
+        return ActAsync(() => _changes.MakeAsync(make, send));
     }
 
     /// <summary>Says what a change of the Home page did and, unless <paramref name="putBack" /> is null, offers to undo it.</summary>
-    private void Offer(string words, Func<Task>? putBack)
-    {
-        UndoOffers.Offer(UndoOffer.OfArrangement(words, putBack is null ? null : UndoAsync));
-
-        async Task UndoAsync()
-        {
-            await putBack();
-            await InvokeAsync(ReloadAsync);
-        }
-    }
+    private void Offer(string words, Func<Task>? putBack) => UndoOffers.Offer(UndoOffer.OfArrangement(words, putBack) with { OnUndo = ReadAfterAsync });
 
     /// <summary>Opens the list of <paramref name="day" /> beside the page in place of what is open there, or closes it when it is open.</summary>
     private Task PickDayAsync(DateOnly day) => _pane.AskBeforeAsync(async () =>
@@ -403,6 +390,13 @@
         WidgetKind.WaitingOnOthers => _waiting?.Shown ?? [],
         _ => [],
     };
+
+    /// <summary>What the Widgets tell of the task with <paramref name="taskId" />; null when none tells enough.</summary>
+    private ToldTask? FindTold(long taskId)
+    {
+        IEnumerable<MyTaskRow> mine = [.. _attention?.Mine.YourMove ?? [], .. _waitingTasks?.Tasks.Select(task => task.Row) ?? []];
+        return mine.FirstOrDefault(row => row.Task.Id == taskId) is { } own && ToldTask.Of(own.Task, own.ProjectId) is { } told ? told with { CanChange = own.CanChange } : _deadlines?.FindTold(taskId);
+    }
 
     private void KeepLink(string linkId) => _openedLinkId = linkId;
 

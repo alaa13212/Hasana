@@ -15,24 +15,24 @@ internal sealed class ProjectSubtasks(HasanaDbContext db, ITaskRows taskRows) : 
     public async Task<IReadOnlyList<ParentTask>> ReadAsync(SubtasksRequest request, CancellationToken cancellationToken)
     {
         IQueryable<TaskHome> expanded = ExpandedIn(request);
-        List<Count> counts = await SubtasksOf(request, request.Shown)
+        List<Parent> parents = await SubtasksOf(request, request.Shown)
             .GroupBy(subtask => subtask.ParentId!.Value)
             .OrderBy(own => own.Key)
-            .Select(own => new Count(own.Key, own.Count(), expanded.Any(home => home.TaskId == own.Key)))
+            .Select(own => new Parent(own.Key, expanded.Any(home => home.TaskId == own.Key)))
             .ToListAsync(cancellationToken);
-        if (counts.Count == 0)
+        if (parents.Count == 0)
             return [];
 
-        ILookup<long?, TaskRow> rows = await ReadRowsAsync(ExpandedOf(request), request.Reader, cancellationToken);
-        return counts.Select(count => ParentOf(count, rows[count.ParentId].Where(row => !request.ListedIds.Contains(row.Id)).ToList())).Where(parent => parent.SubtaskCount > 0).ToList();
+        ILookup<long?, TaskRow> rows = await ReadRowsAsync(SubtasksOf(request, request.Shown), request.Reader, cancellationToken);
+        return parents.Select(parent => ParentOf(parent, rows[parent.ParentId].Where(row => !request.ListedIds.Contains(row.Id)).ToList())).Where(read => read.SubtaskCount > 0).ToList();
     }
 
     public async Task<IReadOnlyDictionary<long, string>> ReadParentNamesAsync(IQueryable<TaskHome> shown, ReadScope scope, CancellationToken cancellationToken) =>
         await shown.Join(db.Tasks.Where(scope.Tasks), home => home.Task.ParentId, parent => parent.Id, (home, parent) => new { home.TaskId, parent.Name })
             .ToDictionaryAsync(subtask => subtask.TaskId, subtask => subtask.Name, cancellationToken);
 
-    /// <summary>The task of <paramref name="count" /> with <paramref name="shown" />, the subtasks that show under it, which say how many there are while it is expanded.</summary>
-    private static ParentTask ParentOf(Count count, List<TaskRow> shown) => new(count.ParentId, count.IsExpanded ? shown.Count : count.Subtasks, count.IsExpanded, shown);
+    /// <summary>The task of <paramref name="parent" /> with <paramref name="shown" />, the subtasks that show under it, folded or not, which say how many there are.</summary>
+    private static ParentTask ParentOf(Parent parent, List<TaskRow> shown) => new(parent.ParentId, shown.Count, parent.IsExpanded, shown);
 
     /// <summary>The homes of the tasks shown whose subtasks the reader sees.</summary>
     private static IQueryable<TaskHome> ExpandedIn(SubtasksRequest request)
@@ -62,6 +62,6 @@ internal sealed class ProjectSubtasks(HasanaDbContext db, ITaskRows taskRows) : 
         return await taskRows.ReadGroupedAsync(new TaskRowsSource<TaskItem>(reader, ordered, subtask => subtask, subtask => subtask.ParentId), cancellationToken);
     }
 
-    /// <summary>How many subtasks a task has to expand, and whether they show.</summary>
-    private sealed record Count(long ParentId, int Subtasks, bool IsExpanded);
+    /// <summary>A task with subtasks to expand, and whether they show.</summary>
+    private sealed record Parent(long ParentId, bool IsExpanded);
 }

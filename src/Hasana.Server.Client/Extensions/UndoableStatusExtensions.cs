@@ -8,16 +8,18 @@ namespace Hasana.Server.Client.Extensions;
 public static class UndoableStatusExtensions
 {
     /// <summary>Moves a task to the status <paramref name="request" /> asks for.</summary>
-    public static async Task SetStatusAsync(this IUndoOffers offers, ITaskService tasks, StatusRequest request)
+    public static Task SetStatusAsync(this IUndoOffers offers, ITaskService tasks, StatusRequest request)
     {
         TaskStatusForm form = new() { TaskId = request.TaskId, Status = request.Status, IsNoticeHeld = true };
-        offers.OfferStatus(request.Name, await tasks.SetStatusAsync(form, CancellationToken.None));
-    }
+        return offers.OfferAsync(request.IsUndoable ? UndoOffer.OfStatus(request.Name, StatusChangeResult.Expected(request.Status, request.Before)) : null, SendAsync());
 
-    /// <summary>Offers to undo <paramref name="change" /> of the task named <paramref name="taskName" />, unless it offers no Undo.</summary>
-    private static void OfferStatus(this IUndoOffers offers, string taskName, StatusChangeResult change)
-    {
-        if (change.UndoToken is not null)
-            offers.Offer(UndoOffer.OfStatus(taskName, change));
+        async Task<UndoOffer?> SendAsync()
+        {
+            if (request.ConfirmAsync is { } confirm && !await confirm())
+                return null;
+
+            StatusChangeResult changed = await tasks.SetStatusAsync(form, CancellationToken.None);
+            return changed.UndoToken is null ? null : UndoOffer.OfStatus(request.Name, changed);
+        }
     }
 }

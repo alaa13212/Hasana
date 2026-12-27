@@ -8,7 +8,7 @@ using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Triage;
 
-internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, ITaskUndoService undo, IUndoOffers offers, IStringLocalizer<Strings> localizer) : ITriage
+internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, IUndoOffers offers, IStringLocalizer<Strings> localizer) : ITriage
 {
     private readonly Dictionary<long, string> _reasons = [];
     private ITriageList? _list;
@@ -61,7 +61,7 @@ internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, 
         if (_list is not { } list || IntakePlace.Find(list.Groups, task.Id)?.LeftFor(move.AssigneeId) is not { } place)
             return SendAsync(move, offer => offer);
 
-        return list.TakeOffAsync(task.Id, new IntakeChange(place.TakeFrom, () => SendAsync(move, offer => offer with { PutBack = () => PutBackAsync(place, offer.UndoToken!.Value) })));
+        return list.TakeOffAsync(task.Id, new IntakeChange(place.TakeFrom, () => SendAsync(move, offer => offer with { OnUndo = undoing => PutBackAsync(place, undoing) })));
     }
 
     private async Task SendAsync(Move move, Func<UndoOffer, UndoOffer> asOffered)
@@ -70,10 +70,8 @@ internal sealed class IntakeTriaging(ITaskService tasks, IIntakeService intake, 
             offers.Offer(asOffered(offer));
     }
 
-    /// <summary>Undoes the change of <paramref name="token" />, putting its item back where <paramref name="place" /> says while a list shows.</summary>
-    private Task PutBackAsync(IntakePlace place, Guid token) => _list is { } list
-        ? list.PutBackAsync(place.Row.Id, new IntakeChange(place.PutBackIn, () => undo.UndoAsync(token, CancellationToken.None)))
-        : undo.UndoAsync(token, CancellationToken.None);
+    /// <summary>Puts an item back where <paramref name="place" /> says, on the list that shows by now, while <paramref name="undoing" /> undoes what took it off.</summary>
+    private Task PutBackAsync(IntakePlace place, Task undoing) => _list?.PutBackAsync(place.Row.Id, new IntakeChange(place.PutBackIn, () => undoing)) ?? undoing;
 
     /// <summary>What sends an item out of an Intake and gives the offer to undo it, null for none, and the id of the person it goes to; null for nobody.</summary>
     private readonly record struct Move(long? AssigneeId, Func<Task<UndoOffer?>> SendAsync);

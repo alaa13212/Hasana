@@ -23,7 +23,8 @@
 </div>
 
 @code {
-    private const string AGENDA_ID = "timeline-agenda";
+    /// <summary>The element id of the agenda.</summary>
+    public const string AGENDA_ID = "timeline-agenda";
 
     private IReadOnlyList<AgendaWeek> _weeks = [];
     private IReadOnlyList<AgendaEntry> _unscheduled = [];

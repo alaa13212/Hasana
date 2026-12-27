@@ -3,7 +3,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="@Id" Count="Count">
+<WidgetFrame Id="@Id" Count="Count" IsQuiet="Items is { Count: 0 } && Count == 0 && !HasOther">
     @{ IReadOnlyList<TItem>? shown = Shown; }
     @ChildContent(shown)
     @if (shown is not null && Count > shown.Count)
@@ -49,6 +49,10 @@
     /// <summary>What stands under the list; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Footer { get; set; }
+
+    /// <summary>Whether the Widget shows something beside its items, such as a count of private ones.</summary>
+    [Parameter]
+    public bool HasOther { get; set; }
 
     /// <summary>The element id of what opens an item.</summary>
     [Parameter, EditorRequired]

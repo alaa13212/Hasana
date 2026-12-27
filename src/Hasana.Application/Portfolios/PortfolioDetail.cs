@@ -50,12 +50,29 @@ public sealed record PortfolioDetail(
         return this with { Projects = Projects.Select(row => row == before ? after : row).ToList(), Rollup = Rollup.WithChange(before.Headline, after.Headline) };
     }
 
+    /// <summary>The page with another visibility.</summary>
+    public PortfolioDetail With(ItemVisibility visibility) => this with { Visibility = visibility };
+
+    /// <summary>The page with <paramref name="fields" /> as its Portfolio fields.</summary>
+    public PortfolioDetail With(IReadOnlyList<PortfolioFieldSummary> fields) => this with { Fields = fields };
+
+    /// <summary>The page with <paramref name="project" /> just added to it, last.</summary>
+    public PortfolioDetail With(ProjectSummary project) =>
+        Projects.Any(row => row.ProjectId == project.Id) ? this : this with { Projects = [.. Projects, PortfolioProjectRow.FromAdded(project)] };
+
+    /// <summary>The page with <paramref name="portfolio" /> just nested in it, last.</summary>
+    public PortfolioDetail With(PortfolioSummary portfolio) =>
+        Portfolios.Any(row => row.PortfolioId == portfolio.Id) ? this : this with { Portfolios = [.. Portfolios, NestedPortfolioRow.FromAdded(portfolio)] };
+
     /// <summary>The page without the item listed by <paramref name="itemId" />.</summary>
     public PortfolioDetail Without(long itemId) => this with
     {
         Portfolios = Portfolios.Where(row => row.ItemId != itemId).ToList(),
         Projects = Projects.Where(row => row.ItemId != itemId).ToList(),
     };
+
+    /// <summary>The page of the portfolio renamed to <paramref name="name" />.</summary>
+    public PortfolioDetail Renamed(string name) => this with { Name = name };
 
     /// <summary>The page with a nested portfolio or project moved as <paramref name="move" /> asks.</summary>
     public PortfolioDetail With(MovePortfolioItemForm move) => this with

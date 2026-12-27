@@ -10,7 +10,6 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -127,6 +126,33 @@ public sealed class FilterScreenTests : LocalisedContextBase
         FilterCondition assignee = Assert.Single(Written()!.Conditions);
         Assert.Equal((FilterField.Assignee, "7"), (assignee.Field, Assert.Single(assignee.Values)));
         Assert.Equal("false", page.Find("#filter-button").GetAttribute("aria-expanded"));
+    }
+
+    [Theory]
+    [InlineData("en", "overdue", "Late (excluding review wait)", "late is true")]
+    [InlineData("en", "nobody", "No assignee", "assignee is empty")]
+    [InlineData("en", "this week", "Due date: This week", "due date this week")]
+    [InlineData("ar", "لا أحد", "غير مُسنَدة", "assignee is empty")]
+    [InlineData("ar", "هذا الأسبوع", "تاريخ الاستحقاق: هذا الأسبوع", "due date this week")]
+    public void Everyday_words_find_a_whole_condition(string code, string words, string offered, string expected)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+
+        page.Find("#filter-field-search").Input(words);
+        Assert.Equal(offered, Plain(page.Find("#filter-field-options .is-highlighted").TextContent));
+        page.Find("#filter-field-search").KeyDown("Enter");
+
+        FilterCondition condition = Assert.Single(Written()!.Conditions);
+        string written = condition switch
+        {
+            { Field: FilterField.Late } => "late is true",
+            { Field: FilterField.Assignee, Operator: FilterOperator.IsEmpty } => "assignee is empty",
+            { Field: FilterField.DueDate, Operator: FilterOperator.Is, Date.Kind: RelativeDay.ThisWeek } => "due date this week",
+            _ => condition.Field.ToString(),
+        };
+        Assert.Equal(expected, written);
     }
 
     [Fact]
@@ -366,18 +392,19 @@ public sealed class FilterScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Escape_in_the_tasks_found_for_a_chip_closes_them_and_leaves_the_chip_open()
+    public void The_tasks_of_a_chip_are_searched_and_picked_right_in_it()
     {
-        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
-        IRenderedComponent<SearchPage> page = ShowFiltered(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["7"] });
+        Server.Answer<ISearchService, SearchSuggestForm, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default),
+            form => form.Text.Length == 0 ? [new SearchSuggestion(7, "Light the set"), new SearchSuggestion(8, "Cut the reel")] : [new SearchSuggestion(31, "Sew the cape")]);
+        IRenderedComponent<SearchPage> page = ShowFiltered(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["8"] });
+
         page.Find("#filter-chip-0-button").Click();
-        page.SearchFor("filter-chip-0-tasks-picker", "cape");
-        Assert.Single(page.FindAll("#filter-chip-0-tasks-picker-menu"));
+        Assert.Equal(["8", "7"], page.FindAll("#filter-chip-0-tasks-options [role=option]").Select(option => option.Id!["filter-chip-0-tasks-".Length..]));
+        Assert.Equal("true", page.Find("#filter-chip-0-tasks-8").GetAttribute("aria-selected"));
+        page.Find("#filter-chip-0-tasks-search").Input("cape");
+        page.Find("#filter-chip-0-tasks-31").Click();
 
-        page.Find("#filter-chip-0-tasks-picker-option-0").KeyDown("Escape");
-
-        Assert.Empty(page.FindAll("#filter-chip-0-tasks-picker-menu"));
-        Assert.Equal("true", page.Find("#filter-chip-0-button").GetAttribute("aria-expanded"));
+        Assert.Equal(["8", "31"], Assert.IsType<FilterCondition>(Written()!.Conditions[0]).Values);
     }
 
     private IRenderedComponent<SearchPage> ShowFiltered(params FilterCondition[] conditions)

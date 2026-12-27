@@ -1,0 +1,11 @@
+@using Hasana.Application.Search
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="found-excerpt"><span class="found-place">@Localizer.Name(Excerpt.Place)</span><bdi dir="auto">@Excerpt.Before<mark>@Excerpt.Match</mark>@Excerpt.After</bdi></span>
+
+@code {
+    /// <summary>Where a task has a word of the search that its name lacks.</summary>
+    [Parameter, EditorRequired]
+    public SearchExcerpt Excerpt { get; set; } = null!;
+}

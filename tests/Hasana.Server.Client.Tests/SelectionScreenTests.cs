@@ -17,6 +17,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -79,6 +80,60 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         Assert.Empty(_mouse.SelectedIds);
         Assert.Empty(page.FindAll("#selection-bar"));
         Assert.Null(_keyboard.Highlighted);
+    }
+
+    [Fact]
+    public async Task A_right_click_on_a_selected_task_acts_on_all_and_one_beside_them_ends_the_Selection()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        Assert.Equal("2 tasks selected", page.Find("#row-menu > .menu-heading").TextContent);
+        Assert.Equal(["task-11", "task-12"], _mouse.SelectedIds);
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-14", 0, 0)));
+
+        Assert.Empty(_mouse.SelectedIds);
+        Assert.Equal("task-14", _keyboard.Highlighted);
+    }
+
+    [Fact]
+    public async Task The_menu_of_selected_tasks_lists_the_main_actions_before_their_standing_is_read_and_keeps_them_in_place()
+    {
+        TaskCompletionSource<SelectionStanding> reading = Server.Hold<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        _ = page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        page.WaitForAssertion(() => Assert.Equal(["Mark complete", "Mark in progress", "Pick the assignee", "Assign to me", "Set the dates"], NamesInMenu()));
+        IReadOnlyList<string> atOnce = NamesInMenu();
+        reading.SetResult(Named("Task 11") with { Blocked = [new BlockedAction(SelectionAction.Claim, [new BlockingTask(11, "Task 11", Refusal.ClaimNotAllowed)])] });
+        page.WaitForAssertion(() => Assert.Contains("Copy names and links", NamesInMenu()));
+        Assert.Equal(atOnce, NamesInMenu().Take(atOnce.Count));
+
+        IReadOnlyList<string> NamesInMenu() => page.FindAll("#row-menu > .btn span:not(.palette-keys)").Select(name => name.TextContent.Trim()).ToList();
+    }
+
+    [Fact]
+    public async Task The_menu_of_selected_tasks_leaves_out_at_once_what_a_row_tells_is_not_allowed()
+    {
+        Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(
+            service => service.GetRowRightsAsync(default!, default),
+            [
+                new TaskRowRights(11, true, new TaskDateRights(11, true, true, "Design")),
+                new TaskRowRights(12, true, new TaskDateRights(12, false, false, "Design")),
+            ]);
+        Server.Hold<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        _ = page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        page.WaitForAssertion(() => Assert.Contains("Pick the assignee", page.Find("#row-menu").TextContent));
+        Assert.DoesNotContain("Set the dates", page.Find("#row-menu").TextContent);
     }
 
     [Fact]

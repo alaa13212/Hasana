@@ -101,6 +101,23 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Assert.EndsWith(name[^3..], sent[1].Name);
     }
 
+    [Fact]
+    public void A_copy_of_a_rule_is_listed_before_the_server_answers_and_goes_when_it_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> copying = Server.Hold<IRuleService, long>(service => service.DuplicateRuleAsync(default!, default));
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        int count = page.FindAll("#rules > li").Count;
+        page.Find($"#rule-actions-{CLOSES}-button").Click();
+
+        page.Find($"#rule-duplicate-{CLOSES}").Click();
+
+        Assert.Equal(count + 1, page.FindAll("#rules > li").Count);
+        copying.SetException(new RefusedException(Refusal.UnknownRule));
+        page.WaitForAssertion(() => Assert.Equal(count, page.FindAll("#rules > li").Count));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_full_project_offers_no_copy(string code)

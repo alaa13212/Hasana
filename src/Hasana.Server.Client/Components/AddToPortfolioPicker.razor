@@ -1,0 +1,70 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@inject IPortfolioService PortfolioService
+@inject IProjectService ProjectService
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="Candidate" Id="add-to-portfolio" Class="add-picked" ButtonClass="btn btn-primary btn-sm" Label="@Localizer["AddToPortfolio"]" Items="Candidates" ItemText="TextOf"
+                GroupText="@(candidate => Localizer[candidate.IsPortfolio ? "Portfolios" : "Projects"].Value)" ItemDetail="candidate => candidate.TeamName" SearchLabel="@Localizer["FindToAddToPortfolio"]"
+                EmptyText="@Localizer["NothingToPick"]" EmptyIcon="IconName.Plus" IsReading="_candidates is null" OnOpening="LoadAsync" ValueChanged="PickAsync">
+    <Leading Context="candidate">
+        <NameTile ItemId="candidate.Id" Name="@candidate.Name" IsSmall="true"/>
+    </Leading>
+</PropertyPicker>
+
+@code {
+    private IReadOnlyList<Candidate>? _candidates;
+
+    /// <summary>The portfolio added to.</summary>
+    [Parameter, EditorRequired]
+    public PortfolioDetail Detail { get; set; } = null!;
+
+    /// <summary>Runs with the project the person picks.</summary>
+    [Parameter]
+    public EventCallback<ProjectSummary> OnProject { get; set; }
+
+    /// <summary>Runs with the portfolio the person picks.</summary>
+    [Parameter]
+    public EventCallback<PortfolioSummary> OnPortfolio { get; set; }
+
+    /// <summary>What the portfolio does not list yet: the projects, then the other portfolios.</summary>
+    private IReadOnlyList<Candidate> Candidates => (_candidates ?? []).Where(IsUnlisted).ToList();
+
+    protected override Task OnInitializedAsync() => Task.CompletedTask;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<IReadOnlyList<ProjectSummary>> projects = ProjectService.GetProjectsAsync(cancellationToken);
+        Task<IReadOnlyList<PortfolioSummary>> portfolios = PortfolioService.GetPortfoliosAsync(cancellationToken);
+        await Task.WhenAll(projects, portfolios);
+        _candidates =
+        [
+            .. (await projects).Where(project => !project.IsArchived).Select(project => new Candidate(project, null)),
+            .. (await portfolios).Select(portfolio => new Candidate(null, portfolio)),
+        ];
+    }
+
+    private bool IsUnlisted(Candidate candidate) => candidate.IsPortfolio
+        ? candidate.Id != Detail.Id && Detail.Portfolios.All(row => row.PortfolioId != candidate.Id)
+        : Detail.Projects.All(row => row.ProjectId != candidate.Id);
+
+    private string TextOf(Candidate? candidate) => candidate?.Name ?? Localizer["AddToPortfolio"];
+
+    private Task PickAsync(Candidate? candidate) =>
+        candidate?.Project is { } project ? OnProject.InvokeAsync(project)
+        : candidate?.Portfolio is { } portfolio ? OnPortfolio.InvokeAsync(portfolio)
+        : Task.CompletedTask;
+
+    /// <summary>A project or a portfolio that may be picked; one of the two is null.</summary>
+    private sealed record Candidate(ProjectSummary? Project, PortfolioSummary? Portfolio)
+    {
+        public bool IsPortfolio => Portfolio is not null;
+
+        public long Id => Project?.Id ?? Portfolio!.Id;
+
+        public string Name => Project?.Name ?? Portfolio!.Name;
+
+        public string TeamName => Project?.TeamName ?? Portfolio!.TeamName;
+    }
+}

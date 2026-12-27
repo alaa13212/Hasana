@@ -54,7 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserViewer, BrowserViewer>();
         services.AddScoped<IViewerRequests, ViewerRequests>();
         services.AddSingleton<IFormatter, Formatter>();
-        services.AddScoped<IPinnedProjects, PinnedProjects>();
+        services.AddScoped<IPins, Pins>();
         services.AddScoped<IOfferedForms, OfferedForms>();
         services.AddScoped<IRuleUseLookup, RuleUseLookup>();
         services.AddScoped<IRecentItems, RecentItems>();
@@ -74,13 +74,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEarlyAnswers>(provider => provider.GetRequiredService<EarlyAnswers>());
         services.AddScoped<IFirstReads, FirstReads>();
         services.AddScoped<ITaskPaneOpening, TaskPaneOpening>();
+        services.AddScoped<IPageReads, PageReads>();
+        services.AddScoped<IPageCardReads, PageCardReads>();
+        services.AddScoped<IReadingAhead, ReadingAhead>();
         services.AddScoped<IRemoteServiceInvoker>(provider =>
         {
             TimeProvider clock = provider.GetRequiredService<TimeProvider>();
             RecentAnswers recent = new(new CopiedReads(provider.GetRequiredService<EarlyAnswers>(), provider.GetRequiredService<IConnection>(), provider.GetRequiredService<IDeviceCopies>(), clock), clock);
-            provider.GetRequiredService<IChangeFeed>().Heard += recent.ForgetAtChange;
+            provider.GetRequiredService<IChangeFeed>().Heard += recent.OutdateAtChange;
             return recent;
         });
+        services.AddScoped<IShownBefore, ShownBefore>();
+        services.AddScoped<IKnownNames, KnownNames>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserAppearance, BrowserAppearance>();
         services.AddSingleton<IInboxCount, InboxCount>();
@@ -96,6 +101,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectEditor, ProjectEditor>();
         services.AddScoped<IGoalEditor, GoalEditor>();
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
+        services.AddScoped<IUndoableCopies, UndoableCopies>();
         services.AddScoped<ITriage, IntakeTriaging>();
         services.AddSingleton<IChangeFeed>(provider =>
         {

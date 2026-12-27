@@ -22,6 +22,10 @@ public sealed record ProjectHeadline(
         new(project.Kind, project.IsCompleted, readout.Tally.TaskCount, readout.Tally.CompletedTaskCount, readout.Tally.Status, project.TargetFinish,
             project.IsLateOn(readout.Today), readout.Backlog);
 
+    /// <summary>The headline of <paramref name="project" />, a Backlog's without its Backlog health.</summary>
+    public static ProjectHeadline From(ProjectSummary project) =>
+        new(project.Kind, project.IsCompleted, project.Tally?.TaskCount ?? 0, project.Tally?.CompletedTaskCount ?? 0, project.Status, project.TargetFinish, project.IsLate, null);
+
     /// <summary>Whether a portfolio counts the project by <paramref name="standing" />.</summary>
     public bool IsCountedAs(PortfolioStanding standing) => standing switch
     {

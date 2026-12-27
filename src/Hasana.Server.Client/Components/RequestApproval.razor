@@ -45,6 +45,7 @@
             else
             {
                 <ReviewRequestFields @key="Model" Request="(RequestApprovalForm)Model" Options="_options" Review="Detail.Review" IsTyped="Picked.TypeId is not null"/>
+                <TextField @key="@((Model, true))" Id="review-note" Label="@Localizer["NoteToReviewers"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="((RequestApprovalForm)Model).Note"/>
             }
         </ChildContent>
     </InlineForm>
@@ -229,7 +230,7 @@
 
         RequestApprovalForm review = (RequestApprovalForm)request;
         review.TaskId = Detail.Id;
-        List<DeliverableView> deliverables = review.Deliverables.Select(ViewOf).ToList();
+        List<DeliverableView> deliverables = review.Deliverables.Select((form, place) => ViewOf(form, place).Noting(review.Note.Trim())).ToList();
         return Changes.MakeAsync(task => task.AskedToReview(deliverables), () => Reviews.RequestApprovalAsync(review, CancellationToken.None));
     }
 

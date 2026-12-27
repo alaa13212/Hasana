@@ -9,7 +9,7 @@
 }
 else if (IsRenaming)
 {
-    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@(BoxLabel ?? Localizer["SectionName"])" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done"
+    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@(BoxLabel ?? Localizer["SectionName"])" placeholder="@Placeholder" maxlength="@MaxLength" enterkeyhint="done"
            @bind="_typed" @bind:event="oninput" @onkeydown="EndOnKeyAsync" @onkeydown:stopPropagation @onblur="SaveAsync"/>
 }
 else
@@ -41,6 +41,10 @@ else
     [Parameter]
     public EventCallback<bool> IsRenamingChanged { get; set; }
 
+    /// <summary>What the box begins with in place of the name, such as words refused before; null for the name.</summary>
+    [Parameter]
+    public string? BegunName { get; set; }
+
     /// <summary>What the box is called; null for the name of a section.</summary>
     [Parameter]
     public string? BoxLabel { get; set; }
@@ -49,13 +53,20 @@ else
     [Parameter]
     public string? RenameLabel { get; set; }
 
+    /// <summary>What the box says while it is empty; null for nothing.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public int MaxLength { get; set; } = DisplayName.MAX_LENGTH;
+
     private string BoxId => $"{Id}-name";
 
     public override Task SetParametersAsync(ParameterView parameters)
     {
         if (!IsRenaming && parameters.TryGetValue(nameof(IsRenaming), out bool isRenaming) && isRenaming)
         {
-            _typed = parameters.GetValueOrDefault(nameof(Name), Name);
+            _typed = parameters.GetValueOrDefault<string>(nameof(BegunName)) ?? parameters.GetValueOrDefault(nameof(Name), Name);
             _isBoxDue = true;
         }
 

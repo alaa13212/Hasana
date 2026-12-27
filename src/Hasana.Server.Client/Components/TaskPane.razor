@@ -3,6 +3,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using System.Globalization
 @using Hasana.Application.Attachments
+@using Hasana.Application.Comments
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
 @using Hasana.Application.Rules
@@ -36,6 +37,7 @@
 @inject IQuickTaskActions QuickActions
 @inject IShortcuts Shortcuts
 @inject IUndoableAssignments UndoableAssignments
+@inject IUndoableCopies Copies
 @inject IDeletionService Deletion
 @inject IOrganisationCalendar OrganisationCalendar
 @inject ISelection Selection
@@ -43,9 +45,10 @@
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
 @inject NavigationManager Navigation
+@inject IKnownNames Names
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_parent is { Id: var watchedParentId })
+@if (Parent is { Id: var watchedParentId })
 {
     <LiveWatch Item="@(new LiveItem(LiveItemKind.Task, watchedParentId))" OnChanged="_refresh.HearAsync"/>
 }
@@ -101,7 +104,7 @@
                 @if (standing.CanHandOff)
                 {
                     <SendToTeamDialog Id="@HAND_OFF_ID" Shortcut="Shortcut.HandOffTask" TeamFieldId="hand-off-team" Title="@Localizer["HandOff"]" TeamLabel="@Localizer["HandOffTo"]" ButtonClass="btn-ghost btn-sm justify-start"
-                                      Detail="menued" Teams="_candidates.Destinations" Send="HandOffAsync" OnSent="() => _isMenuOpen = false"/>
+                                      Detail="menued" Teams="Candidates.Destinations" Send="HandOffAsync" OnSent="() => _isMenuOpen = false"/>
                 }
                 @if (menued.CanReturn)
                 {
@@ -123,6 +126,10 @@
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestone(!menued.IsMilestone)"/>
                 }
+                @if (menued.CanDuplicate)
+                {
+                    <ActionButton Id="duplicate-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["DuplicateTask"]" OnClick="Duplicate"/>
+                }
                 @if (SaveTaskAsTemplateDialog.HomesFor(menued).Count > 0)
                 {
                     <SaveTaskAsTemplateDialog Detail="menued" OpenedFromProjectId="ProjectId" OnDone="() => _isMenuOpen = false"/>
@@ -140,12 +147,16 @@
     <Head>
         <SelectionNote/>
         <StatusGuard @ref="_guard" OnApproved="SetStatus"/>
-        @if (Shown?.ParentId is { } parentId && _parent is not null)
+        @if (Shown?.ParentId is { } parentId && Parent is not null)
         {
             <button id="subtask-of" type="button" class="subtask-of" @onclick="() => LeaveForAsync(parentId)">
                 <Icon Name="IconName.ArrowBackUp" Class="size-4 shrink-0"/>
-                <span>@Localizer.WithUserText("SubtaskOf", _parent.Name)</span>
+                <span>@Localizer.WithUserText("SubtaskOf", Parent.Name)</span>
             </button>
+        }
+        @if (Shown is null && !_isMissing && _knownName is { } known)
+        {
+            <KnownTaskTitle Name="@known" Row="_knownRow"/>
         }
         @if (Shown is { } titled && Standing is { } standing)
         {
@@ -201,6 +212,10 @@
             }
             else if (Shown is not { } task)
             {
+                @if (_knownRow is { } known)
+                {
+                    <KnownTaskProperties Row="known"/>
+                }
                 <Loading/>
             }
             else if (task.IsBeingDeleted)
@@ -217,7 +232,7 @@
                 {
                     <p id="outside-note" class="outside-note text-muted text-sm" role="note">@Localizer["OutsideRequestNote"]</p>
                 }
-                <TaskTriage @ref="_triage" Detail="LastRead" Changes="_changes" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
+                <TaskTriage @ref="_triage" Detail="LastRead" Changes="_changes" Teams="Candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (IsReviewAwaited(task))
                 {
                     <TaskReview @key="REVIEW_KEY" Detail="task" Changes="_changes" ProjectId="MentionProjectId" Class="pane-attention" OnChanged="ReloadPaneAsync"/>
@@ -237,7 +252,7 @@
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
-                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="_candidates" OnAssign="form => Assign(form)"/>
+                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="Candidates" OnAssign="form => Assign(form)"/>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && Standing?.OwnChoice is { } own)
                                 {
                                     <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Shortcut="Shortcut.AssignToMe" Text="@Localizer["AssignToMe"]" OnClick="() => Make(TaskAssigned(own.FormFor(TaskId)), () => SendAssignmentAsync(Asked(own.FormFor(TaskId))))"/>
@@ -267,10 +282,10 @@
                             <p id="task-suggested" class="text-muted text-sm">@Localizer.WithUserText("SuggestedAssigneeIs", suggested.Name)</p>
                         }
                     </PageSection>
-                    @if (task.CanAssign && _candidates.Destinations.Count > 0)
+                    @if (task.CanAssign && Candidates.Destinations.Count > 0)
                     {
                         <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
-                            <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" ItemNote="@(teamId => Localizer.NeedsFormNote(_candidates.Destinations, teamId))" SearchLabel="@Localizer["FindTeam"]"
+                            <PropertyPicker TValue="long?" Id="task-team" Label="@Localizer["AssigneeTeam"]" Items="TeamIds" ItemText="TeamText" ItemNote="@(teamId => Localizer.NeedsFormNote(Candidates.Destinations, teamId))" SearchLabel="@Localizer["FindTeam"]"
                                             EmptyIcon="IconName.Teams" Value="task.AssigneeTeam?.Id" ValueChanged="AssignTeam"/>
                         </PageSection>
                     }
@@ -343,9 +358,15 @@
 
                 <TaskWizardRounds Detail="LastRead" OnChanged="ReloadPaneAsync"/>
 
-                <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                @if (task.CanEdit || task.DescriptionHtml.Length > 0)
+                {
+                    <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
+                }
 
-                <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                @if (task.CanEdit || task.SubtaskSections.Count > 1 || task.Subtasks.Count > 0)
+                {
+                    <SubtaskList Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                }
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
@@ -363,12 +384,16 @@
 
                 <TaskRelated Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 <TaskRecordedDecisions @ref="_recordedDecisions" Detail="LastRead" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
-                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
+                <TaskFeed @ref="_feed" TaskId="TaskId" ProjectId="MentionProjectId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnQuote="comment => _composer!.QuoteAsync(comment)" OnNewCounted="count => _newCount = count" OnChanged="ReloadPaneAsync"/>
             }
         </div>
         @if (Shown is { IsBeingDeleted: false })
         {
             <footer class="task-pane-foot">
+                @if (_newCount > 0)
+                {
+                    <ActionButton Id="task-feed-to-new" Class="btn-primary btn-sm feed-to-new" Text="@Localizer["NewEntriesCount", _newCount]" LeadingIcon="IconName.ArrowDown" OnClick="() => _feed!.GoToNewAsync()"/>
+                }
                 <CommentComposer @ref="_composer" TaskId="TaskId" ProjectId="MentionProjectId" Add="(written, send) => _feed!.AddAsync(written, send)" OnAdded="RefreshAsync"/>
             </footer>
         }
@@ -413,12 +438,19 @@
     private LiveWatches _watches = null!;
     private SharedRefresh _refresh = null!;
 
+    /// <summary>Whether what the pane reads next is answered already.</summary>
+    private bool _isNewerRead;
+
     /// <summary>The read of the organisation's calendar, which the task waits for before it shows.</summary>
     private Task _calendarRead = Task.CompletedTask;
 
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
+
+    /// <summary>How many new entries of the activity the person has not come to.</summary>
+    private int _newCount;
+
     private TaskTriage? _triage;
     private MoreActionsMenu? _menu;
     private TaskTags? _tags;
@@ -426,8 +458,12 @@
     private TaskProjects? _projects;
     private CommentComposer? _composer;
     private ShownWithChanges<TaskDetail> _changes = null!;
-    private TaskDetail? _parent;
-    private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
+    private ShownWithChanges<TaskSurroundings> _surroundings = null!;
+
+    /// <summary>The row that the task was opened from, and its name where only that is known; null for a task not known before it was read.</summary>
+    private TaskRow? _knownRow;
+    private string? _knownName;
+
     private bool _isMissing;
     private long _fetchCount;
     private long _shownFetch;
@@ -481,15 +517,19 @@
     private long? MentionProjectId => ProjectId ?? (Shown!.ProjectName is null ? Shown.Homes.FirstOrDefault()?.ProjectId : Shown.ProjectId);
 
     /// <summary>No team while the task has none, then every team.</summary>
-    private IReadOnlyList<long?> TeamIds => [.. Shown!.AssigneeTeam is null ? new long?[] { null } : [], .. _candidates.Destinations.Select(team => (long?)team.Id)];
+    private IReadOnlyList<long?> TeamIds => [.. Shown!.AssigneeTeam is null ? new long?[] { null } : [], .. Candidates.Destinations.Select(team => (long?)team.Id)];
 
     /// <summary>The task with the changes made in the pane; null while it is read and when it is missing.</summary>
     private TaskDetail? Shown => _changes.Shown;
 
+    private TaskDetail? Parent => _surroundings.Shown?.Parent;
+
+    private AssigneeCandidates Candidates => _surroundings.Shown?.Candidates ?? AssigneeCandidates.NONE;
+
     /// <summary>The task as last read, for the parts that ask the server for more with every new read.</summary>
     private TaskDetail LastRead => _changes.Read!;
 
-    public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, _candidates, Me?.Id);
+    public TaskStanding? Standing => Shown is null or { IsBeingDeleted: true } ? null : new TaskStanding(Shown, Candidates, Me?.Id);
 
     public override async ValueTask DisposeAsync()
     {
@@ -499,6 +539,8 @@
         await _watches.DisposeAsync();
         await base.DisposeAsync();
     }
+
+    public Task CloseAsync() => InvokeAsync(OnClose.InvokeAsync);
 
     public Task ActAsync(TaskAction action) => _presses.RunAsync(() => ActNowAsync(action));
 
@@ -513,8 +555,18 @@
 
     protected override void OnInitialized()
     {
-        _changes = new ShownWithChanges<TaskDetail>(StateHasChanged, made => RunAside(() => OnMade.InvokeAsync(made)));
+        _changes = new ShownWithChanges<TaskDetail>(StateHasChanged, made => RunAside(() => OnMade.InvokeAsync(made))) { WithRow = TaskListChanges.WithRow };
+        _surroundings = new ShownWithChanges<TaskSurroundings>(StateHasChanged);
         _refresh = new SharedRefresh(ReadAgainAsync, EarlyAnswers, Clock);
+        _surroundings.Resume(Before, TaskId);
+        if (_changes.Resume(Before, TaskId))
+        {
+            ResetName();
+            return;
+        }
+
+        _knownRow = Before.FindRow(TaskId);
+        _knownName = _knownRow?.Name ?? Names.Find(Navigation.PathAndQuery());
     }
 
     protected override async Task OnInitializedAsync()
@@ -525,13 +577,17 @@
             _awaited.Add(awaited);
 
         _watches = new LiveWatches(LiveFeed);
-        await WatchAsync();
-        BeginOpening();
+        long readAt = Opening.Begin(Query, () => InvokeAsync(ShowNewerAsync));
+        Task watching = WatchAsync(readAt);
         _calendarRead = OrganisationCalendar.ReadAsync(CancellationToken.None);
+        bool isKept = Shown is not null;
         if (!await FetchAsync())
             return;
 
-        ResetName();
+        if (!isKept || _nameGuard.ShouldFill(Shown!.Name, _name.Name))
+            ResetName();
+
+        await watching;
         if (Me is not null)
             await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Task, TaskId));
     }
@@ -579,7 +635,7 @@
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private static bool HasMenu(TaskStanding standing) =>
-        standing.Task.CanDelete || standing.Task.CanMarkMilestone || standing.Task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0
+        standing.Task.CanDelete || standing.Task.CanDuplicate || standing.Task.CanMarkMilestone || standing.Task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0
         || (standing.Task.CanEdit && IsAttentionAwaited(standing.Task)) || standing.CanStop;
 
     /// <summary>A count after a section's heading.</summary>
@@ -609,10 +665,13 @@
                 await RequestStatusAsync(statusOf(standing));
                 return true;
             case { ControlId: null } when action.Is(TaskAction.COPY_LINK):
-                await QuickActions.RunAsync(action, standing);
+                await QuickActions.RunAsync(new AskedAction(action, standing));
+                return true;
+            case { ControlId: null } when action.Is(TaskAction.DUPLICATE):
+                Duplicate();
                 return true;
             case { ControlId: null }:
-                Make(MadeBy(action, standing), () => QuickActions.RunAsync(action, standing));
+                Make(MadeBy(action, standing), () => QuickActions.RunAsync(new AskedAction(action, standing)));
                 return true;
             case { ControlId: GiveVerdict.FIELD_ID } when standing.AnswerableDeliverableId is { } deliverableId:
                 await Elements.FocusAsync(GiveVerdict.ApproveIdOf(deliverableId));
@@ -648,12 +707,22 @@
     /// <summary>Reads the task and its feed again, leaving alone a name or description being typed.</summary>
     private Task RefreshAsync() => _refresh.AskAsync();
 
-    /// <summary>Asks in one call for all the pane shows.</summary>
-    private void BeginOpening() => Opening.Begin(new TaskPaneQuery { TaskId = TaskId, OpenedFromProjectId = ProjectId });
+    /// <summary>What asks in one call for all the pane shows.</summary>
+    private TaskPaneQuery Query => new() { TaskId = TaskId, OpenedFromProjectId = ProjectId };
+
+    /// <summary>Shows what Hasana answered since the pane opened with what was read before.</summary>
+    private Task ShowNewerAsync()
+    {
+        _isNewerRead = true;
+        return RefreshAsync();
+    }
 
     private async Task ReadAgainAsync()
     {
-        BeginOpening();
+        if (!_isNewerRead)
+            Opening.Begin(Query);
+
+        _isNewerRead = false;
         bool wasMissing = _isMissing;
         if (await FetchAsync() && (wasMissing || _nameGuard.ShouldFill(Shown!.Name, _name.Name)))
             ResetName();
@@ -693,11 +762,12 @@
     }
 
     /// <summary>Watches the task, and the person's drafts until the pane has read them.</summary>
-    private async Task WatchAsync()
+    /// <param name="readAt">The clock's timestamp when their read began.</param>
+    private async Task WatchAsync(long readAt)
     {
-        Task task = _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, _refresh.HearAsync));
+        Task task = _watches.AddAsync(new ReadItem(new LiveItem(LiveItemKind.Task, TaskId), readAt), EventCallback.Factory.Create(this, _refresh.HearAsync));
         if (Me is not null)
-            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), new EventCallback(null, Opening.Forget));
+            await _watches.AddAsync(new ReadItem(new LiveItem(LiveItemKind.Drafts, Me.Id), readAt), new EventCallback(null, Opening.Forget));
 
         await task;
     }
@@ -727,8 +797,7 @@
             }
 
             _shownFetch = fetch;
-            _parent = parent;
-            _candidates = candidates;
+            _surroundings.Take(new TaskSurroundings(parent, candidates));
             _copiedAt = reading.CopiedAt;
             AwaitNewer(reading);
         }
@@ -749,8 +818,7 @@
             _shownFetch = fetch;
             _copiedAt = null;
             _changes.Clear();
-            _parent = null;
-            _candidates = AssigneeCandidates.NONE;
+            _surroundings.Clear();
             _name.Name = string.Empty;
             _return.Note = string.Empty;
             _isMissing = true;
@@ -801,6 +869,21 @@
         Make(task => task.Deleted(), () => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
     }
 
+    /// <summary>Duplicates the task and opens the copy, unless the person has left the task by then.</summary>
+    private void Duplicate()
+    {
+        _isMenuOpen = false;
+        TaskDetail task = Shown!;
+        Shortcuts.Say(Localizer["DuplicatingTask"]);
+        RunAside(async () =>
+        {
+            long? copyId = null;
+            await ActAsync(() => Before.MakeRowAsync(Copies.ChangeOf(task), async () => copyId = await Copies.DuplicateAsync(task)), shouldReload: false);
+            if (copyId is { } made && !HasLeft)
+                await LeaveForAsync(made);
+        });
+    }
+
     private void MarkMilestone(bool isMilestone)
     {
         _isMenuOpen = false;
@@ -820,7 +903,7 @@
 
     private void SetStatus(StatusRequest request) => Make(task => task.MovedTo(request.Status), () => UndoOffers.SetStatusAsync(TaskService, request));
 
-    private string TeamText(long? teamId) => _candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
+    private string TeamText(long? teamId) => Candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 
     private void AssignTeam(long? teamId)
     {
@@ -835,17 +918,17 @@
         Make(TaskAssigned(form), () => _assignmentForms.AssignAsync(asked, () => SendAssignmentAsync(asked)));
     }
 
-    private TaskAssignment Asked(AssignTaskForm form) => new(Shown!.Name, form);
+    private TaskAssignment Asked(AssignTaskForm form) => new(Shown!.Name, form) { AssigneeName = form.PersonId is { } personId ? Candidates.NameOf(new AssigneeChoice(personId, form.TeamId)) : null };
 
     /// <summary>What assigning the task as <paramref name="form" /> asks makes of it.</summary>
     private Func<TaskDetail, TaskDetail> TaskAssigned(AssignTaskForm form)
     {
-        PersonSummary? person = form.PersonId is { } personId ? PersonSummary.Named(personId, _candidates.NameOf(new AssigneeChoice(personId, form.TeamId))) : null;
-        AssigneeTeam? team = form.TeamId is { } teamId && _candidates.TeamNameOf(teamId) is { } teamName ? AssigneeTeam.Named(teamId, teamName) : null;
+        PersonSummary? person = form.PersonId is { } personId ? PersonSummary.Named(personId, Candidates.NameOf(new AssigneeChoice(personId, form.TeamId))) : null;
+        AssigneeTeam? team = form.TeamId is { } teamId && Candidates.TeamNameOf(teamId) is { } teamName ? AssigneeTeam.Named(teamId, teamName) : null;
         return task => task.AssignedTo(person, team);
     }
 
-    private Task SendAssignmentAsync(TaskAssignment asked) => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form));
+    private Task SendAssignmentAsync(TaskAssignment asked) => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked));
 
     /// <summary>What <paramref name="action" />, which asks for no answer, makes of the task.</summary>
     private Func<TaskDetail, TaskDetail> MadeBy(TaskAction action, TaskStanding standing) => action switch
@@ -865,7 +948,7 @@
     private Task HandOffAsync(SendToTeamForm form)
     {
         SendToTeamForm sent = new() { TaskId = form.TaskId, TeamId = form.TeamId };
-        AssigneeTeam? team = _candidates.TeamNameOf(sent.TeamId) is { } name ? AssigneeTeam.Named(sent.TeamId!.Value, name) : null;
+        AssigneeTeam? team = Candidates.TeamNameOf(sent.TeamId) is { } name ? AssigneeTeam.Named(sent.TeamId!.Value, name) : null;
         Make(task => task.AssignedTo(null, team), () => TaskService.HandOffAsync(sent, CancellationToken.None));
         return Task.CompletedTask;
     }

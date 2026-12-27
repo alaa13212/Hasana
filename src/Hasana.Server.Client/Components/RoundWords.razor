@@ -1,0 +1,40 @@
+@using Hasana.Application.Reviews
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Current.Note.Length > 0)
+{
+    <div id="@Id" class="round-words">
+        @if (!Deliverable.CanAnswer)
+        {
+            <PersonName PersonId="Current.Author.Id" Name="@Current.Author.Name"/>
+        }
+        <p class="round-note"><UserText Text="@Current.Note"/></p>
+    </div>
+}
+@if (Deliverable.IsPending && Before is { Objections: { Count: > 0 } objections } before)
+{
+    <section id="@($"{Id}-before")" class="round-words round-before" aria-label="@Localizer["AskedForInRound", before.Number]">
+        <h5 class="text-muted text-sm">@Localizer["AskedForInRound", before.Number]</h5>
+        @foreach (VerdictView objection in objections)
+        {
+            <div @key="objection.Reviewer.Id">
+                <PersonName PersonId="objection.Reviewer.Id" Name="@objection.Reviewer.Name"/>
+                <RichTextView Html="@objection.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The deliverable whose Author's words show and, while it waits for verdicts, what sent it back before.</summary>
+    [Parameter, EditorRequired]
+    public DeliverableView Deliverable { get; set; } = null!;
+
+    private ReviewRoundView Current => Deliverable.Rounds[^1];
+
+    private ReviewRoundView? Before => Deliverable.Rounds.Count > 1 ? Deliverable.Rounds[^2] : null;
+}

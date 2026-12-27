@@ -11,6 +11,9 @@ public sealed record WidgetDeadline(DeadlineKind Kind, long ItemId, string Name,
     /// <summary>The project whose page shows the task, by name; null when the reader may read none, and for a project or a goal.</summary>
     public string? ProjectName { get; init; }
 
+    /// <summary>The id of the project named by <see cref="ProjectName" />; null for none.</summary>
+    public long? ProjectId { get; init; }
+
     /// <summary>The task as a list shows it; null for a project or a goal.</summary>
     public TaskRow? Task { get; init; }
 
@@ -22,9 +25,13 @@ public sealed record WidgetDeadline(DeadlineKind Kind, long ItemId, string Name,
         new(task.IsMilestone ? DeadlineKind.Milestone : DeadlineKind.Task, task.Id, task.Name, task.DueDate!.Value, task.Assignee, readout.TeamName)
         {
             ProjectName = readout.ProjectName,
+            ProjectId = readout.ProjectId,
             Task = task,
             CanChange = readout.CanChange,
         };
+
+    /// <summary>The Due date of the same task as <paramref name="task" /> has it.</summary>
+    public WidgetDeadline With(TaskRow task) => this with { Task = task };
 
     /// <summary>What <paramref name="item" /> has due.</summary>
     public static WidgetDeadline Of(WidgetDeadlineItem item, (DeadlineKind Kind, DateOnly Day) due) =>
@@ -32,7 +39,11 @@ public sealed record WidgetDeadline(DeadlineKind Kind, long ItemId, string Name,
 }
 
 /// <summary>What is read beside a task's row: its team, the project whose page shows it, null for none, and whether the reader may change it.</summary>
-public readonly record struct WidgetDeadlineTask(string TeamName, string? ProjectName, bool CanChange);
+public readonly record struct WidgetDeadlineTask(string TeamName, string? ProjectName, bool CanChange)
+{
+    /// <summary>The id of the project whose page shows the task; null for none.</summary>
+    public long? ProjectId { get; init; }
+}
 
 /// <summary>A project or goal that has something due, with its owner, null for none, and its team.</summary>
 public sealed record WidgetDeadlineItem(long Id, string Name, Person? Owner, string TeamName);

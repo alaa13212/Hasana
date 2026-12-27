@@ -15,6 +15,8 @@ internal sealed class ProjectEditor(IProjectService projects, IStatusUpdateServi
     {
         ProjectEditBase.ToOwner named => projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = named.ProjectId, PersonId = named.Owner?.Id }, CancellationToken.None),
         ProjectEditBase.ToDates dates => projects.SetDatesAsync(new ProjectDatesForm { ProjectId = dates.ProjectId, Start = dates.Start, TargetFinish = dates.TargetFinish }, CancellationToken.None),
+        ProjectEditBase.ToName renamed => projects.RenameAsync(new ProjectNameForm { ProjectId = renamed.ProjectId, Name = renamed.Name }, CancellationToken.None),
+        ProjectEditBase.ToTeam handed => projects.SetTeamAsync(new ProjectTeamForm { ProjectId = handed.ProjectId, TeamId = handed.TeamId }, CancellationToken.None),
         ProjectEditBase.ToStatus said => PostAsync(said),
         _ => throw new ArgumentOutOfRangeException(nameof(edit)),
     };

@@ -10,6 +10,9 @@ internal sealed class GoalNode
 
     public required GoalMeasure Measure { get; init; }
 
+    /// <summary>The number of the goal's progress line.</summary>
+    public required int Line { get; init; }
+
     /// <summary>Whether the goal is closed.</summary>
     public required bool IsClosed { get; init; }
 

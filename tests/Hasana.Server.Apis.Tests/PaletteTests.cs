@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Palette;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -49,7 +50,7 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
         long pinned = await Mona.CreateProjectAsync("Orion beta", Art);
         long whole = await Mona.CreateProjectAsync("Orion", Art);
         long archived = await Mona.CreateProjectAsync("Orion archived", Art);
-        await Omar.Projects.PinProjectAsync(pinned, Ct);
+        await Omar.Pins.PinAsync(NewPinForm.OfProject(pinned), Ct);
         await Mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = archived, IsArchived = true }, Ct);
         long done = await Mona.QuickAddAsync(Public, "Orion");
         long open = await Mona.QuickAddAsync(Public, "Film for orion");

@@ -1,40 +1,131 @@
 @attribute [Route(ReportsPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Refusals
 @using Hasana.Application.Reports
+@using Hasana.Domain.Reports
 @using Hasana.Server.Client.Reports
 @inject IReportListService ReportLists
+@inject IReportService ReportFigures
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
-    <PageHeading Text="@Localizer["Reports"]"/>
-    <div class="report-find">
-        <ReportPicker Id="find-report" Label="@Localizer["FindReport"]" Placeholder="@Localizer["FindReportPlaceholder"]" Find="FindAsync" OnPick="Open"/>
+    <div class="reports">
+        <PageHeading Text="@Localizer["Reports"]"/>
+        <RefusalAlert Refusal="Refusal"/>
+        <div class="report-find">
+            <ReportPicker Id="find-report" Label="@Localizer["FindReport"]" Placeholder="@Localizer["FindReportPlaceholder"]" Find="FindAsync" OnPick="Open"/>
+        </div>
+        @if (Glances.Mine is not null || !IsMissing)
+        {
+            <MyReportGlance Glance="Glances.Mine"/>
+        }
+        @if (_list.Shown is { } list)
+        {
+            <div class="report-sections">
+                <ReportLinkSection Id="report-opened" Heading="@Localizer["ReportsOpenedLately"]" Reports="OpenedOnly(list)" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-teams" Heading="@Localizer["ReportMyTeams"]" Reports="list.Teams" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-projects" Heading="@Localizer["PinnedProjects"]" Reports="list.PinnedProjects" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-portfolios" Heading="@Localizer["ReportMyTeamsPortfolios"]" Reports="list.Portfolios" Glances="Glances" IsAwaited="IsAwaited"/>
+            </div>
+        }
+        else if (!IsMissing)
+        {
+            <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+        }
     </div>
-    <ReportLinkSection Id="report-opened" Heading="@Localizer["ReportsForYou"]" Reports="_list?.Opened ?? []" Lead="MyReport"/>
-    @if (_list is not { } list)
-    {
-        <Loading Shape="LoadingShape.Rows" RowCount="6"/>
-    }
-    else
-    {
-        <ReportLinkSection Id="report-teams" Heading="@Localizer["ReportMyTeams"]" Reports="list.Teams"/>
-        <ReportLinkSection Id="report-projects" Heading="@Localizer["PinnedProjects"]" Reports="list.PinnedProjects"/>
-        <ReportLinkSection Id="report-portfolios" Heading="@Localizer["ReportMyTeamsPortfolios"]" Reports="list.Portfolios"/>
-    }
 </PaneLayout>
 
 @code {
     /// <summary>Where the page that leads to every Report lives.</summary>
     public const string ROUTE = "/reports";
 
-    private ReportList? _list;
+    /// <summary>The most Reports whose main figures are read, the first on the page.</summary>
+    public const int MAX_GLANCES = 24;
 
-    private RenderFragment MyReport => @<ReportCard Id="my-report" Href="@MyReportPage.ROUTE" Detail="@Localizer["MyReportHint"]">
-        <Tile><span class="name-tile" data-tone="0" aria-hidden="true"><Icon Name="IconName.Person" Class="size-5"/></span></Tile>
-        <ChildContent>@Localizer["MyReport"]</ChildContent>
-    </ReportCard>;
+    /// <summary>How many Reports have their figures read at the same time.</summary>
+    private const int READ_AT_ONCE = 4;
 
-    protected override async Task OnInitializedAsync() => _list = await ReportLists.GetAsync(CancellationToken.None);
+    private readonly ShownWithChanges<ReportList> _list;
+    private readonly ShownWithChanges<ReportGlances> _glances;
+
+    /// <summary>The Reports whose figures are still to come.</summary>
+    private HashSet<ReportSubject> _awaited = [];
+
+    private ReportGlances Glances => _glances.Shown ?? ReportGlances.NONE;
+
+    public ReportsPage()
+    {
+        _list = new ShownWithChanges<ReportList>(StateHasChanged);
+        _glances = new ShownWithChanges<ReportGlances>(StateHasChanged);
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        _list.Resume(Before, ROUTE);
+        _glances.Resume(Before, ROUTE);
+        return LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await Task.WhenAll(ReadListAsync(cancellationToken), ReadMineAsync(cancellationToken));
+        await ReadGlancesAsync(cancellationToken);
+    }
+
+    /// <summary>The Reports of <paramref name="list" /> opened lately that no other section lists.</summary>
+    private static IReadOnlyList<ReportLink> OpenedOnly(ReportList list) => list.Opened.ExceptBy(ListedIn(list).Select(report => report.Subject), report => report.Subject).ToList();
+
+    private static IEnumerable<ReportLink> ListedIn(ReportList list) => list.Teams.Concat(list.PinnedProjects).Concat(list.Portfolios);
+
+    private async Task ReadListAsync(CancellationToken cancellationToken)
+    {
+        await _list.ReadAsync(() => ReportLists.GetAsync(cancellationToken));
+        if (_list.Shown is { } list)
+            _awaited = OpenedOnly(list).Concat(ListedIn(list)).Select(report => report.Subject).Distinct().Take(MAX_GLANCES).ToHashSet();
+
+        StateHasChanged();
+    }
+
+    private async Task ReadMineAsync(CancellationToken cancellationToken)
+    {
+        ReportGlance mine = await ReportFigures.GetMyGlanceAsync(cancellationToken);
+        Show(Glances with { Mine = mine });
+    }
+
+    /// <summary>Reads the figures of the Reports listed, a few at a time and the first on the page first.</summary>
+    private Task ReadGlancesAsync(CancellationToken cancellationToken)
+    {
+        Queue<ReportSubject> waiting = new(_awaited);
+        return Task.WhenAll(Enumerable.Range(0, READ_AT_ONCE).Select(_ => ReadGlancesAsync(waiting, cancellationToken)));
+    }
+
+    /// <summary>Reads the figures of the Reports <paramref name="waiting" /> until none is left, leaving out those of a Report that can no longer be opened.</summary>
+    private async Task ReadGlancesAsync(Queue<ReportSubject> waiting, CancellationToken cancellationToken)
+    {
+        while (waiting.TryDequeue(out ReportSubject subject))
+        {
+            try
+            {
+                ReportGlance glance = await ReportFigures.GetGlanceAsync(subject, cancellationToken);
+                Show(Glances.With(subject, glance));
+            }
+            catch (RefusedException refused) when (refused.Reason != Application.Refusals.Refusal.NoConnection)
+            {
+            }
+
+            _awaited.Remove(subject);
+            StateHasChanged();
+        }
+    }
+
+    private void Show(ReportGlances glances)
+    {
+        _glances.Take(glances);
+        StateHasChanged();
+    }
+
+    private bool IsAwaited(ReportLink report) => _awaited.Contains(report.Subject);
 
     private Task<IReadOnlyList<ReportLink>> FindAsync(string text) => ReportLists.FindAsync(new FindReportForm { Text = text }, CancellationToken.None);
 

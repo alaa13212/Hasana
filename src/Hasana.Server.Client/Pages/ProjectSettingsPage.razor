@@ -18,7 +18,7 @@
 {
     <PageHeading Text="@Localizer["ProjectNotFound"]"/>
 }
-else if (_settings is not { } settings)
+else if (_settings.Shown is not { } settings)
 {
     <Loading HasHeading="true"/>
 }
@@ -43,14 +43,14 @@ else
         @if (settings.Visibility == ItemVisibility.Private)
         {
             <MemberSection TMember="ProjectMemberSummary" TForm="ProjectMemberForm" Kind="project" Heading="@Localizer["ProjectMembers"]" EmptyText="@Localizer["NoProjectMembers"]"
-                           SubmitText="@Localizer["AddToProject"]" CanEdit="settings.CanEdit" Read="ReadMembersAsync" PersonIdOf="PersonIdOf" NameOf="NameOf"
+                           SubmitText="@Localizer["AddToProject"]" CanEdit="settings.CanEdit" Read="ReadMembersAsync" PersonIdOf="PersonIdOf" NameOf="NameOf" MemberOf="ProjectMemberSummary.From"
                            NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
         <PageSection Id="delete-project-section" Class="danger-section" Heading="@Localizer["DeleteProject"]">
             @if (settings.CanDelete)
             {
-                <ConfirmButton Id="delete-project" Class="btn-error btn-outline self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
+                <ConfirmButton Id="delete-project" Class="btn-error btn-outline self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="Delete">
                         <Message>@Localizer.WithUserText("DeleteProjectIntro", settings.Name, DeletionRetention.DAYS)</Message>
                         <Details><RuleUseNote Id="delete-project-uses" Query="RuleUseQuery.Of(RuleThing.Project, ProjectId)"/></Details>
                     </ConfirmButton>
@@ -70,16 +70,18 @@ else
     private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
     private static readonly IReadOnlyList<ShiftMode> SHIFT_MODES = Enum.GetValues<ShiftMode>();
 
-    private ProjectSettings? _settings;
+    private readonly ShownWithChanges<ProjectSettings> _settings;
     private long _shownProjectId;
 
     /// <summary>The id of the project whose settings the page shows.</summary>
     [Parameter]
     public long ProjectId { get; set; }
 
+    public ProjectSettingsPage() => _settings = new ShownWithChanges<ProjectSettings>(StateHasChanged);
+
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
-        : _settings is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : _settings.Shown is not null ? [new(LiveItemKind.Project, ProjectId)]
         : [];
 
     /// <summary>The settings page of the project with <paramref name="projectId" />.</summary>
@@ -90,15 +92,15 @@ else
         if (_shownProjectId != ProjectId)
         {
             _shownProjectId = ProjectId;
-            _settings = null;
+            _settings.Clear();
+            _settings.Resume(Before, ProjectId);
         }
 
         await base.OnParametersSetAsync();
         await LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _settings = await ProjectService.GetProjectSettingsAsync(ProjectId, cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => ProjectService.GetProjectSettingsAsync(ProjectId, cancellationToken));
 
     private IReadOnlyList<Crumb> Crumbs(ProjectSettings settings) =>
     [
@@ -107,7 +109,8 @@ else
     ];
 
     private Task VisibilityAsync(ItemVisibility visibility) =>
-        ActAsync(() => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None));
+        ActAsync(() => _settings.MakeAsync(settings => settings.With(visibility),
+            () => ProjectService.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = ProjectId, Visibility = visibility }, CancellationToken.None)));
 
     private static long PersonIdOf(ProjectMemberSummary member) => member.PersonId;
 
@@ -122,12 +125,15 @@ else
     private Task RemoveMemberAsync(ProjectMemberForm form) => ProjectService.RemoveMemberAsync(form, CancellationToken.None);
 
     private Task ShiftModeAsync(ShiftMode mode) =>
-        ActAsync(() => ProjectService.SetShiftModeAsync(new ShiftModeForm { ProjectId = ProjectId, ShiftMode = mode }, CancellationToken.None));
+        ActAsync(() => _settings.MakeAsync(settings => settings.With(mode), () => ProjectService.SetShiftModeAsync(new ShiftModeForm { ProjectId = ProjectId, ShiftMode = mode }, CancellationToken.None)));
 
-    private async Task DeleteAsync()
+    /// <summary>Opens the list of projects without the project at once, which returns there when it is not deleted after all.</summary>
+    private void Delete()
     {
-        await ActAsync(() => Deletion.DeleteProjectAsync(ProjectId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(ProjectsPage.ROUTE);
+        long projectId = ProjectId;
+        Task deleting = Deletion.DeleteProjectAsync(projectId, CancellationToken.None);
+        Before.Change(new KeptChange<IReadOnlyList<ProjectSummary>>(ProjectsPage.ROUTE, projects => projects.Without(project => project.Id == projectId), deleting));
+        RunAside(() => ActAsync(() => deleting, shouldReload: false));
+        Navigation.NavigateTo(ProjectsPage.ROUTE);
     }
 }

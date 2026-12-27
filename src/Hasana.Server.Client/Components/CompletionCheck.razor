@@ -64,6 +64,13 @@
 
     private string NameKey => Reason is not null ? "CheckStatus" : Shown.IsClosed() ? "CheckReopen" : "CheckMarkDone";
 
+    /// <summary>Follows the task itself from when it has the status asked for.</summary>
+    protected override void OnParametersSet()
+    {
+        if (Task.Status == _asked)
+            _asked = null;
+    }
+
     private static IconName IconOf(WorkStatus status) => status switch
     {
         WorkStatus.InReview or WorkStatus.AwaitingDecision => IconName.Clock,

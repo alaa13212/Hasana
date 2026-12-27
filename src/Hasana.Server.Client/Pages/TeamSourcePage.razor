@@ -11,18 +11,18 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["TeamSource"]">
-    @if (_settings is null || _teams is null)
+    @if (_settings.Shown is null || _teams is null)
     {
         <LoadingOrRefusal Refusal="Refusal"/>
     }
     else
     {
         <section class="flex flex-col gap-2">
-            <p id="team-source-status">@Localizer[_settings.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
+            <p id="team-source-status">@Localizer[_settings.Shown.Source == TeamSource.Hasana ? "TeamSourceHasanaStatus" : "TeamSourceProviderGroupsStatus"]</p>
             <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
-                          IsDisabled="!IsProviderSource && !_settings.IsProviderConnected" OnClick="SwitchAsync"/>
+                          IsDisabled="!IsProviderSource && !_settings.Shown.IsProviderConnected" OnClick="SwitchAsync"/>
             <p id="switch-team-source-hint" class="field-hint">@Localizer[SwitchHint]</p>
-            @if (_settings is { Source: TeamSource.Hasana, IsProviderConnected: true })
+            @if (_settings.Shown is { Source: TeamSource.Hasana, IsProviderConnected: true })
             {
                 <p id="switch-team-source-passwords" class="field-hint">@Localizer["SwitchToProviderGroupsPasswords"]</p>
             }
@@ -34,7 +34,7 @@
 
         <PageSection Heading="@Localizer["GroupMappings"]">
             <Actions>
-                <FormDialog Id="map-group" Title="@Localizer["MapGroup"]" SubmitText="@Localizer["SaveMapping"]" Model="_form" Send="MapAsync" OnAccepted="ForgetMapping">
+                <FormDialog Id="map-group" Title="@Localizer["MapGroup"]" SubmitText="@Localizer["SaveMapping"]" @bind-Model="_form" Renew="() => new GroupMappingForm()" IsClosedOnSend="true" Send="MapAsync">
                     <TextField Id="mapping-group" Label="@Localizer["GroupName"]" Direction="TextDirection.Ltr" Hint="@Localizer["GroupNameHint"]"
                                MaxLength="GroupMapping.MAX_GROUP_LENGTH" @bind-Value="_form.Group"/>
                     <ToggleField Id="mapping-is-admin" Label="@Localizer["GroupIsWorkspaceAdmin"]" @bind-Value="_form.IsWorkspaceAdmin"/>
@@ -46,18 +46,21 @@
                 </FormDialog>
             </Actions>
             <ChildContent>
-                <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Mappings" EmptyText="@Localizer["NoGroupMappings"]" IsPlain="true">
+                <ItemList TItem="MappedGroup" Id="group-mappings" Items="_settings.Shown.Mappings" EmptyText="@Localizer["NoGroupMappings"]" IsPlain="true">
                     <ItemTemplate Context="mapping">
                         <span class="list-col-grow">@MappingText(mapping)</span>
-                        <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                      AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
+                        @if (mapping.Id > 0)
+                        {
+                            <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                          AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
+                        }
                     </ItemTemplate>
                 </ItemList>
             </ChildContent>
         </PageSection>
 
         <PageSection Heading="@Localizer["UnmappedGroups"]">
-            @if (_settings.UnmappedGroups.Count == 0)
+            @if (_settings.Shown.UnmappedGroups.Count == 0)
             {
                 <EmptyLine Text="@Localizer["NoUnmappedGroups"]"/>
             }
@@ -65,7 +68,7 @@
             {
                 <p class="field-hint">@Localizer["UnmappedGroupsHint"]</p>
                 <div id="unmapped-groups" class="flex flex-wrap gap-2">
-                    @foreach (string group in _settings.UnmappedGroups)
+                    @foreach (string group in _settings.Shown.UnmappedGroups)
                     {
                         <ActionButton Class="btn-outline btn-sm" Text="@group" commandfor="map-group" command="show-modal" OnClick="() => PickGroup(group)"/>
                     }
@@ -74,7 +77,7 @@
         </PageSection>
 
         <PageSection Heading="@Localizer["MemberlessTeams"]">
-            <ItemList TItem="MemberlessTeam" Id="memberless-teams" Items="_settings.MemberlessTeams" EmptyText="@Localizer["NoMemberlessTeams"]" IsPlain="true">
+            <ItemList TItem="MemberlessTeam" Id="memberless-teams" Items="_settings.Shown.MemberlessTeams" EmptyText="@Localizer["NoMemberlessTeams"]" IsPlain="true">
                 <ItemTemplate Context="team">
                     <a class="link list-col-grow" href="@TeamPage.RouteOf(team.TeamId)"><UserText Text="@team.Name"/></a>
                 </ItemTemplate>
@@ -87,13 +90,13 @@
     /// <summary>Where a workspace admin chooses the Team source and maps the provider's groups.</summary>
     public const string ROUTE = "/admin/team-source";
 
-    private readonly GroupMappingForm _form = new();
-    private TeamSourceSettings? _settings;
+    private GroupMappingForm _form = new();
+    private readonly ShownWithChanges<TeamSourceSettings> _settings;
     private TeamList? _teams;
 
-    private bool IsProviderSource => _settings?.Source == TeamSource.ProviderGroups;
+    private bool IsProviderSource => _settings.Shown?.Source == TeamSource.ProviderGroups;
 
-    private string SwitchHint => (_settings, IsProviderSource) switch
+    private string SwitchHint => (_settings.Shown, IsProviderSource) switch
     {
         (_, true) => "SwitchToHasanaHint",
         ({ IsProviderConnected: false }, _) => "ConnectProviderFirstHint",
@@ -103,12 +106,15 @@
     /// <summary>No team yet, then every team in use.</summary>
     private IReadOnlyList<long?> TeamChoices => [null, .. _teams!.ListInUse().Select(team => (long?)team.Id)];
 
+    public TeamSourcePage() => _settings = new ShownWithChanges<TeamSourceSettings>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _teams = await TeamService.GetTeamsAsync(cancellationToken);
-        _settings = await TeamSourceService.GetAsync(cancellationToken);
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
+        await Task.WhenAll(teams, _settings.ReadAsync(() => TeamSourceService.GetAsync(cancellationToken)));
+        _teams = await teams;
     }
 
     private string TeamText(long? teamId) =>
@@ -118,24 +124,20 @@
         ? Localizer.WithUserText("GroupMappedToRole", mapping.Group, Localizer.Name(role), mapping.TeamName ?? string.Empty)
         : Localizer.WithUserText("GroupMappedToAdmin", mapping.Group);
 
-    private async Task MapAsync(GroupMappingForm form) => _settings = await TeamSourceService.MapGroupAsync(form, CancellationToken.None);
-
-    private void ForgetMapping()
+    private Task MapAsync(GroupMappingForm form)
     {
-        _form.Group = string.Empty;
-        _form.IsWorkspaceAdmin = false;
-        _form.TeamId = null;
-        _form.Role = TeamRole.Member;
+        MappedGroup mapping = MappedGroup.From(form, _teams!.Teams.FirstOrDefault(team => team.Id == form.TeamId)?.Name);
+        return _settings.ExchangeAsync(settings => settings.With(mapping), () => TeamSourceService.MapGroupAsync(form, CancellationToken.None));
     }
 
     private void PickGroup(string group) => _form.Group = group;
 
-    private Task SwitchAsync() => ActAsync(async () =>
+    private Task SwitchAsync()
     {
         TeamSource target = IsProviderSource ? TeamSource.Hasana : TeamSource.ProviderGroups;
-        _settings = await TeamSourceService.SwitchAsync(new TeamSourceSwitch { Source = target }, CancellationToken.None);
-    }, shouldReload: false);
+        return ActAsync(() => _settings.ExchangeAsync(settings => settings.With(target), () => TeamSourceService.SwitchAsync(new TeamSourceSwitch { Source = target }, CancellationToken.None)), shouldReload: false);
+    }
 
     private Task UnmapAsync(MappedGroup mapping) =>
-        ActAsync(async () => _settings = await TeamSourceService.UnmapGroupAsync(mapping.Id, CancellationToken.None), shouldReload: false);
+        ActAsync(() => _settings.ExchangeAsync(settings => settings.Without(mapping.Id), () => TeamSourceService.UnmapGroupAsync(mapping.Id, CancellationToken.None)), shouldReload: false);
 }

@@ -102,6 +102,24 @@ public sealed class ProjectTagsTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_new_tag_stands_in_the_list_before_the_server_answers_and_its_words_return_when_it_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> creating = Server.Hold<ITagService>(service => service.CreateTagAsync(default!, default));
+        IRenderedComponent<ProjectTags> list = Show();
+
+        list.Find("#new-project-tag-name").Change("Villain");
+        list.Find("#new-project-tag-form").Submit();
+
+        list.WaitForAssertion(() => Assert.Equal(5, list.FindAll("#project-tags > li").Count));
+        Assert.Equal(string.Empty, list.Find("#new-project-tag-name").GetAttribute("value") ?? string.Empty);
+        creating.SetException(new RefusedException(Refusal.DuplicateTagName));
+        list.WaitForAssertion(() => Assert.Equal("Villain", list.Find("#new-project-tag-name").GetAttribute("value")));
+        Assert.Equal(4, list.FindAll("#project-tags > li").Count);
+        Assert.NotEmpty(list.FindAll("#new-project-tag [role=alert]"));
+    }
+
+    [Fact]
     public void What_the_server_refuses_is_shown()
     {
         UseLanguage("en");

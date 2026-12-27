@@ -36,6 +36,7 @@ public abstract class PortfolioPageBase : ActingComponentBase
         {
             _shownPortfolioId = PortfolioId;
             Changes.Clear();
+            Changes.Resume(Before, PortfolioId);
             OnPortfolioChanged();
         }
 

@@ -15,7 +15,7 @@
     <Actions>
         @if (CanEdit)
         {
-            <FormDialog Id="new-project-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" Model="_new" Send="CreateAsync" OnAccepted="CreatedAsync">
+            <FormDialog Id="new-project-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" @bind-Model="_new" Renew="() => new NewProjectTagForm()" IsClosedOnSend="true" Send="CreateAsync" OnAccepted="ReloadAsync">
                 <TextField Id="new-project-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
             </FormDialog>
         }
@@ -27,10 +27,10 @@
             <ItemTemplate Context="tag">
                 @{ EditTagForm edit = EditOf(tag.Id); }
                 <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
-                @if (CanEdit)
+                @if (CanEdit && tag.Id > 0)
                 {
                     <FormDialog @key="tag.Id" Id="@($"edit-tag-{tag.Id}")" Title="@Localizer["EditNamed", tag.Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                IsIconOnly="true" Model="edit" Send="EditAsync" OnAccepted="() => EditedAsync(tag.Id)" OnClosed="() => Abandon(tag)">
+                                IsIconOnly="true" Model="edit" IsClosedOnSend="true" Send="EditAsync" OnAccepted="() => EditedAsync(tag.Id)" OnClosed="() => Abandon(tag)">
                         <TextField Id="@($"edit-tag-{tag.Id}-name")" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                         <EnumField TEnum="TagColour" Id="@($"edit-tag-{tag.Id}-colour")" Label="@Localizer["TagColourLabel"]" @bind-Value="edit.Colour"/>
                         <div><TagChip Name="@edit.Name" Colour="edit.Colour"/></div>
@@ -52,11 +52,14 @@
 }
 
 @code {
-    private readonly NewProjectTagForm _new = new();
+    private NewProjectTagForm _new = new();
     private readonly Dictionary<long, EditTagForm> _edits = new();
     private readonly LiveGuards<(string, TagColour)> _guards = new();
     private readonly ShownWithChanges<IReadOnlyList<ProjectTagView>> _tags;
     private RuleUseGuard _uses = null!;
+
+    /// <summary>The id of the tag shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The id of the project whose tags are managed.</summary>
     [Parameter, EditorRequired]
@@ -122,19 +125,18 @@
         return Localizer.WithUserText(tag.IsInUnreadableProjects ? "TagSharedWithAndOthers" : "TagSharedWith", new ListedText(tag.OtherProjectNames));
     }
 
-    private async Task CreateAsync(NewProjectTagForm form)
+    private Task CreateAsync(NewProjectTagForm form)
     {
         form.ProjectId = ProjectId;
-        await TagService.CreateTagAsync(form, CancellationToken.None);
+        ProjectTagView tag = ProjectTagView.From(form, --_unsavedId);
+        return _tags.MakeAsync(tags => [.. tags, tag], () => TagService.CreateTagAsync(form, CancellationToken.None));
     }
 
-    private Task CreatedAsync()
+    private Task EditAsync(EditTagForm form)
     {
-        _new.Name = string.Empty;
-        return ReloadAsync();
+        EditTagForm sent = new() { TagId = form.TagId, Name = form.Name, Colour = form.Colour };
+        return _tags.MakeAsync(tags => tags.Changing(tag => tag.Id == sent.TagId, tag => tag.With(sent)), () => TagService.EditTagAsync(sent, CancellationToken.None));
     }
-
-    private Task EditAsync(EditTagForm form) => TagService.EditTagAsync(form, CancellationToken.None);
 
     private Task TakeOffAsync(ProjectTagView tag) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Tag, tag.Id).In(ProjectId), tag.Name,
         ifUnused => ActAsync(() => _tags.TryMakeAsync(tags => tags.Without(other => other.Id == tag.Id),

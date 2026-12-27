@@ -6,7 +6,7 @@
 @inject IStatusUpdateService StatusUpdates
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_view is { IsDelivery: true } view)
+@if (_view.Shown is { IsDelivery: true } view)
 {
     <SettingPicker TValue="StatusCadence" Id="status-cadence" Heading="@Localizer["StatusCadence"]" Intro="@Localizer["StatusCadenceHint"]" Items="StatusCadenceExtensions.OF_PROJECTS" ItemText="Localizer.Name" Value="view.Cadence"
                    ValueChanged="SetAsync" CanEdit="view.CanEdit" TeamName="@TeamName">
@@ -15,7 +15,7 @@
 }
 
 @code {
-    private StatusCadenceView? _view;
+    private readonly ShownWithChanges<StatusCadenceView> _view;
 
     /// <summary>The id of the project whose cadence is shown.</summary>
     [Parameter, EditorRequired]
@@ -25,11 +25,12 @@
     [Parameter, EditorRequired]
     public string TeamName { get; set; } = string.Empty;
 
+    public StatusCadenceSection() => _view = new ShownWithChanges<StatusCadenceView>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _view = await StatusUpdates.GetCadenceAsync(ProjectId, cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _view.ReadAsync(() => StatusUpdates.GetCadenceAsync(ProjectId, cancellationToken));
 
     private Task SetAsync(StatusCadence cadence) =>
-        ActAsync(() => StatusUpdates.SetCadenceAsync(new StatusCadenceForm { ProjectId = ProjectId, Cadence = cadence }, CancellationToken.None));
+        ActAsync(() => _view.MakeAsync(view => view.With(cadence), () => StatusUpdates.SetCadenceAsync(new StatusCadenceForm { ProjectId = ProjectId, Cadence = cadence }, CancellationToken.None)));
 }

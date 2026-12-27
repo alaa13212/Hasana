@@ -39,22 +39,21 @@
             <span class="fact-name">@Localizer["ProjectOwner"]</span>
             <span class="fact-value"><ProjectOwnerField Id="project-owner" ProjectId="ProjectId" ProjectName="@Name" Owner="Overview.Owner" CanEdit="Overview.CanEdit" OnEdit="OnEdit"/></span>
         </div>
-        <div id="overview-counts-card" class="contents" role="group" aria-label="@Localizer["OverviewTaskCounts"]">
-            <OverviewCount Id="overview-count-late" Text="@Localizer["Late"]" Count="Overview.Counts.Late" Href="@LinkOf(OverviewCounts.LateFilter())" IsProblem="true"/>
-            <OverviewCount Id="overview-count-intake" Text="@Localizer["OverviewWaitingInIntake"]" Count="Overview.Counts.WaitingInIntake" Href="@LinkOf(OverviewCounts.IntakeFilter())"/>
-            <OverviewCount Id="overview-count-review" Text="@Localizer.Name(WorkStatus.InReview)" Count="Overview.Counts.InReview" Href="@LinkOf(OverviewCounts.ReviewFilter())"/>
-            <OverviewCount Id="overview-count-decision" Text="@Localizer.Name(WorkStatus.AwaitingDecision)" Count="Overview.Counts.AwaitingDecision" Href="@LinkOf(OverviewCounts.DecisionFilter())"/>
-        </div>
+        @if (Attention is { Count: > 0 } attention)
+        {
+            <div id="overview-counts-card" class="overview-counts" role="group" aria-label="@Localizer["OverviewTaskCounts"]">
+                @foreach (TaskCount count in attention)
+                {
+                    <OverviewCount @key="count.Id" Id="@count.Id" Text="@count.Text" Count="count.Count" Href="@LinkOf(count.Filter)" IsProblem="count.IsProblem"/>
+                }
+            </div>
+        }
     </div>
     <div class="overview-main">
         <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Name="@Name" Overview="Overview" OnChanged="OnChanged" Class="widget order-1"/>
         @if (Kind == ProjectKind.Delivery)
         {
             <ProjectStatusUpdates @key="@($"status-{ProjectId}")" ProjectId="ProjectId" Overview="Changes.Read ?? Overview" OnChanged="OnChanged" Class="widget order-1"/>
-        }
-        @if (Overview.Milestones is { Listed.Count: > 0 } or { Progress.Count: > 0 })
-        {
-            <ProjectMilestonesCard Milestones="Overview.Milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="widget order-1"/>
         }
         @if (Overview.Sections.Count > 0)
         {
@@ -70,6 +69,10 @@
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="widget order-8"/>
     </div>
     <div class="overview-side">
+        @if (Overview.Milestones is { Listed.Count: > 0 } or { Progress.Count: > 0 })
+        {
+            <ProjectMilestonesCard Milestones="Overview.Milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="widget order-1"/>
+        }
         @if (Overview.CanEdit || Overview.Roles.Count > 0)
         {
             <ProjectRoles ProjectId="ProjectId" Overview="Overview" Changes="Changes" OnChanged="OnChanged" Class="@SideClass(Overview.Roles.Count, "order-3")"/>
@@ -142,8 +145,24 @@
 
     private ProjectOverview Overview => Changes.Shown!;
 
+    /// <summary>The counts of the reader's own tasks and of those that wait for something, without those that count none.</summary>
+    private IReadOnlyList<TaskCount> Attention => new TaskCount[]
+    {
+        new("overview-count-mine", Localizer["AssignedToYou"], Overview.Counts.Mine, OverviewCounts.MineFilter()),
+        new("overview-count-late", Localizer["Late"], Overview.Counts.Late, OverviewCounts.LateFilter()) { IsProblem = true },
+        new("overview-count-intake", Localizer["OverviewWaitingInIntake"], Overview.Counts.WaitingInIntake, OverviewCounts.IntakeFilter()),
+        new("overview-count-review", Localizer.Name(WorkStatus.InReview), Overview.Counts.InReview, OverviewCounts.ReviewFilter()),
+        new("overview-count-decision", Localizer.Name(WorkStatus.AwaitingDecision), Overview.Counts.AwaitingDecision, OverviewCounts.DecisionFilter()),
+    }.Where(count => count.Count > 0).ToList();
+
     /// <summary>The classes of a card beside the others in its place, one low line while it holds nothing.</summary>
     private static string SideClass(int count, string place) => count == 0 ? $"widget is-empty {place}" : $"widget {place}";
 
     private string LinkOf(FilterGroup filter) => ProjectLink.PathOf(ProjectId).WithFilter(FilterAddress.Write(filter));
+
+    /// <summary>How many of the project's tasks are as <paramref name="Text" /> says, which <paramref name="Filter" /> lists.</summary>
+    private sealed record TaskCount(string Id, string Text, int Count, FilterGroup Filter)
+    {
+        public bool IsProblem { get; init; }
+    }
 }

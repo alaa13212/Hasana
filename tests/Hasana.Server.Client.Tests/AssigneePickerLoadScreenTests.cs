@@ -23,7 +23,7 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Full", "2 of 6 open tasks", "9 of 6 open tasks, full")]
-    [InlineData("ar", "ممتلئ", "2 من 6 مهام مفتوحة", "9 من 6 مهام مفتوحة، ممتلئ")]
+    [InlineData("ar", "ممتلئ", "المهام المفتوحة: 2 من 6", "المهام المفتوحة: 9 من 6، ممتلئ")]
     public void Task_pane_picker_opens_at_once_then_fills_counts_and_marks_full_members_and_hides_unseen_ones(
         string code, string fullWord, string underSr, string fullSr)
     {
@@ -69,7 +69,7 @@ public sealed class AssigneePickerLoadScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Full", "0 of 6 open tasks", "6 of 6 open tasks, full")]
-    [InlineData("ar", "ممتلئ", "0 من 6 مهام مفتوحة", "6 من 6 مهام مفتوحة، ممتلئ")]
+    [InlineData("ar", "ممتلئ", "المهام المفتوحة: 0 من 6", "المهام المفتوحة: 6 من 6، ممتلئ")]
     public async Task Accept_dialog_picker_opens_at_once_fills_counts_and_submits_picked_assignee(
         string code, string fullWord, string zeroSr, string fullSr)
     {

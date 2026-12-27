@@ -14,10 +14,12 @@ public abstract class ForgettingInvokerBase(IRemoteServiceInvoker server) : IRem
     public Task<RemoteAnswer<TResult>> AskAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         ReadRoutes.IsRead(route)
             ? ReadAsync<TResult>(new EarlyRead(route, arguments), cancellationToken)
-            : ForgettingAsync(() => server.AskAsync<TResult>(route, arguments, cancellationToken));
+            : ReadRoutes.IsNote(route)
+                ? server.AskAsync<TResult>(route, arguments, cancellationToken)
+                : ForgettingAsync(route, () => server.AskAsync<TResult>(route, arguments, cancellationToken));
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
-        ForgettingAsync(async () =>
+        ForgettingAsync(route, async () =>
         {
             await server.InvokeAsync(route, arguments, cancellationToken);
             return true;
@@ -26,22 +28,22 @@ public abstract class ForgettingInvokerBase(IRemoteServiceInvoker server) : IRem
     /// <summary>What <paramref name="read" /> is answered with, here or by Hasana.</summary>
     protected abstract Task<RemoteAnswer<TResult>> ReadAsync<TResult>(EarlyRead read, CancellationToken cancellationToken);
 
-    /// <summary>Forgets everything, as a call that may change something begins.</summary>
-    protected abstract void BeginChange();
+    /// <summary>Forgets what the call of <paramref name="route" />, which begins, may change.</summary>
+    protected abstract void BeginChange(string route);
 
-    /// <summary>Forgets everything again, as that call ends.</summary>
-    protected abstract void EndChange();
+    /// <summary>Forgets the same again, as that call ends.</summary>
+    protected abstract void EndChange(string route);
 
-    private async Task<TResult> ForgettingAsync<TResult>(Func<Task<TResult>> change)
+    private async Task<TResult> ForgettingAsync<TResult>(string route, Func<Task<TResult>> change)
     {
-        BeginChange();
+        BeginChange(route);
         try
         {
             return await change();
         }
         finally
         {
-            EndChange();
+            EndChange(route);
         }
     }
 }

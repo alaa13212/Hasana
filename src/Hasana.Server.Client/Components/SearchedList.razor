@@ -11,7 +11,7 @@
     <label class="picker-search">
         <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
         <input @ref="_box" id="@BoxId" type="search" dir="auto" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="@OptionsId" aria-activedescendant="@(Matches.Count == 0 ? null : OptionId(Matches[_highlighted]))"
-               aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@_search" @oninput="Search"/>
+               aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@_search" @oninput="SearchAsync"/>
     </label>
     <ul id="@OptionsId" role="listbox" aria-label="@Label" aria-multiselectable="@(IsMultiple ? "true" : null)" class="picker-list">
         @{ string? above = null; }
@@ -56,7 +56,11 @@
             @Localizer["PickerMore".PluralKey(Matches.Count - _drawn), (Matches.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]
         </button>
     }
-    @if (Matches.Count == 0)
+    @if (IsReading && Matches.Count == 0)
+    {
+        <Loading/>
+    }
+    else if (Matches.Count == 0)
     {
         <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">
             @if (Words.Length == 0)
@@ -132,6 +136,14 @@
     [Parameter]
     public Func<string, IReadOnlyList<TItem>>? Find { get; set; }
 
+    /// <summary>Runs with the words typed for options that something else finds, which <see cref="Items" /> then holds; without it the options are searched here.</summary>
+    [Parameter]
+    public EventCallback<string> OnSearch { get; set; }
+
+    /// <summary>Whether the options are being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
     /// <summary>Runs with the option the person picks or takes off.</summary>
     [Parameter, EditorRequired]
     public EventCallback<TItem> OnPick { get; set; }
@@ -146,7 +158,7 @@
 
     private string Words => _search.Trim();
 
-    private IReadOnlyList<TItem> Matches => _matches ??= Words.Length == 0 ? Items : Find?.Invoke(Words) ?? Items.Where(item => ItemText(item).HoldsWords(Words)).ToList();
+    private IReadOnlyList<TItem> Matches => _matches ??= Words.Length == 0 || OnSearch.HasDelegate ? Items : Find?.Invoke(Words) ?? Items.Where(item => ItemText(item).HoldsWords(Words)).ToList();
 
     public async ValueTask DisposeAsync()
     {
@@ -177,12 +189,13 @@
 
     private string OptionId(TItem item) => $"{Id}-{ItemKey(item).Replace(' ', '-')}";
 
-    private void Search(ChangeEventArgs change)
+    private Task SearchAsync(ChangeEventArgs change)
     {
         _search = (string?)change.Value ?? string.Empty;
         _matches = null;
         _highlighted = 0;
         _drawn = DRAWN_STEP;
+        return OnSearch.InvokeAsync(Words);
     }
 
     private void DrawMore() => _drawn += DRAWN_STEP;

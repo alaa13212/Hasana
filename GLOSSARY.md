@@ -294,9 +294,9 @@ _Avoid_: Blueprint, project copy
 A label in a Project template, such as "Designer", that is filled with a person or a team, or skipped, each time the template is used. A person who fills it becomes that Project role.
 _Avoid_: Project role (that is a person on a real project), placeholder
 
-**Pinned project**:
-A project a person keeps in their own menu; a pin is theirs alone and gives no rights.
-_Avoid_: Favourite, starred project
+**Pin**:
+A project, portfolio, team or named view a person keeps in their own menu, in the order they choose; it is theirs alone and gives no rights.
+_Avoid_: Favourite, starred project, bookmark
 
 **Visibility**:
 The one check of whether a person may read an item, reused by every view, search, attachment, Inbox and agent path. An item a person may not read is shown as if it did not exist, except where it is named only as a private item of its kind or counted in a bare number. A task is read through any project that lists it, and by those tied to it, such as its Requester, assignee, Followers and reviewers.
@@ -457,10 +457,10 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them.
+A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
 
 **My Tasks**:
-A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.
+A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
 
 **Person page**:
 A page for each person of the workspace, open to everyone in it: their name, avatar and teams, and the tasks assigned to them that the reader may read. It shows nothing the person arranges for themselves, unlike their My Tasks.
@@ -481,7 +481,7 @@ What the member must act on among their My Tasks: tasks they owe a verdict, deci
 The tasks assigned to the member that wait on a reviewer, a decider, the Requester's answer or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Home page**:
-The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose.
+The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, on a row of its own when its neighbour has something to show, and a member without work first sees what they can begin with.
 _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Private note**:
@@ -531,7 +531,7 @@ A person named to give a verdict on a Deliverable, never its Author. Outside the
 A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own submission, nor on a Pull request.
 
 **Round**:
-One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over.
+One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over. On a Deliverable's round the Author may write the reviewers a note, such as what changed.
 
 **Stale approval**:
 An Approve given on a round before the current one, or before an Attachment of the current round was put on or taken off, so for work that changed since. The project says whether it still counts. Objections never go stale.

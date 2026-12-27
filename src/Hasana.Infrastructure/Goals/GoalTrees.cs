@@ -19,6 +19,7 @@ internal sealed class GoalTrees(HasanaDbContext db) : IGoalTrees
         {
             Id = goal.Id,
             Measure = goal.Measure,
+            Line = goal.Line,
             IsClosed = goal.ClosingUpdateId != null,
             Result = goal.ClosingUpdate == null ? null : goal.ClosingUpdate.Value,
             ClosedAt = goal.ClosingUpdate == null ? null : goal.ClosingUpdate.Progress,

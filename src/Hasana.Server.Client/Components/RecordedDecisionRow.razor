@@ -1,6 +1,4 @@
 @using Hasana.Application.Decisions
-@using Hasana.Domain.Calendar
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
@@ -10,7 +8,7 @@
         {
             <UserText Text="@ProjectName"/>
         }
-        <span>@Localizer.ShortDate(Decision.DecidedOn, Calendar)</span>
+        <span><WrittenDates Range="new DateRange(null, Decision.DecidedOn)"/></span>
         @if (Decision.State == RecordedDecisionState.Withdrawn)
         {
             <span id="@($"{Id}-withdrawn")">@Localizer["RecordedDecisionWithdrawn"]</span>
@@ -23,10 +21,6 @@
 </div>
 
 @code {
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
-
     /// <summary>The element id of the button that opens the decision.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;

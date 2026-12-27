@@ -152,4 +152,5 @@ public enum IconName
     Table,
     LetterCase,
     CloudOff,
+    ExternalLink,
 }

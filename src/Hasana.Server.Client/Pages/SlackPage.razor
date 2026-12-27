@@ -8,7 +8,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["Slack"]" Intro="@Localizer["SlackIntro"]">
-    @if (_settings is not { } settings)
+    @if (_settings.Shown is not { } settings)
     {
         <LoadingOrRefusal Refusal="Refusal"/>
     }
@@ -74,11 +74,13 @@
 
 @code {
     private readonly SlackKeysForm _form = new();
-    private SlackSettings? _settings;
+    private readonly ShownWithChanges<SlackSettings> _settings;
+
+    public SlackPage() => _settings = new ShownWithChanges<SlackSettings>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _settings = await Slack.GetSettingsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => Slack.GetSettingsAsync(cancellationToken));
 
     /// <summary>The link that creates the app in Slack, whose button has <paramref name="buttonClass" />, and the manifest to paste there.</summary>
     private RenderFragment CreationOf(SlackManifest manifest, string buttonClass) =>
@@ -93,9 +95,9 @@
             </FoldedSection>
         </text>;
 
-    private async Task SaveAsync(SlackKeysForm form) => _settings = await Slack.SaveKeysAsync(form, CancellationToken.None);
+    private async Task SaveAsync(SlackKeysForm form) => _settings.Take(await Slack.SaveKeysAsync(form, CancellationToken.None));
 
     private void ForgetTyped() => (_form.BotToken, _form.ClientId, _form.ClientSecret) = (string.Empty, string.Empty, string.Empty);
 
-    private Task DisconnectAsync() => ActAsync(async () => _settings = await Slack.DisconnectAsync(CancellationToken.None), shouldReload: false);
+    private Task DisconnectAsync() => ActAsync(() => _settings.ExchangeAsync(settings => settings.Disconnected(), () => Slack.DisconnectAsync(CancellationToken.None)), shouldReload: false);
 }

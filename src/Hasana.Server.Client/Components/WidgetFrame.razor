@@ -5,7 +5,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@Id" Heading="@Name" HeadingHref="@HeadingHref" HeadingTitle="@HeadingTitle" Class="is-tabled">
+<PageSection Id="@Id" Heading="@Name" HeadingHref="@HeadingHref" HeadingTitle="@HeadingTitle" Class="@(IsQuiet ? "is-tabled is-quiet" : "is-tabled")">
     <Lead>
         <DragHandle Id="@HandleId" Name="@Name" OnKeyDown="NudgeByKeyAsync"/>
     </Lead>
@@ -65,6 +65,10 @@
     [Parameter]
     public RenderFragment? Adder { get; set; }
 
+    /// <summary>Whether the Widget has nothing to show but a line that says so, and takes no more room than that.</summary>
+    [Parameter]
+    public bool IsQuiet { get; set; }
+
     /// <summary>What the Widget holds.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
@@ -80,6 +84,8 @@
     private string HandleId => WidgetGrid.HandleOf(Slot.Kind);
 
     private string Name => Localizer.Name(Slot.Kind);
+
+    protected override void OnParametersSet() => Grid.Fit(Slot.Kind, IsQuiet);
 
     private RenderFragment WidthChoice(bool isFullWidth) => __builder =>
     {

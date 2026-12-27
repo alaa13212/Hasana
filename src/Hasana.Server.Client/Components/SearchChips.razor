@@ -23,6 +23,7 @@
     string place = NameOf(scope.ValueType, scope.Id);
     <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer[key, place.Isolated()]]" OnRemove="OnRemoveScope">
         <span id="search-chip-scope">@Localizer.WithUserText(key, place)</span>
+        <span class="search-chip-name"><UserText Text="@place"/></span>
     </SearchChip>
 }
 

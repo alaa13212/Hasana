@@ -80,6 +80,9 @@ public sealed record TaskDetail(
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
+    /// <summary>Whether the reader may make a copy of the task beside it.</summary>
+    public bool CanDuplicate { get; init; }
+
     /// <summary>Whether the reader is deleting the task now.</summary>
     [JsonIgnore]
     public bool IsBeingDeleted { get; private init; }
@@ -90,6 +93,24 @@ public sealed record TaskDetail(
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
+
+    /// <summary>What <paramref name="told" /> says of its task to the reader with <paramref name="readerId" />, null for one not known, with no completing by hand where a review or a decision may stand in the way.</summary>
+    public static TaskDetail Of(ToldTask told, long? readerId)
+    {
+        TaskRow row = told.Row;
+        TaskRowRights? rights = told.Rights;
+        bool canChange = rights?.Acts is null ? told.CanChange : rights.Allows(TaskActs.Change);
+        return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, canChange, [], row.Assignee, rights is { CanAssign: true }, [], [], [], [],
+            IsFollowing: rights?.Allows(TaskActs.StopFollowing) == true, CanAddToProject: rights?.Allows(TaskActs.AddToProject) == true, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount },
+            CanReturn: AssignmentRule.MayPassOn(row.Assignee?.Id, readerId) && !row.Status.IsClosed(), Review: row.IsReviewed ? WorkReviewView.Empty : null,
+            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: rights is { CanChangeDates: true }, IsLate: row.IsLate, CanDelete: rights?.Allows(TaskActs.Delete) == true, StatusName: row.StatusName,
+            StartDate: row.StartDate, IsMilestone: row.IsMilestone, CanMarkMilestone: rights?.Allows(TaskActs.MarkMilestone) == true, CanFollow: rights?.Allows(TaskActs.Follow) == true)
+        {
+            Likes = row.Likes,
+            CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
+            CanDuplicate = rights?.Allows(TaskActs.Duplicate) == true,
+        };
+    }
 
     /// <summary>The pane of <paramref name="task" />, whose people, assignee team and hand-offs are loaded, with what <paramref name="readout" /> holds.</summary>
     public static TaskDetail From(TaskItem task, TaskDetailReadout readout)
@@ -122,12 +143,24 @@ public sealed record TaskDetail(
             Likes = readout.Likes,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
+            CanDuplicate = readout.CanDuplicate,
             Appreciations = readout.Appreciations,
         };
     }
 
     /// <summary>The task moved to <paramref name="status" />.</summary>
     public TaskDetail MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, IsLate = IsLate && !status.IsClosed() };
+
+    /// <summary>The task with the status, assignee and dates that differ between <paramref name="before" /> and <paramref name="after" />, two rows of it.</summary>
+    public TaskDetail Following(TaskRow before, TaskRow after) => this with
+    {
+        Status = after.Status == before.Status ? Status : after.Status,
+        StatusName = after.Status == before.Status ? StatusName : after.StatusName,
+        Assignee = after.Assignee == before.Assignee ? Assignee : after.Assignee,
+        StartDate = after.StartDate == before.StartDate ? StartDate : after.StartDate,
+        DueDate = after.DueDate == before.DueDate ? DueDate : after.DueDate,
+        IsLate = after.IsLate == before.IsLate ? IsLate : after.IsLate,
+    };
 
     /// <summary>The task under another <paramref name="name" />.</summary>
     public TaskDetail Renamed(string name) => this with { Name = name };

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Settings;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Comments;
@@ -123,6 +124,7 @@ public sealed class LanguageTests
         AssertEveryValueHasWords<WorkStatus>();
         AssertEveryValueHasWords<ProjectKind>();
         AssertEveryValueHasWords<TaskFilter>();
+        AssertEveryValueHasWords<SearchPlace>();
         AssertEveryValueHasWords<EditorFormat>();
         AssertEveryValueHasWords<TeamSource>();
         AssertEveryValueHasWords<MentionKind>();

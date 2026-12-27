@@ -190,6 +190,28 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_glance_tells_what_the_Report_of_four_weeks_does_week_by_week_and_is_not_remembered()
+    {
+        await CompleteAsync(Cast.Mona, await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero"));
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(ReportGlance.DAYS_IN_WEEK));
+        await Cast.Workspace.Server.Api<ITaskService>(Cast.Workspace.Server.CreateSessionBrowser(Cast.Mona.Id)).SetStatusAsync(
+            new TaskStatusForm { TaskId = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Colour the hero"), Status = WorkStatus.Done }, Ct);
+        ReportSubject art = new(ReportSubjectKind.Team, Cast.ArtId);
+        ReportSubject spring = new(ReportSubjectKind.Project, Cast.ProjectId);
+
+        ReportGlance team = await Reports(Cast.Mona).GetGlanceAsync(art, Ct);
+        ReportGlance project = await Reports(Cast.Mona).GetGlanceAsync(spring, Ct);
+        ReportGlance mine = await Reports(Cast.Mona).GetMyGlanceAsync(Ct);
+
+        WorkReport report = await Reports(Omar).GetProjectAsync(Cast.ProjectId, new ReportQuery { Period = ReportPeriod.FourWeeks }, Ct);
+        Assert.Equal((report.Dates, report.Tasks, report.TasksBefore, report.Reviews), (project.Dates, project.Tasks, project.TasksBefore, project.Reviews));
+        Assert.All([team, project, mine], glance => Assert.Equal([0, 0, 1, 1], glance.CompletedByWeek));
+        Assert.Empty((await Cast.Workspace.Server.Api<IReportListService>(Cast.Workspace.Server.CreateSessionBrowser(Cast.Mona.Id)).GetAsync(Ct)).Opened);
+        await TestWorkspace.AssertRefusedAsync(Refusal.ReportNotAllowed, () => Reports(Omar).GetGlanceAsync(art, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Reports(Omar).GetGlanceAsync(spring with { Id = TestWorkspace.UNKNOWN_ID }, Ct));
+    }
+
+    [Fact]
     public async Task The_Report_is_answered_while_remembering_that_it_was_opened_has_to_wait()
     {
         await ReadAsync(Cast.Mona, Cast.ArtId);

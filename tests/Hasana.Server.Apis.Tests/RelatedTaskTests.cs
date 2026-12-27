@@ -3,6 +3,7 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -317,6 +318,21 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Empty(await search.SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = "merge" }, Ct));
         SearchNames names = await search.NameAsync(new SearchNameForm { Where = new FilterGroup { Conditions = [Related(FilterOperator.Is, cape, secret)] } }, Ct);
         Assert.Equal(("Rig the cape", null), (names.NameOf(FilterValueType.Task, cape), names.NameOf(FilterValueType.Task, secret)));
+    }
+
+    [Fact]
+    public async Task A_filter_of_one_project_may_name_a_related_task_of_another()
+    {
+        long elsewhere = await _cast.Mona.CreateProjectAsync("Posters", _cast.ArtId);
+        long poster = await _cast.Mona.QuickAddAsync(elsewhere, "Print the poster");
+        await RelateAsync(_cast.Mona, (poster, _hero));
+        FilterGroup where = new() { Conditions = [Related(FilterOperator.Is, poster)] };
+
+        ProjectDetail shown = await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId, Where = where }, Ct);
+        FilterGroup? marked = await _cast.Workspace.Server.Api<ITaskFilterService>(_cast.Mona.Browser).MarkUnavailableAsync(where, _cast.ProjectId, Ct);
+
+        Assert.Equal([_hero], shown.Sections.SelectMany(section => section.Tasks).Select(task => task.Id));
+        Assert.False(marked!.Conditions.Single().IsUnavailable);
     }
 
     [Fact]

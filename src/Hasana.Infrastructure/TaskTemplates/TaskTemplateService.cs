@@ -150,7 +150,7 @@ internal sealed class TaskTemplateService(
                 if (template.Tasks.SelectMany(task => task.Projects).Any(listing => !projectIds.Contains(listing.ProjectId)))
                     throw new RefusedException(Refusal.TaskTemplateSavedMeanwhile);
 
-                made = await templateTasks.MakeAsync(template, form, cancellationToken);
+                made = await templateTasks.MakeAsync(template, new TemplateUse(form.Name.Trim(), form.SectionId), cancellationToken);
             }, cancellationToken);
             await mentions.SettleAsync(made!.TaskIds, cancellationToken);
         }, cancellationToken);

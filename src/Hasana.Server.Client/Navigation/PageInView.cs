@@ -37,6 +37,8 @@ internal sealed class PageInView(NavigationManager navigation) : IPageInView
         return Task.CompletedTask;
     }
 
+    public long? ProjectOf(long taskId) => _place?.ProjectOf(taskId);
+
     public bool TakeBegunTask()
     {
         bool isBegun = _isTaskBegun;

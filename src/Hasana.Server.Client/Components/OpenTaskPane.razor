@@ -8,7 +8,7 @@
 
 @if (_isNaming)
 {
-    <NewTaskPane @key="_beginning" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Start="_start" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
+    <NewTaskPane @key="_beginning" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Start="_start" Hand="_hand" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
 }
 else if (TaskId is { } taskId)
 {
@@ -25,6 +25,7 @@ else
     private bool _isNaming;
     private bool _isOwn;
     private NewTaskStart? _start;
+    private NewTaskHand? _hand;
     private int _beginning;
     private bool _isFocusOwed;
 
@@ -35,6 +36,10 @@ else
     /// <summary>The project the task opens in; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
+
+    /// <summary>Finds the project that a task of the page opens in; null for <see cref="ProjectId" />, whichever the task.</summary>
+    [Parameter]
+    public Func<long?, long?>? FindProject { get; set; }
 
     /// <summary>How often the page opened a task; another number starts the pane of the same task anew.</summary>
     [Parameter]
@@ -74,10 +79,15 @@ else
 
     public void Dispose() => Page.Leave(this);
 
-    public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(null));
+    public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(null, null));
+
+    public long? ProjectOf(long taskId) => FindProject is null ? ProjectId : FindProject(taskId);
 
     /// <summary>Opens the pane of a new task that is made of something else.</summary>
-    public Task BeginTaskAsync(NewTaskStart start) => AskBeforeAsync(() => BeginAsync(start));
+    public Task BeginTaskAsync(NewTaskStart start) => AskBeforeAsync(() => BeginAsync(start, null));
+
+    /// <summary>Opens the pane of a new task that is given to someone.</summary>
+    public Task BeginTaskAsync(NewTaskHand hand) => AskBeforeAsync(() => BeginAsync(null, hand));
 
     /// <summary>Runs <paramref name="leave" />, which takes the open task off the page, once its description is saved or the person agrees to lose what is not; at once when no task is open.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => TaskId is null || _isNaming || _pane is null ? leave() : _pane.AskBeforeAsync(leave);
@@ -92,16 +102,17 @@ else
         return sending;
     }
 
-    private async Task BeginAsync(NewTaskStart? start)
+    private async Task BeginAsync(NewTaskStart? start, NewTaskHand? hand)
     {
         if (TaskId is not null)
             await OnClose.InvokeAsync();
 
         _isOwn = AreNewTasksOwn;
-        if (_start is not null || start is not null)
+        if (_start is not null || start is not null || _hand is not null || hand is not null)
             _beginning++;
 
         _start = start;
+        _hand = hand;
         _isNaming = true;
         StateHasChanged();
     }
@@ -132,10 +143,11 @@ else
     private async Task StopNamingAsync()
     {
         _isNaming = false;
-        if (_start is not { ButtonId: var buttonId })
+        if ((_start?.ButtonId ?? _hand?.ButtonId) is not { } buttonId)
             return;
 
         _start = null;
+        _hand = null;
         await Elements.FocusIfLostAsync(buttonId);
     }
 

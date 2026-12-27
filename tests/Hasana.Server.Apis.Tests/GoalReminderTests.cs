@@ -52,7 +52,7 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
         await CheckOnAsync(FEBRUARY_DUE);
         Assert.Single(await RemindersAsync(Mona));
         await CheckOnAsync(MARCH_DUE);
-        Assert.Equal([MARCH_DUE, JANUARY_DUE], await DaysAsync(Mona));
+        Assert.Equal([MARCH_DUE], await DaysAsync(Mona));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
         Assert.Single(await RemindersAsync(Mona));
 
         await CheckOnAsync(new DateOnly(2028, 2, 29));
-        Assert.Equal([new DateOnly(2028, 2, 29), MARCH_DUE], await DaysAsync(Mona));
+        Assert.Equal([new DateOnly(2028, 2, 29)], await DaysAsync(Mona));
     }
 
     [Fact]

@@ -15,7 +15,7 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <TaskRowEditing @ref="_editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
+    <TaskRowEditing @ref="Editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="AllTasks" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -48,7 +48,7 @@
                         <Tools>
                             @if (!isFolded && section.Tasks.Count > 0)
                             {
-                                <SelectTasksMenu Id="@($"select-{key}")" Name="@(section.Name!)" Group="@key"/>
+                                <SelectTasksMenu Id="@($"select-{key}")" Name="@(section.Name!)" Group="@key" OnRemove="@(Detail.CanEdit && !section.IsBeingAdded ? EventCallback.Factory.Create(this, () => AskToRemoveSectionAsync(sectionId, section.Name!)) : default)"/>
                             }
                         </Tools>
                     </SectionHeading>
@@ -109,15 +109,11 @@
     /// <summary>The projects whose Done group this browser keeps folded.</summary>
     private StoredNames _foldedDone = null!;
 
-    private TaskRowEditing? _editing;
-
-    /// <summary>The read the rows came with, whatever was changed here since.</summary>
-    private object Source => Changes.Read ?? Detail;
 
     private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
 
     /// <summary>Whether the rows after the first wait to show.</summary>
-    private bool AreOthersWaiting => _editing?.AreOthersWaiting == true;
+    private bool AreOthersWaiting => Editing?.AreOthersWaiting == true;
 
     protected override bool CanMovePastSection => true;
 
@@ -195,7 +191,7 @@
 
     /// <summary>Those of <paramref name="tasks" /> that show now.</summary>
     private IReadOnlyList<TaskRow> ShownNow(IReadOnlyList<TaskRow> tasks) =>
-        _editing?.ShownNow(tasks, task => task.Id, () => ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
+        Editing?.ShownNow(tasks, task => task.Id, () => ShownSections.Where(section => !IsFolded(section)).SelectMany(section => section.Tasks).Select(task => task.Id)) ?? tasks;
 
     private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
 
@@ -232,8 +228,8 @@
         DateOnly? today = Calendar?.Today;
         @foreach (TaskRow task in ShownNow(tasks))
         {
-            TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
-            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OpenAsync(task)">
+            TaskRowInputs inputs = InputsOf(task, today) with { Rights = RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">

@@ -28,7 +28,7 @@
         }
     }
     @Separator @Localizer.Name(Type.DefaultReviewer)
-    @Separator @Localizer["WorkingDaysCount", Type.DueWorkingDays]
+    @Separator @Localizer["DurationWorkingDays".PluralKey(Type.DueWorkingDays), Type.DueWorkingDays]
     @if (Type.Kind == ReviewKind.WorkReview)
     {
         @Separator @Localizer.Name(Type.Rule)

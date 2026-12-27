@@ -16,13 +16,13 @@ public static class RepeatText
         RepeatKind.Monthly => localizer.Every(RepeatUnit.Month, repeat.Interval),
         RepeatKind.MonthlyWeekday => localizer["RepeatOnSameWeekday", localizer.Every(RepeatUnit.Month, repeat.Interval)],
         RepeatKind.Yearly => localizer.Every(RepeatUnit.Year, 1),
-        RepeatKind.AfterCompletion => localizer["RepeatAfterCompletion", repeat.Interval],
+        RepeatKind.AfterCompletion => localizer["RepeatAfterCompletion".PluralKey(repeat.Interval), repeat.Interval],
         _ when repeat.Unit == RepeatUnit.Week => localizer["RepeatWithDays", localizer.Every(RepeatUnit.Week, repeat.Interval), localizer.DayNames(repeat.Weekdays)],
         _ => localizer.Every(repeat.Unit, repeat.Interval),
     };
 
     private static LocalizedString Every(this IStringLocalizer<Strings> localizer, RepeatUnit unit, int interval) =>
-        interval == 1 ? localizer[$"RepeatEvery{unit}"] : localizer[$"RepeatEveryN{unit}s", interval];
+        interval == 1 ? localizer[$"RepeatEvery{unit}"] : localizer[$"RepeatEveryN{unit}s".PluralKey(interval), interval];
 
     private static LocalizedString DayNames(this IStringLocalizer<Strings> localizer, IEnumerable<DayOfWeek> days) =>
         localizer.ListOfWords(days.Select(CultureInfo.CurrentCulture.DateTimeFormat.GetDayName));

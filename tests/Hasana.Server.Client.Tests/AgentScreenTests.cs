@@ -234,6 +234,22 @@ public sealed class AgentScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#agent-client-9"));
     }
 
+    [Fact]
+    public void A_client_blocked_stands_so_before_the_server_answers_and_no_longer_when_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> blocking = Server.Hold<IAgentConnectionService>(service => service.BlockClientAsync(0, default));
+        IRenderedComponent<AgentConnectionsPage> page = RenderAdminPage(DefaultServerAnswers.ADMIN);
+        page.Find("#block-4").Click();
+
+        page.Find("#block-4-confirm").Click();
+
+        Assert.Empty(page.FindAll("#agent-connection-4"));
+        blocking.SetException(new RefusedException(Refusal.UnknownAgentClient));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#agent-connection-4")));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [InlineData("en", "Not connected now")]
     [InlineData("ar", "غير مرتبطين الآن")]

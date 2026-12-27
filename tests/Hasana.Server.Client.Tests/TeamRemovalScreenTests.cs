@@ -71,18 +71,17 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_refused_deletion_stays_on_the_page_and_says_why()
+    public void A_deletion_opens_the_teams_at_once_and_says_why_when_it_is_refused()
     {
         AnswerCheck(new TeamRemovalCheck([], NO_USES));
         Server.Refuse<ITeamRemovalService>(service => service.DeleteAsync(0, default), Refusal.TeamNotEmpty);
         IRenderedComponent<TeamPage> page = Show();
-        string address = Services.GetRequiredService<NavigationManager>().Uri;
 
         Open(page, "delete-team");
         page.Find("#delete-team-confirm").Click();
 
+        Assert.EndsWith(TeamsPage.ROUTE, Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
         Assert.StartsWith("This team still has something in it", page.Find("[role=alert].alert").TextContent.Trim());
-        Assert.Equal(address, Services.GetRequiredService<NavigationManager>().Uri);
     }
 
     [Theory]

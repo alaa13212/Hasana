@@ -79,7 +79,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         Name = project.Name,
         SearchText = project.SearchText,
         IsClosed = project.IsArchived,
-        IsPreferred = db.ProjectPins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id),
+        IsPreferred = db.Pins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id),
     });
 
     /// <summary>The goals the person may read.</summary>

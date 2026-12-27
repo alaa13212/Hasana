@@ -290,6 +290,22 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Single(Server.Sent<IDecisionRequestService, RouteDecisionForm>(service => service.RouteAsync(default!, default)));
     }
 
+    [Fact]
+    public void An_unanswered_request_withdrawn_goes_before_the_server_answers_and_returns_when_that_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> withdrawing = Server.Hold<IDecisionRequestService>(service => service.WithdrawAsync(default!, default));
+        Asked(Open() with { CanAnswer = false, CanWithdraw = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find($"#withdraw-decision-{DECISION}").Click();
+
+        pane.WaitForAssertion(() => Assert.True(pane.Find($"#decision-{DECISION}").HasAttribute("hidden")));
+        withdrawing.SetException(new RefusedException(Refusal.UnknownDecision));
+        pane.WaitForAssertion(() => Assert.False(pane.Find($"#decision-{DECISION}").HasAttribute("hidden")));
+        Assert.NotEmpty(pane.FindAll($"#decision-{DECISION} [role=alert]"));
+    }
+
     private static ActivityView Entry(ActivityKind kind) => new(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example").AsActor(), ASKED, kind, null, QUESTION, null);
 
     private static DecisionRoundView Round(DecisionOutcome? outcome, string answer) =>

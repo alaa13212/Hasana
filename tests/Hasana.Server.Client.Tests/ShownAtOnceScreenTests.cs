@@ -77,7 +77,7 @@ public sealed class ShownAtOnceScreenTests : LocalisedContextBase
         pane.Find($"#verdict-{DELIVERABLE}-Approve").Closest("form")!.Submit();
 
         Assert.Empty(pane.FindAll($"#deliverable-asked-{DELIVERABLE}"));
-        Assert.Equal("Approve", pane.Find($"#reviewer-{DELIVERABLE}-{SARA.Id} .status-badge").TextContent.Trim());
+        Assert.Equal("Approved", pane.Find($"#reviewer-{DELIVERABLE}-{SARA.Id} .status-badge").TextContent.Trim());
         answer.SetResult(null);
     }
 

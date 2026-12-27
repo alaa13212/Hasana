@@ -76,7 +76,7 @@
 
         LocalizedString window = detail.Since is { } since
             ? localizer["FilterSince", localizer.ShortDate(since, calendar)]
-            : localizer["FilterLastDays", detail.WindowDays];
+            : localizer["FilterLastDays".PluralKey(detail.WindowDays), detail.WindowDays];
         return localizer["FilterSummary", localizer.Name(detail.Filter), window];
     }
 
@@ -86,7 +86,7 @@
 
     private bool IsPickedWindow(int? days) => Detail.Since is null && (days is null ? IsCustom : !IsCustom && days == Detail.WindowDays);
 
-    private string WindowText(int? days) => days is { } count ? Localizer["WindowDays", count] : Localizer["CompletionWindowCustom"];
+    private string WindowText(int? days) => days is { } count ? Localizer["DurationDays".PluralKey(count), count] : Localizer["CompletionWindowCustom"];
 
     private async Task PickWindowAsync(int? days)
     {

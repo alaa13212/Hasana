@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
@@ -47,6 +48,22 @@ public sealed class PeoplePageTests : LocalisedContextBase
         Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
         page.Find("#person-rules-confirm").Click();
         Assert.Equal([7L], Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
+    }
+
+    [Fact]
+    public void Someone_deactivated_says_so_while_the_rules_that_use_them_are_looked_for_and_no_longer_when_some_do()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<RulesInUse> looking = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        IRenderedComponent<PeoplePage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        page.Find("#person-actions-7-button").Click();
+        page.Find("#deactivate-7").Click();
+
+        Assert.Equal("Deactivated", page.Find("#person-7 .badge").TextContent);
+        looking.SetResult(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#person-7 .badge")));
+        Assert.Empty(Server.Sent<IPersonService, long>(service => service.DeactivateAsync(0, default)));
     }
 
     [Fact]

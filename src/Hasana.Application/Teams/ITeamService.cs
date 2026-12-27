@@ -13,6 +13,9 @@ public interface ITeamService
     /// <summary>The people who belong to a team, strongest role first; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     Task<IReadOnlyList<TeamMember>> GetMembersAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>The people who belong to each team; a team without any is left out.</summary>
+    Task<IReadOnlyList<TeamRoster>> GetRostersAsync(CancellationToken cancellationToken);
+
     /// <summary>Every active person in the workspace, ordered by name, to pick from when adding someone to a team.</summary>
     Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken);
 
@@ -21,6 +24,12 @@ public interface ITeamService
     ///     above creates a sub-team; anyone else is refused with <see cref="Refusal.TeamCreationNotAllowed" />.
     /// </summary>
     Task<long> CreateTeamAsync(NewTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Renames a team. A workspace admin or a lead of the team or a team above may; anyone else is refused with
+    ///     <see cref="Refusal.TeamRenameNotAllowed" />.
+    /// </summary>
+    Task RenameTeamAsync(TeamNameForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Places a team, with everything below it, under another parent or at the top of the tree; workspace admins

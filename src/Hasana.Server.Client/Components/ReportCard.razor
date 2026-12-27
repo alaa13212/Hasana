@@ -1,29 +1,69 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
 <li id="@Id" class="report-card row-linked">
-    @Tile
-    <span class="report-card-words">
-        <a class="row-link font-medium" href="@Href">@ChildContent</a>
-        <span class="text-muted text-sm">@Detail</span>
-    </span>
+    <div class="report-card-head">
+        <NameTile ItemId="Report.Subject.Id" Name="@Report.Name"/>
+        <span class="report-card-words">
+            <a class="row-link font-medium" href="@Report.GlancePath"><UserText Text="@Report.Name"/></a>
+            <span class="text-muted text-sm">@Report.DetailIn(Localizer)</span>
+        </span>
+    </div>
+    @if (Glance is { HasAny: true } glance)
+    {
+        <div class="report-card-figures">
+            <dl>
+                <ReportFigure Id="@($"{Id}-completed")" Name="@Localizer["ReportGlanceCompleted"]" Now="glance.Tasks.Completed" Before="glance.TasksBefore.Completed" TextOf="ReportText.ToCountText"/>
+            </dl>
+            <WeekBars Counts="glance.CompletedByWeek" Name="@Localizer["ReportGlanceCompleted"]"/>
+        </div>
+        @if (FactsOf(glance) is { Length: > 0 } facts)
+        {
+            <p class="report-card-facts">@facts</p>
+        }
+    }
+    else if (Glance is not null)
+    {
+        <p class="report-card-facts">@Localizer["ReportGlanceEmpty"]</p>
+    }
+    else if (IsReading)
+    {
+        <span class="skeleton report-card-wait" aria-hidden="true"></span>
+    }
 </li>
 
 @code {
+    private const string FACT_SEPARATOR = " · ";
+
     /// <summary>The card's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The address of the Report.</summary>
+    /// <summary>The Report it leads to.</summary>
     [Parameter, EditorRequired]
-    public string Href { get; set; } = string.Empty;
+    public ReportLink Report { get; set; } = null!;
 
-    /// <summary>One line on what the Report is on.</summary>
-    [Parameter, EditorRequired]
-    public string Detail { get; set; } = string.Empty;
+    /// <summary>The main figures of the Report; null while there are none to show.</summary>
+    [Parameter]
+    public ReportGlance? Glance { get; set; }
 
-    /// <summary>The picture before the name.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment Tile { get; set; } = null!;
+    /// <summary>Whether the figures are still to come.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
 
-    /// <summary>The name of the Report.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment ChildContent { get; set; } = null!;
+    /// <summary>How long a task typically took and how many reviews were late, each left out when there is none.</summary>
+    private string FactsOf(ReportGlance glance)
+    {
+        List<string> facts = [];
+        if (glance.Tasks.Typical is { } typical)
+            facts.Add(Localizer["ReportGlanceTypical", Localizer.DurationInPhrase(typical.ToShownHours()).Isolated()]);
+
+        if (glance.Reviews.Late is > 0 and { } late)
+            facts.Add(Localizer["ReportGlanceLate".PluralKey(late), late]);
+
+        return string.Join(FACT_SEPARATOR, facts);
+    }
 }

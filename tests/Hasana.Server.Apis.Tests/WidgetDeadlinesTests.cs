@@ -61,6 +61,7 @@ public sealed class WidgetDeadlinesTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal((true, 7, 0, 0), (shown.HasTeams, shown.TotalCount, shown.PrivateCount, shown.LateCount));
         WidgetDeadline task = shown.Items[0];
         Assert.Equal(("Art", "Spring release", true, WorkStatus.ToDo), (task.TeamName, task.ProjectName, task.CanChange, task.Task!.Status));
+        Assert.Equal(_cast.ProjectId, task.ProjectId);
     }
 
     [Fact]

@@ -1,0 +1,165 @@
+@using System.Globalization
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Palette
+@using Hasana.Server.Client.Selecting
+@inject IPaletteActions Actions
+@inject IBrowserElements Elements
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+@inject ILogger<RowMenu> Logger
+
+@if (_place is { } place)
+{
+    <div class="row-menu" style="@(string.Create(CultureInfo.InvariantCulture, $"--pointer-left: {place.Left}px; --pointer-top: {place.Top}px"))">
+        <MenuBackdrop IsOverPage="true" OnClick="DismissAsync"/>
+        <div id="@ID" popover="manual" data-closes-on-escape="true" data-phone-sheet class="dropdown-content action-menu" role="group" tabindex="-1" aria-label="@Label" aria-busy="@(_acts.AwaitedCount > 0 ? "true" : null)" @onkeydown="DismissOnEscapeAsync">
+            @if (_acts.Count is not null)
+            {
+                <p class="menu-heading">@Label</p>
+            }
+            else if (_acts.ItemName is { } name)
+            {
+                <p class="sheet-menu-name"><UserText Text="@name"/></p>
+            }
+            @{ PaletteEntry? above = null; }
+            @foreach (PaletteEntry entry in _acts.Entries.OrderBy(IsDanger))
+            {
+                string? start = above is not null && above.Group != entry.Group ? "menu-group" : null;
+                above = entry;
+                @if (entry.Href is { } href)
+                {
+                    <a @key="entry.Key" id="@IdOf(entry)" class="@($"btn btn-ghost {start}".TrimEnd())" href="@href" target="_blank" rel="noopener" @onclick="DismissAsync"><Icon Name="entry.Icon" Class="size-4"/>@entry.Label</a>
+                }
+                else
+                {
+                    <ActionButton @key="entry.Key" Id="@IdOf(entry)" Class="@($"btn-ghost {(IsDanger(entry) ? "menu-danger" : start)}".TrimEnd())" Text="@entry.Names[0]" OnClick="() => PickAsync(entry)">
+                        <Icon Name="entry.Icon" Class="size-4"/>
+                        <span>@entry.Label</span>
+                        @if (entry.Shortcut is { } shortcut && Shortcuts.WorkingKeyOf(shortcut) is { } key)
+                        {
+                            <span class="palette-keys"><KeyCaps Key="key"/></span>
+                        }
+                    </ActionButton>
+                }
+            }
+            @if (_acts.AwaitedCount > 0)
+            {
+                <div class="placeholder palette-waiting" aria-hidden="true">
+                    @for (int line = 0; line < _acts.AwaitedCount; line++)
+                    {
+                        <div class="placeholder-row"><i class="placeholder-line"></i></div>
+                    }
+                </div>
+            }
+            else if (_acts.Entries.Count == 0)
+            {
+                <p class="menu-heading">@Localizer["RowMenuNothing"]</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The element id of the menu.</summary>
+    public const string ID = "row-menu";
+
+    private RowMenuPlace? _place;
+    private PaletteGroup _acts = new(string.Empty, []);
+    private long _openings;
+    private bool _shouldShow;
+
+    /// <summary>The rows the menu acts on: what is selected of them, else the highlighted one.</summary>
+    [Parameter]
+    public IMenuRows? Rows { get; set; }
+
+    /// <summary>What the menu lists where its rows are no tasks; passed over beside <see cref="Rows" />.</summary>
+    [Parameter]
+    public PaletteGroup Acts { get; set; } = new(string.Empty, []);
+
+    /// <summary>Runs when the person closes the menu without picking anything, or opens the task in another tab.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDismissed { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private string Label => _acts switch
+    {
+        { Count: { } count } => Localizer[_acts.HeadingKey.PluralKey(count), count],
+        { ItemName: { } name } => Localizer["MoreActionsFor", name.Isolated()],
+        _ => Localizer["MoreActions"],
+    };
+
+    /// <summary>Whether the entry removes something, and so stands last.</summary>
+    private static bool IsDanger(PaletteEntry entry) => entry.Icon == IconName.Trash;
+
+    /// <summary>The element id of the line of <paramref name="entry" />.</summary>
+    public static string IdOf(PaletteEntry entry) => $"row-menu-{entry.Key}";
+
+    /// <summary>Opens the menu at <paramref name="place" /> with what is known at once, then with everything the rows allow.</summary>
+    public async Task OpenAsync(RowMenuPlace place)
+    {
+        long opening = ++_openings;
+        _place = place;
+        _shouldShow = true;
+        _acts = Rows is null ? Acts : Actions.ListActsOn(Rows, Me);
+        StateHasChanged();
+        if (Rows is not { } rows || _acts.AwaitedCount == 0)
+            return;
+
+        PaletteGroup acts = await ReadAsync(rows);
+        if (opening != _openings)
+            return;
+
+        _acts = acts;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_shouldShow)
+            return;
+
+        _shouldShow = false;
+        await Elements.ShowMenuAsync(ID);
+        await Elements.FocusAsync(ID);
+    }
+
+    /// <summary>Reads what the rows allow; what was known at once when that fails.</summary>
+    private async Task<PaletteGroup> ReadAsync(IMenuRows rows)
+    {
+        try
+        {
+            return await Actions.ReadActsOnAsync(rows, Me?.Id);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Row menu: reading its actions failed for PersonId={PersonId}.", Me?.Id);
+            return _acts with { AwaitedCount = 0 };
+        }
+    }
+
+    private Task PickAsync(PaletteEntry entry)
+    {
+        Close();
+        StateHasChanged();
+        return entry.ActAsync();
+    }
+
+    private Task DismissOnEscapeAsync(KeyboardEventArgs args) => args is { Key: "Escape", IsComposing: false } ? DismissAsync() : Task.CompletedTask;
+
+    private Task DismissAsync()
+    {
+        Close();
+        return OnDismissed.InvokeAsync();
+    }
+
+    private void Close()
+    {
+        _openings++;
+        _place = null;
+    }
+}

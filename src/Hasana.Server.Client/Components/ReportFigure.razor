@@ -4,7 +4,7 @@
 
 <div id="@Id" class="report-figure">
     <dt>@Name</dt>
-    <dd class="report-value"><ReportNumberLink Text="@(Now is { } now ? TextOf(now) : Localizer["ReportNoFigure"].Value)" Label="@Name" Href="@Href"/></dd>
+    <dd class="@(Now is null ? "report-value is-none" : "report-value")"><ReportNumberLink Text="@(Now is { } now ? TextOf(now) : Localizer["ReportNoFigure"].Value)" Label="@Name" Href="@Href"/></dd>
     @if (Detail is not null)
     {
         <dd class="report-detail"><ReportNumberLink Text="@Detail" Label="@Name" Href="@DetailHref"/></dd>
@@ -13,13 +13,16 @@
     {
         <dd class="report-detail">@ChildContent</dd>
     }
-    <dd class="@($"report-change {ChangeClass}")">
-        @if (Direction != 0)
-        {
-            <Icon Name="@(Direction > 0 ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 shrink-0"/>
-        }
-        <span>@ChangeText</span>
-    </dd>
+    @if (Now is not null || Before is not null)
+    {
+        <dd class="@($"report-change {ChangeClass}")">
+            @if (Direction != 0)
+            {
+                <Icon Name="@(Direction > 0 ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 shrink-0"/>
+            }
+            <span>@ChangeText</span>
+        </dd>
+    }
 </div>
 
 @code {

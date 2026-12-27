@@ -62,6 +62,20 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         AssertFitsAPhone(home);
     }
 
+    [Theory]
+    [InlineData("en", "Nothing to count yet.")]
+    [InlineData("ar", "لا شيء للعدّ بعد.")]
+    public void A_team_with_nothing_to_count_says_so_in_place_of_a_row_of_zeros(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [new TeamNumbers(DefaultServerAnswers.ART, "Art", 0, 0, 0, 0, 0, 0)]);
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal(words, home.Find("#team-numbers-none").TextContent.Trim());
+        Assert.Empty(home.FindAll("#team-number"));
+    }
+
     [Fact]
     public void A_retired_team_is_not_offered_to_the_Widget()
     {
@@ -190,8 +204,8 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Pick teams", "You are in no team yet. Pick teams to see their numbers here.")]
-    [InlineData("ar", "اختر فرقًا", "لست في أي فريق بعد. اختر فرقًا لترى أرقامها هنا.")]
+    [InlineData("en", "Pick teams", "Pick any teams to see their numbers here.")]
+    [InlineData("ar", "اختر فرقًا", "اختر أي فرق لترى أرقامها هنا.")]
     public void Someone_in_no_team_is_asked_to_pick(string code, string choice, string words)
     {
         UseLanguage(code);

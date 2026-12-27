@@ -79,15 +79,14 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_task_is_asked_for_only_once_the_pane_hears_of_changes()
+    public void A_task_is_asked_for_at_once_and_watched_from_when_that_read_began()
     {
         _changes.Held = new TaskCompletionSource();
-        IRenderedComponent<TaskPane> pane = Render();
-        Assert.Empty(PanesAsked());
 
-        await pane.InvokeAsync(_changes.Held.SetResult);
+        Render();
 
-        pane.WaitForAssertion(() => Assert.Single(PanesAsked()));
+        Assert.Single(PanesAsked());
+        Assert.Contains(new ReadItem(TASK_ITEM, _clock.GetTimestamp()), _changes.Reads);
     }
 
     [Fact]
@@ -224,8 +223,9 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
 
     private IReadOnlyList<TaskPaneQuery> PanesAsked() => Server.Sent<ITaskPaneService, TaskPaneQuery>(service => service.GetPaneAsync(default!, default));
 
+    /// <summary>The routes called beside that of the pane, but those that note a visit.</summary>
     private IEnumerable<string> ReadBesideThePane() =>
-        Server.Routes.Except([RemoteRoutes.RouteOf(nameof(ITaskPaneService), nameof(ITaskPaneService.GetPaneAsync)), .. SHARED_READS]);
+        Server.Routes.Where(route => !ReadRoutes.IsNote(route)).Except([RemoteRoutes.RouteOf(nameof(ITaskPaneService), nameof(ITaskPaneService.GetPaneAsync)), .. SHARED_READS]);
 
     /// <summary>Has the combined read answer <paramref name="task" />, below <paramref name="parent" />.</summary>
     private void AnswerPane(TaskDetail task, TaskDetail? parent = null) => Answer(PaneOf(task, parent));

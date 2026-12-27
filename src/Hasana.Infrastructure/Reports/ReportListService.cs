@@ -24,7 +24,7 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         long callerId = session.RequirePersonId();
         IReadOnlyCollection<long> workedTeamIds = openable.WorkedTeamIds;
         IReadOnlyCollection<long> ownTeamIds = openable.OwnTeamIds;
-        IQueryable<Project> pinned = openable.Projects.Where(project => db.ProjectPins.Any(pin => pin.PersonId == callerId && pin.ProjectId == project.Id));
+        IQueryable<Project> pinned = openable.Projects.Where(project => db.Pins.Any(pin => pin.PersonId == callerId && pin.ProjectId == project.Id));
         IQueryable<OpenedReport> opened = db.OpenedReports.Where(report => report.PersonId == callerId
                                                                            && (openable.Teams.Any(team => team.Id == report.TeamId)
                                                                                || openable.Projects.Any(project => project.Id == report.ProjectId)

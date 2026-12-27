@@ -41,7 +41,7 @@ internal static class InboxItemQueryExtensions
         db.Database.ExecuteSqlAsync(
             $"""
              SELECT 1 FROM inbox_items
-             WHERE recipient_id = ANY({told.RecipientIds}) AND group_key = ANY({told.GroupKeys}) OR cause_id = {told.Earlier.CauseId ?? Guid.Empty} AND task_id = ANY({told.Earlier.TaskIds})
+             WHERE recipient_id = ANY({told.RecipientIds}) AND group_key = ANY({told.GroupKeys}) OR cause_id = {told.Earlier.CauseId ?? Guid.Empty} AND task_id = ANY({told.Earlier.TaskIds}) OR id = ANY({told.ReplacedIds})
              ORDER BY id FOR NO KEY UPDATE
              """,
             cancellationToken);

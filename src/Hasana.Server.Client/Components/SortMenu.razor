@@ -3,12 +3,19 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="sort-menu" ContentId="sort-panel" ButtonIcon="IconName.Sort" ButtonText="@ButtonText" IsTextShown="true"
-              ButtonClass="@(Sort == TaskSort.Position ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@ButtonText" ContentClass="filter-popover sort-popover">
-    <h3>@Localizer["SortBy"]</h3>
-    <ChoiceChips TValue="TaskSort" Id="task-sort" Label="@Localizer["SortBy"]" Items="Sorts" ItemText="SortText" IsPicked="sort => sort == Sort" ValueChanged="OnSort"/>
+              ButtonClass="@(Sort == TaskSort.Position ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@ButtonText" ContentClass="action-menu">
+    <div role="group" aria-labelledby="sort-heading">
+        <h3 id="sort-heading" class="menu-heading">@Localizer["SortBy"]</h3>
+        @foreach (TaskSort sort in Sorts)
+        {
+            <MenuChoice @key="sort" Id="@($"task-sort-{sort}")" Text="@SortText(sort)" IsPicked="sort == Sort" OnPick="() => PickAsync(sort)"/>
+        }
+    </div>
     @if (Sort != TaskSort.Position && OnDescending.HasDelegate)
     {
-        <ToggleField Id="sort-descending" Class="toggle-sm" Label="@Localizer["SortDescending"]" Value="IsDescending" ValueChanged="OnDescending" ValueExpression="() => IsDescending"/>
+        <div class="menu-last">
+            <MenuChoice Id="sort-descending" Text="@Localizer["SortDescending"]" IsPicked="IsDescending" OnPick="ReverseAsync"/>
+        </div>
     }
 </DropdownMenu>
 
@@ -44,4 +51,16 @@
     private string ButtonText => Sort == TaskSort.Position ? Localizer["Sort"] : Localizer["SortedBy", Localizer.Name(Sort)];
 
     private string SortText(TaskSort sort) => sort == TaskSort.Position && PositionText is not null ? PositionText : Localizer.Name(sort);
+
+    private Task PickAsync(TaskSort sort)
+    {
+        _isOpen = false;
+        return sort == Sort ? Task.CompletedTask : OnSort.InvokeAsync(sort);
+    }
+
+    private Task ReverseAsync()
+    {
+        _isOpen = false;
+        return OnDescending.InvokeAsync(!IsDescending);
+    }
 }

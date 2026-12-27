@@ -10,6 +10,7 @@ internal sealed class BrowserSelecting(IJSRuntime js) : IBrowserSelecting
     private const string IMPORT = "import";
     private const string MODULE = "./js/selecting.js";
     private const string LISTEN = "listen";
+    private const string LISTEN_FOR_MENUS = "listenForMenus";
 
     public async Task<IRowMarks> ListenAsync(ISelectableRows rows)
     {
@@ -18,6 +19,20 @@ internal sealed class BrowserSelecting(IJSRuntime js) : IBrowserSelecting
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
             return new RowMarks(await module.InvokeAsync<IJSObjectReference>(LISTEN, receiver), receiver);
+        }
+        catch (JSException)
+        {
+            return new RowMarks(null, receiver);
+        }
+    }
+
+    public async Task<IAsyncDisposable> ListenForMenusAsync(IRowMenus menus, IReadOnlyList<string> within)
+    {
+        DotNetObjectReference<MenuReceiver> receiver = DotNetObjectReference.Create(new MenuReceiver(menus));
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return new RowMarks(await module.InvokeAsync<IJSObjectReference>(LISTEN_FOR_MENUS, receiver, within), receiver);
         }
         catch (JSException)
         {

@@ -40,7 +40,11 @@
                     </ConfirmDialog>
                 </div>
             }
-            @if (_sent is not null && _isPasswordSignInOn == true)
+            @if (_isSending)
+            {
+                <div id="sending-invite"><Loading RowCount="1"/></div>
+            }
+            else if (_sent is not null && _isPasswordSignInOn == true)
             {
                 <div id="sent-invite" class="notice-block" role="status">
                     <p><strong><UserText Text="@_sentTo"/></strong> @(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
@@ -58,7 +62,7 @@
                         <span class="item-cell invite-resend">
                             @if (_isPasswordSignInOn == true)
                             {
-                                <ActionButton Class="btn-ghost btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
+                                <ActionButton Class="btn-ghost btn-sm" IsWaitShown="true" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
                             }
                         </span>
                     </ItemTemplate>
@@ -78,6 +82,10 @@
     private InviteForm _form = new();
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
+
+    /// <summary>Whether an invite the person confirmed is on its way.</summary>
+    private bool _isSending;
+
     private string _sentTo = string.Empty;
     private PersonSummary? _holder;
     private bool? _isPasswordSignInOn;
@@ -101,8 +109,9 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
+        Task<SignInState> stateRead = SignInService.GetStateAsync(cancellationToken);
         IReadOnlyList<WaitingInvite> invites = await InviteService.ListAsync(cancellationToken);
-        SignInState state = await SignInService.GetStateAsync(cancellationToken);
+        SignInState state = await stateRead;
         _isPasswordSignInOn = state.IsPasswordSignInOn;
         _isPasswordForAdminsOnly = state.IsPasswordForAdminsOnly;
         _invites = invites;
@@ -131,12 +140,21 @@
             return;
 
         _sent = null;
+        _holder = null;
+        _isSending = true;
         await Elements.CloseDialogAsync(FORM_ID);
         await ActAsync(async () =>
         {
-            _sent = await InviteService.InviteAsync(new InviteForm { Name = _form.Name, Email = holder.Email, ConfirmedPersonId = holder.Id }, CancellationToken.None);
-            _sentTo = holder.Name;
-            _form = new InviteForm();
+            try
+            {
+                _sent = await InviteService.InviteAsync(new InviteForm { Name = _form.Name, Email = holder.Email, ConfirmedPersonId = holder.Id }, CancellationToken.None);
+                _sentTo = holder.Name;
+                _form = new InviteForm();
+            }
+            finally
+            {
+                _isSending = false;
+            }
         });
     }
 

@@ -127,8 +127,12 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
 
         IRenderedComponent<TeamPage> page = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
         page.WaitForElement("#members li");
-
         Assert.Empty(page.FindAll("[id^=capacity-]"));
+        Server.ClearCalls();
+
+        IRenderedComponent<TeamPage> again = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
+
+        Assert.Empty(again.FindAll("[id^=capacity-]"));
         Assert.Empty(Server.CallsTo<IWeeklyCapacityService>(service => service.GetForTeamAsync(0, default)));
     }
 
@@ -158,9 +162,10 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
 
         IRenderedComponent<PeoplePage> page = Render<PeoplePage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));
         page.WaitForElement("#capacity-7-rows-0-value");
+        Assert.Equal(button, page.Find("#capacity-7-open .cell-words").TextContent);
+
         page.Find("#capacity-7-rows-0-value").Change("5");
 
-        Assert.Equal(button, page.Find("#capacity-7-open .cell-words").TextContent);
         Assert.Equal(title, page.Find("#capacity-7 h2").TextContent);
         page.WaitForAssertion(() => Assert.Equal(5m, Assert.Single(Server.Sent<IWeeklyCapacityService, MemberWeeklyCapacityForm>(service => service.SetOverrideAsync(default!, default))).Value));
     }

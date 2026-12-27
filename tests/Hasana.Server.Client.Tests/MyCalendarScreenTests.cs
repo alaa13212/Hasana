@@ -1,8 +1,11 @@
+using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
@@ -11,6 +14,8 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -31,6 +36,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
 
     public MyCalendarScreenTests()
     {
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), MINE);
         Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), [new ProjectChoice(SPRING, "Spring release"), new ProjectChoice(72, "الحملة")]);
     }
@@ -114,9 +120,59 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         Assert.Empty(page.FindAll(FORM));
 
         await page.Find(ADD_TENTH).ClickAsync();
-        Assert.Contains(choose, page.Find("#calendar-own-project").TextContent);
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
         await page.Find("#calendar-own-name").KeyDownAsync("Escape");
         Assert.Empty(page.FindAll(FORM));
+    }
+
+    [Fact]
+    public async Task The_only_project_there_is_needs_no_picking()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), [new ProjectChoice(SPRING, "Spring release")]);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await page.Find(ADD_TENTH).ClickAsync();
+
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
+    }
+
+    [Fact]
+    public async Task A_task_added_shows_on_its_day_before_the_server_answers_and_comes_back_to_the_card_when_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await AddOnTenthAsync(page, "Ink the hero");
+
+        Assert.Empty(page.FindAll(FORM));
+        Assert.Contains("Spring release", Assert.Single(page.FindAll("#calendar .is-being-added")).TextContent);
+
+        await page.InvokeAsync(() => adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed)));
+
+        page.WaitForElement(FORM);
+        Assert.Empty(page.FindAll("#calendar .is-being-added"));
+        Assert.Equal("Ink the hero", page.Find("#calendar-own-name").GetAttribute("value"));
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent);
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("Ink the hero 11 Dec 2026", null, "2026-12-11")]
+    [InlineData("Ink the hero @mona", 8L, "2026-12-10")]
+    [InlineData("Ink the hero @mona 11 Dec 2026", 8L, "2026-12-11")]
+    public async Task What_the_line_says_goes_before_the_day_and_the_reader(string line, long? assigneeId, string day)
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([new PersonSummary(8, "Mona Al-Saud", string.Empty)], true));
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await AddOnTenthAsync(page, line);
+
+        QuickAddForm form = Assert.Single(Added());
+        Assert.Equal(("Ink the hero", assigneeId, DateOnly.Parse(day, CultureInfo.InvariantCulture)), (form.Name, form.AssigneeId, form.OwnDueDate ?? form.DueDate));
+        Assert.Equal(assigneeId is null, form.OwnDueDate is not null);
     }
 
     [Theory]
@@ -185,8 +241,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.Find("#task-filter-All").ChangeAsync(true);
 
         OpenViewMenu(page);
-        await page.Find("#new-view-name").ChangeAsync("My week");
-        await page.Find("#new-view-form").SubmitAsync();
+        page.EnterName("new-view-name", "My week");
 
         SavedViewSettings saved = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default))).Settings;
         Assert.Equal((ViewLayout.Calendar, CalendarSpan.Week, TaskFilter.All), (saved.Layout, saved.CalendarSpan, saved.CompletionFilter));
@@ -234,6 +289,46 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         page.WaitForAssertion(() => Assert.Equal(["Cape"], Names(page, "#calendar")));
     }
 
+    [Fact]
+    public async Task A_refused_task_of_ones_own_leaves_its_day_and_gives_back_its_name_and_project()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+        await page.Find(ADD_TENTH).ClickAsync();
+        await page.Find("#calendar-own-name").ChangeAsync("Ink the hero");
+        page.Pick("calendar-own-project", 0);
+
+        await page.Find(FORM).SubmitAsync();
+
+        Assert.Empty(page.FindAll(FORM));
+        Assert.Contains("Ink the hero", Names(page, "#calendar"));
+
+        adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        page.WaitForAssertion(() => Assert.Equal("Ink the hero", page.Find("#calendar-own-name").GetAttribute("value")));
+        Assert.Contains("Spring release", page.Find("#calendar-own-project").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ink the hero", Names(page, "#calendar"));
+    }
+
+    [Fact]
+    public async Task The_toolbar_adds_a_task_on_the_chosen_day_or_another()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar("&day=2026-12-10");
+
+        await page.Find("#calendar-add").ClickAsync();
+        Assert.Equal("true", page.Find("#calendar-add").GetAttribute("aria-expanded"));
+        await page.Find("#calendar-own-name").ChangeAsync("Sew the hem");
+        page.Pick("calendar-own-project", 0);
+        await page.Find("#calendar-add-day").ClickAsync();
+        await page.Find("[data-date='2026-12-17']").ClickAsync();
+        await page.Find(FORM).SubmitAsync();
+
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal(("Sew the hem", new DateOnly(2026, 12, 17)), (sent.Name, sent.OwnDueDate));
+        Assert.Empty(page.FindAll(FORM));
+    }
+
     private IRenderedComponent<MyTasksPage> ShowCalendar(string query = "")
     {
         Navigation.NavigateTo(CALENDAR + query);
@@ -241,6 +336,16 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
     }
 
     private IReadOnlyList<CalendarQuery> Asked() => Server.Sent<ITaskCalendarService, CalendarQuery>(service => service.GetMineAsync(default!, default));
+
+    /// <summary>Adds a task named by <paramref name="line" /> to the first project from the card of the tenth.</summary>
+    private static async Task AddOnTenthAsync(IRenderedComponent<MyTasksPage> page, string line)
+    {
+        await page.Find(ADD_TENTH).ClickAsync();
+        await page.Find("#calendar-own-name").ChangeAsync(line);
+        await page.Find("#calendar-own-project").ClickAsync();
+        await page.FindAll("#calendar-own-project-menu [role=option] button")[0].ClickAsync();
+        await page.Find(FORM).SubmitAsync();
+    }
 
     private IReadOnlyList<QuickAddForm> Added() => Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default));
 }

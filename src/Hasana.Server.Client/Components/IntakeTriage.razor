@@ -30,16 +30,13 @@
 @foreach (IntakeGroup group in Listed)
 {
     <section @key="group.TeamId" id="@($"intake-team-{group.TeamId}")" class="intake-group">
-        <div class="section-heading intake-heading">
-            @if (IsTeamNamed || Groups.Count > 1)
-            {
+        @if (IsTeamNamed)
+        {
+            <div class="section-heading">
                 <h2 class="section-title"><UserText Text="@group.TeamName"/></h2>
-            }
-            @if (group.Tasks.Count > 0 || group.ToReassign.Count > 0)
-            {
-                <SelectTasksMenu Id="@($"select-intake-{group.TeamId}")" Name="@group.TeamName" Group="@GroupOf(group)"/>
-            }
-        </div>
+                <IntakeSelectMenu Intake="group"/>
+            </div>
+        }
         @if (group.ToReassign.Count > 0)
         {
             <div id="@($"reassign-team-{group.TeamId}")">
@@ -88,7 +85,7 @@
                     <span class="item-cell">
                         @if (row.RequestedDate is { } requested)
                         {
-                            <span class="intake-requested" title="@Localizer["NeedsItBy", Localizer.ShortDate(requested, Calendar)]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span>@Localizer.ShortDate(requested, Calendar)</span>
+                            <span class="intake-requested" title="@Localizer["NeedsItBy", Localizer.ShortDate(requested, Calendar)]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span><WrittenDates Range="new DateRange(null, requested)"/></span>
                         }
                     </span>
                     <span class="item-cell">
@@ -200,7 +197,7 @@
     [Parameter]
     public long? OpenTaskId { get; set; }
 
-    /// <summary>Whether each Intake's team is named above it even when only one shows.</summary>
+    /// <summary>Whether each Intake's team is named above it, with the menu that selects its tasks; otherwise the page shows that menu.</summary>
     [Parameter]
     public bool IsTeamNamed { get; set; }
 
@@ -235,7 +232,7 @@
 
     /// <summary>The tasks listed, in the order they stand on the page.</summary>
     private List<ShortcutTarget> Rows => Listed
-        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id) with { Actions = ActionsOf(group, row) })).Select(row => row with { Group = GroupOf(group) }))
+        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id) with { Name = row.Name }).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id) with { Name = row.Name, Actions = ActionsOf(group, row) })).Select(row => row with { Group = IntakeSelectMenu.GroupOf(group) }))
         .ToList();
 
     /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
@@ -300,8 +297,6 @@
 
     private static string IntakeRowId(long taskId) => $"intake-task-{taskId}";
 
-    private static string GroupOf(IntakeGroup group) => group.TeamId.ToString(CultureInfo.InvariantCulture);
-
     private static bool CanTriage(IntakeGroup group) => group.Members is { Count: > 0 };
 
     private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.NavigateTo(LinkOf(taskId)))) { IsTask = true, IsOpen = taskId == OpenTaskId };
@@ -328,8 +323,8 @@
         {
             { TotalMinutes: < 1 } => Localizer["IntakeAgeNow"],
             { TotalHours: < 1 } => Localizer["IntakeAgeMinutes", ((int)waited.TotalMinutes).ToString(CultureInfo.CurrentCulture)],
-            { TotalDays: < 1 } => Localizer["IntakeAgeHours", ((int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)],
-            _ => Localizer["IntakeAgeDays", ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)],
+            { TotalDays: < 1 } => Localizer["IntakeAgeHours".PluralKey((int)waited.TotalHours), ((int)waited.TotalHours).ToString(CultureInfo.CurrentCulture)],
+            _ => Localizer["IntakeAgeDays".PluralKey((int)waited.TotalDays), ((int)waited.TotalDays).ToString(CultureInfo.CurrentCulture)],
         };
     }
 

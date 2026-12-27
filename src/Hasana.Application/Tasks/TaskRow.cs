@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Application.Intake;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Search;
@@ -41,6 +42,9 @@ public sealed record TaskRow(
     /// <summary>The row of the task <paramref name="found" />, with what a search says of every task.</summary>
     public static TaskRow Of(TaskResult found) => new(found.Id, found.Name, found.Status, 0, StatusName: found.StatusName);
 
+    /// <summary>The row of the task <paramref name="waiting" />, with what an Intake says of every task.</summary>
+    public static TaskRow Of(IntakeRow waiting) => new(waiting.Id, waiting.Name, waiting.Status, 0, StatusName: waiting.StatusName, IsInIntake: true);
+
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)
     {
@@ -73,6 +77,12 @@ public sealed record TaskRow(
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 
+    /// <summary>The row once the reader, called <paramref name="name" />, gave their Like or took it back, as <paramref name="isLiked" /> says.</summary>
+    public TaskRow LikedBy(string name, bool isLiked) => this with { Likes = Likes.With(name, isLiked) };
+
+    /// <summary>The row marked as a milestone, or not.</summary>
+    public TaskRow Marked(bool isMilestone) => this with { IsMilestone = isMilestone };
+
     /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, its task as its pane showed it.</summary>
     public TaskRow Following(TaskDetail before, TaskDetail after) => this with
     {
@@ -91,6 +101,21 @@ public sealed record TaskRow(
         IsMilestone = After((before.IsMilestone, after.IsMilestone), IsMilestone),
         IsInIntake = After((before.Triage != default, after.Triage != default), IsInIntake),
         Likes = After((before.Likes, after.Likes), Likes),
+    };
+
+    /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, two rows of its task.</summary>
+    public TaskRow Following(TaskRow before, TaskRow after) => this with
+    {
+        Name = After((before.Name, after.Name), Name),
+        Status = After((before.Status, after.Status), Status),
+        StatusName = After((before.StatusName, after.StatusName), StatusName),
+        Assignee = After((before.Assignee, after.Assignee), Assignee),
+        AssigneeTeamName = After((before.AssigneeTeamName, after.AssigneeTeamName), AssigneeTeamName),
+        IsToReassign = After((before.IsToReassign, after.IsToReassign), IsToReassign),
+        StartDate = After((before.StartDate, after.StartDate), StartDate),
+        DueDate = After((before.DueDate, after.DueDate), DueDate),
+        IsLate = After((before.IsLate, after.IsLate), IsLate),
+        IsInIntake = After((before.IsInIntake, after.IsInIntake), IsInIntake),
     };
 
     /// <summary>What the task has after <paramref name="change" /> when that differs from what it had before; else <paramref name="own" />.</summary>

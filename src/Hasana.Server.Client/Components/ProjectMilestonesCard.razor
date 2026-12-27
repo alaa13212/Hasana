@@ -1,6 +1,4 @@
 @using Hasana.Application.Projects
-@using Hasana.Domain.Calendar
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="project-milestones-card" Heading="@Localizer["Milestones"]" Class="@Class" Actions="Milestones.Progress.Count > 0 ? Reached : null">
@@ -12,7 +10,14 @@
                 <UserText Text="@milestone.Name"/>
             </button>
             <span class="@($"text-sm whitespace-nowrap {(milestone.IsLate ? "text-error font-medium" : "text-muted")}")">
-                @(milestone.Date is { } date ? Localizer.ShortDate(date, Calendar) : Localizer["NoMilestoneDate"])
+                @if (milestone.Date is { } date)
+                {
+                    <WrittenDates Range="new DateRange(null, date)"/>
+                }
+                else
+                {
+                    @Localizer["NoMilestoneDate"]
+                }
             </span>
             @if (milestone.IsReached)
             {
@@ -34,10 +39,6 @@
     /// <summary>The project's Milestones as its Overview shows them.</summary>
     [Parameter, EditorRequired]
     public ProjectMilestones Milestones { get; set; } = null!;
-
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The address of the project's List filtered to its Milestones.</summary>
     [Parameter, EditorRequired]

@@ -42,7 +42,7 @@ public sealed class TimelineSubtaskTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_parent_counts_its_subtasks_and_shows_them_to_everyone_once_someone_on_the_owning_teams_projects_expands_it()
     {
         ParentTask folded = await ParentAsync(_cast.Omar);
-        Assert.Equal((_hero, 2, false, 0), (folded.TaskId, folded.SubtaskCount, folded.IsExpanded, folded.Subtasks.Count));
+        Assert.Equal((_hero, 2, false, 2), (folded.TaskId, folded.SubtaskCount, folded.IsExpanded, folded.Subtasks.Count));
 
         await ExpandAsync(_cast.Mona, _hero);
 

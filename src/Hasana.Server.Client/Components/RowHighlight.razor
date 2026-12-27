@@ -1,11 +1,13 @@
 @inherits SelectableRowsBase
 @implements IShortcutRows
 @implements IDisposable
+@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
+@inject IBrowserElements Elements
 @inject ISelection Selection
 @inject IStringLocalizer<Strings> Localizer
 
@@ -13,8 +15,9 @@
 {
     <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row is { IsTask: false, Actions.Count: > 0 }) ? "" : null)" data-selectable="@(Rows.Any(row => row.IsSelectable) ? "" : null)"></span>
 }
-<RowSelection @ref="_selection" Rows="Rows" Place="Place" MakeAtOnce="MakeAtOnce" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" Place="Place" MakeAtOnce="MakeAtOnce" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OpenMenuAsync="OpenMenuAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
 <RowActions @ref="_actions" OnChanged="OnChanged"/>
+<RowMenu @ref="_menu" Rows="this" OnDismissed="ReturnFocusAsync"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -26,6 +29,7 @@
     private Task _lastMove = Task.CompletedTask;
     private RowSelection? _selection;
     private RowActions _actions = null!;
+    private RowMenu _menu = null!;
 
     /// <summary>Draws the row with an element id when the page has not drawn it yet; null for a page that draws every row.</summary>
     [Parameter]
@@ -42,6 +46,9 @@
     /// <summary>Runs after the highlighted task or the selected ones were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
     private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
@@ -118,7 +125,7 @@
         if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
         {
             if (TaskAction.Of(shortcut) is { } onTask && (!onTask.IsForOpenTaskOnly || Selection.Has(current)))
-                await _actions.ActAsync(current, onTask);
+                await ActOnRowAsync(current, onTask);
 
             return;
         }
@@ -147,7 +154,7 @@
     /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
     public Task ChangeSelectionAsync(Func<Task> change) => _selection!.ChangeAsync(change);
 
-    public Task ActAsync(TaskAction action) => Current is { } current ? _actions.ActAsync(current, action) : Task.CompletedTask;
+    public Task ActAsync(TaskAction action, TaskStanding? known) => Current is { } current ? RunAsync(current, action, known) : Task.CompletedTask;
 
     public Task CopyAsync() => _selection!.CopyAsync();
 
@@ -190,8 +197,32 @@
         return Browser.HighlightAsync(elementId, shouldReach);
     }
 
+    private async Task OpenMenuAsync(RowMenuPlace place)
+    {
+        await HighlightAsync(place.ElementId, false);
+        await _menu.OpenAsync(place);
+    }
+
+    /// <summary>Puts focus on the name of the row whose menu was closed.</summary>
+    private Task ReturnFocusAsync() => Browser.HighlightAsync(_elementId, true);
+
     /// <summary>Runs <paramref name="shortcut" />, which works on one task at a time, on the only one selected.</summary>
-    private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? _actions.ActAsync(only, action) : Task.CompletedTask;
+    private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? ActOnRowAsync(only, action) : Task.CompletedTask;
+
+    /// <summary>Runs <paramref name="action" /> on the task of <paramref name="row" />, by what the row tells when that allows it.</summary>
+    private Task ActOnRowAsync(ShortcutTarget row, TaskAction action) =>
+        row.Told is { } told && action.IsKnownFrom(told) && TaskStanding.Of(told, Me) is var standing && action.IsAllowed(standing)
+            ? RunAsync(row, action.NamedFor(standing), standing)
+            : RunAsync(row, action, null);
+
+    /// <summary>Runs <paramref name="action" /> on the task of <paramref name="row" />, which stands as <paramref name="known" /> says when that is known; one that the row itself has a control for opens that, unless the pane shows the task.</summary>
+    private async Task RunAsync(ShortcutTarget row, TaskAction action, TaskStanding? known)
+    {
+        if (action.RowControlOf is { } controlOf && known is not null && action.IsAllowed(known) && row.TaskId is { } taskId && Shortcuts.OpenTask?.TaskId != taskId && await Elements.PressShownAsync(controlOf(taskId)))
+            return;
+
+        await _actions.ActAsync(row, action, known);
+    }
 
     /// <summary>Runs <paramref name="shortcut" /> on what is selected, and highlights the row that follows when that took all of it off the page.</summary>
     private async Task ActOnSelectedAsync(ISelectedRows selected, Shortcut shortcut)

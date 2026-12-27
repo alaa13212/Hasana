@@ -14,9 +14,12 @@ public sealed record PersonDetail(
     IReadOnlyList<PersonTaskGroup> Groups,
     IReadOnlyList<PersonTaskRow> CompletedThisWeek)
 {
+    /// <summary>The address the person is written to.</summary>
+    public string Email { get; init; } = string.Empty;
+
     /// <summary>The page of <paramref name="person" /> with what <paramref name="readout" /> read beside them.</summary>
     public static PersonDetail From(Person person, PersonDetailReadout readout) =>
-        new(person.Id, person.Name, person.DeactivatedAt is not null, readout.Teams, readout.Groups, readout.CompletedThisWeek);
+        new(person.Id, person.Name, person.DeactivatedAt is not null, readout.Teams, readout.Groups, readout.CompletedThisWeek) { Email = person.Email };
 
     /// <summary>The page with what <paramref name="change" /> makes of each list of its tasks, without the groups left empty.</summary>
     public PersonDetail Changing(Func<IReadOnlyList<PersonTaskRow>, IReadOnlyList<PersonTaskRow>> change) => this with

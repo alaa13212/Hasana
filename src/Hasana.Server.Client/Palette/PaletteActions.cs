@@ -1,5 +1,6 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
@@ -20,34 +21,17 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
     /// <summary>How many entries hold the place of the actions on a task or a Selection while it is read.</summary>
     private const int AWAITED_COUNT = 3;
 
-    public IReadOnlyList<PaletteGroup> ListActs()
-    {
-        if (shortcuts.Rows?.Selected is { } selected)
-            return [GroupOf(selected, []) with { AwaitedCount = AWAITED_COUNT }, .. ProjectGroups()];
+    /// <summary>How many entries hold the place of the actions that a row does not tell of while its task is read.</summary>
+    private const int UNTOLD_COUNT = 5;
 
-        PaletteTarget target = PaletteTarget.Of(shortcuts);
-        if (target.TaskId is null || target.Open?.Standing is not null)
-            return GroupsOf(target, target.Open?.Standing);
+    public IReadOnlyList<PaletteGroup> ListActs() => [List(PaletteTarget.Of(shortcuts), null), .. ProjectGroups()];
 
-        List<PaletteEntry> own = OwnEntriesOf(target).ToList();
-        return [new PaletteGroup(own.Count > 0 ? "PaletteItemActions" : "TaskPane", own) { AwaitedCount = AWAITED_COUNT }, .. ProjectGroups()];
-    }
+    public async Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId) =>
+        [await ReadAsync(PaletteTarget.Of(shortcuts), personId), .. ProjectGroups()];
 
-    public async Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId)
-    {
-        if (shortcuts.Rows?.Selected is { } selected)
-            return [GroupOf(selected, await selected.ReadOptionsAsync()), .. ProjectGroups()];
+    public PaletteGroup ListActsOn(IMenuRows rows, SignedInPerson? reader) => List(PaletteTarget.On(rows, shortcuts.OpenTask), reader);
 
-        PaletteTarget target = PaletteTarget.Of(shortcuts);
-        try
-        {
-            return GroupsOf(target, target.TaskId is { } taskId ? target.Open?.Standing ?? await tasks.ReadStandingAsync(taskId, personId) : null);
-        }
-        catch (RefusedException)
-        {
-            return GroupsOf(target, null);
-        }
-    }
+    public Task<PaletteGroup> ReadActsOnAsync(IMenuRows rows, long? personId) => ReadAsync(PaletteTarget.On(rows, shortcuts.OpenTask), personId);
 
     public async Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken)
     {
@@ -65,25 +49,79 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
         return entries;
     }
 
-    /// <summary>The actions on <paramref name="target" />, whose task stands as <paramref name="standing" /> says, then those on the open project; <paramref name="standing" /> is null when there is no task the person may read.</summary>
-    private IReadOnlyList<PaletteGroup> GroupsOf(PaletteTarget target, TaskStanding? standing)
+    /// <summary>What is known at once of the actions on <paramref name="target" /> for <paramref name="reader" />, null for one not known, with those of its tasks awaited while they are still to be read.</summary>
+    private PaletteGroup List(PaletteTarget target, SignedInPerson? reader)
+    {
+        if (target.Selected is { } selected)
+            return GroupOf(selected, selected.ListKnownOptions()) with { AwaitedCount = selected.HasKnownOptions ? 0 : AWAITED_COUNT };
+
+        if (target.TaskId is null || target.Open?.Standing is not null)
+            return GroupOf(target, target.Open?.Standing);
+
+        if (target.Told is { } told)
+            return GroupOf(target, TaskStanding.Of(told, reader)) with { AwaitedCount = told.IsWhole && reader is not null ? 0 : UNTOLD_COUNT };
+
+        List<PaletteEntry> own = [.. OwnEntriesOf(target), .. FixedEntriesOf(target)];
+        return new PaletteGroup(own.Count > 0 ? "PaletteItemActions" : "TaskPane", own) { ItemName = target.IsInRowMenu ? target.Row?.Name : null, AwaitedCount = AWAITED_COUNT };
+    }
+
+    private async Task<PaletteGroup> ReadAsync(PaletteTarget target, long? personId)
+    {
+        if (target.Selected is { } selected)
+            return GroupOf(selected, await selected.ReadOptionsAsync());
+
+        try
+        {
+            return GroupOf(target, target.TaskId is { } taskId ? target.Open?.Standing ?? await tasks.ReadStandingAsync(taskId, personId) : null);
+        }
+        catch (RefusedException)
+        {
+            return GroupOf(target, null);
+        }
+    }
+
+    /// <summary>The actions on <paramref name="target" />, whose task stands as <paramref name="standing" /> says; <paramref name="standing" /> is null when there is no task the person may read.</summary>
+    private PaletteGroup GroupOf(PaletteTarget target, TaskStanding? standing)
     {
         IEnumerable<PaletteEntry> own = OwnEntriesOf(target);
-        PaletteGroup onItem = standing is null
+        return standing is null
             ? new PaletteGroup("PaletteItemActions", own.ToList())
             : new PaletteGroup("PaletteTaskActions", [.. own, .. TaskEntriesOf(target, standing)]) { ItemName = standing.Task.Name };
-        return [onItem, .. ProjectGroups()];
     }
 
     private PaletteGroup GroupOf(ISelectedRows selected, IReadOnlyList<SelectionOption> options) =>
-        new(selected.CountKey, options.Select(option => EntryOf(option.NameKey, option.Shortcut) with { Icon = option.Icon, ActAsync = option.ActAsync }).ToList()) { Count = selected.Count };
+        new(selected.CountKey, options.Select(option => EntryOf(option.NameKey, option.Shortcut) with { Icon = option.Icon, Group = option.Group, ActAsync = option.ActAsync }).ToList()) { Count = selected.Count };
 
     private IEnumerable<PaletteGroup> ProjectGroups() =>
         page.Project is { Detail: { } detail } project ? [new PaletteGroup("PaletteProjectActions", EntriesOf(project, detail).ToList()) { ItemName = detail.Name }] : [];
 
-    private IEnumerable<PaletteEntry> TaskEntriesOf(PaletteTarget target, TaskStanding standing) =>
-        TaskAction.ALL.Where(action => action.IsAllowed(standing) && (target.Open is not null || !action.IsForOpenTaskOnly))
-            .Select(action => EntryOf(action.NameKeyOf(standing), action.Shortcut) with { Icon = action.Icon, ActAsync = () => target.ActAsync(action.NamedFor(standing)) });
+    /// <summary>The actions that the task allows; in the menu of a row that does not tell everything first those the row tells of, which so keep their places once the task is read.</summary>
+    private IEnumerable<PaletteEntry> TaskEntriesOf(PaletteTarget target, TaskStanding standing)
+    {
+        ILookup<bool, TaskAction> actions = TaskAction.ALL
+            .Where(action => action.IsAllowed(standing) && (target.Open is not null || !action.IsForOpenTaskOnly) && (!target.IsInRowMenu || action.IsInRowMenu))
+            .ToLookup(target.IsShownUnread);
+        return actions[true].SelectMany(action => EntriesOf(target, new AskedAction(action, standing)))
+            .Concat(actions[false].Select(action => EntryOf(target, new AskedAction(action, standing)) with { Group = target.Told is null ? action.Group : ActGroup.Removal }));
+    }
+
+    /// <summary>The entry of <paramref name="asked" />, and in the menu of a row after copying the task's address that of opening it in another tab.</summary>
+    private IEnumerable<PaletteEntry> EntriesOf(PaletteTarget target, AskedAction asked)
+    {
+        yield return EntryOf(target, asked);
+        if (target.IsInRowMenu && asked.Action.Is(TaskAction.COPY_LINK))
+            yield return EntryOf("OpenInNewTab", null) with { Icon = IconName.ExternalLink, Group = asked.Action.Group, Href = ProjectLink.TaskPathOf(asked.Standing.Task.ProjectId, asked.Standing.Task.Id) };
+    }
+
+    private PaletteEntry EntryOf(PaletteTarget target, AskedAction asked)
+    {
+        (TaskAction action, TaskStanding standing) = asked;
+        return EntryOf(action.NameKeyOf(standing), action.Shortcut) with { Icon = action.Icon, Group = action.Group, ActAsync = () => target.ActAsync(action.NamedFor(standing), standing) };
+    }
+
+    /// <summary>The actions that every task allows, in the menu of a row that tells nothing else of its task.</summary>
+    private IEnumerable<PaletteEntry> FixedEntriesOf(PaletteTarget target) =>
+        TaskAction.ALL.Where(action => target.IsInRowMenu && action.FixedNameKey is not null).Select(action => EntryOf(action.FixedNameKey!, action.Shortcut) with { Icon = action.Icon, Group = action.Group, ActAsync = () => target.ActAsync(action, null) });
 
     /// <summary>The actions of the highlighted row itself, such as archiving an item of the Inbox.</summary>
     private IEnumerable<PaletteEntry> OwnEntriesOf(PaletteTarget target) =>

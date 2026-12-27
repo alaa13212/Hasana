@@ -26,4 +26,10 @@ public enum InboxSubject
 
     /// <summary>What a goal asks of its owner: the Status update it owes or closing it as its Goal period ends.</summary>
     GoalReminder,
+
+    /// <summary>The date of a Milestone.</summary>
+    Milestone,
+
+    /// <summary>The Target finish of a project.</summary>
+    TargetFinish,
 }

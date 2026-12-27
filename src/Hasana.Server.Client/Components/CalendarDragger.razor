@@ -27,13 +27,17 @@
     [Parameter, EditorRequired]
     public IEnumerable<TimelineTask> Tasks { get; set; } = [];
 
-    /// <summary>The task on its way to another day, which the pointer carries or whose dates are being saved; null for none.</summary>
+    /// <summary>The task on its way to another day, which the pointer carries; null for none.</summary>
     [Parameter]
     public CalendarLanding? Landing { get; set; }
 
     /// <summary>Runs with the task as it comes to another day, and with null once it is on its way no more.</summary>
     [Parameter]
     public EventCallback<CalendarLanding?> LandingChanged { get; set; }
+
+    /// <summary>Shows a change of a task's row at once and sends it; null for tasks that change once they are read again.</summary>
+    [Parameter]
+    public Func<RowChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
     /// <summary>Marks the days <paramref name="drag" /> brings its task to, saves them once it is dropped there, and says why a task stays still.</summary>
     public async Task DragAsync(CalendarDrag drag)
@@ -47,9 +51,10 @@
 
         CalendarLanding landing = new(held, drag.Day is { } day ? held.MovedOnto(day, drag.HeldDay) : null, drag.Stage == TimelineDragStage.Moved);
         ChangeDatesForm? change = drag.Stage == TimelineDragStage.Dropped ? landing.Moved?.ChangeFrom(held.Row) : null;
-        await LandingChanged.InvokeAsync(landing.IsHeld || change is not null ? landing : null);
+        Task saving = change is null ? Task.CompletedTask : SaveAsync(landing, change, drag.Point);
+        await LandingChanged.InvokeAsync(landing.IsHeld ? landing : null);
         if (change is not null)
-            await LandAsync(landing, change, drag.Point);
+            await saving;
         else if (drag.Stage == TimelineDragStage.Refused)
             _note?.ShowWhyStill(held, drag.Point);
     }
@@ -58,19 +63,16 @@
     private TimelineTask? HeldBy(CalendarDrag drag) =>
         drag.Stage != TimelineDragStage.Refused && Landing is { IsHeld: true } landing && landing.Held.Row.Id == drag.TaskId ? landing.Held : Tasks.FirstOrDefault(task => task.Owed is null && task.Row.Id == drag.TaskId);
 
-    /// <summary>Saves the dates of <paramref name="landing" />, which stays marked until the calendar shows them.</summary>
-    private async Task LandAsync(CalendarLanding landing, ChangeDatesForm change, TimelinePoint at)
+    /// <summary>Shows the task of <paramref name="landing" /> on its new days at once and saves them.</summary>
+    private async Task SaveAsync(CalendarLanding landing, ChangeDatesForm form, TimelinePoint at)
     {
-        change.Seen = new SeenDates(landing.Held.Row);
-        try
-        {
-            if (!await TrySaveAsync(new LiveItem(LiveItemKind.Task, landing.Held.Row.Id), () => UndoableDates.ChangeAsync(landing.Held.Row.Name, change)))
-                _note?.ShowNotSaved(at);
-        }
-        finally
-        {
-            if (ReferenceEquals(Landing, landing))
-                await LandingChanged.InvokeAsync(null);
-        }
+        TaskRow held = landing.Held.Row;
+        DateRange dates = landing.Moved!.Dates;
+        form.Seen = new SeenDates(held);
+        RowChange change = new(held.Id, row => row.Dated(dates.Start, dates.End));
+        if (!await TrySaveAsync(new LiveItem(LiveItemKind.Task, held.Id), () => SendAsync(change, () => UndoableDates.ChangeAsync(DatesChange.Of(held, form)))))
+            _note?.ShowNotSaved(at);
     }
+
+    private Task SendAsync(RowChange change, Func<Task> send) => MakeAtOnce is null ? send() : MakeAtOnce(change, send);
 }

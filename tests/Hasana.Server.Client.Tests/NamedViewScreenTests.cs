@@ -18,6 +18,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -161,8 +162,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
 
         OpenViewMenu(page);
-        page.Find("#new-view-name").Change("Mine");
-        page.Find("#new-view-form").Submit();
+        page.EnterName("new-view-name", "Mine");
 
         NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));
         Assert.Equal(("Mine", ViewLayout.Board, PROJECT), (form.Name, form.Settings.Layout, form.Target.ProjectId));
@@ -180,8 +180,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         TaskCompletionSource<FoundView> second = Server.HoldNext<ISavedViewService, FoundView>(service => service.GetViewAsync(default!, default));
 
         OpenViewMenu(page);
-        page.Find("#new-view-name").Change("Mine");
-        page.Find("#new-view-form").Submit();
+        page.EnterName("new-view-name", "Mine");
         page.WaitForAssertion(() => Assert.Equal(2, ViewsRead().Count));
         (TaskCompletionSource<FoundView> made, TaskCompletionSource<FoundView> plain) = ViewsRead()[0].ViewId == MADE ? (first, second) : (second, first);
         made.SetResult(new FoundView(MADE_VIEW));
@@ -226,12 +225,10 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
 
         OpenViewMenu(page);
-        page.Find("#new-view-name").Change("plain");
-        page.Find("#new-view-form").Submit();
+        page.EnterName("new-view-name", "plain");
 
         Assert.Contains("Another view of this page has that name.", page.Find("[role=alert]").TextContent);
         Assert.Equal("Views", page.Find("#view-menu-toggle").TextContent.Trim());
-        OpenViewMenu(page);
         Assert.Equal("plain", page.Find("#new-view-name").GetAttribute("value"));
     }
 
@@ -243,8 +240,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
 
         OpenViewMenu(page);
-        page.Find("#rename-view-name").Change("Plainer");
-        page.Find("#rename-view-form").Submit();
+        page.Find("#rename-view-button").Click();
+        page.EnterName("rename-view-name", "Plainer");
         OpenViewMenu(page);
         page.Find("#make-default-view").Click();
         OpenViewMenu(page);
@@ -282,7 +279,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         OpenViewMenu(page);
 
         Assert.Equal(2, page.FindAll("#view-menu-list > *").Count);
-        Assert.Empty(page.FindAll("#new-view-open, #rename-view-open, #make-default-view, #delete-view"));
+        Assert.Empty(page.FindAll("#new-view-name, #rename-view-button, #make-default-view, #delete-view"));
     }
 
     [Theory]
@@ -411,8 +408,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
 
         OpenViewMenu(page);
-        page.Find("#new-view-name").Change("Mine");
-        page.Find("#new-view-form").Submit();
+        page.EnterName("new-view-name", "Mine");
 
         NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));
         Assert.Equal(("Mine", ViewLayout.Board, SavedViewPage.MyTasks), (form.Name, form.Settings.Layout, form.Target.Page));
@@ -430,8 +426,8 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         PickView(page, PLAIN);
 
         OpenViewMenu(page);
-        page.Find("#rename-view-name").Change("Plainer");
-        page.Find("#rename-view-form").Submit();
+        page.Find("#rename-view-button").Click();
+        page.EnterName("rename-view-name", "Plainer");
         OpenViewMenu(page);
         page.Find("#make-default-view").Click();
         OpenViewMenu(page);
@@ -442,7 +438,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.SetDefaultViewAsync(default!, default))).ViewId);
         Assert.Equal(PLAIN, Assert.Single(Server.Sent<ISavedViewService, ViewReference>(service => service.DeleteViewAsync(default!, default))).ViewId);
         OpenViewMenu(page);
-        Assert.Empty(page.FindAll("#rename-view-open, #delete-view"));
+        Assert.Empty(page.FindAll("#rename-view-button, #delete-view"));
     }
 
     [Fact]

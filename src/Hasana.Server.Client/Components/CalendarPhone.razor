@@ -7,8 +7,8 @@
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="calendar-phone" class="calendar-phone">
-    <div class="calendar-days">
+<div id="@ID" class="calendar-phone">
+    <div class="calendar-days" @ontouchstart="Press" @ontouchend="LetGoAsync">
         @foreach (CalendarDay day in Weeks[0].Days)
         {
             <span @key="day.Date.DayOfWeek" class="calendar-day-name" aria-hidden="true">@CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day.Date.DayOfWeek)</span>
@@ -43,8 +43,21 @@
     <div class="calendar-list">
         @if (Chosen is { } chosen)
         {
-            <TimelineAgendaSection Id="calendar-chosen" Heading="@chosen.Date.ToWeekdayDayAndMonth()" Entries="AgendaEntry.ListOf(chosen.Tasks)" TaskIdsInConflict="TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
-            @if (chosen.Tasks.Count == 0 && !IsReading)
+            <TimelineAgendaSection Id="calendar-chosen" Heading="@chosen.Date.ToWeekdayDayAndMonth()" Entries="AgendaEntry.ListOf(chosen.Tasks)" TaskIdsInConflict="TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen">
+                <Tools>
+                    @if (Day != Calendar.Today)
+                    {
+                        <ActionButton Id="calendar-phone-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="() => OnPick.InvokeAsync(Calendar.Today)"/>
+                    }
+                    @if (OnAdd.HasDelegate)
+                    {
+                        <ActionButton Id="@ADD_ID" Class="@($"btn-sm {(AddForm is null ? "btn-primary" : "btn-ghost")}")" Text="@Localizer[AddForm is null ? "AddProjectTask" : "Cancel"]" LeadingIcon="@(AddForm is null ? IconName.Plus : null)"
+                                      AriaLabel="@(AddForm is null ? Localizer["CalendarAddOn", chosen.Date.ToWeekdayDayAndMonth()].Value : null)" OnClick="OnAdd"/>
+                    }
+                </Tools>
+                <ChildContent>@AddForm</ChildContent>
+            </TimelineAgendaSection>
+            @if (chosen.Tasks.Count == 0 && AddForm is null && !IsReading)
             {
                 <EmptyLine Id="calendar-day-empty" Class="agenda-empty" Text="@Localizer[IsFiltered ? "NothingMatchesFilter" : "CalendarDayEmpty"]"/>
             }
@@ -57,6 +70,17 @@
 </div>
 
 @code {
+    /// <summary>The element id of the calendar as a phone shows it.</summary>
+    public const string ID = "calendar-phone";
+
+    /// <summary>The element id of the button that adds a task on the chosen day.</summary>
+    public const string ADD_ID = "calendar-phone-add";
+
+    /// <summary>How far a finger goes along the days to turn the page.</summary>
+    private const double SWIPE_PX = 48;
+
+    private TouchPoint? _pressed;
+
     /// <summary>The weeks shown, in order.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<CalendarWeek> Weeks { get; set; } = [];
@@ -89,6 +113,18 @@
     [Parameter]
     public EventCallback<DateOnly> OnPick { get; set; }
 
+    /// <summary>What adds a task on the chosen day, while one is being added; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? AddForm { get; set; }
+
+    /// <summary>Runs when the reader asks to add a task on the chosen day, or to leave that; without it nothing offers to.</summary>
+    [Parameter]
+    public EventCallback OnAdd { get; set; }
+
+    /// <summary>Runs with 1 when a finger swipes the days on to the next page, or -1 back to the one before.</summary>
+    [Parameter]
+    public EventCallback<int> OnTurn { get; set; }
+
     /// <summary>Runs with the id of the task that is tapped.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
@@ -103,6 +139,22 @@
 
     /// <summary>The project's dates that fall on the days shown.</summary>
     private IReadOnlyList<TimelineLine> Flags => Days.SelectMany(day => day.Flags).ToList();
+
+    private void Press(TouchEventArgs touch) => _pressed = touch.Touches is [{ } finger] ? finger : null;
+
+    /// <summary>Turns the page when the finger went along the days rather than up or down.</summary>
+    private Task LetGoAsync(TouchEventArgs touch)
+    {
+        if (_pressed is not { } pressed || touch.ChangedTouches is not [{ } finger])
+            return Task.CompletedTask;
+
+        _pressed = null;
+        (double along, double down) = (finger.ClientX - pressed.ClientX, finger.ClientY - pressed.ClientY);
+        if (Math.Abs(along) < SWIPE_PX || Math.Abs(along) < 2 * Math.Abs(down))
+            return Task.CompletedTask;
+
+        return OnTurn.InvokeAsync(along < 0 == CultureInfo.CurrentCulture.TextInfo.IsRightToLeft ? -1 : 1);
+    }
 
     /// <summary>The day, how many tasks it has or that the filter leaves none, what the reader owes by it and the project's dates on it.</summary>
     private string LabelOf(CalendarDay day)

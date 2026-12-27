@@ -116,7 +116,8 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
         TaskCompletionSource<DateChangeResult> saving = Server.HoldNext<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default));
         Task drop = ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Dropped, LANDED.DayNumber, new TimelinePoint(500, 300)));
         Assert.Empty(page.FindAll(".timeline-carried"));
-        Assert.Single(page.FindAll("#timeline-landing"));
+        Assert.Empty(page.FindAll("#timeline-landing"));
+        Assert.Equal($"--x: {landing}px; --w: 34px", page.Find("#timeline-task-21").GetAttribute("style"));
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [WORK with { Tasks = [WORK.Tasks[0], WORK.Tasks[1] with { DueDate = LANDED }] }] });
         saving.SetResult(new DateChangeResult { UndoToken = TOKEN, Due = new DateMove(null, LANDED) });
         await drop;

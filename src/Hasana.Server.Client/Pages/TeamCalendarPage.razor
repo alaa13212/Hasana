@@ -20,32 +20,44 @@
         }
         else if (Source is not { } source || _team is not { } team)
         {
-            <Loading Shape="LoadingShape.Calendar" RowCount="5" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+            <Loading Shape="LoadingShape.Calendar" RowCount="5" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
         }
         else
         {
             <TeamHead Team="team" Teams="_teams" Selected="TeamView.Calendar">
                 <Tools>
                     <div class="view-tools">
-                        <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
-                        <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter"/>
+                        @if (!IsPhone)
+                        {
+                            @Narrowing
+                        }
                         <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                   OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                     </div>
                 </Tools>
             </TeamHead>
-            <FilterBar QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>
+            @if (IsPhone)
+            {
+                <div class="view-toolbar">
+                    @Narrowed
+                    <div class="view-tools">@Narrowing</div>
+                </div>
+            }
+            else
+            {
+                @Narrowed
+            }
             <PageTitle>@Localizer["CalendarOf", team.Name.Isolated()]</PageTitle>
             @if (!IsDayListed)
             {
                 @Messages
             }
-            <CalendarView Source="source" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                           OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
+        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" FindProject="CalendarProjectOf" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -98,6 +110,15 @@
     private void Close() => ShowTask(null);
 
     private void ShowTask(long? taskId) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(TASK_QUERY, taskId));
+
+    private RenderFragment Narrowed => @<FilterBar QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>;
+
+    /// <summary>What picks the tasks shown.</summary>
+    private RenderFragment Narrowing =>
+        @<text>
+            <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+            <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter"/>
+        </text>;
 
     /// <summary>What the page says of a check, in the list of a day while that is open.</summary>
     private RenderFragment Messages =>

@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -49,7 +50,7 @@ public sealed class ProjectTests(PostgresContainer postgres)
         ProjectSummary seen = listed.Single(project => project.Id == shop);
         Assert.Equal((new ProjectTally(2, 1, null), omar.Id, false), (seen.Tally, seen.Owner?.Id, seen.IsYours));
         Assert.True(listed.Single(project => project.Id == release).IsYours);
-        await mona.Projects.PinProjectAsync(shop, Ct);
+        await mona.Pins.PinAsync(NewPinForm.OfProject(shop), Ct);
         Assert.True((await mona.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == shop).IsYours);
     }
 

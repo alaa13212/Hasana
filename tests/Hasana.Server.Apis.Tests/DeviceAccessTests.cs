@@ -6,6 +6,7 @@ using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
+using Hasana.Application.Pins;
 using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -39,6 +40,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     private static readonly string COMMENTS = RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync));
     private static readonly string ACTIVITY = RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync));
     private static readonly string INTAKE = RemoteRoutes.RouteOf(nameof(IIntakeService), nameof(IIntakeService.GetIntakeAsync));
+    private static readonly string PINS = RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -75,7 +77,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
             RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync)),
         ];
 
-        Assert.Equal(NamedItems.NAMED.Keys.Order(), namingNothing.Concat([ACTIVE_PROJECTS, MY_TASKS, INBOX, SNOOZED, ARCHIVED, INTAKE, PROJECT, OVERVIEW, UPDATES, TASK, COMMENTS, ACTIVITY, DECISIONS]).Order());
+        Assert.Equal(NamedItems.NAMED.Keys.Order(), namingNothing.Concat([ACTIVE_PROJECTS, MY_TASKS, INBOX, SNOOZED, ARCHIVED, INTAKE, PROJECT, OVERVIEW, UPDATES, TASK, COMMENTS, ACTIVITY, DECISIONS, PINS]).Order());
     }
 
     [Fact]
@@ -87,6 +89,14 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
         await PutTwoAwayAsync();
 
         await AssertGoneAsync(new Stored(PROJECT_NAME, [ARCHIVED, INBOX, SNOOZED, MY_TASKS, ACTIVE_PROJECTS]), () => HideAsync(_project));
+    }
+
+    [Fact]
+    public async Task A_pinned_project_made_private_goes_from_the_menu()
+    {
+        await _cast.Omar.Pins.PinAsync(NewPinForm.OfProject(_project), Ct);
+
+        await AssertGoneAsync(new Stored(PROJECT_NAME, [PINS, ACTIVE_PROJECTS]), () => HideAsync(_project));
     }
 
     [Theory]
@@ -234,6 +244,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
         await Inbox.GetSnoozedAsync(Ct);
         await Inbox.GetArchivedAsync(Ct);
         await _device.Api<ITeamService>().GetTeamsAsync(Ct);
+        await _device.Api<IPinService>().GetPinsAsync(Ct);
         await _device.Api<IIntakeService>().GetIntakeAsync(new IntakeQuery { TeamId = _cast.EngineeringId }, Ct);
         Assert.Equal(stored.Routes, _device.ListsHolding(stored.Text));
         Assert.False(await _device.Store.CheckAsync());

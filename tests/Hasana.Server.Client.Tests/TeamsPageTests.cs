@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.HomePages;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
@@ -10,8 +11,8 @@ namespace Hasana.Server.Client.Tests;
 public sealed class TeamsPageTests : LocalisedContextBase
 {
     [Theory]
-    [InlineData("en", "Teams", "Find a team", "Add a team…")]
-    [InlineData("ar", "الفرق", "ابحث عن فريق", "أضف فريقًا…")]
+    [InlineData("en", "Teams", "Find a team or person", "Add a team…")]
+    [InlineData("ar", "الفرق", "ابحث عن فريق أو شخص", "أضف فريقًا…")]
     public void Teams_speaks_its_language(string code, string title, string find, string add)
     {
         UseLanguage(code);
@@ -132,6 +133,37 @@ public sealed class TeamsPageTests : LocalisedContextBase
         IEnumerable<string> Names() => page.FindAll("#teams .team-name bdi").Select(name => name.TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "12 open", "3 late")]
+    [InlineData("ar", "12 مفتوحة", "3 متأخرة")]
+    public void Each_team_shows_its_faces_and_its_work_and_is_found_by_someone_in_it(string code, string open, string late)
+    {
+        UseLanguage(code);
+        AnswerEngineering();
+
+        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+
+        Assert.Equal(2, Assert.Single(page.FindAll(".team-faces")).QuerySelectorAll(".avatar-initials").Length);
+        Assert.Equal([open, late], page.FindAll(".team-work .work-figures > span").Select(figure => figure.TextContent));
+        page.Find("#find-team").Input("omar");
+        Assert.Equal(["Engineering"], page.FindAll("#teams .team-name bdi").Select(name => name.TextContent));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void The_teams_show_before_their_members_and_work_arrive_and_stay_when_those_are_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<IReadOnlyList<TeamRoster>> rosters = Server.Hold<ITeamService, IReadOnlyList<TeamRoster>>(service => service.GetRostersAsync(default));
+        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+        Assert.Equal(4, page.FindAll("#teams .team-name").Count);
+
+        rosters.SetException(new RefusedException(Refusal.NoConnection));
+
+        Assert.Equal(4, page.FindAll("#teams .team-name").Count);
+        Assert.Empty(page.FindAll("[role=alert], .team-faces"));
+    }
+
     [Fact]
     public void My_teams_shows_only_the_teams_the_person_is_in_and_those_above()
     {
@@ -165,5 +197,14 @@ public sealed class TeamsPageTests : LocalisedContextBase
         UseLanguage(code);
 
         AssertFitsAPhone(Render<TeamsPage>());
+    }
+
+    /// <summary>Has two people in Engineering, which has work.</summary>
+    private void AnswerEngineering()
+    {
+        Server.Answer<ITeamService, IReadOnlyList<TeamRoster>>(service => service.GetRostersAsync(default),
+            [TeamRoster.From(DefaultServerAnswers.ENGINEERING, [TeamMember.From(DefaultServerAnswers.HUDA, TeamRole.Lead), TeamMember.From(DefaultServerAnswers.OMAR, TeamRole.Member)])]);
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default),
+            [new TeamNumbers(DefaultServerAnswers.ENGINEERING, "Engineering", 12, 3, 4, 1, 2, 1)]);
     }
 }

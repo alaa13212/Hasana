@@ -131,4 +131,10 @@ public enum ProjectActivityKind
 
     /// <summary>The project was made.</summary>
     Made,
+
+    /// <summary>The project was renamed, with its name before and after.</summary>
+    Renamed,
+
+    /// <summary>Another team owns the project, with the names of the team before and after.</summary>
+    TeamChanged,
 }

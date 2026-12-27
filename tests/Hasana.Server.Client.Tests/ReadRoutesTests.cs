@@ -1,5 +1,7 @@
 using System.Reflection;
+using Hasana.Application.Activity;
 using Hasana.Application.MyWork;
+using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Reading;
 
@@ -33,6 +35,15 @@ public sealed class ReadRoutesTests
     [Fact]
     public void Every_call_that_counts_as_a_read_answers_something() =>
         Assert.Empty(ReadsOf(method => !method.ReturnType.IsGenericType));
+
+    [Fact]
+    public void Noting_a_visit_is_no_read_and_changes_what_no_read_answers()
+    {
+        string visit = RemoteRoutes.RouteOf(nameof(ITaskVisitService), nameof(ITaskVisitService.VisitAsync));
+
+        Assert.Equal((false, true), (ReadRoutes.IsRead(visit), ReadRoutes.IsNote(visit)));
+        Assert.False(ReadRoutes.IsNote(RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.SetStatusAsync))));
+    }
 
     private static bool IsNamedAsRead(MethodInfo method) => method.Name.StartsWith("Get", StringComparison.Ordinal) || method.Name.StartsWith("Has", StringComparison.Ordinal);
 

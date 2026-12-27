@@ -11,19 +11,23 @@
         {
             <StatusUpdateHeader Summary="Summary" IsHeading="true" IsStatusLate="IsStatusLate"/>
         }
-        @if (View.CanEdit)
-        {
-            <MoreActionsMenu Id="@($"status-update-actions-{Summary.Id}")" @bind-IsOpen="_isMenuOpen">
-                <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost justify-start" href="@EditHref">
-                    <Icon Name="IconName.Pencil" Class="size-4"/>
-                    @Localizer["Edit"]
-                </a>
-                <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]"
-                               Title="@Localizer["DeleteStatusUpdate"]" OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
-                    <Message>@(DeletingText ?? Localizer["DeleteStatusUpdateIntro"].Value)</Message>
-                </ConfirmButton>
-            </MoreActionsMenu>
-        }
+        <span class="update-tools">
+            <LikeButton Id="@($"like-status-update-{Summary.Id}")" Kind="Kind" ItemId="Summary.Id" Likes="View.Likes"
+                        Label="@Localizer["LikeStatusUpdate", (Summary.Title.Length > 0 ? Summary.Title : Localizer.Name(Summary.Value)).Isolated()]" OnChanged="OnChanged"/>
+            @if (View.CanEdit)
+            {
+                <MoreActionsMenu Id="@($"status-update-actions-{Summary.Id}")" @bind-IsOpen="_isMenuOpen">
+                    <a id="status-update-edit-@Summary.Id" class="btn btn-sm btn-ghost justify-start" href="@EditHref">
+                        <Icon Name="IconName.Pencil" Class="size-4"/>
+                        @Localizer["Edit"]
+                    </a>
+                    <ConfirmButton Id="@($"status-update-delete-{Summary.Id}")" Class="btn-sm btn-ghost justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]"
+                                   Title="@Localizer["DeleteStatusUpdate"]" OnConfirm="() => OnDelete.InvokeAsync(Summary.Id)">
+                        <Message>@(DeletingText ?? Localizer["DeleteStatusUpdateIntro"].Value)</Message>
+                    </ConfirmButton>
+                </MoreActionsMenu>
+            }
+        </span>
     </div>
     @Progress
     @if (View.CurrentProgressHtml.Length > 0)
@@ -40,8 +44,6 @@
             <RichTextView Html="@View.NextStepsHtml" EmptyText="" id="@($"status-update-next-{Summary.Id}")" class="rich-text break-words"/>
         </div>
     }
-    <LikeButton Id="@($"like-status-update-{Summary.Id}")" Kind="Kind" ItemId="Summary.Id" Likes="View.Likes"
-                Label="@Localizer["LikeStatusUpdate", (Summary.Title.Length > 0 ? Summary.Title : Localizer.Name(Summary.Value)).Isolated()]" OnChanged="OnChanged"/>
     @ChildContent
 </article>
 

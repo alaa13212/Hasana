@@ -3,7 +3,7 @@
 @if (CanEdit)
 {
     <span class="cell-edit" @onclick:stopPropagation>
-        <PropertyPicker TValue="TValue" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged">
+        <PropertyPicker TValue="TValue" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" Items="Items" ItemText="ItemText" GroupText="GroupText" Value="Value" ValueChanged="ValueChanged">
             <Leading Context="value"><span class="badge status-badge" data-update="@value"></span></Leading>
             <Face>@ChildContent</Face>
         </PropertyPicker>
@@ -34,6 +34,10 @@ else
     /// <summary>The words for a status.</summary>
     [Parameter, EditorRequired]
     public Func<TValue, string> ItemText { get; set; } = null!;
+
+    /// <summary>The words above the statuses a status stands with; null for statuses in one group.</summary>
+    [Parameter]
+    public Func<TValue, string?>? GroupText { get; set; }
 
     [Parameter, EditorRequired]
     public TValue Value { get; set; } = default!;

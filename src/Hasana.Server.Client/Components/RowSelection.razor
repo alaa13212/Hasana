@@ -31,6 +31,10 @@ else
     [Parameter, EditorRequired]
     public Func<string?, Task> HighlightAsync { get; set; } = null!;
 
+    /// <summary>Shows the menu of the row at a place, or of the Selection once that has the row.</summary>
+    [Parameter, EditorRequired]
+    public Func<RowMenuPlace, Task> OpenMenuAsync { get; set; } = null!;
+
     /// <summary>Runs with a Shortcut that works on one task at a time when exactly one is selected.</summary>
     [Parameter]
     public EventCallback<Shortcut> OnOne { get; set; }
@@ -76,6 +80,17 @@ else
     {
         Selection.Clear();
         return Task.CompletedTask;
+    }
+
+    public Task ShowMenuAsync(RowMenuPlace place)
+    {
+        if (RowOf(place.ElementId) is not { } row)
+            return Task.CompletedTask;
+
+        if (!IsSelected(row))
+            Selection.Clear();
+
+        return OpenMenuAsync(place);
     }
 
     protected override void OnInitialized()

@@ -8,6 +8,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -182,6 +183,36 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         pane.WaitForAssertion(() => Assert.Equal("First\n\nSecond", pane.Find("#comment-body").GetAttribute("value")));
         Assert.Equal(DefaultServerAnswers.COMMENTS.Count, pane.FindAll("#task-feed .feed-comment").Count);
         Assert.Single(pane.FindAll("#comment-form [role=alert]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Quote", "Quote and answer")]
+    [InlineData("ar", "اقتباس", "اقتباس كلام")]
+    public void A_comment_of_someone_else_is_quoted_after_what_is_written_with_its_author_mentioned(string code, string text, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Assert.Empty(pane.FindAll("#quote-comment-2"));
+        pane.Find("#comment-body").Input("Hello");
+        IElement quote = pane.Find("#quote-comment-1");
+        Assert.Equal(text, quote.TextContent.Trim());
+        Assert.StartsWith(label, quote.GetAttribute("aria-label"), StringComparison.Ordinal);
+
+        quote.Click();
+
+        ActorSummary author = DefaultServerAnswers.COMMENTS[0].Author;
+        pane.WaitForAssertion(() => Assert.Equal($"Hello\n\n> Looks good\n\n[@{author.Name}](hasana:person/{author.Id})\u00A0", pane.Find("#comment-body").GetAttribute("value")));
+    }
+
+    [Theory]
+    [InlineData("<blockquote><p>Old</p></blockquote><p>New <em>words</em>!</p><ul><li>1 &lt; 2</li><li>*b*</li></ul>", "New words! 1 \\< 2 \\*b\\*")]
+    [InlineData("<p>See <a href=\"/projects/1?task=7\" class=\"mention\" data-kind=\"task\" dir=\"auto\">#7 Secret [x]</a> now</p>", "See [#7 Secret \\[x\\]](hasana:task/7) now")]
+    [InlineData("<p>- not a list</p>", "\\- not a list")]
+    public void A_quote_keeps_the_words_as_they_read_and_mentions_as_mentions(string html, string quoted)
+    {
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        Assert.Equal($"> {quoted}", navigation.QuoteOf(DefaultServerAnswers.COMMENTS[0] with { Author = ActorSummary.FORMER_ASANA_USER, BodyHtml = html }));
     }
 
     [Theory]

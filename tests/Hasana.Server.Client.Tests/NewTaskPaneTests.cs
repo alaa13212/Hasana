@@ -99,6 +99,32 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.LAUNCH, true), (Sent()[0].ProjectId, Sent()[0].IsOwnWhereAllowed));
     }
 
+    [Theory]
+    [InlineData("en", "Pick the project to name a person or a day here.")]
+    [InlineData("ar", "اختر المشروع لتكتب هنا شخصًا أو يومًا.")]
+    public async Task A_person_and_a_day_typed_in_the_name_count_once_the_project_is_picked(string code, string hint)
+    {
+        const string line = "Draw the map @mona 5 Jan 2027";
+        UseLanguage(code);
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), new NewTaskReach([new PersonSummary(8, "Mona Al-Saud", string.Empty)], true));
+        IRenderedComponent<MyTasksPage> page = RenderSignedIn<MyTasksPage>(ME);
+        await BeginAsync(page);
+        page.Find("#new-task-name").Focus();
+        page.Find("#new-task-name").Input(line);
+        page.Find("#new-task-name").Change(line);
+        Assert.Contains(hint, page.Find("#new-task-form").TextContent, StringComparison.Ordinal);
+
+        page.Find("#new-task-project").Click();
+        page.FindAll("#new-task-project-menu [role=option] button").First().Click();
+
+        page.WaitForAssertion(() => Assert.Contains("Mona Al-Saud", page.Find("#new-task-name-parts").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain(hint, page.Find("#new-task-form").TextContent, StringComparison.Ordinal);
+        page.Find("#new-task-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Single(Sent()));
+        Assert.Equal(("Draw the map", 8L, new DateOnly(2027, 1, 5)), (Sent()[0].Name, Sent()[0].AssigneeId, Sent()[0].DueDate));
+    }
+
     [Fact]
     public async Task A_page_that_shows_no_pane_goes_to_My_Tasks_where_the_task_is_nobodys()
     {

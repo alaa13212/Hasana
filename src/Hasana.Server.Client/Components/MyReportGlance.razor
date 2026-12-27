@@ -1,0 +1,42 @@
+@using Hasana.Application.Reports
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="my-report" Class="widget" Heading="@Localizer["MyReport"]" HeadingHref="@ReportAddress.On(MyReportPage.ROUTE, ReportPeriod.FourWeeks)" Hint="@Localizer["MyReportGlanceHint"]">
+    @if (Glance is null)
+    {
+        <Loading Shape="LoadingShape.Rows" RowCount="2"/>
+    }
+    else if (!Glance.HasAny)
+    {
+        <EmptyLine Id="my-report-empty" Text="@Localizer["MyReportGlanceEmpty"]"/>
+    }
+    else
+    {
+        <dl class="report-figures">
+            <ReportFigure Id="my-completed" Name="@Localizer["ReportCompleted"]" Now="Glance.Tasks.Completed" Before="Glance.TasksBefore.Completed" TextOf="ReportText.ToCountText" Href="@Counted.HrefOf(ReportNumber.Completed, Glance.Tasks)">
+                @if (Glance.Tasks.Completed > 0)
+                {
+                    <WeekBars Counts="Glance.CompletedByWeek" Name="@Localizer["ReportCompleted"]"/>
+                }
+            </ReportFigure>
+            <ReportFigure Id="my-cycle" Name="@Localizer["ReportTypicalCycle"]" Now="Glance.Tasks.Typical?.ToShownHours()" Before="Glance.TasksBefore.Typical?.ToShownHours()"
+                          TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Href="@Counted.HrefOf(ReportNumber.Completed, Glance.Tasks)"/>
+            <ReportFigure Id="my-asked" Name="@Localizer["ReviewsAskedOfMe"]" Now="Glance.Reviews.Asked" Before="Glance.ReviewsBefore.Asked" TextOf="ReportText.ToCountText" Href="@Counted.HrefOf(ReportNumber.Asked, Glance.Reviews)"/>
+            <ReportFigure Id="my-late" Name="@Localizer["ReportLateReviews"]" Now="Glance.Reviews.Late" Before="Glance.ReviewsBefore.Late" TextOf="ReportText.ToCountText" IsLessBetter="true" Href="@Counted.HrefOf(ReportNumber.Late, Glance.Reviews)"/>
+        </dl>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The main figures of the reader's own Report; null while they are read.</summary>
+    [Parameter, EditorRequired]
+    public ReportGlance? Glance { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private ReportCondition Counted => new() { PersonId = Me?.Id, Dates = Glance?.Dates };
+}

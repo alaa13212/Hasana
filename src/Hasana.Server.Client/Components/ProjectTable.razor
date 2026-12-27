@@ -1,3 +1,4 @@
+@using Hasana.Domain.Pins
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
 @using Hasana.Domain.Projects
@@ -20,17 +21,7 @@
             <ProjectOwnerField Id="@($"project-owner-{project.Id}")" ProjectId="project.Id" ProjectName="@project.Name" Owner="project.Owner" CanEdit="project.CanEdit" OnEdit="OnEdit"/>
         </span>
         <span class="item-cell project-progress">
-            @if (project.Tally is { TaskCount: > 0 } tally)
-            {
-                @if (project.Kind == ProjectKind.Backlog)
-                {
-                    <span class="text-muted">@Localizer["BacklogOpenCount", tally.TaskCount - tally.CompletedTaskCount]</span>
-                }
-                else
-                {
-                    <ProgressFigure DoneCount="tally.CompletedTaskCount" Count="tally.TaskCount" Text="@Localizer["ProgressTasks", tally.CompletedTaskCount, tally.TaskCount]"/>
-                }
-            }
+            <ProjectProgress Project="project"/>
         </span>
         <span class="item-cell">
             @if (project.Kind == ProjectKind.Delivery)
@@ -45,7 +36,7 @@
                                    CanEdit="project.CanEdit" OnEdit="OnEdit"/>
             }
         </span>
-        <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton ProjectId="project.Id" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="OnPinned"/></span>
+        <span class="@($"item-cell is-tool {(project.IsPinned ? null : "row-tools")}")"><PinButton Subject="new PinSubject(PinKind.Project, project.Id)" Name="@project.Name" IsPinned="project.IsPinned" OnChanged="OnPinned"/></span>
     </ItemTemplate>
 </ItemTable>
 

@@ -1,0 +1,55 @@
+@inherits RowMenusBase
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Palette
+@using Hasana.Server.Client.Selecting
+@inject IBrowserClipboard Clipboard
+@inject IShortcuts Shortcuts
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="contents" data-item-menus>@ChildContent</div>
+<RowMenu @ref="_menu" Acts="_acts" OnDismissed="ReturnFocusAsync"/>
+
+@code {
+    private RowMenu _menu = null!;
+    private PaletteGroup _acts = new(string.Empty, []);
+    private string? _elementId;
+
+    /// <summary>The element id of what surrounds the lists.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The menu of the row with an element id; null for a row without one.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, ItemMenu?> Find { get; set; } = null!;
+
+    /// <summary>The lists whose rows have a menu.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    protected override IReadOnlyList<string> SurroundingIds => [Id];
+
+    protected override string? AskedElementId => _elementId;
+
+    public override async Task ShowMenuAsync(RowMenuPlace place)
+    {
+        if (Find(place.ElementId) is not { } menu)
+            return;
+
+        _elementId = place.ElementId;
+        _acts = new PaletteGroup("PaletteItemActions",
+        [
+            PaletteEntry.OfWords(Localizer, "OpenInNewTab") with { Icon = IconName.ExternalLink, Href = menu.Href },
+            PaletteEntry.OfWords(Localizer, "CopyLink") with { Icon = IconName.Link, ActAsync = () => CopyLinkAsync(menu.Href) },
+            .. menu.Entries,
+        ]) { ItemName = menu.Name };
+        StateHasChanged();
+        await _menu.OpenAsync(place);
+    }
+
+    private async Task CopyLinkAsync(string href)
+    {
+        bool isCopied = await Clipboard.CopyAsync(Navigation.ToAbsoluteUri(href).AbsoluteUri);
+        Shortcuts.Say(Localizer[isCopied ? "LinkCopied" : "LinksNotCopied"]);
+    }
+}

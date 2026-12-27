@@ -432,6 +432,30 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         Assert.Empty(Show().FindAll("#project-members-card"));
     }
 
+    [Fact]
+    public void Only_counts_that_need_someone_show()
+    {
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Counts = new OverviewCounts(0, 3, 0, 0) });
+        Assert.Equal(["overview-count-review"], Show().FindAll("#overview-counts-card a").Select(count => count.Id));
+
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Counts = new OverviewCounts(0, 0, 0, 0) });
+        Assert.Empty(Show().FindAll("#overview-counts-card"));
+    }
+
+    [Theory]
+    [InlineData("en", "Assigned to you")]
+    [InlineData("ar", "المُسندة إليك")]
+    public void The_readers_own_open_tasks_are_counted_first_and_lead_to_them(string code, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Counts = new OverviewCounts(0, 3, 0, 0, 5) });
+
+        IElement mine = Show().FindAll("#overview-counts-card a")[0];
+
+        Assert.Equal((text, "5"), (mine.QuerySelector(".fact-name")!.TextContent, mine.QuerySelector(".fact-value")!.TextContent));
+        Assert.Equal(FilterAddress.Write(ReadyFilters.MyOpen()), FilterOf(mine.GetAttribute("href")!));
+    }
+
     private static int PhoneOrderOf(IElement section) => int.Parse(section.ClassList.Single(name => name.StartsWith("order-", StringComparison.Ordinal) && char.IsDigit(name[^1]))[6..]);
 
     private static string FilterOf(string href) => Uri.UnescapeDataString(href[(href.IndexOf("filter=", StringComparison.Ordinal) + "filter=".Length)..]);

@@ -1,0 +1,44 @@
+@using Hasana.Application.Goals
+@using Hasana.Application.Validation
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<CommitField Id="@Id" Class="@Class" Label="@Label" InputMode="decimal" Direction="TextDirection.Ltr" MaxLength="MAX_VALUE_LENGTH" Saved="@Standing.Current.ToInvariantString()" SaveOf="SaveOf">
+    <Refused><div class="goal-weight-refusal"><RefusalAlert Refusal="Application.Refusals.Refusal.InvalidGoalNumber" IsSmall="true"/></div></Refused>
+</CommitField>
+<span class="goal-value-unit">@(Standing.Measure.Kind.HasUnit() ? Standing.Measure.Unit : "%")</span>
+
+@code {
+    private const int MAX_VALUE_LENGTH = 30;
+
+    /// <summary>The element id of the box the number is typed in.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the box is called for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>How far the goal is, which is measured by hand.</summary>
+    [Parameter, EditorRequired]
+    public GoalStanding Standing { get; set; } = null!;
+
+    /// <summary>The classes of the box.</summary>
+    [Parameter]
+    public string Class { get; set; } = "goal-value-box";
+
+    /// <summary>Sets the goal's current value.</summary>
+    [Parameter, EditorRequired]
+    public Func<decimal, Task> Set { get; set; } = null!;
+
+    /// <summary>The save of the number typed; null for what is no number a goal can be at.</summary>
+    private Func<Task>? SaveOf(string text)
+    {
+        GoalValueForm form = new() { Number = text.ReadTyped<decimal>() };
+        if (RefusalRules.Check(form).Count > 0)
+            return null;
+
+        return () => form.Number == Standing.Current ? Task.CompletedTask : Set(form.Number!.Value);
+    }
+}

@@ -6,6 +6,9 @@ namespace Hasana.Application.Tasks;
 /// <summary>One choice of a Dropdown field, a custom field or a Portfolio field.</summary>
 public sealed record CustomFieldOptionSummary(long Id, string Name) : INamed
 {
+    /// <summary>The options as <paramref name="answers" /> have them, before the server answers.</summary>
+    public static IReadOnlyList<CustomFieldOptionSummary> Unsaved(IEnumerable<FieldOptionAnswer> answers) => answers.Select((answer, index) => new CustomFieldOptionSummary(answer.Id ?? -index - 1, answer.Name)).ToList();
+
     /// <summary>The summary of <paramref name="option" />.</summary>
     public static CustomFieldOptionSummary From(IFieldOption option) => new(option.Id, option.Name);
 

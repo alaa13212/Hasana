@@ -43,6 +43,21 @@ public sealed class SearchScopeTests(PostgresContainer postgres) : IAsyncLifetim
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
+    public async Task A_guided_search_that_finds_nothing_in_its_place_shows_what_has_the_words_elsewhere()
+    {
+        long elsewhere = await _mona.QuickAddAsync(_autumn, "Harvest banner");
+        await _mona.QuickAddAsync(_secret, "Harvest secret");
+        SearchForm form = new() { Text = "harvest", Scope = new SearchScope(SearchScopeKind.Project, _spring), ShouldGuide = true };
+
+        SearchResults near = await _workspace.Server.Api<ISearchService>(_omar.Browser).SearchAsync(form, Ct);
+
+        Assert.Equal(NearMatch.Elsewhere, near.Near);
+        Assert.Equal([elsewhere], near.Tasks.Items.Select(task => task.Id));
+        form.ShouldGuide = false;
+        Assert.True((await _workspace.Server.Api<ISearchService>(_omar.Browser).SearchAsync(form, Ct)).IsEmpty);
+    }
+
+    [Fact]
     public async Task A_project_scope_finds_the_tasks_with_a_Home_in_the_project_and_their_subtasks_and_nothing_else()
     {
         long inSpring = await _mona.QuickAddAsync(_spring, "Rig the cape");

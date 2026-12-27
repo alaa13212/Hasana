@@ -298,8 +298,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Review", "Request changes", "Waiting", "Round 1", "Reject")]
-    [InlineData("ar", "المراجعة", "طلب تعديلات", "بالانتظار", "الجولة 1", "رفض")]
+    [InlineData("en", "Review", "Changes requested", "Waiting", "Round 1", "Rejected")]
+    [InlineData("ar", "المراجعة", "طُلبت تعديلات", "بالانتظار", "الجولة 1", "مرفوض")]
     public void The_review_lists_each_reviewers_answer_and_the_activity_keeps_earlier_rounds(string code, string heading, string changes, string waiting, string round, string reject)
     {
         UseLanguage(code);
@@ -413,6 +413,61 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
         ResubmitForm sent = Assert.Single(Server.Sent<IReviewService, ResubmitForm>(service => service.ResubmitAsync(default!, default)));
         Assert.Equal((TASK, DELIVERABLE), (sent.TaskId, sent.DeliverableId));
+    }
+
+    [Fact]
+    public void Approved_work_asks_again_only_once_its_button_opens_the_form()
+    {
+        UseLanguage("en");
+        Reviewed(Deliverable(ReviewOutcome.Approved) with { CanResubmit = true });
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Empty(pane.FindAll("#resubmit-note-5"));
+        pane.Find("#resubmit-review-dialog-5-open").Click();
+        pane.Find("#resubmit-note-5").Change("New card logos");
+        pane.Find("#resubmit-review-dialog-5-form").Submit();
+
+        Assert.Equal("New card logos", Assert.Single(Server.Sent<IReviewService, ResubmitForm>(service => service.ResubmitAsync(default!, default))).Note);
+    }
+
+    [Fact]
+    public void What_changed_goes_with_the_next_round_and_shows_at_once()
+    {
+        UseLanguage("en");
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
+        TaskCompletionSource<object?> asking = Server.Hold<IReviewService>(service => service.ResubmitAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#resubmit-note-5").Change("The refund window is in now");
+        pane.Find("#ask-again-5").Submit();
+
+        Assert.Equal("The refund window is in now", Assert.Single(Server.Sent<IReviewService, ResubmitForm>(service => service.ResubmitAsync(default!, default))).Note);
+        Assert.Contains("The refund window is in now", pane.Find("#round-words-5").TextContent, StringComparison.Ordinal);
+
+        asking.SetException(new RefusedException(Refusal.ReviewStillPending));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#round-words-5")));
+        Assert.Equal("The refund window is in now", pane.Find("#resubmit-note-5").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Asked for in round 1")]
+    [InlineData("ar", "المطلوب في الجولة 1")]
+    public void A_later_round_shows_its_note_and_what_was_asked_for_in_the_one_before(string code, string heading)
+    {
+        UseLanguage(code);
+        DeliverableView sentBack = Deliverable(ReviewOutcome.Pending);
+        ReviewRoundView first = sentBack.Rounds[^1];
+        VerdictView objection = new(DefaultServerAnswers.SARA, Verdict.RequestChanges, "<p>Add the refund window</p>", first.SubmittedAt);
+        ReviewRoundView before = first with { Verdicts = [objection] };
+        Reviewed(sentBack with { CanAnswer = true, IsPending = true, Rounds = [before, before.Again(first.Author, first.SubmittedAt).Noting("It is in now")] });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal("It is in now", pane.Find("#round-words-5 .round-note").TextContent.Trim());
+        Assert.Equal(heading, pane.Find("#round-words-5-before h5").TextContent);
+        Assert.Contains("Add the refund window", pane.Find("#round-words-5-before").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
     }
 
     [Theory]

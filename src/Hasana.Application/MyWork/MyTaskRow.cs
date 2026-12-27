@@ -27,6 +27,9 @@ public sealed record MyTaskRow(TaskRow Task, long? ProjectId, bool IsAssigned, b
     /// <summary>The row with <paramref name="task" /> as its task now stands.</summary>
     public MyTaskRow With(TaskRow task) => this with { Task = task };
 
+    /// <summary>The row of <paramref name="copy" />, a copy of its task, on which nothing is owed yet and which waits on nobody.</summary>
+    public MyTaskRow CopiedAs(TaskRow copy) => this with { Task = copy, IsBack = false, Owed = [], WaitsOn = [] };
+
     /// <summary>The row of a task on which the caller owes nothing more of <paramref name="kinds" />.</summary>
     public MyTaskRow Settling(IReadOnlyList<OwedKind> kinds) => kinds.Count == 0 ? this : this with { Owed = Owed.Where(owed => !kinds.Contains(owed.Kind)).ToList() };
 

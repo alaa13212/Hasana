@@ -4,13 +4,17 @@
 @using Hasana.Server.Client.Reports
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="@Id" class="goal-standing-facts flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-    <ProgressFigure DoneCount="@((int)Math.Clamp(Percent, 0, ChartScale.WHOLE))" Count="ChartScale.WHOLE" Figure="@Localizer.PercentText(Percent)" Text="@Localizer["GoalProgressIs", Localizer.PercentText(Percent)]"/>
-    @if (Standing.Measure.Kind.HasUnit())
+<div id="@Id" class="goal-standing-facts flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+    <ProgressFigure DoneCount="@((int)Math.Clamp(Percent, 0, ChartScale.WHOLE))" Count="ChartScale.WHOLE" Figure="@(ValueBox is not null && !Standing.Measure.Kind.HasUnit() ? string.Empty : Localizer.PercentText(Percent))" Text="@Localizer["GoalProgressIs", Localizer.PercentText(Percent)]"/>
+    @if (ValueBox is not null)
+    {
+        <span class="goal-standing-amount goal-standing-value">@ValueBox</span>
+    }
+    else if (Standing.Measure.Kind.HasUnit())
     {
         <span class="goal-standing-amount">@Localizer.AmountText(Standing.Measure.AmountOf(Standing.Current))</span>
     }
-</p>
+</div>
 
 @code {
     /// <summary>The line's element id; null for none.</summary>
@@ -20,6 +24,10 @@
     /// <summary>How far the goal is, or was.</summary>
     [Parameter, EditorRequired]
     public GoalStanding Standing { get; set; } = null!;
+
+    /// <summary>What sets the number the goal is at, in the place of that number; null to only show it.</summary>
+    [Parameter]
+    public RenderFragment? ValueBox { get; set; }
 
     private decimal Percent => Standing.Measure.PercentAt(Standing.Current);
 }

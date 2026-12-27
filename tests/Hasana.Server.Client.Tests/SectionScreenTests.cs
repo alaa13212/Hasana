@@ -270,6 +270,27 @@ public sealed class SectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_subtask_goes_to_the_person_and_the_day_typed_in_its_line()
+    {
+        const string line = "Weight test @huda 5 Jan 2027";
+        UseLanguage("en");
+        Server.Answer<ITaskService, NewTaskReach>(service => service.GetNewSubtaskReachAsync(0, default), new NewTaskReach([new PersonSummary(7, "Huda Karim", string.Empty)], true));
+        Server.Hold<ITaskService, long>(service => service.AddSubtaskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find($"#subtask-name-{RIGGING}").Focus();
+        pane.Find($"#subtask-name-{RIGGING}").Input(line);
+        Assert.Contains("Huda Karim", pane.Find($"#subtask-name-{RIGGING}-parts").TextContent, StringComparison.Ordinal);
+        pane.Find($"#subtask-name-{RIGGING}").Change(line);
+        pane.Find($"#subtask-form-{RIGGING}").Submit();
+
+        NewSubtaskForm sent = Assert.Single(Server.Sent<ITaskService, NewSubtaskForm>(service => service.AddSubtaskAsync(default!, default)));
+        Assert.Equal(("Weight test", 7L, new DateOnly(2027, 1, 5)), (sent.Name, sent.AssigneeId, sent.DueDate));
+        Assert.Equal(["Skin weights", "Weight test"], NamesUnder(pane, RIGGING));
+        Assert.Contains("Huda Karim", pane.FindAll($"#subtasks-{RIGGING} li")[^1].OuterHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_subtask_shows_before_the_server_answers_and_goes_with_the_reason_when_refused()
     {
         UseLanguage("en");

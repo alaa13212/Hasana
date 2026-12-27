@@ -514,8 +514,8 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "A status update for Launch is due today")]
-    [InlineData("ar", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "تحديث حالة المشروع Launch مستحق اليوم")]
+    [InlineData("en", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "A status update for Launch is due")]
+    [InlineData("ar", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "تحديث حالة المشروع Launch مستحق")]
     [InlineData("en", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "The status update for the project Launch is late")]
     [InlineData("ar", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "تأخر تحديث حالة المشروع Launch")]
     public void Opening_a_Status_update_notice_goes_to_the_Overview_of_the_project(string code, NoticeKind kind, InboxQueue queue, InboxView view, string text)
@@ -695,13 +695,15 @@ public sealed class InboxPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         AnswerInbox(
-            ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Standing = new InboxItemStanding(TOMORROW, MoreCount: 2) },
-            ItemAbout(2, NoticeKind.DecisionRequested) with { Asked = "هل نطلق الميزة الآن؟", Standing = new InboxItemStanding(IsSettled: true) },
+            ItemAbout(1, NoticeKind.ReviewRequested) with { Asked = "API spec", Note = "Look at the errors first", Standing = new InboxItemStanding(TOMORROW, MoreCount: 2) },
+            ItemAbout(2, NoticeKind.DecisionRequested) with { Asked = "هل نطلق الميزة الآن؟", Note = "No longer needed", Standing = new InboxItemStanding(IsSettled: true) },
             ItemAbout(3, NoticeKind.MentionedYou));
 
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Equal("API spec", page.Find("#inbox-item-1 .item-asked").TextContent);
+        Assert.Equal("Look at the errors first", page.Find("#inbox-item-1 .item-note").TextContent);
+        Assert.Empty(page.FindAll("#inbox-item-2 .item-note"));
         Assert.Equal(due, page.Find("#inbox-item-1 .due-when").TextContent);
         Assert.Equal(more, page.Find("#inbox-item-1 .item-more").TextContent);
         Assert.Empty(page.FindAll("#inbox-item-1 .item-settled"));

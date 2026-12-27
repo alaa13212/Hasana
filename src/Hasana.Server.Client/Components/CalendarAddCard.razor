@@ -1,6 +1,13 @@
 @using Hasana.Server.Client.CalendarViews
+@inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"calendar-add-card {(Adding.IsAtWeekEnd ? "is-at-end" : null)}")" @onkeydown="LeaveAsync">
+    @if (Adding.OnDay.HasDelegate)
+    {
+        <div class="calendar-add-when">
+            <DatePicker Id="calendar-add-day" Label="@Localizer["DueDate"]" Value="Adding.Day" ValueChanged="Adding.OnDay"/>
+        </div>
+    }
     @ChildContent
 </div>
 

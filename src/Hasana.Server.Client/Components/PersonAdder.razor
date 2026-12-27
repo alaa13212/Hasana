@@ -29,9 +29,13 @@
     [Parameter, EditorRequired]
     public EventCallback<PersonSummary> OnAdd { get; set; }
 
+    /// <summary>Reads the people to offer; null for everyone in the workspace.</summary>
+    [Parameter]
+    public Func<CancellationToken, Task<IReadOnlyList<PersonSummary>>>? ReadPeople { get; set; }
+
     private IReadOnlyList<long?> Choices => (_people ?? []).ExceptBy(AddedIds, person => person.Id).Select(person => (long?)person.Id).ToList();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _people = await TeamService.GetPeopleAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _people = await (ReadPeople?.Invoke(cancellationToken) ?? TeamService.GetPeopleAsync(cancellationToken));
 
     private Task ReadPeopleAsync()
     {

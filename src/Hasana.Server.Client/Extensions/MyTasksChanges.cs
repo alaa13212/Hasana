@@ -8,9 +8,12 @@ namespace Hasana.Server.Client.Extensions;
 public static class MyTasksChanges
 {
     /// <summary>My Tasks with <paramref name="change" /> made to its task.</summary>
-    public static MyTasks WithRow(this MyTasks mine, RowChange change) => change.IsRemoval
-        ? mine.WithGroups(group => group.Without(change.TaskId))
-        : mine.WithGroups(group => group.Changing(row => row.Task.Id == change.TaskId ? row.With(change.Make(row.Task)).Settling(change.Settled) : row));
+    public static MyTasks WithRow(this MyTasks mine, RowChange change) => change switch
+    {
+        { IsRemoval: true } => mine.WithGroups(group => group.Without(change.TaskId)),
+        { Copy: { } copy } => mine.WithGroups(group => group.Copying(change.TaskId, copy)),
+        _ => mine.WithGroups(group => group.Changing(row => row.Task.Id == change.TaskId ? row.With(change.Make(row.Task)).Settling(change.Settled) : row)),
+    };
 
     /// <summary>My Tasks with <paramref name="change" /> made to its tasks, those it moves going on top of a group they are not in yet.</summary>
     public static MyTasks WithSelection(this MyTasks mine, SelectionChange change)
