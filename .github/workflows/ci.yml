@@ -45,6 +45,8 @@ jobs:
         run: sh scripts/next-version.test.sh
       - name: Affected projects
         run: sh scripts/affected-projects.test.sh
+      - name: Checksums of Tailwind and daisyUI
+        run: sh scripts/check-tailwind.test.sh
       - uses: actions/setup-node@v6
         with:
           node-version: 24
