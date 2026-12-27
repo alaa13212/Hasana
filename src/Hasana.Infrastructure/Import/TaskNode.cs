@@ -18,7 +18,7 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGi
     public IReadOnlyList<AsanaDependency> Dependencies { get; init; } = [];
 
     /// <summary>What the attachments built so far became, by their Asana ids.</summary>
-    public Dictionary<string, Attachment> Arrived { get; } = new();
+    public Dictionary<string, Attachment> ArrivedAttachments { get; } = new();
 
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();

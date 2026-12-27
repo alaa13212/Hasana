@@ -30,9 +30,9 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
 
         await tags.EnsureAsync(scope.Source.LoadId, nodes, cancellationToken);
         scope.Tags = tags.TagIds;
+        scope.AttachmentIds = await TakeAttachmentIdsAsync(fresh.Sum(node => node.Attachments.Count), cancellationToken);
         IReadOnlyDictionary<string, StoredFile> copied = await files.CopyAsync(fresh, batch.Items, cancellationToken);
         scope.Files = copied;
-        scope.AttachmentIds = await TakeAttachmentIdsAsync(fresh.Sum(node => node.Attachments.Count), cancellationToken);
         TaskBuilder builder = new(scope, markdown);
         foreach (TaskTree tree in trees)
         {
