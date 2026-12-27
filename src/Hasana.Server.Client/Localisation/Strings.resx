@@ -150,6 +150,9 @@
   <data name="TeamName" xml:space="preserve">
     <value>Team name</value>
   </data>
+  <data name="RenameTeam" xml:space="preserve">
+    <value>Rename team</value>
+  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>No teams yet.</value>
   </data>
@@ -693,6 +696,9 @@
   <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
     <value>Only a workspace admin, or a lead of this team or a team above it, can create a team here.</value>
   </data>
+  <data name="RefusalTeamRenameNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin, or a lead of this team or a team above it, can rename it.</value>
+  </data>
   <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin, or a lead of this team or a team above it, can change who belongs to it.</value>
   </data>
@@ -809,6 +815,9 @@
   </data>
   <data name="ProjectName" xml:space="preserve">
     <value>Project name</value>
+  </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>Rename project</value>
   </data>
   <data name="ProjectKind" xml:space="preserve">
     <value>Kind</value>
@@ -1922,6 +1931,18 @@
   </data>
   <data name="VerdictComment" xml:space="preserve">
     <value>Comment</value>
+  </data>
+  <data name="GivenVerdictComment" xml:space="preserve">
+    <value>Commented</value>
+  </data>
+  <data name="GivenVerdictReject" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="GivenVerdictRequestChanges" xml:space="preserve">
+    <value>Changes requested</value>
+  </data>
+  <data name="GivenVerdictApprove" xml:space="preserve">
+    <value>Approved</value>
   </data>
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>Comment on your verdict</value>
@@ -5457,11 +5478,11 @@
   <data name="ProjectRoles" xml:space="preserve">
     <value>Project roles</value>
   </data>
+  <data name="ProjectRolePlaceholder" xml:space="preserve">
+    <value>What they do here…</value>
+  </data>
   <data name="AddProjectRole" xml:space="preserve">
     <value>Add role</value>
-  </data>
-  <data name="ProjectRoleLabel" xml:space="preserve">
-    <value>Role</value>
   </data>
   <data name="EditProjectRole" xml:space="preserve">
     <value>Change the role of {0}</value>
@@ -5795,6 +5816,12 @@
   </data>
   <data name="ProjectActivityMade" xml:space="preserve">
     <value>made the project</value>
+  </data>
+  <data name="ProjectActivityRenamed" xml:space="preserve">
+    <value>renamed the project from “{0}” to “{1}”</value>
+  </data>
+  <data name="ProjectActivityTeamChanged" xml:space="preserve">
+    <value>moved the project from {0} to {1}</value>
   </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>completed the project</value>
@@ -6431,9 +6458,6 @@
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>This project is in no portfolio you can see.</value>
-  </data>
-  <data name="PortfolioOwnedBy" xml:space="preserve">
-    <value>Owned by {0}</value>
   </data>
   <data name="NoAccessToItemsOne" xml:space="preserve">
     <value>You don't have access to 1 item</value>
@@ -8732,6 +8756,21 @@
   </data>
   <data name="RecentlyAssigned" xml:space="preserve">
     <value>Recently assigned</value>
+  </data>
+  <data name="MyTaskSpanToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="MyTaskSpanThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="MyTaskSpanLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="MyTaskSpanNoDueDate" xml:space="preserve">
+    <value>No due date</value>
+  </data>
+  <data name="MyTaskSpanFolded" xml:space="preserve">
+    <value>Not your move</value>
   </data>
   <data name="WaitingOnNames" xml:space="preserve">
     <value>Waiting on {0}</value>

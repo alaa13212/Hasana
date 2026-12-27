@@ -9,7 +9,7 @@
 }
 else if (IsRenaming)
 {
-    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@(BoxLabel ?? Localizer["SectionName"])" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done"
+    <input id="@BoxId" type="text" class="section-name-box" dir="auto" aria-label="@(BoxLabel ?? Localizer["SectionName"])" placeholder="@Placeholder" maxlength="@MaxLength" enterkeyhint="done"
            @bind="_typed" @bind:event="oninput" @onkeydown="EndOnKeyAsync" @onkeydown:stopPropagation @onblur="SaveAsync"/>
 }
 else
@@ -48,6 +48,13 @@ else
     /// <summary>What pressing the name does; null for renaming a section.</summary>
     [Parameter]
     public string? RenameLabel { get; set; }
+
+    /// <summary>What the box says while it is empty; null for nothing.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public int MaxLength { get; set; } = DisplayName.MAX_LENGTH;
 
     private string BoxId => $"{Id}-name";
 

@@ -50,7 +50,7 @@
         {
             <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {Localizer.ShortDate(finish, Calendar)}")">
                 <span class="sr-only">@Localizer["TargetFinish"]</span>
-                <span>@Localizer.ShortDate(finish, Calendar)</span>
+                <WrittenDates Range="new DateRange(null, finish)"/>
                 @if (Headline.IsLate)
                 {
                     <LateBadge Class="headline-late" Text="@Localizer["ProjectLate"]"/>

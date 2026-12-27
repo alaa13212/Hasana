@@ -460,7 +460,7 @@ _Avoid_: Quiet hours
 A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
 
 **My Tasks**:
-A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.
+A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections. Until the member makes a section, it groups by due date instead: today with what is late, this week, later and no due date.
 
 **Person page**:
 A page for each person of the workspace, open to everyone in it: their name, avatar and teams, and the tasks assigned to them that the reader may read. It shows nothing the person arranges for themselves, unlike their My Tasks.

@@ -3228,13 +3228,13 @@
     @media (width >= 40rem) {
         .overview-strip .overview-fact + .overview-fact,
         .overview-strip > #overview-headline + .overview-fact,
-        .overview-strip > #overview-counts-card > .overview-fact,
+        .overview-strip > .overview-counts > .overview-fact,
         .overview-strip > .project-headline > span + span {
             border-inline-start: 1px solid var(--color-base-300);
         }
     }
 
-    .overview-strip > .project-headline {
+    .overview-strip > :is(.project-headline, .overview-counts) {
         display: contents;
     }
 
@@ -4264,11 +4264,6 @@
 
     a.overview-fact:hover {
         background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
-    }
-
-    .overview-fact.is-none .fact-value {
-        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-        font-weight: 400;
     }
 
     .overview-fact.is-problem .fact-value {
@@ -5989,6 +5984,40 @@
         padding-inline: 0.35rem;
         font-size: 0.875rem;
         font-weight: 500;
+    }
+
+    /* The team a page belongs to reads as a link, and the project's own picker opens beside it. */
+    .owning-team-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        border-radius: var(--radius-field);
+        color: var(--color-base-content);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .page-facts > .owning-team {
+        flex: none;
+        gap: 0.25rem;
+        color: var(--color-base-content);
+        font-weight: 500;
+    }
+
+    .owning-team > .cell-edit {
+        margin-inline-end: 0;
+    }
+
+    .owning-team .cell-button {
+        max-inline-size: 16rem;
+        padding-block: 0.1rem;
+        padding-inline-end: 0.35rem;
+        border-radius: var(--radius-field);
+    }
+
+    .owning-team-link:hover {
+        text-decoration: underline;
     }
 
     .project-dates-panel {
@@ -7812,11 +7841,6 @@
         align-items: flex-start;
     }
 
-    .sort-popover {
-        inline-size: min(22rem, calc(100vw - 1.5rem));
-        gap: 0.6rem;
-    }
-
     /* On a phone the panel spans the page whichever way the page reads, so it never leaves the screen. */
     @media (width < 40rem) {
         .dropdown:has(> .filter-popover) {
@@ -7827,12 +7851,6 @@
             inset-inline: 0.75rem;
             inline-size: auto;
         }
-    }
-
-    .sort-popover h3 {
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
     .filter-panel h3 {
@@ -10051,6 +10069,11 @@
         margin-inline-start: 0.25rem;
     }
 
+    /* What is not the person's move stands apart from the groups by due date above it. */
+    .my-task-table .task-section[aria-label] {
+        margin-block-start: 0.75rem;
+    }
+
     .task-table .my-task-fold-button {
         margin-inline-start: calc(var(--task-name-start) - 0.25rem);
     }
@@ -11855,6 +11878,18 @@
 
     .name-add:focus-within > .name-add-icon {
         color: var(--color-primary);
+    }
+
+    /* What fills a new task in from a template waits until the row is pointed at or written in; a finger always sees it. */
+    @media (hover: hover) {
+        .inline-add:not(:hover, :focus-within) .quick-add-template:not([aria-expanded=true]) {
+            opacity: 0;
+        }
+    }
+
+    .quick-add-template {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-weight: 500;
     }
 
     .inline-add > .dropdown {
@@ -13779,6 +13814,18 @@
         }
     }
 
+    .calendar-add-anywhere {
+        position: relative;
+    }
+
+    .calendar-add-anywhere > .calendar-add-card {
+        position: absolute;
+        inset-block-start: calc(100% + 0.35rem);
+        inset-inline-start: 0;
+        z-index: 21;
+        inline-size: min(20rem, calc(100vw - 2rem));
+    }
+
     .calendar-adding {
         position: absolute;
         inset-block-start: 2.2rem;
@@ -13794,6 +13841,13 @@
         background: var(--color-base-100);
         padding: 0.6rem;
         box-shadow: 0 4px 14px color-mix(in oklab, var(--color-base-content) 18%, transparent);
+    }
+
+    .calendar-add-when {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-block-end: 0.4rem;
     }
 
     .calendar-add-card.is-at-end {

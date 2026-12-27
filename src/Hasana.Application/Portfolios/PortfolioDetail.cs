@@ -57,6 +57,9 @@ public sealed record PortfolioDetail(
         Projects = Projects.Where(row => row.ItemId != itemId).ToList(),
     };
 
+    /// <summary>The page of the portfolio renamed to <paramref name="name" />.</summary>
+    public PortfolioDetail Renamed(string name) => this with { Name = name };
+
     /// <summary>The page with a nested portfolio or project moved as <paramref name="move" /> asks.</summary>
     public PortfolioDetail With(MovePortfolioItemForm move) => this with
     {

@@ -12,12 +12,13 @@ internal static class NamedThingExtensions
 {
     /// <summary>
     ///     The things of <paramref name="type" /> there are, those <paramref name="bounds" /> leave out gone: deactivated people, projects, portfolios, sections, tags and tasks the scope may not read,
-    ///     Forms <see cref="Form.IsNamedTo" /> hides from it, and, when the bounds name a project, the sections, tags and tasks outside it. An empty list for a type that is not named.
+    ///     Forms <see cref="Form.IsNamedTo" /> hides from it, and, when the bounds name a project, the sections and tags outside it, and the tasks outside it unless they may be anywhere. An empty list for a type that is not named.
     /// </summary>
     public static IQueryable<NamedThing> NamedThings(this HasanaDbContext db, FilterValueType type, ThingBounds bounds)
     {
         IQueryable<Project> projects = bounds.Scope is { } scope ? db.Projects.Where(scope.Projects) : db.Projects;
         long? inProject = bounds.ProjectId;
+        bool isTaskAnywhere = bounds.IsTaskAnywhere;
         IQueryable<long> readable = projects.Where(project => inProject == null || project.Id == inProject).Select(project => project.Id);
         return type switch
         {
@@ -27,7 +28,7 @@ internal static class NamedThingExtensions
             FilterValueType.Portfolio => (bounds.Scope is { } holder ? db.Portfolios.Where(holder.Portfolios) : db.Portfolios).Select(portfolio => new NamedThing { Id = portfolio.Id, Name = portfolio.Name, Detail = null, SearchText = portfolio.SearchText }),
             FilterValueType.Section => db.Sections.Where(section => readable.Contains(section.ProjectId)).Select(section => new NamedThing { Id = section.Id, Name = section.Name, Detail = section.Project.Name, SearchText = string.Empty }),
             FilterValueType.Tag => db.Tags.Where(tag => tag.Listings.Any(listing => readable.Contains(listing.ProjectId))).Select(tag => new NamedThing { Id = tag.Id, Name = tag.Name, Detail = null, SearchText = string.Empty }),
-            FilterValueType.Task => (bounds.Scope is { } reader ? db.Tasks.Where(reader.Tasks) : db.Tasks).Where(task => inProject == null || task.ProjectId == inProject)
+            FilterValueType.Task => (bounds.Scope is { } reader ? db.Tasks.Where(reader.Tasks) : db.Tasks).Where(task => inProject == null || isTaskAnywhere || task.ProjectId == inProject)
                 .Select(task => new NamedThing { Id = task.Id, Name = task.Name, Detail = null, SearchText = task.NameSearchText }),
             FilterValueType.Form => (bounds.Scope is { } named ? db.Forms.Where(Form.IsNamedTo(named)) : db.Forms)
                 .Select(form => new NamedThing { Id = form.Id, Name = form.Name, Detail = form.Project.Team.Name, SearchText = form.SearchText }),
@@ -50,4 +51,8 @@ internal sealed class NamedThing : INamed
 }
 
 /// <summary>What <see cref="NamedThingExtensions.NamedThings" /> leaves out: what <c>Scope</c> may not read, when there is one, and what lies outside <c>ProjectId</c>, when there is one.</summary>
-internal readonly record struct ThingBounds(ReadScope? Scope, long? ProjectId);
+internal readonly record struct ThingBounds(ReadScope? Scope, long? ProjectId)
+{
+    /// <summary>Whether tasks outside <c>ProjectId</c> stay in, as for a person's own filter: a Related task may be in any project.</summary>
+    public bool IsTaskAnywhere { get; init; }
+}

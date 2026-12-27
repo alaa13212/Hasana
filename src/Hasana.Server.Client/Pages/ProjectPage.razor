@@ -6,7 +6,6 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
-@using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Comments
@@ -46,11 +45,14 @@ else
             }
 
             <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id">
+                <Title>
+                    <SectionName Id="project-name" Name="@detail.Name" Rename="@(detail.CanEdit ? name => EditAsync(new ProjectEditBase.ToName(ProjectId, name)) : null)" BoxLabel="@Localizer["ProjectName"]" RenameLabel="@Localizer["RenameProject"]" @bind-IsRenaming="_isRenaming"/>
+                </Title>
                 <Beside>
                     <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                 </Beside>
                 <Facts>
-                    <a id="owned-by" class="link link-hover" href="@TeamLink.PathOf(detail.TeamId)">@Localizer.WithUserText("OwnedBy", detail.TeamName)</a>
+                    <ProjectTeamField Id="owned-by" Project="detail" OnEdit="EditAsync"/>
                     <span aria-hidden="true">·</span>
                     <span>@Localizer.Name(detail.Kind)</span>
                     <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
@@ -149,7 +151,7 @@ else
                     @Narrowed
                     <div class="view-tools">
                         @FilterOf(detail)
-                        <SortMenu Sort="detail.Sort" IsDescending="detail.IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
+                        <SortMenu Sort="Sort" IsDescending="IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                     </div>
                 </div>
             }
@@ -236,6 +238,7 @@ else
     private int _opening;
     private OpenTaskPane? _pane;
     private bool _isMenuOpen;
+    private bool _isRenaming;
     private long? _keptProjectId;
     private string? _takenShow;
 
@@ -416,6 +419,7 @@ else
         _ownWindowDays = null;
         _since = null;
         _isDoneGrouped = false;
+        _isRenaming = false;
         ForgetExpandedHere();
     }
 

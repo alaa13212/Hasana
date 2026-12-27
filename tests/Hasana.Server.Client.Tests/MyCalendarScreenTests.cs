@@ -11,6 +11,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -185,8 +186,7 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.Find("#task-filter-All").ChangeAsync(true);
 
         OpenViewMenu(page);
-        await page.Find("#new-view-name").ChangeAsync("My week");
-        await page.Find("#new-view-form").SubmitAsync();
+        page.EnterName("new-view-name", "My week");
 
         SavedViewSettings saved = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default))).Settings;
         Assert.Equal((ViewLayout.Calendar, CalendarSpan.Week, TaskFilter.All), (saved.Layout, saved.CalendarSpan, saved.CompletionFilter));
@@ -232,6 +232,25 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         await page.InvokeAsync(() => Feed.RaiseAsync(Feed.Watching.Single(item => item.Kind == LiveItemKind.MyWork)));
 
         page.WaitForAssertion(() => Assert.Equal(["Cape"], Names(page, "#calendar")));
+    }
+
+    [Fact]
+    public async Task The_toolbar_adds_a_task_on_the_chosen_day_or_another()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar("&day=2026-12-10");
+
+        await page.Find("#calendar-add").ClickAsync();
+        Assert.Equal("true", page.Find("#calendar-add").GetAttribute("aria-expanded"));
+        await page.Find("#calendar-own-name").ChangeAsync("Sew the hem");
+        page.Pick("calendar-own-project", 0);
+        await page.Find("#calendar-add-day").ClickAsync();
+        await page.Find("[data-date='2026-12-17']").ClickAsync();
+        await page.Find(FORM).SubmitAsync();
+
+        QuickAddForm sent = Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default)));
+        Assert.Equal(("Sew the hem", new DateOnly(2026, 12, 17)), (sent.Name, sent.OwnDueDate));
+        Assert.Empty(page.FindAll(FORM));
     }
 
     private IRenderedComponent<MyTasksPage> ShowCalendar(string query = "")

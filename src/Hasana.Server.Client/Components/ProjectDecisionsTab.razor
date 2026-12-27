@@ -79,7 +79,7 @@
                                 <PersonName @key="decider.Id" PersonId="decider.Id" Name="@decider.Name"/>
                             }
                         </span>
-                        <span class="item-cell whitespace-nowrap">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
+                        <span class="item-cell whitespace-nowrap"><WrittenDates Range="new DateRange(null, recorded.DecidedOn)"/></span>
                         <span id="@($"recorded-decision-source-{recorded.Id}")" class="item-cell">
                             @if (recorded.FirstTask is { } first)
                             {
@@ -127,7 +127,7 @@
                 else if (entry.Recorded is { } recorded)
                 {
                     <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="text-muted" OnOpen="Open"/>
-                    <span class="text-muted text-sm">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
+                    <span class="text-muted text-sm"><WrittenDates Range="new DateRange(null, recorded.DecidedOn)"/></span>
                     <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="recorded.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
                 }
             </ItemTemplate>

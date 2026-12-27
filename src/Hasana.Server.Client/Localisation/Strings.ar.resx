@@ -150,6 +150,9 @@
   <data name="TeamName" xml:space="preserve">
     <value>اسم الفريق</value>
   </data>
+  <data name="RenameTeam" xml:space="preserve">
+    <value>إعادة تسمية الفريق</value>
+  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>لا توجد فرق بعد.</value>
   </data>
@@ -693,6 +696,9 @@
   <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
     <value>لا ينشئ فريقًا هنا إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
   </data>
+  <data name="RefusalTeamRenameNotAllowed" xml:space="preserve">
+    <value>لا يغيّر اسم هذا الفريق إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
+  </data>
   <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
     <value>لا يغيّر أعضاء هذا الفريق إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
   </data>
@@ -809,6 +815,9 @@
   </data>
   <data name="ProjectName" xml:space="preserve">
     <value>اسم المشروع</value>
+  </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>إعادة تسمية المشروع</value>
   </data>
   <data name="ProjectKind" xml:space="preserve">
     <value>النوع</value>
@@ -1922,6 +1931,18 @@
   </data>
   <data name="VerdictComment" xml:space="preserve">
     <value>تعليق</value>
+  </data>
+  <data name="GivenVerdictComment" xml:space="preserve">
+    <value>تم التعليق</value>
+  </data>
+  <data name="GivenVerdictReject" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="GivenVerdictRequestChanges" xml:space="preserve">
+    <value>طُلبت تعديلات</value>
+  </data>
+  <data name="GivenVerdictApprove" xml:space="preserve">
+    <value>تمت الموافقة</value>
   </data>
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>تعليق على قرارك</value>
@@ -5457,11 +5478,11 @@
   <data name="ProjectRoles" xml:space="preserve">
     <value>أدوار المشروع</value>
   </data>
+  <data name="ProjectRolePlaceholder" xml:space="preserve">
+    <value>ما يقوم به هنا…</value>
+  </data>
   <data name="AddProjectRole" xml:space="preserve">
     <value>إضافة دور</value>
-  </data>
-  <data name="ProjectRoleLabel" xml:space="preserve">
-    <value>الدور</value>
   </data>
   <data name="EditProjectRole" xml:space="preserve">
     <value>تغيير دور {0}</value>
@@ -5795,6 +5816,12 @@
   </data>
   <data name="ProjectActivityMade" xml:space="preserve">
     <value>أنشأ المشروع</value>
+  </data>
+  <data name="ProjectActivityRenamed" xml:space="preserve">
+    <value>غيّر اسم المشروع من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ProjectActivityTeamChanged" xml:space="preserve">
+    <value>نقل المشروع من {0} إلى {1}</value>
   </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>أكمل المشروع</value>
@@ -6431,9 +6458,6 @@
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>هذا المشروع ليس في أي محفظة تستطيع رؤيتها.</value>
-  </data>
-  <data name="PortfolioOwnedBy" xml:space="preserve">
-    <value>يملكها {0}</value>
   </data>
   <data name="NoAccessToItemsOne" xml:space="preserve">
     <value>لا تملك صلاحية الوصول إلى عنصر واحد</value>
@@ -8732,6 +8756,21 @@
   </data>
   <data name="RecentlyAssigned" xml:space="preserve">
     <value>المسندة حديثًا</value>
+  </data>
+  <data name="MyTaskSpanToday" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="MyTaskSpanThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="MyTaskSpanLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="MyTaskSpanNoDueDate" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
+  <data name="MyTaskSpanFolded" xml:space="preserve">
+    <value>ليس دورك</value>
   </data>
   <data name="WaitingOnNames" xml:space="preserve">
     <value>بانتظار {0}</value>

@@ -57,6 +57,26 @@ public sealed class TeamTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_workspace_admin_and_a_lead_of_the_team_or_one_above_rename_it_and_nobody_else_does()
+    {
+        long art = await _admin.CreateTeamAsync("Art");
+        long characters = await _admin.CreateTeamAsync("Characters", art);
+        Caller saad = await AddPersonAsync("Saad Al-Qahtani");
+        Caller mona = await AddPersonAsync("Mona Al-Saud");
+        await _admin.Teams.SetMemberAsync(saad.AsMemberOf(art, TeamRole.Lead), Ct);
+        await _admin.Teams.SetMemberAsync(mona.AsMemberOf(characters, TeamRole.Member), Ct);
+
+        await _admin.Teams.RenameTeamAsync(new TeamNameForm { TeamId = art, Name = "Art direction" }, Ct);
+        await saad.Teams.RenameTeamAsync(new TeamNameForm { TeamId = characters, Name = "  Creatures " }, Ct);
+
+        await AssertRefusedAsync(Refusal.TeamRenameNotAllowed, () => mona.Teams.RenameTeamAsync(new TeamNameForm { TeamId = characters, Name = "Mine" }, Ct));
+        await AssertRefusedAsync(Refusal.MissingTeamName, () => saad.Teams.RenameTeamAsync(new TeamNameForm { TeamId = characters, Name = " " }, Ct));
+        await AssertRefusedAsync(Refusal.UnknownTeam, () => saad.Teams.RenameTeamAsync(new TeamNameForm { TeamId = TestWorkspace.UNKNOWN_ID, Name = "Nowhere" }, Ct));
+        TeamList list = await mona.Teams.GetTeamsAsync(Ct);
+        Assert.Equal(("Art direction", "Creatures"), (Find(list, art).Name, Find(list, characters).Name));
+    }
+
+    [Fact]
     public async Task Only_a_workspace_admin_creates_a_team_at_the_top_of_the_tree()
     {
         long art = await _admin.CreateTeamAsync("Art");

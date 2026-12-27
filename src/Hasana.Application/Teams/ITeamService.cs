@@ -23,6 +23,12 @@ public interface ITeamService
     Task<long> CreateTeamAsync(NewTeamForm form, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Renames a team. A workspace admin or a lead of the team or a team above may; anyone else is refused with
+    ///     <see cref="Refusal.TeamRenameNotAllowed" />.
+    /// </summary>
+    Task RenameTeamAsync(TeamNameForm form, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Places a team, with everything below it, under another parent or at the top of the tree; workspace admins
     ///     only, and never under itself or a team below it (<see cref="Refusal.TeamBelowItself" />).
     /// </summary>

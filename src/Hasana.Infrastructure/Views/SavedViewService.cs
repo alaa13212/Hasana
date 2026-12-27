@@ -140,7 +140,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         if (FilterAddress.Read(view.FilterText) is not { } where)
             return null;
 
-        await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId), cancellationToken);
+        await stale.MarkAsync(where, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), view.ProjectId) { IsTaskAnywhere = true }, cancellationToken);
         return where;
     }
 

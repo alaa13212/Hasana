@@ -298,8 +298,8 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Review", "Request changes", "Waiting", "Round 1", "Reject")]
-    [InlineData("ar", "المراجعة", "طلب تعديلات", "بالانتظار", "الجولة 1", "رفض")]
+    [InlineData("en", "Review", "Changes requested", "Waiting", "Round 1", "Rejected")]
+    [InlineData("ar", "المراجعة", "طُلبت تعديلات", "بالانتظار", "الجولة 1", "مرفوض")]
     public void The_review_lists_each_reviewers_answer_and_the_activity_keeps_earlier_rounds(string code, string heading, string changes, string waiting, string round, string reject)
     {
         UseLanguage(code);

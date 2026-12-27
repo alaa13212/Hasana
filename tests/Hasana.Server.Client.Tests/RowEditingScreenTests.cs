@@ -59,7 +59,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowRows();
 
-        Assert.Equal([$"assignee-of-{OPEN}", $"due-of-{OPEN}", $"assignee-of-{EMPTY}", $"due-of-{EMPTY}", $"assignee-of-{PAUSED}"], page.FindAll(".cell-button").Select(button => button.Id));
+        Assert.Equal([$"assignee-of-{OPEN}", $"due-of-{OPEN}", $"assignee-of-{EMPTY}", $"due-of-{EMPTY}", $"assignee-of-{PAUSED}"], page.FindAll(".task-item .cell-button").Select(button => button.Id));
         Assert.Contains(assignee, PlainNameOf(page, $"#assignee-of-{OPEN}"));
         Assert.Contains(due, PlainNameOf(page, $"#due-of-{EMPTY}"));
         Assert.Single(page.FindAll($"#assignee-of-{EMPTY} .cell-empty"));
@@ -113,7 +113,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
         Server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), []);
         TaskCompletionSource<IReadOnlyList<OfferedForm>> first = Server.HoldNext<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default));
         IRenderedComponent<ProjectPage> page = ShowKeepingOffers(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".cell-button")));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".task-item .cell-button")));
 
         PickHuda(page, OPEN);
         PickHuda(page, EMPTY);
@@ -164,7 +164,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetRowRightsAsync(default!, default))));
         Assert.Contains("Mona Al-Saud", page.Find($"#task-{OPEN}").TextContent);
-        Assert.Empty(page.FindAll(".cell-button"));
+        Assert.Empty(page.FindAll(".task-item .cell-button"));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     private IRenderedComponent<ProjectPage> ShowRows()
     {
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".cell-button")));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".task-item .cell-button")));
         return page;
     }
 }

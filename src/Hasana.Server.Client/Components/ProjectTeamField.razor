@@ -1,0 +1,59 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Teams
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Project.CanEdit)
+{
+    <span class="project-field owning-team">
+        <a class="project-field-person" href="@TeamLink.PathOf(Project.TeamId)" aria-label="@OpenText" title="@OpenText"><Icon Name="IconName.Teams" Class="size-3.5"/></a>
+        <span class="cell-edit">
+            <PropertyPicker TValue="long" Id="@Id" Label="@Localizer["OwningTeam"]" ButtonLabel="@Localizer["FilterFieldValue", Localizer["OwningTeam"].Value.Isolated(), Project.TeamName.Isolated()]" Items="Choices" ItemText="NameOf"
+                            SearchLabel="@Localizer["FindTeam"]" IsReading="_teams is null && Refusal is null" OnOpening="ReadTeamsAsync" Value="Project.TeamId" ValueChanged="HandAsync">
+                <Face><span class="truncate"><UserText Text="@Project.TeamName"/></span></Face>
+            </PropertyPicker>
+        </span>
+    </span>
+    <RefusalAlert Refusal="Refusal"/>
+}
+else
+{
+    <OwningTeamLink Id="@Id" TeamId="Project.TeamId" TeamName="@Project.TeamName"/>
+}
+
+@code {
+    private IReadOnlyList<TeamSummary>? _teams;
+
+    /// <summary>The element id of the button that names the team, or of the link to it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The project whose owning team is shown.</summary>
+    [Parameter, EditorRequired]
+    public ProjectDetail Project { get; set; } = null!;
+
+    /// <summary>Runs with the team the person hands the project to.</summary>
+    [Parameter]
+    public EventCallback<ProjectEditBase> OnEdit { get; set; }
+
+    private string OpenText => Localizer["OpenPerson", Project.TeamName.Isolated()];
+
+    /// <summary>The team that owns the project and each other team whose projects the reader works on, by name.</summary>
+    private IReadOnlyList<long> Choices => _teams?.Select(team => team.Id).ToList() ?? [];
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _teams = (await Teams.GetTeamsAsync(cancellationToken)).Teams.Where(team => team.Id == Project.TeamId || (!team.IsRetired && team.Rights.Has(TeamRight.WorkOnProjects))).ToList();
+
+    private Task ReadTeamsAsync()
+    {
+        _teams = null;
+        return LoadAsync();
+    }
+
+    private string NameOf(long teamId) => _teams?.FirstOrDefault(team => team.Id == teamId)?.Name ?? Project.TeamName;
+
+    private Task HandAsync(long teamId) => OnEdit.InvokeAsync(new ProjectEditBase.ToTeam(Project.Id, teamId, NameOf(teamId)));
+}

@@ -49,8 +49,8 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "9 Dec", "8 Dec")]
-    [InlineData("ar", "9 ديسمبر", "8 ديسمبر")]
+    [InlineData("en", "Today", "Yesterday")]
+    [InlineData("ar", "اليوم", "أمس")]
     public void The_Decisions_tab_writes_days_as_read_on_the_organisations_today(string code, string today, string yesterday)
     {
         UseLanguage(code);
@@ -127,7 +127,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         AnswerSettings(RIYADH with { TimeZone = "Pacific/Honolulu" });
 
         IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
-        Assert.Equal(["9 Dec", "8 Dec"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent));
+        Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent));
 
         AnswerInbox();
         Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.ROUTE);
@@ -159,7 +159,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll(".decision-table"));
         settings.SetResult(RIYADH);
 
-        page.WaitForAssertion(() => Assert.Equal(["9 Dec", "8 Dec"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent)));
+        page.WaitForAssertion(() => Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent)));
     }
 
     [Fact]

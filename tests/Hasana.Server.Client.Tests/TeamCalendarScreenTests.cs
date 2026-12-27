@@ -7,6 +7,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -71,8 +72,7 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         await page.Find("#task-filter-Incomplete").ChangeAsync(true);
 
         OpenViewMenu(page);
-        await page.Find("#new-view-name").ChangeAsync("Open work");
-        await page.Find("#new-view-form").SubmitAsync();
+        page.EnterName("new-view-name", "Open work");
 
         Assert.Equal([false, true], Asked().Select(query => query.IsOpenOnly).Distinct());
         NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));

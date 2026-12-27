@@ -6,11 +6,8 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
-@using Hasana.Application.Teams
-@using Hasana.Domain.Names
 @using Hasana.Server.Client.ActivityGrids
 @using Hasana.Server.Client.Calendar
-@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectEdits
 @inject IPortfolioFieldService FieldService
 @inject IAccessRequestService AccessRequests
@@ -21,8 +18,11 @@
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
     <PaneLayout>
         <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id" Crumbs="Crumbs">
+            <Title>
+                <SectionName Id="portfolio-name" Name="@detail.Name" Rename="@(detail.CanEdit ? RenameAsync : null)" BoxLabel="@Localizer["PortfolioName"]" RenameLabel="@Localizer["RenamePortfolio"]" @bind-IsRenaming="_isRenaming"/>
+            </Title>
             <Facts>
-                <a id="portfolio-owned-by" class="link link-hover" href="@TeamLink.PathOf(detail.TeamId)">@Localizer.WithUserText("PortfolioOwnedBy", detail.TeamName)</a>
+                <OwningTeamLink Id="portfolio-owned-by" TeamId="detail.TeamId" TeamName="@detail.TeamName"/>
                 <VisibilityBadge Visibility="detail.Visibility" Class="badge-sm"/>
             </Facts>
             <Actions>
@@ -41,10 +41,6 @@
                     {
                         <AddToPortfolioDialog Detail="detail" IsPortfolio="true" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
                         <NewPortfolioFieldDialog PortfolioId="PortfolioId" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
-                        <FormDialog Id="rename-portfolio" Title="@Localizer["RenamePortfolio"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm justify-start" Model="_rename"
-                                    Send="RenameAsync" OnOpening="FillName" OnAccepted="MenuDoneAsync">
-                            <TextField Id="portfolio-new-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
-                        </FormDialog>
                     }
                     <a id="portfolio-settings" class="btn btn-ghost btn-sm justify-start" href="@PortfolioSettingsPage.RouteOf(PortfolioId)">
                         <Icon Name="IconName.Settings" Class="size-4"/>
@@ -107,11 +103,11 @@
     /// <summary>Where a portfolio's page lives.</summary>
     public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}";
 
-    private readonly PortfolioNameForm _rename = new();
     private PortfolioSummary? _parent;
     private PortfolioStanding? _standing;
     private bool _isCompletedShown;
     private bool _isMenuOpen;
+    private bool _isRenaming;
 
     /// <summary>The ids of the portfolios opened on the way to this nested one, the outermost first; the breadcrumb leads to the last. Null or empty for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.FROM_QUERY)]
@@ -160,6 +156,7 @@
     protected override void OnPortfolioChanged()
     {
         _isCompletedShown = false;
+        _isRenaming = false;
         _standing = null;
     }
 
@@ -247,11 +244,9 @@
     private Task SetValueAsync(PortfolioFieldValueForm form) =>
         ActAsync(() => Changes.MakeAsync(detail => detail.With(form), () => FieldService.SetValueAsync(form, CancellationToken.None)));
 
-    private void FillName()
+    private Task RenameAsync(string name)
     {
-        _rename.PortfolioId = PortfolioId;
-        _rename.Name = Detail?.Name ?? string.Empty;
+        PortfolioNameForm form = new() { PortfolioId = PortfolioId, Name = name };
+        return ActAsync(() => Changes.MakeAsync(detail => detail.Renamed(name), () => PortfolioService.RenameAsync(form, CancellationToken.None)));
     }
-
-    private Task RenameAsync(PortfolioNameForm form) => PortfolioService.RenameAsync(form, CancellationToken.None);
 }

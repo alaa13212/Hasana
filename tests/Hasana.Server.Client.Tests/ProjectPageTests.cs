@@ -67,15 +67,15 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Owned by", "No section", "Add a task", "Add section")]
-    [InlineData("ar", "يملكه", "بلا قسم", "إضافة مهمة", "إضافة قسم")]
-    public void A_project_speaks_its_language(string code, string ownedBy, string noSection, string addTask, string addSection)
+    [InlineData("en", "Owning team", "No section", "Add a task", "Add section")]
+    [InlineData("ar", "الفريق المالك", "بلا قسم", "إضافة مهمة", "إضافة قسم")]
+    public void A_project_speaks_its_language(string code, string owningTeam, string noSection, string addTask, string addSection)
     {
         UseLanguage(code);
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.StartsWith(ownedBy, page.Find("#owned-by").TextContent);
+        Assert.Contains(owningTeam, page.Find("#owned-by").GetAttribute("aria-label"));
         Assert.Equal([noSection, "Polish"], page.FindAll("#task-list h2.section-title").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(addTask, page.Find("label[for=quick-add-none]").TextContent);
         Assert.Equal(addSection, page.Find("#add-section-form button[type=submit]").TextContent);
@@ -89,7 +89,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal("Launch", page.Find("h1 bdi[dir=auto]").TextContent);
-        Assert.Equal("Owned by الشخصيات", page.Find("#owned-by:not([dir])").TextContent);
         Assert.Equal("الشخصيات", page.Find("#owned-by bdi[dir=auto]").TextContent);
         Assert.Equal("Set up the rig", page.Find("#task-name-21").TextContent.Trim());
         Assert.Equal("In progress", page.Find("#task-21 .badge").TextContent);

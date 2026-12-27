@@ -33,7 +33,7 @@
                           Value="Condition.IsNo" ValueChanged="SetFlagAsync" Class="select-sm w-auto"/>
             break;
         case FilterFieldKind.Choice when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task:
-            <FilterTaskValues Id="@($"{Id}-tasks")" Condition="Condition" OnChanged="OnChanged"/>
+            <FilterTaskValues Id="@($"{Id}-tasks")" Label="@Localizer["FilterTaskPickerLabel"]" Condition="Condition" OnChanged="OnChanged"/>
             break;
         default:
             <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Localizer.ValuesOf(Condition, Setup)" Value="Condition.Values" ValueChanged="SetAsync"/>

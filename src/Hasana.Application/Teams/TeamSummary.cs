@@ -20,6 +20,9 @@ public sealed record TeamSummary(long Id, string Name, long? ParentId, TeamRight
             readout.Memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
                 .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), team.IsRetired);
 
+    /// <summary>The team renamed to <paramref name="name" />.</summary>
+    public TeamSummary Renamed(string name) => this with { Name = name };
+
     /// <summary>The team under another parent; null for the top of the tree.</summary>
     public TeamSummary Under(long? parentId) => this with { ParentId = parentId };
 

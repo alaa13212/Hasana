@@ -287,6 +287,7 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
         (Refusal.MembershipChangeNotAllowed, () => person.Teams.SetMemberAsync(Seat(person, TeamRole.Lead), Ct)),
         (Refusal.MembershipChangeNotAllowed, () => person.Teams.SetMemberAsync(Seat(_omar, TeamRole.Member), Ct)),
         (Refusal.MembershipChangeNotAllowed, () => person.Teams.RemoveMemberAsync(_art, _dina.Id, Ct)),
+        (Refusal.TeamRenameNotAllowed, () => person.Teams.RenameTeamAsync(new TeamNameForm { TeamId = _art, Name = "Own team" }, Ct)),
         (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = _art, IsLeadOnly = true, DispatcherIds = [_omar.Id] }, Ct)),
         (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.SaveReviewTypeAsync(Type("Own check"), Ct)),
         (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.RemoveReviewTypeAsync(_art, reviewTypeId, Ct)),
