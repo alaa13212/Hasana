@@ -225,7 +225,7 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
                 continue;
 
             if (approval is not null)
-                body = $"**{approval}**\n\n{body}".CutTo(Comment.MAX_BODY_LENGTH);
+                body = $"**{approval.ToMarkdownLine()}**\n\n{body}".CutTo(Comment.MAX_BODY_LENGTH);
 
             long? authorId = PersonOf(story["created_by"].GidOf());
             if (authorId is null && _tasksReportedForAuthors.Add(task))
