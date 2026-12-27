@@ -327,14 +327,14 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
             ("green", TagColour.Green),
             ("blue-green", TagColour.Teal),
             ("aqua", TagColour.Cyan),
+            ("none", TagColour.Blue),
             ("blue", TagColour.Blue),
-            ("indigo", TagColour.Purple),
             ("purple", TagColour.Purple),
+            ("indigo", TagColour.Purple),
             ("magenta", TagColour.Red),
             ("hot-pink", TagColour.Red),
             ("pink", TagColour.Red),
-            ("cool-gray", TagColour.Cyan),
-            ("none", TagColour.Teal));
+            ("cool-gray", TagColour.Cyan));
     }
 
     [Fact]
