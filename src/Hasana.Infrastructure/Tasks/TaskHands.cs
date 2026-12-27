@@ -361,7 +361,7 @@ internal sealed class TaskHands(
         return AssignmentChangeResult.From(task, new AssignmentChangeReadout(trace.Ticket.Token, trace.Ticket.ExpiresAt, assigneeName, teamName, suggestedName, outcome.Dates));
     }
 
-    /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without.</summary>
+    /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without. Refuses a task the caller may not read when it names one.</summary>
     private async Task<bool> MayShiftDependentsAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         if (form.StartDate is null && form.DueDate is null)
