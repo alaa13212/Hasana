@@ -44,6 +44,9 @@ internal sealed class BuildScope
     /// <summary>The files copied for the attachments about to be built, by the Asana ids of the attachments.</summary>
     public IReadOnlyDictionary<string, StoredFile> Files { get; set; } = new Dictionary<string, StoredFile>();
 
+    /// <summary>Ids no attachment has, one for each about to be built.</summary>
+    public Queue<long> AttachmentIds { get; set; } = new();
+
     /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
 

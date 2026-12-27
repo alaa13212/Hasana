@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
@@ -15,6 +16,9 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGi
 
     /// <summary>The dependencies of the task on others and of others on it.</summary>
     public IReadOnlyList<AsanaDependency> Dependencies { get; init; } = [];
+
+    /// <summary>What the attachments built so far became, by their Asana ids.</summary>
+    public Dictionary<string, Attachment> Arrived { get; } = new();
 
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();

@@ -8,7 +8,7 @@ internal static partial class AsanaMarkdownExtensions
     /// <summary><paramref name="markdown" /> with each exclamation mark right before a Mention kept a character of the text.</summary>
     public static string KeepExclamationMarks(this string markdown) => PictureMark().Replace(markdown, @"\!");
 
-    /// <summary><paramref name="markdown" /> as <see cref="TextExtensions.Cut" /> leaves it, without the Mention or Asana address that would be cut in two, and whether it was cut.</summary>
+    /// <summary><paramref name="markdown" /> as <see cref="TextExtensions.Cut" /> leaves it, without the Mention, attachment or Asana address that would be cut in two, and whether it was cut.</summary>
     public static (string Text, bool IsCut) CutMarkdown(this string markdown, int maxLength)
     {
         if (markdown.Length <= maxLength)
@@ -25,7 +25,7 @@ internal static partial class AsanaMarkdownExtensions
     [GeneratedRegex(@"(?<=(?<!\\)(?:\\\\)*)!(?=\[\]\(hasana:(?!attachment/))")]
     private static partial Regex PictureMark();
 
-    /// <summary>A Mention or an address of Asana.</summary>
-    [GeneratedRegex(@"\[\]\(hasana:[^)]*\)|https?://app\.asana\.com/[^\s\[]*")]
+    /// <summary>A Mention, an attachment shown or linked to, or an address of Asana.</summary>
+    [GeneratedRegex(@"(?:(?<=(?<!\\)(?:\\\\)*)!)?\[\]\(hasana:[^)]*\)|https?://app\.asana\.com/(?:(?!!\[)[^\s\[])*")]
     private static partial Regex Whole();
 }

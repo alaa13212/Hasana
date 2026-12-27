@@ -32,6 +32,7 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         scope.Tags = tags.TagIds;
         IReadOnlyDictionary<string, StoredFile> copied = await files.CopyAsync(fresh, batch.Items, cancellationToken);
         scope.Files = copied;
+        scope.AttachmentIds = await TakeAttachmentIdsAsync(fresh.Sum(node => node.Attachments.Count), cancellationToken);
         TaskBuilder builder = new(scope, markdown);
         foreach (TaskTree tree in trees)
         {
@@ -137,6 +138,11 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
 
         return changed.ToList();
     }
+
+    /// <summary>The next <paramref name="count" /> ids of attachments, which no other attachment gets.</summary>
+    private async Task<Queue<long>> TakeAttachmentIdsAsync(int count, CancellationToken cancellationToken) => count == 0
+        ? new Queue<long>()
+        : new Queue<long>(await db.Database.SqlQuery<long>($"""SELECT nextval('attachments_id_seq') AS "Value" FROM generate_series(1, {count})""").ToListAsync(cancellationToken));
 
     private async Task<Dictionary<string, long>> ExistingAsync(IReadOnlyList<JsonObject> listed, CancellationToken cancellationToken)
     {
