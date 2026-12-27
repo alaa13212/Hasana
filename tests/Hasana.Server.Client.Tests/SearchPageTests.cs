@@ -204,6 +204,25 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_found_task_is_assigned_and_dated_in_its_row_by_whoever_may(string code)
+    {
+        UseLanguage(code);
+        TaskResult[] found = [FoundRow(21), FoundRow(22)];
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>(found, 2) });
+        Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), [new TaskRowRights(21, true, new TaskDateRights(21, true, true, "Design"))]);
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#search-task-21 [id^=assignee-of-21]")));
+        Assert.NotEmpty(page.FindAll("#search-task-21 [id^=due-of-21]"));
+        Assert.Empty(page.FindAll("#search-task-22 [id^=assignee-of-22], #search-task-22 [id^=due-of-22]"));
+        AssertFitsAPhone(page);
+
+        static TaskResult FoundRow(long id) => new(id, "Set up the rig", WorkStatus.ToDo, 1, "Spring release") { Row = new TaskRow(id, "Set up the rig", WorkStatus.ToDo, 0), CanChange = true };
+    }
+
+    [Theory]
     [InlineData("en", "Showing the first 2 of 7.", "All results")]
     [InlineData("ar", "يظهر أول 2 من 7.", "كل النتائج")]
     public void Showing_one_kind_lists_its_results_with_a_way_back_and_says_when_only_the_first_are_shown(string code, string showingFirst, string allResults)

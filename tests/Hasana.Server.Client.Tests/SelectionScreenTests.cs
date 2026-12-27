@@ -100,6 +100,24 @@ public sealed class SelectionScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task The_menu_of_selected_tasks_lists_the_main_actions_before_their_standing_is_read_and_keeps_them_in_place()
+    {
+        TaskCompletionSource<SelectionStanding> reading = Server.Hold<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        _ = page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        page.WaitForAssertion(() => Assert.Equal(["Mark complete", "Mark in progress", "Pick the assignee", "Assign to me", "Set the dates"], NamesInMenu()));
+        IReadOnlyList<string> atOnce = NamesInMenu();
+        reading.SetResult(Named("Task 11") with { Blocked = [new BlockedAction(SelectionAction.Claim, [new BlockingTask(11, "Task 11", Refusal.ClaimNotAllowed)])] });
+        page.WaitForAssertion(() => Assert.Contains("Copy names and links", NamesInMenu()));
+        Assert.Equal(atOnce, NamesInMenu().Take(atOnce.Count));
+
+        IReadOnlyList<string> NamesInMenu() => page.FindAll("#row-menu > .btn span:not(.palette-keys)").Select(name => name.TextContent.Trim()).ToList();
+    }
+
+    [Fact]
     public async Task Shift_and_click_takes_the_range_and_another_one_takes_its_place()
     {
         ShowProject();

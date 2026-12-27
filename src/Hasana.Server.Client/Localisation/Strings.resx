@@ -1665,6 +1665,9 @@
   <data name="InboxNewCount" xml:space="preserve">
     <value>{0} new</value>
   </data>
+  <data name="NewEntriesCount" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
   <data name="NoInboxItems" xml:space="preserve">
     <value>Nothing in this queue.</value>
   </data>

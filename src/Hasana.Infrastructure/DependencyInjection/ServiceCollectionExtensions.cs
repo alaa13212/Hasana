@@ -416,6 +416,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGivenAppreciations, GivenAppreciations>();
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
+        services.AddScoped<ITaskVisitService, TaskVisitService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
         services.AddScoped<IPersonalStates, PersonalStates>();

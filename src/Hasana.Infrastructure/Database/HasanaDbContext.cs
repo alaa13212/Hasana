@@ -314,6 +314,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<TaskVisit> TaskVisits => Set<TaskVisit>();
+
     public DbSet<StoppedFollower> StoppedFollowers => Set<StoppedFollower>();
 
     public DbSet<Dependency> Dependencies => Set<Dependency>();

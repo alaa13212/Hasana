@@ -10,6 +10,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Application.Projects;
 using Hasana.Server.Client.Selecting;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -97,6 +98,22 @@ public sealed class RowMenuTests : ShortcutContextBase
         Assert.Equal(["act-MarkComplete", "act-MarkInProgress", "act-ShortcutAssignTask", "act-AssignToMe", "act-ShortcutSetTaskDates", "act-ShortcutCommentOnTask", "act-ShortcutAddSubtask", "act-ShortcutTagTask", "act-ShortcutAddToProject",
             "act-Like", "act-Unfollow", "act-RequestApproval", "act-MarkMilestone", "act-CopyTaskLink", "act-OpenInNewTab", "act-DuplicateTask", "act-SaveAsTemplate", "act-DeleteTask"], KeysOf(page));
         Assert.Equal(["row-menu-act-ShortcutCommentOnTask", "row-menu-act-Like", "row-menu-act-CopyTaskLink"], page.FindAll($"#{RowMenu.ID} > .menu-group").Select(entry => entry.Id));
+        Assert.Equal(reads, Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count);
+    }
+
+    [Fact]
+    public async Task A_card_of_the_board_tells_everything_as_a_row_does()
+    {
+        TellRights(TaskActs.Change | TaskActs.Duplicate | TaskActs.Delete);
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
+        IRenderedComponent<ProjectPage> page = ShowPage();
+        int reads = Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count;
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace($"board-{ROW}", 0, 0)));
+
+        Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row"));
+        Assert.Contains("act-DuplicateTask", KeysOf(page));
+        Assert.Contains("act-DeleteTask", KeysOf(page));
         Assert.Equal(reads, Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)).Count);
     }
 
