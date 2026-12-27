@@ -3,12 +3,8 @@ using Hasana.Application.Invites;
 using Hasana.Application.Jobs;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
-using Hasana.Domain.PasswordResets;
-using Hasana.Domain.People;
-using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.PasswordResets;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -133,13 +129,11 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
             return answered.Task;
         };
         await QueueAsync();
-        await QueueAsync();
-        using JobWorker other = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
-        Task<bool> first = other.TryRunNextAsync(LANE, Ct);
+        Task<bool> first = RunNextAsync();
         await sending.Task.WaitAsync(LIMIT, Ct);
+        await QueueAsync();
 
-        using JobWorker worker = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
-        Assert.True(await worker.TryRunNextAsync(LANE, Ct).WaitAsync(LIMIT, Ct));
+        Assert.True(await RunNextAsync());
 
         answered.SetResult();
         await first.WaitAsync(LIMIT, Ct);
@@ -174,18 +168,124 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task A_link_whose_worker_was_killed_while_sending_is_sent_when_its_job_runs_again()
     {
-        await using (HasanaDbContext db = Server.OpenDatabase())
-        {
-            long omar = await db.People.Where(person => person.Email == _omar).Select(person => person.Id).SingleAsync(Ct);
-            db.PasswordResets.Add(new PasswordReset { PersonId = omar, TokenHash = SecretToken.Create().Hash, ExpiresAt = Server.Clock.GetUtcNow() + PasswordResetLink.LIFETIME });
-            await db.SaveChangesAsync(Ct);
-        }
+        await QueueAsync();
+        await RunKilledWorkerAsync(false);
+        Assert.Equal(0, SentCount);
 
         Server.Clock.Advance(JobLeases.LEASE);
-        await RequestAsync();
+        await Server.SendPasswordResetsAsync();
 
         Assert.Equal(1, SentCount);
         await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_link_delivered_just_before_its_worker_was_killed_keeps_working_and_holds_up_a_new_one()
+    {
+        await QueueAsync();
+        await RunKilledWorkerAsync(true);
+        Server.Clock.Advance(PasswordResetLink.RESEND_WAIT - MOMENT);
+
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_failed_link_the_database_still_counts_as_emailed_is_logged_and_sent_again_after_the_wait()
+    {
+        await QueueAsync();
+        Server.Clock.Advance(MOMENT);
+        using (Outbox.FailFor(_omar))
+        {
+            using FailingWrites failing = FailingWrites.Of(Server, "UPDATE password_resets ");
+            Assert.True(await RunNextAsync());
+        }
+
+        Assert.True(Server.Log.Has("Password reset email to PersonId="));
+
+        Server.Clock.Advance(JobLeases.RetryDelay(1));
+        Assert.True(await RunNextAsync());
+        Assert.False(await RunNextAsync());
+        Assert.Equal(0, SentCount);
+
+        Server.Clock.Advance(PasswordResetLink.RESEND_WAIT);
+        Assert.True(await RunNextAsync());
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_link_whose_delivery_is_confirmed_too_late_works()
+    {
+        TaskCompletionSource delivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileConfirming = async stopped =>
+        {
+            delivered.SetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stopped);
+        };
+        Task request = RequestAsync();
+        await delivered.Task.WaitAsync(LIMIT, Ct);
+
+        Server.Clock.Advance(SendPasswordResetHandler.SEND_LIMIT);
+        await request.WaitAsync(LIMIT, Ct);
+
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task Requests_that_waited_together_are_tried_once_when_sending_fails()
+    {
+        int tries = 0;
+        Outbox.WhileSending = _ =>
+        {
+            tries++;
+            throw new InvalidOperationException("The test SMTP server is unreachable.");
+        };
+        for (int index = 0; index < 5; index++)
+            await QueueAsync();
+
+        await Server.SendPasswordResetsAsync();
+
+        Assert.Equal(1, tries);
+    }
+
+    [Fact]
+    public async Task A_request_older_than_a_link_lasts_sends_nothing_unless_it_is_made_again()
+    {
+        await QueueAsync();
+        Server.Clock.Advance(PasswordResetLink.LIFETIME + MOMENT);
+        await Server.SendPasswordResetsAsync();
+        Assert.Equal(0, SentCount);
+
+        await QueueAsync();
+        Server.Clock.Advance(PasswordResetLink.LIFETIME + MOMENT);
+        await RequestAsync();
+        Assert.Equal(1, SentCount);
+    }
+
+    /// <summary>Runs the next job on a worker that is killed while it sends the email, just after or before the email is delivered.</summary>
+    private async Task RunKilledWorkerAsync(bool isDelivered)
+    {
+        FailingWrites? killed = null;
+        Outbox.WhileSending = _ =>
+        {
+            killed = FailingWrites.OfEverything(Server);
+            return isDelivered ? Task.CompletedTask : throw new InvalidOperationException("The worker was killed.");
+        };
+        Assert.True(await RunNextAsync());
+        Outbox.WhileSending = null;
+        Assert.NotNull(killed);
+        killed.Dispose();
+    }
+
+    private async Task<bool> RunNextAsync()
+    {
+        using JobWorker worker = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
+        return await worker.TryRunNextAsync(LANE, Ct).WaitAsync(LIMIT, Ct);
     }
 
     private Task QueueAsync() => Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = _omar }, Ct);

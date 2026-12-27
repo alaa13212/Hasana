@@ -7,13 +7,16 @@ using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Counts the queries a server sends its database, leaving out its writes.</summary>
+/// <summary>Records what a server sends its database and counts the queries, leaving out its writes.</summary>
 internal sealed partial class QueryCount : DbCommandInterceptor
 {
     /// <summary>The settings of a connection that plans a whole read of a table only where no index narrows it.</summary>
     private const string INDEXED_OPTIONS = "-c enable_seqscan=off";
 
-    private readonly ConcurrentQueue<SentQuery> _sent = new();
+    private readonly ConcurrentQueue<SentStatement> _sent = new();
+
+    /// <summary>The queries of the last <see cref="OfAsync" />.</summary>
+    private IEnumerable<SentStatement> Queries => _sent.Where(statement => statement.IsQuery);
 
     /// <summary>Starts a workspace whose server has its queries counted, without background jobs that would add their own.</summary>
     public async Task<TestWorkspace> StartWorkspaceAsync(PostgresContainer postgres) => Counted(await TestWorkspace.StartAsync(postgres));
@@ -24,16 +27,22 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     /// <summary>How many queries <paramref name="call" /> sends.</summary>
     public async Task<int> OfAsync(Func<Task> call)
     {
-        _sent.Clear();
-        await call();
-        return _sent.Count;
+        await RecordAsync(call);
+        return Queries.Count();
+    }
+
+    /// <summary>The text of every statement <paramref name="call" /> sends, reads and writes alike, in order.</summary>
+    public async Task<IReadOnlyList<string>> StatementsOfAsync(Func<Task> call)
+    {
+        await RecordAsync(call);
+        return _sent.Select(statement => statement.Text).ToList();
     }
 
     /// <summary>How many queries of the last <see cref="OfAsync" /> read <paramref name="table" />.</summary>
-    public int OfTable(string table) => _sent.Count(query => query.Text.Contains($"FROM {table} AS ", StringComparison.Ordinal));
+    public int OfTable(string table) => Queries.Count(query => query.Text.Contains($"FROM {table} AS ", StringComparison.Ordinal));
 
     /// <summary>How many queries of the last <see cref="OfAsync" /> hold <paramref name="text" />.</summary>
-    public int OfText(string text) => _sent.Count(query => query.Text.ReplaceLineEndings("\n").Contains(text, StringComparison.Ordinal));
+    public int OfText(string text) => Queries.Count(query => query.Text.ReplaceLineEndings("\n").Contains(text, StringComparison.Ordinal));
 
     /// <summary>The parts of the plans of the last <see cref="OfAsync" /> that go through every row of <paramref name="table" />, though PostgreSQL is told to avoid it.</summary>
     public async Task<IReadOnlyList<string>> WholeReadsAsync(string connectionString, string table)
@@ -42,7 +51,7 @@ internal sealed partial class QueryCount : DbCommandInterceptor
         await using NpgsqlConnection connection = new(builder.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         List<string> found = new();
-        foreach (SentQuery query in _sent.Where(query => query.Text.Contains($" {table} AS ", StringComparison.Ordinal)))
+        foreach (SentStatement query in Queries.Where(query => query.Text.Contains($" {table} AS ", StringComparison.Ordinal)))
         {
             await using NpgsqlCommand explain = new($"EXPLAIN (FORMAT JSON) {query.Text}", connection);
             explain.Parameters.AddRange(query.Parameters.Select(parameter => parameter.Clone()).ToArray());
@@ -54,16 +63,20 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     }
 
     /// <summary>The queries of the last <see cref="OfAsync" /> that ask whether an id is among those of many tasks, as a value or beside another condition.</summary>
-    public IReadOnlyList<string> AskingAmongTasks() => _sent.Select(query => query.Text).Where(query => AmongTasks().IsMatch(query)).ToList();
+    public IReadOnlyList<string> AskingAmongTasks() => Queries.Select(query => query.Text).Where(query => AmongTasks().IsMatch(query)).ToList();
 
     /// <summary>How many queries of the last <see cref="OfAsync" /> hold a match of <paramref name="pattern" />.</summary>
-    public int OfPattern(Regex pattern) => _sent.Count(query => pattern.IsMatch(query.Text));
+    public int OfPattern(Regex pattern) => Queries.Count(query => pattern.IsMatch(query.Text));
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
-        if (eventData.CommandSource != CommandSource.SaveChanges)
-            _sent.Enqueue(new SentQuery(command.CommandText, command.Parameters.Cast<NpgsqlParameter>().Select(parameter => parameter.Clone()).ToArray()));
+        Record(command, eventData.CommandSource != CommandSource.SaveChanges);
+        return ValueTask.FromResult(result);
+    }
 
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Record(command, false);
         return ValueTask.FromResult(result);
     }
 
@@ -76,12 +89,21 @@ internal sealed partial class QueryCount : DbCommandInterceptor
         return workspace;
     }
 
+    private async Task RecordAsync(Func<Task> call)
+    {
+        _sent.Clear();
+        await call();
+    }
+
+    private void Record(DbCommand command, bool isQuery) =>
+        _sent.Enqueue(new SentStatement(command.CommandText, command.Parameters.Cast<NpgsqlParameter>().Select(parameter => parameter.Clone()).ToArray(), isQuery));
+
     private static IEnumerable<JsonElement> NodesOf(JsonElement node) =>
         node.TryGetProperty("Plans", out JsonElement below) ? below.EnumerateArray().SelectMany(NodesOf).Prepend(node) : [node];
 
     private static bool IsWholeRead(JsonElement node, string table) =>
         node.TryGetProperty("Relation Name", out JsonElement name) && name.GetString() == table && !node.TryGetProperty("Index Cond", out _) && !node.TryGetProperty("Recheck Cond", out _);
 
-    /// <summary>A query as it was sent.</summary>
-    private sealed record SentQuery(string Text, NpgsqlParameter[] Parameters);
+    /// <summary>A statement as it was sent.</summary>
+    private sealed record SentStatement(string Text, NpgsqlParameter[] Parameters, bool IsQuery);
 }

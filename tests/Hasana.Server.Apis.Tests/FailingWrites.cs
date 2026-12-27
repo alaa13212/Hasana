@@ -27,6 +27,9 @@ internal sealed class FailingWrites : DbCommandInterceptor, IDisposable
     /// <summary>Fails every Tag added to a task.</summary>
     public static FailingWrites OfTags(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO task_tags "]);
 
+    /// <summary>Fails every statement <paramref name="server" /> sends.</summary>
+    public static FailingWrites OfEverything(HasanaSession server) => new(server, [string.Empty]);
+
     /// <summary>Fails every write on <paramref name="server" /> that holds <paramref name="write" />.</summary>
     public static FailingWrites Of(HasanaSession server, string write) => new(server, [write]);
 

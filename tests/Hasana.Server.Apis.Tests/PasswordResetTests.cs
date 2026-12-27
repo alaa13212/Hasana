@@ -130,19 +130,22 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await using HasanaSession server = postgres.EmailSession();
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         int sentBefore = server.Outbox.Sent.Count;
-        SentStatements statements = new();
+        QueryCount statements = new();
         server.Intercept(statements);
 
-        IReadOnlyList<string> known = await statements.OfAsync(() => AskAsync(server, email));
-        IReadOnlyList<string> unknown = await statements.OfAsync(() => AskAsync(server, UniqueEmail()));
+        string nobody = UniqueEmail();
+        IReadOnlyList<string> known = await statements.StatementsOfAsync(() => AskAsync(server, email));
+        IReadOnlyList<string> unknown = await statements.StatementsOfAsync(() => AskAsync(server, nobody));
+        IReadOnlyList<string> knownAgain = await statements.StatementsOfAsync(() => AskAsync(server, email));
+        IReadOnlyList<string> unknownAgain = await statements.StatementsOfAsync(() => AskAsync(server, nobody));
 
         Assert.NotEmpty(known);
-        Assert.Equal(known, unknown);
+        Assert.All([unknown, knownAgain, unknownAgain], sent => Assert.Equal(known, sent));
         Assert.Equal(sentBefore, server.Outbox.Sent.Count);
     }
 
     [Fact]
-    public async Task A_queued_request_holds_the_email_alone()
+    public async Task A_queued_request_holds_the_email_and_when_it_was_asked_alone()
     {
         await using HasanaSession server = postgres.EmailSession();
         string email = UniqueEmail();
@@ -151,7 +154,44 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
 
         await using HasanaDbContext db = server.OpenDatabase();
         Job job = await db.Jobs.SingleAsync(queued => queued.Type == JobRunner<SendPasswordReset>.Type, Ct);
-        Assert.Equal(new Dictionary<string, string> { ["Email"] = email }, JsonSerializer.Deserialize<Dictionary<string, string>>(job.Payload));
+        Dictionary<string, JsonElement> payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(job.Payload)!;
+        Assert.Equal(["AskedAt", "Email"], payload.Keys.Order());
+        Assert.Equal(email, payload["Email"].GetString());
+        Assert.Equal(server.Clock.GetUtcNow(), payload["AskedAt"].GetDateTimeOffset());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Of_many_requests_at_once_for_one_email_one_waits(bool hasAccount)
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        string email = hasAccount ? await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH)) : UniqueEmail();
+
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(index => AskAsync(server, index % 2 == 0 ? email : email.ToUpperInvariant())));
+        await AskAsync(server, UniqueEmail());
+
+        await using HasanaDbContext db = server.OpenDatabase();
+        List<Job> waiting = await db.Jobs.Where(queued => queued.Type == JobRunner<SendPasswordReset>.Type).ToListAsync(Ct);
+        Assert.Equal(2, waiting.Count);
+        Assert.Single(waiting, job => job.Payload.Contains(email, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_request_made_again_keeps_its_place_before_those_of_others()
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        string first = UniqueEmail();
+        await AskAsync(server, first);
+        server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await AskAsync(server, UniqueEmail());
+        server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await AskAsync(server, first);
+
+        await using HasanaDbContext db = server.OpenDatabase();
+        Job next = await db.Jobs.Where(queued => queued.Type == JobRunner<SendPasswordReset>.Type).OrderBy(queued => queued.RunAt).FirstAsync(Ct);
+        Assert.Contains(first, next.Payload, StringComparison.Ordinal);
     }
 
     [Fact]
