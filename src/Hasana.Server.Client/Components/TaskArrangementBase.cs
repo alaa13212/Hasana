@@ -132,11 +132,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
-    /// <summary>Shows the task <paramref name="form" /> adds at the end of its section at once and adds it; whether it was accepted.</summary>
-    protected async Task<bool> AddTaskAsync(QuickAddForm form)
+    /// <summary>Shows <paramref name="task" /> at the end of its section at once and adds it; whether it was accepted.</summary>
+    protected async Task<bool> AddTaskAsync(AddedTask task)
     {
-        TaskRow added = TaskRow.BeingAdded(--_lastAddingId, form.Name.Trim());
-        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(form.SectionId, added), () => TaskService.QuickAddAsync(form, CancellationToken.None)));
+        TaskRow added = task.RowAs(--_lastAddingId);
+        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
         return Refusal is null;
     }
 

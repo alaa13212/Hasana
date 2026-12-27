@@ -14373,4 +14373,22 @@
   <data name="ChangeTakenBack" xml:space="preserve">
     <value>لم يُحفظ تغييرك الأخير: {0}</value>
   </data>
+  <data name="TypedParts" xml:space="preserve">
+    <value>مقروء من الاسم</value>
+  </data>
+  <data name="KeepInName" xml:space="preserve">
+    <value>إبقاء {0} في الاسم</value>
+  </data>
+  <data name="AssignInstead" xml:space="preserve">
+    <value>إسناد إلى {0} بدلًا من ذلك</value>
+  </data>
+  <data name="TypedDayRefused" xml:space="preserve">
+    <value>يحدد اليومَ من أُسندت إليه المهمة أو قائد الفريق فقط</value>
+  </data>
+  <data name="AddTaskTypedPlaceholder" xml:space="preserve">
+    <value>اسم المهمة @شخص الجمعة</value>
+  </data>
+  <data name="RowMenuNothing" xml:space="preserve">
+    <value>لا إجراءات متاحة هنا</value>
+  </data>
 </root>

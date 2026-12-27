@@ -197,14 +197,14 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         Assert.Equal(StatusCadence.EveryTwoWeeks, (await Updates.GetCadenceAsync(project, Ct)).Cadence);
         await CheckOnAsync(FIRST_DUE.AddDays(-1));
         Assert.False((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate);
-        Assert.Equal((0, 0), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+        Assert.Equal((0, 0), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.OwedStatusLate)));
 
         await CheckOnAsync(FIRST_DUE);
-        Assert.Equal((1, 0), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+        Assert.Equal((1, 0), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.OwedStatusLate)));
 
         await CheckOnAsync(FIRST_DUE.AddDays(4));
         Assert.True((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate);
-        Assert.Equal((1, 1), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+        Assert.Equal((0, 1), (await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue), await _workspace.ToldAsync(_lead, NoticeKind.OwedStatusLate)));
     }
 
     [Fact]
@@ -227,11 +227,11 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         await CheckOnAsync(FIRST_DUE);
         Assert.Equal(0, await _workspace.ToldAsync(_lead, NoticeKind.StatusUpdateDue));
         await CheckOnAsync(FIRST_DUE.AddDays(4));
-        Assert.Equal((false, 0), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+        Assert.Equal((false, 0), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.OwedStatusLate)));
 
         await PostInHasanaAsync(project, StatusUpdateValue.OnTrack);
         await CheckOnAsync(FIRST_DUE.AddDays(32));
-        Assert.Equal((true, 1), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.StatusLate)));
+        Assert.Equal((true, 1), ((await Updates.GetStatusUpdatesAsync(project, Ct)).IsStatusLate, await _workspace.ToldAsync(_lead, NoticeKind.OwedStatusLate)));
     }
 
     [Fact]

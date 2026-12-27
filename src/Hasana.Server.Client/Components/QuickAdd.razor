@@ -1,18 +1,26 @@
 @inherits TaskAddingBase<QuickAddManyForm>
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.TaskTemplates
 @inject ITaskService TaskService
+@inject IBrowserElements Elements
+@inject ILogger<QuickAdd> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AcceptedAsync" OnTyped="CloseOffer" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
-        <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
-                   MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+        <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer[_reach?.People.Count > 0 ? "AddTaskTypedPlaceholder" : "AddTaskPlaceholder"]"
+                   MaxLength="TaskItem.MAX_NAME_LENGTH" OnTyping="ReadTyped" OnFocused="BeginReadingAsync" @bind-Value="_form.Name"/>
     </FormSection>
+    <TypedTaskChips Id="@($"{InputIdOf(SectionId)}-parts")" Typed="_typed" OnKeep="KeepAsync" OnPick="PickAsync"/>
     @if (OwnDueDate is null)
     {
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" Words="@Localizer["UseTemplate"]" ButtonClass="btn-ghost quick-add-template" OnPick="template => _dialog?.Open(template)"/>
@@ -26,7 +34,11 @@
 
 @code {
     private readonly QuickAddForm _form = new();
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
     private TaskFromTemplateDialog? _dialog;
+    private Task<NewTaskReach>? _reading;
+    private NewTaskReach? _reach;
+    private TypedTask _typed = new(string.Empty);
 
     /// <summary>The id of the project the task goes in.</summary>
     [Parameter, EditorRequired]
@@ -46,11 +58,17 @@
 
     /// <summary>Shows a task at once and adds it, answering whether it was accepted; null for a list that shows it once it is read again.</summary>
     [Parameter]
-    public Func<QuickAddForm, Task<bool>>? AddAtOnce { get; set; }
+    public Func<AddedTask, Task<bool>>? AddAtOnce { get; set; }
 
     /// <summary>Runs with the id of a task made from a template, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The element id of the box a task's name is typed in, for the section <paramref name="sectionId" /> or for no section.</summary>
     public static string InputIdOf(long? sectionId) => $"quick-add-{SectionKeys.Of(sectionId)}";
@@ -77,8 +95,63 @@
             return;
         }
 
-        QuickAddForm sent = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Name = form.Name };
-        AddAside(() => AddAtOnce(sent));
+        if (_reading is not null)
+            _reach = await _reading;
+
+        TypedTask typed = Read(form.Name);
+        QuickAddForm sent = new() { ProjectId = form.ProjectId, SectionId = form.SectionId, Name = typed.Name, AssigneeId = typed.Assignee?.Id, DueDate = typed.Day?.Day };
+        AddAside(() => AddAtOnce(new AddedTask(sent, typed.Assignee)));
+        _kept.Clear();
+        ReadTyped(string.Empty);
+    }
+
+    /// <summary>Reads whom and with what days a task may be added, once, as the person comes to the box.</summary>
+    private async Task BeginReadingAsync()
+    {
+        if (_reading is not null || AddAtOnce is null)
+            return;
+
+        _reading = ReadReachAsync();
+        _reach = await _reading;
+        ReadTyped(_form.Name);
+    }
+
+    /// <summary>Whom and with what days a task may be added; nobody and none when that is not known.</summary>
+    private async Task<NewTaskReach> ReadReachAsync()
+    {
+        try
+        {
+            return await TaskService.GetNewTaskReachAsync(ProjectId, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Quick add: reading whom a task of project {ProjectId} may go to failed; names and days typed stay in the task's name.", ProjectId);
+            return NewTaskReach.NONE;
+        }
+    }
+
+    private void ReadTyped(string text) => _typed = Read(text);
+
+    private TypedTask Read(string text) => TypedTask.Read(text, new TypedTaskReading(_reach ?? NewTaskReach.NONE, Me?.Id, Calendar is null ? null : new TypedDates(Calendar), _kept));
+
+    /// <summary>Leaves <paramref name="words" /> in the name.</summary>
+    private Task KeepAsync(string words)
+    {
+        _kept.Add(words);
+        return ReadAgainAsync();
+    }
+
+    /// <summary>Names <paramref name="person" /> in the box in place of the one read.</summary>
+    private Task PickAsync(PersonSummary person)
+    {
+        _form.Name = _form.Name.Replace(_typed.Person!.Words, TypedPerson.WordsFor(person), StringComparison.Ordinal);
+        return ReadAgainAsync();
+    }
+
+    private Task ReadAgainAsync()
+    {
+        ReadTyped(_form.Name);
+        return Elements.FocusAsync(InputIdOf(SectionId));
     }
 
     private Task AcceptedAsync()

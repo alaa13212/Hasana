@@ -45,6 +45,26 @@ public sealed class TypedDates(WorkingCalendar calendar)
         return null;
     }
 
+    /// <summary>The day the last words of <paramref name="text" /> name, such as "tomorrow", "Friday" or "5 Jan", after other words; null for none, and for one written in digits alone.</summary>
+    public TypedDay? ReadLast(string text)
+    {
+        string[] words = text.Split(SPACE, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (int count = Math.Min(WHOLE_DATE_PARTS, words.Length - 1); count > 0; count--)
+        {
+            string[] last = words[^count..];
+            if (!last.Any(word => word.Any(char.IsLetter)) || ReadFolded(DateWords.Fold(string.Join(SPACE, last))) is not { } day)
+                continue;
+
+            int start = words.Length - count;
+            while (start > 0 && DateWords.LeadingWords.Contains(DateWords.Fold(words[start - 1])))
+                start--;
+
+            return start == 0 ? null : new TypedDay(day, string.Join(SPACE, words[start..]), string.Join(SPACE, words[..start]));
+        }
+
+        return null;
+    }
+
     /// <summary>The first day of a range that ends on <paramref name="end" />, near it where <paramref name="text" /> leaves that open; null when it is not understood.</summary>
     public DateOnly? ReadStart(string text, DateOnly? end)
     {

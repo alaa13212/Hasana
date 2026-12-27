@@ -17,6 +17,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -79,6 +80,23 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         Assert.Empty(_mouse.SelectedIds);
         Assert.Empty(page.FindAll("#selection-bar"));
         Assert.Null(_keyboard.Highlighted);
+    }
+
+    [Fact]
+    public async Task A_right_click_on_a_selected_task_acts_on_all_and_one_beside_them_ends_the_Selection()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-12");
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-12", 0, 0)));
+
+        Assert.Equal("2 tasks selected", page.Find("#row-menu > .menu-heading").TextContent);
+        Assert.Equal(["task-11", "task-12"], _mouse.SelectedIds);
+
+        await page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("task-14", 0, 0)));
+
+        Assert.Empty(_mouse.SelectedIds);
+        Assert.Equal("task-14", _keyboard.Highlighted);
     }
 
     [Fact]

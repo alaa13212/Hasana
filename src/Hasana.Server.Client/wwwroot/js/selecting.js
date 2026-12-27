@@ -6,9 +6,16 @@ const TOUCH = "touch";
 /** What a click acts on itself inside a row, or in what a row opens over the page. */
 const OWN_CLICK = "a, button, input, select, textarea, label, summary, audio, video, [role=button], [contenteditable], [data-drag-handle], .dropdown-content, [popover], dialog";
 
+/** Where a right click opens the browser's own menu, inside a row or in what a row opens over the page. */
+const OWN_MENU = "a, input, textarea, select, audio, video, [contenteditable], .dropdown-content, [popover], dialog";
+
+/** What a right click lands on beside the open menu of a row. */
+const ROW_MENU_BACKDROP = ".row-menu > [data-menu-backdrop]";
+
 /**
  * Tells the receiver of clicks on the marked rows and their names: one with Ctrl, or Cmd on a Mac, toggles a row, one with Shift extends to it, and a
- * plain one is told while rows are selected. The returned handle marks rows and stops listening.
+ * plain one is told while rows are selected. A right click with the mouse, or the menu key,
+ * tells it which row's menu to show and where. The returned handle marks rows and stops listening.
  */
 export function listen(receiver) {
     const removal = new AbortController();
@@ -45,6 +52,26 @@ export function listen(receiver) {
         event.preventDefault();
         event.stopImmediatePropagation();
         receiver.invokeMethodAsync(event.shiftKey ? "ExtendedAsync" : "ToggledAsync", row.id);
+    });
+
+    on("contextmenu", event => {
+        if (event.shiftKey || (event.pointerType || pointer) === TOUCH)
+            return;
+
+        const backdrop = event.target.closest(ROW_MENU_BACKDROP);
+        const target = backdrop ? document.elementsFromPoint(event.clientX, event.clientY).find(element => element !== backdrop) : event.target;
+        const row = rowOf(target);
+        const own = target?.closest(OWN_MENU);
+        const isAsked = row && (!own || !row.contains(own) || own.matches(ROW_NAME));
+        if (!isAsked && !backdrop)
+            return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (isAsked)
+            receiver.invokeMethodAsync("MenuAskedAsync", { elementId: row.id, left: event.clientX, top: event.clientY });
+        else
+            backdrop.click();
     });
 
     const hasControl = event => hasCommand ? event.metaKey : event.ctrlKey;

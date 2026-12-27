@@ -1,9 +1,14 @@
+using Hasana.Application.DependencyInjection;
 using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Tests;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -38,6 +43,14 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
 
         BreakableNetwork network = new();
         await using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(workspace.Server.CreateDefaultClient(new CookieContainerHandler(cast.Mona.Browser)))
+            .AddApplicationClient()
+            .AddServerClient()
+            .AddSingleton<NavigationManager, FixedPlace>()
+            .AddSingleton<IBrowserCopies, StubBrowserCopies>()
+            .AddSingleton<IBrowserOffline, StubBrowserOffline>()
+            .AddSingleton<IBrowserStorage, StubBrowserStorage>()
             .AddSingleton(workspace.Server.ChangeFeedThrough(cast.Mona.Browser, network))
             .AddSingleton<IConnection>(new Connection(workspace.Server.Clock))
             .AddSingleton<TimeProvider>(workspace.Server.Clock)
@@ -102,6 +115,12 @@ public sealed class LiveUpdateChurnTests(PostgresContainer postgres)
             await Task.Delay(QUIET, TimeProvider.System, Ct);
             Assert.Equal(watched, Hub.Joined);
         }
+    }
+
+    /// <summary>A browser that stays on one page.</summary>
+    private sealed class FixedPlace : NavigationManager
+    {
+        public FixedPlace() => Initialize("https://hasana.test/", "https://hasana.test/");
     }
 
     private sealed class Host : ComponentBase

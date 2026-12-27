@@ -38,6 +38,9 @@ internal static class DateWords
         (NamedDay.Tomorrow, ["tomorrow", "غدًا"]),
         (NamedDay.NextWeek, ["next week", "الأسبوع التالي", "الأسبوع القادم", "الأسبوع المقبل"]));
 
+    /// <summary>The words that lead to the day something is due, as <see cref="Fold(string)" /> leaves them.</summary>
+    public static IReadOnlySet<string> LeadingWords { get; } = new[] { "by", "on", "due", "في", "بحلول" }.Select(Fold).ToHashSet();
+
     /// <summary>The words that stand between the two days of a range, each as <see cref="Fold(string)" /> leaves it.</summary>
     public static IReadOnlyList<string> RangeMarks { get; } = ["-", " to ", Fold(" إلى ", false), Fold(" حتى ", false)];
 
