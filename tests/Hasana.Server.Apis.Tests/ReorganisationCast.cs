@@ -1,5 +1,6 @@
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 
@@ -72,29 +73,34 @@ internal sealed class ReorganisationCast : IAsyncDisposable
 
     private static async Task<ReorganisationCast> FillAsync(TestWorkspace workspace, TeamRole? hudaRole)
     {
-        long art = await workspace.CreateTeamAsync("Art");
-        long engineering = await workspace.CreateTeamAsync("Engineering");
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
-        TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
-        TestWorkspace.Member engLead = await workspace.AddPersonToAsync("Tariq Mansour", (engineering, TeamRole.Lead));
-        TestWorkspace.Member huda = hudaRole is { } role
-            ? await workspace.AddPersonToAsync("Huda Karim", (art, role))
-            : await workspace.AddPersonAsync("Huda Karim");
-        long project = await mona.CreateProjectAsync("Reorganisation", (art, ItemVisibility.Private));
-        long task = await mona.QuickAddAsync(project, "Sketch the hero");
+        (Team art, Team engineering, Person mona, Person lina, Person sara, Person omar, Person engLead, Person huda) = await workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            Team engineeringTeam = seed.Team("Engineering");
+            return (
+                artTeam,
+                engineeringTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Lina Haddad", (artTeam, TeamRole.Lead)),
+                seed.Person("Sara Nasser", (artTeam, TeamRole.Member)),
+                seed.Person("Omar Salem", (engineeringTeam, TeamRole.Member)),
+                seed.Person("Tariq Mansour", (engineeringTeam, TeamRole.Lead)),
+                hudaRole is { } role ? seed.Person("Huda Karim", (artTeam, role)) : seed.Person("Huda Karim"));
+        });
+        TestWorkspace.Member monaMember = workspace.MemberFor(mona);
+        long project = await monaMember.CreateProjectAsync("Reorganisation", (art.Id, ItemVisibility.Private));
+        long task = await monaMember.QuickAddAsync(project, "Sketch the hero");
         return new ReorganisationCast
         {
             Workspace = workspace,
-            Mona = mona,
-            Lina = lina,
-            Sara = sara,
-            Omar = omar,
-            EngLead = engLead,
-            Huda = huda,
-            ArtId = art,
-            EngineeringId = engineering,
+            Mona = monaMember,
+            Lina = workspace.MemberFor(lina),
+            Sara = workspace.MemberFor(sara),
+            Omar = workspace.MemberFor(omar),
+            EngLead = workspace.MemberFor(engLead),
+            Huda = workspace.MemberFor(huda),
+            ArtId = art.Id,
+            EngineeringId = engineering.Id,
             ProjectId = project,
             TaskId = task,
         };

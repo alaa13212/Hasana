@@ -20,6 +20,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Who reads the old name of a Custom field that a Rule of a team's Intake asks for and that is renamed or gone.</summary>
 public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTestsBase(postgres)
 {
+    private readonly string _codename = $"Codename {postgres.NextUniqueId()}";
+
     private IDeletionService Deletions => Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser);
 
     [Theory]
@@ -31,12 +33,12 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task Only_who_may_read_the_project_reads_the_old_name(Loss loss)
     {
         (long project, long field) = await MakeSecretAsync("Launch", Cast.Omar);
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
 
         await LoseAsync(loss, (project, field));
 
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Lina));
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Lina));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
         Assert.Equal((null, null), await NamesAsync(Cast.Mona));
     }
@@ -44,17 +46,18 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     [Fact]
     public async Task A_reader_of_any_one_of_the_projects_that_had_the_field_reads_its_old_name()
     {
+        string lower = _codename.ToLowerInvariant();
         (_, long first) = await MakeSecretAsync("First", Cast.Omar);
         (_, long second) = await MakeSecretAsync("Second", Cast.Mona);
-        await MakeAskingAsync("codename");
+        await MakeAskingAsync(lower);
 
         await RenameAsync(first, "Alias");
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
-        Assert.Equal(("codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((lower, null), await NamesAsync(Cast.Omar));
         await RenameAsync(second, "Alias");
 
-        Assert.Equal(("codename", "codename"), await NamesAsync(Cast.Omar));
-        Assert.Equal(("codename", "codename"), await NamesAsync(Cast.Mona));
+        Assert.Equal((lower, lower), await NamesAsync(Cast.Omar));
+        Assert.Equal((lower, lower), await NamesAsync(Cast.Mona));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
     }
 
@@ -62,13 +65,13 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task A_field_that_took_the_name_after_the_rule_was_made_is_traced_too()
     {
         (_, long first) = await MakeSecretAsync("First");
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
         (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
 
         await RenameAsync(first, "Alias");
         await RenameAsync(later, "Alias");
 
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Mona));
     }
 
@@ -76,17 +79,17 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task A_copy_and_a_rule_saved_again_keep_what_they_know_of_the_field()
     {
         (_, long field) = await MakeSecretAsync("Launch", Cast.Omar);
-        long made = await MakeAskingAsync("Codename");
+        long made = await MakeAskingAsync(_codename);
         await RenameAsync(field, "Alias");
 
         RuleForm again = RuleForm.From(Assert.Single((await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules), RuleHolder.OfIntake(Cast.ArtId));
         again.Name = "Still asks";
         await Rules.MakeAsync(Cast.Dina, again);
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
 
         await CopyAsync(made);
         await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
     }
 
@@ -94,17 +97,17 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task A_field_renamed_twice_and_back_is_read_by_the_name_the_rule_asks_for()
     {
         (_, long field) = await MakeSecretAsync("Launch", Cast.Omar);
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
 
         await RenameAsync(field, "Alias");
         await RenameAsync(field, "Cover");
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
-        await RenameAsync(field, "Codename");
-        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
+        await RenameAsync(field, _codename);
+        Assert.Equal((_codename, null), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
         await RenameAsync(field, "Alias");
 
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
         Assert.Equal([field], await TracedAsync());
     }
 
@@ -112,9 +115,9 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task Who_loses_access_to_the_project_afterwards_no_longer_reads_the_old_name()
     {
         (long project, long field) = await MakeSecretAsync("Launch", Cast.Omar);
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
         await RenameAsync(field, "Alias");
-        Assert.Equal(("Codename", "Codename"), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, _codename), await NamesAsync(Cast.Omar));
 
         await Cast.Lina.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = project, PersonId = Cast.Omar.Id }, Ct);
 
@@ -127,17 +130,17 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task A_rename_waits_for_a_rule_being_saved_or_copied(bool isCopied)
     {
         await MakeSecretAsync("First");
-        long made = isCopied ? await MakeAskingAsync("Codename") : 0;
+        long made = isCopied ? await MakeAskingAsync(_codename) : 0;
         (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
 
         (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {Cast.Dina.Id} FOR UPDATE",
-            (() => isCopied ? CopyAsync(made) : MakeAskingAsync("Codename"), () => RenameAsync(later, "Alias")));
+            (() => isCopied ? CopyAsync(made) : MakeAskingAsync(_codename), () => RenameAsync(later, "Alias")));
 
         Assert.Equal((null, null), refused);
         if (isCopied)
             await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
 
-        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, null), await NamesAsync(Cast.Omar));
         Assert.Equal((null, null), await NamesAsync(Cast.Dina));
     }
 
@@ -145,24 +148,24 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task A_copy_waits_for_a_rename_being_made()
     {
         await MakeSecretAsync("First");
-        long made = await MakeAskingAsync("Codename");
+        long made = await MakeAskingAsync(_codename);
         (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
 
         (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE", (() => RenameAsync(later, "Alias"), () => CopyAsync(made)));
 
         Assert.Equal((null, null), refused);
         await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
-        Assert.Equal(("Codename", null), await NamesAsync(Cast.Omar));
+        Assert.Equal((_codename, null), await NamesAsync(Cast.Omar));
     }
 
     [Fact]
     public async Task A_rule_saved_while_the_only_field_called_so_is_renamed_is_refused()
     {
         (_, long field) = await MakeSecretAsync("Launch");
-        long made = await MakeAskingAsync("Codename");
+        long made = await MakeAskingAsync(_codename);
 
         (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE",
-            (() => RenameAsync(field, "Alias"), () => MakeAskingAsync("Codename")));
+            (() => RenameAsync(field, "Alias"), () => MakeAskingAsync(_codename)));
 
         Assert.Equal((null, Refusal.InvalidFilter), refused);
     }
@@ -171,7 +174,7 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task Two_fields_traced_at_once_are_both_kept_with_the_rule_and_only_once()
     {
         (_, long first) = await MakeSecretAsync("First");
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
         (_, long second) = await MakeSecretAsync("Second");
         (_, long third) = await MakeSecretAsync("Third");
 
@@ -189,7 +192,7 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
 
         await LoseAsync(Loss.ProjectPurged, (project, field));
 
-        Assert.Equal(["Codename", "Codename"], await FaultNamesAsync(Cast.Omar));
+        Assert.Equal([_codename, _codename], await FaultNamesAsync(Cast.Omar));
         Assert.Equal([null, null], await FaultNamesAsync(Cast.Dina));
     }
 
@@ -197,12 +200,12 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
     public async Task Neither_the_change_list_nor_an_agent_tells_the_old_name_to_who_may_not_read_the_project()
     {
         (_, long field) = await MakeSecretAsync("Launch");
-        await MakeAskingAsync("Codename");
+        await MakeAskingAsync(_codename);
         await RenameAsync(field, "Alias");
 
-        Assert.DoesNotContain("Codename", JsonSerializer.Serialize(await Cast.Dina.Teams.GetPoliciesAsync(Cast.ArtId, Ct)), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Codename", await ReadByAgentAsync(Cast.Dina), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Codename", await ReadByAgentAsync(Cast.Lina), StringComparison.Ordinal);
+        Assert.DoesNotContain(_codename, JsonSerializer.Serialize(await Cast.Dina.Teams.GetPoliciesAsync(Cast.ArtId, Ct)), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(_codename, await ReadByAgentAsync(Cast.Dina), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(_codename, await ReadByAgentAsync(Cast.Lina), StringComparison.Ordinal);
     }
 
     /// <summary>What an agent of <paramref name="person" /> is told of the Rules of the Intake.</summary>
@@ -241,7 +244,7 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         foreach (TestWorkspace.Member member in members)
             await Cast.Lina.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = project, PersonId = member.Id }, Ct);
 
-        return (project, await Cast.Lina.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = "Codename", Kind = CustomFieldKind.Text }, Ct));
+        return (project, await Cast.Lina.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = _codename, Kind = CustomFieldKind.Text }, Ct));
     }
 
     /// <summary>Has Lina make a Rule of the Intake for the tasks whose Text field called <paramref name="fieldName" /> has a word.</summary>

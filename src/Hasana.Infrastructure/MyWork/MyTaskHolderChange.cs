@@ -57,13 +57,13 @@ internal sealed class MyTaskHolderChange
     /// <summary>Adds what the pending changes of <paramref name="tracker" /> are about to change.</summary>
     public void Add(ChangeTracker tracker)
     {
-        foreach (EntityEntry entry in tracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        foreach (EntityEntry entry in tracker.TrackedEntries().Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
             Add(entry);
             AddNewAsk(entry);
         }
 
-        ILookup<bool, UndoableChangeBase> undoable = tracker.Entries<UndoableChangeBase>().ToLookup(entry => entry.State == EntityState.Deleted, entry => entry.Entity);
+        ILookup<bool, UndoableChangeBase> undoable = tracker.TrackedEntries<UndoableChangeBase>().ToLookup(entry => entry.State == EntityState.Deleted, entry => entry.Entity);
         UndoneTaskIds.UnionWith(undoable[true].Select(change => change.TaskId));
         foreach (UndoableChangeBase change in undoable[false])
             UndoTokens[change.TaskId] = change.Token;

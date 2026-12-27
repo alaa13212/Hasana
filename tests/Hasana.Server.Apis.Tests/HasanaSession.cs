@@ -91,7 +91,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         Clock = new FakeTimeProvider(start);
         _test = new CallingTest(new OutsideWorld(Clock), rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
+        HasanaDatabase.Configure(options, server.ConnectionString).UseMemoryCache(HasanaServer.COMPILED_QUERIES).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
         _database = options.Options;
     }
 
@@ -122,11 +122,14 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
     public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Rows, () => server.DisposeAsync());
 
-    /// <summary>Starts every background worker for this test alone.</summary>
+    /// <summary>Starts every continuous background worker for this test alone; periodic workers are run with <see cref="RunCheckAsync{TWorker}" />.</summary>
     public async Task StartWorkersAsync()
     {
         foreach (Type type in _server.WorkerTypes)
         {
+            if (type.IsSubclassOf(typeof(PeriodicWorkerBase)))
+                continue;
+
             BackgroundService worker = (BackgroundService)ActivatorUtilities.CreateInstance(Services, type);
             _workers.Add(worker);
             await RunAsync(() => worker.StartAsync(CancellationToken.None));
@@ -152,6 +155,9 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> at this session's current clock time.</summary>
     public CookieContainer CreateSessionBrowser(long personId) => _server.CreateSessionBrowser(personId, Clock.GetUtcNow());
+
+    /// <summary>A browser holding a sealed session cookie for <paramref name="personId" /> stamped at <paramref name="issuedAt" />.</summary>
+    public CookieContainer CreateSessionBrowser(long personId, DateTimeOffset issuedAt) => _server.CreateSessionBrowser(personId, issuedAt);
 
     /// <summary>Names this test on <paramref name="request" />, which no client of this session sends.</summary>
     public void Mark(HttpRequest request) => request.Headers[CallingTest.HEADER] = _test.Key;

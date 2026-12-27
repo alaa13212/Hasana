@@ -5,6 +5,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.AccessRequests;
@@ -22,15 +23,15 @@ internal sealed class AccessRequestSettling(HasanaDbContext db, IVisibility visi
 
     public void Note()
     {
-        _grown = db.ChangeTracker.Entries<TeamMembership>()
+        _grown = db.ChangeTracker.TrackedEntries<TeamMembership>()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
             .Select(entry => entry.Entity.PersonId)
-            .Concat(db.ChangeTracker.Entries<Person>()
+            .Concat(db.ChangeTracker.TrackedEntries<Person>()
                 .Where(entry => entry.State == EntityState.Modified && entry.Entity.IsWorkspaceAdmin && entry.Property(person => person.IsWorkspaceAdmin).IsModified)
                 .Select(entry => entry.Entity.Id))
             .Distinct()
             .ToList();
-        _isEveryoneGrown = db.ChangeTracker.Entries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified);
+        _isEveryoneGrown = db.ChangeTracker.TrackedEntries<Team>().Any(entry => entry.State == EntityState.Modified && entry.Property(team => team.ParentId).IsModified);
     }
 
     public async Task<bool> SettleNotedAsync(CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -33,27 +34,35 @@ internal sealed class StudioCast : IAsyncDisposable
     public static async Task<StudioCast> StartAsync(PostgresContainer postgres)
     {
         TestWorkspace workspace = await TestWorkspace.StartAsync(postgres);
-        long studio = await workspace.CreateTeamAsync("Studio");
-        long art = await workspace.CreateTeamAsync("Art", studio);
-        long engineering = await workspace.CreateTeamAsync("Engineering");
-        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        TestWorkspace.Member huda = await workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
-        TestWorkspace.Member rami = await workspace.AddPersonToAsync("Rami Aziz", (engineering, TeamRole.Lead));
-        TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Salem", (engineering, TeamRole.Member));
-        long project = await mona.CreateProjectAsync("Spring release", art);
-        long task = await mona.QuickAddAsync(project, "Sketch the hero");
+        (Team studio, Team art, Team engineering, Person lina, Person mona, Person huda, Person rami, Person omar) = await workspace.SeedAsync(seed =>
+        {
+            Team studioTeam = seed.Team("Studio");
+            Team artTeam = seed.Team("Art", studioTeam);
+            Team engineeringTeam = seed.Team("Engineering");
+            return (
+                studioTeam,
+                artTeam,
+                engineeringTeam,
+                seed.Person("Lina Haddad", (artTeam, TeamRole.Lead)),
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Huda Karim", (artTeam, TeamRole.Member)),
+                seed.Person("Rami Aziz", (engineeringTeam, TeamRole.Lead)),
+                seed.Person("Omar Salem", (engineeringTeam, TeamRole.Member)));
+        });
+        TestWorkspace.Member monaMember = workspace.MemberFor(mona);
+        long project = await monaMember.CreateProjectAsync("Spring release", art.Id);
+        long task = await monaMember.QuickAddAsync(project, "Sketch the hero");
         return new StudioCast
         {
             Workspace = workspace,
-            Lina = lina,
-            Mona = mona,
-            Huda = huda,
-            Rami = rami,
-            Omar = omar,
-            StudioId = studio,
-            ArtId = art,
-            EngineeringId = engineering,
+            Lina = workspace.MemberFor(lina),
+            Mona = monaMember,
+            Huda = workspace.MemberFor(huda),
+            Rami = workspace.MemberFor(rami),
+            Omar = workspace.MemberFor(omar),
+            StudioId = studio.Id,
+            ArtId = art.Id,
+            EngineeringId = engineering.Id,
             ProjectId = project,
             TaskId = task,
         };

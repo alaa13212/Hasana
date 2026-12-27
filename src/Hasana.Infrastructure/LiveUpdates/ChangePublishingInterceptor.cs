@@ -26,6 +26,12 @@ internal sealed class ChangePublishingInterceptor : SaveChangesInterceptor, IDbT
         return ValueTask.FromResult(result);
     }
 
+    public async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+    {
+        await eventData.Scoped<ILiveReach>().ResolvePendingAsync((HasanaDbContext)eventData.Context!, cancellationToken);
+        return result;
+    }
+
     public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
     {
         eventData.Scoped<ILiveReach>().PublishCommitted();

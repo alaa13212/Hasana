@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
@@ -12,6 +11,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Intake;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -120,14 +120,15 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         await parentLead.AssignTeamAsync(taskWithoutOwnLeaders, subteam);
 
         workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
+        await workspace.Server.RunCheckAsync<TriageReminderWorker>();
 
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), taskWithOwnLeaders);
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(dana.Browser), taskWithOwnLeaders);
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(subDispatcher.Browser), taskWithoutOwnLeaders);
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(parentLead.Browser), taskWithoutOwnLeaders);
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(lina.Browser), new NoticeCheck(taskWithOwnLeaders));
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(dana.Browser), new NoticeCheck(taskWithOwnLeaders));
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(subDispatcher.Browser), new NoticeCheck(taskWithoutOwnLeaders));
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(parentLead.Browser), new NoticeCheck(taskWithoutOwnLeaders));
 
         workspace.Server.Clock.Advance(TimeSpan.FromDays(2));
-        await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, Ct);
+        await workspace.Server.RunCheckAsync<TriageReminderWorker>();
 
         IReadOnlyList<InboxItemView> linaItems = await workspace.Server.Api<IInboxService>(lina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
         InboxItemView passed = Assert.Single(linaItems, item => item.TaskId == taskWithOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
@@ -154,7 +155,8 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         await lina.AssignTeamAsync(mergedTask, engineering);
 
         workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), completedTask);
+        await workspace.Server.RunCheckAsync<TriageReminderWorker>();
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(lina.Browser), new NoticeCheck(completedTask));
 
         IIntakeService intake = workspace.Server.Api<IIntakeService>(lina.Browser);
         Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
@@ -175,30 +177,19 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
 
         workspace.Server.Clock.Advance(TimeSpan.FromDays(5));
         Assert.True(await IsFlaggedAsync(intake, new IntakeTargetCheck(engineering, completedTask)));
+        await workspace.Server.RunCheckAsync<TriageReminderWorker>();
 
-        await WaitForNoticeAsync(workspace.Server.Api<IInboxService>(lina.Browser), new NoticeCheck(completedTask, 2));
+        await AssertNoticeCountAsync(workspace.Server.Api<IInboxService>(lina.Browser), new NoticeCheck(completedTask, 2));
     }
 
     private static async Task<bool> IsFlaggedAsync(IIntakeService intake, IntakeTargetCheck target) =>
         Assert.Single(Assert.Single(await intake.GetIntakeAsync(new IntakeQuery { TeamId = target.TeamId }, Ct)).Tasks, row => row.Id == target.TaskId)
             .IsPastTriageTarget;
 
-    private static async Task WaitForNoticeAsync(IInboxService inbox, long taskId) =>
-        await WaitForNoticeAsync(inbox, new NoticeCheck(taskId));
-
-    private static async Task WaitForNoticeAsync(IInboxService inbox, NoticeCheck target)
+    private static async Task AssertNoticeCountAsync(IInboxService inbox, NoticeCheck target)
     {
-        Stopwatch elapsed = Stopwatch.StartNew();
-        while (elapsed.Elapsed < TimeSpan.FromSeconds(15))
-        {
-            IReadOnlyList<InboxItemView> items = await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct);
-            if (items.Count(item => item.TaskId == target.TaskId && item.Kind == NoticeKind.TriageTargetPassed) >= target.ExpectedCount)
-                return;
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail($"Expected {target.ExpectedCount} triage-target reminder(s) for task {target.TaskId} in Inbox.");
+        IReadOnlyList<InboxItemView> items = await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct);
+        Assert.Equal(target.ExpectedCount, items.Count(item => item.TaskId == target.TaskId && item.Kind == NoticeKind.TriageTargetPassed));
     }
 
     private readonly record struct IntakeTargetCheck(long TeamId, long TaskId);

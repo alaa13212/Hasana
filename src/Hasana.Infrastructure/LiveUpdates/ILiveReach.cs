@@ -14,6 +14,9 @@ internal interface ILiveReach
     /// <summary>Records the live-update items reached by the captured changes once the save has populated database-generated keys.</summary>
     Task RecordSaveAsync(HasanaDbContext db, CancellationToken cancellationToken);
 
+    /// <summary>Resolves the changes gathered during an open transaction before it commits.</summary>
+    Task ResolvePendingAsync(HasanaDbContext db, CancellationToken cancellationToken);
+
     /// <summary>Forgets the captured changes, for a save that failed.</summary>
     void ForgetSave();
 

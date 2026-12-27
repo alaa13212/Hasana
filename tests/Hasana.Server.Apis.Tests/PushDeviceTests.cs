@@ -3,6 +3,7 @@ using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.People;
 using Hasana.Domain.Push;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Agents;
@@ -35,9 +36,15 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
-        long art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        _huda = await _workspace.AddPersonToAsync("Huda Karim", (art, TeamRole.Member));
+        (Person mona, Person huda) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            return (
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Huda Karim", (artTeam, TeamRole.Member)));
+        });
+        _mona = _workspace.MemberFor(mona);
+        _huda = _workspace.MemberFor(huda);
         _hudaLaptop = _workspace.Server.CreateSessionBrowser(_huda.Id);
     }
 

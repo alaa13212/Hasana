@@ -31,6 +31,8 @@ internal sealed class SaveReach
 
     public HashSet<long> RoutingTeamIds { get; } = new();
 
+    public HashSet<long> TaskTeamIds { get; } = new();
+
     public HashSet<long> ReseatedTeamIds { get; } = new();
 
     public HashSet<long> DeactivationIds { get; } = new();

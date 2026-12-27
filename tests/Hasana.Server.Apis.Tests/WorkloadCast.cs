@@ -1,4 +1,5 @@
 using Hasana.Application.Workload;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -35,25 +36,33 @@ internal sealed class WorkloadCast : IAsyncDisposable
     public static async Task<WorkloadCast> StartAsync(PostgresContainer postgres)
     {
         TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        long art = await workspace.CreateTeamAsync("Art");
-        long characters = await workspace.CreateTeamAsync("Characters", art);
-        long design = await workspace.CreateTeamAsync("Design");
-        TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Al-Harbi", (art, TeamRole.Lead));
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        TestWorkspace.Member sara = await workspace.AddPersonToAsync("Sara Al-Noor", (characters, TeamRole.Member));
-        TestWorkspace.Member dina = await workspace.AddPersonToAsync("Dina Al-Otaibi", (design, TeamRole.Lead));
-        long spring = await lead.CreateProjectAsync("Spring release", art);
-        DateOnly week = (await workspace.Server.Api<IWorkloadService>(lead.Browser).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(art) }, Ct)).CurrentWeek;
+        (Team art, Team characters, Team design, Person lead, Person mona, Person sara, Person dina) = await workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            Team charactersTeam = seed.Team("Characters", artTeam);
+            Team designTeam = seed.Team("Design");
+            return (
+                artTeam,
+                charactersTeam,
+                designTeam,
+                seed.Person("Lina Al-Harbi", (artTeam, TeamRole.Lead)),
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Sara Al-Noor", (charactersTeam, TeamRole.Member)),
+                seed.Person("Dina Al-Otaibi", (designTeam, TeamRole.Lead)));
+        });
+        TestWorkspace.Member leadMember = workspace.MemberFor(lead);
+        long spring = await leadMember.CreateProjectAsync("Spring release", art.Id);
+        DateOnly week = (await workspace.Server.Api<IWorkloadService>(leadMember.Browser).GetAsync(new WorkloadQuery { Scope = WorkloadScope.OfTeam(art.Id) }, Ct)).CurrentWeek;
         return new WorkloadCast
         {
             Workspace = workspace,
-            ArtId = art,
-            CharactersId = characters,
-            DesignId = design,
-            Lead = lead,
-            Mona = mona,
-            Sara = sara,
-            Dina = dina,
+            ArtId = art.Id,
+            CharactersId = characters.Id,
+            DesignId = design.Id,
+            Lead = leadMember,
+            Mona = workspace.MemberFor(mona),
+            Sara = workspace.MemberFor(sara),
+            Dina = workspace.MemberFor(dina),
             SpringId = spring,
             Week = week,
         };

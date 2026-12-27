@@ -29,6 +29,12 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>How many seconds a connection no test uses stays open.</summary>
     private const int IDLE_CONNECTION_SECONDS = 60;
 
+    /// <summary>
+    ///     The pool every test draws from: two connections for each test that runs at once, as some hold one while another
+    ///     waits for it. More would plan the same statements again on each.
+    /// </summary>
+    private const int POOL_SIZE = 24;
+
     private const int MAX_CONNECTIONS = 300;
 
     /// <summary>How many bytes of a running statement PostgreSQL shows <see cref="SlowStatements" />.</summary>
@@ -57,18 +63,13 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "full_page_writes=off",
             "-c", "autovacuum=off",
             "-c", "jit=off",
+            "-c", "enable_seqscan=off",
             "-c", "plan_cache_mode=force_generic_plan",
             "-c", $"track_activity_query_size={LONGEST_WATCHED_STATEMENT}",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
             "-c", "shared_buffers=256MB")
         .Build();
-
-    /// <summary>
-    ///     The pool every test draws from: two connections for each test that runs at once, as some hold one while another
-    ///     waits for it. More would plan the same statements again on each.
-    /// </summary>
-    private readonly int _poolSize = Math.Max(16, 2 * Environment.ProcessorCount);
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly ConcurrentBag<HasanaServer> _ownedServers = new();
@@ -227,7 +228,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             AutoPrepareMinUsages = 2,
             NoResetOnClose = true,
             Enlist = false,
-            MaxPoolSize = _poolSize,
+            MaxPoolSize = POOL_SIZE,
             ConnectionIdleLifetime = IDLE_CONNECTION_SECONDS,
         };
         if (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase))

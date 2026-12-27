@@ -1,4 +1,5 @@
 using Hasana.Domain.Search;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -24,12 +25,17 @@ internal sealed class SearchTextInterceptor : SaveChangesInterceptor
     {
         MarkdownText markdown = new() { Stop = cancellationToken };
         db.ChangeTracker.DetectChanges();
-        foreach (EntityEntry entry in db.ChangeTracker.Entries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
+        bool hasSearchable = false;
+        foreach (EntityEntry entry in db.ChangeTracker.TrackedEntries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
         {
             if (entry.Entity is ISearchable searchable)
+            {
                 searchable.UpdateSearchText(markdown);
+                hasSearchable = true;
+            }
         }
 
-        db.ChangeTracker.DetectChanges();
+        if (hasSearchable)
+            db.ChangeTracker.DetectChanges();
     }
 }

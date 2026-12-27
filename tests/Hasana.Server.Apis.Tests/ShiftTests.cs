@@ -11,6 +11,7 @@ using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -51,12 +52,24 @@ public sealed class ShiftTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _engineering = await _workspace.CreateTeamAsync("Engineering");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
-        _huda = await _workspace.AddPersonToAsync("Huda Nasser", (_art, TeamRole.Member));
-        _lina = await _workspace.AddPersonToAsync("Lina Haddad", (_engineering, TeamRole.Lead));
-        _omar = await _workspace.AddPersonToAsync("Omar Salem", (_engineering, TeamRole.Member));
+        (Team art, Team engineering, Person mona, Person huda, Person lina, Person omar) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            Team engineeringTeam = seed.Team("Engineering");
+            return (
+                artTeam,
+                engineeringTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Lead)),
+                seed.Person("Huda Nasser", (artTeam, TeamRole.Member)),
+                seed.Person("Lina Haddad", (engineeringTeam, TeamRole.Lead)),
+                seed.Person("Omar Salem", (engineeringTeam, TeamRole.Member)));
+        });
+        _art = art.Id;
+        _engineering = engineering.Id;
+        _mona = _workspace.MemberFor(mona);
+        _huda = _workspace.MemberFor(huda);
+        _lina = _workspace.MemberFor(lina);
+        _omar = _workspace.MemberFor(omar);
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _sketch = await EngineeringTaskAsync((_project, "Sketch the hero"), (null, MONDAY));
     }

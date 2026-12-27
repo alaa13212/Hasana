@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Microsoft.AspNetCore.Hosting;
 
@@ -58,24 +59,31 @@ internal sealed class ArtTeamCast : IAsyncDisposable
 
     private static async Task<ArtTeamCast> FillAsync(TestWorkspace workspace)
     {
-        long studio = await workspace.CreateTeamAsync("Studio");
-        long art = await workspace.CreateTeamAsync("Art", studio);
-        TestWorkspace.Member lina = await workspace.AddPersonToAsync("Lina Farouk", (studio, TeamRole.Lead));
-        TestWorkspace.Member sami = await workspace.AddPersonToAsync("Sami Nasser", (art, TeamRole.Lead));
-        TestWorkspace.Member dina = await workspace.AddPersonToAsync("Dina Saleh", (art, TeamRole.Dispatcher));
-        TestWorkspace.Member mona = await workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        TestWorkspace.Member omar = await workspace.AddPersonAsync("Omar Haddad");
-        long project = await mona.CreateProjectAsync("Spring release", art);
+        (Team studio, Team art, Person lina, Person sami, Person dina, Person mona, Person omar) = await workspace.SeedAsync(seed =>
+        {
+            Team studioTeam = seed.Team("Studio");
+            Team artTeam = seed.Team("Art", studioTeam);
+            return (
+                studioTeam,
+                artTeam,
+                seed.Person("Lina Farouk", (studioTeam, TeamRole.Lead)),
+                seed.Person("Sami Nasser", (artTeam, TeamRole.Lead)),
+                seed.Person("Dina Saleh", (artTeam, TeamRole.Dispatcher)),
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Member)),
+                seed.Person("Omar Haddad"));
+        });
+        TestWorkspace.Member monaMember = workspace.MemberFor(mona);
+        long project = await monaMember.CreateProjectAsync("Spring release", art.Id);
         return new ArtTeamCast
         {
             Workspace = workspace,
-            Lina = lina,
-            Sami = sami,
-            Dina = dina,
-            Mona = mona,
-            Omar = omar,
-            StudioId = studio,
-            ArtId = art,
+            Lina = workspace.MemberFor(lina),
+            Sami = workspace.MemberFor(sami),
+            Dina = workspace.MemberFor(dina),
+            Mona = monaMember,
+            Omar = workspace.MemberFor(omar),
+            StudioId = studio.Id,
+            ArtId = art.Id,
             ProjectId = project,
         };
     }

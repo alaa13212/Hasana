@@ -5,6 +5,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -40,9 +41,17 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers);
-        _art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Lead));
-        _huda = await _workspace.AddPersonToAsync("Huda Karim", (_art, TeamRole.Member));
+        (Team art, Person mona, Person huda) = await _workspace.SeedAsync(seed =>
+        {
+            Team artTeam = seed.Team("Art");
+            return (
+                artTeam,
+                seed.Person("Mona Al-Saud", (artTeam, TeamRole.Lead)),
+                seed.Person("Huda Karim", (artTeam, TeamRole.Member)));
+        });
+        _art = art.Id;
+        _mona = _workspace.MemberFor(mona);
+        _huda = _workspace.MemberFor(huda);
         _project = await _mona.CreateProjectAsync("Spring release", _art);
         _sketch = await _mona.QuickAddAsync(_project, "Sketch the hero");
     }
