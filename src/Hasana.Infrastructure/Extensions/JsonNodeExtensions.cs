@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -8,6 +9,8 @@ namespace Hasana.Infrastructure.Extensions;
 internal static class JsonNodeExtensions
 {
     private const string DAY_FORMAT = "yyyy-MM-dd";
+
+    private const string DAY_AND_TIME_FORMAT = "yyyy-MM-dd HH:mm";
 
     /// <summary>The text of <paramref name="node" />; null when it is no text.</summary>
     public static string? AsText(this JsonNode? node) => (node as JsonValue)?.GetValue<string>();
@@ -26,6 +29,16 @@ internal static class JsonNodeExtensions
 
     /// <summary>The day <paramref name="node" /> writes; null when it writes none.</summary>
     public static DateOnly? AsDay(this JsonNode? node) => DateOnly.TryParseExact(node.AsText(), DAY_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
+
+    /// <summary>The text of a custom field's <paramref name="value" />, a date as its day, or as its day and time in the time zone of <paramref name="calendar" /> when it has a time; null for no value.</summary>
+    public static string? FieldTextIn(this JsonObject value, WorkingCalendar calendar)
+    {
+        JsonNode? date = value["date_value"];
+        if (date?["date_time"].AsMoment() is { } moment)
+            return calendar.LocalTimeOf(moment).ToString(DAY_AND_TIME_FORMAT, CultureInfo.InvariantCulture);
+
+        return date?["date"].AsDay()?.ToString(DAY_FORMAT, CultureInfo.InvariantCulture) ?? value["display_value"].AsText();
+    }
 
     /// <summary>The records of <paramref name="node" />, none when it is no list.</summary>
     public static IEnumerable<JsonObject> RecordsOf(this JsonNode? node) => (node as JsonArray)?.OfType<JsonObject>() ?? [];

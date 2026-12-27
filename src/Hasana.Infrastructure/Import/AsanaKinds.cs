@@ -12,8 +12,8 @@ internal static class AsanaKinds
     public const string WORKSPACES = "workspaces";
 
     /// <summary>The values of the custom fields of a task, a project, a portfolio or a goal.</summary>
-    private const string FIELD_VALUES = "custom_fields,custom_fields.name,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,custom_fields.date_value,"
-                                        + "custom_fields.enum_value.name,custom_fields.multi_enum_values.name";
+    private const string FIELD_VALUES = "custom_fields,custom_fields.name,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,custom_fields.date_value.date,"
+                                        + "custom_fields.date_value.date_time,custom_fields.enum_value.name,custom_fields.multi_enum_values.name";
 
     private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by,created_by.name,"
                                        + "modified_at,due_on,due_at,start_on,start_at,likes.user.name,num_likes,num_subtasks,parent.name,memberships.project.name,memberships.section.name,"

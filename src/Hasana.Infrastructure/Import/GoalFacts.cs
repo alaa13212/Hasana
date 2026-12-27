@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Names;
 using Hasana.Domain.Tasks;
@@ -43,21 +44,21 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
     /// <summary>When its newest status update was posted; null for a goal with none.</summary>
     public DateTimeOffset? NewestUpdateAt => StatusUpdates.Max(update => update["created_at"].AsMoment());
 
-    /// <summary>The goal's notes, cut where they would be too long, and under them a line for each custom field with a value, as Markdown.</summary>
-    public string Description
+    /// <summary>
+    ///     The goal's notes, cut where they would be too long, and under them a line for each custom field with a value, as Markdown, times being those of
+    ///     <paramref name="calendar" />.
+    /// </summary>
+    public string DescriptionIn(WorkingCalendar calendar)
     {
-        get
-        {
-            IEnumerable<string> lines = Record["custom_fields"].RecordsOf().Where(value => value["display_value"].AsText().NullIfBlank() is not null)
-                .Select(value => $"{OnOneLine(value["name"])}: {OnOneLine(value["display_value"])}");
-            string values = AsanaText.ToMarkdown(string.Join('\n', lines)).CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
-            string notes = AsanaText.ToMarkdown(Record["notes"].AsText());
-            if (values.Length == 0)
-                return notes.CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
+        IEnumerable<string> lines = Record["custom_fields"].RecordsOf().Select(value => (Name: value["name"].AsText(), Text: value.FieldTextIn(calendar).NullIfBlank()))
+            .Where(field => field.Text is not null).Select(field => $"{OnOneLine(field.Name)}: {OnOneLine(field.Text)}");
+        string values = AsanaText.ToMarkdown(string.Join('\n', lines)).CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
+        string notes = AsanaText.ToMarkdown(Record["notes"].AsText());
+        if (values.Length == 0)
+            return notes.CutTo(TaskItem.MAX_DESCRIPTION_LENGTH);
 
-            string kept = notes.CutTo(Math.Max(0, TaskItem.MAX_DESCRIPTION_LENGTH - PARAGRAPH_BREAK.Length - values.Length));
-            return kept.Length == 0 ? values : kept + PARAGRAPH_BREAK + values;
-        }
+        string kept = notes.CutTo(Math.Max(0, TaskItem.MAX_DESCRIPTION_LENGTH - PARAGRAPH_BREAK.Length - values.Length));
+        return kept.Length == 0 ? values : kept + PARAGRAPH_BREAK + values;
     }
 
     /// <summary>The Goal period while goal years start in <paramref name="yearStartMonth" />, that of the goal year of <paramref name="undatedDay" /> when Asana gives no dates, and whether it was given so.</summary>
@@ -65,5 +66,5 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
         ? (dates.ToPeriod(yearStartMonth), false)
         : (GoalYear.Of(undatedDay, yearStartMonth).PeriodOf(GoalPeriodKind.Year, 1), true);
 
-    private static string OnOneLine(JsonNode? text) => string.Join(' ', (text.AsText() ?? string.Empty).ToLines()).AsPlainName();
+    private static string OnOneLine(string? text) => string.Join(' ', (text ?? string.Empty).ToLines()).AsPlainName();
 }

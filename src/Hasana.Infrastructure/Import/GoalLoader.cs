@@ -49,7 +49,7 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
                 AsanaGid = facts.Gid,
             };
             goal.ReportEvery(facts.Result is null && facts.StatusUpdates.Count > 0 ? StatusCadence.Monthly : StatusCadence.Off, goal.CreatedAt);
-            goal.Describe(StoredText.Of(facts.Description, markdown, cancellationToken));
+            goal.Describe(StoredText.Of(facts.DescriptionIn(calendar), markdown, cancellationToken));
             if (isPeriodGiven)
                 report.Add(new ReportedLoss(ImportReportKind.GoalPeriodGiven));
 
