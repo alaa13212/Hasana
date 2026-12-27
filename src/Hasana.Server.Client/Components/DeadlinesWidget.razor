@@ -1,18 +1,19 @@
 @inherits DeadlinesComponentBase
 @using Hasana.Application.HomePages
+@using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="OpenItems" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" OnShowAll="ReadAllAsync">
+<WidgetList TItem="WidgetDeadline" Id="deadlines" Items="Read?.Items" TotalCount="Read?.TotalCount" LinkId="DeadlineTable.LinkIdOf" HasOther="Read is { LateCount: > 0 } or { PrivateCount: > 0 }" OnShowAll="ReadAllAsync">
     <ChildContent Context="shown">
         <RefusalAlert Refusal="Refusal"/>
         @if (Read is { LateCount: > 0 and var late })
         {
-            <ActionButton Id="deadlines-late" Class="btn-ghost btn-sm -ms-3 self-start text-error" LeadingIcon="@(_isLateOpen ? IconName.ChevronDown : IconName.ChevronRight)" Text="@Localizer["LateDeadlines".PluralKey(late), late]"
+            <ActionButton Id="deadlines-late" Class="btn-ghost btn-sm late-toggle -ms-3 self-start text-error" LeadingIcon="@(_isLateOpen ? IconName.ChevronDown : IconName.ChevronRight)" Text="@Localizer["LateDeadlines".PluralKey(late), late]"
                           aria-expanded="@(_isLateOpen ? "true" : "false")" OnClick="() => _isLateOpen = !_isLateOpen"/>
             @if (_isLateOpen)
             {
-                <LateDeadlines @ref="_late" ClosedTaskIds="ClosedTaskIds" OpenTaskId="OpenTaskId" OnOpenTask="OnOpenTask" OnStatus="OnStatus"/>
+                <LateDeadlines @ref="_late" OpenTaskId="OpenTaskId" OnOpenTask="OnOpenTask" OnStatus="OnStatus"/>
             }
         }
         @if (shown is null ? !IsMissing : shown.Count > 0 || Read is not { PrivateCount: > 0 })
@@ -31,6 +32,8 @@
 @code {
     private LateDeadlines? _late;
     private bool _isLateOpen;
+
+    public override ToldTask? FindTold(long taskId) => base.FindTold(taskId) ?? _late?.FindTold(taskId);
 
     public override Task RefreshAsync() => Task.WhenAll(base.RefreshAsync(), _late?.RefreshAsync() ?? Task.CompletedTask);
 }

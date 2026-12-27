@@ -37,6 +37,9 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>The view once the Rule is switched on, or off.</summary>
     public RuleView Switched(bool isOn) => this with { IsOn = isOn };
 
+    /// <summary>A copy named <paramref name="name" />, switched off, before the server answers.</summary>
+    public RuleView CopyAs(long id, string name) => this with { Id = id, Name = name, IsOn = false, LastSave = null, Recent = null };
+
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
     public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
 

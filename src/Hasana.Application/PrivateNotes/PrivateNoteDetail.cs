@@ -11,4 +11,7 @@ public sealed record PrivateNoteDetail(long Id, string Title, int TitleVersion, 
     /// <summary>The detail of <paramref name="note" />, its files and whoever added them loaded, whose text reads as <paramref name="text" />.</summary>
     public static PrivateNoteDetail From(PrivateNote note, SavedDescription text) =>
         new(note.Id, note.Title, note.TitleVersion, text, AttachmentView.ListOf(note.Attachments, _ => true));
+
+    /// <summary>The note with <paramref name="id" /> as it is when just added: empty.</summary>
+    public static PrivateNoteDetail Added(long id) => new(id, string.Empty, 0, SavedDescription.UNWRITTEN, []);
 }

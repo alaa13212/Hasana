@@ -171,15 +171,13 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_pane_reads_the_task_only_once_it_hears_of_changes_to_it()
+    public void The_pane_reads_the_task_while_its_live_updates_are_never_answered()
     {
         UseLanguage("en");
         _changes.Held = new TaskCompletionSource();
 
-        IRenderedComponent<TaskPane> pane = Show();
-        Assert.Empty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default)));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
 
-        _changes.Held.SetResult();
         pane.WaitForAssertion(() => Assert.NotEmpty(Server.CallsTo<ITaskService>(service => service.GetTaskAsync(0, default))));
     }
 

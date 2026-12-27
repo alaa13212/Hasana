@@ -429,14 +429,39 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         await CheckOnAsync(DUE.AddDays(1));
         await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED), Ct);
         await CheckOnAsync(MOVED.AddDays(1));
-        Assert.Equal(2, await ToldAsync(_cast.Mona));
+        Assert.Equal(MOVED.AddDays(1), await ToldOnAsync(_cast.Mona));
 
+        _cast.MoveTo(MOVED.AddDays(2));
         await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED.AddDays(-1)), Ct);
-        Assert.Equal(3, await ToldAsync(_cast.Mona));
+        Assert.Equal(MOVED.AddDays(2), await ToldOnAsync(_cast.Mona));
 
         await Dates(_cast.Mona).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED.AddDays(-2)), Ct);
-        await CheckOnAsync(MOVED.AddDays(2));
-        Assert.Equal(3, await ToldAsync(_cast.Mona));
+        await CheckOnAsync(MOVED.AddDays(3));
+        Assert.Equal(MOVED.AddDays(2), await ToldOnAsync(_cast.Mona));
+    }
+
+    [Fact]
+    public async Task What_told_of_a_late_Milestone_is_dealt_with_once_it_is_reached_moved_or_unmarked()
+    {
+        await MarkAsync(_cast.Mona, _task);
+        await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await CheckOnAsync(DUE.AddDays(1));
+        Assert.False(await IsSettledAsync());
+
+        await Tasks(_huda).SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        Assert.True(await IsSettledAsync());
+        await Tasks(_huda).SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.InProgress }, Ct);
+        Assert.False(await IsSettledAsync());
+
+        await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, MOVED), Ct);
+        Assert.True(await IsSettledAsync());
+        await CheckOnAsync(MOVED.AddDays(1));
+        Assert.False(await IsSettledAsync());
+
+        await UnmarkAsync(_cast.Mona, _task);
+        Assert.True(await IsSettledAsync());
+
+        async Task<bool> IsSettledAsync() => Assert.Single(await NoticesAsync(_cast.Mona)).Standing.IsSettled;
     }
 
     [Fact]
@@ -470,7 +495,7 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
 
             await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>(), () => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>());
 
-            Assert.Equal(race + 1, await ToldAsync(_cast.Mona));
+            Assert.Equal(date.AddDays(1), await ToldOnAsync(_cast.Mona));
         }
     }
 
@@ -484,15 +509,12 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
             DateOnly passed = (await DetailAsync(_cast.Mona, _task)).DueDate!.Value;
             DateOnly moved = passed.AddDays(7);
             _cast.MoveTo(passed.AddDays(1));
-            int toldBefore = await ToldAsync(_cast.Mona);
 
             await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>(),
                 () => Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, moved), Ct));
 
-            Assert.InRange(await ToldAsync(_cast.Mona), toldBefore, toldBefore + 1);
-            int toldAfterRace = await ToldAsync(_cast.Mona);
             await CheckOnAsync(moved.AddDays(1));
-            Assert.Equal(toldAfterRace + 1, await ToldAsync(_cast.Mona));
+            Assert.Equal(moved.AddDays(1), await ToldOnAsync(_cast.Mona));
         }
     }
 
@@ -586,6 +608,9 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private async Task<int> ToldAsync(TestWorkspace.Member member) => (await NoticesAsync(member)).Count;
+
+    /// <summary>The day the one item that tells <paramref name="member" /> of the late Milestone is from.</summary>
+    private async Task<DateOnly> ToldOnAsync(TestWorkspace.Member member) => DateOnly.FromDateTime(Assert.Single(await NoticesAsync(member)).At.UtcDateTime);
 
     /// <summary>Moves the clock to <paramref name="day" /> and runs one check of the late Milestone job.</summary>
     private Task CheckOnAsync(DateOnly day)

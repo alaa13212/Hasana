@@ -198,8 +198,8 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         await CheckOnAsync(MOVED_FINISH.AddDays(1));
         await CheckOnAsync(MOVED_FINISH.AddDays(2));
 
-        Assert.Equal(2, (await PastTargetFinishNoticesAsync(_cast.Sami)).Count);
-        Assert.Equal(2, (await PastTargetFinishNoticesAsync(_cast.Mona)).Count);
+        Assert.Equal(MOVED_FINISH.AddDays(1), await ToldOnAsync(_cast.Sami));
+        Assert.Equal(MOVED_FINISH.AddDays(1), await ToldOnAsync(_cast.Mona));
     }
 
     [Fact]
@@ -227,8 +227,8 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         await Projects(_cast.Mona).SetCompletedAsync(new ProjectCompletionForm { ProjectId = _cast.ProjectId, IsCompleted = false }, Ct);
         await CheckOnAsync(MOVED_FINISH.AddDays(2));
 
-        Assert.Equal(2, (await PastTargetFinishNoticesAsync(_cast.Sami)).Count);
-        Assert.Single(await PastTargetFinishNoticesAsync(_cast.Mona));
+        Assert.Equal(MOVED_FINISH.AddDays(1), await ToldOnAsync(_cast.Sami));
+        Assert.Equal(FINISH.AddDays(1), await ToldOnAsync(_cast.Mona));
     }
 
     [Fact]
@@ -236,12 +236,16 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await SetAsync(_cast.Mona, (START, FINISH));
         await CheckOnAsync(FINISH.AddDays(1));
+        Assert.False(Assert.Single(await PastTargetFinishNoticesAsync(_cast.Mona)).Standing.IsSettled);
         await PostCompleteAsync();
+        Assert.True(Assert.Single(await PastTargetFinishNoticesAsync(_cast.Mona)).Standing.IsSettled);
 
+        _cast.MoveTo(FINISH.AddDays(2));
         await Projects(_cast.Sami).SetCompletedAsync(new ProjectCompletionForm { ProjectId = _cast.ProjectId, IsCompleted = false }, Ct);
 
-        Assert.Equal(2, (await PastTargetFinishNoticesAsync(_cast.Mona)).Count);
-        Assert.Single(await PastTargetFinishNoticesAsync(_cast.Sami));
+        Assert.Equal(FINISH.AddDays(2), await ToldOnAsync(_cast.Mona));
+        Assert.Equal(FINISH.AddDays(1), await ToldOnAsync(_cast.Sami));
+        Assert.False(Assert.Single(await PastTargetFinishNoticesAsync(_cast.Mona)).Standing.IsSettled);
     }
 
     [Fact]
@@ -256,7 +260,7 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
 
             await CheckWhileHeldAsync(checks: 2);
 
-            Assert.Equal(race + 1, (await PastTargetFinishNoticesAsync(_cast.Sami)).Count);
+            Assert.Equal(finish.AddDays(1), await ToldOnAsync(_cast.Sami));
         }
     }
 
@@ -290,16 +294,13 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
             DateOnly passed = (await DatesAsync(_cast.Omar)).TargetFinish!.Value;
             DateOnly moved = passed.AddDays(7);
             _cast.MoveTo(passed.AddDays(1));
-            int toldBefore = (await PastTargetFinishNoticesAsync(_cast.Sami)).Count;
 
             await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<PastTargetFinishWorker>(), () => SetTargetFinishAsync(_huda, moved));
 
-            Assert.InRange((await PastTargetFinishNoticesAsync(_cast.Sami)).Count, toldBefore, toldBefore + 1);
             Assert.False((await DatesAsync(_cast.Omar)).IsLate);
-            int toldAfterRace = (await PastTargetFinishNoticesAsync(_cast.Sami)).Count;
 
             await CheckOnAsync(moved.AddDays(1));
-            Assert.Equal(toldAfterRace + 1, (await PastTargetFinishNoticesAsync(_cast.Sami)).Count);
+            Assert.Equal(moved.AddDays(1), await ToldOnAsync(_cast.Sami));
         }
     }
 
@@ -333,6 +334,9 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
 
     private async Task<IReadOnlyList<InboxItemView>> PastTargetFinishNoticesAsync(TestWorkspace.Member member) =>
         (await _cast.Workspace.Server.Api<IInboxService>(BrowserOf(member)).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.Kind == NoticeKind.PastTargetFinish).ToList();
+
+    /// <summary>The day the one item that tells <paramref name="member" /> of the passed Target finish is from.</summary>
+    private async Task<DateOnly> ToldOnAsync(TestWorkspace.Member member) => DateOnly.FromDateTime(Assert.Single(await PastTargetFinishNoticesAsync(member)).At.UtcDateTime);
 
     /// <summary>Moves the clock to nine in the morning of <paramref name="day" /> in Riyadh and runs one check of the Target finish job.</summary>
     private Task CheckOnAsync(DateOnly day)

@@ -1,0 +1,27 @@
+<button id="@Id" type="button" class="btn btn-ghost btn-sm" aria-pressed="@(IsPicked ? "true" : "false")" @onclick="OnPick">
+    @if (IsPicked)
+    {
+        <Icon Name="IconName.Check" Class="size-4"/>
+    }
+    else
+    {
+        <span class="size-4"></span>
+    }
+    @Text
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words of the choice.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the choice is the one that holds now.</summary>
+    [Parameter]
+    public bool IsPicked { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnPick { get; set; }
+}

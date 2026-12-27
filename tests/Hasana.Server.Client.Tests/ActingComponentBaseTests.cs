@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Tests.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -21,6 +22,7 @@ public sealed class ActingComponentBaseTests : BunitContext
 
     public ActingComponentBaseTests()
     {
+        Services.AddActing();
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<IConnection>(_connection);
         Services.AddSingleton<TimeProvider>(_clock);

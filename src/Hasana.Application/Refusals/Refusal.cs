@@ -138,6 +138,9 @@ public enum Refusal
     /// <summary>Only a workspace admin creates a team at the top of the tree, and only they or a lead of the team or a team above create a sub-team.</summary>
     TeamCreationNotAllowed,
 
+    /// <summary>Only a workspace admin or a lead of the team or a team above renames it.</summary>
+    TeamRenameNotAllowed,
+
     /// <summary>Only a workspace admin or a lead of the team or a team above adds people to it, removes them or sets their role.</summary>
     MembershipChangeNotAllowed,
 
@@ -1674,4 +1677,10 @@ public enum Refusal
 
     /// <summary>A device asked about more copied items than there may be.</summary>
     TooManyCopiedItems,
+
+    /// <summary>The task has more subtasks than are duplicated with it.</summary>
+    TooManySubtasksToDuplicate,
+
+    /// <summary>The task moved to another place while it was being duplicated.</summary>
+    TaskChangedMeanwhile,
 }

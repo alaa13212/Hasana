@@ -25,11 +25,16 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     public void A_lead_adds_and_changes_kinds_and_sees_inherited_ones_read_only(string code, string heading, string from, string off)
     {
         UseLanguage(code);
-        Server.Answer<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default));
+        List<DeliverableKindForm> saved = [];
         IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
             .Add(component => component.TeamId, TEAM)
             .Add(component => component.CanEdit, true)
-            .Add(component => component.Kinds, new[] { LINK, FIGMA_KIND with { IsOffered = false }, DECK with { TeamId = 1, TeamName = "Studio" } }));
+            .Add(component => component.Kinds, new[] { LINK, FIGMA_KIND with { IsOffered = false }, DECK with { TeamId = 1, TeamName = "Studio" } })
+            .Add(component => component.Save, form =>
+            {
+                saved.Add(form);
+                return Task.CompletedTask;
+            }));
 
         Assert.Equal(heading, section.Find("h2").TextContent);
         Assert.NotNull(section.Find("#edit-deliverable-kind-11"));
@@ -44,7 +49,7 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
         section.Find("#new-deliverable-kind-fields-icon").Change(((int)DeliverableIcon.Video).ToString());
         section.Find("#new-deliverable-kind-form").Submit();
 
-        DeliverableKindForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default))).Argument<DeliverableKindForm>();
+        DeliverableKindForm sent = Assert.Single(saved);
         Assert.Equal((TEAM, (long?)null, "Loom video", "loom.com", DeliverableIcon.Video, true), (sent.TeamId, sent.Id, sent.Name, sent.LinkHost, sent.Icon, sent.IsOffered));
         AssertFitsAPhone(section);
     }
@@ -84,17 +89,22 @@ public sealed class DeliverableKindScreenTests : LocalisedContextBase
     public void A_file_kind_takes_no_link_host_and_a_kind_may_be_turned_off(string code)
     {
         UseLanguage(code);
-        Server.Answer<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default));
+        List<DeliverableKindForm> saved = [];
         IRenderedComponent<DeliverableKindsSection> section = Render<DeliverableKindsSection>(parameters => parameters
             .Add(component => component.TeamId, TEAM)
             .Add(component => component.CanEdit, true)
-            .Add(component => component.Kinds, new[] { DECK }));
+            .Add(component => component.Kinds, new[] { DECK })
+            .Add(component => component.Save, form =>
+            {
+                saved.Add(form);
+                return Task.CompletedTask;
+            }));
 
         Assert.Empty(section.FindAll("#deliverable-kind-13-fields-host"));
         section.Find("#deliverable-kind-13-fields-offered").Change(false);
         section.Find("#edit-deliverable-kind-13-form").Submit();
 
-        DeliverableKindForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveDeliverableKindAsync(default!, default))).Argument<DeliverableKindForm>();
+        DeliverableKindForm sent = Assert.Single(saved);
         Assert.Equal((13L, false), (sent.Id, sent.IsOffered));
     }
 

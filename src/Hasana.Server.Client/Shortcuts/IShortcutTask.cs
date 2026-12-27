@@ -11,4 +11,7 @@ public interface IShortcutTask
 
     /// <summary>Runs <paramref name="action" /> as its click would, once those before it have ended, or says that the person may not.</summary>
     Task ActAsync(TaskAction action);
+
+    /// <summary>Closes the pane of a task that is going away, without asking about what is written in it.</summary>
+    Task CloseAsync();
 }

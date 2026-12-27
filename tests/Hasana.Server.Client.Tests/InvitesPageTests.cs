@@ -171,6 +171,24 @@ public sealed class InvitesPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_resend_shows_that_it_is_on_its_way_and_is_sent_once_however_often_it_is_pressed()
+    {
+        UseLanguage("en");
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default), [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false, false)]);
+        TaskCompletionSource<SentInvite> sending = Server.Hold<IInviteService, SentInvite>(service => service.ResendAsync(0, default));
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        page.Find("#invite-7 button").Click();
+        page.Find("#invite-7 button").Click();
+
+        Assert.Equal("true", page.Find("#invite-7 button").GetAttribute("aria-busy"));
+        Assert.Equal([7L], Server.Sent<IInviteService, long>(service => service.ResendAsync(0, default)));
+        sending.SetResult(new SentInvite(7, DefaultServerAnswers.TOKEN, false));
+        page.WaitForAssertion(() => Assert.Equal("Sara", page.Find("#sent-invite bdi").TextContent));
+        Assert.NotEqual("true", page.Find("#invite-7 button").GetAttribute("aria-busy"));
+    }
+
+    [Fact]
     public void A_refused_resend_is_explained_until_one_succeeds()
     {
         UseLanguage("en");

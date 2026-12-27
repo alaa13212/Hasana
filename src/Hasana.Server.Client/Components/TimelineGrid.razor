@@ -18,7 +18,7 @@
                 {
                     <div @key="row.Key" id="@($"timeline-grid-task-{task.Id}")" class="@($"{row.Class} {(task.Status.IsClosed() ? "is-completed" : null)}")" role="row" style="@row.Place">
                         <span role="cell" class="timeline-grid-name">
-                            <button type="button" class="timeline-task-name" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+                            <button type="button" class="timeline-task-name" data-opens-task="@(task.IsBeingAdded ? null : task.Id)" title="@task.Name" aria-current="@(task.Id == OpenTaskId ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                                 <UserText Text="@task.Name"/>
                                 @if (row.Task.ParentName is { } parentName)
                                 {

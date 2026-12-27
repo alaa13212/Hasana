@@ -20,7 +20,7 @@
     </Actions>
     <ChildContent>
         <AdminOnly Refused="Refusal">
-            <FindBox Id="find-person" Label="@Localizer["FindListedPerson"]" Count="_people?.Count ?? 0" @bind-Text="_search"/>
+            <FindBox Id="find-person" Label="@Localizer["FindListedPerson"]" Count="_people.Shown?.Count ?? 0" @bind-Text="_search"/>
             <ListWindow TItem="ListedPerson" ListId="people" Items="Found" Context="shown">
                 <ItemTable TItem="ListedPerson" Id="people" Class="person-table" Columns="Columns" Items="shown" EmptyText="@(IsSearching ? Localizer["NoPersonFound", _search.Trim().Isolated()] : Localizer["NoPeople"])" ItemId="@(person => $"person-{person.Id}")"
                            ItemKey="person => person.Id" ItemClass="@(person => person.IsDeactivated ? "is-deactivated" : null)">
@@ -71,7 +71,7 @@
     /// <summary>Where workspace admins see and deactivate people.</summary>
     public const string ROUTE = PersonLink.ROOT;
 
-    private IReadOnlyList<ListedPerson>? _people;
+    private readonly ShownWithChanges<IReadOnlyList<ListedPerson>> _people;
     private string _search = string.Empty;
     private long? _menuPersonId;
     private RuleUseGuard _uses = null!;
@@ -80,14 +80,17 @@
     private bool IsSearching => _search.Trim().Length > 0;
 
     /// <summary>The people whose name, email or team holds what the admin typed, those deactivated last.</summary>
-    private IReadOnlyList<ListedPerson>? Found => _people?.Where(IsFound).OrderBy(person => person.IsDeactivated).ToList();
+    private IReadOnlyList<ListedPerson>? Found => _people.Shown?.Where(IsFound).OrderBy(person => person.IsDeactivated).ToList();
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Teams"], "person-teams"), new(Localizer["Email"], "person-email"), new(Localizer["WeeklyCapacity"]), new(string.Empty, "is-tool")];
 
+    public PeoplePage() => _people = new ShownWithChanges<IReadOnlyList<ListedPerson>>(StateHasChanged);
+
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken)
     {
-        _people = await PersonService.ListAsync(cancellationToken);
-        _capacities = (await CapacityService.GetForWorkspaceAsync(cancellationToken)).ToDictionary(capacities => capacities.PersonId);
+        Task<IReadOnlyList<MemberWeeklyCapacities>> capacities = CapacityService.GetForWorkspaceAsync(cancellationToken);
+        await Task.WhenAll(capacities, _people.ReadAsync(() => PersonService.ListAsync(cancellationToken)));
+        _capacities = (await capacities).ToDictionary(own => own.PersonId);
     }
 
     private static IReadOnlyList<string> TeamNamesOf(ListedPerson person) => person.Teams.Select(team => team.Name).ToList();
@@ -95,10 +98,12 @@
     private bool IsFound(ListedPerson person) =>
         TeamNamesOf(person).Append(person.Name).Append(person.Email).Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
+    /// <summary>Shows a person as deactivated, who is active again until the admin agrees where a Rule names them.</summary>
     private Task DeactivateAsync(ListedPerson person)
     {
         _menuPersonId = null;
         return _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Person, person.Id), person.Name,
-            ifUnused => ifUnused(() => ActAsync(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None)))));
+            ifUnused => ActAsync(() => _people.TryMakeAsync(people => people.Changing(other => other.Id == person.Id, other => other.Deactivated()),
+                () => ifUnused(() => PersonService.DeactivateAsync(person.Id, CancellationToken.None))))));
     }
 }

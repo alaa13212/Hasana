@@ -1,8 +1,11 @@
 @attribute [Route(TeamsPage.ROUTE)]
 @inherits ActingComponentBase
+@using Hasana.Application.HomePages
+@using Hasana.Application.Refusals
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @inject ITeamService TeamService
+@inject IWidgetNumbersService Numbers
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -18,7 +21,7 @@
             @if (list.Teams.Count > 0)
             {
                 <div class="view-toolbar">
-                    <FindBox Id="find-team" Label="@Localizer["FindTeam"]" @bind-Text="_text"/>
+                    <FindBox Id="find-team" Label="@Localizer["FindTeamOrMember"]" @bind-Text="_text"/>
                     @if (list.Teams.Any(IsMine))
                     {
                         <QuickFilterButton Key="my-teams" Text="@Localizer["MyTeams"]" IsOn="_isMineOnly" OnClick="() => _isMineOnly = !_isMineOnly"/>
@@ -26,7 +29,7 @@
                 </div>
             }
             <RefusalAlert Refusal="Refusal"/>
-            <TeamTreeMenu Id="teams" Teams="Found(list)" EmptyText="@Localizer[list.Teams.Count == 0 ? "NoTeams" : "NoTeamsFound"]"/>
+            <TeamTreeMenu Id="teams" Teams="Found(list)" HasWork="true" Work="_work.Shown" EmptyText="@Localizer[list.Teams.Count == 0 ? "NoTeams" : "NoTeamsFound"]"/>
             @if (list.CanCreateTopTeam)
             {
                 <InlineAdd Id="add-team" Text="@Localizer["AddTeamPlaceholder"]" Add="AddAsync"/>
@@ -39,22 +42,47 @@
     /// <summary>Where the team tree lives.</summary>
     public const string ROUTE = "/teams";
 
+    private const string WORK_KEY = $"{ROUTE}/work";
+
     private readonly ShownWithChanges<TeamList> _list;
+    private readonly ShownWithChanges<TeamsAtWork> _work;
     private string _text = string.Empty;
     private bool _isMineOnly;
 
     /// <summary>The id of the team shown last before the server gave it one, going down from 0.</summary>
     private long _unsavedId;
 
-    public TeamsPage() => _list = new ShownWithChanges<TeamList>(StateHasChanged);
+    public TeamsPage()
+    {
+        _list = new ShownWithChanges<TeamList>(StateHasChanged);
+        _work = new ShownWithChanges<TeamsAtWork>(StateHasChanged);
+    }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _list.Resume(Before, ROUTE);
+        _work.Resume(Before, WORK_KEY);
+        return LoadAsync();
+    }
 
-    protected override Task ReadAsync(CancellationToken cancellationToken) => _list.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<IReadOnlyList<TeamRoster>> rosters = TeamService.GetRostersAsync(cancellationToken);
+        try
+        {
+            await _list.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+            StateHasChanged();
+            WidgetTeamsQuery query = new() { TeamIds = _list.Read!.Teams.Select(team => team.Id).ToList() };
+            await _work.ReadAsync(async () => TeamsAtWork.From(await rosters, await Numbers.GetTeamsAsync(query, cancellationToken)));
+        }
+        catch (RefusedException) when (_list.Read is not null)
+        {
+        }
+    }
 
     private static bool IsMine(TeamSummary team) => team.Rights.Role is not null;
 
-    /// <summary>The teams whose name, or the name of who leads them, holds what is typed, with the teams above each.</summary>
+    /// <summary>The teams whose name, or the name of someone in them, holds what is typed, with the teams above each.</summary>
     private IReadOnlyList<TeamSummary> Found(TeamList list)
     {
         string text = _text.Trim();
@@ -62,9 +90,11 @@
             return list.Teams;
 
         TeamTree tree = new(list.Teams.Select(team => team.ToNode()));
-        HashSet<long> ids = list.Teams.Where(team => (!_isMineOnly || IsMine(team)) && (Holds(team.Name, text) || (team.Leads ?? []).Any(lead => Holds(lead.Name, text)))).SelectMany(team => tree.SelfAndAbove(team.Id)).ToHashSet();
+        HashSet<long> ids = list.Teams.Where(team => (!_isMineOnly || IsMine(team)) && (Holds(team.Name, text) || (team.Leads ?? []).Any(lead => Holds(lead.Name, text)) || IsAnyoneNamed(team, text))).SelectMany(team => tree.SelfAndAbove(team.Id)).ToHashSet();
         return list.Teams.Where(team => ids.Contains(team.Id)).ToList();
     }
+
+    private bool IsAnyoneNamed(TeamSummary team, string text) => _work.Shown?.MembersOf(team.Id).Any(member => Holds(member.Name, text)) == true;
 
     private static bool Holds(string name, string text) => name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
 

@@ -1,0 +1,295 @@
+@implements IAsyncDisposable
+@using System.Linq.Expressions
+@using Hasana.Application.People
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Calendar
+@inject IBrowserElements Elements
+@inject IBrowserKeyboard Keyboard
+@inject ILogger<TaskNameField> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+<FormSection>
+    <div @ref="_box" class="typed-task-box" data-closes-on-escape="@(_offered is not null)" @onkeydown="PressAsync" @onkeydown:stopPropagation="_offered is not null">
+        <TextField Id="@Id" Label="@Label" IsLabelHidden="true" Placeholder="@(_reach?.People.Count > 0 ? TypedPlaceholder ?? Placeholder : Placeholder)" MaxLength="TaskItem.MAX_NAME_LENGTH"
+                   IsWrapping="IsWrapping" InputClass="@InputClass" InputAttributes="ListAttributes" OnTyping="TypeAsync" OnFocused="FocusAsync" Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
+        @if (_offered is { } offered)
+        {
+            <TypedPeopleList Id="@ListId" People="offered.People" Highlighted="_highlighted" OnPick="PickOfferedAsync"/>
+        }
+    </div>
+</FormSection>
+<TypedTaskChips Id="@($"{Id}-parts")" Typed="_typed" AreOthersOffered="_offered is null" OnKeep="KeepAsync" OnPick="PickAsync"/>
+@if (ReadReach is null && NoReachText is not null && _text.Contains(TypedPerson.MARK))
+{
+    <p class="field-hint">@NoReachText</p>
+}
+
+@code {
+    private static readonly string[] MOVING_KEYS = [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP];
+
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
+    private ElementReference _box;
+    private IAsyncDisposable? _heldKeys;
+    private Task _reading = Task.CompletedTask;
+    private object? _readFor;
+    private NewTaskReach? _reach;
+    private TypedTask _typed = new(string.Empty);
+    private OfferedPeople? _offered;
+    private string _text = string.Empty;
+    private string? _taken;
+    private int _highlighted = -1;
+    private bool _isUsed;
+    private bool _isDisposed;
+
+    /// <summary>The box's element id, which the ids of what is read of its words start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the box.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The words shown in the empty box.</summary>
+    [Parameter, EditorRequired]
+    public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>The words shown in the empty box once somebody can be named in it; null for the same.</summary>
+    [Parameter]
+    public string? TypedPlaceholder { get; set; }
+
+    /// <summary>Whether a long name wraps onto more lines.</summary>
+    [Parameter]
+    public bool IsWrapping { get; set; }
+
+    /// <summary>Classes added to the box; null for none.</summary>
+    [Parameter]
+    public string? InputClass { get; set; }
+
+    /// <summary>Reads whom and with what days the task may be added; null while that is not known, such as before its project is picked.</summary>
+    [Parameter, EditorRequired]
+    public Func<Task<NewTaskReach>>? ReadReach { get; set; }
+
+    /// <summary>What <see cref="ReadReach" /> reads for, such as the project's id; another one has it read again.</summary>
+    [Parameter]
+    public object? ReachOf { get; set; }
+
+    /// <summary>What an "@" shows while there is no <see cref="ReadReach" />; null for nothing.</summary>
+    [Parameter]
+    public string? NoReachText { get; set; }
+
+    /// <summary>Whether the task has a day in any case, which leaves a person who dates only their own tasks nobody else to name.</summary>
+    [Parameter]
+    public bool IsDated { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The form property the words go to.</summary>
+    [Parameter]
+    public Expression<Func<string?>> ValueExpression { get; set; } = null!;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private string ListId => $"{Id}-people";
+
+    /// <summary>What tells a screen reader of the list of people, and closes it as the cursor leaves.</summary>
+    private Dictionary<string, object> ListAttributes
+    {
+        get
+        {
+            Dictionary<string, object> attributes = new() { ["onblur"] = EventCallback.Factory.Create<FocusEventArgs>(this, CloseList) };
+            if (_offered is null)
+                return attributes;
+
+            attributes["aria-haspopup"] = "listbox";
+            attributes["aria-expanded"] = "true";
+            attributes["aria-controls"] = ListId;
+            if (_highlighted >= 0)
+                attributes["aria-activedescendant"] = TypedPeopleList.OptionIdOf(ListId, _offered.People[_highlighted]);
+
+            return attributes;
+        }
+    }
+
+    private TypedTaskReading Reading => new(_reach ?? NewTaskReach.NONE, Me?.Id, Calendar is null ? null : new TypedDates(Calendar), _kept);
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        await LetKeysGoAsync();
+    }
+
+    /// <summary>What the words say of the task as it is sent; null when Enter picked a person of the list instead.</summary>
+    public async Task<TypedTask?> ReadAsync()
+    {
+        if (_offered is { } offered && _highlighted >= 0)
+        {
+            await PickOfferedAsync(offered.People[_highlighted]);
+            return null;
+        }
+
+        await _reading;
+        return TypedTask.Read(Value ?? string.Empty, Reading);
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Value != _taken)
+        {
+            _taken = Value;
+            if (string.IsNullOrEmpty(Value))
+                _kept.Clear();
+
+            if ((Value ?? string.Empty) != _text)
+                Read(Value ?? string.Empty);
+        }
+
+        return _isUsed || _text.Length > 0 ? BeginReadingAsync() : Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_offered is null)
+        {
+            await LetKeysGoAsync();
+            return;
+        }
+
+        if (_heldKeys is not null)
+            return;
+
+        IAsyncDisposable held = await Keyboard.PreventDefaultsAsync(_box, MOVING_KEYS);
+        if (_isDisposed || _heldKeys is not null)
+            await held.DisposeAsync();
+        else
+            _heldKeys = held;
+    }
+
+    private Task FocusAsync()
+    {
+        _isUsed = true;
+        return BeginReadingAsync();
+    }
+
+    /// <summary>Reads whom and with what days the task may be added, once for each <see cref="ReachOf" />.</summary>
+    private async Task BeginReadingAsync()
+    {
+        if (ReadReach is not { } read)
+        {
+            _readFor = null;
+            _reach = null;
+            Read(_text);
+            return;
+        }
+
+        object wanted = ReachOf ?? this;
+        if (wanted.Equals(_readFor))
+            return;
+
+        _readFor = wanted;
+        _reach = null;
+        _reading = ReadReachAsync(read, wanted);
+        await _reading;
+    }
+
+    /// <summary>Takes what <paramref name="read" /> answers for <paramref name="wanted" />, unless something else is wanted by then; nobody and no days when that fails.</summary>
+    private async Task ReadReachAsync(Func<Task<NewTaskReach>> read, object wanted)
+    {
+        NewTaskReach reach;
+        try
+        {
+            reach = await read();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "New task: reading whom it may go to in {Place} failed; names and days typed stay in the task's name.", wanted);
+            reach = NewTaskReach.NONE;
+        }
+
+        if (!wanted.Equals(_readFor))
+            return;
+
+        _reach = IsDated ? reach.ForDated(Me?.Id) : reach;
+        Read(_text);
+    }
+
+    private Task TypeAsync(string text)
+    {
+        Read(text);
+        return BeginReadingAsync();
+    }
+
+    /// <summary>Reads <paramref name="text" /> and offers the people its end may name, the first of everybody highlighted.</summary>
+    private void Read(string text)
+    {
+        _text = text;
+        _typed = TypedTask.Read(text, Reading);
+        _offered = _isUsed ? OfferedPeople.Read(text, Reading) : null;
+        _highlighted = _offered is { IsEverybody: true } ? 0 : -1;
+    }
+
+    private void CloseList() => _offered = null;
+
+    private Task PressAsync(KeyboardEventArgs pressed)
+    {
+        if (_offered is not { } offered)
+            return Task.CompletedTask;
+
+        if (pressed.Key == KeyNames.ESCAPE)
+            CloseList();
+
+        if (!MOVING_KEYS.Contains(pressed.Key))
+            return Task.CompletedTask;
+
+        int count = offered.People.Count;
+        _highlighted = pressed.Key == KeyNames.ARROW_DOWN ? (_highlighted + 1) % count : (Math.Max(_highlighted, 0) + count - 1) % count;
+        return Elements.RevealAsync(TypedPeopleList.OptionIdOf(ListId, offered.People[_highlighted]));
+    }
+
+    private Task PickOfferedAsync(PersonSummary person) => _offered is { } offered ? WriteAsync(offered.Name(person, _text)) : Task.CompletedTask;
+
+    /// <summary>Names <paramref name="person" /> in the box in place of the one read.</summary>
+    private Task PickAsync(PersonSummary person) => WriteAsync(_text.Replace(_typed.Person!.Words, TypedPerson.WordsFor(person), StringComparison.Ordinal));
+
+    /// <summary>Leaves <paramref name="words" /> in the name.</summary>
+    private Task KeepAsync(string words)
+    {
+        _kept.Add(words);
+        return WriteAsync(_text);
+    }
+
+    /// <summary>Puts <paramref name="text" /> in the box in place of what is typed there, with the cursor after it.</summary>
+    private async Task WriteAsync(string text)
+    {
+        if (text == Value && text != _text)
+        {
+            await ValueChanged.InvokeAsync(_text);
+            await Task.Yield();
+        }
+
+        _taken = text;
+        Read(text);
+        await ValueChanged.InvokeAsync(text);
+        await Elements.FocusAsync(Id);
+    }
+
+    private async Task LetKeysGoAsync()
+    {
+        if (_heldKeys is not { } held)
+            return;
+
+        _heldKeys = null;
+        await held.DisposeAsync();
+    }
+}

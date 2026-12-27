@@ -3,7 +3,7 @@
 @inject IWidgetNumbersService Numbers
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="team-numbers">
+<WidgetFrame Id="team-numbers" IsQuiet="_teams is [] or [{ IsNone: true }]">
     <RefusalAlert Refusal="Refusal"/>
     @switch (_teams)
     {
@@ -12,6 +12,9 @@
             break;
         case []:
             <EmptyLine Id="team-numbers-empty" Text="@Localizer["NoTeamsForNumbers"]"/>
+            break;
+        case [{ IsNone: true }]:
+            <EmptyLine Id="team-numbers-none" Text="@Localizer["NoNumbers"]"/>
             break;
         case [var only]:
             <NumberTiles Id="team-number" Numbers="CountedNumber.ListOf(only, Localizer)"/>

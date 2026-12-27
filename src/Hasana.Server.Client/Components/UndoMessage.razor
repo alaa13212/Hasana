@@ -5,12 +5,15 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Shortcuts
 @using Hasana.Server.Client.Undo
 @using Microsoft.AspNetCore.Components.Sections
 @inject IUndoOffers UndoOffers
 @inject ITaskUndoService UndoService
 @inject ITaskDateService DateService
 @inject IOrganisationSettingsService SettingsService
+@inject IShownBefore Before
+@inject IShortcuts Toasts
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -66,22 +69,74 @@
 
     private async Task ShowAsync(UndoOffer offer)
     {
-        Guid? replaced = _offer?.UndoToken;
-        _offer = offer;
-        _reason = new DateChangeReasonForm { UndoToken = offer.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
+        UndoOffer? replaced = _offer;
         _refusal = null;
-        _isReasonFocused = false;
-        _isReasonSaved = false;
+        Task taking = TakeAsync(offer);
         RestartCountdown();
         StateHasChanged();
-        if (replaced is { } token)
-            await ReportClosedAsync(token);
+        Task closing = replaced is null ? Task.CompletedTask : ReportClosedAsync(replaced);
+        await taking;
+        if (offer.Answer is { } answer)
+            await AwaitAnswerAsync(offer, answer);
+        else if (offer.Change is { } change)
+            await WithdrawOnceRefusedAsync(offer, change);
 
+        await closing;
+    }
+
+    /// <summary>Shows <paramref name="offer" />, with the reasons to pick from when it asks for one.</summary>
+    private async Task TakeAsync(UndoOffer offer)
+    {
+        _offer = offer;
+        _reason = new DateChangeReasonForm { UndoToken = offer.UndoToken ?? Guid.Empty, ReasonPreset = string.Empty };
+        _isReasonFocused = false;
+        _isReasonSaved = false;
         if (offer is not { UndoToken: not null, IsReasonAsked: true })
             return;
 
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
         StateHasChanged();
+    }
+
+    /// <summary>Shows <paramref name="offer" /> as the server's <paramref name="answer" /> has it while it still stands; nothing when that offers no Undo or the change was refused, which whoever made it tells.</summary>
+    private async Task AwaitAnswerAsync(UndoOffer offer, Task<UndoOffer?> answer)
+    {
+        await Task.WhenAny(answer);
+        if (_offer != offer)
+            return;
+
+        if (answer.IsCompletedSuccessfully && answer.Result is { } answered)
+        {
+            Task taking = TakeAsync(answered with { Change = offer.Change });
+            StateHasChanged();
+            await taking;
+            return;
+        }
+
+        Withdraw(offer);
+    }
+
+    /// <summary>Shows <paramref name="offer" /> no more when the server refuses its <paramref name="change" />, which whoever made it tells.</summary>
+    private async Task WithdrawOnceRefusedAsync(UndoOffer offer, SentChange change)
+    {
+        await Task.WhenAny(change.Sending);
+        if (change.HasFailed && _offer == offer)
+            Withdraw(offer);
+    }
+
+    private void Withdraw(UndoOffer offer)
+    {
+        _countdown.Stop();
+        _offer = null;
+        Release(offer);
+        StateHasChanged();
+    }
+
+    /// <summary>Has the change of <paramref name="offer" /> be offered no more.</summary>
+    private static void Release(UndoOffer offer)
+    {
+        if (offer.Change is { } change)
+            change.IsOffered = false;
     }
 
     /// <summary>The words of <paramref name="offer" />, its details and its buttons.</summary>
@@ -112,7 +167,7 @@
                         }
                         else if (offer.Status is { } status)
                         {
-                            <p class="text-sm font-semibold">@StatusSentence(status)</p>
+                            <p class="text-sm font-semibold">@StatusSentence(status, offer.StatusBefore)</p>
                         }
                         @if (offer.TaskName is { } taskName)
                         {
@@ -163,9 +218,11 @@
         return Localizer.WithUserText("AssignedToPerson", assignment.TeamName ?? string.Empty);
     }
 
-    private string StatusSentence(WorkStatus status) => status switch
+    private string StatusSentence(WorkStatus status, WorkStatus? before) => status switch
     {
         WorkStatus.Done => Localizer["TaskMarkedComplete"],
+        WorkStatus.InProgress => Localizer["TaskMarkedInProgress"],
+        WorkStatus.ToDo when before == WorkStatus.InProgress => Localizer["TaskMarkedNotStarted"],
         WorkStatus.Rejected => Localizer["TaskDeclined"],
         _ => Localizer["TaskReopened"],
     };
@@ -214,19 +271,59 @@
 
         _countdown.Stop();
         _refusal = null;
+        _offer = null;
+        Task undoing = offer.Change?.UndoAsync(() => SendUndoAsync(offer)) ?? SendUndoAsync(offer);
+        if (offer.IsOfShiftsAlone && offer.Dates is { } dates)
+            ShowShiftsBack(dates.Shifted, undoing);
+
+        _ = FollowAsync(offer, undoing);
         try
         {
-            await (offer.PutBack?.Invoke() ?? UndoService.UndoAsync(offer.UndoToken!.Value, CancellationToken.None));
+            await undoing;
+            Release(offer);
         }
-        catch (RefusedException refused)
+        catch (Exception failure)
         {
-            _refusal = refused.Reason;
-            RestartCountdown();
-            return;
-        }
+            if (_offer is null)
+            {
+                _offer = offer;
+                _refusal = (failure as RefusedException)?.Reason;
+                RestartCountdown();
+            }
+            else if (failure is RefusedException refused)
+                Toasts.Say(Localizer["NotUndone", Localizer.Name(refused.Reason)]);
 
-        if (_offer == offer)
-            _offer = null;
+            if (failure is not RefusedException)
+                throw;
+        }
+    }
+
+    /// <summary>Undoes the change of <paramref name="offer" /> on the server, once that took it.</summary>
+    private async Task SendUndoAsync(UndoOffer offer)
+    {
+        if (offer.PutBack is { } putBack)
+            await putBack();
+        else
+            await UndoService.UndoAsync(await offer.ReadTokenAsync() ?? throw new RefusedException(Refusal.UndoExpired), CancellationToken.None);
+    }
+
+    /// <summary>Shows the tasks of <paramref name="shifted" /> on the dates they had until <paramref name="undoing" /> fails.</summary>
+    private void ShowShiftsBack(IReadOnlyList<ShiftedTask> shifted, Task undoing)
+    {
+        foreach (ShiftedTask task in shifted)
+            Before.Follow(new SentRowChange(new RowChange(task.TaskId, row => row.Dated(task.Start.IsMoved ? task.Start.From : row.StartDate, task.Due.IsMoved ? task.Due.From : row.DueDate)), undoing), null);
+    }
+
+    /// <summary>Runs what <paramref name="offer" /> has run as <paramref name="undoing" /> begins, which tells of its refusal itself.</summary>
+    private static async Task FollowAsync(UndoOffer offer, Task undoing)
+    {
+        try
+        {
+            await (offer.OnUndo?.Invoke(undoing) ?? Task.CompletedTask);
+        }
+        catch (RefusedException)
+        {
+        }
     }
 
     private async Task CloseAsync()
@@ -236,16 +333,17 @@
 
         _countdown.Stop();
         _offer = null;
-        if (offer.UndoToken is { } token)
-            await ReportClosedAsync(token);
+        await ReportClosedAsync(offer);
     }
 
-    /// <summary>Tells the server the offer is closed, so it sends what it holds.</summary>
-    private async Task ReportClosedAsync(Guid token)
+    /// <summary>Tells the server that <paramref name="offer" /> is closed, which sends what it holds.</summary>
+    private async Task ReportClosedAsync(UndoOffer offer)
     {
+        Release(offer);
         try
         {
-            await UndoService.CloseAsync(token, CancellationToken.None);
+            if (await offer.ReadTokenAsync() is { } token)
+                await UndoService.CloseAsync(token, CancellationToken.None);
         }
         catch (Exception exception) when (exception is HttpRequestException or RefusedException)
         {

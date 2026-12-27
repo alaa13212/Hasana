@@ -17,9 +17,12 @@ internal sealed class ProjectOwners(HasanaDbContext db, ITeamRights rights) : IP
         if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 
-        if (!Project.CanBeOwner(await rights.GetAsync(personId, teamId, cancellationToken)))
+        if (!await MayOwnAsync(personId, teamId, cancellationToken))
             throw new RefusedException(Refusal.ProjectOwnerNotInTeam);
     }
+
+    public async Task<bool> MayOwnAsync(long personId, long teamId, CancellationToken cancellationToken) =>
+        Project.CanBeOwner(await rights.GetAsync(personId, teamId, cancellationToken));
 
     public async Task<IReadOnlyList<PersonSummary>> ReadCandidatesAsync(long teamId, CancellationToken cancellationToken)
     {

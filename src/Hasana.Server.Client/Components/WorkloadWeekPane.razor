@@ -32,26 +32,31 @@
                             <a class="link" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
                         </p>
                     }
-                    else if (task.Kind == WorkloadTaskKind.InView && _choices.TryGetValue(task.TaskId!.Value, out WorkloadMoveChoices? choices))
-                    {
-                        <div class="flex flex-wrap gap-2">
-                            <ActionButton Id="@($"week-earlier-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekEarlier"]" IsDisabled="choices.DatesRefusal is not null"
-                                          OnClick="() => MoveAsync(task, -WorkingCalendar.DAYS_IN_WEEK)"/>
-                            <ActionButton Id="@($"week-later-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekLater"]" IsDisabled="choices.DatesRefusal is not null"
-                                          OnClick="() => MoveAsync(task, WorkingCalendar.DAYS_IN_WEEK)"/>
-                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(_reassigning == task.TaskId ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
-                                          IsDisabled="choices.Seats.All(choice => choice.Seat == Pick.Seat)" aria-expanded="@(_reassigning == task.TaskId ? "true" : "false")" OnClick="() => ToggleReassign(task)"/>
-                        </div>
-                        <RefusalAlert Refusal="choices.DatesRefusal" IsSmall="true"/>
-                        @if (_reassigning == task.TaskId)
-                        {
-                            <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
-                                              OnPicked="seat => ReassignAsync(task, seat)"/>
-                        }
-                    }
                     else if (task.TaskId is { } refusedId && _refusals.TryGetValue(refusedId, out Refusal taskRefusal))
                     {
                         <RefusalAlert Refusal="taskRefusal" IsSmall="true"/>
+                    }
+                    else if (task.Kind == WorkloadTaskKind.InView)
+                    {
+                        WorkloadMoveChoices? choices = _choices.GetValueOrDefault(task.TaskId!.Value);
+                        <div class="flex flex-wrap gap-2">
+                            <ActionButton Id="@($"week-earlier-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekEarlier"]" IsDisabled="choices?.DatesRefusal is not null"
+                                          OnClick="() => MoveAsync(task, -WorkingCalendar.DAYS_IN_WEEK)"/>
+                            <ActionButton Id="@($"week-later-{task.TaskId}")" Class="btn-sm" Text="@Localizer["WeekLater"]" IsDisabled="choices?.DatesRefusal is not null"
+                                          OnClick="() => MoveAsync(task, WorkingCalendar.DAYS_IN_WEEK)"/>
+                            <ActionButton Id="@($"reassign-{task.TaskId}")" Class="@($"btn-sm {(_reassigning == task.TaskId ? "btn-active" : null)}")" Text="@Localizer["Reassign"]"
+                                          IsDisabled="choices?.Seats.All(choice => choice.Seat == Pick.Seat) == true" aria-expanded="@(_reassigning == task.TaskId ? "true" : "false")" OnClick="() => ToggleReassign(task)"/>
+                        </div>
+                        <RefusalAlert Refusal="choices?.DatesRefusal" IsSmall="true"/>
+                        @if (_reassigning == task.TaskId && choices is null)
+                        {
+                            <Loading RowCount="2"/>
+                        }
+                        else if (_reassigning == task.TaskId)
+                        {
+                            <WorkloadSeatList Workload="Workload" TaskId="task.TaskId!.Value" Choices="choices!" Week="Pick.Week" Label="@Localizer["Reassign"]" Excluded="Pick.Seat"
+                                              OnPicked="seat => ReassignAsync(task, seat)"/>
+                        }
                     }
                 </WorkloadTaskCard>
             }
@@ -108,7 +113,11 @@
         WorkloadTaskQuery[] queries = Movable().Select(task => new WorkloadTaskQuery { Scope = Workload.Scope, TaskId = task.TaskId!.Value }).ToArray();
         Dictionary<long, WorkloadMoveChoices> choices = new();
         Dictionary<long, Refusal> refusals = new();
-        foreach (WorkloadTaskQuery query in queries)
+        await Task.WhenAll(queries.Select(ReadChoicesAsync));
+        _choices = choices;
+        _refusals = refusals;
+
+        async Task ReadChoicesAsync(WorkloadTaskQuery query)
         {
             try
             {
@@ -119,9 +128,6 @@
                 refusals[query.TaskId] = refused.Reason;
             }
         }
-
-        _choices = choices;
-        _refusals = refusals;
     }
 
     /// <summary>The week's tasks that move from the Workload.</summary>

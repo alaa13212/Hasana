@@ -2,13 +2,20 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="@Id">
-    <h2 class="agenda-heading" aria-current="@(IsThisWeek ? "date" : null)">
-        @Heading
-        @if (IsThisWeek)
+    <div class="agenda-head">
+        <h2 class="agenda-heading" aria-current="@(IsThisWeek ? "date" : null)">
+            @Heading
+            @if (IsThisWeek)
+            {
+                <span class="badge badge-primary badge-sm">@Localizer["RelativeDayThisWeek"]</span>
+            }
+        </h2>
+        @if (Tools is not null)
         {
-            <span class="badge badge-primary badge-sm">@Localizer["RelativeDayThisWeek"]</span>
+            <div class="agenda-tools">@Tools</div>
         }
-    </h2>
+    </div>
+    @ChildContent
     <ul>
         @foreach (AgendaEntry entry in Entries)
         {
@@ -28,6 +35,14 @@
     /// <summary>The name of the week, the day or the unscheduled tasks.</summary>
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the section offers, at the end of its heading; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>What stands between the heading and the tasks; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 
     /// <summary>Whether the section is the week it is now.</summary>
     [Parameter]

@@ -48,6 +48,14 @@ public sealed record PortfolioProjectRow(
             Goals = listing.Goals,
         };
 
+    /// <summary>The row of <paramref name="project" /> just added, which the portfolio lists by no id yet.</summary>
+    public static PortfolioProjectRow FromAdded(ProjectSummary project) =>
+        new(0, project.Id, project.Name, project.Visibility, project.TeamName, ProjectHeadline.From(project), PortfolioProjectFacts.From(project), [])
+        {
+            TeamId = project.TeamId,
+            CanEdit = project.CanEdit,
+        };
+
     /// <summary>The row once <paramref name="edit" /> is made to its project.</summary>
     public PortfolioProjectRow With(ProjectEditBase edit) => this with { Headline = Headline.With(edit), Facts = Facts.With(edit) };
 }

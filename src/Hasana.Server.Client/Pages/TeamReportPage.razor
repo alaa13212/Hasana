@@ -13,14 +13,14 @@
 {
     <RefusalAlert Refusal="Refusal"/>
 }
-else if (_teams.FirstOrDefault(item => item.Id == TeamId) is not { } team)
+else if (Teams.FirstOrDefault(item => item.Id == TeamId) is not { } team)
 {
-    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
 }
 else
 {
     <PaneLayout>
-        <TeamHead Team="team" Teams="_teams" Selected="TeamView.Report"/>
+        <TeamHead Team="team" Teams="Teams" Selected="TeamView.Report"/>
         <PageTitle>@Localizer["ReportOf", team.Name.Isolated()]</PageTitle>
         <ReportSheet Picked="Picked" Dates="Report?.Dates" IsReading="IsReading" Refusal="Refusal">
             <ReportBody Report="Report!" Counted="Counted"/>
@@ -30,22 +30,33 @@ else
 
 @code {
     /// <summary>Where a team's Report lives.</summary>
-    public const string ROUTE = "/teams/{TeamId:long}/report";
+    public const string ROUTE = "/teams/{TeamId:long}/" + SEGMENT;
 
-    private IReadOnlyList<TeamSummary> _teams = [];
+    /// <summary>The last segment of the path of a team's Report.</summary>
+    public const string SEGMENT = "report";
+
+    private readonly ShownWithChanges<TeamList> _teams;
 
     /// <summary>The id of the team the Report is on.</summary>
     [Parameter]
     public long TeamId { get; set; }
 
+    private IReadOnlyList<TeamSummary> Teams => _teams.Shown?.Teams ?? [];
+
     protected override ReportSubject? Subject => new ReportSubject(ReportSubjectKind.Team, TeamId);
 
+    public TeamReportPage() => _teams = new ShownWithChanges<TeamList>(StateHasChanged);
+
     /// <summary>The address of a team's Report.</summary>
-    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/report";
+    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/{SEGMENT}";
+
+    protected override void OnInitialized() => _teams.Resume(Before, TeamsPage.ROUTE);
 
     protected override async Task<WorkReport> ReadReportAsync(ReportQuery query, CancellationToken cancellationToken)
     {
-        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
-        return await Reports.GetTeamAsync(TeamId, query, cancellationToken);
+        Task teams = _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+        WorkReport report = await Reports.GetTeamAsync(TeamId, query, cancellationToken);
+        await teams;
+        return report;
     }
 }

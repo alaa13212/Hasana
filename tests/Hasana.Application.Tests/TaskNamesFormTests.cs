@@ -10,11 +10,11 @@ public sealed class TaskNamesFormTests
 
     [Fact]
     public void Quick_add_of_several_tasks_carries_every_other_answer_of_quick_add_of_one() =>
-        AssertCarried(new QuickAddForm { ProjectId = 3, SectionId = 4, OwnDueDate = DUE }, form => QuickAddManyForm.Of(form, ["Shade"]));
+        AssertCarried(new QuickAddForm { ProjectId = 3, SectionId = 4, OwnDueDate = DUE, AssigneeId = 5, DueDate = DUE }, form => QuickAddManyForm.Of(form, ["Shade"]));
 
     [Fact]
     public void Adding_several_subtasks_carries_every_other_answer_of_adding_one() =>
-        AssertCarried(new NewSubtaskForm { ParentId = 3, SectionId = 4 }, form => NewSubtasksForm.Of(form, ["Shade"]));
+        AssertCarried(new NewSubtaskForm { ParentId = 3, SectionId = 4, AssigneeId = 5, DueDate = new DateOnly(2026, 12, 9) }, form => NewSubtasksForm.Of(form, ["Shade"]));
 
     /// <summary>Checks that <paramref name="one" />, filled in but for its name, gives each answer to the form for several.</summary>
     private static void AssertCarried<TOne, TMany>(TOne one, Func<TOne, TMany> convert) where TMany : TaskNamesFormBase

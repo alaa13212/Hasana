@@ -75,6 +75,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The rows or cards as Shortcuts and a Selection act on them.</summary>
     protected RowHighlight Highlight { get; set; } = null!;
 
+    /// <summary>What reads the reader's rights to the rows or cards.</summary>
+    protected TaskRowEditing? Editing { get; set; }
+
+    /// <summary>The read the tasks came with, whatever was changed here since.</summary>
+    protected object Source => Changes.Read ?? Detail;
+
+    /// <summary>Every task of the project.</summary>
+    protected IEnumerable<TaskRow> AllTasks => Detail.Sections.SelectMany(section => section.Tasks);
+
     /// <summary>The page as a Selection on it moves between its sections.</summary>
     protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
 
@@ -132,11 +141,11 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
-    /// <summary>Shows the task <paramref name="form" /> adds at the end of its section at once and adds it; whether it was accepted.</summary>
-    protected async Task<bool> AddTaskAsync(QuickAddForm form)
+    /// <summary>Shows <paramref name="task" /> at the end of its section at once and adds it; whether it was accepted.</summary>
+    protected async Task<bool> AddTaskAsync(AddedTask task)
     {
-        TaskRow added = TaskRow.BeingAdded(--_lastAddingId, form.Name.Trim());
-        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(form.SectionId, added), () => TaskService.QuickAddAsync(form, CancellationToken.None)));
+        TaskRow added = task.RowAs(--_lastAddingId);
+        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
         return Refusal is null;
     }
 
@@ -156,6 +165,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
 
+    /// <summary>The id of the task that pressing <paramref name="task" /> opens; null while it is still being added.</summary>
+    protected static long? OpenedId(TaskRow task) => task.IsBeingAdded ? null : task.Id;
+
     /// <summary>Opens <paramref name="task" /> beside the layout, once it was added.</summary>
     protected Task OpenAsync(TaskRow task) => task.IsBeingAdded ? Task.CompletedTask : OnOpen.InvokeAsync(task.Id);
 
@@ -166,7 +178,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected bool CanComplete(TaskRow task) => !task.IsBeingAdded && (Detail.CanEdit || (Me is not null && task.Assignee?.Id == Me.Id));
 
     /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
-    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsTask = true, IsOpen = task.Id == OpenTaskId };
+    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id))
+    {
+        IsTask = true,
+        IsOpen = task.Id == OpenTaskId,
+        Tell = () => ToldTask.Of(task, Detail.Id) is { } told ? told with { CanChange = CanComplete(task), Rights = RightsTo(task) } : null,
+    };
+
+    /// <summary>What the reader may do to <paramref name="task" /> from its row or card; null while that is not known.</summary>
+    protected TaskRowRights? RightsTo(TaskRow task) => Editing?.RightsTo(task);
 
     /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
     protected ShortcutTarget Movable(ShortcutTarget row) =>
@@ -244,7 +264,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     }
 
     /// <summary>Shows <paramref name="change" /> at once and runs <paramref name="send" />.</summary>
-    protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithRow(change), send);
+    protected Task ChangeRowAsync(RowChange change, Func<Task> send) => Changes.MakeRowAsync(change, send);
 
     /// <summary>Shows <paramref name="change" /> of the Selection at once and runs <paramref name="send" />.</summary>
     protected Task ChangeSelectionAsync(SelectionChange change, Func<Task> send) => Changes.MakeAsync(detail => detail.WithSelection(change), send);

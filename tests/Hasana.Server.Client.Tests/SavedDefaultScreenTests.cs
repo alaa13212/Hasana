@@ -159,7 +159,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
         page.Find("#sort-menu").Click();
 
-        page.Find("#task-sort-Position").Change(true);
+        page.Find("#task-sort-Position").Click();
 
         Assert.Contains("sort=Position", Navigation.Uri);
         Assert.Equal(TaskSort.Position, ProjectLoads()[^1].Sort);
@@ -200,7 +200,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
 
         page.Find("#sort-menu").Click();
-        page.Find("#task-sort-DueDate").Change(true);
+        page.Find("#task-sort-DueDate").Click();
 
         Assert.Equal(marked, page.Find("#view-menu-toggle").GetAttribute("aria-label"));
         Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
@@ -279,7 +279,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
         page.Find("#sort-menu").Click();
 
-        page.Find("#task-sort-DueDate").Change(true);
+        page.Find("#task-sort-DueDate").Click();
 
         Assert.Equal(TaskSort.DueDate, Server.Sent<IIntakeService, IntakeQuery>(service => service.GetIntakeAsync(default!, default)).Last().Sort);
         OpenViewMenu(page);

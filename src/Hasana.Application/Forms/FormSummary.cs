@@ -29,4 +29,7 @@ public sealed record FormSummary(long Id, string Name, FormAudience Audience, bo
 
     /// <summary>The summary once <paramref name="audience" /> may send the Form.</summary>
     public FormSummary OpenTo(FormAudience audience) => this with { Audience = audience };
+
+    /// <summary>A copy named <paramref name="name" />, open to nobody, before the server answers.</summary>
+    public FormSummary CopyAs(long id, string name) => this with { Id = id, Name = name, Audience = FormAudience.Nobody, IsOffered = false };
 }

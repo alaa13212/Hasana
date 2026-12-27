@@ -35,7 +35,8 @@ public sealed record GoalSummary(long Id, string Name, long? TeamId, string? Tea
         GoalEditBase.ToName named => this with { Name = named.Name },
         GoalEditBase.ToOwner named => this with { Owner = named.Owner },
         GoalEditBase.ToPeriod moved => this with { Period = moved.Period, IsOverdue = !IsClosed && moved.Period.IsPastOn(moved.Today) },
-        GoalEditBase.ToStatus said => this with { Status = said.Status },
+        GoalEditBase.ToStatus said => this with { Status = said.Status, IsClosed = !GoalStatusUpdate.IsOpen(said.Status), IsOverdue = IsOverdue && GoalStatusUpdate.IsOpen(said.Status) },
+        GoalEditBase.ToOpen => this with { Status = null, IsClosed = false },
         GoalEditBase.ToVisibility made => this with { Visibility = made.Visibility },
         _ => this,
     };

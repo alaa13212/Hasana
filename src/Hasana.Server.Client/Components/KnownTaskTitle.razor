@@ -1,0 +1,26 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+
+<div class="@($"task-pane-title {(Row?.Status.IsClosed() == true ? "task-done" : null)}")">
+    <p id="known-task-name" class="task-title-input"><UserText Text="@Name"/></p>
+</div>
+<div class="task-status-line">
+    @if (Row is { } row)
+    {
+        <StatusBadge Status="row.Status" TypeName="@row.StatusName"/>
+        @if (row.IsMilestone)
+        {
+            <MilestoneBadge Id="known-task-milestone" IsReached="row.Status.IsReached()" IsLate="row.IsLate"/>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The name of the task, which is still being read.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The row the task was opened from; null when only its name is known.</summary>
+    [Parameter]
+    public TaskRow? Row { get; set; }
+}

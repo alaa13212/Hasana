@@ -4,6 +4,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Reviews;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Server.Client.Components;
@@ -24,6 +25,16 @@ public sealed record FeedEntry(DateTimeOffset At, CommentView? Comment, Activity
 
     /// <summary>Whether the entry is a change to a status that no review or decision gives.</summary>
     private bool IsMoveByHand => Change is { Kind: ActivityKind.StatusChanged, To: { } to } && !Enum.Parse<WorkStatus>(to).IsOnReviewPath();
+
+    /// <summary>Whether the person with <paramref name="personId" /> made the entry themselves, not through an agent.</summary>
+    public bool IsBy(long? personId) => personId is not null && personId == this switch
+    {
+        { Comment.Author: { Kind: ActorKind.Person } author } => author.Id,
+        { Change.Actor: { Kind: ActorKind.Person } actor } => actor.Id,
+        { Step: { GitHubReview: null } step } => (step.Verdict?.Reviewer ?? step.Round.Author).Id,
+        { Decision: { } decision } => (decision.IsAnswer ? decision.Round.Decider! : decision.Round.Author).Id,
+        _ => null,
+    };
 
     public static FeedEntry Of(CommentView comment) => new(comment.CreatedAt, comment, null);
 

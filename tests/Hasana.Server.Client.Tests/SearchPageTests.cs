@@ -44,6 +44,7 @@ public sealed class SearchPageTests : LocalisedContextBase
             new GoalSummary(52, "Own a rig", null, null, null, new GoalYear(new DateOnly(2026, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1), false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true },
         ], 6),
         new SearchGroup<FormResult>([new FormResult(61, "Rig request", "Art", FORM_KEY)], 1),
+        null,
         null);
 
     public SearchPageTests()
@@ -200,6 +201,25 @@ public sealed class SearchPageTests : LocalisedContextBase
         pending.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
         await clicked;
         Assert.Equal(("ToDo", "To do"), (page.Find("#search-check-21").GetAttribute("data-status"), page.Find("#search-task-21 .badge").TextContent));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_found_task_is_assigned_and_dated_in_its_row_by_whoever_may(string code)
+    {
+        UseLanguage(code);
+        TaskResult[] found = [FoundRow(21), FoundRow(22)];
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>(found, 2) });
+        Server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), [new TaskRowRights(21, true, new TaskDateRights(21, true, true, "Design"))]);
+
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#search-task-21 [id^=assignee-of-21]")));
+        Assert.NotEmpty(page.FindAll("#search-task-21 [id^=due-of-21]"));
+        Assert.Empty(page.FindAll("#search-task-22 [id^=assignee-of-22], #search-task-22 [id^=due-of-22]"));
+        AssertFitsAPhone(page);
+
+        static TaskResult FoundRow(long id) => new(id, "Set up the rig", WorkStatus.ToDo, 1, "Spring release") { Row = new TaskRow(id, "Set up the rig", WorkStatus.ToDo, 0), CanChange = true };
     }
 
     [Theory]
@@ -408,6 +428,57 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.EndsWith("/search?q=rig&scope=project%3A1", navigation.Uri);
     }
 
+    [Theory]
+    [InlineData("en", "Comment", "Nothing here matches “rig”. Found elsewhere:")]
+    [InlineData("ar", "تعليق", "لا شيء هنا يطابق «rig». وُجد في أماكن أخرى:")]
+    public void A_task_found_by_another_text_than_its_name_says_which_and_near_ones_are_called_so(string code, string place, string near)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        TaskResult commented = new(21, "Returns", WorkStatus.ToDo, 1, "Spring release") { Excerpt = new SearchExcerpt(SearchPlace.Comment, "The ", "rig", " is late") };
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.NearestOf(NearMatch.Elsewhere, new SearchGroup<TaskResult>([commented], 1)));
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        TypeRig(box, clock);
+        box.WaitForAssertion(() => Assert.Equal(near, WithoutIsolation(box.Find("#search-finds-near").TextContent)));
+        Assert.Equal($"{place}The rig is late", box.Find("#search-find-0 .found-excerpt").TextContent);
+        Assert.Equal("rig", box.Find("#search-find-0 mark").TextContent);
+        Assert.True(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)).Last().ShouldGuide);
+
+        IRenderedComponent<SearchPage> page = Show($"{SearchPage.ROUTE}?q=rig&scope=project%3A2");
+        page.WaitForAssertion(() => Assert.StartsWith(near, WithoutIsolation(page.Find("#search-near").TextContent)));
+        Assert.Equal("/search?q=rig", page.Find("#search-everywhere").GetAttribute("href"));
+        Assert.Equal($"{place}The rig is late", page.Find("#search-task-21 .found-excerpt").TextContent);
+        Assert.Empty(page.FindAll("#search-empty"));
+    }
+
+    [Theory]
+    [InlineData("?q=rig&scope=project%3A2", "Nothing matches “rig”.")]
+    [InlineData("?scope=project%3A2", "No tasks match this filter.")]
+    public void A_search_within_a_place_that_finds_nothing_names_the_words_it_looked_for(string address, string expected)
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+
+        IRenderedComponent<SearchPage> page = Show(SearchPage.ROUTE + address);
+
+        page.WaitForAssertion(() => Assert.Equal(expected, WithoutIsolation(page.Find("#search-empty").TextContent)));
+    }
+
+    [Fact]
+    public void Words_that_find_nothing_at_all_say_so_under_the_box()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        TypeRig(box, clock);
+
+        box.WaitForAssertion(() => Assert.Equal("Nothing found. Try fewer words.", box.Find("#search-finds-none").TextContent));
+    }
+
     [Fact]
     public void Escape_and_emptying_the_box_close_what_was_found()
     {
@@ -473,6 +544,8 @@ public sealed class SearchPageTests : LocalisedContextBase
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);
         return Render<SearchPage>();
     }
+
+    private static string WithoutIsolation(string text) => text.Trim().Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
 
     private static void TypeRig(IRenderedComponent<SearchBox> box, FakeTimeProvider clock)
     {

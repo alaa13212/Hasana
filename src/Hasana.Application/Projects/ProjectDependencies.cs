@@ -38,6 +38,13 @@ public sealed record ProjectDependencies
         TaskIdsWaitingOnPrivate = readout.TaskIdsWaitingOnPrivate,
         ChangeableTaskIds = readout.ChangeableTaskIds,
     };
+
+    /// <summary>The dependencies with <paramref name="line" /> in place of the one between the same tasks the same way, if any.</summary>
+    public ProjectDependencies With(DependencyLine line) => this with { Lines = [.. Without(line).Lines, line] };
+
+    /// <summary>The dependencies without the one between the tasks of <paramref name="line" /> the same way.</summary>
+    public ProjectDependencies Without(DependencyLine line) =>
+        this with { Lines = Lines.Where(other => (other.BlockingTaskId, other.BlockedTaskId) != (line.BlockingTaskId, line.BlockedTaskId)).ToList() };
 }
 
 /// <summary>What is read for the dependencies of the tasks a project shows, its outside tasks in any order.</summary>

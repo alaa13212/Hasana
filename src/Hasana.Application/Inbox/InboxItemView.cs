@@ -26,6 +26,10 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? TaskProjectId { get; init; }
 
+    /// <summary>The note the Review round the item is about was asked with; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Note { get; init; }
+
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
 
@@ -43,5 +47,6 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
             TaskProject = readout.PageProjectName,
             TaskProjectId = item.ProjectId is null || item.ProjectId == readout.PageProjectId ? null : readout.PageProjectId,
             Group = readout.Group,
+            Note = readout.Note,
         };
 }

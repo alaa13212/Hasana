@@ -213,7 +213,7 @@ function releaseShift({ key }, last) {
 }
 
 function nameOf(row) {
-    return row?.querySelector(ROW_NAME) ?? row?.querySelector(ROW_OPENER);
+    return row?.querySelector(ROW_NAME) ?? (row?.matches(ROW_OPENER) ? row : row?.querySelector(ROW_OPENER));
 }
 
 function isStroke(key, stroke) {

@@ -77,6 +77,9 @@ public sealed record DeliverableView(
             ApprovalsAsked: form.ApprovalsAsked, Team: asking.Team, IsPending: true, DueDate: form.DueDate, TypeId: form.TypeId, Kind: asking.Kind, Link: form.Link);
     }
 
+    /// <summary>The deliverable whose current round has <paramref name="note" /> of its Author's to the reviewers.</summary>
+    public DeliverableView Noting(string note) => this with { Rounds = [.. Rounds.SkipLast(1), Rounds[^1].Noting(note)] };
+
     /// <summary>The deliverable with <paramref name="verdict" /> given by its reader, who answers no more unless it is a comment alone; as it is when it holds that verdict.</summary>
     public DeliverableView Answered(VerdictView verdict)
     {

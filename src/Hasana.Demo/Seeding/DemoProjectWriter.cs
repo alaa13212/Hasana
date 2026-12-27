@@ -1,5 +1,6 @@
 using Hasana.Application.Forms;
 using Hasana.Application.Likes;
+using Hasana.Application.Pins;
 using Hasana.Application.Projects;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -37,7 +38,7 @@ internal sealed class DemoProjectWriter(DemoScript script, DemoProject project)
 
         script.ReadyAt[project.Key] = _thread.Last;
         foreach (string person in project.PinnedBy)
-            _thread.Then(new DemoDeed(person, $"pin {project.Name}", services => services.GetRequiredService<IProjectService>().PinProjectAsync(Id, default)));
+            _thread.Then(new DemoDeed(person, $"pin {project.Name}", services => services.GetRequiredService<IPinService>().PinAsync(NewPinForm.OfProject(Id), default)));
 
         foreach (DemoStatusUpdate update in project.Updates.OrderBy(update => update.Day))
             WriteUpdate(update);

@@ -46,6 +46,12 @@
 {
     <ActionButton Id="@($"restore-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["RestoreComment"]" OnClick="() => ChangeAsync(OnRestore)"/>
 }
+else if (OnQuote.HasDelegate && Comment is { IsOwn: false, IsDeleted: false, Id: > 0 })
+{
+    <div class="comment-actions">
+        <ActionButton Id="@($"quote-{IdPrefix}-{Comment.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["QuoteComment"]" AriaLabel="@Localizer["QuoteCommentLabel", AuthorName.Isolated()]" OnClick="() => OnQuote.InvokeAsync(Comment)"/>
+    </div>
+}
 else if (Comment.IsOwn && _edited is null)
 {
     <div class="comment-actions">
@@ -94,6 +100,10 @@ else if (Comment.IsOwn && _edited is null)
     /// <summary>Shows and sends the new words of the comment, failing when they are refused; null where comments are not edited.</summary>
     [Parameter]
     public Func<CommentEdit, Task>? OnEdit { get; set; }
+
+    /// <summary>Runs with someone else's comment when the person quotes it to answer; without it none is quoted.</summary>
+    [Parameter]
+    public EventCallback<CommentView> OnQuote { get; set; }
 
     /// <summary>Runs with the comment's id when someone who may deletes it.</summary>
     [Parameter]

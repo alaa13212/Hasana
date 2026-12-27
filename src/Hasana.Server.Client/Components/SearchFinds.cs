@@ -6,12 +6,21 @@ namespace Hasana.Server.Client.Components;
 /// <summary>What the words typed in the search box find, listed under it to open at once, and the line the next Enter follows.</summary>
 public sealed class SearchFinds(ISearchService searching)
 {
+    /// <summary>How many tasks of one place are listed at most.</summary>
+    private const int MOST_TASKS = 8;
+
     private long _version;
 
     /// <summary>The words <see cref="Items" /> are found by; null while nothing is listed.</summary>
     public string? Words { get; private set; }
 
     public IReadOnlyList<FoundItem> Items { get; private set; } = [];
+
+    /// <summary>What the tasks listed are when nothing is what the words ask for; null when they are.</summary>
+    public NearMatch? Near { get; private set; }
+
+    /// <summary>Whether the words found nothing of any kind, not even something near.</summary>
+    public bool IsNothing { get; private set; }
 
     /// <summary>The index of the item the next Enter opens; -1 for all the results.</summary>
     public int Highlighted { get; private set; } = -1;
@@ -26,7 +35,7 @@ public sealed class SearchFinds(ISearchService searching)
         SearchResults found;
         try
         {
-            found = await searching.SearchAsync(new SearchForm { Text = words, Scope = scope }, CancellationToken.None);
+            found = await searching.SearchAsync(new SearchForm { Text = words, Scope = scope, Count = MOST_TASKS, ShouldGuide = true }, CancellationToken.None);
         }
         catch (RefusedException)
         {
@@ -37,6 +46,8 @@ public sealed class SearchFinds(ISearchService searching)
             return;
 
         Items = FoundItem.ListOf(found, words);
+        Near = found.Near;
+        IsNothing = found.IsEmpty;
         Words = words;
         Highlighted = -1;
     }
@@ -50,6 +61,8 @@ public sealed class SearchFinds(ISearchService searching)
         _version++;
         Words = null;
         Items = [];
+        Near = null;
+        IsNothing = false;
         Highlighted = -1;
     }
 }

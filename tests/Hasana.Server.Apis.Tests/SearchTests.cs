@@ -1,9 +1,9 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
 using Hasana.Application.PrivateNotes;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -67,6 +67,58 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
 
         foreach (string words in new[] { "alpha", "gateway", "reminder", "contract", "wireframes", "braces", "vendor", "acme", "zebra" })
             Assert.Equal([task], await TaskIdsAsync(_omar, words));
+    }
+
+    [Fact]
+    public async Task A_guided_search_says_where_each_task_has_a_word_its_name_lacks()
+    {
+        long described = await _mona.QuickAddAsync(_public, "Alpha");
+        await _mona.DescribeAsync(described, "Connect the **payment** gateway");
+        long commented = await _mona.QuickAddAsync(_public, "Beta payment");
+        await CommentAsync(commented, "The gateway is slow");
+        long attached = await _mona.QuickAddAsync(_public, "Gamma");
+        await UploadAsync(attached, "gateway_plan.pdf");
+        long named = await _mona.QuickAddAsync(_public, "Gateway");
+        long reviewed = await _mona.QuickAddAsync(_public, "Delta");
+        await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = reviewed, Deliverables = [new DeliverableForm { Name = "Gateway drawing", ReviewerIds = [_lina.Id] }] }, Ct);
+        long decided = await _mona.QuickAddAsync(_public, "Epsilon");
+        await _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = decided, Question = "Which gateway?", DeciderId = _lina.Id }, Ct);
+        long valued = await _mona.QuickAddAsync(_public, "Zeta");
+        long field = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _public, Name = "Part" }, Ct);
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = valued, FieldId = field, Text = "Gateway Ltd" }, Ct);
+
+        Dictionary<long, SearchExcerpt?> found = (await SearchAsync(_omar, new SearchForm { Text = "gateway", Kind = SearchKind.Task, ShouldGuide = true })).Tasks.Items.ToDictionary(task => task.Id, task => task.Excerpt);
+
+        Assert.Equal(new SearchExcerpt(SearchPlace.Description, "Connect the payment ", "gateway", string.Empty), found[described]);
+        Assert.Equal(new SearchExcerpt(SearchPlace.Comment, "The ", "gateway", " is slow"), found[commented]);
+        Assert.Equal(new SearchExcerpt(SearchPlace.Attachment, string.Empty, "gateway", "_plan.pdf"), found[attached]);
+        Assert.Equal(new SearchExcerpt(SearchPlace.Review, string.Empty, "Gateway", " drawing"), found[reviewed]);
+        Assert.Equal(new SearchExcerpt(SearchPlace.Decision, "Which ", "gateway", "?"), found[decided]);
+        Assert.Equal(new SearchExcerpt(SearchPlace.Field, string.Empty, "Gateway", " Ltd"), found[valued]);
+        Assert.Null(found[named]);
+        Assert.All((await SearchAsync(_omar, "gateway")).Tasks.Items, task => Assert.Null(task.Excerpt));
+    }
+
+    [Fact]
+    public async Task A_guided_search_that_finds_nothing_shows_the_nearest_tasks_the_searcher_may_read()
+    {
+        long both = await _mona.QuickAddAsync(_public, "Weekly backup check");
+        long one = await _mona.QuickAddAsync(_public, "Backup the server");
+        await _mona.QuickAddAsync(_public, "Order lunch");
+        await _mona.QuickAddAsync(_private, "Backup check of secrets");
+
+        SearchResults near = await SearchAsync(_omar, new SearchForm { Text = "backup chek", ShouldGuide = true });
+        Assert.Equal(NearMatch.Similar, near.Near);
+        Assert.Equal([both, one], near.Tasks.Items.Select(task => task.Id));
+
+        Assert.Equal([both], (await SearchAsync(_omar, new SearchForm { Text = "wekly", ShouldGuide = true })).Tasks.Items.Select(task => task.Id));
+        long swapped = await _mona.QuickAddAsync(_public, "Send the emails");
+        Assert.Equal([swapped], (await SearchAsync(_omar, new SearchForm { Text = "emials", ShouldGuide = true })).Tasks.Items.Select(task => task.Id));
+        Assert.True((await SearchAsync(_omar, "backup chek")).IsEmpty);
+        SearchResults nothing = await SearchAsync(_omar, new SearchForm { Text = "zzqx", ShouldGuide = true });
+        Assert.Null(nothing.Near);
+        Assert.True(nothing.IsEmpty);
+        Assert.Null((await SearchAsync(_omar, new SearchForm { Text = "backup", ShouldGuide = true })).Near);
     }
 
     [Fact]
@@ -506,7 +558,7 @@ public sealed class SearchTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_found_project_says_whether_the_searcher_pinned_it()
     {
         long other = await _mona.CreateProjectAsync("Spring fair", _art);
-        await _workspace.Server.Api<IProjectService>(_omar.Browser).PinProjectAsync(other, Ct);
+        await _workspace.Server.Api<IPinService>(_omar.Browser).PinAsync(NewPinForm.OfProject(other), Ct);
 
         SearchResults found = await SearchAsync(_omar, "spring");
 

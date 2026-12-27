@@ -16,6 +16,9 @@ public sealed record PushSetup(string? PublicKey, bool IsOnHere, IReadOnlyList<P
         {
             IsOffForEveryone = readout.IsOffForEveryone,
         };
+
+    /// <summary>The setup without <paramref name="device" />.</summary>
+    public PushSetup Without(PushDeviceView device) => this with { IsOnHere = IsOnHere && !device.IsHere, Devices = Devices.Where(other => other.Id != device.Id).ToList() };
 }
 
 /// <summary>Hasana's public key, null while it cannot send push, the calling browser and the moment, and whether push is off for everyone.</summary>

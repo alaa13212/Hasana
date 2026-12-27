@@ -1,10 +1,10 @@
-using Hasana.Application.Tasks;
+using Hasana.Server.Client.Components;
 
 namespace Hasana.Server.Client.Undo;
 
 /// <summary>Assigns a task with an offer to undo it.</summary>
 public interface IUndoableAssignments
 {
-    /// <summary>Assigns as <paramref name="form" /> asks and shows an offer to undo it under <paramref name="taskName" />, the name of its task; shows nothing when it changed nothing.</summary>
-    Task AssignAsync(string taskName, AssignTaskForm form);
+    /// <summary>Makes the assignment <paramref name="asked" /> and shows an offer to undo it, until the server says that it changed nothing.</summary>
+    Task AssignAsync(TaskAssignment asked);
 }

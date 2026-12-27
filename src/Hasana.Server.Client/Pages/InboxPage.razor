@@ -41,11 +41,13 @@
 
         @if (_contents.Shown is not { } contents)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+            <div class="inbox-loading">
+                <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+            </div>
         }
         else
         {
-            <div class="view-bar">
+            <div class="view-bar inbox-bar">
                 <InboxTabs Queues="contents.Queues" Selected="Shown" IntakeCount="IntakeCount"/>
                 <div class="view-tools">
                     @if (IsFeed)
@@ -154,6 +156,10 @@
                                     @if (!string.IsNullOrEmpty(row.Item.Asked))
                                     {
                                         <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
+                                    }
+                                    @if (!row.Item.Standing.IsSettled && !string.IsNullOrEmpty(row.Item.Note))
+                                    {
+                                        <p class="item-asked item-note text-muted" dir="auto" title="@row.Item.Note">@row.Item.Note</p>
                                     }
                                 }
                             </div>
@@ -418,7 +424,7 @@
 
     private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
         ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsItem = !IsUnfolded(row), IsOpenedBeside = false, Actions = ActionsOf(row) }
-        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
 
     /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
     private long? NextBeside(IReadOnlyList<InboxItemView> leaving)
@@ -487,6 +493,8 @@
     }
 
     protected override bool IsReadAhead => true;
+
+    protected override void ShowKept() => _contents.Resume(Before, Target);
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
@@ -806,12 +814,12 @@
 
     private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, new InboxMove([InboxView.All, .. FEED_VIEWS], picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None)));
 
-    /// <summary>Puts what <paramref name="put" /> holds back in its queues, and at once in the view it was put away from when that is a feed.</summary>
-    private async Task PutBackAsync(PutAwayItems put)
+    /// <summary>Shows what <paramref name="put" /> holds back in the view it was put away from while <paramref name="undoing" /> puts it back, when that is a feed.</summary>
+    private async Task PutBackAsync(PutAwayItems put, Task undoing)
     {
         bool wasInFeed = put.View == InboxView.All || QueueOf(put.View) is not null;
-        await _contents.MakeAsync(contents => wasInFeed ? contents.WithBack(put.View, put.Items) : contents, () => InPartsAsync(put.Picks, form => Inbox.RestoreRowsAsync(form, CancellationToken.None)));
-        await InvokeAsync(ReloadAsync);
+        await _contents.FollowAsync(contents => wasInFeed ? contents.WithBack(put.View, put.Items) : contents, undoing);
+        await ReadAfterAsync(undoing);
     }
 
     /// <summary>Sends <paramref name="picks" />, as many at a time as one form takes.</summary>
@@ -857,7 +865,7 @@
     {
         await move.SendAsync(put.Picks);
         if (move.Words is { } words)
-            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => PutBackAsync(put)));
+            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => InPartsAsync(put.Picks, form => Inbox.RestoreRowsAsync(form, CancellationToken.None))) with { OnUndo = undoing => PutBackAsync(put, undoing) });
     }
 
     /// <summary>A move of rows to other views, <paramref name="Places" />, and what sends it.</summary>

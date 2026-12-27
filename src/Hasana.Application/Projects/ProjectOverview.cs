@@ -81,8 +81,11 @@ public sealed record ProjectOverview(
         Headline = Headline?.With(edit),
     };
 
-    /// <summary>The Overview with <paramref name="role" /> given, in place of the one its person held.</summary>
-    public ProjectOverview WithRole(ProjectRoleView role) => this with { Roles = [.. WithoutRole(role.Person.Id).Roles, role] };
+    /// <summary>The Overview with <paramref name="role" /> given, in the place of the one its person held or else last.</summary>
+    public ProjectOverview WithRole(ProjectRoleView role) => this with
+    {
+        Roles = Roles.Any(held => held.Person.Id == role.Person.Id) ? Roles.Select(held => held.Person.Id == role.Person.Id ? role : held).ToList() : [.. Roles, role],
+    };
 
     /// <summary>The Overview with <paramref name="resources" /> as the Key resources.</summary>
     public ProjectOverview WithKeyResources(IReadOnlyList<AttachmentView> resources) => this with { KeyResources = resources };

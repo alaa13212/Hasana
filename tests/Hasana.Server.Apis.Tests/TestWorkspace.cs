@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using System.Net;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
@@ -381,6 +382,8 @@ internal sealed class TestWorkspace : IAsyncDisposable
         public ITaskDateService Dates => Server.Api<ITaskDateService>(Browser);
 
         public ITaskUndoService Undo => Server.Api<ITaskUndoService>(Browser);
+
+        public IPinService Pins => Server.Api<IPinService>(Browser);
         public Task<long> CreateProjectAsync(string name, long teamId) => CreateProjectAsync(name, (teamId, ItemVisibility.Public));
 
         public Task<long> CreateProjectAsync(string name, (long TeamId, ItemVisibility Visibility) place) =>

@@ -5,6 +5,7 @@ using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
+using Hasana.Application.Pins;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -26,6 +27,7 @@ internal sealed class DeviceStore(
     IInboxService inbox,
     IPrivateNoteService notes,
     IProjectService projects,
+    IPinService pins,
     IHomePageService homePages,
     IWorkingCalendarService calendars,
     IBrandingState branding,
@@ -42,6 +44,7 @@ internal sealed class DeviceStore(
     private static readonly StoredRead MY_TASKS = ReadOf(RemoteRoutes.RouteOf(nameof(IMyWorkService), nameof(IMyWorkService.GetMyTasksAsync)), RemoteJson.ToElement(new MyTasksQuery()));
     private static readonly StoredRead QUEUES = ReadOf(RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync)));
     private static readonly StoredRead PROJECTS = ReadOf(RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync)));
+    private static readonly StoredRead PINS = ReadOf(RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync)));
     private static readonly StoredRead ARRANGEMENT = ReadOf(RemoteRoutes.RouteOf(nameof(IHomePageService), nameof(IHomePageService.GetArrangementAsync)));
     private static readonly StoredRead CALENDAR = ReadOf(RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync)));
 
@@ -90,6 +93,7 @@ internal sealed class DeviceStore(
             async () => listed = await ReadMyTasksAsync(current),
             () => StoreInboxAsync(current),
             () => ReadUnlessAsync(current, new AskedList(PROJECTS, () => projects.GetActiveProjectsAsync(CancellationToken.None))),
+            () => ReadUnlessAsync(current, new AskedList(PINS, () => pins.GetPinsAsync(CancellationToken.None))),
             () => ReadUnlessAsync(current, new AskedList(ARRANGEMENT, () => homePages.GetArrangementAsync(CancellationToken.None))),
             () => ReadUnlessAsync(current, new AskedList(CALENDAR, () => calendars.GetCalendarSettingsAsync(CancellationToken.None))),
             branding.ReloadAsync,

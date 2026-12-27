@@ -1,0 +1,16 @@
+@using Hasana.Application.Intake
+@using Hasana.Domain.Extensions
+
+@if (Intake.Tasks.Count > 0 || Intake.ToReassign.Count > 0)
+{
+    <SelectTasksMenu Id="@($"select-intake-{Intake.TeamId}")" Name="@Intake.TeamName" Group="@GroupOf(Intake)"/>
+}
+
+@code {
+    /// <summary>The Intake whose tasks the menu selects.</summary>
+    [Parameter, EditorRequired]
+    public IntakeGroup Intake { get; set; } = null!;
+
+    /// <summary>What the rows of <paramref name="intake" /> name it by.</summary>
+    public static string GroupOf(IntakeGroup intake) => intake.TeamId.ToInvariantString();
+}

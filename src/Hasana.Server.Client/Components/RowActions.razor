@@ -1,17 +1,22 @@
 @implements IDisposable
+@using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Undo
 @inject ITaskService Tasks
 @inject IQuickTaskActions QuickActions
+@inject IUndoableCopies Copies
+@inject IShownBefore Before
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 
 @code {
-    private readonly ActionQueue _queue = new();
+    /// <summary>The actions on each task, by its id, which run one at a time.</summary>
+    private readonly Dictionary<long, ActionQueue> _queues = new();
     private bool _isDisposed;
 
     /// <summary>Runs after a task was changed.</summary>
@@ -24,19 +29,26 @@
     public void Dispose() => _isDisposed = true;
 
     /// <summary>
-    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
+    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before it on that task has ended, or opens the task
     ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
+    ///     <paramref name="known" /> is how the task was read or told to stand, which the action shows by at once; one that <see cref="IsHeldAgainstRead" /> names is held against the task once it is read again; null to read it first.
     /// </summary>
-    public Task ActAsync(ShortcutTarget row, TaskAction action) => _queue.RunAsync(() => ActNowAsync(row, action));
+    public Task ActAsync(ShortcutTarget row, TaskAction action, TaskStanding? known = null) => row.TaskId is { } taskId ? QueueOf(taskId).RunAsync(() => ActNowAsync(row, action, known)) : Task.CompletedTask;
 
-    private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
+    private ActionQueue QueueOf(long taskId)
     {
-        if (row.TaskId is not { } taskId)
-            return;
+        if (!_queues.TryGetValue(taskId, out ActionQueue? queue))
+            _queues[taskId] = queue = new ActionQueue();
 
+        return queue;
+    }
+
+    private async Task ActNowAsync(ShortcutTarget row, TaskAction action, TaskStanding? known)
+    {
+        long taskId = row.TaskId!.Value;
         try
         {
-            TaskStanding standing = await Tasks.ReadStandingAsync(taskId, Me?.Id);
+            TaskStanding standing = known ?? await Tasks.ReadStandingAsync(taskId, Me?.Id);
             if (_isDisposed)
                 return;
 
@@ -44,10 +56,13 @@
                 await open.ActAsync(action);
             else if (!action.IsAllowed(standing))
                 Shortcuts.Say(Localizer.WhyNot(action, standing));
-            else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
+            else if (action.ControlId is not null || ShouldWarn(new AskedAction(action, standing)))
                 await OpenForAsync(row, action);
             else
-                await RunAsync(action, standing);
+            {
+                AskedAction asked = new(action, standing);
+                await RunAsync(known is null || !IsHeldAgainstRead(action) ? asked : asked with { ConfirmAsync = () => ConfirmAsync(row, action) });
+            }
         }
         catch (RefusedException refused)
         {
@@ -62,15 +77,54 @@
         return row.OpenAsync();
     }
 
-    private async Task RunAsync(TaskAction action, TaskStanding standing)
+    /// <summary>Whether <paramref name="asked" /> starts or completes a task that still waits on open tasks, which the pane asks about first.</summary>
+    private static bool ShouldWarn(AskedAction asked) => asked.Action.StatusOf is { } statusOf && StatusRequest.From(asked.Standing.Task, statusOf(asked.Standing)).ShouldWarn;
+
+    /// <summary>Whether <paramref name="action" /> sets the status or assignee, which others may have changed since the row was read; the server itself refuses what is no longer allowed of the others.</summary>
+    private static bool IsHeldAgainstRead(TaskAction action) => action.StatusOf is not null || action.Shortcut == Shortcut.AssignToMe;
+
+    /// <summary>Reads the task of <paramref name="row" /> again; whether it still allows <paramref name="action" />, about which the pane asks when the task has come to wait on open tasks.</summary>
+    private async Task<bool> ConfirmAsync(ShortcutTarget row, TaskAction action)
     {
-        await QuickActions.RunAsync(action, standing);
+        TaskStanding now = await Tasks.ReadStandingAsync(row.TaskId!.Value, Me?.Id);
+        if (!action.IsAllowed(now))
+        {
+            Shortcuts.Say(Localizer.WhyNot(action, now));
+            return false;
+        }
+
+        if (!ShouldWarn(new AskedAction(action, now)))
+            return true;
+
+        await OpenForAsync(row, action);
+        return false;
+    }
+
+    private async Task RunAsync(AskedAction asked)
+    {
+        (TaskAction action, TaskStanding standing) = asked;
         if (DoneKeyOf(action, standing) is { } done)
             Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
+
+        if (MadeBy(action, standing) is { } change)
+            await Before.MakeRowAsync(change, () => QuickActions.RunAsync(asked));
+        else
+            await QuickActions.RunAsync(asked);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
     }
+
+    /// <summary>What <paramref name="action" /> makes of the row of a task that stands as <paramref name="standing" /> says, which every list of the task shows at once; null for what the row does not show, or not before the server answers.</summary>
+    private RowChange? MadeBy(TaskAction action, TaskStanding standing) => action switch
+    {
+        { StatusOf: { } statusOf } => RowChange.From(StatusRequest.From(standing.Task, statusOf(standing))),
+        { Shortcut: Shortcut.AssignToMe } when Me is { } me && !standing.Task.Triage.CanClaim && !standing.Task.IsTriageAwaited() => new RowChange(standing.Task.Id, row => row.AssignedTo(PersonSummary.Named(me.Id, me.Name), null)),
+        { Shortcut: Shortcut.LikeTask } when Me is { } me => new RowChange(standing.Task.Id, row => row.LikedBy(me.Name, !standing.Task.Likes.IsLiked)),
+        _ when action.Is(TaskAction.MARK_MILESTONE) => new RowChange(standing.Task.Id, row => row.Marked(!standing.Task.IsMilestone)),
+        _ when action.Is(TaskAction.DUPLICATE) => Copies.ChangeOf(standing.Task),
+        _ => null,
+    };
 
     /// <summary>The key of the words for what was done to the task as <paramref name="standing" /> showed it before; null for what another message says.</summary>
     private static string? DoneKeyOf(TaskAction action, TaskStanding standing) => action switch

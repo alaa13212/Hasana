@@ -45,6 +45,9 @@ public sealed record PaletteEntry
     /// <summary>The Shortcut that does the same; null for none.</summary>
     public Shortcut? Shortcut { get; init; }
 
+    /// <summary>What the action is about, between whose groups the menu of a row draws a line.</summary>
+    public ActGroup Group { get; init; }
+
     /// <summary>The address the entry opens; null for an action.</summary>
     public string? Href { get; init; }
 

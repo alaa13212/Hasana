@@ -6,6 +6,7 @@ using Hasana.RemoteService;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Offline;
+using Hasana.Server.Client.Tests.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,7 @@ public sealed class SlowServerTests : BunitContext
         _copies = new DeviceCopies(new StubBrowserCopies(), _clock);
         _server = new SlowServer(_clock) { Delay = SLOW };
         _connection.Changed += CountLoss;
+        Services.AddActing();
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Services.AddSingleton<IConnection>(_connection);
         Services.AddSingleton<TimeProvider>(_clock);

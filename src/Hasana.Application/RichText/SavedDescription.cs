@@ -8,6 +8,9 @@ public sealed record SavedDescription(string Description, string DescriptionHtml
     /// <summary>What an editor holds before any text was read, older than every saved one.</summary>
     public static readonly SavedDescription NONE = new(string.Empty, string.Empty, -1);
 
+    /// <summary>The description of something just added, which nobody wrote yet.</summary>
+    public static readonly SavedDescription UNWRITTEN = new(string.Empty, string.Empty, 0);
+
     /// <summary>Whether this was written after the save it answers, which was taken before and is sent again.</summary>
     public bool IsNewer { get; init; }
 

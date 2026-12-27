@@ -51,6 +51,21 @@ internal sealed class PersonPageService(
             (await tasks.ThenByDescending(task => task.Id).Select(task => task.Id).ToListAsync(cancellationToken)).Where(read.ContainsKey).Select(taskId => read[taskId]).ToList();
     }
 
+    public async Task<IReadOnlyList<MemberWork>> GetTeamWorkAsync(long teamId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTeam);
+
+        WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        return await db.Tasks.Where(scope.Tasks)
+            .Where(task => task.ClosedAt == null && db.TeamMemberships.Any(membership => membership.TeamId == teamId && membership.PersonId == task.AssigneeId))
+            .SelectTested(db.IsLateOn(calendar.Today), (task, isLate) => new { PersonId = task.AssigneeId!.Value, IsLate = isLate })
+            .GroupBy(task => task.PersonId)
+            .Select(person => new MemberWork(person.Key, person.Count(), person.Count(task => task.IsLate)))
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>The rows of <paramref name="tasks" /> by task, which the caller may read, on the working day <paramref name="today" />.</summary>
     private async Task<Dictionary<long, PersonTaskRow>> ReadRowsAsync(IQueryable<TaskItem> tasks, DateOnly today, CancellationToken cancellationToken)
     {

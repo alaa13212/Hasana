@@ -40,7 +40,15 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             .Where(membership => membership.TeamId == teamId)
             .Select(membership => new TeamMember(membership.PersonId, membership.Person.Name, membership.Role))
             .ToListAsync(cancellationToken);
-        return members.OrderBy(member => member.Role).ThenBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return TeamRoster.From(teamId, members).Members;
+    }
+
+    public async Task<IReadOnlyList<TeamRoster>> GetRostersAsync(CancellationToken cancellationToken)
+    {
+        _ = CallerId;
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person).ToListAsync(cancellationToken);
+        return memberships.GroupBy(membership => membership.TeamId, membership => TeamMember.From(PersonSummary.From(membership.Person), membership.Role))
+            .Select(team => TeamRoster.From(team.Key, team)).ToList();
     }
 
     public async Task<IReadOnlyList<PersonSummary>> GetPeopleAsync(CancellationToken cancellationToken)
@@ -70,6 +78,21 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             db.DeliverableKinds.AddRange(DeliverableKind.BuiltInFor(made));
             await db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    public async Task RenameTeamAsync(TeamNameForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await RefuseUnlessManagerAsync(form.TeamId, Refusal.TeamRenameNotAllowed, cancellationToken);
+        await db.ChangeHoldingTeamAsync(form.TeamId, async () =>
+        {
+            await db.HoldPersonSharedAsync(CallerId, cancellationToken);
+            await RefuseUnlessManagerAsync(form.TeamId, Refusal.TeamRenameNotAllowed, cancellationToken);
+            Team team = await db.Teams.SingleAsync(candidate => candidate.Id == form.TeamId, cancellationToken);
+            team.Name = form.Name.Trim();
+            await db.SaveChangesAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, form.TeamId, cancellationToken);
+        });
     }
 
     public async Task MoveTeamAsync(MoveTeamForm form, CancellationToken cancellationToken)
@@ -348,13 +371,13 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     /// </summary>
     private async Task ChangeMembersAsync(MemberChange change, CancellationToken cancellationToken)
     {
-        await RefuseUnlessManagerAsync(change.TeamId, cancellationToken);
+        await RefuseUnlessManagerAsync(change.TeamId, Refusal.MembershipChangeNotAllowed, cancellationToken);
         await RefuseWhileProviderManagesAsync(cancellationToken);
         await db.ChangeHoldingTeamAsync(change.TeamId, async () =>
         {
             await db.HoldTeamSourceAsync(cancellationToken);
             await db.HoldPeopleForAsync(CallerId, [change.PersonId], cancellationToken);
-            await RefuseUnlessManagerAsync(change.TeamId, cancellationToken);
+            await RefuseUnlessManagerAsync(change.TeamId, Refusal.MembershipChangeNotAllowed, cancellationToken);
             await RefuseWhileProviderManagesAsync(cancellationToken);
             List<TeamMembership> memberships = await db.TeamMemberships
                 .Include(membership => membership.Person)
@@ -493,13 +516,13 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     }
 
     /// <summary>Refuses unless the caller may manage the members of <paramref name="teamId" />.</summary>
-    private async Task RefuseUnlessManagerAsync(long teamId, CancellationToken cancellationToken)
+    private async Task RefuseUnlessManagerAsync(long teamId, Refusal refusal, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         if (!tree.Contains(teamId))
             throw new RefusedException(Refusal.UnknownTeam);
         if (!tree.RightsIn(teamId, await db.ReadStandingAsync(CallerId, cancellationToken)).Has(TeamRight.ManageMembers))
-            throw new RefusedException(Refusal.MembershipChangeNotAllowed);
+            throw new RefusedException(refusal);
     }
 
     private readonly record struct DispatcherChange(long TeamId, DispatcherSnapshot Previous, List<TeamMembership> Memberships);

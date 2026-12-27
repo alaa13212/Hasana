@@ -30,9 +30,25 @@
                 }
             </span>
             <span class="item-cell team-size">
-                <span class="cell-value" aria-hidden="true">@team.MemberCount.ToString(CultureInfo.CurrentCulture)</span>
+                @if (Work?.MembersOf(team.Id) is { Count: > 0 } members)
+                {
+                    <TeamFaces Members="members"/>
+                }
+                else
+                {
+                    <span class="cell-value" aria-hidden="true">@team.MemberCount.ToString(CultureInfo.CurrentCulture)</span>
+                }
                 <span class="cell-words">@Localizer["MemberCount", team.MemberCount]</span>
             </span>
+            @if (HasWork)
+            {
+                <span class="item-cell team-work">
+                    @if (Work?.Numbers.GetValueOrDefault(team.Id) is { } numbers)
+                    {
+                        <WorkFigures OpenCount="numbers.OpenCount" LateCount="numbers.LateCount"/>
+                    }
+                </span>
+            }
             <span class="item-cell team-role">
                 @if (team.Rights.Role is { } role)
                 {
@@ -44,7 +60,7 @@
         @if (Teams.Any(child => child.ParentId == team.Id))
         {
             <ul>
-                <TeamBranch Teams="Teams" ParentId="team.Id" Depth="Depth + 1"/>
+                <TeamBranch Teams="Teams" ParentId="team.Id" Depth="Depth + 1" HasWork="HasWork" Work="Work"/>
             </ul>
         }
     </li>
@@ -62,4 +78,12 @@
     /// <summary>How many teams above this branch the tree shows, which indents its names.</summary>
     [Parameter]
     public int Depth { get; set; }
+
+    /// <summary>Whether each team tells how much work it has.</summary>
+    [Parameter]
+    public bool HasWork { get; set; }
+
+    /// <summary>The members of the teams and their work; null while they are read, or where <see cref="HasWork" /> is not set.</summary>
+    [Parameter]
+    public TeamsAtWork? Work { get; set; }
 }

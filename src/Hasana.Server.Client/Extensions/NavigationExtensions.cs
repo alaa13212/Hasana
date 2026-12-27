@@ -14,6 +14,9 @@ public static class NavigationExtensions
     /// <summary>The path of the page open in <paramref name="navigation" /> below the base address, without a query, a fragment or a closing slash, such as <c>search</c>.</summary>
     public static string PagePath(this NavigationManager navigation) => navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0].TrimEnd(PATH_SEPARATOR);
 
+    /// <summary>The address of the page open in <paramref name="navigation" /> on this site, its query included, such as <c>/search?words=plan</c>.</summary>
+    public static string PathAndQuery(this NavigationManager navigation) => PATH_SEPARATOR + navigation.ToBaseRelativePath(navigation.Uri).Split('#')[0];
+
     /// <summary>The whole address that opens <paramref name="task" />, to paste elsewhere.</summary>
     public static string TaskAddressOf(this NavigationManager navigation, TaskDetail task) => navigation.ToAbsoluteUri(ProjectLink.TaskPathOf(task.ProjectId, task.Id)).ToString();
 

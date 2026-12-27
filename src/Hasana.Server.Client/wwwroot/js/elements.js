@@ -177,9 +177,37 @@ export function press(elementId) {
     return true;
 }
 
+/** Presses the control with this id as a click would, leaving focus on it; false when the page shows none to press. */
+export function pressShown(elementId) {
+    const control = document.getElementById(elementId);
+    return control?.checkVisibility({ visibilityProperty: true }) === true && press(elementId);
+}
+
 /** Moves focus to the element with this id. */
 export function focus(elementId) {
     document.getElementById(elementId)?.focus();
+}
+
+/** The id of a text field being written in that something takes the place of, with its caret or marked text; null for none. */
+let notedCaret = null;
+
+/** Notes where the caret of the text field with this id is, for the field with the same id that takes its place; nothing unless it is being written in. */
+export function noteCaret(elementId) {
+    const field = document.activeElement;
+    notedCaret = field?.id === elementId ? { elementId, start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection } : null;
+}
+
+/** Moves focus to the text field with this id and puts the caret noted for it there, unless none was noted or another field is being written in. */
+export function putCaretBack(elementId) {
+    const noted = notedCaret;
+    notedCaret = null;
+    if (noted?.elementId !== elementId)
+        return;
+
+    focusIfLost(elementId);
+    const field = document.activeElement;
+    if (field.id === elementId)
+        field.setSelectionRange(noted.start, noted.end, noted.direction);
 }
 
 /** Moves focus to the row at this place, counted from 0, of the list with this id. */
@@ -316,9 +344,22 @@ export function scrollToOpening(elementId) {
         sizes.disconnect();
         openings.disconnect();
         if (item)
-            element.scrollBy({ top: item.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop });
+            element.scrollTo({ top: startOf(firstInSight(item)) });
         else
             element.scrollTo({ left: Number(opensAt) });
+    }
+
+    function startOf(child) {
+        return element.scrollTop + child.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop;
+    }
+
+    /* The item, or near the end the nearest one before it that the element can scroll to the top. */
+    function firstInSight(item) {
+        let first = item;
+        while (first.previousElementSibling && startOf(first) > element.scrollHeight - element.clientHeight)
+            first = first.previousElementSibling;
+
+        return first;
     }
 
     open();
@@ -361,6 +402,47 @@ export function scrollIntoView(elementId) {
 /** Scrolls the least that shows the whole element with this id. */
 export function reveal(elementId) {
     document.getElementById(elementId)?.scrollIntoView({ block: "nearest" });
+}
+
+/** Scrolls what holds the element with this id, and nothing around that, until the element is at its top, and moves focus to it. */
+export function goTo(elementId) {
+    const element = document.getElementById(elementId);
+    if (!element)
+        return;
+
+    element.tabIndex = -1;
+    element.focus({ preventScroll: true });
+    let box = element.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)))
+        box = box.parentElement;
+
+    if (!box || box === document.documentElement || box === document.body) {
+        scrollIntoView(elementId);
+        return;
+    }
+
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const margin = parseFloat(getComputedStyle(element).scrollMarginBlockStart);
+    box.scrollBy({ top: element.getBoundingClientRect().top - box.getBoundingClientRect().top - margin, behavior });
+}
+
+/** Resolves to whether any of the element with this id came in sight: false when there is none, or once it is taken away. */
+export function whenInSight(elementId) {
+    const element = document.getElementById(elementId);
+    if (!element)
+        return Promise.resolve(false);
+
+    return new Promise(resolve => {
+        const watching = new IntersectionObserver(entries => {
+            const isInSight = entries.at(-1).isIntersecting;
+            if (!isInSight && element.isConnected)
+                return;
+
+            watching.disconnect();
+            resolve(isInSight);
+        });
+        watching.observe(element);
+    });
 }
 
 /** Closes every open dialog, the one on top first, and takes focus off what was being written, which saves it where leaving it does. */

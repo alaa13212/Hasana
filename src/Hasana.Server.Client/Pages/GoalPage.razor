@@ -7,7 +7,6 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
-@using Hasana.Application.Teams
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
@@ -47,32 +46,20 @@ else
                 <SectionName Id="goal-name" Name="@goal.Name" Rename="@(goal.CanEdit ? name => EditAsync(new GoalEditBase.ToName(GoalId, name)) : null)" BoxLabel="@Localizer["GoalName"]" RenameLabel="@Localizer["RenameGoal"]" @bind-IsRenaming="_isRenaming"/>
             </Title>
             <Facts>
-                <span id="goal-of">
-                    @if (goal is { TeamId: { } teamId, TeamName: { } team })
-                    {
-                        <a class="link link-hover" href="@TeamLink.PathOf(teamId)"><UserText Text="@team"/></a>
-                    }
-                    else
-                    {
-                        @Localizer["OrganisationGoal"]
-                    }
-                </span>
+                @if (goal.TeamId is null)
+                {
+                    <span id="goal-of">@Localizer["OrganisationGoal"]</span>
+                }
                 @if (goal.IsOverdue)
                 {
                     <LateBadge Id="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
                 }
             </Facts>
-            <Actions>
-                @if (goal.CanEdit)
-                {
-                    <GoalClosing Goal="goal" Changes="_view" OnChanged="ReloadAsync"/>
-                }
-            </Actions>
             <Menu>
                 @if (goal.CanDelete)
                 {
                     <MoreActionsMenu Id="goal-actions" Name="@goal.Name" @bind-IsOpen="_isMenuOpen">
-                        <ConfirmButton Id="delete-goal" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteGoal"]" Title="@Localizer["DeleteGoal"]" OnConfirm="DeleteAsync">
+                        <ConfirmButton Id="delete-goal" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteGoal"]" Title="@Localizer["DeleteGoal"]" OnConfirm="Delete">
                             <Message>@Localizer.WithUserText("DeleteGoalIntro", goal.Name, DeletionRetention.DAYS)</Message>
                         </ConfirmButton>
                     </MoreActionsMenu>
@@ -86,7 +73,7 @@ else
             <div class="overview-strip widget">
                 <div class="overview-fact">
                     <span class="fact-name">@Localizer["Status"]</span>
-                    <span class="fact-value"><GoalStatusField Id="goal-status" GoalId="GoalId" GoalName="@goal.Name" Status="goal.Status" CanEdit="updates.CanPost && !goal.IsClosed" OnEdit="EditAsync"/></span>
+                    <span class="fact-value"><GoalStatusField Id="goal-status" GoalId="GoalId" GoalName="@goal.Name" Status="goal.Status" IsClosed="goal.IsClosed" CanEdit="updates.CanPost" CanClose="goal.CanEdit" OnEdit="EditAsync"/></span>
                 </div>
                 @if (progress.Current is { } current)
                 {
@@ -129,7 +116,7 @@ else
                 {
                     bool isAverage = progress.Measure.Kind is GoalMeasureKind.SubgoalAverage;
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Changes="_view" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
-                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="isAverage || (goal.CanEdit && progress.Measure.Kind is GoalMeasureKind.SubgoalSum && connections.Subgoals.Any(row => row.IsKeptOutByWeight))"
+                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals || goal.CanAddSubgoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="isAverage || (goal.CanEdit && progress.Measure.Kind is GoalMeasureKind.SubgoalSum && connections.Subgoals.Any(row => row.IsKeptOutByWeight))"
                                      IsWeighed="row => isAverage || row.IsKeptOutByWeight" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
                             <span class="is-table-only"><GoalStatusBadges Goal="row.Goal"/></span>
@@ -253,7 +240,7 @@ else
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    private RenderFragment NewUpdateLink => @<a id="new-status-update" class="btn btn-sm" href="@GoalLink.NewStatusUpdatePathOf(GoalId)">@Localizer["NewStatusUpdate"]</a>;
+    private RenderFragment NewUpdateLink => @<a id="new-status-update" class="btn btn-sm" href="@GoalLink.NewStatusUpdatePathOf(GoalId)" aria-label="@Localizer["NewStatusUpdate"]">@Localizer["NewStatusUpdateShort"]</a>;
 
     private RenderFragment<ConnectedWorkRow> TeamOf => row => @<span class="truncate" title="@row.TeamName"><UserText Text="@row.TeamName"/></span>;
 
@@ -277,6 +264,8 @@ else
             _view.Clear();
             _isRenaming = false;
         }
+
+        _view.Resume(Before, GoalId);
 
         await base.OnParametersSetAsync();
         await LoadAsync();
@@ -322,12 +311,16 @@ else
     }
 
     /// <summary>Deletes the goal and leaves its page for the list it was in.</summary>
-    private async Task DeleteAsync()
+    /// <summary>Opens the list of the goal without it at once, which returns there when it is not deleted after all.</summary>
+    private void Delete()
     {
         _isMenuOpen = false;
+        long goalId = GoalId;
         string list = ListOf(_view.Shown!.Goal);
-        await ActAsync(() => GoalService.DeleteAsync(GoalId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(list);
+        Task deleting = GoalService.DeleteAsync(goalId, CancellationToken.None);
+        Before.ForgetLike<GoalList>();
+        Before.Change(new KeptChange<GoalList>(list, goals => goals.Without(goalId), deleting));
+        RunAside(() => ActAsync(() => deleting, shouldReload: false));
+        Navigation.NavigateTo(list);
     }
 }

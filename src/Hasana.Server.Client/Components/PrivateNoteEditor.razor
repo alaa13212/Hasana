@@ -54,8 +54,10 @@
 <LeaveUnsaved @ref="_leaving" Id="private-note-leave" IsUnsaved="() => _title.IsLostOnLeaving || _text?.IsLostOnLeaving == true" IsLostOnClosing="() => _title.IsLostOnClosing || _text?.IsLostOnClosing == true" Settle="SettleAsync" OnStay="StayAsync"/>
 
 @code {
+    /// <summary>The element id of the field that holds the title.</summary>
+    public const string TITLE_ID = "private-note-title";
+
     private const string ID = "private-note";
-    private const string TITLE_ID = "private-note-title";
     private const string TURN_ID = "turn-private-note";
     private const string DELETE_ID = "delete-private-note";
     private const string ATTACH_ID = "private-note-attach";
@@ -79,6 +81,10 @@
     [Parameter]
     public bool IsNew { get; set; }
 
+    /// <summary>The title typed before the note had an id; null for none.</summary>
+    [Parameter]
+    public string? BegunTitle { get; set; }
+
     /// <summary>Runs with the title in the field, as it is typed and when a newer one is read.</summary>
     [Parameter]
     public EventCallback<string> OnTitled { get; set; }
@@ -91,9 +97,9 @@
     [Parameter, EditorRequired]
     public Func<long, Task> RequireShownSaved { get; set; } = null!;
 
-    /// <summary>Runs once the note is deleted.</summary>
+    /// <summary>Runs with the id of the note when the person deletes it.</summary>
     [Parameter]
-    public EventCallback OnDeleted { get; set; }
+    public EventCallback<long> OnDelete { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -144,7 +150,7 @@
 
         _isWatched = true;
         if (IsNew)
-            await Elements.FocusAsync(TITLE_ID);
+            await Elements.PutCaretBackAsync(TITLE_ID);
 
         DisposeWithComponent(await Document.WatchLeftAsync(_title.AbandonAsync));
         DisposeWithComponent(await Document.WatchHiddenAsync(_title.SaveAsync));
@@ -152,12 +158,16 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        PrivateNoteDetail note = await Notes.GetNoteAsync(NoteId, cancellationToken);
+        PrivateNoteDetail note = IsNew && _note is null ? PrivateNoteDetail.Added(NoteId) : await Notes.GetNoteAsync(NoteId, cancellationToken);
         await _title.ReadAsync(SavedDescription.TitleOf(note));
         if (!_title.IsOpen && !_isGone)
             await OpenTitleAsync();
 
+        bool isBegun = _note is null && !string.IsNullOrEmpty(BegunTitle);
         _note = note;
+        if (isBegun)
+            await _title.ChangeAsync(BegunTitle!);
+
         await TellTitleAsync();
         if (_text is not null)
             await _text.RefreshFilesAsync();
@@ -217,7 +227,8 @@
         if (_isGone)
             await RequireShownSaved(NoteId);
 
-        return await Notes.TurnIntoTaskAsync(new PrivateNoteTaskForm { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId }, CancellationToken.None);
+        PrivateNoteTaskForm asked = new() { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId, AssigneeId = form.AssigneeId, DueDate = form.DueDate };
+        return await Notes.TurnIntoTaskAsync(asked, CancellationToken.None);
     }
 
     private Task KeepAsync()
@@ -226,10 +237,5 @@
         return Elements.FocusAsync(DELETE_ID);
     }
 
-    private async Task DeleteAsync()
-    {
-        await ActAsync(() => Notes.DeleteNoteAsync(NoteId, CancellationToken.None), false);
-        if (Refusal is null)
-            await OnDeleted.InvokeAsync();
-    }
+    private Task DeleteAsync() => OnDelete.InvokeAsync(NoteId);
 }

@@ -30,6 +30,12 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 
+    /// <summary>Notes where the caret of the text input with <paramref name="elementId" /> is, for the input with the same id that is about to take its place; nothing unless it is being written in.</summary>
+    Task NoteCaretAsync(string elementId);
+
+    /// <summary>Moves focus to the text input with <paramref name="elementId" /> and puts the caret noted for it there, unless none was noted or another input is being written in.</summary>
+    Task PutCaretBackAsync(string elementId);
+
     /// <summary>Moves focus to the row at <paramref name="place" />, counted from 0, of the list with <paramref name="listId" />.</summary>
     Task FocusRowAsync(string listId, int place);
 
@@ -38,6 +44,9 @@ public interface IBrowserElements
     ///     of room; false when there is none to press.
     /// </summary>
     Task<bool> PressAsync(string elementId);
+
+    /// <summary>Presses the control with <paramref name="elementId" /> as a click would and leaves focus on it; false when the page shows none to press.</summary>
+    Task<bool> PressShownAsync(string elementId);
 
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it, and leaves the page where it is.</summary>
     Task FocusIfLostAsync(string elementId);
@@ -69,6 +78,12 @@ public interface IBrowserElements
 
     /// <summary>Scrolls the least that shows the whole element with <paramref name="elementId" />.</summary>
     Task RevealAsync(string elementId);
+
+    /// <summary>Scrolls the page until the element with <paramref name="elementId" /> is at its top and moves focus to it.</summary>
+    Task GoToAsync(string elementId);
+
+    /// <summary>Waits until any of the element with <paramref name="elementId" /> is in sight; false when the page shows none, or takes it away first.</summary>
+    Task<bool> WaitUntilInSightAsync(string elementId);
 
     /// <summary>Closes every open dialog and takes focus off what was being written, which saves it where leaving it does.</summary>
     Task LeaveDialogsAsync();

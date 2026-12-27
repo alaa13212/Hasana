@@ -150,6 +150,9 @@
   <data name="TeamName" xml:space="preserve">
     <value>اسم الفريق</value>
   </data>
+  <data name="RenameTeam" xml:space="preserve">
+    <value>إعادة تسمية الفريق</value>
+  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>لا توجد فرق بعد.</value>
   </data>
@@ -693,6 +696,9 @@
   <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
     <value>لا ينشئ فريقًا هنا إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
   </data>
+  <data name="RefusalTeamRenameNotAllowed" xml:space="preserve">
+    <value>لا يغيّر اسم هذا الفريق إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
+  </data>
   <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
     <value>لا يغيّر أعضاء هذا الفريق إلا مسؤول مساحة العمل أو قائد هذا الفريق أو فريق أعلى منه.</value>
   </data>
@@ -809,6 +815,9 @@
   </data>
   <data name="ProjectName" xml:space="preserve">
     <value>اسم المشروع</value>
+  </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>إعادة تسمية المشروع</value>
   </data>
   <data name="ProjectKind" xml:space="preserve">
     <value>النوع</value>
@@ -1656,6 +1665,9 @@
   <data name="InboxNewCount" xml:space="preserve">
     <value>{0} جديد</value>
   </data>
+  <data name="NewEntriesCount" xml:space="preserve">
+    <value>{0} جديد</value>
+  </data>
   <data name="NoInboxItems" xml:space="preserve">
     <value>لا شيء في هذه القائمة.</value>
   </data>
@@ -1698,7 +1710,10 @@
   <data name="PinnedProjects" xml:space="preserve">
     <value>المشاريع المثبتة</value>
   </data>
-  <data name="PinProject" xml:space="preserve">
+  <data name="Pinned" xml:space="preserve">
+    <value>المثبتات</value>
+  </data>
+  <data name="PinNamed" xml:space="preserve">
     <value>تثبيت {0} في القائمة</value>
   </data>
   <data name="Pin" xml:space="preserve">
@@ -1706,6 +1721,12 @@
   </data>
   <data name="Unpin" xml:space="preserve">
     <value>إلغاء التثبيت</value>
+  </data>
+  <data name="UnpinNamed" xml:space="preserve">
+    <value>إلغاء تثبيت {0} من القائمة</value>
+  </data>
+  <data name="UnpinnedNamed" xml:space="preserve">
+    <value>أُلغي تثبيت {0}.</value>
   </data>
   <data name="SharedWith" xml:space="preserve">
     <value>المشاركة مع</value>
@@ -1719,7 +1740,22 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}، {1}</value>
   </data>
-  <data name="FilterLastDays" xml:space="preserve">
+  <data name="FilterLastDaysZero" xml:space="preserve">
+    <value>آخر {0} يوم</value>
+  </data>
+  <data name="FilterLastDaysOne" xml:space="preserve">
+    <value>آخر يوم</value>
+  </data>
+  <data name="FilterLastDaysTwo" xml:space="preserve">
+    <value>آخر يومين</value>
+  </data>
+  <data name="FilterLastDaysFew" xml:space="preserve">
+    <value>آخر {0} أيام</value>
+  </data>
+  <data name="FilterLastDaysMany" xml:space="preserve">
+    <value>آخر {0} يومًا</value>
+  </data>
+  <data name="FilterLastDaysOther" xml:space="preserve">
     <value>آخر {0} يوم</value>
   </data>
   <data name="FilterSince" xml:space="preserve">
@@ -1727,9 +1763,6 @@
   </data>
   <data name="CompletedWithin" xml:space="preserve">
     <value>المكتملة خلال آخر</value>
-  </data>
-  <data name="WindowDays" xml:space="preserve">
-    <value>{0} يوم</value>
   </data>
   <data name="MoveByHandle" xml:space="preserve">
     <value>نقل {0}. اسحبها أو استخدم سهمي الأعلى والأسفل.</value>
@@ -1922,6 +1955,18 @@
   </data>
   <data name="VerdictComment" xml:space="preserve">
     <value>تعليق</value>
+  </data>
+  <data name="GivenVerdictComment" xml:space="preserve">
+    <value>تم التعليق</value>
+  </data>
+  <data name="GivenVerdictReject" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="GivenVerdictRequestChanges" xml:space="preserve">
+    <value>طُلبت تعديلات</value>
+  </data>
+  <data name="GivenVerdictApprove" xml:space="preserve">
+    <value>تمت الموافقة</value>
   </data>
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>تعليق على قرارك</value>
@@ -2985,9 +3030,6 @@
   <data name="NoDispatchers" xml:space="preserve">
     <value>لا يوجد موزّعون</value>
   </data>
-  <data name="WorkingDaysCount" xml:space="preserve">
-    <value>{0} أيام عمل</value>
-  </data>
   <data name="PolicyPreviewHeading" xml:space="preserve">
     <value>معاينة الأثر</value>
   </data>
@@ -3009,8 +3051,23 @@
   <data name="PreviewDispatchersSome" xml:space="preserve">
     <value>الموزّعون القادرون على فرز طلبات الفريق: {0}.</value>
   </data>
-  <data name="PreviewTriageTarget" xml:space="preserve">
+  <data name="PreviewTriageTargetZero" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} يوم عمل تتجاوز الهدف.</value>
+  </data>
+  <data name="PreviewTriageTargetOne" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من يوم عمل واحد تتجاوز الهدف.</value>
+  </data>
+  <data name="PreviewTriageTargetTwo" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من يومي عمل تتجاوز الهدف.</value>
+  </data>
+  <data name="PreviewTriageTargetFew" xml:space="preserve">
     <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} أيام عمل تتجاوز الهدف.</value>
+  </data>
+  <data name="PreviewTriageTargetMany" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} يوم عمل تتجاوز الهدف.</value>
+  </data>
+  <data name="PreviewTriageTargetOther" xml:space="preserve">
+    <value>العناصر المنتظرة في طلبات الفريق لأكثر من {0} يوم عمل تتجاوز الهدف.</value>
   </data>
   <data name="ReviewTypes" xml:space="preserve">
     <value>أنواع المراجعة</value>
@@ -4141,7 +4198,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب منك الإجابة عنها.</value>
+    <value>لا شيء متأخر أو مستحق اليوم.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -5058,10 +5115,40 @@
   <data name="InIntake" xml:space="preserve">
     <value>في الوارد</value>
   </data>
-  <data name="IntakeAgeHours" xml:space="preserve">
+  <data name="IntakeAgeHoursZero" xml:space="preserve">
     <value>{0} ساعة</value>
   </data>
-  <data name="IntakeAgeDays" xml:space="preserve">
+  <data name="IntakeAgeHoursOne" xml:space="preserve">
+    <value>ساعة</value>
+  </data>
+  <data name="IntakeAgeHoursTwo" xml:space="preserve">
+    <value>ساعتان</value>
+  </data>
+  <data name="IntakeAgeHoursFew" xml:space="preserve">
+    <value>{0} ساعات</value>
+  </data>
+  <data name="IntakeAgeHoursMany" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="IntakeAgeHoursOther" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="IntakeAgeDaysZero" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="IntakeAgeDaysOne" xml:space="preserve">
+    <value>يوم</value>
+  </data>
+  <data name="IntakeAgeDaysTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="IntakeAgeDaysFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="IntakeAgeDaysMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="IntakeAgeDaysOther" xml:space="preserve">
     <value>{0} يوم</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
@@ -5154,10 +5241,28 @@
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>المهام</value>
   </data>
+  <data name="AssignedToYou" xml:space="preserve">
+    <value>المُسندة إليك</value>
+  </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
     <value>بانتظار طلبات الفريق</value>
   </data>
-  <data name="OverviewCountLink" xml:space="preserve">
+  <data name="OverviewCountLinkZero" xml:space="preserve">
+    <value>{0}: لا مهام</value>
+  </data>
+  <data name="OverviewCountLinkOne" xml:space="preserve">
+    <value>{0}: مهمة واحدة</value>
+  </data>
+  <data name="OverviewCountLinkTwo" xml:space="preserve">
+    <value>{0}: مهمتان</value>
+  </data>
+  <data name="OverviewCountLinkFew" xml:space="preserve">
+    <value>{0}: {1} مهام</value>
+  </data>
+  <data name="OverviewCountLinkMany" xml:space="preserve">
+    <value>{0}: {1} مهمة</value>
+  </data>
+  <data name="OverviewCountLinkOther" xml:space="preserve">
     <value>{0}: {1} مهمة</value>
   </data>
   <data name="SavedSearches" xml:space="preserve">
@@ -5316,16 +5421,76 @@
   <data name="RepeatEveryYear" xml:space="preserve">
     <value>كل سنة</value>
   </data>
-  <data name="RepeatEveryNDays" xml:space="preserve">
+  <data name="RepeatEveryNDaysZero" xml:space="preserve">
     <value>كل {0} يوم</value>
   </data>
-  <data name="RepeatEveryNWeeks" xml:space="preserve">
+  <data name="RepeatEveryNDaysOne" xml:space="preserve">
+    <value>كل يوم</value>
+  </data>
+  <data name="RepeatEveryNDaysTwo" xml:space="preserve">
+    <value>كل يومين</value>
+  </data>
+  <data name="RepeatEveryNDaysFew" xml:space="preserve">
+    <value>كل {0} أيام</value>
+  </data>
+  <data name="RepeatEveryNDaysMany" xml:space="preserve">
+    <value>كل {0} يومًا</value>
+  </data>
+  <data name="RepeatEveryNDaysOther" xml:space="preserve">
+    <value>كل {0} يوم</value>
+  </data>
+  <data name="RepeatEveryNWeeksZero" xml:space="preserve">
     <value>كل {0} أسبوع</value>
   </data>
-  <data name="RepeatEveryNMonths" xml:space="preserve">
+  <data name="RepeatEveryNWeeksOne" xml:space="preserve">
+    <value>كل أسبوع</value>
+  </data>
+  <data name="RepeatEveryNWeeksTwo" xml:space="preserve">
+    <value>كل أسبوعين</value>
+  </data>
+  <data name="RepeatEveryNWeeksFew" xml:space="preserve">
+    <value>كل {0} أسابيع</value>
+  </data>
+  <data name="RepeatEveryNWeeksMany" xml:space="preserve">
+    <value>كل {0} أسبوعًا</value>
+  </data>
+  <data name="RepeatEveryNWeeksOther" xml:space="preserve">
+    <value>كل {0} أسبوع</value>
+  </data>
+  <data name="RepeatEveryNMonthsZero" xml:space="preserve">
     <value>كل {0} شهر</value>
   </data>
-  <data name="RepeatEveryNYears" xml:space="preserve">
+  <data name="RepeatEveryNMonthsOne" xml:space="preserve">
+    <value>كل شهر</value>
+  </data>
+  <data name="RepeatEveryNMonthsTwo" xml:space="preserve">
+    <value>كل شهرين</value>
+  </data>
+  <data name="RepeatEveryNMonthsFew" xml:space="preserve">
+    <value>كل {0} أشهر</value>
+  </data>
+  <data name="RepeatEveryNMonthsMany" xml:space="preserve">
+    <value>كل {0} شهرًا</value>
+  </data>
+  <data name="RepeatEveryNMonthsOther" xml:space="preserve">
+    <value>كل {0} شهر</value>
+  </data>
+  <data name="RepeatEveryNYearsZero" xml:space="preserve">
+    <value>كل {0} سنة</value>
+  </data>
+  <data name="RepeatEveryNYearsOne" xml:space="preserve">
+    <value>كل سنة</value>
+  </data>
+  <data name="RepeatEveryNYearsTwo" xml:space="preserve">
+    <value>كل سنتين</value>
+  </data>
+  <data name="RepeatEveryNYearsFew" xml:space="preserve">
+    <value>كل {0} سنوات</value>
+  </data>
+  <data name="RepeatEveryNYearsMany" xml:space="preserve">
+    <value>كل {0} سنة</value>
+  </data>
+  <data name="RepeatEveryNYearsOther" xml:space="preserve">
     <value>كل {0} سنة</value>
   </data>
   <data name="RepeatWithDays" xml:space="preserve">
@@ -5334,7 +5499,22 @@
   <data name="RepeatOnSameWeekday" xml:space="preserve">
     <value>{0} في نفس يوم الأسبوع</value>
   </data>
-  <data name="RepeatAfterCompletion" xml:space="preserve">
+  <data name="RepeatAfterCompletionZero" xml:space="preserve">
+    <value>بعد {0} يوم من إنجازها</value>
+  </data>
+  <data name="RepeatAfterCompletionOne" xml:space="preserve">
+    <value>بعد يوم من إنجازها</value>
+  </data>
+  <data name="RepeatAfterCompletionTwo" xml:space="preserve">
+    <value>بعد يومين من إنجازها</value>
+  </data>
+  <data name="RepeatAfterCompletionFew" xml:space="preserve">
+    <value>بعد {0} أيام من إنجازها</value>
+  </data>
+  <data name="RepeatAfterCompletionMany" xml:space="preserve">
+    <value>بعد {0} يومًا من إنجازها</value>
+  </data>
+  <data name="RepeatAfterCompletionOther" xml:space="preserve">
     <value>بعد {0} يوم من إنجازها</value>
   </data>
   <data name="ActivityRepeatSet" xml:space="preserve">
@@ -5457,11 +5637,11 @@
   <data name="ProjectRoles" xml:space="preserve">
     <value>أدوار المشروع</value>
   </data>
+  <data name="ProjectRolePlaceholder" xml:space="preserve">
+    <value>ما يقوم به هنا…</value>
+  </data>
   <data name="AddProjectRole" xml:space="preserve">
     <value>إضافة دور</value>
-  </data>
-  <data name="ProjectRoleLabel" xml:space="preserve">
-    <value>الدور</value>
   </data>
   <data name="EditProjectRole" xml:space="preserve">
     <value>تغيير دور {0}</value>
@@ -5736,6 +5916,12 @@
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>حُدّدت المهمة كمكتملة</value>
   </data>
+  <data name="TaskMarkedInProgress" xml:space="preserve">
+    <value>حُدّدت المهمة كقيد التنفيذ</value>
+  </data>
+  <data name="TaskMarkedNotStarted" xml:space="preserve">
+    <value>حُدّدت المهمة كغير مبدوءة</value>
+  </data>
   <data name="TaskReopened" xml:space="preserve">
     <value>أُعيد فتح المهمة</value>
   </data>
@@ -5795,6 +5981,12 @@
   </data>
   <data name="ProjectActivityMade" xml:space="preserve">
     <value>أنشأ المشروع</value>
+  </data>
+  <data name="ProjectActivityRenamed" xml:space="preserve">
+    <value>غيّر اسم المشروع من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="ProjectActivityTeamChanged" xml:space="preserve">
+    <value>نقل المشروع من {0} إلى {1}</value>
   </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>أكمل المشروع</value>
@@ -6378,9 +6570,6 @@
   <data name="PortfolioNotFound" xml:space="preserve">
     <value>هذه المحفظة غير موجودة.</value>
   </data>
-  <data name="AddProjectToPortfolio" xml:space="preserve">
-    <value>إضافة مشروع</value>
-  </data>
   <data name="AddToPortfolio" xml:space="preserve">
     <value>إضافة إلى المحفظة</value>
   </data>
@@ -6431,9 +6620,6 @@
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>هذا المشروع ليس في أي محفظة تستطيع رؤيتها.</value>
-  </data>
-  <data name="PortfolioOwnedBy" xml:space="preserve">
-    <value>يملكها {0}</value>
   </data>
   <data name="NoAccessToItemsOne" xml:space="preserve">
     <value>لا تملك صلاحية الوصول إلى عنصر واحد</value>
@@ -6503,9 +6689,6 @@
   </data>
   <data name="NoPortfolioItems" xml:space="preserve">
     <value>لا توجد مشاريع أو محافظ في هذه المحفظة بعد.</value>
-  </data>
-  <data name="AddPortfolioToPortfolio" xml:space="preserve">
-    <value>إضافة محفظة</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>المحفظة</value>
@@ -6702,6 +6885,12 @@
   <data name="AssignToMe" xml:space="preserve">
     <value>أسندها إليّ</value>
   </data>
+  <data name="AssignTaskToPerson" xml:space="preserve">
+    <value>إسناد مهمة</value>
+  </data>
+  <data name="PersonBeyondReach" xml:space="preserve">
+    <value>لا يمكنك إسناد مهام هذا المشروع إلى {0}، لذا ستبقى المهمة بلا مُسنَد إليه.</value>
+  </data>
   <data name="PersonYou" xml:space="preserve">
     <value>{0} (أنت)</value>
   </data>
@@ -6713,6 +6902,9 @@
   </data>
   <data name="FindTeam" xml:space="preserve">
     <value>ابحث عن فريق</value>
+  </data>
+  <data name="FindTeamOrMember" xml:space="preserve">
+    <value>ابحث عن فريق أو شخص</value>
   </data>
   <data name="FollowersCount" xml:space="preserve">
     <value>المتابعون: {0}</value>
@@ -6766,7 +6958,7 @@
     <value>طلب بانتظار المعالجة</value>
   </data>
   <data name="NothingNext" xml:space="preserve">
-    <value>لا شيء آخر بانتظارك. تظهر هنا المراجعات والقرارات والمهام المطلوبة منك، الأقرب موعدًا أولًا.</value>
+    <value>لا شيء آخر بانتظارك.</value>
   </data>
   <data name="ShowAllCount" xml:space="preserve">
     <value>عرض الكل ({0})</value>
@@ -6790,10 +6982,10 @@
     <value>{0}/{1}</value>
   </data>
   <data name="AssigneeLoadScreenReader" xml:space="preserve">
-    <value>{0} من {1} مهام مفتوحة</value>
+    <value>المهام المفتوحة: {0} من {1}</value>
   </data>
   <data name="AssigneeLoadFullScreenReader" xml:space="preserve">
-    <value>{0} من {1} مهام مفتوحة، ممتلئ</value>
+    <value>المهام المفتوحة: {0} من {1}، ممتلئ</value>
   </data>
   <data name="RecentAssignees" xml:space="preserve">
     <value>مؤخرًا</value>
@@ -7999,7 +8191,7 @@
     <value>لا مشاريع ولا محافظ مرتبطة بعد.</value>
   </data>
   <data name="ConnectToGoalGoal" xml:space="preserve">
-    <value>إضافة هدف فرعي</value>
+    <value>ربط هدف</value>
   </data>
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>ربط مشروع</value>
@@ -8512,7 +8704,7 @@
     <value>لا يوجد</value>
   </data>
   <data name="ReportNothingBefore" xml:space="preserve">
-    <value>لا شيء للمقارنة قبلها</value>
+    <value>لا شيء قبلها</value>
   </data>
   <data name="ReportSameAsBefore" xml:space="preserve">
     <value>كالفترة السابقة</value>
@@ -8697,9 +8889,6 @@
   <data name="ReportMyTasksHint" xml:space="preserve">
     <value>المهام التي كانت لديك عند اكتمالها في هذه الفترة. لا يرى هذه الأرقام أحد سواك.</value>
   </data>
-  <data name="MyReportHint" xml:space="preserve">
-    <value>لا يراه أحد سواك</value>
-  </data>
   <data name="ReportMyTeams" xml:space="preserve">
     <value>فرقي</value>
   </data>
@@ -8732,6 +8921,21 @@
   </data>
   <data name="RecentlyAssigned" xml:space="preserve">
     <value>المسندة حديثًا</value>
+  </data>
+  <data name="MyTaskSpanToday" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="MyTaskSpanThisWeek" xml:space="preserve">
+    <value>هذا الأسبوع</value>
+  </data>
+  <data name="MyTaskSpanLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="MyTaskSpanNoDueDate" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
+  <data name="MyTaskSpanFolded" xml:space="preserve">
+    <value>ليس دورك</value>
   </data>
   <data name="WaitingOnNames" xml:space="preserve">
     <value>بانتظار {0}</value>
@@ -9223,7 +9427,7 @@
     <value>بالانتظار منذ {0}</value>
   </data>
   <data name="NothingWaiting" xml:space="preserve">
-    <value>لا شيء بانتظار الآخرين. تظهر هنا المهمة التي ترسلها للمراجعة حتى يصل الرد.</value>
+    <value>لا شيء بانتظار الآخرين.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
     <value>لا توجد مسودات. يظهر هنا ما تكتبه أو تعبئه في نموذج ولم تنشره أو ترسله بعد.</value>
@@ -11931,6 +12135,54 @@
   <data name="NoPrivateNotes" xml:space="preserve">
     <value>لا ملاحظات بعد. ما تكتبه هنا لك وحدك، إلى أن تحوّله إلى مهمة.</value>
   </data>
+  <data name="NoNumbers" xml:space="preserve">
+    <value>لا شيء للعدّ بعد.</value>
+  </data>
+  <data name="HomeStart" xml:space="preserve">
+    <value>من أين تبدأ</value>
+  </data>
+  <data name="HomeStartInTeam" xml:space="preserve">
+    <value>ليس لديك عمل مفتوح. ابدأ شيئًا من هنا؛ وما يطلبه الآخرون منك يظهر في هذه الصفحة تلقائيًا.</value>
+  </data>
+  <data name="HomeStartNoTeam" xml:space="preserve">
+    <value>لست في أي فريق بعد. يضيفك قائد فريق أو مشرف مساحة العمل. وحتى ذلك الحين، ألقِ نظرة.</value>
+  </data>
+  <data name="HomeStartNoTeamAdmin" xml:space="preserve">
+    <value>لست في أي فريق بعد. أنشئ الفرق وادعُ الأشخاص أولًا.</value>
+  </data>
+  <data name="HomeStartTask" xml:space="preserve">
+    <value>اكتب شيئًا واحدًا تريد إنجازه. يُفتح بجانب هذه الصفحة.</value>
+  </data>
+  <data name="HomeStartProject" xml:space="preserve">
+    <value>اجمع مهام عمل واحد لفريقك.</value>
+  </data>
+  <data name="HomeStartInvite" xml:space="preserve">
+    <value>أرسل إلى من تعمل معهم رابطًا للانضمام.</value>
+  </data>
+  <data name="HomeStartTeams" xml:space="preserve">
+    <value>إعداد الفرق</value>
+  </data>
+  <data name="HomeStartTeamsHint" xml:space="preserve">
+    <value>تتبع المشاريع والمهام الفرق، فهي تأتي أولًا.</value>
+  </data>
+  <data name="HomeStartSeeTeams" xml:space="preserve">
+    <value>عرض الفرق</value>
+  </data>
+  <data name="HomeStartSeeTeamsHint" xml:space="preserve">
+    <value>ابحث عن الفريق الذي تعمل معه ومن يقوده.</value>
+  </data>
+  <data name="HomeStartSeeProjects" xml:space="preserve">
+    <value>عرض المشاريع</value>
+  </data>
+  <data name="HomeStartSeeProjectsHint" xml:space="preserve">
+    <value>اطّلع على ما يجري في المؤسسة.</value>
+  </data>
+  <data name="HomeStartRequest" xml:space="preserve">
+    <value>اطلب شيئًا من فريق عبر أحد نماذجه.</value>
+  </data>
+  <data name="HomeStartDismiss" xml:space="preserve">
+    <value>إخفاء هذا وعدم عرضه مرة أخرى على هذا الجهاز</value>
+  </data>
   <data name="UntitledPrivateNote" xml:space="preserve">
     <value>ملاحظة بلا عنوان</value>
   </data>
@@ -12019,7 +12271,7 @@
     <value>{0}، {1}: {2}</value>
   </data>
   <data name="NoTeamsForNumbers" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى أرقامها هنا.</value>
+    <value>اختر أي فرق لترى أرقامها هنا.</value>
   </data>
   <data name="WidgetTeamsOf" xml:space="preserve">
     <value>فرق {0}: {1}</value>
@@ -13534,19 +13786,19 @@
     <value>ما أكملته فرقك ونشرته ونقلته مؤخرًا</value>
   </data>
   <data name="NoTeamsForProjects" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى مشاريعها هنا.</value>
+    <value>اختر أي فرق لترى مشاريعها هنا.</value>
   </data>
   <data name="NoTeamsForDeadlines" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى مواعيدها هنا.</value>
+    <value>اختر أي فرق لترى مواعيدها هنا.</value>
   </data>
   <data name="NoTeamsForActivity" xml:space="preserve">
-    <value>لست في أي فريق بعد. اختر فرقًا لترى نشاطها هنا.</value>
+    <value>اختر أي فرق لترى نشاطها هنا.</value>
   </data>
   <data name="NoWidgetProjects" xml:space="preserve">
     <value>لا توجد مشاريع بعد. تظهر هنا مشاريع فرقك، المتعثرة أولًا.</value>
   </data>
   <data name="NoUpcomingDeadlines" xml:space="preserve">
-    <value>لا شيء يستحق خلال الأيام الـ14 القادمة. تظهر هنا مواعيد استحقاق فرقك ومعالمها ومواعيد انتهاء مشاريعها.</value>
+    <value>لا شيء يستحق خلال الأيام الـ14 القادمة.</value>
   </data>
   <data name="NoRecentActivity" xml:space="preserve">
     <value>لم يحدث شيء خلال آخر 30 يومًا. يظهر هنا ما تكمله فرقك وتنشره وتنقله.</value>
@@ -13908,6 +14160,9 @@
   <data name="BacklogOpenCount" xml:space="preserve">
     <value>{0} مفتوحة</value>
   </data>
+  <data name="WorkLateCount" xml:space="preserve">
+    <value>{0} متأخرة</value>
+  </data>
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>كل النتائج عن «{0}»</value>
   </data>
@@ -14247,9 +14502,6 @@
   <data name="TeamUnder" xml:space="preserve">
     <value>تحت {0}</value>
   </data>
-  <data name="ReportsForYou" xml:space="preserve">
-    <value>لك</value>
-  </data>
   <data name="FindListedPerson" xml:space="preserve">
     <value>ابحث عن شخص أو بريد أو فريق</value>
   </data>
@@ -14282,5 +14534,380 @@
   </data>
   <data name="InboxSettledOther" xml:space="preserve">
     <value>{0} عنصر لم يعد ينتظر شيئًا.</value>
+  </data>
+  <data name="ChangeTakenBack" xml:space="preserve">
+    <value>لم يُحفظ تغييرك الأخير: {0}</value>
+  </data>
+  <data name="TypedParts" xml:space="preserve">
+    <value>مقروء من الاسم</value>
+  </data>
+  <data name="KeepInName" xml:space="preserve">
+    <value>إبقاء {0} في الاسم</value>
+  </data>
+  <data name="AssignInstead" xml:space="preserve">
+    <value>إسناد إلى {0} بدلًا من ذلك</value>
+  </data>
+  <data name="TypedDayRefused" xml:space="preserve">
+    <value>يحدد اليومَ من أُسندت إليه المهمة أو قائد الفريق فقط</value>
+  </data>
+  <data name="AddTaskTypedPlaceholder" xml:space="preserve">
+    <value>اسم المهمة @شخص الجمعة</value>
+  </data>
+  <data name="RowMenuNothing" xml:space="preserve">
+    <value>لا إجراءات متاحة هنا</value>
+  </data>
+  <data name="NotUndone" xml:space="preserve">
+    <value>لم يُتراجع عن تغييرك الأخير: {0}</value>
+  </data>
+  <data name="MomentNow" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentSecondsAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentSecondsAgoOne" xml:space="preserve">
+    <value>منذ ثانية</value>
+  </data>
+  <data name="MomentSecondsAgoTwo" xml:space="preserve">
+    <value>منذ ثانيتين</value>
+  </data>
+  <data name="MomentSecondsAgoFew" xml:space="preserve">
+    <value>منذ {0} ثوانٍ</value>
+  </data>
+  <data name="MomentSecondsAgoMany" xml:space="preserve">
+    <value>منذ {0} ثانية</value>
+  </data>
+  <data name="MomentSecondsAgoOther" xml:space="preserve">
+    <value>منذ {0} ثانية</value>
+  </data>
+  <data name="MomentMinutesAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentMinutesAgoOne" xml:space="preserve">
+    <value>منذ دقيقة</value>
+  </data>
+  <data name="MomentMinutesAgoTwo" xml:space="preserve">
+    <value>منذ دقيقتين</value>
+  </data>
+  <data name="MomentMinutesAgoFew" xml:space="preserve">
+    <value>منذ {0} دقائق</value>
+  </data>
+  <data name="MomentMinutesAgoMany" xml:space="preserve">
+    <value>منذ {0} دقيقة</value>
+  </data>
+  <data name="MomentMinutesAgoOther" xml:space="preserve">
+    <value>منذ {0} دقيقة</value>
+  </data>
+  <data name="MomentHoursAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentHoursAgoOne" xml:space="preserve">
+    <value>منذ ساعة</value>
+  </data>
+  <data name="MomentHoursAgoTwo" xml:space="preserve">
+    <value>منذ ساعتين</value>
+  </data>
+  <data name="MomentHoursAgoFew" xml:space="preserve">
+    <value>منذ {0} ساعات</value>
+  </data>
+  <data name="MomentHoursAgoMany" xml:space="preserve">
+    <value>منذ {0} ساعة</value>
+  </data>
+  <data name="MomentHoursAgoOther" xml:space="preserve">
+    <value>منذ {0} ساعة</value>
+  </data>
+  <data name="MomentDaysAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentDaysAgoOne" xml:space="preserve">
+    <value>أمس</value>
+  </data>
+  <data name="MomentDaysAgoTwo" xml:space="preserve">
+    <value>منذ يومين</value>
+  </data>
+  <data name="MomentDaysAgoFew" xml:space="preserve">
+    <value>منذ {0} أيام</value>
+  </data>
+  <data name="MomentDaysAgoMany" xml:space="preserve">
+    <value>منذ {0} يومًا</value>
+  </data>
+  <data name="MomentDaysAgoOther" xml:space="preserve">
+    <value>منذ {0} يوم</value>
+  </data>
+  <data name="MomentMonthsAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentMonthsAgoOne" xml:space="preserve">
+    <value>منذ شهر</value>
+  </data>
+  <data name="MomentMonthsAgoTwo" xml:space="preserve">
+    <value>منذ شهرين</value>
+  </data>
+  <data name="MomentMonthsAgoFew" xml:space="preserve">
+    <value>منذ {0} أشهر</value>
+  </data>
+  <data name="MomentMonthsAgoMany" xml:space="preserve">
+    <value>منذ {0} شهرًا</value>
+  </data>
+  <data name="MomentMonthsAgoOther" xml:space="preserve">
+    <value>منذ {0} شهر</value>
+  </data>
+  <data name="MomentYearsAgoZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentYearsAgoOne" xml:space="preserve">
+    <value>منذ سنة</value>
+  </data>
+  <data name="MomentYearsAgoTwo" xml:space="preserve">
+    <value>منذ سنتين</value>
+  </data>
+  <data name="MomentYearsAgoFew" xml:space="preserve">
+    <value>منذ {0} سنوات</value>
+  </data>
+  <data name="MomentYearsAgoMany" xml:space="preserve">
+    <value>منذ {0} سنة</value>
+  </data>
+  <data name="MomentYearsAgoOther" xml:space="preserve">
+    <value>منذ {0} سنة</value>
+  </data>
+  <data name="MomentSecondsAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentSecondsAheadOne" xml:space="preserve">
+    <value>بعد ثانية</value>
+  </data>
+  <data name="MomentSecondsAheadTwo" xml:space="preserve">
+    <value>بعد ثانيتين</value>
+  </data>
+  <data name="MomentSecondsAheadFew" xml:space="preserve">
+    <value>بعد {0} ثوانٍ</value>
+  </data>
+  <data name="MomentSecondsAheadMany" xml:space="preserve">
+    <value>بعد {0} ثانية</value>
+  </data>
+  <data name="MomentSecondsAheadOther" xml:space="preserve">
+    <value>بعد {0} ثانية</value>
+  </data>
+  <data name="MomentMinutesAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentMinutesAheadOne" xml:space="preserve">
+    <value>بعد دقيقة</value>
+  </data>
+  <data name="MomentMinutesAheadTwo" xml:space="preserve">
+    <value>بعد دقيقتين</value>
+  </data>
+  <data name="MomentMinutesAheadFew" xml:space="preserve">
+    <value>بعد {0} دقائق</value>
+  </data>
+  <data name="MomentMinutesAheadMany" xml:space="preserve">
+    <value>بعد {0} دقيقة</value>
+  </data>
+  <data name="MomentMinutesAheadOther" xml:space="preserve">
+    <value>بعد {0} دقيقة</value>
+  </data>
+  <data name="MomentHoursAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentHoursAheadOne" xml:space="preserve">
+    <value>بعد ساعة</value>
+  </data>
+  <data name="MomentHoursAheadTwo" xml:space="preserve">
+    <value>بعد ساعتين</value>
+  </data>
+  <data name="MomentHoursAheadFew" xml:space="preserve">
+    <value>بعد {0} ساعات</value>
+  </data>
+  <data name="MomentHoursAheadMany" xml:space="preserve">
+    <value>بعد {0} ساعة</value>
+  </data>
+  <data name="MomentHoursAheadOther" xml:space="preserve">
+    <value>بعد {0} ساعة</value>
+  </data>
+  <data name="MomentDaysAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentDaysAheadOne" xml:space="preserve">
+    <value>غدًا</value>
+  </data>
+  <data name="MomentDaysAheadTwo" xml:space="preserve">
+    <value>بعد يومين</value>
+  </data>
+  <data name="MomentDaysAheadFew" xml:space="preserve">
+    <value>بعد {0} أيام</value>
+  </data>
+  <data name="MomentDaysAheadMany" xml:space="preserve">
+    <value>بعد {0} يومًا</value>
+  </data>
+  <data name="MomentDaysAheadOther" xml:space="preserve">
+    <value>بعد {0} يوم</value>
+  </data>
+  <data name="MomentMonthsAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentMonthsAheadOne" xml:space="preserve">
+    <value>بعد شهر</value>
+  </data>
+  <data name="MomentMonthsAheadTwo" xml:space="preserve">
+    <value>بعد شهرين</value>
+  </data>
+  <data name="MomentMonthsAheadFew" xml:space="preserve">
+    <value>بعد {0} أشهر</value>
+  </data>
+  <data name="MomentMonthsAheadMany" xml:space="preserve">
+    <value>بعد {0} شهرًا</value>
+  </data>
+  <data name="MomentMonthsAheadOther" xml:space="preserve">
+    <value>بعد {0} شهر</value>
+  </data>
+  <data name="MomentYearsAheadZero" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="MomentYearsAheadOne" xml:space="preserve">
+    <value>بعد سنة</value>
+  </data>
+  <data name="MomentYearsAheadTwo" xml:space="preserve">
+    <value>بعد سنتين</value>
+  </data>
+  <data name="MomentYearsAheadFew" xml:space="preserve">
+    <value>بعد {0} سنوات</value>
+  </data>
+  <data name="MomentYearsAheadMany" xml:space="preserve">
+    <value>بعد {0} سنة</value>
+  </data>
+  <data name="MomentYearsAheadOther" xml:space="preserve">
+    <value>بعد {0} سنة</value>
+  </data>
+  <data name="ReportsOpenedLately" xml:space="preserve">
+    <value>فُتحت مؤخرًا</value>
+  </data>
+  <data name="MyReportGlanceHint" xml:space="preserve">
+    <value>آخر 4 أسابيع مقارنةً بالأربعة التي قبلها. لا يراه أحد سواك.</value>
+  </data>
+  <data name="MyReportGlanceEmpty" xml:space="preserve">
+    <value>لا شيء لعرضه بعد. عندما تنجز مهمة أو تُطلب منك مراجعة، تظهر أرقامك هنا.</value>
+  </data>
+  <data name="ReportGlanceCompleted" xml:space="preserve">
+    <value>أُنجزت خلال 4 أسابيع</value>
+  </data>
+  <data name="ReportGlanceTypical" xml:space="preserve">
+    <value>تستغرق المهمة عادةً {0}</value>
+  </data>
+  <data name="ReportGlanceEmpty" xml:space="preserve">
+    <value>لم يُنجز شيء خلال آخر 8 أسابيع.</value>
+  </data>
+  <data name="WeekBars" xml:space="preserve">
+    <value>{0}، أسبوعًا بعد أسبوع</value>
+  </data>
+  <data name="ReportGlanceLateZero" xml:space="preserve">
+    <value>لا مراجعات متأخرة</value>
+  </data>
+  <data name="ReportGlanceLateOne" xml:space="preserve">
+    <value>مراجعة متأخرة</value>
+  </data>
+  <data name="ReportGlanceLateTwo" xml:space="preserve">
+    <value>مراجعتان متأخرتان</value>
+  </data>
+  <data name="ReportGlanceLateFew" xml:space="preserve">
+    <value>{0} مراجعات متأخرة</value>
+  </data>
+  <data name="ReportGlanceLateMany" xml:space="preserve">
+    <value>{0} مراجعة متأخرة</value>
+  </data>
+  <data name="ReportGlanceLateOther" xml:space="preserve">
+    <value>{0} مراجعة متأخرة</value>
+  </data>
+  <data name="PeopleToAssign" xml:space="preserve">
+    <value>من يمكن إسناد المهمة إليهم</value>
+  </data>
+  <data name="PickProjectToName" xml:space="preserve">
+    <value>اختر المشروع لتكتب هنا شخصًا أو يومًا.</value>
+  </data>
+  <data name="TaskAddedFor" xml:space="preserve">
+    <value>أُضيفت {0} إلى مهام {1}.</value>
+  </data>
+  <data name="NoteToReviewers" xml:space="preserve">
+    <value>ملاحظة إلى المراجعين (اختياري)</value>
+  </data>
+  <data name="WhatChanged" xml:space="preserve">
+    <value>ما الذي تغيّر؟ (اختياري)</value>
+  </data>
+  <data name="AskedForInRound" xml:space="preserve">
+    <value>المطلوب في الجولة {0}</value>
+  </data>
+  <data name="SearchPlaceDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="SearchPlaceComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="SearchPlaceAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
+  <data name="SearchPlaceReview" xml:space="preserve">
+    <value>مراجعة</value>
+  </data>
+  <data name="SearchPlaceDecision" xml:space="preserve">
+    <value>قرار</value>
+  </data>
+  <data name="SearchPlaceField" xml:space="preserve">
+    <value>حقل</value>
+  </data>
+  <data name="SearchNearElsewhere" xml:space="preserve">
+    <value>لا شيء هنا يطابق «{0}». وُجد في أماكن أخرى:</value>
+  </data>
+  <data name="SearchNearSimilar" xml:space="preserve">
+    <value>لا شيء يطابق «{0}». هذه أقرب النتائج:</value>
+  </data>
+  <data name="SearchFindsNothing" xml:space="preserve">
+    <value>لم يُعثر على شيء. جرّب كلمات أقل.</value>
+  </data>
+  <data name="SearchEverywhere" xml:space="preserve">
+    <value>ابحث في مساحة العمل كلها</value>
+  </data>
+  <data name="FilterWordsLate" xml:space="preserve">
+    <value>متأخرة، فات موعدها، تجاوزت الموعد</value>
+  </data>
+  <data name="FilterWordsUnassigned" xml:space="preserve">
+    <value>بلا مسؤول، غير مسندة، لا أحد</value>
+  </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>إنشاء نسخة من المهمة</value>
+  </data>
+  <data name="DuplicatingTask" xml:space="preserve">
+    <value>يجري إنشاء نسخة…</value>
+  </data>
+  <data name="DuplicatedNamed" xml:space="preserve">
+    <value>أُنشئت نسخة من {0}.</value>
+  </data>
+  <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
+    <value>مهام هذه المهمة الفرعية أكثر من أن تُنسخ دفعة واحدة.</value>
+  </data>
+  <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
+    <value>تغيّرت المهمة أثناء نسخها. حاول من جديد.</value>
+  </data>
+  <data name="QuoteComment" xml:space="preserve">
+    <value>اقتباس</value>
+  </data>
+  <data name="QuoteCommentLabel" xml:space="preserve">
+    <value>اقتباس كلام {0} للرد عليه</value>
+  </data>
+  <data name="GoalClosedAs" xml:space="preserve">
+    <value>أُغلق الهدف: {0}</value>
+  </data>
+  <data name="GoalValueOf" xml:space="preserve">
+    <value>القيمة الحالية للهدف {0}</value>
+  </data>
+  <data name="NewStatusUpdateShort" xml:space="preserve">
+    <value>تحديث جديد</value>
+  </data>
+  <data name="CopyLink" xml:space="preserve">
+    <value>نسخ الرابط</value>
+  </data>
+  <data name="FindToAddToPortfolio" xml:space="preserve">
+    <value>ابحث عن مشروع أو محفظة</value>
+  </data>
+  <data name="RemoveSectionShort" xml:space="preserve">
+    <value>إزالة القسم</value>
   </data>
 </root>

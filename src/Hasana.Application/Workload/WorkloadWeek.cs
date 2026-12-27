@@ -16,6 +16,12 @@ public sealed record WorkloadWeek(DateOnly Start, decimal InView, decimal Other,
         readout.Loads[WorkloadTaskKind.Other].Sum(),
         readout.Loads[WorkloadTaskKind.Private].Sum(),
         readout.Unvalued);
+
+    /// <summary>The week with the load of <paramref name="other" />, the same week, too.</summary>
+    public WorkloadWeek Plus(WorkloadWeek other) => new(Start, InView + other.InView, Other + other.Other, Private + other.Private, Unvalued + other.Unvalued);
+
+    /// <summary>The week without the load of <paramref name="other" />, the same week.</summary>
+    public WorkloadWeek Less(WorkloadWeek other) => new(Start, InView - other.InView, Other - other.Other, Private - other.Private, Unvalued - other.Unvalued);
 }
 
 /// <summary>What each task of a week adds to its load, by kind, and how many of them have no value.</summary>

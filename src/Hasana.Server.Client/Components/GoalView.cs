@@ -10,13 +10,14 @@ public sealed record GoalView(GoalDetail Goal, GoalConnections Connections, Goal
     public static GoalView From(GoalDetail goal, GoalViewReadout readout) => new(goal, readout.Connections, readout.Progress, readout.Updates);
 
     /// <summary>The page once <paramref name="edit" /> is made to its goal.</summary>
-    public GoalView With(GoalEditBase edit) => this with { Goal = Goal.With(edit) };
+    public GoalView With(GoalEditBase edit)
+    {
+        GoalDetail goal = Goal.With(edit);
+        return this with { Goal = goal, Progress = Progress with { CanSetValue = Progress.CanSetValue && !goal.IsClosed } };
+    }
 
     /// <summary>The page once <paramref name="goal" /> is what it says of its goal.</summary>
     public GoalView With(GoalDetail goal) => this with { Goal = goal };
-
-    /// <summary>The page once the goal is closed with <paramref name="result" />, or reopened for null.</summary>
-    public GoalView Closed(GoalStatus? result) => this with { Goal = Goal.Closed(result), Progress = Progress with { CanSetValue = Progress.CanSetValue && result is null } };
 
     /// <summary>The page once the goal is at <paramref name="number" />.</summary>
     public GoalView At(decimal number) => this with { Progress = Progress with { Current = number } };

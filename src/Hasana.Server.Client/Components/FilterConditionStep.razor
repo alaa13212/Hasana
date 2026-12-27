@@ -36,7 +36,7 @@
                 <ChoiceChips TValue="bool" Id="@($"{Id}-value")" Label="@FieldName" Items="FLAGS" ItemText="FlagText" IsPicked="isNo => isNo == Condition.IsNo" ValueChanged="SetFlagAsync"/>
                 break;
             case FilterFieldKind.Choice when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task:
-                <FilterTaskValues Id="@($"{Id}-tasks")" Condition="Condition" OnChanged="ChangedAsync"/>
+                <FilterTaskList Id="@($"{Id}-tasks")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync" OnBack="OnBack"/>
                 break;
             default:
                 <FilterValueList Id="@($"{Id}-values")" Label="@FieldName" Condition="Condition" Setup="Setup" OnChanged="ChangedAsync" OnBack="OnBack"/>

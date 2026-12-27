@@ -18,7 +18,7 @@
 
 @if (TemplateId is null || Picked is not null)
 {
-    <FormDialog TModel="object" Id="@Id" Title="@Title" SubmitText="@Localizer["CreateProject"]" ButtonClass="btn-primary btn-sm" Model="Model" Send="CreateAsync" OnOpening="ReadTemplatesAsync"
+    <FormDialog TModel="object" Id="@Id" Title="@Title" SubmitText="@Localizer["CreateProject"]" ButtonClass="@ButtonClass" Model="Model" Send="CreateAsync" OnOpening="ReadOnOpeningAsync"
                 OnAccepted="OpenAsync">
         <Header>
             @if (TemplateId is null && Usable.Count > 0)
@@ -86,6 +86,14 @@
     [Parameter]
     public long? TemplateId { get; set; }
 
+    /// <summary>The team that owns the project unless another is picked, which has the dialog read what it offers only once it opens; null for no team at first.</summary>
+    [Parameter]
+    public TeamSummary? Team { get; set; }
+
+    /// <summary>The classes of the button that opens the dialog.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-primary btn-sm";
+
     /// <summary>Runs, in place of opening the project, once one is made without everything its template names.</summary>
     [Parameter]
     public EventCallback<ProjectFromTemplate> OnMadeInPart { get; set; }
@@ -104,8 +112,8 @@
     /// <summary>An empty project, then every template.</summary>
     private IReadOnlyList<long?> Starts => [null, .. Usable.Select(template => (long?)template.Id)];
 
-    /// <summary>No team yet, then every team in use.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. _teams?.ListInUse().Select(team => (long?)team.Id) ?? []];
+    /// <summary>No team yet, then every team in use; <see cref="Team" /> alone until they are read.</summary>
+    private IReadOnlyList<long?> Teams => [null, .. (_teams?.ListInUse() ?? (Team is null ? [] : [Team])).Select(team => (long?)team.Id)];
 
     /// <summary>No team yet, then every team in use whose projects the person works on.</summary>
     private IReadOnlyList<long?> WorkedTeams => [null, .. _teams?.ListInUse().Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => (long?)team.Id) ?? []];
@@ -113,7 +121,16 @@
     /// <summary>No owner yet, then everyone who may be it.</summary>
     private IReadOnlyList<long?> Owners => [null, .. _owners.Select(person => (long?)person.Id)];
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
+    {
+        _blank.TeamId = Team?.Id;
+        return Team is null ? ReadAsync() : Task.CompletedTask;
+    }
+
+    private Task ReadOnOpeningAsync() => _teams is null ? ReadAsync() : ReadTemplatesAsync();
+
+    /// <summary>Reads the teams, templates and people the dialog offers.</summary>
+    private async Task ReadAsync()
     {
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         await ReadTemplatesAsync();
@@ -200,7 +217,7 @@
         ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)
         : Localizer["BlankProject"];
 
-    private string TeamText(long? teamId) => _teams?.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+    private string TeamText(long? teamId) => (_teams?.Teams.FirstOrDefault(team => team.Id == teamId) ?? (teamId == Team?.Id ? Team : null))?.Name ?? Localizer["ChooseTeam"];
 
     private string OwnerText(long? personId) => Localizer.PersonChoice(new PersonAmong(_owners, personId), "ChoosePerson");
 }

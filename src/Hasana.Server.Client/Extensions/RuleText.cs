@@ -31,10 +31,10 @@ public static class RuleText
         return name?.Plain(localizer).CutTo(DisplayName.MAX_LENGTH) ?? string.Empty;
     }
 
-    /// <summary>The name of a copy of the Rule or Form called <paramref name="name" />, which is shortened when the words for a copy leave it no room.</summary>
-    public static string CopyNameOf(this IStringLocalizer<Strings> localizer, string name)
+    /// <summary>The name of a copy of what is called <paramref name="name" />, which is shortened when the words for a copy leave it no room in <paramref name="maxLength" />.</summary>
+    public static string CopyNameOf(this IStringLocalizer<Strings> localizer, string name, int maxLength = DisplayName.MAX_LENGTH)
     {
-        int room = DisplayName.MAX_LENGTH - localizer.OptionText(new OptionWords("RuleCopyName", string.Empty)).Length;
+        int room = maxLength - localizer.OptionText(new OptionWords("RuleCopyName", string.Empty)).Length;
         return localizer.OptionText(new OptionWords("RuleCopyName", name.CutTo(room)));
     }
 

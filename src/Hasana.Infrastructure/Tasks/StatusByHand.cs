@@ -18,7 +18,7 @@ internal readonly record struct StatusByHand(TaskItem Task, TaskReviewState Revi
     /// <summary>Whether the task is changed with the others of a Selection, which offers no Undo.</summary>
     public bool IsInSelection { get; init; }
 
-    /// <summary>Whether the change is one of a kind that offers Undo: completing an open task, taking a Done one back to To do, declining or merging one, unless it makes the task's next copy or is made to a Selection.</summary>
+    /// <summary>Whether the change is one of a kind that offers Undo: starting a task to do, taking one in progress or Done back to To do, completing, declining or merging an open one, unless it makes the task's next copy or is made to a Selection.</summary>
     public bool CanUndo
     {
         get
@@ -27,7 +27,10 @@ internal readonly record struct StatusByHand(TaskItem Task, TaskReviewState Revi
                 return false;
 
             if (Status == WorkStatus.ToDo)
-                return Task.Status == WorkStatus.Done;
+                return Task.Status is WorkStatus.Done or WorkStatus.InProgress;
+
+            if (Status == WorkStatus.InProgress)
+                return Task.Status == WorkStatus.ToDo;
 
             return !Task.IsClosed && !Task.HasNextCopy && (Status == WorkStatus.Done || DeclineReason is not null || IsMerge);
         }

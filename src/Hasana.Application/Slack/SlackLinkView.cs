@@ -12,4 +12,7 @@ public sealed record SlackLinkView(string? WorkspaceName, SlackLinkState State, 
         { IsRefused: true } => SlackLinkState.Refused,
         _ => SlackLinkState.Linked,
     }, readout.Obstacle);
+
+    /// <summary>The view once the person's Slack account is not linked.</summary>
+    public SlackLinkView Unlinked() => this with { State = SlackLinkState.None };
 }

@@ -4,7 +4,7 @@
 @inject IWidgetProjectsService Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetList TItem="WidgetProjectRow" Id="projects" Items="_projects?.Rows" TotalCount="_projects?.TotalCount" LinkId="WidgetProjectTable.LinkIdOf" OnShowAll="ReadAllAsync">
+<WidgetList TItem="WidgetProjectRow" Id="projects" Items="_projects?.Rows" TotalCount="_projects?.TotalCount" LinkId="WidgetProjectTable.LinkIdOf" HasOther="_projects is { PrivateCount: > 0 }" OnShowAll="ReadAllAsync">
     <ChildContent Context="shown">
         <RefusalAlert Refusal="Refusal"/>
         @if (shown is null ? !IsMissing : shown.Count > 0 || _projects is not { PrivateCount: > 0 })

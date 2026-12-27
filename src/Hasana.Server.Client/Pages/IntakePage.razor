@@ -22,7 +22,7 @@
         }
         else if (_groups.Shown is not { } groups)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
+            <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT"/>
         }
         else
         {
@@ -35,6 +35,10 @@
                             <SortMenu Sort="Sort" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                             <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                            @if (groups is [{ } only])
+                            {
+                                <IntakeSelectMenu Intake="only"/>
+                            }
                         </div>
                     </Tools>
                     <Menu>
@@ -88,13 +92,15 @@
 
     protected override SavedViewSettings Current => new() { Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending };
 
-    public IntakePage() => _groups = new ShownWithChanges<IReadOnlyList<IntakeGroup>>(StateHasChanged);
+    public IntakePage() => _groups = new ShownWithChanges<IReadOnlyList<IntakeGroup>>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
 
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
         _groups.Clear();
     }
+
+    protected override void ShowKept() => _groups.Resume(Before, KeptAs);
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {

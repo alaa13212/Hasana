@@ -6,7 +6,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="@($"{Id}-button")" ContentId="@MenuId" ButtonIcon="@ButtonIcon" ButtonText="@Label" AriaLabel="@Label"
+<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="@($"{Id}-button")" ContentId="@MenuId" ButtonIcon="@ButtonIcon" ButtonText="@(Words ?? Label)" IsTextShown="@(Words is not null)" AriaLabel="@Label"
               ButtonClass="@ButtonClass" IsStartAligned="IsStartAligned" ContentClass="action-menu template-menu">
     <RefusalAlert Refusal="Refusal"/>
     @if (_templates is { } templates)
@@ -49,9 +49,13 @@
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>The words on the button, short of its whole name; null for an icon alone.</summary>
+    [Parameter]
+    public string? Words { get; set; }
+
     /// <summary>The icon on the button.</summary>
     [Parameter]
-    public IconName ButtonIcon { get; set; } = IconName.Copy;
+    public IconName ButtonIcon { get; set; } = IconName.LayoutList;
 
     /// <summary>The classes of the button beside its size.</summary>
     [Parameter]

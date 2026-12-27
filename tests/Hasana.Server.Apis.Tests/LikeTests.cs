@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Comments;
@@ -88,7 +89,7 @@ public sealed class LikeTests(PostgresContainer postgres) : IAsyncLifetime
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         long task = await _mona.QuickAddAsync(secret, "Plan the launch");
         await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _guest.Id }, Ct);
-        await _mona.Projects.PinProjectAsync(secret, Ct);
+        await _mona.Pins.PinAsync(NewPinForm.OfProject(secret), Ct);
         await LikeAsync(_mona, Of(task));
 
         await Task.WhenAll(Enumerable.Range(0, 8).SelectMany(_ => new[] { AssertReadsAsync(_mona, true), AssertReadsAsync(_guest, false), AssertRefusedAsync() }));

@@ -67,14 +67,15 @@
 
     private async Task ShowSavedAsync()
     {
+        _isSaved = true;
+        Task listed = OnSaved.InvokeAsync();
         await State.ReloadAsync();
         _saved = State.Current;
         _form!.Logo = null;
         _form.DarkLogo = null;
         _form.ShouldRemoveLogo = false;
         _form.ShouldRemoveDarkLogo = false;
-        _isSaved = true;
-        await OnSaved.InvokeAsync();
+        await listed;
     }
 
     /// <summary>Takes the picked main logo; a dark pick goes with it when no main logo is left.</summary>

@@ -10,6 +10,7 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -70,6 +71,46 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         }, cancellationToken);
         return id;
     }
+
+    public async Task RenameAsync(ProjectNameForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        {
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            string name = form.Name.Trim();
+            if (project.Name == name)
+                return;
+
+            activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Renamed) { FromLabelOrName = project.Name, ToLabelOrName = name });
+            project.Name = name;
+        }, cancellationToken);
+    }
+
+    public Task SetTeamAsync(ProjectTeamForm form, CancellationToken cancellationToken) =>
+        changes.ChangeOnTeamAsync(new TeamHold(form.TeamId, [form.ProjectId]), async () =>
+        {
+            Project from = await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
+            if (from.TeamId == form.TeamId)
+                return;
+
+            await access.RequireCreateAsync(form.TeamId, cancellationToken);
+            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+            string teamName = await db.Teams.Where(team => team.Id == form.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
+            activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.TeamChanged) { FromLabelOrName = from.Team.Name, ToLabelOrName = teamName });
+            if (project.OwnerId is { } ownerId && !await owners.MayOwnAsync(ownerId, form.TeamId, cancellationToken))
+            {
+                activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.OwnerChanged) { FromOwnerId = ownerId });
+                project.OwnerId = null;
+            }
+
+            project.TeamId = form.TeamId;
+            foreach (Form ownIntake in await db.Forms.IgnoreQueryFilters().Where(item => item.ProjectId == project.Id && item.IntakeTeamId == form.TeamId).ToListAsync(cancellationToken))
+                ownIntake.SendTo(new FormTarget(form.TeamId), form.TeamId);
+
+            await changes.SaveSoFarAsync(cancellationToken);
+            await standing.DropUnreadableAsync(entry => entry.ProjectId == project.Id, cancellationToken);
+        }, cancellationToken);
 
     public Task<ProjectDetail> GetProjectAsync(ProjectQuery query, CancellationToken cancellationToken) => reads.ReadTogetherAsync(() => ReadProjectAsync(query, cancellationToken));
 
@@ -327,20 +368,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             reach.Record(db, [new LiveItem(LiveItemKind.Project, form.ProjectId)]);
     }
 
-    public async Task PinProjectAsync(long projectId, CancellationToken cancellationToken)
-    {
-        await access.RequireReadAsync(projectId, cancellationToken);
-        if (await db.Database.ExecuteSqlAsync($"INSERT INTO project_pins (person_id, project_id) VALUES ({session.RequirePersonId()}, {projectId}) ON CONFLICT DO NOTHING", cancellationToken) > 0)
-            RecordPin(projectId);
-    }
-
-    public async Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken)
-    {
-        long callerId = session.RequirePersonId();
-        if (await db.ProjectPins.Where(pin => pin.PersonId == callerId && pin.ProjectId == projectId).ExecuteDeleteAsync(cancellationToken) > 0)
-            RecordPin(projectId);
-    }
-
     private async Task<ProjectDetail> ReadProjectAsync(ProjectQuery query, CancellationToken cancellationToken)
     {
         Project project = await access.RequireReadAsync(query.ProjectId, cancellationToken);
@@ -372,7 +399,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             OwnFoldedIds = canWork ? [] : query.FoldedTaskIds,
         };
         IReadOnlyList<ParentTask> parents = query.ShouldReadSubtasks ? await subtasks.ReadAsync(expanding, cancellationToken) : [];
-        List<TaskRow> expanded = parents.SelectMany(parent => parent.Subtasks).ToList();
+        List<TaskRow> expanded = parents.Where(parent => parent.IsExpanded).SelectMany(parent => parent.Subtasks).ToList();
         DependencyLinesRequest lines = new(project.Id, [.. listedRows, .. expanded], isOpenOnly, reader);
         ProjectDependencies dependencies = query.ShouldReadDependencies ? await dependencyLines.ReadAsync(lines, cancellationToken) : ProjectDependencies.None;
         IQueryable<TaskItem> shown = db.Tasks.Where(task => homes.Any(home => home.TaskId == task.Id));
@@ -395,8 +422,6 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         long callerId = session.RequirePersonId();
         return db.SectionFolds.Where(fold => fold.PersonId == callerId && fold.Section.ProjectId == projectId);
     }
-
-    private void RecordPin(long projectId) => reach.Record(db, [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId)]);
 
     /// <summary>The ids of the projects the caller owns, shares, works in the team of or has an open task in.</summary>
     private async Task<HashSet<long>> CallersProjectIdsAsync(CancellationToken cancellationToken)
@@ -432,5 +457,5 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
 
     private Task<bool> IsPinnedAsync(long projectId, CancellationToken cancellationToken) =>
-        db.ProjectPins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);
+        db.Pins.AnyAsync(pin => pin.PersonId == session.RequirePersonId() && pin.ProjectId == projectId, cancellationToken);
 }

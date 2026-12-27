@@ -1,0 +1,57 @@
+@inherits RowMenusBase
+@implements IMenuRows
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Selecting
+
+<RowActions @ref="_actions" OnChanged="OnChanged"/>
+<RowMenu @ref="_menu" Rows="this" OnDismissed="ReturnFocusAsync"/>
+
+@code {
+    private RowActions _actions = null!;
+    private RowMenu _menu = null!;
+
+    /// <summary>The element ids of the lists and views whose tasks have a menu.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Within { get; set; } = [];
+
+    /// <summary>What the page tells of the task with an id; null when it tells too little.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, ToldTask?> Find { get; set; } = null!;
+
+    /// <summary>Runs with the id of a task that is opened for the person's answer.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>Runs after a task was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    public ShortcutTarget? Current { get; private set; }
+
+    public ISelectedRows? Selected => null;
+
+    protected override IReadOnlyList<string> SurroundingIds => Within;
+
+    protected override string? AskedElementId => Current?.ElementId;
+
+    public override async Task ShowMenuAsync(RowMenuPlace place)
+    {
+        if (place.TaskId is not { } taskId)
+            return;
+
+        Current = new ShortcutTarget(place.ElementId, taskId, () => InvokeAsync(() => OnOpen.InvokeAsync(taskId))) { TaskId = taskId, Tell = () => Find(taskId) };
+        await Browser.HighlightAsync(place.ElementId, false);
+        await _menu.OpenAsync(place);
+    }
+
+    public Task ActAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action ? ActAsync(action, null) : Task.CompletedTask;
+
+    public async Task ActAsync(TaskAction action, TaskStanding? known)
+    {
+        if (Current is not { } current)
+            return;
+
+        await Browser.HighlightAsync(null, false);
+        await _actions.ActAsync(current, action, known);
+    }
+}

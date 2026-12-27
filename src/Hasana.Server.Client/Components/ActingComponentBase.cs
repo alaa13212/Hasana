@@ -1,9 +1,13 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Components;
 
@@ -24,8 +28,8 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isReloadOwed;
     private bool _isAwaitingConnection;
     private bool _isReadAgainAtOnce;
-    /// <summary>The clock's timestamp when the read of what is shown began; null before the first.</summary>
-    private long? _readAt;
+    /// <summary>The read of what is shown; null before the first.</summary>
+    private RecentReading? _shownRead;
     private ReadSource? _readFor;
     private CopyReading? _reading;
     private CopyReading? _late;
@@ -54,13 +58,23 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     protected virtual ReadSource? LoadsFor => null;
 
     /// <summary>Whether something it shows for the first time is shown at once as this browser read it lately, until Hasana answers.</summary>
-    protected virtual bool ShouldShowRecent => false;
+    protected virtual bool ShouldShowRecent => true;
 
     [Inject]
     private IChangeFeed Feed { get; set; } = null!;
 
     [Inject]
     private IConnection Connection { get; set; } = null!;
+
+    [Inject]
+    private IShortcuts Toasts { get; set; } = null!;
+
+    [Inject]
+    private IStringLocalizer<Strings> Words { get; set; } = null!;
+
+    /// <summary>What screens showed lately.</summary>
+    [Inject]
+    protected IShownBefore Before { get; set; } = null!;
 
     [Inject]
     private TimeProvider Clock { get; set; } = null!;
@@ -138,8 +152,15 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         return _pendingReload;
     }
 
+    /// <summary>Reads the component's data again once <paramref name="undoing" /> has undone a change of it.</summary>
+    protected async Task ReadAfterAsync(Task undoing)
+    {
+        await undoing;
+        await InvokeAsync(ReloadAsync);
+    }
+
     /// <summary>
-    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, reads the changed data once and tells its parent.
+    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, which is said on whatever page shows once the component has left, reads the changed data once and tells its parent.
     ///     With <paramref name="shouldReload" /> false, only a reload asked for meanwhile is made, after the change has returned.
     /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
@@ -160,7 +181,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             catch (RefusedException refused)
             {
                 Refusal = refused.Reason;
-                StateHasChanged();
+                if (_isDisposed)
+                    Toasts.Say(Words["ChangeTakenBack", Words.Name(refused.Reason)]);
+                else
+                    StateHasChanged();
             }
 
             _reading?.Forget();
@@ -187,6 +211,25 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         {
             acting.TrySetResult();
         }
+    }
+
+    /// <summary>Makes <paramref name="change" />, and says whether it was accepted as soon as that is known, before the page has read anew.</summary>
+    protected async Task<bool> IsAcceptedAsync(Func<Task> change, bool shouldReload = true)
+    {
+        TaskCompletionSource<bool> accepted = new();
+        RunAside(() => ActAsync(async () =>
+        {
+            try
+            {
+                await change();
+                accepted.TrySetResult(true);
+            }
+            finally
+            {
+                accepted.TrySetResult(false);
+            }
+        }, shouldReload));
+        return await accepted.Task;
     }
 
     /// <summary>Runs <paramref name="work" /> without holding up what asked for it, such as a button that waits until its click is dealt with.</summary>
@@ -337,7 +380,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>Reads what is not shown yet.</summary>
-    private Task RunFirstLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()) { CanShowOlder = ShouldShowRecent, WhenReady = _watchesOfParameters });
+    private Task RunFirstLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()) { CanShowOlder = ShouldShowRecent, AheadSince = ReadingAhead.FreshSince(Clock), WhenReady = _watchesOfParameters });
 
     private Task RunLoadAsync() => RunLoadAsync(new RecentReading(Clock.GetTimestamp()));
 
@@ -349,7 +392,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isReloadOwed = false;
         if (_answered is null)
-            _readAt = recent.NewSince;
+            _shownRead = recent;
 
         long version = ++_loadVersion;
         CancelInFlightLoad();
@@ -529,7 +572,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         List<Task> ready = new();
         foreach (LiveItem item in wanted.Where(item => !_watches.ContainsKey(item)).ToList())
         {
-            StartedWatch watch = Feed.Start(new ReadItem(item, _readAt), OnLiveUpdateAsync);
+            StartedWatch watch = Feed.Start(new ReadItem(item, _shownRead?.WatchSince()), OnLiveUpdateAsync);
             _watches[item] = watch.Watch;
             ready.Add(watch.Ready);
         }

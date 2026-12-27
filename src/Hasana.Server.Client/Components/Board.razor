@@ -9,6 +9,7 @@
 {
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
+<TaskRowEditing @ref="Editing" Source="Source" Tasks="AllTasks" ChildContent="@(_ => { })"/>
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {
@@ -74,7 +75,7 @@
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync"
                                 OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
-                    <Tools>@SelectMenu(column)</Tools>
+                    <Tools>@SelectMenu(column, RemovalOf(column))</Tools>
                 </SectionHeading>
             }
             else
@@ -98,13 +99,17 @@
         </section>
     };
 
-    private static RenderFragment? SelectMenu(BoardColumn column) => column.Tasks.Count == 0 ? null
-        : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key"/>;
+    private RenderFragment? SelectMenu(BoardColumn column, EventCallback onRemove = default) => column.Tasks.Count == 0 ? null
+        : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key" OnRemove="onRemove"/>;
+
+    /// <summary>What removes the section of <paramref name="column" />; nothing where the reader may not.</summary>
+    private EventCallback RemovalOf(BoardColumn column) =>
+        Detail.CanEdit && column is { IsBeingAdded: false, SectionId: { } sectionId, Name: { } name } ? EventCallback.Factory.Create(this, () => AskToRemoveSectionAsync(sectionId, name)) : default;
 
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task, DateOnly? today) => __builder =>
     {
-        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OpenAsync(task)">
+        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
             <RenderedOnChange Inputs="InputsOf(task, today)" Context="card">
                 <TaskCard Task="card.Task" CanEdit="card.CanComplete" OnLiked="OnChanged" OnToggle="isDone => OnStatus.InvokeAsync((card.Task, CompletionCheck.StatusOf(isDone)))">
                     <button id="@($"board-task-name-{card.Task.Id}")" type="button" class="card-link link" @onclick="() => OnOpen.InvokeAsync(card.Task.Id)" @onclick:stopPropagation>

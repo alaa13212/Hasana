@@ -1,4 +1,3 @@
-using System.Net;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.MyWork;
@@ -10,8 +9,10 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using System.Net;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -46,9 +47,9 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await CheckOnAsync(FIRST_DUE);
 
         InboxItemView reminder = Assert.Single(await RemindersAsync(_cast.Mona));
-        Assert.Equal((NoticeKind.StatusUpdateDue, _cast.ProjectId, $"A status update for {Isolated("Spring release")} is due today"), (reminder.Kind, reminder.ProjectId, reminder.Text));
+        Assert.Equal((NoticeKind.StatusUpdateDue, _cast.ProjectId, $"A status update for {Isolated("Spring release")} is due"), (reminder.Kind, reminder.ProjectId, reminder.Text));
         await SpeakArabicAsync(_cast.Mona);
-        Assert.Equal($"تحديث حالة المشروع {Isolated("Spring release")} مستحق اليوم", Assert.Single(await RemindersAsync(_cast.Mona)).Text);
+        Assert.Equal($"تحديث حالة المشروع {Isolated("Spring release")} مستحق", Assert.Single(await RemindersAsync(_cast.Mona)).Text);
         Assert.Equal([new TodayStatusUpdate(_cast.ProjectId, "Spring release", FIRST_DUE, IsLate: false)], (await TodayAsync(_cast.Mona)).StatusUpdates);
         Assert.False((await Updates(_cast.Omar).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
         Assert.Empty(await RemindersAsync(_cast.Sami));
@@ -128,7 +129,8 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await PostAsync(StatusUpdateValue.OnTrack);
         await CheckOnAsync(new DateOnly(2027, 1, 29));
 
-        Assert.Equal(2, (await ActivityAsync(_cast.Sami)).Count(item => item.Kind == NoticeKind.StatusLate));
+        InboxItemView told = Assert.Single(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate);
+        Assert.Equal((new DateOnly(2027, 1, 29), false), (DateOnly.FromDateTime(told.At.UtcDateTime), told.Standing.IsSettled));
     }
 
     [Fact]
@@ -167,7 +169,32 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
 
         await CheckOnAsync(FIRST_DUE.AddDays(1));
 
-        Assert.Equal([flyers], (await ActivityAsync(_cast.Lina)).Where(item => item.Kind == NoticeKind.StatusLate).Select(item => item.ProjectId));
+        InboxItemView late = Assert.Single(await RemindersAsync(_cast.Lina));
+        Assert.Equal((NoticeKind.OwedStatusLate, flyers, $"The status update you owe for {Isolated("Flyers")} is late", false), (late.Kind, late.ProjectId, late.Text, late.Standing.IsSettled));
+        Assert.DoesNotContain(await ActivityAsync(_cast.Lina), item => item.Kind == NoticeKind.StatusLate);
+    }
+
+    [Fact]
+    public async Task A_lead_who_owns_the_project_has_one_item_that_waits_from_the_reminder_through_the_late_word_until_the_update_and_keeps_what_they_archived()
+    {
+        await _cast.Mona.Projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = _cast.ProjectId, PersonId = _cast.Sami.Id }, Ct);
+        await CheckOnAsync(FIRST_DUE);
+        long reminded = Assert.Single(await RemindersAsync(_cast.Sami)).Id;
+        IInboxService inbox = _cast.Workspace.Server.Api<IInboxService>(BrowserOf(_cast.Sami));
+
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+
+        InboxItemView late = Assert.Single(await RemindersAsync(_cast.Sami));
+        Assert.Equal((reminded, NoticeKind.OwedStatusLate, false), (late.Id, late.Kind, late.Standing.IsSettled));
+        Assert.DoesNotContain(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate);
+
+        await inbox.ArchiveAsync(late.Id);
+        await CheckOnAsync(SECOND_DUE);
+
+        InboxItemView again = Assert.Single(await RemindersAsync(_cast.Sami));
+        Assert.Equal(NoticeKind.StatusUpdateDue, again.Kind);
+        Assert.NotEqual(late.Id, again.Id);
+        Assert.Equal((late.Id, NoticeKind.OwedStatusLate), Assert.Single((await inbox.GetArchivedAsync(Ct)).Select(item => (item.Id, item.Kind))));
     }
 
     [Fact]
@@ -180,7 +207,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await CheckOnAsync(FIRST_DUE.AddDays(1));
         Assert.False((await Updates(_cast.Mona).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
         await CheckOnAsync(new DateOnly(2027, 1, 7));
-        Assert.Equal(2, (await RemindersAsync(_cast.Mona)).Count);
+        Assert.Equal(new DateOnly(2027, 1, 7), DateOnly.FromDateTime(Assert.Single(await RemindersAsync(_cast.Mona)).At.UtcDateTime));
         await CheckOnAsync(new DateOnly(2027, 1, 8));
         Assert.True((await Updates(_cast.Mona).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
 
@@ -222,7 +249,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await CheckOnAsync(SECOND_DUE);
         await CheckOnAsync(SECOND_DUE);
 
-        Assert.Equal([SECOND_DUE, FIRST_DUE], (await RemindersAsync(_cast.Mona)).Select(item => DateOnly.FromDateTime(item.At.UtcDateTime)));
+        Assert.Equal([SECOND_DUE], (await RemindersAsync(_cast.Mona)).Select(item => DateOnly.FromDateTime(item.At.UtcDateTime)));
         Assert.Single(await ActivityAsync(_cast.Sami));
         Assert.Equal([new TodayStatusUpdate(_cast.ProjectId, "Spring release", FIRST_DUE, IsLate: true)], (await TodayAsync(_cast.Mona)).StatusUpdates);
     }
@@ -286,7 +313,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
             await CheckWhileHeldAsync(checks: 2, _ => Task.CompletedTask);
 
             Assert.Single(await RemindersAsync(_cast.Mona), item => DateOnly.FromDateTime(item.At.UtcDateTime) == due);
-            Assert.Equal(race + 1, (await ActivityAsync(_cast.Sami)).Count(item => item.Kind == NoticeKind.StatusLate));
+            Assert.Single(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate && DateOnly.FromDateTime(item.At.UtcDateTime) == due);
             await PostAsync(StatusUpdateValue.OnTrack);
         }
     }

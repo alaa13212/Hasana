@@ -7,6 +7,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -34,6 +35,20 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         Assert.Contains(all, page.Find("#show-tasks-button").TextContent);
         Assert.Empty(page.FindAll(".calendar-add"));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task On_a_phone_what_picks_the_tasks_leaves_the_line_of_the_tabs_for_that_of_the_common_filters()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TeamCalendarPage> page = Show();
+        Assert.Single(page.FindAll(".view-bar #show-tasks-button"));
+
+        await page.InvokeAsync(() => Document.ResizeAsync(true));
+
+        Assert.Single(page.FindAll(".filter-bar + .view-tools #show-tasks-button"));
+        Assert.Empty(page.FindAll(".view-bar :is(#show-tasks-button, #filter-button)"));
+        Assert.Single(page.FindAll(".view-bar #view-menu"));
     }
 
     [Fact]
@@ -71,8 +86,7 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         await page.Find("#task-filter-Incomplete").ChangeAsync(true);
 
         OpenViewMenu(page);
-        await page.Find("#new-view-name").ChangeAsync("Open work");
-        await page.Find("#new-view-form").SubmitAsync();
+        page.EnterName("new-view-name", "Open work");
 
         Assert.Equal([false, true], Asked().Select(query => query.IsOpenOnly).Distinct());
         NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));

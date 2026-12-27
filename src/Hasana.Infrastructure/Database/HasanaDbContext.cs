@@ -18,6 +18,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
@@ -154,7 +155,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
-    public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+    public DbSet<Pin> Pins => Set<Pin>();
 
     public DbSet<SectionFold> SectionFolds => Set<SectionFold>();
 
@@ -333,6 +334,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<FormerProjectTag> FormerProjectTags => Set<FormerProjectTag>();
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
+
+    public DbSet<TaskVisit> TaskVisits => Set<TaskVisit>();
 
     public DbSet<StoppedFollower> StoppedFollowers => Set<StoppedFollower>();
 

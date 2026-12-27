@@ -1,3 +1,6 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+
 namespace Hasana.Server.Client.Components;
 
 /// <summary>What a page shows: what it last read with the person's changes made to it at once, which are sent one after another in the order made.</summary>
@@ -5,57 +8,106 @@ namespace Hasana.Server.Client.Components;
 /// <param name="onMade">Runs with each change to something read, once it shows and is on its way; null for nothing.</param>
 public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? onMade = null) where T : class
 {
-    private readonly List<Change> _unread = [];
-    private Task _sending = Task.CompletedTask;
-    private long _moment;
-    private long _readAt;
+    private readonly Func<T, RowChange, T>? _withRow;
+    private ShownState<T>? _held;
+    private IShownBefore? _before;
+    private object? _key;
+
+    /// <summary>What a change of a task's row makes of what is shown; null for something without such rows.</summary>
+    public Func<T, RowChange, T>? WithRow
+    {
+        init => _withRow = value;
+    }
 
     /// <summary>What was last read, without the changes made since; null until the first read.</summary>
-    public T? Read { get; private set; }
+    public T? Read => State.Read;
 
     /// <summary>What to show; null until the first read.</summary>
-    public T? Shown { get; private set; }
+    public T? Shown => State.Shown;
 
-    /// <summary>Forgets what was read and every change made to it.</summary>
+    private ShownState<T> State => _held ??= new ShownState<T>(_withRow) { OnShown = onShown };
+
+    /// <summary>Forgets what was read and every change made to it, and keeps no more of it.</summary>
     public void Clear()
     {
-        _unread.Clear();
-        _readAt = ++_moment;
-        Read = null;
-        Shown = null;
+        LetGo();
+        _held = null;
+        _before = null;
+        _key = null;
+    }
+
+    /// <summary>
+    ///     Shows what <paramref name="before" /> kept under <paramref name="key" />, changes on their way included, and keeps there what is read from here on.
+    ///     What is shown stays when nothing was kept.
+    /// </summary>
+    /// <returns>Whether something was kept that shows now.</returns>
+    public bool Resume(IShownBefore before, object key)
+    {
+        if (key.Equals(_key))
+            return false;
+
+        _before = before;
+        _key = key;
+        if (before.Find<T>(key) is { } kept)
+        {
+            LetGo();
+            _held = kept;
+            kept.OnShown = onShown;
+            onShown();
+            return true;
+        }
+
+        if (Read is not null)
+        {
+            ShownState<T> copy = State.Copy();
+            LetGo();
+            _held = copy;
+            copy.OnShown = onShown;
+        }
+
+        return false;
     }
 
     /// <summary>Shows <paramref name="read" />, which something else read, with the changes made to it that it may not hold yet; nothing new when it is what was taken last.</summary>
     public void Take(T read)
     {
         if (!ReferenceEquals(read, Read))
-            Show(read, ++_moment);
+            Show(read, ShownMoment.Next());
     }
 
     /// <summary>Shows what <paramref name="read" /> gives with the changes made to it that it may not hold yet, unless a read that began later was shown before.</summary>
     public async Task ReadAsync(Func<Task<T>> read)
     {
-        long began = ++_moment;
-        T answer = await read();
-        if (began >= _readAt)
-            Show(answer, began);
+        long began = ShownMoment.Next();
+        try
+        {
+            Show(await read(), began);
+        }
+        catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
+        {
+            if (_key is { } key)
+                _before?.Forget<T>(key);
+
+            throw;
+        }
     }
 
     /// <summary>Shows <paramref name="make" /> at once, runs <paramref name="send" /> once the changes before it were sent, and takes the change back when that fails.</summary>
     public Task MakeAsync(Func<T, T> make, Func<Task> send)
     {
-        Change change = new(make, send);
-        _unread.Add(change);
-        T? before = Shown;
-        if (before is not null)
-            Shown = make(before);
+        if (onMade is null)
+            _before?.ForgetLike<T>(State);
 
-        onShown();
-        _sending = SendAfterAsync(_sending, change);
-        if (before is not null)
-            onMade?.Invoke(new MadeChange<T>(before, Shown!, _sending));
+        return SendAsync(new ShownChange<T>(make, new SentChange()), send);
+    }
 
-        return _sending;
+    /// <summary>Does what <see cref="MakeAsync" /> does with <paramref name="change" /> of a task's row, which everything kept that shows the task then shows too.</summary>
+    public Task MakeRowAsync(RowChange change, Func<Task> send)
+    {
+        TaskRow? before = State.FindRow(change.TaskId);
+        Task sending = SendAsync(new ShownChange<T>(shown => _withRow!(shown, change), new SentChange()) { TaskId = change.IsAlone ? change.TaskId : null }, send);
+        _before?.Follow(new SentRowChange(change, sending) { Before = before }, State);
+        return sending;
     }
 
     /// <summary>Shows <paramref name="make" /> at once, runs <paramref name="trySend" /> once the changes before it were sent, and takes the change back when that fails or answers that it sent nothing.</summary>
@@ -76,45 +128,66 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
         }
     }
 
-    /// <summary>Shows <paramref name="make" /> at once for a change that something else sends as <paramref name="sending" /> and tells the refusal of, and takes it back when that fails.</summary>
-    public Task FollowAsync(Func<T, T> make, Task sending) => Task.WhenAny(MakeAsync(make, () => sending));
+    /// <summary>Does what <see cref="MakeAsync" /> does with a change that <paramref name="send" /> answers with what to show from then on.</summary>
+    public async Task ExchangeAsync(Func<T, T> make, Func<Task<T>> send)
+    {
+        T? answer = null;
+        await MakeAsync(make, async () => answer = await send());
+        Take(answer!);
+    }
 
-    /// <summary>Shows <paramref name="read" />, the read of which began at <paramref name="began" />, with the changes made to it that it may not hold yet.</summary>
+    /// <summary>Shows <paramref name="make" /> at once for a change that something else sends as <paramref name="sending" /> and tells the refusal of, and takes it back when that fails.</summary>
+    public Task FollowAsync(Func<T, T> make, Task sending)
+    {
+        if (onMade is null)
+            _before?.ForgetLike<T>(State);
+
+        return FollowSendingAsync(make, sending);
+    }
+
+    /// <summary>Does what <see cref="FollowAsync" /> does with <paramref name="change" /> of a task's row, which everything kept that shows the task then shows too.</summary>
+    public Task FollowRowAsync(RowChange change, Task sending)
+    {
+        TaskRow? before = State.FindRow(change.TaskId);
+        Task following = FollowSendingAsync(shown => _withRow!(shown, change), sending);
+        _before?.Follow(new SentRowChange(change, sending) { Before = before }, State);
+        return following;
+    }
+
+    private Task FollowSendingAsync(Func<T, T> make, Task sending)
+    {
+        T? before = Shown;
+        State.Follow(make, sending);
+        TellMade(before, sending);
+        return Task.WhenAny(sending);
+    }
+
+    private Task SendAsync(ShownChange<T> change, Func<Task> send)
+    {
+        T? before = Shown;
+        Task sending = State.SendAsync(change, send);
+        TellMade(before, sending);
+        return sending;
+    }
+
+    /// <summary>Tells of a change made to what showed as <paramref name="before" />, unless nothing did.</summary>
+    private void TellMade(T? before, Task sending)
+    {
+        if (before is not null)
+            onMade?.Invoke(new MadeChange<T>(before, Shown!, sending));
+    }
+
+    /// <summary>Shows <paramref name="read" />, the read of which began at <paramref name="began" />, and keeps it.</summary>
     private void Show(T read, long began)
     {
-        _readAt = began;
-        _unread.RemoveAll(change => change.SentAt < began);
-        Read = read;
-        ShowAnew();
+        if (State.Take(read, began) && _key is { } key)
+            _before?.Keep(key, State);
     }
 
-    private async Task SendAfterAsync(Task earlier, Change change)
+    /// <summary>Stops being told of what changes what was shown.</summary>
+    private void LetGo()
     {
-        await Task.WhenAny(earlier);
-        try
-        {
-            await change.Send();
-            change.SentAt = ++_moment;
-        }
-        catch
-        {
-            _unread.Remove(change);
-            ShowAnew();
-            onShown();
-            throw;
-        }
-    }
-
-    private void ShowAnew() => Shown = Read is null ? null : _unread.Aggregate(Read, (shown, change) => change.Make(shown));
-
-    /// <summary>A change made to what is shown.</summary>
-    private sealed class Change(Func<T, T> make, Func<Task> send)
-    {
-        public Func<T, T> Make { get; } = make;
-
-        public Func<Task> Send { get; } = send;
-
-        /// <summary>The moment the server had accepted the change; the last there is until then.</summary>
-        public long SentAt { get; set; } = long.MaxValue;
+        if (_held?.OnShown == onShown)
+            _held.OnShown = null;
     }
 }

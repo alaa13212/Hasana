@@ -6,7 +6,7 @@
 @inject IBrowserElements Elements
 
 <CalendarAddCard Adding="Adding">
-    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Adding.Day" OnAdded="Adding.OnAdded"/>
+    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Adding.Day" AddAtOnce="Adding.AddAtOnce" FirstText="@(Adding.Refused?.Typed ?? string.Empty)" OnAdded="Adding.OnAdded"/>
 </CalendarAddCard>
 
 @code {

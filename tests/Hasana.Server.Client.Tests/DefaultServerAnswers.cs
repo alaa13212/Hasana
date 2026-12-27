@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.About;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Activity;
@@ -406,6 +407,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
+        server.Answer<ITaskCopyService, long>(service => service.DuplicateAsync(default!, default), 98);
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
         server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
         server.Answer<IDraftService>(service => service.DiscardDraftAsync(default, default));
@@ -469,6 +471,7 @@ internal static class DefaultServerAnswers
             teamId => teamId == CHARACTERS ? CHARACTERS_MEMBERS : Array.Empty<TeamMember>());
         server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SAAD, MONA]);
         server.Answer<ITeamService, long>(service => service.CreateTeamAsync(default!, default), 101L);
+        server.Answer<ITeamService>(service => service.RenameTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.MoveTeamAsync(default!, default));
         server.Answer<ITeamService>(service => service.SetMemberAsync(default!, default));
         server.Answer<ITeamService>(service => service.RemoveMemberAsync(0, 0, default));
@@ -561,6 +564,8 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
         server.Answer<IProjectService, long>(service => service.AddSectionAsync(default!, default), 201L);
         server.Answer<IProjectService>(service => service.SetReviewRulesAsync(default!, default));
+        server.Answer<IProjectService>(service => service.RenameAsync(default!, default));
+        server.Answer<IProjectService>(service => service.SetTeamAsync(default!, default));
         server.Answer<IProjectService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.MoveSectionAsync(default!, default));
         server.Answer<IProjectService>(service => service.RemoveSectionAsync(default!, default));
@@ -572,8 +577,10 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetDatesAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetShiftModeAsync(default!, default));
-        server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
-        server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
+        server.Answer<IPinService, IReadOnlyList<PinListing>>(service => service.GetPinsAsync(default), []);
+        server.Answer<IPinService>(service => service.PinAsync(default!, default));
+        server.Answer<IPinService>(service => service.UnpinAsync(default, default));
+        server.Answer<IPinService>(service => service.MovePinAsync(default!, default));
     }
 
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
@@ -615,6 +622,8 @@ internal static class DefaultServerAnswers
         server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), []);
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
+        server.Answer<ITeamService, IReadOnlyList<TeamRoster>>(service => service.GetRostersAsync(default), []);
+        server.Answer<IPersonPageService, IReadOnlyList<MemberWork>>(service => service.GetTeamWorkAsync(0, default), []);
         server.Answer<IWidgetProjectsService, WidgetProjects>(service => service.GetAsync(default!, default), new WidgetProjects(true, [], 0, 0));
         server.Answer<IWidgetDeadlinesService, WidgetDeadlines>(service => service.GetAsync(default!, default), new WidgetDeadlines(true, [], 0, 0, 0));
         server.Answer<IRecentActivityService, RecentActivity>(service => service.GetAsync(default!, default), new RecentActivity(true, [], false));
@@ -634,6 +643,8 @@ internal static class DefaultServerAnswers
         });
         server.Answer<ITaskService, IReadOnlyList<TaskRowRights>>(service => service.GetRowRightsAsync(default!, default), Array.Empty<TaskRowRights>());
         server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 301L);
+        server.Answer<ITaskService, NewTaskReach>(service => service.GetNewTaskReachAsync(0, default), NewTaskReach.NONE);
+        server.Answer<ITaskService, NewTaskReach>(service => service.GetNewSubtaskReachAsync(0, default), NewTaskReach.NONE);
         server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default),
             [HUDA_KARIM, MONA_AL_SAUD]);
         server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());
@@ -697,6 +708,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default));
         server.Answer<IAppreciationService, IReadOnlyList<AppreciationView>>(service => service.SeeAppreciationsAsync(default, default), Array.Empty<AppreciationView>());
 
+        server.Answer<ITaskVisitService, TaskVisitView>(service => service.VisitAsync(default!, default), new TaskVisitView(null));
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
 

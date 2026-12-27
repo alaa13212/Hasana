@@ -16,6 +16,7 @@
 @inject IUndoableDependencies UndoableDependencies
 @inject IUndoableDates UndoableDates
 @inject IProjectService Projects
+@inject ITaskService TaskService
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
 @inject IStringLocalizer<Strings> Localizer
@@ -38,7 +39,7 @@
     @if (_isAdding)
     {
         <div id="timeline-add" @onkeydown="LeaveAddingAsync">
-            <QuickAdd ProjectId="Detail.Id" SectionId="AddSection?.Id" SectionName="@AddSection?.Name" OnAdded="ShowAddedAsync" OnOpen="OnOpen"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="AddSection?.Id" SectionName="@AddSection?.Name" AddAtOnce="AddTaskAsync" OnAdded="ShowAddedAsync" OnOpen="OnOpen"/>
         </div>
     }
     <div id="timeline" class="timeline">
@@ -96,7 +97,7 @@
                 <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_unscheduled" LandingId="_landing?.Task.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
             }
         </div>
-        <TimelineScheduler @ref="_scheduler" Tasks="_unscheduled" Scale="scale" @bind-Landing="_landing" Save="SaveAsync" OnRefused="landing => _note?.ShowWhyStill(landing.Task, landing.At)"/>
+        <TimelineScheduler @ref="_scheduler" Tasks="_unscheduled" Scale="scale" @bind-Landing="_landing" Save="DateAsync" OnRefused="landing => _note?.ShowWhyStill(landing.Task, landing.At)"/>
         <TimelineNote @ref="_note"/>
         @if (Refusal is not null)
         {
@@ -109,6 +110,7 @@
         }
     </div>
     <TimelineAgenda Detail="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+    <TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="OnOpen" OnChanged="OnChanged"/>
 }
 else
 {
@@ -124,6 +126,9 @@ else
 
     private const string SCROLL_ID = "timeline-scroll";
     private const string UNSCHEDULED_ID = "timeline-unscheduled";
+
+    /// <summary>The element ids of what holds the tasks of the Timeline, whether wide or on a phone.</summary>
+    private static readonly IReadOnlyList<string> MENUS_WITHIN = [SCROLL_ID, UNSCHEDULED_ID, TimelineAgenda.AGENDA_ID];
 
     private static readonly IReadOnlyList<TimelineZoom> ZOOMS = Enum.GetValues<TimelineZoom>();
 
@@ -147,9 +152,16 @@ else
     private bool _hasCardGone;
     private ElementReference _main;
 
+    /// <summary>The id told to the last task added here, until the server gave it one of its own.</summary>
+    private long _lastAddingId;
+
     /// <summary>The Delivery project whose tasks and dates the Timeline lays out, as a chart or, on a phone, as an agenda.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
+
+    /// <summary>What shows the changes made here at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<ProjectDetail> Changes { get; set; } = null!;
 
     /// <summary>What picks the tasks shown, at the end of the toolbar; null for nothing.</summary>
     [Parameter]
@@ -242,19 +254,18 @@ else
         }
     }
 
-    /// <summary>Saves the dates <paramref name="bar" /> is drawn on and lets it go.</summary>
-    private async Task SaveAsync(TimelineBar bar, TimelineDrag drag)
+    /// <summary>Gives the task of <paramref name="bar" /> the dates it is drawn on at once, lets the bar go and saves them.</summary>
+    private Task SaveAsync(TimelineBar bar, TimelineDrag drag)
     {
-        try
-        {
-            if (bar.Moved?.ChangeFrom(bar.Task.Row) is { } change)
-                await SaveAsync(() => UndoableDates.ChangeAsync(bar.Task.Row.Name, change), drag.Point);
-        }
-        finally
-        {
-            bar.LetGo();
-        }
+        (TaskRow row, TimelineTask? moved) = (bar.Task.Row, bar.Moved);
+        Task saving = moved?.ChangeFrom(row) is { } change ? DateAsync(DatesChange.Of(row, change), moved.Dates, drag.Point) : Task.CompletedTask;
+        bar.LetGo();
+        return saving;
     }
+
+    /// <summary>Shows the task of <paramref name="change" /> on <paramref name="dates" /> at once and saves them, saying <paramref name="at" /> a place when they could not be saved.</summary>
+    private Task DateAsync(DatesChange change, DateRange dates, TimelinePoint at) =>
+        SaveAsync(() => Changes.MakeRowAsync(new RowChange(change.Form.TaskId, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(change)), at);
 
     /// <summary>Runs <paramref name="save" />, which saves what was dropped <paramref name="at" /> a place, saying there when it could not be saved.</summary>
     private async Task SaveAsync(Func<Task> save, TimelinePoint at)
@@ -296,7 +307,9 @@ else
     private Task ToggleAsync(ParentTask parent)
     {
         ExpandSubtasksForm form = new() { ProjectId = Detail.Id, TaskId = parent.TaskId, IsExpanded = !parent.IsExpanded };
-        return Detail.CanEdit ? ActAsync(() => Projects.ExpandSubtasksAsync(form, CancellationToken.None)) : OnExpandHere.InvokeAsync(form);
+        return Detail.CanEdit
+            ? ActAsync(() => Changes.MakeAsync(detail => detail.WithSubtasksExpanded(form), () => Projects.ExpandSubtasksAsync(form, CancellationToken.None)))
+            : OnExpandHere.InvokeAsync(form);
     }
 
     private void ZoomTo(TimelineZoom zoom)
@@ -320,6 +333,15 @@ else
         await Elements.FocusAsync(ADD_ID);
     }
 
+    /// <summary>Shows <paramref name="task" /> on its Due date, or among those with none, at once and adds it; whether it was accepted.</summary>
+    private async Task<bool> AddTaskAsync(AddedTask task)
+    {
+        _isUnscheduledOpen |= task.Form.DueDate is null;
+        TaskRow added = task.RowAs(--_lastAddingId);
+        await ActAsync(() => Changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
+        return Refusal is null;
+    }
+
     /// <summary>Shows the task just added among those with no Due date.</summary>
     private Task ShowAddedAsync()
     {
@@ -328,6 +350,12 @@ else
     }
 
     private Task ShowBarAsync(TimelineTask task) => Elements.ScrollSidewaysToAsync(SCROLL_ID, Math.Max(0, task.EdgesOn(_scale!).Left - ROOM_BEFORE_BAR));
+
+    /// <summary>What the Timeline tells of the task with <paramref name="taskId" />; null for one of another project.</summary>
+    private ToldTask? FindTold(long taskId) =>
+        _rows.Select(row => row.Task).OfType<TimelineTask>().Concat(_unscheduled).FirstOrDefault(task => task.Row.Id == taskId) is { IsOutside: false } shown && ToldTask.Of(shown.Row, Detail.Id) is { } told
+            ? told with { CanChange = Detail.CanEdit }
+            : null;
 
     private Task ShowTodayAsync() => Elements.ScrollSidewaysToAsync(SCROLL_ID, _scale!.Opening);
 
@@ -353,17 +381,21 @@ else
     private Task SetAsync(DependencyForm form)
     {
         _picked = null;
-        string blocking = _rows.FirstOrDefault(row => row.Task?.Row.Id == form.TaskId)?.Task?.Row.Name ?? string.Empty;
-        return ActAsync(() => UndoableDependencies.SetAsync(blocking, form));
+        TaskRow? blocking = RowOf(form.TaskId);
+        DependencyLine? line = blocking is not null && RowOf(form.OtherTaskId) is { } blocked ? DependencyLine.Between(new LinkedRows(blocking, blocked, form.Type), Calendar!) : null;
+        return ActAsync(() => Changes.MakeAsync(detail => line is null ? detail : detail.Holding(detail.Dependencies.With(line)), () => UndoableDependencies.SetAsync(blocking?.Name ?? string.Empty, form)));
     }
 
     private async Task RemoveAsync(TimelineLink link)
     {
         _picked = null;
         DependencyLinkForm form = new() { TaskId = link.Blocking.Id, OtherTaskId = link.Blocked.Id, Direction = DependencyDirection.Blocking };
-        await ActAsync(() => Dependencies.RemoveDependencyAsync(form, CancellationToken.None));
+        await ActAsync(() => Changes.MakeAsync(detail => detail.Holding(detail.Dependencies.Without(link.Dependency)), () => Dependencies.RemoveDependencyAsync(form, CancellationToken.None)));
         await Elements.FocusIfLostAsync(SCROLL_ID);
     }
+
+    /// <summary>The task with <paramref name="taskId" /> as the chart shows it; null when it does not.</summary>
+    private TaskRow? RowOf(long? taskId) => _rows.FirstOrDefault(row => row.Task?.Row.Id == taskId)?.Task?.Row;
 
     private void OpenCard(TimelineLinkPick pick)
     {

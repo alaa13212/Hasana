@@ -1,0 +1,75 @@
+@using Hasana.Application.People
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Typed.Assignee is not null || Typed.Day is not null || Typed.IsDayRefused)
+{
+    <div id="@Id" class="typed-parts" role="group" aria-label="@Localizer["TypedParts"]">
+        @if (Typed.Assignee is { } assignee)
+        {
+            <span class="typed-part">
+                <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true"/>
+                <UserText Text="@assignee.Name"/>
+                @if (Typed.Person is { } person)
+                {
+                    <ActionButton Id="@($"{Id}-keep-person")" Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" AriaLabel="@Localizer["KeepInName", person.Words.Isolated()]" Text="@Localizer["KeepInName", person.Words.Isolated()]"
+                                  OnClick="() => OnKeep.InvokeAsync(person.Words)"/>
+                }
+            </span>
+            @foreach (PersonSummary other in Others)
+            {
+                <ActionButton @key="other.Id" Id="@($"{Id}-person-{other.Id}")" Class="btn-ghost btn-xs typed-other" Text="@Localizer["AssignInstead", other.Name.Isolated()]" OnClick="() => OnPick.InvokeAsync(other)">
+                    <PersonAvatar PersonId="other.Id" Name="@other.Name" IsSmall="true"/>
+                    <UserText Text="@other.Name"/>
+                </ActionButton>
+            }
+        }
+        @if (Typed.Day is { } day)
+        {
+            <span class="typed-part">
+                <Icon Name="IconName.Calendar" Class="size-4"/>
+                @WordsOf(day.Day)
+                <ActionButton Id="@($"{Id}-keep-day")" Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" AriaLabel="@Localizer["KeepInName", day.Words.Isolated()]" Text="@Localizer["KeepInName", day.Words.Isolated()]"
+                              OnClick="() => OnKeep.InvokeAsync(day.Words)"/>
+            </span>
+        }
+        @if (Typed.IsDayRefused)
+        {
+            <span class="text-muted text-sm">@Localizer["TypedDayRefused"]</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The most other people offered beside the one named.</summary>
+    private const int MAX_OTHERS = 3;
+
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What was read of the line typed so far.</summary>
+    [Parameter, EditorRequired]
+    public TypedTask Typed { get; set; } = null!;
+
+    /// <summary>Runs with words read as a person or a day that belong in the name.</summary>
+    [Parameter]
+    public EventCallback<string> OnKeep { get; set; }
+
+    /// <summary>Runs with another person the words may name.</summary>
+    [Parameter]
+    public EventCallback<PersonSummary> OnPick { get; set; }
+
+    /// <summary>Whether the other people the words may name are offered.</summary>
+    [Parameter]
+    public bool AreOthersOffered { get; set; }
+
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private IEnumerable<PersonSummary> Others => AreOthersOffered ? Typed.Person?.Matches.Skip(1).Take(MAX_OTHERS) ?? [] : [];
+
+    private string WordsOf(DateOnly day) => (Calendar is { } calendar ? Localizer.DayName(day, calendar.Today) : null) ?? Localizer.ShortDate(day, Calendar);
+}

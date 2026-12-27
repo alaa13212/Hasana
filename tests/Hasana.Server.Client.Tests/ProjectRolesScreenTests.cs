@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.Attachments;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
@@ -37,8 +38,8 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
 
         Assert.Equal(["Mona Al-Saud Delivery", "Huda Nasser Design"],
             page.FindAll("#project-roles .list-col-grow").Select(row => string.Join(' ', row.QuerySelectorAll(":scope > a, :scope > span").Select(span => span.TextContent.Trim()))));
-        Assert.Equal(add, page.Find("#add-project-role-open").TextContent.Trim());
-        Assert.Equal(edit, Unisolated(page.Find("#edit-project-role-9-open").TextContent));
+        Assert.Equal(add, page.Find("#add-project-role").TextContent.Trim());
+        Assert.Equal(edit, Unisolated(page.Find("#project-role-9").GetAttribute("title")!));
         Assert.Equal(remove, Unisolated(page.Find("#remove-project-role-9").GetAttribute("aria-label")!));
         AssertFitsAPhone(page);
     }
@@ -66,7 +67,7 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.Equal(["project-roles-card", "project-key-resources-card"], page.FindAll(".overview-side > .is-empty").Select(card => card.Id));
-        Assert.NotEmpty(page.FindAll("#add-project-role-open"));
+        Assert.NotEmpty(page.FindAll("#add-project-role"));
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false });
         Assert.Empty(Show().FindAll("#project-roles-card, #project-key-resources-card"));
     }
@@ -78,10 +79,9 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["Mona Al-Saud"], page.OptionsOf("new-project-role-person").Select(option => option.Split('(', '<')[0].Trim().Trim('\u2068', '\u2069')));
-        page.Pick("new-project-role-person", 0);
-        page.Find("#new-project-role-label").Change("Delivery");
-        page.Find("#add-project-role-form").Submit();
+        Assert.Equal(["Mona Al-Saud"], page.OptionsOf("add-project-role"));
+        page.Pick("add-project-role", 0);
+        page.EnterName("project-role-8-name", "Delivery");
 
         ProjectRoleForm sent = Assert.Single(Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.LAUNCH, (long?)MONA.Id, "Delivery"), (sent.ProjectId, sent.PersonId, sent.Label));
@@ -93,9 +93,7 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal("Design", page.Find("#project-role-label-9").GetAttribute("value"));
-        page.Find("#project-role-label-9").Change("Design and QA");
-        page.Find("#edit-project-role-9-form").Submit();
+        page.Rename("project-role-9", "Design and QA");
         page.Find("#remove-project-role-9").Click();
 
         ProjectRoleForm sent = Assert.Single(Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)));
@@ -103,20 +101,67 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         Assert.Single(Server.CallsTo<IProjectRoleService>(service => service.RemoveRoleAsync(0, 0, default)));
     }
 
-    [Theory]
-    [InlineData("en", "Enter a role.")]
-    [InlineData("ar", "أدخل الدور.")]
-    public void A_role_with_no_label_is_refused_on_the_field(string code, string refusal)
+    [Fact]
+    public void A_person_given_no_words_for_their_role_leaves_the_list_again()
     {
-        UseLanguage(code);
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+
+        page.EnterName("project-role-8-name", string.Empty);
+
+        Assert.DoesNotContain("Mona", page.Find("#project-roles").TextContent);
+        Assert.Empty(Server.CallsTo<IProjectRoleService>(service => service.SetRoleAsync(default!, default)));
+    }
+
+    [Fact]
+    public void A_refused_role_opens_its_box_with_the_words_typed_and_keeps_those_it_had()
+    {
+        Server.Refuse<IProjectRoleService>(service => service.SetRoleAsync(default!, default), Refusal.ProjectChangeNotAllowed);
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#project-role-label-9").Change(string.Empty);
-        page.Find("#edit-project-role-9-form").Submit();
+        page.Rename("project-role-9", "Direction");
 
-        Assert.Contains(refusal, page.Find("#edit-project-role-9").TextContent);
-        Assert.Empty(Server.CallsTo<IProjectRoleService>(service => service.SetRoleAsync(default!, default)));
+        Assert.Equal("Direction", page.Find("#project-role-9-name").GetAttribute("value"));
+        Assert.Single(page.FindAll("#project-roles-card [role=alert]"));
+        page.Find("#project-role-9-name").KeyDown("Escape");
+        Assert.Equal("Design", page.Find("#project-role-9").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_refused_new_role_opens_its_box_with_the_words_typed_which_can_be_sent_again()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        Server.Refuse<IProjectRoleService>(service => service.SetRoleAsync(default!, default), Refusal.ProjectChangeNotAllowed);
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+
+        page.EnterName("project-role-8-name", "Copy");
+
+        Assert.Contains("Mona", page.Find("#project-roles").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Copy", page.Find("#project-role-8-name").GetAttribute("value"));
+        page.EnterName("project-role-8-name", "Copy");
+        Assert.Equal(["Copy", "Copy"], Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)).Select(form => form.Label));
+    }
+
+    [Fact]
+    public void The_first_role_refused_later_opens_its_box_with_the_words_typed()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        TaskCompletionSource<object?> giving = Server.Hold<IProjectRoleService>(service => service.SetRoleAsync(default!, default));
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+        page.EnterName("project-role-8-name", "Copy");
+        Assert.Empty(page.FindAll("#project-role-8-name"));
+
+        giving.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+
+        page.WaitForAssertion(() => Assert.Equal("Copy", page.Find("#project-role-8-name").GetAttribute("value")));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#project-roles-card [role=alert]")));
     }
 
     [Theory]

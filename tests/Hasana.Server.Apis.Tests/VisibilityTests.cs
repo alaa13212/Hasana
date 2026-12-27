@@ -1,3 +1,5 @@
+using Hasana.Domain.Pins;
+using Hasana.Application.Pins;
 using System.Data.Common;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -80,14 +82,14 @@ public sealed class VisibilityTests(PostgresContainer postgres) : IAsyncLifetime
         long open = await _mona.CreateProjectAsync("Spring release", _art);
         long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
 
-        await _omar.Projects.PinProjectAsync(open, Ct);
-        await _omar.Projects.PinProjectAsync(open, Ct);
+        await _omar.Pins.PinAsync(NewPinForm.OfProject(open), Ct);
+        await _omar.Pins.PinAsync(NewPinForm.OfProject(open), Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Projects.PinProjectAsync(secret, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => _omar.Pins.PinAsync(NewPinForm.OfProject(secret), Ct));
         Assert.True((await _omar.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == open).IsPinned);
         Assert.True((await _omar.Projects.GetProjectAsync(new ProjectQuery { ProjectId = open }, Ct)).IsPinned);
         Assert.DoesNotContain(await _mona.Projects.GetProjectsAsync(Ct), project => project.Id == open && project.IsPinned);
-        await _omar.Projects.UnpinProjectAsync(open, Ct);
+        await _omar.Pins.UnpinAsync(new PinSubject(PinKind.Project, open), Ct);
         Assert.False((await _omar.Projects.GetProjectsAsync(Ct)).Single(project => project.Id == open).IsPinned);
     }
 

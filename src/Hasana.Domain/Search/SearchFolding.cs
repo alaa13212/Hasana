@@ -13,6 +13,11 @@ public static class SearchFolding
     private const char ARABIC_BLOCK_END = 'ۿ';
     private const string ARTICLE = "ال";
     private const string TO_THE = "لل";
+    private const int MIN_PART_LENGTH = 3;
+    private const int MIN_FORM_LENGTH = 4;
+    private const int MAX_ENDING_LENGTH = 3;
+    private const char LATIN_ACCENTED_START = '\u00C0';
+    private const char LATIN_ACCENTED_END = '\u024F';
     private const string CONJUNCTIONS = "وف";
     private const string PREPOSITIONS = "بكل";
 
@@ -28,6 +33,41 @@ public static class SearchFolding
     public static IReadOnlyList<SearchTerm> Terms(string? query) =>
         Words(Fold(query ?? string.Empty)).Distinct().Select(word => new SearchTerm([word, .. Stems(word, false)])).ToList();
 
+    /// <summary>
+    ///     Where the written <paramref name="text" /> has <paramref name="term" />: the first word that starts with it, else the first that holds it,
+    ///     else the first that differs from it only in its ending; null when it has none.
+    /// </summary>
+    public static Range? Find(string text, SearchTerm term)
+    {
+        string plain = WithoutAccents(Fold(text));
+        string[] variants = term.Variants.Select(WithoutAccents).ToArray();
+        List<Range> words = WordRanges(plain).ToList();
+        foreach (Range word in words)
+        {
+            if (variants.Any(variant => plain.AsSpan(word).StartsWith(variant, StringComparison.Ordinal)))
+                return word;
+        }
+
+        foreach (Range word in words)
+        {
+            if (variants.Any(variant => variant.Length >= MIN_PART_LENGTH && plain.AsSpan(word).Contains(variant, StringComparison.Ordinal)))
+                return word;
+        }
+
+        int formLength = Math.Max(MIN_FORM_LENGTH, variants[0].Length - MAX_ENDING_LENGTH);
+        foreach (Range word in words)
+        {
+            if (plain.AsSpan(word).CommonPrefixLength(variants[0]) >= formLength)
+                return word;
+        }
+
+        return null;
+    }
+
+    /// <summary>The folded <paramref name="text" /> with the accents off its Latin letters, each character in its place.</summary>
+    private static string WithoutAccents(string text) =>
+        string.Concat(text.Select(character => character is >= LATIN_ACCENTED_START and <= LATIN_ACCENTED_END ? character.ToString().Normalize(NormalizationForm.FormD)[0] : character));
+
     private static string Fold(string text)
     {
         StringBuilder folded = new(text.ToLowerInvariant());
@@ -37,23 +77,25 @@ public static class SearchFolding
         return folded.ToString();
     }
 
-    private static IEnumerable<string> Words(string folded)
+    private static IEnumerable<string> Words(string folded) => WordRanges(folded).Select(word => folded[word]);
+
+    private static IEnumerable<Range> WordRanges(string folded)
     {
-        StringBuilder word = new();
-        foreach (char character in folded.Append(' '))
+        int start = 0;
+        for (int index = 0; index <= folded.Length; index++)
         {
-            if (char.IsLetterOrDigit(character) || CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark)
-            {
-                word.Append(character);
+            if (index < folded.Length && IsInWord(folded[index]))
                 continue;
-            }
 
-            if (word.Length > 0)
-                yield return word.ToString();
+            if (index > start)
+                yield return start..index;
 
-            word.Clear();
+            start = index + 1;
         }
     }
+
+    private static bool IsInWord(char character) =>
+        char.IsLetterOrDigit(character) || CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 
     /// <summary>
     ///     Every way the Arabic <paramref name="word" /> may be a shorter word with a conjunction, an article or a preposition attached,

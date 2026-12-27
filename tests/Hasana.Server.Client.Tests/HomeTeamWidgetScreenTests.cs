@@ -276,8 +276,8 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "You are in no team yet. Pick teams to see their projects here.", "You are in no team yet. Pick teams to see their deadlines here.", "You are in no team yet. Pick teams to see their activity here.")]
-    [InlineData("ar", "لست في أي فريق بعد. اختر فرقًا لترى مشاريعها هنا.", "لست في أي فريق بعد. اختر فرقًا لترى مواعيدها هنا.", "لست في أي فريق بعد. اختر فرقًا لترى نشاطها هنا.")]
+    [InlineData("en", "Pick any teams to see their projects here.", "Pick any teams to see their deadlines here.", "Pick any teams to see their activity here.")]
+    [InlineData("ar", "اختر أي فرق لترى مشاريعها هنا.", "اختر أي فرق لترى مواعيدها هنا.", "اختر أي فرق لترى نشاطها هنا.")]
     public void Each_Widget_about_teams_asks_someone_in_none_to_pick_some_and_sends_the_teams_picked(string code, params string[] words)
     {
         UseLanguage(code);
@@ -289,6 +289,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
 
         Assert.Equal(words, home.FindAll(".widget .empty-line").Select(line => line.TextContent.Trim()));
         Assert.Equal(3, home.FindAll(".widget-teams").Count);
+        Assert.Equal(["projects", "deadlines", "recent-activity"], home.FindAll(".is-quiet").Select(widget => widget.Id));
     }
 
     [Fact]
@@ -301,6 +302,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         home.Find("#deadlines-late").Click();
 
         Assert.Empty(home.FindAll(".widget .empty-line"));
+        Assert.Empty(home.FindAll(".is-quiet"));
         Assert.Equal(["1 private project", "3 private deadlines", "3 private deadlines"], home.FindAll("#projects-private, #late-deadlines-private, #deadlines-private").Select(line => line.TextContent.Trim()));
     }
 

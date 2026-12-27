@@ -1,8 +1,11 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Pins
 @using Hasana.Application.Refusals
 @using Hasana.Application.Views
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IPins Pins
 @inject ISavedViewService SavedViews
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -23,6 +26,11 @@
             @foreach (ViewListing view in Listed ?? [])
             {
                 bool isActive = view.Id == Shown.Active?.Id;
+                @if (isActive && _isRenaming)
+                {
+                    <SectionName Id="rename-view" Name="@view.Name" Rename="RenameAsync" MaxLength="SavedView.MAX_NAME_LENGTH" BoxLabel="@Localizer["ViewName"]" IsRenaming="true" IsRenamingChanged="isRenaming => _isRenaming = isRenaming"/>
+                    continue;
+                }
                 @if (isActive || Target.IsPersonal)
                 {
                     <button id="@($"view-item-{view.Id}")" type="button" class="btn btn-ghost btn-sm justify-start gap-2" aria-current="@(isActive ? "true" : null)"
@@ -38,21 +46,20 @@
                 }
             }
         </div>
-        @if (Shown.Active is not { IsBeingSaved: true } && (HasChanges || Shown.Default?.CanSave == true))
+        @if (Shown.Active is not { IsBeingSaved: true } && (HasChanges || Shown.Default?.CanSave == true || PinnableView is not null))
         {
             <div class="view-menu-actions">
+                @if (PinnableView is { } pinnable)
+                {
+                    <ActionButton Id="pin-view" Class="@MENU_BUTTON" LeadingIcon="IconName.Pin" Text="@Localizer[Pins.IsPinned(pinnable.Subject) == true ? "Unpin" : "Pin"]" OnClick="() => PinAsync(pinnable)"/>
+                }
                 <PageDefaultBar Default="Shown.Default" Active="Shown.Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnSave="SaveAsync"/>
                 @if (Shown.Default?.CanSave == true)
                 {
-                    <FormDialog Id="new-view" Title="@Localizer["SaveAsNewView"]" SubmitText="@Localizer["SaveView"]" ButtonClass="@MENU_BUTTON" Model="_new" Send="_ => Task.CompletedTask" OnAccepted="CreateAsync">
-                        <TextField Id="new-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_new.Name"/>
-                    </FormDialog>
+                    <InlineAdd Id="new-view-name" Text="@Localizer["SaveAsNewView"]" MaxLength="SavedView.MAX_NAME_LENGTH" Typed="@_refusedName" Add="CreateAsync"/>
                     @if (Shown.Active is { IsBeingSaved: false })
                     {
-                        <FormDialog @key="_rename" Id="rename-view" Title="@Localizer["RenameView"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil" ButtonClass="@MENU_BUTTON"
-                                    Model="_rename" Send="_ => Task.CompletedTask" OnAccepted="RenameAsync">
-                            <TextField Id="rename-view-name" Label="@Localizer["ViewName"]" MaxLength="SavedView.MAX_NAME_LENGTH" @bind-Value="_rename.Name"/>
-                        </FormDialog>
+                        <ActionButton Id="rename-view-button" Class="@MENU_BUTTON" Text="@Localizer["RenameView"]" OnClick="() => _isRenaming = true"/>
                         @if (!Shown.Active.IsDefault)
                         {
                             <ActionButton Id="make-default-view" Class="@MENU_BUTTON" Text="@Localizer["MakeDefaultView"]" OnClick="MakeDefaultAsync"/>
@@ -75,10 +82,10 @@
 @code {
     private const string MENU_BUTTON = "btn-ghost btn-sm w-full justify-start";
 
-    private readonly NewViewForm _new = new();
     private IReadOnlyList<ViewListing>? _listed;
     private readonly ShownWithChanges<PageViews> _views;
-    private RenameViewForm _rename = new();
+    private string? _refusedName;
+    private bool _isRenaming;
     private bool _isListing;
 
     /// <summary>The page the views belong to.</summary>
@@ -146,6 +153,9 @@
         }
     }
 
+    /// <summary>The view the page shows as the menu at the side would list it; null for none and for a personal view, which has no link.</summary>
+    private PinListing? PinnableView => Shown.Active is { IsBeingSaved: false } active && !Target.IsPersonal ? PinListing.BeingPinned(active, Target) : null;
+
     public ViewMenu() => _views = new ShownWithChanges<PageViews>(StateHasChanged);
 
     private RenderFragment? ButtonWords => Shown.Active is { } active ? Typed(active.Name) : null;
@@ -174,16 +184,12 @@
         PageViews given = new(Default, Active);
         if (!given.IsOf(_views.Read))
             _views.Take(given);
-
-        if (Active is null || _rename.ViewId == Active.Id)
-            return;
-
-        _rename = new RenameViewForm { ViewId = Active.Id, Name = Active.Name };
     }
 
     private async Task ToggleAsync(bool isOpen)
     {
         IsOpen = isOpen;
+        _isRenaming = false;
         if (!isOpen)
             return;
 
@@ -220,25 +226,29 @@
         return OnPickActive.InvokeAsync();
     }
 
-    /// <summary>Shows the page as the view named in the form at once and saves it, keeping its name until that is accepted.</summary>
-    private Task CreateAsync()
+    /// <summary>Shows the page as a view called <paramref name="name" /> at once and saves it, whether it was accepted; the menu keeps a name that is refused.</summary>
+    private async Task<bool> CreateAsync(string name)
     {
-        NewViewForm form = new() { Target = Target, Settings = Current, Name = _new.Name };
-        return MakeAsync(views => views.Showing(SavedViewSummary.BeingSaved(form.Name.Trim(), form.Settings)), async () =>
+        NewViewForm form = new() { Target = Target, Settings = Current, Name = name };
+        await MakeAsync(views => views.Showing(SavedViewSummary.BeingSaved(form.Name, form.Settings)), async () =>
         {
             long createdId = await SavedViews.CreateViewAsync(form, CancellationToken.None);
-            _new.Name = string.Empty;
             if (form.Target.IsPersonal)
                 RunAside(() => OnPick.InvokeAsync(createdId));
             else
                 Navigation.NavigateTo(AddressOf!(createdId));
         });
+        bool isAccepted = Refusal is null;
+        _refusedName = isAccepted ? null : name;
+        IsOpen = !isAccepted;
+        StateHasChanged();
+        return isAccepted;
     }
 
-    private Task RenameAsync()
+    private Task RenameAsync(string name)
     {
-        RenameViewForm form = new() { Target = Target, ViewId = _rename.ViewId, Name = _rename.Name };
-        return MakeAsync(views => views.Showing(views.Active?.Renamed(form.Name.Trim())), () => SavedViews.RenameViewAsync(form, CancellationToken.None));
+        RenameViewForm form = new() { Target = Target, ViewId = Active!.Id, Name = name };
+        return MakeAsync(views => views.Showing(views.Active?.Renamed(name)), () => SavedViews.RenameViewAsync(form, CancellationToken.None));
     }
 
     /// <summary>Saves what the page holds as the view it shows, or as its default when it shows none.</summary>
@@ -248,6 +258,13 @@
         return MakeAsync(views => views.Saved(settings), () => Active is null
             ? SavedViews.SaveDefaultAsync(new SaveDefaultForm { Target = Target, Settings = settings }, CancellationToken.None)
             : SavedViews.ChangeViewAsync(new ChangeViewForm { Target = Target, ViewId = Active.Id, Settings = settings }, CancellationToken.None));
+    }
+
+    /// <summary>Pins <paramref name="view" /> to the menu at the side, or unpins it.</summary>
+    private Task PinAsync(PinListing view)
+    {
+        IsOpen = false;
+        return ActAsync(() => Pins.IsPinned(view.Subject) == true ? Pins.UnpinAsync(view.Subject) : Pins.PinAsync(view), shouldReload: false);
     }
 
     private Task ResetAsync(SavedViewSettings settings)
@@ -271,9 +288,12 @@
     }
 
     /// <summary>Closes the menu, shows <paramref name="make" /> at once and runs <paramref name="send" />.</summary>
-    private Task MakeAsync(Func<PageViews, PageViews> make, Func<Task> send)
+    private async Task MakeAsync(Func<PageViews, PageViews> make, Func<Task> send)
     {
         IsOpen = false;
-        return ActAsync(() => _views.MakeAsync(make, send), shouldReload: false);
+        bool isPinned = PinnableView is { } view && Pins.IsPinned(view.Subject) == true;
+        await ActAsync(() => _views.MakeAsync(make, send), shouldReload: false);
+        if (isPinned)
+            await Pins.LoadAsync();
     }
 }

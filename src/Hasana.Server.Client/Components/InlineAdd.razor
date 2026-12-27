@@ -2,7 +2,7 @@
 
 <div class="name-add">
     <Icon Name="IconName.Plus" Class="name-add-icon"/>
-    <input id="@Id" type="text" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" enterkeyhint="done" placeholder="@Text" aria-label="@Text"
+    <input id="@Id" type="text" dir="auto" autocomplete="off" maxlength="@MaxLength" enterkeyhint="done" placeholder="@Text" aria-label="@Text"
            @bind="_typed" @bind:event="oninput" @onkeydown="AddOnEnter" @onkeydown:stopPropagation/>
 </div>
 
@@ -17,9 +17,19 @@
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
 
+    /// <summary>The most characters a name has.</summary>
+    [Parameter]
+    public int MaxLength { get; set; } = DisplayName.MAX_LENGTH;
+
+    /// <summary>What the box holds as it first shows, such as a name that was refused.</summary>
+    [Parameter]
+    public string? Typed { get; set; }
+
     /// <summary>Adds an item with the name typed, answering whether it was accepted.</summary>
     [Parameter, EditorRequired]
     public Func<string, Task<bool>> Add { get; set; } = null!;
+
+    protected override void OnInitialized() => _typed = Typed ?? string.Empty;
 
     private void AddOnEnter(KeyboardEventArgs args)
     {

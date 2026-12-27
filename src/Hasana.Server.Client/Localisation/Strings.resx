@@ -150,6 +150,9 @@
   <data name="TeamName" xml:space="preserve">
     <value>Team name</value>
   </data>
+  <data name="RenameTeam" xml:space="preserve">
+    <value>Rename team</value>
+  </data>
   <data name="NoTeams" xml:space="preserve">
     <value>No teams yet.</value>
   </data>
@@ -693,6 +696,9 @@
   <data name="RefusalTeamCreationNotAllowed" xml:space="preserve">
     <value>Only a workspace admin, or a lead of this team or a team above it, can create a team here.</value>
   </data>
+  <data name="RefusalTeamRenameNotAllowed" xml:space="preserve">
+    <value>Only a workspace admin, or a lead of this team or a team above it, can rename it.</value>
+  </data>
   <data name="RefusalMembershipChangeNotAllowed" xml:space="preserve">
     <value>Only a workspace admin, or a lead of this team or a team above it, can change who belongs to it.</value>
   </data>
@@ -809,6 +815,9 @@
   </data>
   <data name="ProjectName" xml:space="preserve">
     <value>Project name</value>
+  </data>
+  <data name="RenameProject" xml:space="preserve">
+    <value>Rename project</value>
   </data>
   <data name="ProjectKind" xml:space="preserve">
     <value>Kind</value>
@@ -1656,6 +1665,9 @@
   <data name="InboxNewCount" xml:space="preserve">
     <value>{0} new</value>
   </data>
+  <data name="NewEntriesCount" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
   <data name="NoInboxItems" xml:space="preserve">
     <value>Nothing in this queue.</value>
   </data>
@@ -1698,7 +1710,10 @@
   <data name="PinnedProjects" xml:space="preserve">
     <value>Pinned projects</value>
   </data>
-  <data name="PinProject" xml:space="preserve">
+  <data name="Pinned" xml:space="preserve">
+    <value>Pinned</value>
+  </data>
+  <data name="PinNamed" xml:space="preserve">
     <value>Pin {0} to the menu</value>
   </data>
   <data name="Pin" xml:space="preserve">
@@ -1706,6 +1721,12 @@
   </data>
   <data name="Unpin" xml:space="preserve">
     <value>Unpin from the menu</value>
+  </data>
+  <data name="UnpinNamed" xml:space="preserve">
+    <value>Unpin {0} from the menu</value>
+  </data>
+  <data name="UnpinnedNamed" xml:space="preserve">
+    <value>Unpinned {0}.</value>
   </data>
   <data name="SharedWith" xml:space="preserve">
     <value>Shared with</value>
@@ -1719,7 +1740,22 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}, {1}</value>
   </data>
-  <data name="FilterLastDays" xml:space="preserve">
+  <data name="FilterLastDaysZero" xml:space="preserve">
+    <value>last {0} days</value>
+  </data>
+  <data name="FilterLastDaysOne" xml:space="preserve">
+    <value>last day</value>
+  </data>
+  <data name="FilterLastDaysTwo" xml:space="preserve">
+    <value>last {0} days</value>
+  </data>
+  <data name="FilterLastDaysFew" xml:space="preserve">
+    <value>last {0} days</value>
+  </data>
+  <data name="FilterLastDaysMany" xml:space="preserve">
+    <value>last {0} days</value>
+  </data>
+  <data name="FilterLastDaysOther" xml:space="preserve">
     <value>last {0} days</value>
   </data>
   <data name="FilterSince" xml:space="preserve">
@@ -1727,9 +1763,6 @@
   </data>
   <data name="CompletedWithin" xml:space="preserve">
     <value>Completed in the last</value>
-  </data>
-  <data name="WindowDays" xml:space="preserve">
-    <value>{0} days</value>
   </data>
   <data name="MoveByHandle" xml:space="preserve">
     <value>Move {0}. Drag it, or press the up and down arrow keys.</value>
@@ -1922,6 +1955,18 @@
   </data>
   <data name="VerdictComment" xml:space="preserve">
     <value>Comment</value>
+  </data>
+  <data name="GivenVerdictComment" xml:space="preserve">
+    <value>Commented</value>
+  </data>
+  <data name="GivenVerdictReject" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="GivenVerdictRequestChanges" xml:space="preserve">
+    <value>Changes requested</value>
+  </data>
+  <data name="GivenVerdictApprove" xml:space="preserve">
+    <value>Approved</value>
   </data>
   <data name="VerdictCommentLabel" xml:space="preserve">
     <value>Comment on your verdict</value>
@@ -2985,9 +3030,6 @@
   <data name="NoDispatchers" xml:space="preserve">
     <value>No Dispatchers</value>
   </data>
-  <data name="WorkingDaysCount" xml:space="preserve">
-    <value>{0} working days</value>
-  </data>
   <data name="PolicyPreviewHeading" xml:space="preserve">
     <value>Preview of effect</value>
   </data>
@@ -3009,7 +3051,22 @@
   <data name="PreviewDispatchersSome" xml:space="preserve">
     <value>Dispatchers who can triage Intake: {0}.</value>
   </data>
-  <data name="PreviewTriageTarget" xml:space="preserve">
+  <data name="PreviewTriageTargetZero" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working days are past target.</value>
+  </data>
+  <data name="PreviewTriageTargetOne" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working day are past target.</value>
+  </data>
+  <data name="PreviewTriageTargetTwo" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working days are past target.</value>
+  </data>
+  <data name="PreviewTriageTargetFew" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working days are past target.</value>
+  </data>
+  <data name="PreviewTriageTargetMany" xml:space="preserve">
+    <value>Intake items waiting longer than {0} working days are past target.</value>
+  </data>
+  <data name="PreviewTriageTargetOther" xml:space="preserve">
     <value>Intake items waiting longer than {0} working days are past target.</value>
   </data>
   <data name="ReviewTypes" xml:space="preserve">
@@ -4141,7 +4198,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing is late or due today. Late work, answers due today and questions to answer show here.</value>
+    <value>Nothing is late or due today.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -5058,10 +5115,40 @@
   <data name="InIntake" xml:space="preserve">
     <value>In intake</value>
   </data>
-  <data name="IntakeAgeHours" xml:space="preserve">
+  <data name="IntakeAgeHoursZero" xml:space="preserve">
     <value>{0} h</value>
   </data>
-  <data name="IntakeAgeDays" xml:space="preserve">
+  <data name="IntakeAgeHoursOne" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="IntakeAgeHoursTwo" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="IntakeAgeHoursFew" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="IntakeAgeHoursMany" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="IntakeAgeHoursOther" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="IntakeAgeDaysZero" xml:space="preserve">
+    <value>{0} d</value>
+  </data>
+  <data name="IntakeAgeDaysOne" xml:space="preserve">
+    <value>{0} d</value>
+  </data>
+  <data name="IntakeAgeDaysTwo" xml:space="preserve">
+    <value>{0} d</value>
+  </data>
+  <data name="IntakeAgeDaysFew" xml:space="preserve">
+    <value>{0} d</value>
+  </data>
+  <data name="IntakeAgeDaysMany" xml:space="preserve">
+    <value>{0} d</value>
+  </data>
+  <data name="IntakeAgeDaysOther" xml:space="preserve">
     <value>{0} d</value>
   </data>
   <data name="IntakeOf" xml:space="preserve">
@@ -5154,10 +5241,28 @@
   <data name="OverviewTaskCounts" xml:space="preserve">
     <value>Tasks</value>
   </data>
+  <data name="AssignedToYou" xml:space="preserve">
+    <value>Assigned to you</value>
+  </data>
   <data name="OverviewWaitingInIntake" xml:space="preserve">
     <value>Waiting in Intake</value>
   </data>
-  <data name="OverviewCountLink" xml:space="preserve">
+  <data name="OverviewCountLinkZero" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
+  <data name="OverviewCountLinkOne" xml:space="preserve">
+    <value>{0}: {1} task</value>
+  </data>
+  <data name="OverviewCountLinkTwo" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
+  <data name="OverviewCountLinkFew" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
+  <data name="OverviewCountLinkMany" xml:space="preserve">
+    <value>{0}: {1} tasks</value>
+  </data>
+  <data name="OverviewCountLinkOther" xml:space="preserve">
     <value>{0}: {1} tasks</value>
   </data>
   <data name="SavedSearches" xml:space="preserve">
@@ -5316,16 +5421,76 @@
   <data name="RepeatEveryYear" xml:space="preserve">
     <value>Every year</value>
   </data>
-  <data name="RepeatEveryNDays" xml:space="preserve">
+  <data name="RepeatEveryNDaysZero" xml:space="preserve">
     <value>Every {0} days</value>
   </data>
-  <data name="RepeatEveryNWeeks" xml:space="preserve">
+  <data name="RepeatEveryNDaysOne" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="RepeatEveryNDaysTwo" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNDaysFew" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNDaysMany" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNDaysOther" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="RepeatEveryNWeeksZero" xml:space="preserve">
     <value>Every {0} weeks</value>
   </data>
-  <data name="RepeatEveryNMonths" xml:space="preserve">
+  <data name="RepeatEveryNWeeksOne" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="RepeatEveryNWeeksTwo" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNWeeksFew" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNWeeksMany" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNWeeksOther" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="RepeatEveryNMonthsZero" xml:space="preserve">
     <value>Every {0} months</value>
   </data>
-  <data name="RepeatEveryNYears" xml:space="preserve">
+  <data name="RepeatEveryNMonthsOne" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="RepeatEveryNMonthsTwo" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNMonthsFew" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNMonthsMany" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNMonthsOther" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="RepeatEveryNYearsZero" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatEveryNYearsOne" xml:space="preserve">
+    <value>Every year</value>
+  </data>
+  <data name="RepeatEveryNYearsTwo" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatEveryNYearsFew" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatEveryNYearsMany" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="RepeatEveryNYearsOther" xml:space="preserve">
     <value>Every {0} years</value>
   </data>
   <data name="RepeatWithDays" xml:space="preserve">
@@ -5334,7 +5499,22 @@
   <data name="RepeatOnSameWeekday" xml:space="preserve">
     <value>{0} on the same weekday</value>
   </data>
-  <data name="RepeatAfterCompletion" xml:space="preserve">
+  <data name="RepeatAfterCompletionZero" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="RepeatAfterCompletionOne" xml:space="preserve">
+    <value>{0} day after it is completed</value>
+  </data>
+  <data name="RepeatAfterCompletionTwo" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="RepeatAfterCompletionFew" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="RepeatAfterCompletionMany" xml:space="preserve">
+    <value>{0} days after it is completed</value>
+  </data>
+  <data name="RepeatAfterCompletionOther" xml:space="preserve">
     <value>{0} days after it is completed</value>
   </data>
   <data name="ActivityRepeatSet" xml:space="preserve">
@@ -5457,11 +5637,11 @@
   <data name="ProjectRoles" xml:space="preserve">
     <value>Project roles</value>
   </data>
+  <data name="ProjectRolePlaceholder" xml:space="preserve">
+    <value>What they do here…</value>
+  </data>
   <data name="AddProjectRole" xml:space="preserve">
     <value>Add role</value>
-  </data>
-  <data name="ProjectRoleLabel" xml:space="preserve">
-    <value>Role</value>
   </data>
   <data name="EditProjectRole" xml:space="preserve">
     <value>Change the role of {0}</value>
@@ -5736,6 +5916,12 @@
   <data name="TaskMarkedComplete" xml:space="preserve">
     <value>Marked complete</value>
   </data>
+  <data name="TaskMarkedInProgress" xml:space="preserve">
+    <value>Marked in progress</value>
+  </data>
+  <data name="TaskMarkedNotStarted" xml:space="preserve">
+    <value>Marked not started</value>
+  </data>
   <data name="TaskReopened" xml:space="preserve">
     <value>Reopened</value>
   </data>
@@ -5795,6 +5981,12 @@
   </data>
   <data name="ProjectActivityMade" xml:space="preserve">
     <value>made the project</value>
+  </data>
+  <data name="ProjectActivityRenamed" xml:space="preserve">
+    <value>renamed the project from “{0}” to “{1}”</value>
+  </data>
+  <data name="ProjectActivityTeamChanged" xml:space="preserve">
+    <value>moved the project from {0} to {1}</value>
   </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>completed the project</value>
@@ -6378,9 +6570,6 @@
   <data name="PortfolioNotFound" xml:space="preserve">
     <value>This portfolio does not exist.</value>
   </data>
-  <data name="AddProjectToPortfolio" xml:space="preserve">
-    <value>Add project</value>
-  </data>
   <data name="AddToPortfolio" xml:space="preserve">
     <value>Add to portfolio</value>
   </data>
@@ -6431,9 +6620,6 @@
   </data>
   <data name="NoProjectPortfolios" xml:space="preserve">
     <value>This project is in no portfolio you can see.</value>
-  </data>
-  <data name="PortfolioOwnedBy" xml:space="preserve">
-    <value>Owned by {0}</value>
   </data>
   <data name="NoAccessToItemsOne" xml:space="preserve">
     <value>You don't have access to 1 item</value>
@@ -6503,9 +6689,6 @@
   </data>
   <data name="NoPortfolioItems" xml:space="preserve">
     <value>No projects or portfolios in this portfolio yet.</value>
-  </data>
-  <data name="AddPortfolioToPortfolio" xml:space="preserve">
-    <value>Add portfolio</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>Portfolio</value>
@@ -6702,6 +6885,12 @@
   <data name="AssignToMe" xml:space="preserve">
     <value>Assign to me</value>
   </data>
+  <data name="AssignTaskToPerson" xml:space="preserve">
+    <value>Assign a task</value>
+  </data>
+  <data name="PersonBeyondReach" xml:space="preserve">
+    <value>You cannot assign tasks in this project to {0}, so the task will have no assignee.</value>
+  </data>
   <data name="PersonYou" xml:space="preserve">
     <value>{0} (you)</value>
   </data>
@@ -6713,6 +6902,9 @@
   </data>
   <data name="FindTeam" xml:space="preserve">
     <value>Find a team</value>
+  </data>
+  <data name="FindTeamOrMember" xml:space="preserve">
+    <value>Find a team or person</value>
   </data>
   <data name="FollowersCount" xml:space="preserve">
     <value>Followers: {0}</value>
@@ -6766,7 +6958,7 @@
     <value>Request to triage</value>
   </data>
   <data name="NothingNext" xml:space="preserve">
-    <value>Nothing else is waiting for you. Reviews, decisions and tasks asked of you show here, soonest first.</value>
+    <value>Nothing else is waiting for you.</value>
   </data>
   <data name="ShowAllCount" xml:space="preserve">
     <value>Show all {0}</value>
@@ -7999,7 +8191,7 @@
     <value>No projects or portfolios are connected yet.</value>
   </data>
   <data name="ConnectToGoalGoal" xml:space="preserve">
-    <value>Add sub-goal</value>
+    <value>Connect a goal</value>
   </data>
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>Connect project</value>
@@ -8512,7 +8704,7 @@
     <value>None</value>
   </data>
   <data name="ReportNothingBefore" xml:space="preserve">
-    <value>Nothing to compare with before</value>
+    <value>Nothing before</value>
   </data>
   <data name="ReportSameAsBefore" xml:space="preserve">
     <value>Same as before</value>
@@ -8697,9 +8889,6 @@
   <data name="ReportMyTasksHint" xml:space="preserve">
     <value>Tasks that were yours when they were completed in this period. Only you see these numbers.</value>
   </data>
-  <data name="MyReportHint" xml:space="preserve">
-    <value>Only you see it</value>
-  </data>
   <data name="ReportMyTeams" xml:space="preserve">
     <value>My teams</value>
   </data>
@@ -8732,6 +8921,21 @@
   </data>
   <data name="RecentlyAssigned" xml:space="preserve">
     <value>Recently assigned</value>
+  </data>
+  <data name="MyTaskSpanToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="MyTaskSpanThisWeek" xml:space="preserve">
+    <value>This week</value>
+  </data>
+  <data name="MyTaskSpanLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="MyTaskSpanNoDueDate" xml:space="preserve">
+    <value>No due date</value>
+  </data>
+  <data name="MyTaskSpanFolded" xml:space="preserve">
+    <value>Not your move</value>
   </data>
   <data name="WaitingOnNames" xml:space="preserve">
     <value>Waiting on {0}</value>
@@ -9223,7 +9427,7 @@
     <value>Waiting since {0}</value>
   </data>
   <data name="NothingWaiting" xml:space="preserve">
-    <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
+    <value>Nothing waits on others.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
     <value>No drafts. What you write or fill in on a form and don't post or send yet shows here.</value>
@@ -11931,6 +12135,54 @@
   <data name="NoPrivateNotes" xml:space="preserve">
     <value>No notes yet. What you write here is for you alone, until you turn it into a task.</value>
   </data>
+  <data name="NoNumbers" xml:space="preserve">
+    <value>Nothing to count yet.</value>
+  </data>
+  <data name="HomeStart" xml:space="preserve">
+    <value>Where to start</value>
+  </data>
+  <data name="HomeStartInTeam" xml:space="preserve">
+    <value>You have no open work. Start something here; what others ask of you shows up on this page by itself.</value>
+  </data>
+  <data name="HomeStartNoTeam" xml:space="preserve">
+    <value>You are in no team yet. A team lead or a workspace admin adds you. Until then, look around.</value>
+  </data>
+  <data name="HomeStartNoTeamAdmin" xml:space="preserve">
+    <value>You are in no team yet. Set up the teams and bring in the people first.</value>
+  </data>
+  <data name="HomeStartTask" xml:space="preserve">
+    <value>Write down one thing to do. It opens beside this page.</value>
+  </data>
+  <data name="HomeStartProject" xml:space="preserve">
+    <value>Gather the tasks of one piece of work for your team.</value>
+  </data>
+  <data name="HomeStartInvite" xml:space="preserve">
+    <value>Send the people you work with a link to join.</value>
+  </data>
+  <data name="HomeStartTeams" xml:space="preserve">
+    <value>Set up teams</value>
+  </data>
+  <data name="HomeStartTeamsHint" xml:space="preserve">
+    <value>Projects and tasks belong to teams, so they come first.</value>
+  </data>
+  <data name="HomeStartSeeTeams" xml:space="preserve">
+    <value>See the teams</value>
+  </data>
+  <data name="HomeStartSeeTeamsHint" xml:space="preserve">
+    <value>Find the team you work with and who leads it.</value>
+  </data>
+  <data name="HomeStartSeeProjects" xml:space="preserve">
+    <value>See the projects</value>
+  </data>
+  <data name="HomeStartSeeProjectsHint" xml:space="preserve">
+    <value>Read what is going on in the organisation.</value>
+  </data>
+  <data name="HomeStartRequest" xml:space="preserve">
+    <value>Ask a team for something through one of its forms.</value>
+  </data>
+  <data name="HomeStartDismiss" xml:space="preserve">
+    <value>Hide this and do not show it again on this device</value>
+  </data>
   <data name="UntitledPrivateNote" xml:space="preserve">
     <value>Untitled note</value>
   </data>
@@ -12019,7 +12271,7 @@
     <value>{0}, {1}: {2}</value>
   </data>
   <data name="NoTeamsForNumbers" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their numbers here.</value>
+    <value>Pick any teams to see their numbers here.</value>
   </data>
   <data name="WidgetTeamsOf" xml:space="preserve">
     <value>Teams of {0}: {1}</value>
@@ -13534,19 +13786,19 @@
     <value>What your teams completed, posted and moved lately</value>
   </data>
   <data name="NoTeamsForProjects" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their projects here.</value>
+    <value>Pick any teams to see their projects here.</value>
   </data>
   <data name="NoTeamsForDeadlines" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their deadlines here.</value>
+    <value>Pick any teams to see their deadlines here.</value>
   </data>
   <data name="NoTeamsForActivity" xml:space="preserve">
-    <value>You are in no team yet. Pick teams to see their activity here.</value>
+    <value>Pick any teams to see their activity here.</value>
   </data>
   <data name="NoWidgetProjects" xml:space="preserve">
     <value>No projects yet. Your teams' projects show here, those in trouble first.</value>
   </data>
   <data name="NoUpcomingDeadlines" xml:space="preserve">
-    <value>Nothing is due in the next 14 days. Due dates, milestones and target finishes of your teams show here.</value>
+    <value>Nothing is due in the next 14 days.</value>
   </data>
   <data name="NoRecentActivity" xml:space="preserve">
     <value>Nothing has happened in the last 30 days. What your teams complete, post and move shows here.</value>
@@ -13908,6 +14160,9 @@
   <data name="BacklogOpenCount" xml:space="preserve">
     <value>{0} open</value>
   </data>
+  <data name="WorkLateCount" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
   <data name="SearchSeeAllFor" xml:space="preserve">
     <value>All results for “{0}”</value>
   </data>
@@ -14247,9 +14502,6 @@
   <data name="TeamUnder" xml:space="preserve">
     <value>Under {0}</value>
   </data>
-  <data name="ReportsForYou" xml:space="preserve">
-    <value>For you</value>
-  </data>
   <data name="FindListedPerson" xml:space="preserve">
     <value>Find a person, email or team</value>
   </data>
@@ -14282,5 +14534,380 @@
   </data>
   <data name="InboxSettledOther" xml:space="preserve">
     <value>{0} items no longer wait for anything.</value>
+  </data>
+  <data name="ChangeTakenBack" xml:space="preserve">
+    <value>Your last change was not saved: {0}</value>
+  </data>
+  <data name="TypedParts" xml:space="preserve">
+    <value>Read from the name</value>
+  </data>
+  <data name="KeepInName" xml:space="preserve">
+    <value>Keep {0} in the name</value>
+  </data>
+  <data name="AssignInstead" xml:space="preserve">
+    <value>Assign {0} instead</value>
+  </data>
+  <data name="TypedDayRefused" xml:space="preserve">
+    <value>Only the assignee or the team’s lead can set the day</value>
+  </data>
+  <data name="AddTaskTypedPlaceholder" xml:space="preserve">
+    <value>Name @person Friday</value>
+  </data>
+  <data name="RowMenuNothing" xml:space="preserve">
+    <value>Nothing to do here</value>
+  </data>
+  <data name="NotUndone" xml:space="preserve">
+    <value>Your last change was not undone: {0}</value>
+  </data>
+  <data name="MomentNow" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentSecondsAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentSecondsAgoOne" xml:space="preserve">
+    <value>one second ago</value>
+  </data>
+  <data name="MomentSecondsAgoTwo" xml:space="preserve">
+    <value>{0} seconds ago</value>
+  </data>
+  <data name="MomentSecondsAgoFew" xml:space="preserve">
+    <value>{0} seconds ago</value>
+  </data>
+  <data name="MomentSecondsAgoMany" xml:space="preserve">
+    <value>{0} seconds ago</value>
+  </data>
+  <data name="MomentSecondsAgoOther" xml:space="preserve">
+    <value>{0} seconds ago</value>
+  </data>
+  <data name="MomentMinutesAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentMinutesAgoOne" xml:space="preserve">
+    <value>a minute ago</value>
+  </data>
+  <data name="MomentMinutesAgoTwo" xml:space="preserve">
+    <value>{0} minutes ago</value>
+  </data>
+  <data name="MomentMinutesAgoFew" xml:space="preserve">
+    <value>{0} minutes ago</value>
+  </data>
+  <data name="MomentMinutesAgoMany" xml:space="preserve">
+    <value>{0} minutes ago</value>
+  </data>
+  <data name="MomentMinutesAgoOther" xml:space="preserve">
+    <value>{0} minutes ago</value>
+  </data>
+  <data name="MomentHoursAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentHoursAgoOne" xml:space="preserve">
+    <value>an hour ago</value>
+  </data>
+  <data name="MomentHoursAgoTwo" xml:space="preserve">
+    <value>{0} hours ago</value>
+  </data>
+  <data name="MomentHoursAgoFew" xml:space="preserve">
+    <value>{0} hours ago</value>
+  </data>
+  <data name="MomentHoursAgoMany" xml:space="preserve">
+    <value>{0} hours ago</value>
+  </data>
+  <data name="MomentHoursAgoOther" xml:space="preserve">
+    <value>{0} hours ago</value>
+  </data>
+  <data name="MomentDaysAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentDaysAgoOne" xml:space="preserve">
+    <value>yesterday</value>
+  </data>
+  <data name="MomentDaysAgoTwo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="MomentDaysAgoFew" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="MomentDaysAgoMany" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="MomentDaysAgoOther" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="MomentMonthsAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentMonthsAgoOne" xml:space="preserve">
+    <value>one month ago</value>
+  </data>
+  <data name="MomentMonthsAgoTwo" xml:space="preserve">
+    <value>{0} months ago</value>
+  </data>
+  <data name="MomentMonthsAgoFew" xml:space="preserve">
+    <value>{0} months ago</value>
+  </data>
+  <data name="MomentMonthsAgoMany" xml:space="preserve">
+    <value>{0} months ago</value>
+  </data>
+  <data name="MomentMonthsAgoOther" xml:space="preserve">
+    <value>{0} months ago</value>
+  </data>
+  <data name="MomentYearsAgoZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentYearsAgoOne" xml:space="preserve">
+    <value>one year ago</value>
+  </data>
+  <data name="MomentYearsAgoTwo" xml:space="preserve">
+    <value>{0} years ago</value>
+  </data>
+  <data name="MomentYearsAgoFew" xml:space="preserve">
+    <value>{0} years ago</value>
+  </data>
+  <data name="MomentYearsAgoMany" xml:space="preserve">
+    <value>{0} years ago</value>
+  </data>
+  <data name="MomentYearsAgoOther" xml:space="preserve">
+    <value>{0} years ago</value>
+  </data>
+  <data name="MomentSecondsAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentSecondsAheadOne" xml:space="preserve">
+    <value>one second from now</value>
+  </data>
+  <data name="MomentSecondsAheadTwo" xml:space="preserve">
+    <value>{0} seconds from now</value>
+  </data>
+  <data name="MomentSecondsAheadFew" xml:space="preserve">
+    <value>{0} seconds from now</value>
+  </data>
+  <data name="MomentSecondsAheadMany" xml:space="preserve">
+    <value>{0} seconds from now</value>
+  </data>
+  <data name="MomentSecondsAheadOther" xml:space="preserve">
+    <value>{0} seconds from now</value>
+  </data>
+  <data name="MomentMinutesAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentMinutesAheadOne" xml:space="preserve">
+    <value>a minute from now</value>
+  </data>
+  <data name="MomentMinutesAheadTwo" xml:space="preserve">
+    <value>{0} minutes from now</value>
+  </data>
+  <data name="MomentMinutesAheadFew" xml:space="preserve">
+    <value>{0} minutes from now</value>
+  </data>
+  <data name="MomentMinutesAheadMany" xml:space="preserve">
+    <value>{0} minutes from now</value>
+  </data>
+  <data name="MomentMinutesAheadOther" xml:space="preserve">
+    <value>{0} minutes from now</value>
+  </data>
+  <data name="MomentHoursAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentHoursAheadOne" xml:space="preserve">
+    <value>an hour from now</value>
+  </data>
+  <data name="MomentHoursAheadTwo" xml:space="preserve">
+    <value>{0} hours from now</value>
+  </data>
+  <data name="MomentHoursAheadFew" xml:space="preserve">
+    <value>{0} hours from now</value>
+  </data>
+  <data name="MomentHoursAheadMany" xml:space="preserve">
+    <value>{0} hours from now</value>
+  </data>
+  <data name="MomentHoursAheadOther" xml:space="preserve">
+    <value>{0} hours from now</value>
+  </data>
+  <data name="MomentDaysAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentDaysAheadOne" xml:space="preserve">
+    <value>tomorrow</value>
+  </data>
+  <data name="MomentDaysAheadTwo" xml:space="preserve">
+    <value>{0} days from now</value>
+  </data>
+  <data name="MomentDaysAheadFew" xml:space="preserve">
+    <value>{0} days from now</value>
+  </data>
+  <data name="MomentDaysAheadMany" xml:space="preserve">
+    <value>{0} days from now</value>
+  </data>
+  <data name="MomentDaysAheadOther" xml:space="preserve">
+    <value>{0} days from now</value>
+  </data>
+  <data name="MomentMonthsAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentMonthsAheadOne" xml:space="preserve">
+    <value>one month from now</value>
+  </data>
+  <data name="MomentMonthsAheadTwo" xml:space="preserve">
+    <value>{0} months from now</value>
+  </data>
+  <data name="MomentMonthsAheadFew" xml:space="preserve">
+    <value>{0} months from now</value>
+  </data>
+  <data name="MomentMonthsAheadMany" xml:space="preserve">
+    <value>{0} months from now</value>
+  </data>
+  <data name="MomentMonthsAheadOther" xml:space="preserve">
+    <value>{0} months from now</value>
+  </data>
+  <data name="MomentYearsAheadZero" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="MomentYearsAheadOne" xml:space="preserve">
+    <value>one year from now</value>
+  </data>
+  <data name="MomentYearsAheadTwo" xml:space="preserve">
+    <value>{0} years from now</value>
+  </data>
+  <data name="MomentYearsAheadFew" xml:space="preserve">
+    <value>{0} years from now</value>
+  </data>
+  <data name="MomentYearsAheadMany" xml:space="preserve">
+    <value>{0} years from now</value>
+  </data>
+  <data name="MomentYearsAheadOther" xml:space="preserve">
+    <value>{0} years from now</value>
+  </data>
+  <data name="ReportsOpenedLately" xml:space="preserve">
+    <value>Opened lately</value>
+  </data>
+  <data name="MyReportGlanceHint" xml:space="preserve">
+    <value>The last 4 weeks beside the 4 before. Only you see it.</value>
+  </data>
+  <data name="MyReportGlanceEmpty" xml:space="preserve">
+    <value>Nothing to tell yet. Once you complete a task or are asked for a review, your figures show here.</value>
+  </data>
+  <data name="ReportGlanceCompleted" xml:space="preserve">
+    <value>Completed in 4 weeks</value>
+  </data>
+  <data name="ReportGlanceTypical" xml:space="preserve">
+    <value>A task typically took {0}</value>
+  </data>
+  <data name="ReportGlanceEmpty" xml:space="preserve">
+    <value>Nothing completed in the last 8 weeks.</value>
+  </data>
+  <data name="WeekBars" xml:space="preserve">
+    <value>{0}, week by week</value>
+  </data>
+  <data name="ReportGlanceLateZero" xml:space="preserve">
+    <value>{0} late reviews</value>
+  </data>
+  <data name="ReportGlanceLateOne" xml:space="preserve">
+    <value>{0} late review</value>
+  </data>
+  <data name="ReportGlanceLateTwo" xml:space="preserve">
+    <value>{0} late reviews</value>
+  </data>
+  <data name="ReportGlanceLateFew" xml:space="preserve">
+    <value>{0} late reviews</value>
+  </data>
+  <data name="ReportGlanceLateMany" xml:space="preserve">
+    <value>{0} late reviews</value>
+  </data>
+  <data name="ReportGlanceLateOther" xml:space="preserve">
+    <value>{0} late reviews</value>
+  </data>
+  <data name="PeopleToAssign" xml:space="preserve">
+    <value>People to assign</value>
+  </data>
+  <data name="PickProjectToName" xml:space="preserve">
+    <value>Pick the project to name a person or a day here.</value>
+  </data>
+  <data name="TaskAddedFor" xml:space="preserve">
+    <value>{0} was added for {1}.</value>
+  </data>
+  <data name="NoteToReviewers" xml:space="preserve">
+    <value>Note to the reviewers (optional)</value>
+  </data>
+  <data name="WhatChanged" xml:space="preserve">
+    <value>What changed? (optional)</value>
+  </data>
+  <data name="AskedForInRound" xml:space="preserve">
+    <value>Asked for in round {0}</value>
+  </data>
+  <data name="SearchPlaceDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="SearchPlaceComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="SearchPlaceAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="SearchPlaceReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="SearchPlaceDecision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="SearchPlaceField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="SearchNearElsewhere" xml:space="preserve">
+    <value>Nothing here matches “{0}”. Found elsewhere:</value>
+  </data>
+  <data name="SearchNearSimilar" xml:space="preserve">
+    <value>Nothing matches “{0}”. These come closest:</value>
+  </data>
+  <data name="SearchFindsNothing" xml:space="preserve">
+    <value>Nothing found. Try fewer words.</value>
+  </data>
+  <data name="SearchEverywhere" xml:space="preserve">
+    <value>Search the whole workspace</value>
+  </data>
+  <data name="FilterWordsLate" xml:space="preserve">
+    <value>overdue, past due, delayed</value>
+  </data>
+  <data name="FilterWordsUnassigned" xml:space="preserve">
+    <value>unassigned, nobody, no one</value>
+  </data>
+  <data name="DuplicateTask" xml:space="preserve">
+    <value>Duplicate task</value>
+  </data>
+  <data name="DuplicatingTask" xml:space="preserve">
+    <value>Making a copy…</value>
+  </data>
+  <data name="DuplicatedNamed" xml:space="preserve">
+    <value>Made a copy of {0}.</value>
+  </data>
+  <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
+    <value>This task has too many subtasks to duplicate at once.</value>
+  </data>
+  <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
+    <value>The task changed while it was being duplicated. Try again.</value>
+  </data>
+  <data name="QuoteComment" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="QuoteCommentLabel" xml:space="preserve">
+    <value>Quote and answer {0}</value>
+  </data>
+  <data name="GoalClosedAs" xml:space="preserve">
+    <value>Goal closed: {0}</value>
+  </data>
+  <data name="GoalValueOf" xml:space="preserve">
+    <value>Current value of {0}</value>
+  </data>
+  <data name="NewStatusUpdateShort" xml:space="preserve">
+    <value>New update</value>
+  </data>
+  <data name="CopyLink" xml:space="preserve">
+    <value>Copy link</value>
+  </data>
+  <data name="FindToAddToPortfolio" xml:space="preserve">
+    <value>Find a project or portfolio</value>
+  </data>
+  <data name="RemoveSectionShort" xml:space="preserve">
+    <value>Remove section</value>
   </data>
 </root>

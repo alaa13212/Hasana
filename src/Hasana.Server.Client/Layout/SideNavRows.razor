@@ -1,0 +1,70 @@
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@implements IAsyncDisposable
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
+
+<div id="@Id" @ref="_root" data-drag-by-handle>
+    <ul class="menu app-nav" data-drop-list>
+        <li class="menu-title">@Heading</li>
+        @foreach (SideNavRow row in Rows)
+        {
+            <li @key="row.Id" data-drag-id="@row.Id">
+                <div class="@($"nav-row {(row.IsCurrent ? "menu-active" : null)}")">
+                    <a id="@row.Key" class="nav-row-link" href="@row.Href" aria-current="@(row.IsCurrent ? "page" : null)">
+                        @Face(row)
+                        <span class="truncate"><UserText Text="@row.Name"/></span>
+                        @if (row.Within is { } within)
+                        {
+                            <span class="nav-row-within"><UserText Text="@within"/></span>
+                        }
+                    </a>
+                    <DragHandle Id="@row.HandleId" Name="@row.Name" OnNudged="places => NudgeAsync(row, places)"/>
+                    @Tools(row)
+                </div>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    private ListDragging? _dragging;
+    private ElementReference _root;
+
+    /// <summary>The element id of the list.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the list holds, above it.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The places in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SideNavRow> Rows { get; set; } = [];
+
+    /// <summary>The icon or tile before a row's name.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<SideNavRow> Face { get; set; } = null!;
+
+    /// <summary>What changes a row, at its end.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<SideNavRow> Tools { get; set; } = null!;
+
+    /// <summary>Runs with the new place of a row that was moved.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<ItemPlace> OnMoved { get; set; }
+
+    public ValueTask DisposeAsync() => _dragging?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    protected override void OnInitialized() => _dragging = new ListDragging(Dragging, drop => InvokeAsync(() => OnMoved.InvokeAsync(new ItemPlace(drop.ItemId, drop.Position - 1))));
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _dragging!.FollowAsync(_root, Id);
+
+    /// <summary>Moves a row with the arrow keys on its handle and keeps the handle focused.</summary>
+    private Task NudgeAsync(SideNavRow row, int places)
+    {
+        int place = Rows.TakeWhile(other => other.Id != row.Id).Count();
+        return Elements.NudgeAsync(new ListNudge(place, places, Rows.Count) { HandleId = row.HandleId }, () => OnMoved.InvokeAsync(new ItemPlace(row.Id, place + places)));
+    }
+}

@@ -1,0 +1,21 @@
+@using System.Globalization
+@using Hasana.Application.Teams
+
+<span class="team-faces" title="@string.Join('\n', Members.Select(member => member.Name))" aria-hidden="true">
+    <span class="avatar-stack">
+        @foreach (TeamMember member in Members.Take(SHOWN))
+        {
+            <PersonAvatar @key="member.PersonId" PersonId="member.PersonId" Name="@member.Name" IsSmall="true"/>
+        }
+    </span>
+    <span class="cell-value">@Members.Count.ToString(CultureInfo.CurrentCulture)</span>
+</span>
+
+@code {
+    /// <summary>How many of the members show their avatar.</summary>
+    private const int SHOWN = 5;
+
+    /// <summary>Those in the team, strongest role first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamMember> Members { get; set; } = [];
+}

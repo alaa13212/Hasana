@@ -1,4 +1,3 @@
-using System.Reflection;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Activity;
 using Hasana.Application.Appreciations;
@@ -11,21 +10,25 @@ using Hasana.Application.Intake;
 using Hasana.Application.Likes;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
+using Hasana.Application.Pins;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Application.Views;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Goals;
 using Hasana.Domain.HomePages;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Offline;
+using System.Reflection;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -56,7 +59,8 @@ public sealed class NamedItemsTests
             (nameof(InboxItemView.Text), $"Names what Subject does, InboxItemView.TaskId or ProjectId. {INBOX_NULL}"),
             (nameof(InboxItemView.Subject), $"InboxItemView.TaskId or ProjectId. {INBOX_NULL}"),
             (nameof(InboxItemView.TaskProject), "InboxItemView.TaskProjectId, or ProjectId when that is null."),
-            (nameof(InboxItemView.Asked), OF_TASK)),
+            (nameof(InboxItemView.Asked), OF_TASK),
+            (nameof(InboxItemView.Note), OF_TASK)),
         [typeof(ActorSummary)] = Of((nameof(ActorSummary.Name), $"{PEOPLE} {INBOX_NULL}"), (nameof(ActorSummary.Path), INBOX_NULL)),
         [typeof(AccessRequestView)] = Of((nameof(AccessRequestView.Reason), "NamedItems answers null for an item about an Access request.")),
         [typeof(InboxGroupView)] = Of((nameof(InboxGroupView.Text), INBOX_NULL), (nameof(InboxGroupView.Subject), INBOX_NULL)),
@@ -68,6 +72,11 @@ public sealed class NamedItemsTests
         [typeof(MemberLoad)] = Of(),
         [typeof(ProjectSummary)] = Of((nameof(ProjectSummary.Name), "ProjectSummary.Id"), (nameof(ProjectSummary.TeamName), TEAMS)),
         [typeof(ProjectTally)] = Of(),
+        [typeof(PinListing)] = Of(
+            (nameof(PinListing.Name), "PinSubject.ProjectId, or SavedViewTarget.ProjectId for a project's view; everybody may read a team's. NamedItems answers null with a portfolio pinned."),
+            (nameof(PinListing.PlaceName), "SavedViewTarget.ProjectId for a project; everybody may read the names of teams.")),
+        [typeof(PinSubject)] = Of(),
+        [typeof(SavedViewTarget)] = Of(),
         [typeof(TeamList)] = Of(),
         [typeof(TeamSummary)] = Of((nameof(TeamSummary.Name), TEAMS)),
         [typeof(TeamRights)] = Of(),
@@ -87,7 +96,7 @@ public sealed class NamedItemsTests
         [typeof(TriageRights)] = Of(),
         [typeof(DeliverableView)] = Of((nameof(DeliverableView.Name), OF_COPY), (nameof(DeliverableView.Link), OF_COPY)),
         [typeof(ReviewerView)] = Of(),
-        [typeof(ReviewRoundView)] = Of(),
+        [typeof(ReviewRoundView)] = Of((nameof(ReviewRoundView.Note), OF_COPY)),
         [typeof(VerdictNames)] = Of((nameof(VerdictNames.Approve), OF_COPY), (nameof(VerdictNames.RequestChanges), OF_COPY), (nameof(VerdictNames.Reject), OF_COPY)),
         [typeof(VerdictView)] = Of((nameof(VerdictView.CommentHtml), MENTIONS)),
         [typeof(GitHubReviewView)] = Of((nameof(GitHubReviewView.Login), OF_COPY)),

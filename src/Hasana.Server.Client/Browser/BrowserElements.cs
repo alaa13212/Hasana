@@ -14,6 +14,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string OPEN_ON_CLICK = "openOnClick";
     private const string FOLD_OVERFLOW = "foldOverflow";
     private const string FOCUS = "focus";
+    private const string NOTE_CARET = "noteCaret";
+    private const string PUT_CARET_BACK = "putCaretBack";
     private const string FOCUS_ROW = "focusRow";
     private const string FOCUS_IF_LOST = "focusIfLost";
     private const string SHOW_DIALOG = "showDialog";
@@ -24,7 +26,10 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SCROLL_TO_OPENING = "scrollToOpening";
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
     private const string PRESS = "press";
+    private const string PRESS_SHOWN = "pressShown";
     private const string REVEAL = "reveal";
+    private const string GO_TO = "goTo";
+    private const string WHEN_IN_SIGHT = "whenInSight";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
     private const string WATCH_MORE = "watchMore";
@@ -43,9 +48,15 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
 
+    public Task NoteCaretAsync(string elementId) => CallAsync(NOTE_CARET, elementId);
+
+    public Task PutCaretBackAsync(string elementId) => CallAsync(PUT_CARET_BACK, elementId);
+
     public Task FocusRowAsync(string listId, int place) => CallAsync(FOCUS_ROW, listId, place);
 
     public Task<bool> PressAsync(string elementId) => AskAsync(PRESS, elementId);
+
+    public Task<bool> PressShownAsync(string elementId) => AskAsync(PRESS_SHOWN, elementId);
 
     public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 
@@ -64,6 +75,10 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
 
     public Task RevealAsync(string elementId) => CallAsync(REVEAL, elementId);
+
+    public Task GoToAsync(string elementId) => CallAsync(GO_TO, elementId);
+
+    public Task<bool> WaitUntilInSightAsync(string elementId) => AskAsync(WHEN_IN_SIGHT, elementId);
 
     public Task LeaveDialogsAsync() => CallAsync(LEAVE_DIALOGS);
 

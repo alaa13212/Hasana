@@ -21,6 +21,9 @@ public interface IPageInView
     /// <summary>Opens the pane of a new task on the page, or on My Tasks from a page that shows none.</summary>
     Task BeginTaskAsync();
 
+    /// <summary>The id of the project that the task with <paramref name="taskId" /> opens in on the page; null for none.</summary>
+    long? ProjectOf(long taskId);
+
     /// <summary>Whether a new task was begun on a page that shows no pane and still waits for one; it waits no longer afterwards.</summary>
     bool TakeBegunTask();
 }

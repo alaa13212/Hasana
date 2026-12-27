@@ -16,7 +16,7 @@
         {
             TEdit edit = EditOf(field.Id);
             <li @key="field.Id" class="list-row items-center" data-drag-id="@field.Id">
-                @if (CanEdit)
+                @if (CanEdit && IsSaved(field))
                 {
                     <DragHandle Id="@HandleId(field.Id)" Name="@field.Name" OnNudged="places => NudgeAsync(field.Id, places)"/>
                 }
@@ -24,10 +24,10 @@
                     <UserText Text="@field.Name"/>
                     <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
                 </span>
-                @if (CanEdit)
+                @if (CanEdit && IsSaved(field))
                 {
                     <FormDialog Id="@($"edit-field-{field.Id}")" Title="@Localizer["EditNamed", field.Name.Isolated()]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Pencil"
-                                IsIconOnly="true" Model="edit" Send="Edit" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
+                                IsIconOnly="true" Model="edit" IsClosedOnSend="true" Send="SendAsync" OnAccepted="() => EditedAsync(field.Id)" OnClosed="() => Abandon(field)">
                         <TextField Id="@($"edit-field-{field.Id}-name")" Label="@Localizer["FieldNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="edit.Name"/>
                         @if (field.Kind == CustomFieldKind.Dropdown)
                         {
@@ -93,6 +93,12 @@
         foreach (TField field in Fields)
             FillEdit(field);
     }
+
+    /// <summary>Whether the server gave the field its id, so that it can be changed.</summary>
+    private static bool IsSaved(TField field) => field.Id > 0;
+
+    /// <summary>Saves the answers as they are now, whatever is typed while they are on their way.</summary>
+    private Task SendAsync(TEdit form) => Edit(new TEdit { FieldId = form.FieldId, Name = form.Name, Options = form.Options });
 
     private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
 

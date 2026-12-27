@@ -17,7 +17,7 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
     /// <summary>The person the project's activity names.</summary>
     private protected static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
-    /// <summary>The offers to undo a change made since <see cref="ShowKeepingOffers" /> opened the page.</summary>
+    /// <summary>The offers to undo a change, as the server answered it, made since <see cref="ShowKeepingOffers" /> opened the page.</summary>
     private protected List<UndoOffer> Offers { get; } = [];
 
     protected ProjectPageContextBase()
@@ -43,5 +43,20 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
         return Show();
     }
 
-    private void KeepOffer(object? sender, UndoOffer offer) => Offers.Add(offer);
+    private void KeepOffer(object? sender, UndoOffer offer)
+    {
+        Offers.Add(offer);
+        if (offer.Answer is { } answer)
+            _ = KeepAnsweredAsync(offer, answer);
+    }
+
+    /// <summary>Has <paramref name="answer" /> take the place of <paramref name="offer" />, or takes that away when it is null or refused.</summary>
+    private async Task KeepAnsweredAsync(UndoOffer offer, Task<UndoOffer?> answer)
+    {
+        await Task.WhenAny(answer);
+        int index = Offers.IndexOf(offer);
+        Offers.RemoveAt(index);
+        if (answer.IsCompletedSuccessfully && answer.Result is { } answered)
+            Offers.Insert(index, answered);
+    }
 }

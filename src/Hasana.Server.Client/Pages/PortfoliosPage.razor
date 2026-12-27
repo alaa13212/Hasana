@@ -3,15 +3,20 @@
 @using System.Globalization
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
+@using Hasana.Application.Pins
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Domain.Pins
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Palette
 @inject IPortfolioService PortfolioService
 @inject ITeamService TeamService
+@inject IPins Pins
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -21,7 +26,7 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
-        @if (CanCreate || _portfolios?.Count > 1)
+        @if (CanCreate || _portfolios.Shown?.Count > 1)
         {
             <div class="view-toolbar">
                 @if (CanCreate)
@@ -36,14 +41,15 @@
                     <DialogByAddress DialogId="@CREATE_ID"/>
                 }
                 <div class="view-tools">
-                    <DirectoryTools Kind="portfolio" Count="_portfolios?.Count ?? 0" FindText="@Localizer["FindPortfolioOrTeam"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
+                    <DirectoryTools Kind="portfolio" Count="_portfolios.Shown?.Count ?? 0" FindText="@Localizer["FindPortfolioOrTeam"]" @bind-Search="_search" @bind-IsByTeam="_isByTeam"/>
                 </div>
             </div>
         }
 
+        <ItemMenus Id="portfolio-menus" Find="MenuOf">
         <DirectoryList TItem="PortfolioSummary" Id="portfolios" Items="Found" IsByTeam="_isByTeam" YoursHeading="@Localizer["YourPortfolios"]" OthersHeading="@Localizer["OtherPortfolios"]">
             <Table Context="listed">
-                <ItemTable TItem="PortfolioSummary" Id="@listed.Id" Class="portfolio-list" Columns="Columns" Items="listed.Items" ItemKey="portfolio => portfolio.Id"
+                <ItemTable TItem="PortfolioSummary" Id="@listed.Id" Class="portfolio-list" Columns="Columns" Items="listed.Items" ItemKey="portfolio => portfolio.Id" ItemId="ElementIdOf"
                            EmptyText="@EmptyText" EmptyAction="@(CanCreate && !IsSearching ? CreateLink : null)">
                     <ItemTemplate Context="portfolio">
                         <span class="item-name">
@@ -54,11 +60,12 @@
                         <span class="item-cell portfolio-owner"><a class="truncate link link-hover" href="@TeamLink.PathOf(portfolio.TeamId)" title="@portfolio.TeamName"><UserText Text="@portfolio.TeamName"/></a></span>
                         @if (portfolio.Rollup is { } rollup)
                         {
-                            <span class="item-cell portfolio-mix"><PortfolioStatusMix Rollup="rollup"/></span>
+                            <span class="item-cell portfolio-mix"><PortfolioStatusMix Rollup="rollup" HasWords="true"/></span>
                             <span class="item-cell portfolio-late">
                                 @if (rollup.LateCount > 0)
                                 {
-                                    <span class="text-error">@Localizer["PortfolioLate".PluralKey(rollup.LateCount), rollup.LateCount]</span>
+                                    <span class="cell-value text-error" aria-hidden="true">@rollup.LateCount.ToString(CultureInfo.CurrentCulture)</span>
+                                    <span class="cell-words text-error">@Localizer["PortfolioLate".PluralKey(rollup.LateCount), rollup.LateCount]</span>
                                 }
                             </span>
                             <span class="item-cell portfolio-size">
@@ -70,6 +77,7 @@
                 </ItemTable>
             </Table>
         </DirectoryList>
+        </ItemMenus>
     </ChildContent>
 </PaneLayout>
 
@@ -80,7 +88,7 @@
     private const string CREATE_ID = "create-portfolio";
 
     private readonly NewPortfolioForm _newPortfolio = new();
-    private IReadOnlyList<PortfolioSummary>? _portfolios;
+    private readonly ShownWithChanges<IReadOnlyList<PortfolioSummary>> _portfolios;
     private IReadOnlyList<PersonSummary> _people = [];
     private TeamList? _teams;
     private long _createdId;
@@ -91,7 +99,7 @@
 
     /// <summary>The portfolios whose name or team holds what the person typed.</summary>
     private IReadOnlyList<PortfolioSummary>? Found =>
-        _portfolios?.Where(portfolio => new[] { portfolio.Name, portfolio.TeamName }.Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
+        _portfolios.Shown?.Where(portfolio => new[] { portfolio.Name, portfolio.TeamName }.Any(text => text.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))).ToList();
 
     private string EmptyText => IsSearching ? Localizer["NoPortfolioFound", _search.Trim().Isolated()] : Localizer["NoPortfolios"];
 
@@ -106,14 +114,20 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
 
-    protected override async Task OnInitializedAsync()
+    public PortfoliosPage() => _portfolios = new ShownWithChanges<IReadOnlyList<PortfolioSummary>>(StateHasChanged);
+
+    protected override Task OnInitializedAsync()
     {
-        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
-        await LoadAsync();
+        _portfolios.Resume(Before, ROUTE);
+        return LoadAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _portfolios = await PortfolioService.GetPortfoliosAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
+        await Task.WhenAll(teams, _portfolios.ReadAsync(() => PortfolioService.GetPortfoliosAsync(cancellationToken)));
+        _teams = await teams;
+    }
 
     /// <summary>Picks the only team there is to pick, and reads who a private portfolio can be shared with.</summary>
     private async Task PrepareAsync()
@@ -127,6 +141,42 @@
         form.MemberIds = form.Visibility == ItemVisibility.Private ? form.MemberIds : [];
         _createdId = await PortfolioService.CreatePortfolioAsync(form, CancellationToken.None);
     }
+
+    private static string ElementIdOf(PortfolioSummary portfolio) => $"portfolio-{portfolio.Id}";
+
+    /// <summary>The menu of the portfolio on the row with <paramref name="elementId" />.</summary>
+    private ItemMenu? MenuOf(string elementId) => _portfolios.Shown?.FirstOrDefault(portfolio => ElementIdOf(portfolio) == elementId) is { } portfolio
+        ? new ItemMenu(portfolio.Name, PortfolioLink.PathOf(portfolio.Id),
+        [
+            EntryOf("ViewTimeline", IconName.Timeline, PortfolioLink.TimelinePathOf(portfolio.Id)),
+            EntryOf("Workload", IconName.Table, WorkloadPage.PortfolioPathOf(portfolio.Id)),
+            EntryOf("ViewReport", IconName.Report, PortfolioReportPage.PathOf(portfolio.Id)),
+            PinEntryOf(portfolio),
+        ])
+        : null;
+
+    /// <summary>What pins <paramref name="portfolio" /> to the menu, or unpins it.</summary>
+    private PaletteEntry PinEntryOf(PortfolioSummary portfolio)
+    {
+        PinSubject subject = new(PinKind.Portfolio, portfolio.Id);
+        bool isPinned = Pins.IsPinned(subject) == true;
+        return PaletteEntry.OfWords(Localizer, isPinned ? "Unpin" : "Pin") with
+        {
+            Icon = IconName.Pin,
+            ActAsync = () => ActAsync(() => isPinned ? Pins.UnpinAsync(subject) : Pins.PinAsync(PinListing.BeingPinned(subject, portfolio.Name)), shouldReload: false),
+        };
+    }
+
+    /// <summary>What opens the page of a portfolio at <paramref name="path" />.</summary>
+    private PaletteEntry EntryOf(string key, IconName icon, string path) => PaletteEntry.OfWords(Localizer, key) with
+    {
+        Icon = icon,
+        ActAsync = () =>
+        {
+            Navigation.NavigateTo(path);
+            return Task.CompletedTask;
+        },
+    };
 
     private void OpenCreated() => Navigation.NavigateTo(PortfolioLink.PathOf(_createdId));
 

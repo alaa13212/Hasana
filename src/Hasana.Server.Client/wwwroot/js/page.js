@@ -133,3 +133,71 @@ export function watchShown(listener) {
         }
     };
 }
+
+/** Tells the listener the address and the name of a link of this site that is pressed and names one thing, before anything else hears of the press. */
+export function watchPressedLinks(listener) {
+    const pressed = press => {
+        const link = press.target.closest?.('a[href]');
+        const names = link?.querySelectorAll('bdi') ?? [];
+        if (names.length === 1 && link.origin === location.origin)
+            listener.invokeMethodAsync('Pressed', link.pathname + link.search, names[0].textContent);
+    };
+    document.addEventListener('click', pressed, true);
+    return {
+        remove() {
+            document.removeEventListener('click', pressed, true);
+        }
+    };
+}
+
+/** How long the pointer or focus rests on something before it counts as what may be opened next, in milliseconds. */
+const RESTING = 100;
+
+/** What opens an address of this site: a link, or a task that opens beside the page and names its id. */
+const OPENING = 'a[href], [data-opens-task]';
+
+/** The address that pressing this element opens; null for none on this site. */
+function openedBy(element) {
+    const opener = element.closest?.(OPENING);
+    if (!opener)
+        return null;
+
+    if (opener.dataset.opensTask)
+        return `${location.pathname}?task=${opener.dataset.opensTask}`;
+
+    return opener.origin === location.origin && !opener.target && !opener.hasAttribute('download') ? opener.pathname + opener.search : null;
+}
+
+/** Tells the listener the address of what the pointer or focus rests on or what is pressed, and whether it is pressed; nothing where the browser is to save data. */
+export function watchNeared(listener) {
+    let resting = 0;
+    let neared = null;
+    const tell = (address, isPressed) => {
+        if (address && !navigator.connection?.saveData)
+            listener.invokeMethodAsync('Neared', address, isPressed);
+    };
+    const near = event => {
+        const address = event.pointerType === 'touch' ? null : openedBy(event.target);
+        if (address === neared)
+            return;
+
+        neared = address;
+        clearTimeout(resting);
+        resting = setTimeout(tell, RESTING, address, false);
+    };
+    const press = event => {
+        clearTimeout(resting);
+        tell(openedBy(event.target), true);
+    };
+    document.addEventListener('pointerover', near, true);
+    document.addEventListener('focusin', near, true);
+    document.addEventListener('pointerdown', press, true);
+    return {
+        remove() {
+            clearTimeout(resting);
+            document.removeEventListener('pointerover', near, true);
+            document.removeEventListener('focusin', near, true);
+            document.removeEventListener('pointerdown', press, true);
+        }
+    };
+}

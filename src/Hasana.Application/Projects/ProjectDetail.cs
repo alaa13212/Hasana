@@ -21,8 +21,7 @@ public sealed record ProjectDetail(
     DateOnly? Since,
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
-    TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false) : ProjectReaderFactsBase, INamed
+    TaskSort Sort = TaskSort.Position) : ProjectReaderFactsBase, INamed
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
@@ -39,7 +38,7 @@ public sealed record ProjectDetail(
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, facts.CanEdit, facts.Filter, facts.WindowDays, facts.Query.Since, facts.Sections,
-            facts.IsPinned, facts.Query.Sort, facts.Query.IsSortDescending)
+            facts.IsPinned, facts.Query.Sort)
         {
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
@@ -57,6 +56,8 @@ public sealed record ProjectDetail(
     public ProjectDetail With(ProjectEditBase edit) => edit switch
     {
         ProjectEditBase.ToDates dates => this with { Dates = Dates.With(dates, IsCompleted) },
+        ProjectEditBase.ToName renamed => this with { Name = renamed.Name },
+        ProjectEditBase.ToTeam handed => this with { TeamId = handed.TeamId, TeamName = handed.TeamName },
         ProjectEditBase.ToStatus said => this with { IsCompleted = said.Status == StatusUpdateValue.Complete },
         _ => this,
     };
@@ -72,4 +73,10 @@ public sealed record ProjectDetail(
 
     /// <summary>The view with <paramref name="sections" /> in place of its own.</summary>
     public ProjectDetail Holding(IReadOnlyList<SectionView> sections) => this with { Sections = sections };
+
+    /// <summary>The view with <paramref name="parents" /> in place of its tasks with subtasks to expand.</summary>
+    public ProjectDetail Holding(IReadOnlyList<ParentTask> parents) => this with { Parents = parents };
+
+    /// <summary>The view with <paramref name="dependencies" /> in place of its own.</summary>
+    public ProjectDetail Holding(ProjectDependencies dependencies) => this with { Dependencies = dependencies };
 }

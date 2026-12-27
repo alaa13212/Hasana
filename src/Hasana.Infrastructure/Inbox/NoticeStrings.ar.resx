@@ -304,7 +304,10 @@
     <value>ذكر {0} فريق {2} في تعليق على تحديث حالة لمشروع {7}</value>
   </data>
   <data name="StatusUpdateDue" xml:space="preserve">
-    <value>تحديث حالة المشروع {7} مستحق اليوم</value>
+    <value>تحديث حالة المشروع {7} مستحق</value>
+  </data>
+  <data name="OwedStatusLate" xml:space="preserve">
+    <value>تأخر تحديث الحالة المطلوب منك للمشروع {7}</value>
   </data>
   <data name="StatusLate" xml:space="preserve">
     <value>تأخر تحديث حالة المشروع {7}</value>
@@ -805,7 +808,10 @@
     <value>ذكر {0} فريق {1} في تعليق على تحديث حالة لمشروع خاص</value>
   </data>
   <data name="StatusUpdateDueHidden" xml:space="preserve">
-    <value>تحديث حالة مشروع خاص مستحق اليوم</value>
+    <value>تحديث حالة مشروع خاص مستحق</value>
+  </data>
+  <data name="OwedStatusLateHidden" xml:space="preserve">
+    <value>تأخر تحديث الحالة المطلوب منك لمشروع خاص</value>
   </data>
   <data name="StatusLateHidden" xml:space="preserve">
     <value>تأخر تحديث حالة مشروع خاص</value>

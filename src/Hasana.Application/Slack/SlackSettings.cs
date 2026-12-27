@@ -7,4 +7,7 @@ public sealed record SlackSettings(ConnectedSlack? Connection, SlackManifest? Ma
 {
     /// <summary>What is told of <paramref name="connection" />, null for none, without its secrets.</summary>
     public static SlackSettings From(SlackConnection? connection, SlackManifest? manifest) => new(connection is null ? null : ConnectedSlack.From(connection), manifest);
+
+    /// <summary>The settings once no Slack workspace is connected.</summary>
+    public SlackSettings Disconnected() => this with { Connection = null };
 }

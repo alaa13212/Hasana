@@ -508,8 +508,8 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.True(_dragging.IsDragging);
 
         page.Find("#sort-menu").Click();
-        Assert.Equal([myOrder, dueDate], page.FindAll("#task-sort input").Select(choice => choice.GetAttribute("aria-label")));
-        page.Find("#task-sort-DueDate").Change("on");
+        Assert.Equal([myOrder, dueDate], page.FindAll("#sort-panel button").Select(choice => choice.TextContent.Trim()));
+        page.Find("#task-sort-DueDate").Click();
 
         page.WaitForAssertion(() => Assert.Equal([13L, 12, 11, 15, 14], Shown(page)));
         Assert.Contains("sort=", Navigation.Uri);
@@ -521,7 +521,8 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         page.Find("#my-task-actions-12-to-5").Click();
         Assert.Equal([(12L, 5L, null, true)], TaskMoves());
 
-        page.Find("#task-sort-Position").Change("on");
+        page.Find("#sort-menu").Click();
+        page.Find("#task-sort-Position").Click();
         page.WaitForAssertion(() => Assert.Equal([11L, 12, 13, 14, 15], Shown(page)));
         Assert.True(_dragging.IsDragging);
     }
@@ -652,6 +653,56 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         Assert.Equal([11L, 12, 13], Shown(page));
         Assert.Empty(page.FindAll("#my-groups"));
+    }
+
+    [Theory]
+    [InlineData("en", "", "Today", "This week", "Later", "No due date")]
+    [InlineData("ar", "?view=board", "اليوم", "هذا الأسبوع", "لاحقًا", "بدون تاريخ استحقاق")]
+    public void Without_sections_of_ones_own_tasks_fall_into_groups_by_when_they_are_due(string code, string layout, string today, string thisWeek, string later, string noDueDate)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT with { YourMove = [Due(11, null), Due(12, DUE.AddDays(30)), Due(13, DUE), Due(14, DUE.AddDays(-2)), Due(15, DUE.AddDays(-9))] });
+        Navigation.NavigateTo($"{MyTasksPage.ROUTE}{layout}");
+
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        Assert.Equal([14L, 15, 13, 12, 11], Shown(page));
+        Assert.Equal([today, thisWeek, later, noDueDate], page.FindAll(".section-title").Take(4).Select(heading => heading.FirstChild!.TextContent.Trim()));
+        Assert.False(_dragging.IsDragging);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_group_by_due_date_folds_on_the_page_and_its_tasks_still_move_up_and_down()
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT with { YourMove = [Due(12, DUE), Due(11, null), Due(13, DUE)] });
+        Server.Hold<IMyWorkService>(service => service.MoveAsync(default!, default));
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        OpenMenu(page, "my-task-actions-13");
+        page.Find("#my-task-actions-13-up").Click();
+        page.Find("#my-due-NoDueDate-fold").Click();
+
+        Assert.Equal([(13L, null, 12L, false)], TaskMoves());
+        Assert.Equal([13L, 12], Shown(page));
+        Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.SetFoldAsync(default!, default)));
+    }
+
+    [Fact]
+    public void Adding_the_first_section_brings_the_own_order_back()
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT with { YourMove = [Due(11, null), Due(13, DUE)] });
+        IRenderedComponent<MyTasksPage> page = Show();
+        Assert.Equal([13L, 11], Shown(page));
+
+        AnswerMine(RECENT with { YourMove = [Due(11, null), Due(13, DUE)] }, LATER with { YourMove = [] });
+        page.Find("#add-my-section-name").Change("Later");
+        page.Find("#add-my-section-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal([11L, 13], Shown(page)));
+        Assert.True(_dragging.IsDragging);
     }
 
     private static MyTaskRow Due(long id, DateOnly? due) => new(new TaskRow(id, $"Task {id}", WorkStatus.ToDo, 0) { DueDate = due }, null, true);

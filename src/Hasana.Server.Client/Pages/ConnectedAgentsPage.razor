@@ -8,27 +8,28 @@
 <SettingsLayout Heading="@Localizer["ConnectedAgents"]" Intro="@Localizer["AgentAddressIntro"]" IsWide="true">
     <RefusalAlert Refusal="Refusal"/>
 
-    @if (_agents is { } agents)
+    @if (_agents.Shown is { } agents)
     {
         <div class="copy-block">
             <CopyLink Id="mcp-address" Label="@Localizer["McpAddress"]" Link="@agents.McpAddress"/>
         </div>
     }
 
-    <AgentConnectionList Connections="_agents?.Connections" OnRevoke="RevokeAsync"/>
+    <AgentConnectionList Connections="_agents.Shown?.Connections" OnRevoke="RevokeAsync"/>
 </SettingsLayout>
 
 @code {
     /// <summary>Where a person sees and revokes their agents.</summary>
     public const string ROUTE = "/connected-agents";
 
-    private OwnAgentConnections? _agents;
+    private readonly ShownWithChanges<OwnAgentConnections> _agents;
+
+    public ConnectedAgentsPage() => _agents = new ShownWithChanges<OwnAgentConnections>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _agents = await Connections.GetOwnAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _agents.ReadAsync(() => Connections.GetOwnAsync(cancellationToken));
 
     private Task RevokeAsync(AgentConnectionView connection) =>
-        ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None));
+        ActAsync(() => _agents.MakeAsync(agents => agents.Without(connection.Id), () => Connections.RevokeAsync(connection.Id, CancellationToken.None)));
 }

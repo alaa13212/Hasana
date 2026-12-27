@@ -452,7 +452,7 @@ public sealed class DueDatePauseTests(PostgresContainer postgres) : IAsyncLifeti
         GoTo(14);
         await RemindAsync();
         IReadOnlyList<InboxItemView> items = await ItemsAsync(_cast.Sara, InboxQueue.ReviewsForMe);
-        Assert.Single(items, item => item.Kind == NoticeKind.ReviewDueSoon);
+        Assert.DoesNotContain(items, item => item.Kind == NoticeKind.ReviewDueSoon);
         Assert.Single(items, item => item.Kind == NoticeKind.ReviewLate);
         Assert.Single(await ItemsAsync(_cast.Mona, InboxQueue.Activity), item => item.Kind == NoticeKind.ReviewLateForAuthor);
     }

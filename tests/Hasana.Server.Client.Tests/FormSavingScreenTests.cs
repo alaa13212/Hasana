@@ -229,6 +229,22 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll($"#form-duplicate-{BANNER}"));
     }
 
+    [Fact]
+    public void A_copy_of_a_form_is_listed_before_the_server_answers_and_goes_when_it_is_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> copying = Server.Hold<IFormService, long>(service => service.CopyFormAsync(default!, default));
+        IRenderedComponent<ProjectFormsPage> page = ShowForms();
+        page.Find($"#form-actions-{BANNER}-button").Click();
+
+        page.Find($"#form-duplicate-{BANNER}").Click();
+
+        Assert.Contains("Banner request (copy)", page.Markup, StringComparison.Ordinal);
+        copying.SetException(new RefusedException(Refusal.UnknownForm));
+        page.WaitForAssertion(() => Assert.DoesNotContain("Banner request (copy)", page.Markup, StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
     [Theory]
     [InlineData("en", "Copy to another project", "A project can have at most")]
     [InlineData("ar", "نسخ إلى مشروع آخر", "لا يزيد المشروع على")]

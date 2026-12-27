@@ -11,7 +11,7 @@ internal sealed class FilterRuns(HasanaDbContext db, IWorkingCalendarService cal
     public async Task<FilterRun> StartAsync(FilterRequest request, CancellationToken cancellationToken)
     {
         if (!request.IsMarked)
-            await stale.MarkAsync(request.Filter, new ThingBounds(request.Scope, request.ProjectId), cancellationToken);
+            await stale.MarkAsync(request.Filter, new ThingBounds(request.Scope, request.ProjectId) { IsTaskAnywhere = true }, cancellationToken);
 
         long personId = request.Scope.PersonId;
         List<long> myTeamIds = await db.TeamMemberships.Where(membership => membership.PersonId == personId).Select(membership => membership.TeamId).ToListAsync(cancellationToken);

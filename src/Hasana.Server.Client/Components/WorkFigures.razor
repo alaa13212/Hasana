@@ -1,0 +1,19 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="work-figures">
+    <span class="@(OpenCount == 0 ? "text-muted" : null)">@Localizer["BacklogOpenCount", OpenCount]</span>
+    @if (LateCount > 0)
+    {
+        <span class="text-error font-medium">@Localizer["WorkLateCount", LateCount]</span>
+    }
+</span>
+
+@code {
+    /// <summary>How many open tasks a team or person has.</summary>
+    [Parameter, EditorRequired]
+    public int OpenCount { get; set; }
+
+    /// <summary>How many of the open tasks are late; none shows nothing.</summary>
+    [Parameter, EditorRequired]
+    public int LateCount { get; set; }
+}

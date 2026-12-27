@@ -57,13 +57,13 @@ public sealed class EarlyAnswers(IRemoteServiceInvoker server, TimeProvider cloc
             _ => await Server.AskAsync<TResult>(read.Route, read.Arguments, cancellationToken),
         };
 
-    protected override void BeginChange()
+    protected override void BeginChange(string route)
     {
         Forget();
         _changeCount++;
     }
 
-    protected override void EndChange()
+    protected override void EndChange(string route)
     {
         Forget();
         if (--_changeCount > 0)

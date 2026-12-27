@@ -17,6 +17,7 @@ using Hasana.Domain.Jobs;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
@@ -89,6 +90,7 @@ internal static class EntityReach
         On<Draft>((draft, reach) => reach.Add(LiveItemKind.Drafts, draft.AuthorId)),
         On<SavedSearch>((saved, reach) => reach.Add(LiveItemKind.SavedSearches, saved.OwnerId)),
         On<SavedView>(AddSavedView),
+        OnChange<Pin>(AddPin),
         On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
         On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
@@ -121,7 +123,7 @@ internal static class EntityReach
 
     /// <summary>
     ///     The entities no watched screen shows: when an Appreciation was last told of, sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
+    ///     workings of an import, Project templates, Task templates, when a person last opened a Report, how much of a task's activity they have seen,
     ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
@@ -174,6 +176,7 @@ internal static class EntityReach
         typeof(TaskTemplate),
         typeof(TakenSave),
         typeof(TaskTemplateTask),
+        typeof(TaskVisit),
         typeof(GoneTeam),
         typeof(TeamDeparture),
         typeof(TeamPolicyChange),
@@ -226,7 +229,6 @@ internal static class EntityReach
     /// <summary>The entities whose services record what they reach, those written past the change tracker among them.</summary>
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
-        typeof(ProjectPin),
         typeof(RuleGoneName),
         typeof(RuleGoneProject),
         typeof(RuleFieldNaming),
@@ -469,6 +471,18 @@ internal static class EntityReach
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
     }
 
+    /// <summary>Adds the person's Pins and, for a project pinned or unpinned, the project and the list, which show whether it is.</summary>
+    private static void AddPin(PendingChange change, SaveReach reach)
+    {
+        Pin pin = (Pin)change.Entity;
+        reach.Add(LiveItemKind.Pins, pin.PersonId);
+        if (change.State == EntityState.Modified || pin.ProjectId is not { } projectId)
+            return;
+
+        reach.Items.Add(LiveItem.ProjectList);
+        reach.Add(LiveItemKind.Project, projectId);
+    }
+
     private static void AddAttachment(Attachment file, SaveReach reach)
     {
         if (file is { IsDraft: true, AddedById: { } adderId })
@@ -586,6 +600,7 @@ internal static class EntityReach
             reach.PersonIds.Add(deciderId);
     }
 
+    /// <summary>Adds what a changed team seats, and the lists that say its name when that changes.</summary>
     private static void AddTeam(PendingChange change, SaveReach reach)
     {
         if (change.State == EntityState.Added)
@@ -596,6 +611,9 @@ internal static class EntityReach
         reach.ReseatedTeamIds.Add(team.Id);
         if (change.OriginalTeamId is { } oldParentId)
             reach.ReseatedTeamIds.Add(oldParentId);
+
+        if (change.HasChanged(nameof(Team.Name)))
+            reach.Items.UnionWith([LiveItem.ProjectList, LiveItem.PortfolioList, LiveItem.GoalList, new LiveItem(LiveItemKind.Intake, team.Id)]);
     }
 
     private static void AddTeamMembership(TeamMembership membership, SaveReach reach)

@@ -1,7 +1,7 @@
 namespace Hasana.Server.Client.Selecting;
 
 /// <summary>Rows a person selects with the mouse, each named by its element id.</summary>
-public interface ISelectableRows
+public interface ISelectableRows : IRowMenus
 {
     /// <summary>Adds the row to the Selection, or takes it out.</summary>
     Task ToggleAsync(string elementId);

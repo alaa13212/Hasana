@@ -1,10 +1,11 @@
+using Hasana.Application.Pins;
+using Hasana.Domain.Pins;
 using System.Text.Json;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Branding;
 using Hasana.Application.Calendar;
 using Hasana.Application.MyWork;
-using Hasana.Application.Projects;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -129,12 +130,12 @@ public sealed class SlowOpeningTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Late_pinned_projects_replace_the_copy()
+    public async Task Late_pins_replace_the_copy()
     {
-        ProjectSummary pinned = DefaultServerAnswers.PROJECTS[0] with { IsPinned = true };
-        TaskCompletionSource<IReadOnlyList<ProjectSummary>> held = Server.Hold<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default));
-        IPinnedProjects pins = Services.GetRequiredService<IPinnedProjects>();
-        await KeepAsync(ReadOf("ProjectService/GetActiveProjects"), new[] { pinned });
+        PinListing pinned = PinListing.BeingPinned(new PinSubject(PinKind.Project, DefaultServerAnswers.LAUNCH), "Launch");
+        TaskCompletionSource<IReadOnlyList<PinListing>> held = Server.Hold<IPinService, IReadOnlyList<PinListing>>(service => service.GetPinsAsync(default));
+        IPins pins = Services.GetRequiredService<IPins>();
+        await KeepAsync(ReadOf("PinService/GetPins"), new[] { pinned });
         Task loading = pins.LoadAsync();
         _clock.Advance(CopiedReads.FIRST_PATIENCE);
         await loading.WaitAsync(DefaultWaitTimeout, Xunit.TestContext.Current.CancellationToken);

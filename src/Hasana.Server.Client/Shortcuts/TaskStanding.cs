@@ -1,14 +1,19 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.TaskTemplates;
 
 namespace Hasana.Server.Client.Shortcuts;
 
 /// <summary>A task, whom it can go to and the person who looks at it, by which the pane and Shortcuts tell what that person may do.</summary>
 public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates, long? PersonId)
 {
+    /// <summary>What the row of the task tells that the person may do; null once the task is read.</summary>
+    private TaskRowRights? Told { get; init; }
+
     /// <summary>The person as a choice of assignee; null when the task cannot be theirs.</summary>
     public AssigneeChoice? OwnChoice => Candidates.ChoicesFor(Task, PersonId).FirstOrDefault(choice => choice is { } offered && offered.PersonId == PersonId);
 
@@ -40,5 +45,11 @@ public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates
     public bool CanTakeOn => Task.Triage.CanClaim || (Task.CanAssign && !IsOwn && OwnChoice is not null);
 
     /// <summary>Whether the person may hand the task off to another team.</summary>
-    public bool CanHandOff => Task.CanReturn && Candidates.Destinations.Any(destination => destination.Id != Task.AssigneeTeam?.Id);
+    public bool CanHandOff => Task.CanReturn && (Told?.Allows(TaskActs.HandOff) ?? Candidates.Destinations.Any(destination => destination.Id != Task.AssigneeTeam?.Id));
+
+    /// <summary>Whether the person may save the task as a template of one of its projects.</summary>
+    public bool CanSaveAsTemplate => Told?.Allows(TaskActs.SaveAsTemplate) ?? SaveTaskAsTemplateDialog.HomesFor(Task).Count > 0;
+
+    /// <summary>The task as its row in a list tells it to <paramref name="reader" />, who is the only one it can go to; null for a reader not known.</summary>
+    public static TaskStanding Of(ToldTask told, SignedInPerson? reader) => new(TaskDetail.Of(told, reader?.Id), AssigneeCandidates.OfReader(told.Rights, reader), reader?.Id) { Told = told.Rights };
 }

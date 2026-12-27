@@ -12,7 +12,7 @@
     <Actions>
         @if (CanEdit)
         {
-            <FormDialog Id="@($"add-{Kind}-member")" Title="@Localizer["AddPerson"]" SubmitText="@SubmitText" Model="_form" Send="Add" OnAccepted="ReloadAsync">
+            <FormDialog Id="@($"add-{Kind}-member")" Title="@Localizer["AddPerson"]" SubmitText="@SubmitText" @bind-Model="_form" Renew="NewForm" IsClosedOnSend="true" Send="AddAsync" OnAccepted="ReloadAsync">
                 <NamedField TValue="long?" Id="@($"new-{Kind}-member")" Kind="NamedKind.Person" Label="@Localizer["Person"]" Items="Candidates" ItemText="PersonText" @bind-Value="_form.PersonId"/>
             </FormDialog>
         }
@@ -78,6 +78,10 @@
     [Parameter, EditorRequired]
     public Func<TMember, string> NameOf { get; set; } = null!;
 
+    /// <summary>A person as a member.</summary>
+    [Parameter, EditorRequired]
+    public Func<PersonSummary, TMember> MemberOf { get; set; } = null!;
+
     /// <summary>A form naming what the members belong to, with no person yet.</summary>
     [Parameter, EditorRequired]
     public Func<TForm> NewForm { get; set; } = null!;
@@ -100,12 +104,16 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        await _members.ReadAsync(() => Read(cancellationToken));
-        _people = CanEdit ? await TeamService.GetPeopleAsync(cancellationToken) : [];
-        _form = NewForm();
+        Task<IReadOnlyList<PersonSummary>> people = CanEdit ? TeamService.GetPeopleAsync(cancellationToken) : Task.FromResult<IReadOnlyList<PersonSummary>>([]);
+        await Task.WhenAll(people, _members.ReadAsync(() => Read(cancellationToken)));
+        _people = await people;
     }
 
     private string PersonText(long? personId) => Localizer.PersonChoice(new PersonAmong(_people, personId), "ChoosePerson");
+
+    private Task AddAsync(TForm form) => _people.FirstOrDefault(person => person.Id == form.PersonId) is { } person
+        ? _members.MakeAsync(members => [.. members, MemberOf(person)], () => Add(form))
+        : Add(form);
 
     private Task RemoveAsync(TMember member)
     {

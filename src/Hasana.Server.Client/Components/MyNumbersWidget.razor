@@ -3,9 +3,13 @@
 @inject IWidgetNumbersService Numbers
 @inject IStringLocalizer<Strings> Localizer
 
-<WidgetFrame Id="my-numbers" HeadingHref="@MyReportPage.ROUTE" HeadingTitle="@Localizer["MyReport"]">
+<WidgetFrame Id="my-numbers" HeadingHref="@MyReportPage.ROUTE" HeadingTitle="@Localizer["MyReport"]" IsQuiet="_mine is { IsNone: true }">
     <RefusalAlert Refusal="Refusal"/>
-    @if (_mine is { } mine)
+    @if (_mine is { IsNone: true })
+    {
+        <EmptyLine Id="my-numbers-none" Text="@Localizer["NoNumbers"]"/>
+    }
+    else if (_mine is { } mine)
     {
         <NumberTiles Id="my-number" Numbers="CountedNumber.ListOf(mine, Localizer)"/>
     }
@@ -18,6 +22,10 @@
 @code {
     private MyNumbers? _mine;
 
+    /// <summary>Runs with the numbers each time they are read.</summary>
+    [Parameter]
+    public EventCallback<MyNumbers> OnRead { get; set; }
+
     /// <summary>Counts again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
@@ -25,5 +33,9 @@
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _mine = await Numbers.GetMineAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _mine = await Numbers.GetMineAsync(cancellationToken);
+        await OnRead.InvokeAsync(_mine);
+    }
 }

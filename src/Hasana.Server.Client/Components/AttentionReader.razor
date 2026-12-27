@@ -12,16 +12,16 @@
 <RefusalAlert Refusal="Refusal"/>
 
 @code {
-    private Attention? _attention;
+    private readonly ShownWithChanges<Attention> _attention;
 
-    /// <summary>Runs with what waits for the person each time it is read.</summary>
+    /// <summary>Runs with what waits for the person each time it is read or a change of it is shown.</summary>
     [Parameter, EditorRequired]
     public EventCallback<Attention> OnRead { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => Me is null || _attention is not { } attention
+    protected override IEnumerable<LiveItem> Watching => Me is null || _attention.Shown is not { } attention
         ? []
         : [
             new(LiveItemKind.MyWork, Me.Id),
@@ -32,17 +32,28 @@
     /// <summary>Reads it again after a task was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
-    protected override bool ShouldShowRecent => true;
+    public AttentionReader() => _attention = new ShownWithChanges<Attention>(TellRead) { WithRow = (attention, change) => attention.WithRow(change) };
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _attention.Resume(Before, nameof(AttentionReader));
+        return LoadAsync();
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await _attention.ReadAsync(() => ReadAttentionAsync(cancellationToken));
+        await OnRead.InvokeAsync(_attention.Shown);
+    }
+
+    private async Task<Attention> ReadAttentionAsync(CancellationToken cancellationToken)
     {
         Task<TodayView> today = MyWork.GetTodayAsync(cancellationToken);
         Task<MyTasks> mine = MyWork.GetMyTasksAsync(new MyTasksQuery(), cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = Intake.GetTriagedAsync(Teams, cancellationToken);
         await Task.WhenAll(today, mine, intake);
-        _attention = new Attention(await today, await mine, await intake ?? []);
-        await OnRead.InvokeAsync(_attention);
+        return new Attention(await today, await mine, await intake ?? []);
     }
+
+    private void TellRead() => _ = OnRead.InvokeAsync(_attention.Shown);
 }
