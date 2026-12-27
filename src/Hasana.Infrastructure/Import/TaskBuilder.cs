@@ -100,7 +100,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         if (StartDayOf(json) is { } start && task.SetStartDate(start) != StartDateFault.None)
             _report.Add(new ReportedLoss(ImportReportKind.TaskStartDateDropped, task.Name, start));
 
-        task.Describe(StoredText.Of(AsanaText.ToMarkdown(AsanaWriting.NotesOf(json), scope.Mentioned).CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
+        IReadOnlyList<Attachment> attachments = BuildAttachments(node, task);
+        task.Describe(StoredText.Of(scope.MarkdownOf(node, AsanaWriting.NotesOf(json)).CutMarkdownTo(TaskItem.MAX_DESCRIPTION_LENGTH), markdown));
         if (parent is not null)
             task.Ancestors = parent.Ancestors.Select(above => new TaskAncestor { Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList();
 
@@ -121,8 +122,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         AddTags(task, node);
         AddLikes(task, json);
         AddFieldValues(task, json);
-        AddComments(new CommentBatch(task, node.Comments, null));
-        AddAttachments(task, node);
+        AddComments(new CommentBatch(task, node, node.Comments, null));
+        _rows.AddRange(attachments);
         return task;
     }
 
@@ -155,8 +156,8 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             if (_reviews.IsMatched(child))
             {
                 approvals.Add(child);
+                _rows.AddRange(BuildAttachments(child, parent));
                 AddApprovalComments(parent, child);
-                AddAttachments(parent, child);
                 continue;
             }
 
@@ -212,15 +213,15 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     private void AddApprovalComments(TaskItem parent, TaskNode approval)
     {
         JsonObject? used = ImportedReview.UsedStory(approval);
-        AddComments(new CommentBatch(parent, approval.Comments.Where(story => !ReferenceEquals(story, used)), ImportedReview.NameOf(approval)));
+        AddComments(new CommentBatch(parent, approval, approval.Comments.Where(story => !ReferenceEquals(story, used)), ImportedReview.NameOf(approval)));
     }
 
     private void AddComments(CommentBatch batch)
     {
-        (TaskItem task, IEnumerable<JsonObject> stories, string? approval) = batch;
+        (TaskItem task, TaskNode node, IEnumerable<JsonObject> stories, string? approval) = batch;
         foreach (JsonObject story in stories)
         {
-            string body = AsanaText.ToMarkdown(AsanaWriting.TextOf(story), scope.Mentioned).CutMarkdownTo(Comment.MAX_BODY_LENGTH);
+            string body = scope.MarkdownOf(node, AsanaWriting.TextOf(story)).CutMarkdownTo(Comment.MAX_BODY_LENGTH);
             if (body.Length == 0)
                 continue;
 
@@ -240,13 +241,22 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         }
     }
 
-    private void AddAttachments(TaskItem task, TaskNode node)
+    /// <summary>Makes the attachments of <paramref name="node" /> that arrive, on <paramref name="task" />, and notes them on the node, so that the texts written after can show them.</summary>
+    private List<Attachment> BuildAttachments(TaskNode node, TaskItem task)
     {
+        List<Attachment> built = new();
         foreach (JsonObject listed in node.Attachments.RecordsOf())
         {
-            if (AttachmentOf(listed, task) is { } attachment)
-                _rows.Add(attachment);
+            if (AttachmentOf(listed, task) is not { } attachment)
+                continue;
+
+            attachment.Id = scope.AttachmentIds.Dequeue();
+            built.Add(attachment);
+            if (listed.GidOf() is { } gid)
+                node.ArrivedAttachments.TryAdd(gid, attachment);
         }
+
+        return built;
     }
 
     private Attachment? AttachmentOf(JsonObject listed, TaskItem task)
@@ -285,6 +295,6 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     private static IEnumerable<long> IdsOf(IEnumerable<string?> gids, IReadOnlyDictionary<string, long> known) =>
         gids.OfType<string>().Distinct().Where(known.ContainsKey).Select(gid => known[gid]);
 
-    /// <summary>The comment stories to put on a task, each opening with <paramref name="Approval" /> in bold when it is not null.</summary>
-    private sealed record CommentBatch(TaskItem Task, IEnumerable<JsonObject> Stories, string? Approval);
+    /// <summary>The comment stories of <paramref name="Node" /> to put on a task, each opening with <paramref name="Approval" /> in bold when it is not null.</summary>
+    private sealed record CommentBatch(TaskItem Task, TaskNode Node, IEnumerable<JsonObject> Stories, string? Approval);
 }

@@ -87,7 +87,7 @@ internal sealed class ImportedReview(BuildScope scope)
     private string CommentOf(TaskNode node)
     {
         if (VerdictStory(node) is { } story)
-            return AsanaText.ToMarkdown(AsanaWriting.TextOf(story), scope.Mentioned).CutMarkdownTo(ReviewVerdict.MAX_COMMENT_LENGTH);
+            return scope.MarkdownOf(node, AsanaWriting.TextOf(story)).CutMarkdownTo(ReviewVerdict.MAX_COMMENT_LENGTH);
 
         return VerdictOf(node) == Verdict.Approve ? string.Empty : WORDLESS_VERDICT;
     }
