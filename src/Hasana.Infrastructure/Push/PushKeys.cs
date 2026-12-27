@@ -40,7 +40,7 @@ internal sealed class PushKeys(HasanaDbContext db, IOrganisationSecrets secrets,
         string encrypted;
         try
         {
-            encrypted = secrets.Encrypt(Base64Url.EncodeToString(parameters.D));
+            encrypted = secrets.Encrypt(Base64Url.EncodeToString(parameters.D), SecretPlace.PUSH_PRIVATE_KEY);
         }
         catch (RefusedException)
         {
@@ -59,7 +59,7 @@ internal sealed class PushKeys(HasanaDbContext db, IOrganisationSecrets secrets,
     {
         try
         {
-            return secrets.Decrypt(pair.EncryptedPrivateKey);
+            return secrets.Decrypt(pair.EncryptedPrivateKey, SecretPlace.PUSH_PRIVATE_KEY);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

@@ -123,8 +123,8 @@ internal sealed class GitHubService(HasanaDbContext db, IGitHubClient client, IO
             connection.ServerAddress = server;
             connection.AppId = keys.AppId;
             connection.Slug = keys.Slug;
-            connection.PrivateKey = secrets.Encrypt(keys.PrivateKey);
-            connection.WebhookSecret = secrets.Encrypt(keys.WebhookSecret);
+            connection.PrivateKey = secrets.Encrypt(keys.PrivateKey, SecretPlace.GITHUB_PRIVATE_KEY);
+            connection.WebhookSecret = secrets.Encrypt(keys.WebhookSecret, SecretPlace.GITHUB_WEBHOOK_SECRET);
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return SettingsOf(connection);

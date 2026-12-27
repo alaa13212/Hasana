@@ -6,13 +6,14 @@ Hasana is in early development and has no stable release yet.
 
 ## Run it
 
-Hasana is one container image plus PostgreSQL 16 or later. With Docker:
+Hasana is one container image plus PostgreSQL 16 or later. With Docker, choose a database password, keep it in a `.env` file next to `compose.yaml` and start both:
 
 ```sh
-POSTGRES_PASSWORD=change-me docker compose up
+echo "POSTGRES_PASSWORD=change-me" >> .env
+docker compose up
 ```
 
-Then open http://localhost:8080 (set `HASANA_PORT` to use another port) and finish setup before others can reach the server: the first visitor creates the first workspace admin. The port is published to the server itself only; `HASANA_BIND=0.0.0.0` publishes it to every machine that can reach the server. Migrations run on start; a container that finds a database schema newer than it knows refuses to start.
+Without `POSTGRES_PASSWORD` every `docker compose` command here refuses to run. Then open http://localhost:8080 (set `HASANA_PORT` to use another port) and finish setup before others can reach the server: the first visitor creates the first workspace admin. The port is published to the server itself only; `HASANA_BIND=0.0.0.0` publishes it to every machine that can reach the server. Migrations run on start; a container that finds a database schema newer than it knows refuses to start.
 
 Install configuration is set in the environment:
 

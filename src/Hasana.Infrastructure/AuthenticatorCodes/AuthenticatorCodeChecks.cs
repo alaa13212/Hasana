@@ -26,7 +26,7 @@ internal sealed class AuthenticatorCodeChecks(
 
         await TakeAttemptAsync(person, Refusal.TooManyAuthenticatorCodeAttempts, cancellationToken);
         person.AuthenticatorLockedUntil = null;
-        AuthenticatorSecret secret = new(secrets.Decrypt(sealedSecret));
+        AuthenticatorSecret secret = new(secrets.Decrypt(sealedSecret, SecretPlace.AuthenticatorOf(person)));
         long? step = secret.MatchingStep(code.Trim(), clock.GetUtcNow());
         if (step is { } matched && await UseUpAsync(person, matched, cancellationToken))
             return;

@@ -20,7 +20,7 @@ public sealed class PasswordUnderGroupsTests(PostgresContainer postgres) : IAsyn
     private const string NEW_PASSWORD = "a brand new passphrase";
 
     /// <summary>A sealed secret no key of the test's install opens.</summary>
-    private static readonly string OTHER_KEYS_SECRET = "v1:" + Convert.ToBase64String(new byte[60]);
+    private static readonly string OTHER_KEYS_SECRET = "v2:" + Convert.ToBase64String(new byte[60]);
 
     private static readonly TimeSpan RECHECK = SessionRecheck.INTERVAL;
 

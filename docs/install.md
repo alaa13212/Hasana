@@ -19,7 +19,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    HASANA_PORT=8080
    ```
 
-   - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
+   - `POSTGRES_PASSWORD` is the database password. Without it every `docker compose` command for this file stops with an error, and nothing starts. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too. An install started before the password was required, with none set, has the password `hasana`: set that to start it, then change it in both places.
    - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, the Asana token, the [Turnstile](#public-forms) secret key and the [Slack](#slack) keys, and the key pair that signs [push messages](#push-messages). Hasana takes none of them, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
    - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
    - `HASANA_BIND` is the address of the server the port is published on. It defaults to `127.0.0.1`, so only the server itself reaches Hasana, such as a reverse proxy that runs on it. `HASANA_BIND=0.0.0.0` publishes the port to every machine that can reach the server, over plain HTTP.
