@@ -40,10 +40,10 @@
                     <RowAction Context="field">
                         @if (field.Id > 0)
                         {
-                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["DeletePortfolioField"]" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
-                                       OnConfirm="() => DeleteFieldAsync(field.Id)">
-                            <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
-                        </ConfirmButton>
+                            <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["DeletePortfolioField"]" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
+                                           OnConfirm="() => DeleteFieldAsync(field.Id)">
+                                <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
+                            </ConfirmButton>
                         }
                     </RowAction>
                 </FieldList>

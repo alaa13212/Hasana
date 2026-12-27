@@ -42,11 +42,11 @@
             <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Read" Changes="Changes" OnAccepted="OnChanged"/>
         </div>
     }
-    @if (!Decision.IsWaiting)
+    @if (Round.Outcome is not null)
     {
         <DecisionAnswer Result="DecisionResult.From(Round)" IsExplained="true"/>
     }
-    else if (!Decision.CanAnswer)
+    else if (Decision is { IsWaiting: true, CanAnswer: false })
     {
         <p class="text-sm font-medium">@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</p>
     }

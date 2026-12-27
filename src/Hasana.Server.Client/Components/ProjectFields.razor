@@ -32,8 +32,8 @@
             <RowAction Context="field">
                 @if (field.Id > 0)
                 {
-                <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
-                              AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => TakeOffAsync(field)"/>
+                    <ActionButton Id="@($"unlist-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["TakeOffList"]" Icon="IconName.Archive"
+                                  AriaLabel="@Localizer["TakeFieldOffList", field.Name.Isolated()]" OnClick="() => TakeOffAsync(field)"/>
                 }
             </RowAction>
         </FieldList>

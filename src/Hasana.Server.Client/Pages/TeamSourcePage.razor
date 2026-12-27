@@ -51,8 +51,8 @@
                         <span class="list-col-grow">@MappingText(mapping)</span>
                         @if (mapping.Id > 0)
                         {
-                        <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
-                                      AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
+                            <ActionButton Id="@($"remove-mapping-{mapping.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["Remove"]"
+                                          AriaLabel="@Localizer["RemoveMapping", mapping.Group.Isolated()]" OnClick="() => UnmapAsync(mapping)"/>
                         }
                     </ItemTemplate>
                 </ItemList>

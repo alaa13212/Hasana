@@ -2,29 +2,39 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="known-task" class="task-properties">
-    @if (Row.Assignee is { } assignee)
-    {
-        <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="task-property">
-            <div class="assignee-property">
+    <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="task-property">
+        <div class="assignee-property">
+            @if (Row.Assignee is { } assignee)
+            {
                 <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true"/>
                 <p class="text-sm"><UserText Text="@assignee.Name"/></p>
-            </div>
-        </PageSection>
-    }
-    @if (Row.AssigneeTeamName is { } team)
-    {
-        <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
-            <p class="property-value"><Icon Name="IconName.Teams" Class="property-icon size-4"/><span><UserText Text="@team"/></span></p>
-        </PageSection>
-    }
-    @if (Row.DueDate is { } due)
-    {
-        <PageSection Heading="@Localizer[Row.IsMilestone ? "MilestoneDate" : "DueDate"]" HeadingLevel="3" Class="task-property">
-            <div class="due-date-line">
-                <DateField Id="known-task-date" Label="@Localizer["DueDate"]" IsIconShown="true" IsLate="Row.IsLate" IsMuted="Row.IsPaused" Value="due" HasStart="Row.StartDate is not null" Start="Row.StartDate"/>
-            </div>
-        </PageSection>
-    }
+            }
+            else
+            {
+                <Icon Name="IconName.Person" Class="property-icon size-4"/>
+                <p class="text-muted text-sm">@Localizer["Unassigned"]</p>
+            }
+        </div>
+    </PageSection>
+    <PageSection Heading="@Localizer["AssigneeTeam"]" HeadingLevel="3" Class="task-property">
+        <p class="property-value">
+            <Icon Name="IconName.Teams" Class="property-icon size-4"/>
+            @if (Row.AssigneeTeamName is { } team)
+            {
+                <span><UserText Text="@team"/></span>
+            }
+            else
+            {
+                <span class="text-muted">@Localizer["NoTeam"]</span>
+            }
+        </p>
+    </PageSection>
+    <PageSection Heading="@Localizer[Row.IsMilestone ? "MilestoneDate" : "DueDate"]" HeadingLevel="3" Class="task-property">
+        <div class="due-date-line">
+            <DateField Id="known-task-date" Label="@Localizer["DueDate"]" IsIconShown="true" Placeholder="@Localizer["NoDueDate"]" IsLate="Row.IsLate" IsMuted="Row.IsPaused"
+                       Value="Row.DueDate" HasStart="Row.StartDate is not null" Start="Row.StartDate"/>
+        </div>
+    </PageSection>
 </div>
 
 @code {

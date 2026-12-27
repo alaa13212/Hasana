@@ -128,8 +128,8 @@ else
                             <div class="item-cell is-tool">
                                 @if (rule.Id > 0)
                                 {
-                                <RuleActionsMenu Rule="rule" Holder="Holder" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" IsFull="rules.Rules.Count >= Rule.MAX_PER_HOLDER" OnMoved="places => MoveAsync(rule.Id, places)"
-                                                 OnDuplicated="() => DuplicateAsync(rule)" OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
+                                    <RuleActionsMenu Rule="rule" Holder="Holder" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" IsFull="rules.Rules.Count >= Rule.MAX_PER_HOLDER" OnMoved="places => MoveAsync(rule.Id, places)"
+                                                     OnDuplicated="() => DuplicateAsync(rule)" OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
                                 }
                             </div>
                         }

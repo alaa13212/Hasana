@@ -522,6 +522,22 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
             shown.FindComponent<WorkloadGrid>().Instance.Workload.Groups.SelectMany(group => group.Members).Single(member => member.Person.Id == person.Id).Tasks.Count(task => task.TaskId is not null);
     }
 
+    [Fact]
+    public void A_week_opened_offers_its_moves_before_the_server_says_who_may_take_the_task()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<WorkloadMoveChoices> choices = Server.Hold<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default));
+        IRenderedComponent<WorkloadPage> page = RenderPage();
+
+        page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
+        page.Find("#reassign-11").Click();
+
+        Assert.False(page.Find("#week-later-11").HasAttribute("disabled"));
+        Assert.Empty(page.FindAll("#reassign-list-11"));
+        choices.SetResult(new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false, null)]));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#reassign-list-11")));
+    }
+
     private static void AssertIsSheet(IRenderedComponent<WorkloadPage> page)
     {
         IReadOnlyList<string> classes = page.Find("#workload-week-pane").ClassList.ToList();

@@ -72,6 +72,22 @@ public sealed class KeptPagesScreenTests : ProjectPageContextBase
     }
 
     [Fact]
+    public void A_task_without_an_assignee_team_or_date_keeps_their_rows_while_it_is_read()
+    {
+        TaskRow row = new(TASK, "Set up the rig", WorkStatus.InProgress, 0);
+        DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [row])] });
+        Show().WaitForElement($"#task-{TASK}");
+        Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+
+        IRenderedComponent<TaskPane> pane = ShowTask();
+
+        Assert.Equal(3, pane.FindAll("#known-task .task-property").Count);
+        Assert.Contains("Unassigned", pane.Find("#known-task").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No team", pane.Find("#known-task").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No due date", pane.Find("#known-task-date").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_task_opened_again_shows_whole_while_it_is_read()
     {
         ShowTask().WaitForElement("#task-name");

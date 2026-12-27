@@ -14626,7 +14626,7 @@
         align-items: center;
         gap: 0 0.75rem;
         min-inline-size: 0;
-        min-block-size: 2rem;
+        min-block-size: 2.15rem;
     }
 
     .task-status-line > .btn {
@@ -14934,6 +14934,12 @@
         resize: none;
         margin-inline-start: -0.5rem;
         inline-size: calc(100% + 0.5rem);
+    }
+
+    /* A name that is only read stands where one that can be written does. */
+    .task-pane-title > p.task-title-input {
+        margin-inline-start: -0.5rem;
+        border: 1px solid transparent;
     }
 
     .textarea:focus {
@@ -17098,6 +17104,10 @@
             --property-row: 2.95rem;
         }
 
+        .task-pane .task-status-line {
+            min-block-size: 2.95rem;
+        }
+
         .task-pane :is(.task-pane-bar, .section-head, .task-followers, .assignee-property, .composer-files, .review-actions, .review-asides, .triage-actions, .task-status-line, .dependency-row, .task-home-head, .feed-comment) .btn:not(dialog *, .picker-menu *, .date-menu *),
         .task-pane .verdict-form .form-buttons > .btn,
         .task-property .date-picker .input,
@@ -17243,6 +17253,7 @@
         }
 
         #task-pane .task-status-line {
+            box-sizing: content-box;
             padding-block-end: 0.5rem;
         }
 
