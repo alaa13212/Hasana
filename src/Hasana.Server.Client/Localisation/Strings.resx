@@ -4195,7 +4195,7 @@
     <value>Today</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>Nothing is late or due today. Late work, answers due today and questions to answer show here.</value>
+    <value>Nothing is late or due today.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>Your task, late</value>
@@ -6955,7 +6955,7 @@
     <value>Request to triage</value>
   </data>
   <data name="NothingNext" xml:space="preserve">
-    <value>Nothing else is waiting for you. Reviews, decisions and tasks asked of you show here, soonest first.</value>
+    <value>Nothing else is waiting for you.</value>
   </data>
   <data name="ShowAllCount" xml:space="preserve">
     <value>Show all {0}</value>
@@ -8701,7 +8701,7 @@
     <value>None</value>
   </data>
   <data name="ReportNothingBefore" xml:space="preserve">
-    <value>Nothing to compare with before</value>
+    <value>Nothing before</value>
   </data>
   <data name="ReportSameAsBefore" xml:space="preserve">
     <value>Same as before</value>
@@ -9424,7 +9424,7 @@
     <value>Waiting since {0}</value>
   </data>
   <data name="NothingWaiting" xml:space="preserve">
-    <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
+    <value>Nothing waits on others.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
     <value>No drafts. What you write or fill in on a form and don't post or send yet shows here.</value>
@@ -12133,7 +12133,7 @@
     <value>No notes yet. What you write here is for you alone, until you turn it into a task.</value>
   </data>
   <data name="NoNumbers" xml:space="preserve">
-    <value>Nothing to count yet. Your open, late and completed tasks show here, with the reviews and decisions asked of you.</value>
+    <value>Nothing to count yet.</value>
   </data>
   <data name="HomeStart" xml:space="preserve">
     <value>Where to start</value>
@@ -13795,7 +13795,7 @@
     <value>No projects yet. Your teams' projects show here, those in trouble first.</value>
   </data>
   <data name="NoUpcomingDeadlines" xml:space="preserve">
-    <value>Nothing is due in the next 14 days. Due dates, milestones and target finishes of your teams show here.</value>
+    <value>Nothing is due in the next 14 days.</value>
   </data>
   <data name="NoRecentActivity" xml:space="preserve">
     <value>Nothing has happened in the last 30 days. What your teams complete, post and move shows here.</value>

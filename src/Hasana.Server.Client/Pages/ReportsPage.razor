@@ -22,10 +22,12 @@
         }
         @if (_list.Shown is { } list)
         {
-            <ReportLinkSection Id="report-opened" Heading="@Localizer["ReportsOpenedLately"]" Reports="OpenedOnly(list)" Glances="Glances" IsAwaited="IsAwaited"/>
-            <ReportLinkSection Id="report-teams" Heading="@Localizer["ReportMyTeams"]" Reports="list.Teams" Glances="Glances" IsAwaited="IsAwaited"/>
-            <ReportLinkSection Id="report-projects" Heading="@Localizer["PinnedProjects"]" Reports="list.PinnedProjects" Glances="Glances" IsAwaited="IsAwaited"/>
-            <ReportLinkSection Id="report-portfolios" Heading="@Localizer["ReportMyTeamsPortfolios"]" Reports="list.Portfolios" Glances="Glances" IsAwaited="IsAwaited"/>
+            <div class="report-sections">
+                <ReportLinkSection Id="report-opened" Heading="@Localizer["ReportsOpenedLately"]" Reports="OpenedOnly(list)" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-teams" Heading="@Localizer["ReportMyTeams"]" Reports="list.Teams" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-projects" Heading="@Localizer["PinnedProjects"]" Reports="list.PinnedProjects" Glances="Glances" IsAwaited="IsAwaited"/>
+                <ReportLinkSection Id="report-portfolios" Heading="@Localizer["ReportMyTeamsPortfolios"]" Reports="list.Portfolios" Glances="Glances" IsAwaited="IsAwaited"/>
+            </div>
         }
         else if (!IsMissing)
         {
@@ -40,6 +42,9 @@
 
     /// <summary>The most Reports whose main figures are read, the first on the page.</summary>
     public const int MAX_GLANCES = 24;
+
+    /// <summary>How many Reports have their figures read at the same time.</summary>
+    private const int READ_AT_ONCE = 4;
 
     private readonly ShownWithChanges<ReportList> _list;
     private readonly ShownWithChanges<ReportGlances> _glances;
@@ -88,10 +93,17 @@
         Show(Glances with { Mine = mine });
     }
 
-    /// <summary>Reads the figures of the Reports listed one after another, leaving out those of a Report that can no longer be opened.</summary>
-    private async Task ReadGlancesAsync(CancellationToken cancellationToken)
+    /// <summary>Reads the figures of the Reports listed, a few at a time and the first on the page first.</summary>
+    private Task ReadGlancesAsync(CancellationToken cancellationToken)
     {
-        foreach (ReportSubject subject in _awaited.ToList())
+        Queue<ReportSubject> waiting = new(_awaited);
+        return Task.WhenAll(Enumerable.Range(0, READ_AT_ONCE).Select(_ => ReadGlancesAsync(waiting, cancellationToken)));
+    }
+
+    /// <summary>Reads the figures of the Reports <paramref name="waiting" /> until none is left, leaving out those of a Report that can no longer be opened.</summary>
+    private async Task ReadGlancesAsync(Queue<ReportSubject> waiting, CancellationToken cancellationToken)
+    {
+        while (waiting.TryDequeue(out ReportSubject subject))
         {
             try
             {

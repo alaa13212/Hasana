@@ -58,11 +58,13 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         List<LinkedRound> rounds = context.Rounds[entry.Item.Id].OrderBy(round => round.DueDate).ThenBy(round => round.RoundId).ToList();
         List<LinkedRound> waiting = rounds.Where(round => context.IsWaiting(round, answerer)).ToList();
         int moreCount = Math.Max(waiting.Count - 1, 0);
-        string? asked = (waiting.FirstOrDefault() ?? rounds.FirstOrDefault())?.Label.NullIfBlank();
+        LinkedRound? shown = waiting.FirstOrDefault() ?? rounds.FirstOrDefault();
+        string? asked = shown?.Label.NullIfBlank();
+        string? note = shown?.Note.NullIfBlank();
         if (answerer is not (InboxAnswerer.Reader or InboxAnswerer.Team))
-            return new AskedStanding(asked, InboxItemStanding.DueOn(null, moreCount));
+            return new AskedStanding(asked, InboxItemStanding.DueOn(null, moreCount), note);
 
-        return new AskedStanding(asked, waiting.Count == 0 ? InboxItemStanding.SETTLED : InboxItemStanding.DueOn(waiting[0].DueDate, moreCount));
+        return new AskedStanding(asked, waiting.Count == 0 ? InboxItemStanding.SETTLED : InboxItemStanding.DueOn(waiting[0].DueDate, moreCount), note);
     }
 
     private static InboxItemStanding StandingOfAssignment(TaskItem? task, StandingContext context)
@@ -103,7 +105,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
                 link.ReviewRound.DueDate,
                 link.ReviewRound.Deliverable.TeamId,
                 waiting.Any(round => round.Id == link.ReviewRoundId),
-                wanted.Any(round => round.Id == link.ReviewRoundId)))
+                wanted.Any(round => round.Id == link.ReviewRoundId)) { Note = link.ReviewRound.Note })
             .ToListAsync(cancellationToken);
     }
 
@@ -193,7 +195,11 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     private readonly record struct ItemFacts(InboxItem Item, NoticeFacts Facts);
 
     /// <summary>A Review, Decision or Wizard round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
-    private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly? DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);
+    private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly? DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader)
+    {
+        /// <summary>What the asker wrote with a Review round; empty for none.</summary>
+        public string Note { get; init; } = string.Empty;
+    }
 
     private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, Dictionary<long, long?> OwingProjects, Dictionary<long, long?> AskingGoals,
         HashSet<long> LateMilestones, HashSet<long> LateProjects)

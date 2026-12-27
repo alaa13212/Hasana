@@ -114,6 +114,7 @@ public sealed class InboxItemStandingTests(PostgresContainer postgres) : IAsyncL
         {
             TaskId = _task,
             Deliverables = [new DeliverableForm { Name = "Hero vector", TeamId = _engineering, DueDate = reviewDue }],
+            Note = "Look at the cape first",
         }, Ct);
 
         IReadOnlyList<InboxItemView> teamItems = await InboxOf(_engLead).GetItemsAsync(InboxQueue.TeamIntake, Ct);
@@ -121,6 +122,8 @@ public sealed class InboxItemStandingTests(PostgresContainer postgres) : IAsyncL
         InboxItemView teamReview = Assert.Single(teamItems, item => item.Kind == NoticeKind.TeamReviewRequested);
         Assert.Equal(("Use SVG or PNG?", new InboxItemStanding(decisionDue)), (teamDecision.Asked, teamDecision.Standing));
         Assert.Equal(("Hero vector", new InboxItemStanding(reviewDue)), (teamReview.Asked, teamReview.Standing));
+
+        Assert.Equal((null, "Look at the cape first"), (teamDecision.Note, teamReview.Note));
 
         TaskDetail detail = await _engLead.Tasks.GetTaskAsync(_task, Ct);
         await _engLead.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = detail.DecisionRequests![0].Id, TargetId = _omar.Id }, Ct);

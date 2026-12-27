@@ -199,8 +199,8 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Nothing to compare with before", "2 more than the 0 before", "None", "0%")]
-    [InlineData("ar", "لا شيء للمقارنة قبلها", "أكثر بمقدار 2 عن 0 سابقًا", "لا يوجد", "0%")]
+    [InlineData("en", "Nothing before", "2 more than the 0 before", "None", "0%")]
+    [InlineData("ar", "لا شيء قبلها", "أكثر بمقدار 2 عن 0 سابقًا", "لا يوجد", "0%")]
     public void With_nothing_asked_before_counts_change_from_0_and_what_could_not_be_measured_is_not_compared(string code, string nothing, string more, string none, string noShare)
     {
         UseLanguage(code);
@@ -208,7 +208,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
         IRenderedComponent<MyReportPage> page = RenderPage();
 
-        Assert.Equal([more, nothing, nothing, nothing, more], page.FindAll(".report-change").Select(change => Plain(change.TextContent)));
+        Assert.Equal([more, nothing, more], page.FindAll(".report-change").Select(change => Plain(change.TextContent)));
         Assert.Equal(["2", noShare, none, none, "2"], page.FindAll(".report-value").Select(value => Plain(value.TextContent)));
     }
 

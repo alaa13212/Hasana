@@ -60,8 +60,8 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
         if (target.Told is { } told)
             return GroupOf(target, TaskStanding.Of(told)) with { AwaitedCount = UNTOLD_COUNT };
 
-        List<PaletteEntry> own = OwnEntriesOf(target).ToList();
-        return new PaletteGroup(own.Count > 0 ? "PaletteItemActions" : "TaskPane", own) { AwaitedCount = AWAITED_COUNT };
+        List<PaletteEntry> own = [.. OwnEntriesOf(target), .. FixedEntriesOf(target)];
+        return new PaletteGroup(own.Count > 0 ? "PaletteItemActions" : "TaskPane", own) { ItemName = target.IsInRowMenu ? target.Row?.Name : null, AwaitedCount = AWAITED_COUNT };
     }
 
     private async Task<PaletteGroup> ReadAsync(PaletteTarget target, long? personId)
@@ -98,11 +98,15 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
     private IEnumerable<PaletteEntry> TaskEntriesOf(PaletteTarget target, TaskStanding standing)
     {
         ILookup<bool, PaletteEntry> entries = TaskAction.ALL.Where(action => action.IsAllowed(standing) && (target.Open is not null || !action.IsForOpenTaskOnly))
-            .ToLookup(action => target.Told is { } told && action.IsToldBy(told),
+            .ToLookup(target.IsKnown,
                 action => EntryOf(action.NameKeyOf(standing), action.Shortcut) with { Icon = action.Icon, ActAsync = () => target.ActAsync(action.NamedFor(standing), standing) });
         IEnumerable<PaletteEntry> tab = TabEntriesOf(target, standing);
-        return target.Told is null ? [.. entries[false], .. tab] : [.. entries[true], .. tab, .. entries[false]];
+        return [.. entries[true], .. tab, .. entries[false]];
     }
+
+    /// <summary>The actions that every task allows, in the menu of a row that tells nothing else of its task.</summary>
+    private IEnumerable<PaletteEntry> FixedEntriesOf(PaletteTarget target) =>
+        TaskAction.ALL.Where(target.IsKnown).Select(action => EntryOf(action.FixedNameKey!, action.Shortcut) with { Icon = action.Icon, ActAsync = () => target.ActAsync(action, null) });
 
     private IEnumerable<PaletteEntry> TabEntriesOf(PaletteTarget target, TaskStanding standing) =>
         target.IsInRowMenu ? [EntryOf("OpenInNewTab", null) with { Icon = IconName.ExternalLink, Href = ProjectLink.TaskPathOf(standing.Task.ProjectId, standing.Task.Id) }] : [];

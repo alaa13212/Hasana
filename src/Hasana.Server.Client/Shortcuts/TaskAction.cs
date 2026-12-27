@@ -11,7 +11,7 @@ namespace Hasana.Server.Client.Shortcuts;
 public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskStanding, bool> IsAllowed)
 {
     /// <summary>Copies the address of the task.</summary>
-    public static readonly TaskAction COPY_LINK = new("CopyTaskLink", _ => true) { IsToldBy = _ => true, Icon = IconName.Link };
+    public static readonly TaskAction COPY_LINK = new("CopyTaskLink", _ => true) { FixedNameKey = "CopyTaskLink", IsToldBy = _ => true, Icon = IconName.Link };
 
     /// <summary>Marks the task as a milestone, or takes the mark off.</summary>
     public static readonly TaskAction MARK_MILESTONE = new(standing => standing.Task.IsMilestone ? "UnmarkMilestone" : "MarkMilestone", standing => standing.Task.CanMarkMilestone) { Icon = IconName.Milestone };
@@ -54,7 +54,7 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
         new(Shortcuts.Shortcut.DeclineTask, standing => standing.Task.Triage.CanTriage) { NameKeyOf = _ => "Decline", Icon = IconName.Close, ControlId = OpenerOf(TaskTriage.DECLINE_ID) },
         new(Shortcuts.Shortcut.SetTaskDates, standing => standing.Task.CanEditDueDate) { IsToldBy = told => told.Rights is not null, Icon = IconName.Calendar, ControlId = TaskDates.DUE_DATE_ID },
         new(Shortcuts.Shortcut.DescribeTask, standing => standing.Task.CanEdit) { IsToldBy = _ => true, Icon = IconName.Pencil, ControlId = TaskDescription.FIELD_ID },
-        new(Shortcuts.Shortcut.CommentOnTask, _ => true) { IsToldBy = _ => true, Icon = IconName.Quote, ControlId = CommentComposer.FIELD_ID },
+        new(Shortcuts.Shortcut.CommentOnTask, _ => true) { FixedNameKey = EnumStringExtensions.KeyOf(Shortcuts.Shortcut.CommentOnTask), IsToldBy = _ => true, Icon = IconName.Quote, ControlId = CommentComposer.FIELD_ID },
         new(Shortcuts.Shortcut.AddSubtask, standing => standing.Task.CanEdit) { IsToldBy = _ => true, Icon = IconName.Subtask, ControlId = AddSubtask.FIELD_ID },
         new(Shortcuts.Shortcut.AddSubtaskSection, standing => standing.Task.CanEdit) { Icon = IconName.LayoutList, ControlId = SubtaskList.NEW_SECTION_ID, IsForOpenTaskOnly = true },
         new(Shortcuts.Shortcut.TagTask, standing => standing.Task.CanEdit) { IsToldBy = _ => true, Icon = IconName.Bookmark, ControlId = TaskTags.PICKER_ID },
@@ -90,6 +90,9 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
 
     /// <summary>Whether the row of a task tells if the action is allowed, before the task is read.</summary>
     public Func<ToldTask, bool> IsToldBy { get; init; } = _ => false;
+
+    /// <summary>The key of the action's name when every task allows it, whatever the row tells; null for one that depends on the task.</summary>
+    public string? FixedNameKey { get; init; }
 
     /// <summary>The key of the words for why the task does not allow the action; null for one that is just not the person's.</summary>
     public Func<TaskStanding, string?> ReasonKeyAgainst { get; init; } = _ => null;

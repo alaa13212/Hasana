@@ -2743,7 +2743,7 @@
     /* A Widget's counts: three tiles to a line, and all of them in one where the Widget has a whole row. */
     .number-tiles {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.5rem;
         padding-block-start: 0.25rem;
     }
@@ -2751,11 +2751,18 @@
     .number-tile {
         display: flex;
         flex-direction: column;
+        grid-column: span 2;
         gap: 0.15rem;
         padding: 0.65rem 0.75rem;
         border-radius: var(--radius-field);
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
         transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Five numbers fill two rows of a narrow Widget: two in the first and three in the second. */
+    .number-tile:first-child:nth-last-child(5),
+    .number-tile:first-child:nth-last-child(5) + .number-tile {
+        grid-column: span 3;
     }
 
     .number-tile:hover {
@@ -2940,6 +2947,10 @@
             grid-template-columns: none;
             grid-auto-columns: minmax(0, 1fr);
             grid-auto-flow: column;
+        }
+
+        .widget.is-wide .number-tiles > .number-tile {
+            grid-column: auto;
         }
     }
 
@@ -3410,6 +3421,27 @@
         gap: 0.75rem;
     }
 
+    /* The sections of a few cards stand beside each other, each as wide as its cards, three of which fill the page. */
+    .report-sections {
+        --card: max(19rem, (100% - 1.5rem) / 3);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem 0.75rem;
+    }
+
+    .report-section {
+        flex: 0 1 100%;
+        min-inline-size: 0;
+    }
+
+    .report-section.is-one-wide {
+        flex-basis: min(100%, var(--card));
+    }
+
+    .report-section.is-two-wide {
+        flex-basis: min(100%, 2 * var(--card) + 0.75rem);
+    }
+
     .report-card {
         display: flex;
         flex-direction: column;
@@ -3506,6 +3538,14 @@
         font-size: 1.5rem;
         font-weight: 600;
         line-height: 1.3;
+    }
+
+    /* Nothing to measure reads as a quiet word and not as a figure. */
+    .report-value.is-none {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+        font-size: 1rem;
+        font-weight: 400;
+        line-height: 1.95rem;
     }
 
     /* A number that opens the list of what it counts looks like a number until pointed at. */
@@ -6384,6 +6424,31 @@
         color: var(--color-base-content);
         font-size: 0.875rem;
         font-weight: 500;
+    }
+
+    /* Facts with a dot between them. The dot before the first of each line falls outside the box and is cut off, so no line starts or ends with one. */
+    .dotted-facts {
+        min-inline-size: 0;
+        overflow-x: clip;
+    }
+
+    .dotted-facts-line {
+        display: flex;
+        flex-wrap: wrap;
+        margin-inline-start: -1.2rem;
+    }
+
+    .dotted-fact {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        padding-inline-start: 1.2rem;
+        position: relative;
+    }
+
+    .dotted-fact::before {
+        position: absolute;
+        inset-inline-start: 0.45rem;
+        content: "·";
     }
 
     .page-facts > .owning-team {
@@ -9596,6 +9661,15 @@
         white-space: nowrap;
     }
 
+    /* A round's note follows the name of what it is about, which keeps no more room than it needs. */
+    .inbox-words > .item-asked:has(+ .item-note) {
+        flex: 0 1 auto;
+    }
+
+    .item-asked + .item-note::before {
+        content: "· ";
+    }
+
     .inbox-facts {
         display: flex;
         flex: none;
@@ -9688,6 +9762,14 @@
             order: 0;
             flex: 1 1 calc(100% - 4rem);
             margin-inline-start: 3.2rem;
+        }
+
+        .inbox-words > .item-asked:has(+ .item-note) {
+            flex: 1 1 calc(100% - 4rem);
+        }
+
+        .item-asked + .item-note::before {
+            content: none;
         }
 
         /* Words of the other direction start under the sentence too, which is at their own end. */
@@ -11081,10 +11163,6 @@
     }
 
     /* An Intake without a name has only the menu above its requests. */
-    .intake-heading:empty {
-        display: none;
-    }
-
     #undo-message {
         inset-block-end: calc(var(--foot) + 1rem);
     }

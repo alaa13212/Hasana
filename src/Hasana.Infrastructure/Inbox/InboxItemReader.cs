@@ -88,6 +88,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             IsRuleKnown = placed.IsRuleKnown,
             PageProjectName = placed.Page?.PageProjectName,
             Group = placed.Group,
+            Note = placed.Standing.Note,
         });
     }
 

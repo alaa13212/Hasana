@@ -4195,7 +4195,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب منك الإجابة عنها.</value>
+    <value>لا شيء متأخر أو مستحق اليوم.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -6955,7 +6955,7 @@
     <value>طلب بانتظار المعالجة</value>
   </data>
   <data name="NothingNext" xml:space="preserve">
-    <value>لا شيء آخر بانتظارك. تظهر هنا المراجعات والقرارات والمهام المطلوبة منك، الأقرب موعدًا أولًا.</value>
+    <value>لا شيء آخر بانتظارك.</value>
   </data>
   <data name="ShowAllCount" xml:space="preserve">
     <value>عرض الكل ({0})</value>
@@ -8701,7 +8701,7 @@
     <value>لا يوجد</value>
   </data>
   <data name="ReportNothingBefore" xml:space="preserve">
-    <value>لا شيء للمقارنة قبلها</value>
+    <value>لا شيء قبلها</value>
   </data>
   <data name="ReportSameAsBefore" xml:space="preserve">
     <value>كالفترة السابقة</value>
@@ -9424,7 +9424,7 @@
     <value>بالانتظار منذ {0}</value>
   </data>
   <data name="NothingWaiting" xml:space="preserve">
-    <value>لا شيء بانتظار الآخرين. تظهر هنا المهمة التي ترسلها للمراجعة حتى يصل الرد.</value>
+    <value>لا شيء بانتظار الآخرين.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
     <value>لا توجد مسودات. يظهر هنا ما تكتبه أو تعبئه في نموذج ولم تنشره أو ترسله بعد.</value>
@@ -12133,7 +12133,7 @@
     <value>لا ملاحظات بعد. ما تكتبه هنا لك وحدك، إلى أن تحوّله إلى مهمة.</value>
   </data>
   <data name="NoNumbers" xml:space="preserve">
-    <value>لا شيء للعدّ بعد. تظهر هنا مهامك المفتوحة والمتأخرة والمكتملة، مع المراجعات والقرارات المطلوبة منك.</value>
+    <value>لا شيء للعدّ بعد.</value>
   </data>
   <data name="HomeStart" xml:space="preserve">
     <value>من أين تبدأ</value>
@@ -13795,7 +13795,7 @@
     <value>لا توجد مشاريع بعد. تظهر هنا مشاريع فرقك، المتعثرة أولًا.</value>
   </data>
   <data name="NoUpcomingDeadlines" xml:space="preserve">
-    <value>لا شيء يستحق خلال الأيام الـ14 القادمة. تظهر هنا مواعيد استحقاق فرقك ومعالمها ومواعيد انتهاء مشاريعها.</value>
+    <value>لا شيء يستحق خلال الأيام الـ14 القادمة.</value>
   </data>
   <data name="NoRecentActivity" xml:space="preserve">
     <value>لم يحدث شيء خلال آخر 30 يومًا. يظهر هنا ما تكمله فرقك وتنشره وتنقله.</value>

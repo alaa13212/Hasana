@@ -3,7 +3,7 @@
 
 @if (Reports.Count > 0)
 {
-    <PageSection Id="@Id" Heading="@Heading">
+    <PageSection Id="@Id" Class="@WidthClass" Heading="@Heading">
         <ul class="report-cards" aria-label="@Heading">
             @foreach (ReportLink report in Reports)
             {
@@ -25,6 +25,14 @@
     /// <summary>The Reports it lists; the section is left out when there are none.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ReportLink> Reports { get; set; } = [];
+
+    /// <summary>How wide the section is, by the cards it has to put side by side.</summary>
+    private string WidthClass => Reports.Count switch
+    {
+        1 => "report-section is-one-wide",
+        2 => "report-section is-two-wide",
+        _ => "report-section",
+    };
 
     /// <summary>The main figures read so far.</summary>
     [Parameter, EditorRequired]
