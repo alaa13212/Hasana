@@ -316,6 +316,52 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_colour_a_workspace_answers_becomes_the_nearest_one_and_none_takes_the_least_used()
+    {
+        await AssertTagColoursAsync(
+            ("red", TagColour.Red),
+            ("orange", TagColour.Orange),
+            ("yellow-orange", TagColour.Orange),
+            ("yellow", TagColour.Yellow),
+            ("yellow-green", TagColour.Yellow),
+            ("green", TagColour.Green),
+            ("blue-green", TagColour.Teal),
+            ("aqua", TagColour.Cyan),
+            ("blue", TagColour.Blue),
+            ("indigo", TagColour.Purple),
+            ("purple", TagColour.Purple),
+            ("magenta", TagColour.Red),
+            ("hot-pink", TagColour.Red),
+            ("pink", TagColour.Red),
+            ("cool-gray", TagColour.Cyan),
+            ("none", TagColour.Teal));
+    }
+
+    [Fact]
+    public async Task Each_dark_or_light_colour_becomes_the_nearest_one()
+    {
+        await AssertTagColoursAsync(
+            ("dark-pink", TagColour.Red),
+            ("dark-red", TagColour.Red),
+            ("dark-orange", TagColour.Orange),
+            ("dark-brown", TagColour.Orange),
+            ("dark-green", TagColour.Green),
+            ("dark-teal", TagColour.Teal),
+            ("dark-blue", TagColour.Blue),
+            ("dark-purple", TagColour.Purple),
+            ("dark-warm-gray", TagColour.Cyan),
+            ("light-pink", TagColour.Red),
+            ("light-red", TagColour.Red),
+            ("light-orange", TagColour.Orange),
+            ("light-yellow", TagColour.Yellow),
+            ("light-green", TagColour.Green),
+            ("light-teal", TagColour.Teal),
+            ("light-blue", TagColour.Blue),
+            ("light-purple", TagColour.Purple),
+            ("light-warm-gray", TagColour.Cyan));
+    }
+
+    [Fact]
     public async Task A_tag_of_Hasana_with_the_same_name_is_reused_and_keeps_its_colour()
     {
         long tagId;
@@ -446,6 +492,23 @@ public sealed class AsanaLoadTests(PostgresContainer postgres) : IAsyncLifetime
         Person unnamed = await db.People.SingleAsync(person => person.Email == "asana-699@asana.invalid", Ct);
         Assert.Equal("asana-699", unnamed.Name);
         Assert.NotNull(unnamed.DeactivatedAt);
+    }
+
+    /// <summary>Loads a task whose tags are named after their Asana colours, in the given order, and checks the colour each tag gets.</summary>
+    private async Task AssertTagColoursAsync(params (string Asana, TagColour Hasana)[] colours)
+    {
+        string definitions = string.Join(',', colours.Select((colour, index) => $$"""{"gid":"{{700 + index}}","name":"{{colour.Asana}}","color":"{{colour.Asana}}"}"""));
+        string tags = string.Join(',', colours.Select((colour, index) => $$"""{"gid":"{{700 + index}}","name":"{{colour.Asana}}"}"""));
+        _crawl.Asana.Changed["workspaces/100/tags"] = $$"""{"data":[{{definitions}}]}""";
+        _crawl.Asana.Changed["projects/1001/tasks"] = $$"""{"data":[{"gid":"2001","name":"Build the hero","tags":[{{tags}}],"num_subtasks":0}]}""";
+        await _crawl.CrawlAsync();
+
+        await _crawl.Load.StartAsync(Trial(await ProjectIdAsync("Spring release")), Ct);
+        Assert.Equal(ImportLoadState.Finished, (await _crawl.UntilLoadedAsync()).Load!.State);
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Dictionary<string, TagColour> made = await db.Tags.ToDictionaryAsync(tag => tag.Name, tag => tag.Colour, Ct);
+        Assert.All(colours, colour => Assert.Equal(colour.Hasana, made[colour.Asana]));
     }
 
     private void OfferFields((string Gid, string Name) project, params string[] fields)

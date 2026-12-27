@@ -7,6 +7,10 @@ internal static class AsanaTagColours
 {
     private static readonly (string Hue, TagColour Colour)[] NEAREST =
     [
+        ("blue-green", TagColour.Teal),
+        ("aqua", TagColour.Cyan),
+        ("indigo", TagColour.Purple),
+        ("magenta", TagColour.Red),
         ("pink", TagColour.Red),
         ("red", TagColour.Red),
         ("orange", TagColour.Orange),
