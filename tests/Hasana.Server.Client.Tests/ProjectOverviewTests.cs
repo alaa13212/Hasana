@@ -370,6 +370,25 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_page_refused_at_first_is_read_once_when_a_change_reads_the_pages_again()
+    {
+        AnswerActivity(45);
+        Server.Refuse<IProjectOverviewService, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), Refusal.UnknownProject);
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Find("#project-activity-earlier").Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#project-activity-section [role=alert]")));
+        AnswerActivity(45);
+        ShowEarlier(page, 20);
+        int reads = ActivityReads().Count();
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.True(ActivityReads().Count() > reads));
+        Assert.All(ActivityReads(), query => Assert.Null(query.Before));
+        Assert.Equal(20, page.FindAll("#project-activity li").Count);
+    }
+
+    [Fact]
     public void A_project_with_no_more_to_show_offers_no_earlier_changes()
     {
         Assert.Empty(Show().FindAll("#project-activity-earlier"));

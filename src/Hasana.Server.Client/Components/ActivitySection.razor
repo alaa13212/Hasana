@@ -106,7 +106,17 @@
     {
         _pages++;
         IReadOnlyList<TEntry>? before = _read;
-        ActivityPage<TEntry> next = await ReadPage(before?.LastOrDefault(), CancellationToken.None);
+        ActivityPage<TEntry> next;
+        try
+        {
+            next = await ReadPage(before?.LastOrDefault(), CancellationToken.None);
+        }
+        catch
+        {
+            _pages = Math.Max(_pages - 1, 0);
+            throw;
+        }
+
         if (_read != before || _pages == 0)
             return;
 
