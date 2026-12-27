@@ -1,3 +1,5 @@
+using Hasana.Domain.Pins;
+using Hasana.Application.Pins;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Settings;
 using Hasana.Application.Teams;
@@ -43,10 +45,10 @@ public sealed class EntityReachTests(PostgresContainer postgres) : IAsyncLifetim
         await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, onList.SignalAsync);
         await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _cast.ProjectId), onProject.SignalAsync);
 
-        await _cast.Mona.Projects.PinProjectAsync(_cast.ProjectId, Ct);
+        await _cast.Mona.Pins.PinAsync(NewPinForm.OfProject(_cast.ProjectId), Ct);
         await onList.WaitAsync();
         await onProject.WaitAsync();
-        await _cast.Mona.Projects.UnpinProjectAsync(_cast.ProjectId, Ct);
+        await _cast.Mona.Pins.UnpinAsync(new PinSubject(PinKind.Project, _cast.ProjectId), Ct);
         await onList.WaitAsync();
         await onProject.WaitAsync();
     }

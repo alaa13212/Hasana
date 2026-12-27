@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227030501_NoteReviewRounds";
+    public override string LastMigrationId => "20261227050725_PinMorePlaces";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4014,6 +4014,79 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("people");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("SavedViewId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("saved_view_id");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_pins");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_pins_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_pins_project_id");
+
+                b.HasIndex("SavedViewId")
+                    .HasDatabaseName("ix_pins_saved_view_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_pins_team_id");
+
+                b.HasIndex("PersonId", "PortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pins_person_id_portfolio_id");
+
+                b.HasIndex("PersonId", "Position")
+                    .HasDatabaseName("ix_pins_person_id_position");
+
+                b.HasIndex("PersonId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pins_person_id_project_id");
+
+                b.HasIndex("PersonId", "SavedViewId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pins_person_id_saved_view_id");
+
+                b.HasIndex("PersonId", "TeamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pins_person_id_team_id");
+
+                b.ToTable("pins", t =>
+                    {
+                        t.HasCheckConstraint("ck_pins_one_subject", "num_nonnulls(project_id, portfolio_id, team_id, saved_view_id) = 1");
+                    });
+            });
+
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4995,25 +5068,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_project_members_person_id");
 
                 b.ToTable("project_members");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Projects.ProjectPin", b =>
-            {
-                b.Property<long>("PersonId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("person_id");
-
-                b.Property<long>("ProjectId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("project_id");
-
-                b.HasKey("PersonId", "ProjectId")
-                    .HasName("pk_project_pins");
-
-                b.HasIndex("ProjectId")
-                    .HasDatabaseName("ix_project_pins_project_id");
-
-                b.ToTable("project_pins");
             });
 
         modelBuilder.Entity("Hasana.Domain.Projects.ProjectRequiredReviewer", b =>
@@ -11294,6 +11348,50 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Pins.Pin", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_pins_people_person_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_pins_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_pins_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Views.SavedView", "SavedView")
+                    .WithMany()
+                    .HasForeignKey("SavedViewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_pins_saved_views_saved_view_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_pins_teams_team_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+
+                b.Navigation("SavedView");
+
+                b.Navigation("Team");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Portfolios.Portfolio", b =>
             {
                 b.HasOne("Hasana.Domain.Import.ImportLoad", "ImportLoad")
@@ -11732,27 +11830,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_project_members_projects_project_id");
-
-                b.Navigation("Person");
-
-                b.Navigation("Project");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Projects.ProjectPin", b =>
-            {
-                b.HasOne("Hasana.Domain.People.Person", "Person")
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_project_pins_people_person_id");
-
-                b.HasOne("Hasana.Domain.Projects.Project", "Project")
-                    .WithMany()
-                    .HasForeignKey("ProjectId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_project_pins_projects_project_id");
 
                 b.Navigation("Person");
 

@@ -109,10 +109,4 @@ public interface IProjectService
     ///     changes nothing. Refuses with <see cref="Refusal.UnknownProject" /> and <see cref="Refusal.UnknownSection" />.
     /// </summary>
     Task FoldSectionAsync(FoldSectionForm form, CancellationToken cancellationToken);
-
-    /// <summary>Pins a project to the caller's side navigation; pinning it again changes nothing. Refuses with <see cref="Refusal.UnknownProject" />.</summary>
-    Task PinProjectAsync(long projectId, CancellationToken cancellationToken);
-
-    /// <summary>Takes a project off the caller's side navigation; one that is not pinned changes nothing.</summary>
-    Task UnpinProjectAsync(long projectId, CancellationToken cancellationToken);
 }

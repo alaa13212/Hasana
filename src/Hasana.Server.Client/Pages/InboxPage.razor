@@ -157,6 +157,10 @@
                                     {
                                         <p class="item-asked text-muted" dir="auto" title="@row.Item.Asked">@row.Item.Asked</p>
                                     }
+                                    @if (!row.Item.Standing.IsSettled && !string.IsNullOrEmpty(row.Item.Note))
+                                    {
+                                        <p class="item-asked item-note text-muted" dir="auto" title="@row.Item.Note">@row.Item.Note</p>
+                                    }
                                 }
                             </div>
                             <div class="inbox-facts text-muted">
@@ -420,7 +424,7 @@
 
     private ShortcutTarget TargetOf(InboxRow row) => row.IsGroup
         ? new ShortcutTarget(row.ElementId, row.Item.Group!.Id, () => InvokeAsync(() => TurnShown(row))) { IsItem = !IsUnfolded(row), IsOpenedBeside = false, Actions = ActionsOf(row) }
-        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
+        : new ShortcutTarget(row.ElementId, row.Item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, row.Item.Id)))) { IsItem = true, IsOpen = row.Has(Item), IsOpenedBeside = row.Item.TaskId is not null, Name = row.Item.TaskId is null ? null : row.Item.Subject, TaskId = row.Item.TaskId, Actions = ActionsOf(row) };
 
     /// <summary>As <see cref="NextId" />, leaving out <paramref name="leaving" />.</summary>
     private long? NextBeside(IReadOnlyList<InboxItemView> leaving)

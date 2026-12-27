@@ -1,0 +1,44 @@
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@implements IDisposable
+@inject IPins Pins
+@inject NavigationManager Navigation
+
+<SideNavLink Href="@Href.TrimStart('/')" Text="@Text" Icon="Icon" Shortcut="Shortcut" Match="@(IsOnPin ? NavLinkMatch.All : NavLinkMatch.Prefix)"/>
+
+@code {
+    /// <summary>The path of the list, which the page of each item extends.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>The list's name.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The list's icon.</summary>
+    [Parameter, EditorRequired]
+    public IconName Icon { get; set; }
+
+    /// <summary>The Shortcut that opens the list; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
+    /// <summary>Whether the page open is pinned, whose own link then shows as current.</summary>
+    private bool IsOnPin => Pins.CurrentOf(Navigation) is not null;
+
+    protected override void OnInitialized()
+    {
+        Pins.Changed += RefreshOnPins;
+        Navigation.LocationChanged += RefreshOnMove;
+    }
+
+    public void Dispose()
+    {
+        Pins.Changed -= RefreshOnPins;
+        Navigation.LocationChanged -= RefreshOnMove;
+    }
+
+    private void RefreshOnPins(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private void RefreshOnMove(object? sender, LocationChangedEventArgs args) => StateHasChanged();
+}

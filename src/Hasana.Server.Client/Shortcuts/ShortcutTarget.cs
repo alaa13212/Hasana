@@ -26,6 +26,9 @@ public sealed record ShortcutTarget(string ElementId, long Id, Func<Task> OpenAs
     /// <summary>The id of the task the row is about, which Shortcuts act on; null for a row about none.</summary>
     public long? TaskId { get => field ?? (IsTask ? Id : null); init; }
 
+    /// <summary>The name of the task the row is about, which the row's menu shows before the task is read; null for a row that does not tell it.</summary>
+    public string? Name { get; init; }
+
     /// <summary>What the row tells of its task, which is acted on by that before it is read; null for a row that tells too little.</summary>
     public ToldTask? Told { get; init; }
 

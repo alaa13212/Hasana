@@ -1,3 +1,5 @@
+using Hasana.Application.Pins;
+using Hasana.Domain.Pins;
 using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -213,17 +215,16 @@ public sealed class ProjectsPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<ProjectsPage> page = Render<ProjectsPage>();
-        Assert.Equal((name, pin, "false"), (page.Find("#pin-2").GetAttribute("aria-label"), page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
+        Assert.Equal((name, pin, "false"), (page.Find("#pin-project-2").GetAttribute("aria-label"), page.Find("#pin-project-2").GetAttribute("title"), page.Find("#pin-project-2").GetAttribute("aria-pressed")));
 
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default),
-            [DefaultServerAnswers.PROJECTS[0] with { IsPinned = true }, DefaultServerAnswers.PROJECTS[1]]);
-        page.Find("#pin-2").Click();
+        PinSubject ideas = new(PinKind.Project, DefaultServerAnswers.IDEAS);
+        Server.Answer<IPinService, IReadOnlyList<PinListing>>(service => service.GetPinsAsync(default), [PinListing.BeingPinned(ideas, "Ideas")]);
+        page.Find("#pin-project-2").Click();
 
-        Assert.Equal((unpin, "true"), (page.Find("#pin-2").GetAttribute("title"), page.Find("#pin-2").GetAttribute("aria-pressed")));
-        Assert.Equal([DefaultServerAnswers.IDEAS], Server.Sent<IProjectService, long>(service => service.PinProjectAsync(0, default)));
-        Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), DefaultServerAnswers.PROJECTS);
-        page.Find("#pin-2").Click();
-        Assert.Equal([DefaultServerAnswers.IDEAS], Server.Sent<IProjectService, long>(service => service.UnpinProjectAsync(0, default)));
+        Assert.Equal((unpin, "true"), (page.Find("#pin-project-2").GetAttribute("title"), page.Find("#pin-project-2").GetAttribute("aria-pressed")));
+        Assert.Equal(ideas, Assert.Single(Server.Sent<IPinService, NewPinForm>(service => service.PinAsync(default!, default))).Subject);
+        page.Find("#pin-project-2").Click();
+        Assert.Equal([ideas], Server.Sent<IPinService, PinSubject>(service => service.UnpinAsync(default, default)));
     }
 
     [Theory]

@@ -10,6 +10,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Hasana.Application.Projects;
 using Hasana.Server.Client.Selecting;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -99,6 +100,29 @@ public sealed class RowMenuTests : ShortcutContextBase
         IReadOnlyList<string> all = KeysOf(page);
         Assert.Equal(told, all.Take(told.Count));
         Assert.Equal("act-DeleteTask", all[^1]);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_menu_of_a_request_names_it_and_lists_what_every_task_allows_while_it_is_read(string code)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<TaskDetail> reading = Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        ShowKeys();
+        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(shown => shown.TeamId, 1));
+
+        _ = page.InvokeAsync(() => _mouse.AskMenuAsync(new RowMenuPlace("intake-task-21", 120.5, 80)));
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
+        Assert.Equal(page.Find("#intake-task-21 .row-link").TextContent.Trim(), page.Find($"#{RowMenu.ID} .sheet-menu-name").TextContent.Trim());
+        IReadOnlyList<string> told = KeysOf(page);
+        Assert.Contains("act-ShortcutCommentOnTask", told);
+        Assert.Contains("act-CopyTaskLink", told);
+
+        reading.SetResult(MINE_TO_CHANGE);
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#{RowMenu.ID} .placeholder-row")));
+        Assert.Equal(told, KeysOf(page).Take(told.Count));
     }
 
     [Theory]
@@ -222,7 +246,7 @@ public sealed class RowMenuTests : ShortcutContextBase
         Assert.Empty(page.FindAll(".row-menu"));
     }
 
-    private static IReadOnlyList<string> KeysOf(IRenderedComponent<ProjectPage> page) => page.FindAll($"#{RowMenu.ID} > .btn").Select(line => line.Id!["row-menu-".Length..]).ToList();
+    private static IReadOnlyList<string> KeysOf(IRenderedComponent<IComponent> page) => page.FindAll($"#{RowMenu.ID} > .btn").Select(line => line.Id!["row-menu-".Length..]).ToList();
 
     private static string NameOf(IElement line) => line.QuerySelector("span:not(.palette-keys)")?.TextContent ?? line.TextContent.Trim();
 

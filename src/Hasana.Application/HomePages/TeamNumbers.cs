@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Application.HomePages;
@@ -8,6 +9,10 @@ namespace Hasana.Application.HomePages;
 /// </summary>
 public sealed record TeamNumbers(long TeamId, string TeamName, int OpenCount, int LateCount, int CompletedCount, int InIntakeCount, int UnderReviewCount, int ActiveProjectCount)
 {
+    /// <summary>Whether there is nothing to count.</summary>
+    [JsonIgnore]
+    public bool IsNone => (OpenCount, LateCount, CompletedCount, InIntakeCount, UnderReviewCount, ActiveProjectCount) == default;
+
     /// <summary>The numbers of <paramref name="team" /> among those <paramref name="readout" /> counted.</summary>
     public static TeamNumbers From(Team team, TeamNumbersReadout readout)
     {

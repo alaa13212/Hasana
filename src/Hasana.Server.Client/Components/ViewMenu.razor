@@ -1,8 +1,11 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Pins
 @using Hasana.Application.Refusals
 @using Hasana.Application.Views
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
+@inject IPins Pins
 @inject ISavedViewService SavedViews
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
@@ -43,9 +46,13 @@
                 }
             }
         </div>
-        @if (Shown.Active is not { IsBeingSaved: true } && (HasChanges || Shown.Default?.CanSave == true))
+        @if (Shown.Active is not { IsBeingSaved: true } && (HasChanges || Shown.Default?.CanSave == true || PinnableView is not null))
         {
             <div class="view-menu-actions">
+                @if (PinnableView is { } pinnable)
+                {
+                    <ActionButton Id="pin-view" Class="@MENU_BUTTON" LeadingIcon="IconName.Pin" Text="@Localizer[Pins.IsPinned(pinnable.Subject) == true ? "Unpin" : "Pin"]" OnClick="() => PinAsync(pinnable)"/>
+                }
                 <PageDefaultBar Default="Shown.Default" Active="Shown.Active" Target="Target" Current="Current" IsInMenu="true" OnReset="ResetAsync" OnSave="SaveAsync"/>
                 @if (Shown.Default?.CanSave == true)
                 {
@@ -145,6 +152,9 @@
             return Shown.Active is { IsBeingSaved: true } saved ? [.. kept, ViewListing.Of(saved)] : kept.ToList();
         }
     }
+
+    /// <summary>The view the page shows as the menu at the side would list it; null for none and for a personal view, which has no link.</summary>
+    private PinListing? PinnableView => Shown.Active is { IsBeingSaved: false } active && !Target.IsPersonal ? PinListing.BeingPinned(active, Target) : null;
 
     public ViewMenu() => _views = new ShownWithChanges<PageViews>(StateHasChanged);
 
@@ -250,6 +260,13 @@
             : SavedViews.ChangeViewAsync(new ChangeViewForm { Target = Target, ViewId = Active.Id, Settings = settings }, CancellationToken.None));
     }
 
+    /// <summary>Pins <paramref name="view" /> to the menu at the side, or unpins it.</summary>
+    private Task PinAsync(PinListing view)
+    {
+        IsOpen = false;
+        return ActAsync(() => Pins.IsPinned(view.Subject) == true ? Pins.UnpinAsync(view.Subject) : Pins.PinAsync(view), shouldReload: false);
+    }
+
     private Task ResetAsync(SavedViewSettings settings)
     {
         IsOpen = false;
@@ -271,9 +288,12 @@
     }
 
     /// <summary>Closes the menu, shows <paramref name="make" /> at once and runs <paramref name="send" />.</summary>
-    private Task MakeAsync(Func<PageViews, PageViews> make, Func<Task> send)
+    private async Task MakeAsync(Func<PageViews, PageViews> make, Func<Task> send)
     {
         IsOpen = false;
-        return ActAsync(() => _views.MakeAsync(make, send), shouldReload: false);
+        bool isPinned = PinnableView is { } view && Pins.IsPinned(view.Subject) == true;
+        await ActAsync(() => _views.MakeAsync(make, send), shouldReload: false);
+        if (isPinned)
+            await Pins.LoadAsync();
     }
 }

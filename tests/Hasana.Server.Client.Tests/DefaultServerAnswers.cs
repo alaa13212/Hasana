@@ -1,3 +1,4 @@
+using Hasana.Application.Pins;
 using Hasana.Application.About;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Activity;
@@ -576,8 +577,10 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService>(service => service.SetCompletedAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetDatesAsync(default!, default));
         server.Answer<IProjectService>(service => service.SetShiftModeAsync(default!, default));
-        server.Answer<IProjectService>(service => service.PinProjectAsync(0, default));
-        server.Answer<IProjectService>(service => service.UnpinProjectAsync(0, default));
+        server.Answer<IPinService, IReadOnlyList<PinListing>>(service => service.GetPinsAsync(default), []);
+        server.Answer<IPinService>(service => service.PinAsync(default!, default));
+        server.Answer<IPinService>(service => service.UnpinAsync(default, default));
+        server.Answer<IPinService>(service => service.MovePinAsync(default!, default));
     }
 
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)

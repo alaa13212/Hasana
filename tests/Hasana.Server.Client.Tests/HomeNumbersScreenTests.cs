@@ -62,6 +62,20 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         AssertFitsAPhone(home);
     }
 
+    [Theory]
+    [InlineData("en", "Nothing to count yet.")]
+    [InlineData("ar", "لا شيء للعدّ بعد.")]
+    public void A_team_with_nothing_to_count_says_so_in_place_of_a_row_of_zeros(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), [new TeamNumbers(DefaultServerAnswers.ART, "Art", 0, 0, 0, 0, 0, 0)]);
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal(words, home.Find("#team-numbers-none").TextContent.Trim());
+        Assert.Empty(home.FindAll("#team-number"));
+    }
+
     [Fact]
     public void A_retired_team_is_not_offered_to_the_Widget()
     {

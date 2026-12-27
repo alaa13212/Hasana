@@ -410,9 +410,9 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Nothing is late or due today. Late work", "Nothing waits on others.", "No drafts.")]
-    [InlineData("ar", "لا شيء متأخر أو مستحق اليوم. تظهر هنا", "لا شيء بانتظار الآخرين.", "لا توجد مسودات.")]
-    public void An_empty_Widget_says_so_and_what_will_show_there(string code, string today, string waiting, string drafts)
+    [InlineData("en", "Nothing is late or due today.", "Nothing waits on others.", "No drafts.")]
+    [InlineData("ar", "لا شيء متأخر أو مستحق اليوم.", "لا شيء بانتظار الآخرين.", "لا توجد مسودات.")]
+    public void An_empty_Widget_says_so(string code, string today, string waiting, string drafts)
     {
         UseLanguage(code);
 

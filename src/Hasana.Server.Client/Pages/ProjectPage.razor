@@ -1,6 +1,8 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits CalendarPageBase
 @implements IOpenProject
+@using Hasana.Application.Pins
+@using Hasana.Domain.Pins
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
@@ -26,7 +28,7 @@
 @inject ISelection Selection
 @inject IProjectOverviewService OverviewService
 @inject IRecentItems Recent
-@inject IPinnedProjects Pins
+@inject IPins Pins
 @inject IPageInView Page
 @inject IStringLocalizer<Strings> Localizer
 
@@ -49,7 +51,7 @@ else
                     <SectionName Id="project-name" Name="@detail.Name" Rename="@(detail.CanEdit ? name => EditAsync(new ProjectEditBase.ToName(ProjectId, name)) : null)" BoxLabel="@Localizer["ProjectName"]" RenameLabel="@Localizer["RenameProject"]" @bind-IsRenaming="_isRenaming"/>
                 </Title>
                 <Beside>
-                    <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
+                    <PinButton Subject="new PinSubject(PinKind.Project, ProjectId)" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
                 </Beside>
                 <Facts>
                     <ProjectTeamField Id="owned-by" Project="detail" OnEdit="EditAsync"/>
@@ -312,7 +314,11 @@ else
         return ActAsync(() => Task.WhenAll(_changes.MakeAsync(detail => detail.With(edit), () => sending.Value), _overview.MakeAsync(overview => overview.With(edit), () => sending.Value)));
     }
 
-    public Task PinAsync(bool isPinned) => ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
+    public Task PinAsync(bool isPinned)
+    {
+        PinSubject subject = new(PinKind.Project, ProjectId);
+        return ActAsync(() => isPinned ? Pins.PinAsync(PinListing.BeingPinned(subject, _changes.Shown!.Name)) : Pins.UnpinAsync(subject));
+    }
 
     protected override void OnInitialized()
     {

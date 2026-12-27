@@ -242,26 +242,22 @@ else
     /// <summary>The teams of <paramref name="person" />, each a link to its page, then the address they are written to.</summary>
     private RenderFragment FactsOf(PersonDetail person) => __builder =>
     {
-        if (person.Teams.Count > 0)
-        {
-            <span class="sr-only">@Localizer["Teams"]</span>
-        }
-        foreach (PersonTeam team in person.Teams)
-        {
-            @if (team != person.Teams[0])
-            {
-                <span aria-hidden="true">·</span>
-            }
-            <a class="person-team link link-hover" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a>
-        }
-        if (person.Email.Length > 0)
-        {
-            @if (person.Teams.Count > 0)
-            {
-                <span aria-hidden="true">·</span>
-            }
-            <a id="person-email" class="link link-hover" href="mailto:@person.Email" dir="ltr">@person.Email</a>
-        }
+        <div class="dotted-facts">
+            <div class="dotted-facts-line">
+                @if (person.Teams.Count > 0)
+                {
+                    <span class="sr-only">@Localizer["Teams"]</span>
+                }
+                @foreach (PersonTeam team in person.Teams)
+                {
+                    <span class="dotted-fact"><a class="person-team link link-hover" href="@TeamLink.PathOf(team.Id)"><UserText Text="@team.Name"/></a></span>
+                }
+                @if (person.Email.Length > 0)
+                {
+                    <span class="dotted-fact"><a id="person-email" class="link link-hover" href="mailto:@person.Email" dir="ltr">@person.Email</a></span>
+                }
+            </div>
+        </div>
     };
 
     private RenderFragment Rows(IReadOnlyList<PersonTaskRow> rows) =>

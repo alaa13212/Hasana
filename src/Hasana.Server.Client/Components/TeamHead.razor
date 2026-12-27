@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Domain.Pins
 @using Hasana.Application.Intake
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
@@ -11,6 +12,9 @@
     <Title>
         <SectionName Id="team-name" Name="@Name" Rename="@(Team.Rights.Has(TeamRight.ManageMembers) ? RenameAsync : null)" BoxLabel="@Localizer["TeamName"]" RenameLabel="@Localizer["RenameTeam"]" @bind-IsRenaming="_isRenaming"/>
     </Title>
+    <Beside>
+        <PinButton Subject="new PinSubject(PinKind.Team, Team.Id)" Name="@Name"/>
+    </Beside>
     <Facts>
         @if (Standing is { } standing)
         {

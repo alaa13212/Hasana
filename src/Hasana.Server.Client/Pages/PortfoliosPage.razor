@@ -3,16 +3,20 @@
 @using System.Globalization
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
+@using Hasana.Application.Pins
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Domain.Pins
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Navigation
 @using Hasana.Server.Client.Palette
 @inject IPortfolioService PortfolioService
 @inject ITeamService TeamService
+@inject IPins Pins
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -147,8 +151,21 @@
             EntryOf("ViewTimeline", IconName.Timeline, PortfolioLink.TimelinePathOf(portfolio.Id)),
             EntryOf("Workload", IconName.Table, WorkloadPage.PortfolioPathOf(portfolio.Id)),
             EntryOf("ViewReport", IconName.Report, PortfolioReportPage.PathOf(portfolio.Id)),
+            PinEntryOf(portfolio),
         ])
         : null;
+
+    /// <summary>What pins <paramref name="portfolio" /> to the menu, or unpins it.</summary>
+    private PaletteEntry PinEntryOf(PortfolioSummary portfolio)
+    {
+        PinSubject subject = new(PinKind.Portfolio, portfolio.Id);
+        bool isPinned = Pins.IsPinned(subject) == true;
+        return PaletteEntry.OfWords(Localizer, isPinned ? "Unpin" : "Pin") with
+        {
+            Icon = IconName.Pin,
+            ActAsync = () => ActAsync(() => isPinned ? Pins.UnpinAsync(subject) : Pins.PinAsync(PinListing.BeingPinned(subject, portfolio.Name)), shouldReload: false),
+        };
+    }
 
     /// <summary>What opens the page of a portfolio at <paramref name="path" />.</summary>
     private PaletteEntry EntryOf(string key, IconName icon, string path) => PaletteEntry.OfWords(Localizer, key) with

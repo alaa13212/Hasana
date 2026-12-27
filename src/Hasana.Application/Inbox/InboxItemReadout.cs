@@ -11,6 +11,9 @@ public readonly record struct InboxItemReadout(string Text, long? PageProjectId,
     /// <summary>The name of the project <c>PageProjectId</c> names; null for none.</summary>
     public string? PageProjectName { get; init; }
 
+    /// <summary>The note the Review round it is about was asked with; null for none.</summary>
+    public string? Note { get; init; }
+
     /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
     public InboxGroupView? Group { get; init; }
 
