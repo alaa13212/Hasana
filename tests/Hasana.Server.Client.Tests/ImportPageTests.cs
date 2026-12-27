@@ -379,11 +379,13 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.")]
-    [InlineData("ar", "بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.")]
-    public void A_load_whose_link_step_failed_with_no_link_between_tasks_left_says_so_without_a_list(string code, string failed)
+    [InlineData("en", "What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.", false)]
+    [InlineData("en", "What the import added was kept, but some of its links to Asana tasks and projects could not be written as mentions.", true)]
+    [InlineData("ar", "بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.", false)]
+    [InlineData("ar", "بقي ما أضافه الاستيراد، لكن تعذّرت كتابة بعض روابطه إلى مهام Asana ومشاريعها إشاراتٍ.", true)]
+    public void A_load_whose_link_step_failed_with_no_link_to_show_says_so_without_a_list(string code, string failed, bool hasMore)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Failed, EndedAt = LOAD.StartedAt };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Failed, EndedAt = LOAD.StartedAt, UnmadeLinks = new UnmadeImportLinks([], hasMore) };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 

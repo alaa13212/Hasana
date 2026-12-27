@@ -71,10 +71,10 @@
                             </span>
                         </ItemTemplate>
                     </ItemList>
-                }
-                @if (load.UnmadeLinks.HasMore)
-                {
-                    <p id="import-unmade-more" class="text-muted text-sm">@Localizer["AsanaImportUnmadeMore", UnmadeImportLinks.MAX_SHOWN]</p>
+                    @if (load.UnmadeLinks.HasMore)
+                    {
+                        <p id="import-unmade-more" class="text-muted text-sm">@Localizer["AsanaImportUnmadeMore", UnmadeImportLinks.MAX_SHOWN]</p>
+                    }
                 }
             }
         </div>
