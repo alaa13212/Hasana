@@ -1,4 +1,6 @@
+using Hasana.Application.HomePages;
 using Hasana.Application.Intake;
+using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -28,6 +30,17 @@ public static class TaskListChanges
     /// <summary>The Intakes with <paramref name="change" /> made to its task.</summary>
     public static IReadOnlyList<IntakeGroup> WithRow(this IReadOnlyList<IntakeGroup> groups, RowChange change) =>
         groups.Select(group => change.IsRemoval ? group.Without(new HashSet<long> { change.TaskId }) : group.Changing(row => row.Id == change.TaskId ? row.With(change.Make(TaskRow.Of(row))) : row)).ToList();
+
+    /// <summary>The tasks that wait on others with <paramref name="change" /> made to its task, which leaves once it is closed.</summary>
+    public static WaitingTasks WithRow(this WaitingTasks waiting, RowChange change)
+    {
+        IReadOnlyList<WaitingTask> tasks = waiting.Tasks.Changing(task => task.Row.Task.Id != change.TaskId ? task : change.IsRemoval || change.IsClosing ? null : task with { Row = task.Row.With(change.Make(task.Row.Task)) });
+        return new WaitingTasks(waiting.TotalCount - waiting.Tasks.Count + tasks.Count, tasks);
+    }
+
+    /// <summary>The deadlines with <paramref name="change" /> made to its task, which leaves once it is closed.</summary>
+    public static WidgetDeadlines WithRow(this WidgetDeadlines deadlines, RowChange change) =>
+        deadlines with { Items = deadlines.Items.Changing(item => item.Task?.Id != change.TaskId ? item : change.IsRemoval || change.IsClosing ? null : item.With(change.Make(item.Task!))) };
 
     /// <summary>The Intakes with what <paramref name="made" /> of the open task changes of its row.</summary>
     public static IReadOnlyList<IntakeGroup> Following(this IReadOnlyList<IntakeGroup> groups, MadeChange<TaskDetail> made) =>

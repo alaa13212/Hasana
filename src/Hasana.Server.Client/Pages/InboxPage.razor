@@ -810,12 +810,12 @@
 
     private Task RestoreAsync(IReadOnlyList<InboxRow> rows) => PutAwayAsync(rows, new InboxMove([InboxView.All, .. FEED_VIEWS], picks => Inbox.RestoreRowsAsync(new InboxRowsForm { Rows = picks }, CancellationToken.None)));
 
-    /// <summary>Puts what <paramref name="put" /> holds back in its queues, and at once in the view it was put away from when that is a feed.</summary>
-    private async Task PutBackAsync(PutAwayItems put)
+    /// <summary>Shows what <paramref name="put" /> holds back in the view it was put away from while <paramref name="undoing" /> puts it back, when that is a feed.</summary>
+    private async Task PutBackAsync(PutAwayItems put, Task undoing)
     {
         bool wasInFeed = put.View == InboxView.All || QueueOf(put.View) is not null;
-        await _contents.MakeAsync(contents => wasInFeed ? contents.WithBack(put.View, put.Items) : contents, () => InPartsAsync(put.Picks, form => Inbox.RestoreRowsAsync(form, CancellationToken.None)));
-        await InvokeAsync(ReloadAsync);
+        await _contents.FollowAsync(contents => wasInFeed ? contents.WithBack(put.View, put.Items) : contents, undoing);
+        await ReadAfterAsync(undoing);
     }
 
     /// <summary>Sends <paramref name="picks" />, as many at a time as one form takes.</summary>
@@ -861,7 +861,7 @@
     {
         await move.SendAsync(put.Picks);
         if (move.Words is { } words)
-            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => PutBackAsync(put)));
+            UndoOffers.Offer(UndoOffer.OfArrangement(words, () => InPartsAsync(put.Picks, form => Inbox.RestoreRowsAsync(form, CancellationToken.None))) with { OnUndo = undoing => PutBackAsync(put, undoing) });
     }
 
     /// <summary>A move of rows to other views, <paramref name="Places" />, and what sends it.</summary>

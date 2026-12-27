@@ -95,6 +95,9 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
     /// <summary>Moves a task to a status by its check.</summary>
     protected virtual Task SetStatusAsync(StatusRequest request) => ActAsync(() => _source.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request)));
 
+    /// <summary>Shows <paramref name="change" /> in the Calendar view at once and runs <paramref name="send" />, taking it back when that fails.</summary>
+    protected Task MakeOnCalendarAsync(RowChange change, Func<Task> send) => _source.MakeRowAsync(change, send);
+
     /// <summary>Shows a change of the open task in the Calendar view at once.</summary>
     protected Task FollowOnCalendarAsync(MadeChange<TaskDetail> made) => _source.FollowRowAsync(RowChange.From(made), made.Sending);
 }

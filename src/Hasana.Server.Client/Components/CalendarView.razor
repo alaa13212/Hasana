@@ -105,7 +105,7 @@
         <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_contents.Unscheduled" LandingId="_landing?.Held.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
 </div>
-<CalendarDragger @ref="_dragger" Tasks="_contents.Tasks.Concat(_contents.Unscheduled)" @bind-Landing="_landing" OnChanged="OnChanged"/>
+<CalendarDragger @ref="_dragger" Tasks="_contents.Tasks.Concat(_contents.Unscheduled)" @bind-Landing="_landing" MakeAtOnce="MakeAtOnce" OnChanged="OnChanged"/>
 <Modal Id="@DAY_DIALOG_ID" Title="@(_listed?.ToWeekdayDayAndMonth() ?? string.Empty)" HoldsUndo="_isListOpen" OnClosed="CloseListAsync">
     @if (_isListOpen)
     {
@@ -160,6 +160,10 @@
     /// <summary>What adds a task on a day; null where the reader adds none.</summary>
     [Parameter]
     public RenderFragment<CalendarAdding>? AddForm { get; set; }
+
+    /// <summary>Shows a change of a task's row at once and sends it; null for tasks that change once they are read again.</summary>
+    [Parameter]
+    public Func<RowChange, Func<Task>, Task>? MakeAtOnce { get; set; }
 
     /// <summary>What the calendar shows at a time.</summary>
     [Parameter]

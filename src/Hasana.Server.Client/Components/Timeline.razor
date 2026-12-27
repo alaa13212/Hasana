@@ -97,7 +97,7 @@
                 <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_unscheduled" LandingId="_landing?.Task.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnToggle="ToggleAsync"/>
             }
         </div>
-        <TimelineScheduler @ref="_scheduler" Tasks="_unscheduled" Scale="scale" @bind-Landing="_landing" Save="SaveAsync" OnRefused="landing => _note?.ShowWhyStill(landing.Task, landing.At)"/>
+        <TimelineScheduler @ref="_scheduler" Tasks="_unscheduled" Scale="scale" @bind-Landing="_landing" Save="DateAsync" OnRefused="landing => _note?.ShowWhyStill(landing.Task, landing.At)"/>
         <TimelineNote @ref="_note"/>
         @if (Refusal is not null)
         {
@@ -250,19 +250,18 @@ else
         }
     }
 
-    /// <summary>Saves the dates <paramref name="bar" /> is drawn on and lets it go.</summary>
-    private async Task SaveAsync(TimelineBar bar, TimelineDrag drag)
+    /// <summary>Gives the task of <paramref name="bar" /> the dates it is drawn on at once, lets the bar go and saves them.</summary>
+    private Task SaveAsync(TimelineBar bar, TimelineDrag drag)
     {
-        try
-        {
-            if (bar.Moved?.ChangeFrom(bar.Task.Row) is { } change)
-                await SaveAsync(() => UndoableDates.ChangeAsync(bar.Task.Row.Name, change), drag.Point);
-        }
-        finally
-        {
-            bar.LetGo();
-        }
+        (TaskRow row, TimelineTask? moved) = (bar.Task.Row, bar.Moved);
+        Task saving = moved?.ChangeFrom(row) is { } change ? DateAsync(DatesChange.Of(row, change), moved.Dates, drag.Point) : Task.CompletedTask;
+        bar.LetGo();
+        return saving;
     }
+
+    /// <summary>Shows the task of <paramref name="change" /> on <paramref name="dates" /> at once and saves them, saying <paramref name="at" /> a place when they could not be saved.</summary>
+    private Task DateAsync(DatesChange change, DateRange dates, TimelinePoint at) =>
+        SaveAsync(() => Changes.MakeRowAsync(new RowChange(change.Form.TaskId, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(change)), at);
 
     /// <summary>Runs <paramref name="save" />, which saves what was dropped <paramref name="at" /> a place, saying there when it could not be saved.</summary>
     private async Task SaveAsync(Func<Task> save, TimelinePoint at)

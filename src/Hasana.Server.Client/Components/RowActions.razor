@@ -7,6 +7,7 @@
 @using Hasana.Server.Client.Extensions
 @inject ITaskService Tasks
 @inject IQuickTaskActions QuickActions
+@inject IShownBefore Before
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 
@@ -64,13 +65,18 @@
 
     private async Task RunAsync(TaskAction action, TaskStanding standing)
     {
-        await QuickActions.RunAsync(action, standing);
+        await SendAsync(action, standing);
         if (DoneKeyOf(action, standing) is { } done)
             Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
     }
+
+    /// <summary>Runs <paramref name="action" />, whose new status every list of the task shows at once.</summary>
+    private Task SendAsync(TaskAction action, TaskStanding standing) => action.StatusOf is { } statusOf
+        ? Before.MakeRowAsync(RowChange.From(StatusRequest.From(standing.Task, statusOf(standing))), () => QuickActions.RunAsync(action, standing))
+        : QuickActions.RunAsync(action, standing);
 
     /// <summary>The key of the words for what was done to the task as <paramref name="standing" /> showed it before; null for what another message says.</summary>
     private static string? DoneKeyOf(TaskAction action, TaskStanding standing) => action switch

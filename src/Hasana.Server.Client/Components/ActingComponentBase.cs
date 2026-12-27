@@ -152,6 +152,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         return _pendingReload;
     }
 
+    /// <summary>Reads the component's data again once <paramref name="undoing" /> has undone a change of it.</summary>
+    protected async Task ReadAfterAsync(Task undoing)
+    {
+        await undoing;
+        await InvokeAsync(ReloadAsync);
+    }
+
     /// <summary>
     ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, which is said on whatever page shows once the component has left, reads the changed data once and tells its parent.
     ///     With <paramref name="shouldReload" /> false, only a reload asked for meanwhile is made, after the change has returned.

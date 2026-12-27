@@ -129,6 +129,17 @@ public sealed record TaskDetail(
     /// <summary>The task moved to <paramref name="status" />.</summary>
     public TaskDetail MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, IsLate = IsLate && !status.IsClosed() };
 
+    /// <summary>The task with the status, assignee and dates that differ between <paramref name="before" /> and <paramref name="after" />, two rows of it.</summary>
+    public TaskDetail Following(TaskRow before, TaskRow after) => this with
+    {
+        Status = after.Status == before.Status ? Status : after.Status,
+        StatusName = after.Status == before.Status ? StatusName : after.StatusName,
+        Assignee = after.Assignee == before.Assignee ? Assignee : after.Assignee,
+        StartDate = after.StartDate == before.StartDate ? StartDate : after.StartDate,
+        DueDate = after.DueDate == before.DueDate ? DueDate : after.DueDate,
+        IsLate = after.IsLate == before.IsLate ? IsLate : after.IsLate,
+    };
+
     /// <summary>The task under another <paramref name="name" />.</summary>
     public TaskDetail Renamed(string name) => this with { Name = name };
 

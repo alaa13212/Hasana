@@ -97,6 +97,21 @@ public sealed record TaskRow(
         Likes = After((before.Likes, after.Likes), Likes),
     };
 
+    /// <summary>The row with what differs between <paramref name="before" /> and <paramref name="after" />, two rows of its task.</summary>
+    public TaskRow Following(TaskRow before, TaskRow after) => this with
+    {
+        Name = After((before.Name, after.Name), Name),
+        Status = After((before.Status, after.Status), Status),
+        StatusName = After((before.StatusName, after.StatusName), StatusName),
+        Assignee = After((before.Assignee, after.Assignee), Assignee),
+        AssigneeTeamName = After((before.AssigneeTeamName, after.AssigneeTeamName), AssigneeTeamName),
+        IsToReassign = After((before.IsToReassign, after.IsToReassign), IsToReassign),
+        StartDate = After((before.StartDate, after.StartDate), StartDate),
+        DueDate = After((before.DueDate, after.DueDate), DueDate),
+        IsLate = After((before.IsLate, after.IsLate), IsLate),
+        IsInIntake = After((before.IsInIntake, after.IsInIntake), IsInIntake),
+    };
+
     /// <summary>What the task has after <paramref name="change" /> when that differs from what it had before; else <paramref name="own" />.</summary>
     private static T After<T>((T Before, T After) change, T own) => EqualityComparer<T>.Default.Equals(change.Before, change.After) ? own : change.After;
 }

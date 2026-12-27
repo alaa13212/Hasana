@@ -33,7 +33,7 @@ internal sealed class QuickTaskActions(
             { StatusOf: { } statusOf } => undoOffers.SetStatusAsync(tasks, StatusRequest.From(task, statusOf(standing))),
             { Shortcut: Shortcut.AssignToMe } when task.Triage.CanClaim => triage.ClaimAsync(new TriagedTask(task.Id, task.Name), standing.PersonId),
             { Shortcut: Shortcut.AssignToMe } when task.IsTriageAwaited() => triage.AcceptAsync(new TriagedTask(task.Id, task.Name), standing.OwnChoice!.Value.FormFor(task.Id)),
-            { Shortcut: Shortcut.AssignToMe } => assignments.AssignAsync(task.Name, standing.OwnChoice!.Value.FormFor(task.Id)),
+            { Shortcut: Shortcut.AssignToMe } => assignments.AssignAsync(new TaskAssignment(task.Name, standing.OwnChoice!.Value.FormFor(task.Id)) { AssigneeName = standing.Candidates.NameOf(standing.OwnChoice.Value) }),
             { Shortcut: Shortcut.FollowTask } when task.IsFollowing => followers.UnfollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.FollowTask } => followers.FollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.LikeTask } => likes.SetLikeAsync(new LikeForm { Kind = LikedKind.Task, ItemId = task.Id, IsLiked = !task.Likes.IsLiked }, CancellationToken.None),

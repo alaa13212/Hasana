@@ -29,6 +29,9 @@ public sealed record AssignmentChangeResult
     /// <summary>The Due date change and dependent shifts the assignment made, if any.</summary>
     public DateChangeResult? Dates { get; init; }
 
+    /// <summary>What assigning a task to the person named <paramref name="name" /> is expected to give, before the server says what undoes it.</summary>
+    public static AssignmentChangeResult Expected(string name) => new() { AssigneeName = name };
+
     /// <summary>The result of an assignment that offers no Undo, with the Due date change it made, null for none.</summary>
     public static AssignmentChangeResult WithoutUndo(DateChangeResult? dates) => new() { Dates = dates };
 

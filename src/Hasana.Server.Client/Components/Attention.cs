@@ -1,5 +1,6 @@
 using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
 
@@ -8,6 +9,11 @@ namespace Hasana.Server.Client.Components;
 /// <summary>What the Today strip and Up next are made of: what the person should see to today, their My Tasks and the Intakes they triage.</summary>
 public sealed record Attention(TodayView Today, MyTasks Mine, IReadOnlyList<IntakeGroup> Intake)
 {
+    /// <summary>The same with <paramref name="change" /> made to its task, which leaves once it is closed.</summary>
+    public Attention WithRow(RowChange change) => change is { IsRemoval: false, IsClosing: false }
+        ? this with { Mine = Mine.WithRow(change), Today = Today.Settling(change.TaskId, change.Settled) }
+        : new Attention(Today.Without(change.TaskId), Mine.WithRow(RowChange.RemovalOf(change.TaskId)), Intake.WithRow(RowChange.RemovalOf(change.TaskId)));
+
     /// <summary>The lines of the Today strip, in order.</summary>
     public IReadOnlyList<AttentionLine> TodayLines(IStringLocalizer<Strings> localizer) =>
     [

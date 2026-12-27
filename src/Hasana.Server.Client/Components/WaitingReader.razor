@@ -2,6 +2,7 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.MyWork
 @using Hasana.Application.Search
+@using Hasana.Server.Client.Extensions
 @inject IMyWorkService MyWork
 
 <RefusalAlert Refusal="Refusal"/>
@@ -12,17 +13,28 @@
     /// <summary>The address that lists every task of the person's that waits on others.</summary>
     public static readonly string ALL_HREF = SearchAddress.Write(SearchQuery.ByFilter(ReadyFilters.WaitingOnOthers()));
 
-    /// <summary>Runs with the person's tasks that wait on others each time they are read.</summary>
+    private readonly ShownWithChanges<WaitingTasks> _waiting;
+
+    /// <summary>Runs with the person's tasks that wait on others each time they are read or a change of them is shown.</summary>
     [Parameter, EditorRequired]
     public EventCallback<WaitingTasks> OnRead { get; set; }
 
     /// <summary>Reads the tasks again after one was changed on the page.</summary>
     public Task RefreshAsync() => ReloadAsync();
 
-    protected override bool ShouldShowRecent => true;
+    public WaitingReader() => _waiting = new ShownWithChanges<WaitingTasks>(TellRead) { WithRow = TaskListChanges.WithRow };
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _waiting.Resume(Before, nameof(WaitingReader));
+        return LoadAsync();
+    }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        await OnRead.InvokeAsync(await MyWork.GetWaitingTasksAsync(new WaitingTasksQuery { Count = MOST_SHOWN }, cancellationToken));
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await _waiting.ReadAsync(() => MyWork.GetWaitingTasksAsync(new WaitingTasksQuery { Count = MOST_SHOWN }, cancellationToken));
+        await OnRead.InvokeAsync(_waiting.Shown);
+    }
+
+    private void TellRead() => _ = OnRead.InvokeAsync(_waiting.Shown);
 }

@@ -1,5 +1,6 @@
 using Hasana.Application.MyWork;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Components;
@@ -13,16 +14,33 @@ public readonly record struct RowChange(long TaskId, Func<TaskRow, TaskRow> Make
     /// <summary>Whether the task leaves the list.</summary>
     public bool IsRemoval { get; private init; }
 
+    /// <summary>Whether the change closes the task.</summary>
+    public bool IsClosing { get; private init; }
+
+    /// <summary>Whether the change reaches no other task, whose changes then need not wait for it.</summary>
+    public bool IsAlone { get; private init; }
+
     /// <summary>The task with <paramref name="taskId" /> leaving the list.</summary>
     public static RowChange RemovalOf(long taskId) => new(taskId, row => row) { IsRemoval = true };
 
     /// <summary>The move of a task to the status <paramref name="request" /> asks for.</summary>
-    public static RowChange From(StatusRequest request) => new(request.TaskId, row => row.MovedTo(request.Status));
+    public static RowChange From(StatusRequest request) => new(request.TaskId, row => row.MovedTo(request.Status)) { IsAlone = true, IsClosing = request.Status.IsClosed() };
+
+    /// <summary>What undoing <paramref name="change" /> of a row makes of it where it was read since; null when the row before is not known.</summary>
+    public static RowChange? UndoingOf(SentRowChange change)
+    {
+        if (change.Before is not { } before)
+            return null;
+
+        TaskRow after = change.Row.MadeTo(before);
+        return new RowChange(change.Row.TaskId, row => row.Following(after, before));
+    }
 
     /// <summary>What <paramref name="made" />, a change of the open task, makes of its row.</summary>
     public static RowChange From(MadeChange<TaskDetail> made) => new(made.After.Id, row => row.Following(made.Before, made.After))
     {
         IsRemoval = made.After.IsBeingDeleted,
+        IsClosing = made.After.Status.IsClosed() && !made.Before.Status.IsClosed(),
         Settled =
         [
             .. made.Before.IsReviewAwaited() && !made.After.IsReviewAwaited() ? [OwedKind.Review] : Array.Empty<OwedKind>(),

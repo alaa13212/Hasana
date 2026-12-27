@@ -26,6 +26,9 @@ public sealed record WidgetDeadline(DeadlineKind Kind, long ItemId, string Name,
             CanChange = readout.CanChange,
         };
 
+    /// <summary>The Due date of the same task as <paramref name="task" /> has it.</summary>
+    public WidgetDeadline With(TaskRow task) => this with { Task = task };
+
     /// <summary>What <paramref name="item" /> has due.</summary>
     public static WidgetDeadline Of(WidgetDeadlineItem item, (DeadlineKind Kind, DateOnly Day) due) =>
         new(due.Kind, item.Id, item.Name, due.Day, item.Owner is null ? null : PersonSummary.From(item.Owner), item.TeamName);

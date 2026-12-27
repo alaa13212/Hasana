@@ -50,7 +50,7 @@ else
     {
         PersonSummary? person = form.PersonId is { } personId ? PersonSummary.Named(personId, _candidates.NameOf(new AssigneeChoice(personId, form.TeamId))) : null;
         string? teamName = _candidates.TeamNameOf(form.TeamId);
-        return Editing!.AssignAsync(new TaskAssignment(Task.Name, form) { RowOnceMade = row => row.AssignedTo(person, teamName) });
+        return Editing!.AssignAsync(new TaskAssignment(Task.Name, form) { RowOnceMade = row => row.AssignedTo(person, teamName), AssigneeName = person?.Name });
     }
 
     /// <summary>Reads the task and whom it can go to as the picker opens.</summary>

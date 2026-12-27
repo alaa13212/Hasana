@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 
 namespace Hasana.Server.Client.Components;
 
@@ -97,14 +98,15 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
         if (onMade is null)
             _before?.ForgetLike<T>(State);
 
-        return SendAsync(make, send);
+        return SendAsync(new ShownChange<T>(make, new SentChange()), send);
     }
 
     /// <summary>Does what <see cref="MakeAsync" /> does with <paramref name="change" /> of a task's row, which everything kept that shows the task then shows too.</summary>
     public Task MakeRowAsync(RowChange change, Func<Task> send)
     {
-        Task sending = SendAsync(shown => _withRow!(shown, change), send);
-        _before?.Follow(new SentRowChange(change, sending), State);
+        TaskRow? before = State.FindRow(change.TaskId);
+        Task sending = SendAsync(new ShownChange<T>(shown => _withRow!(shown, change), new SentChange()) { TaskId = change.IsAlone ? change.TaskId : null }, send);
+        _before?.Follow(new SentRowChange(change, sending) { Before = before }, State);
         return sending;
     }
 
@@ -135,19 +137,44 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
     }
 
     /// <summary>Shows <paramref name="make" /> at once for a change that something else sends as <paramref name="sending" /> and tells the refusal of, and takes it back when that fails.</summary>
-    public Task FollowAsync(Func<T, T> make, Task sending) => Task.WhenAny(MakeAsync(make, () => sending));
+    public Task FollowAsync(Func<T, T> make, Task sending)
+    {
+        if (onMade is null)
+            _before?.ForgetLike<T>(State);
+
+        return FollowSendingAsync(make, sending);
+    }
 
     /// <summary>Does what <see cref="FollowAsync" /> does with <paramref name="change" /> of a task's row, which everything kept that shows the task then shows too.</summary>
-    public Task FollowRowAsync(RowChange change, Task sending) => Task.WhenAny(MakeRowAsync(change, () => sending));
+    public Task FollowRowAsync(RowChange change, Task sending)
+    {
+        TaskRow? before = State.FindRow(change.TaskId);
+        Task following = FollowSendingAsync(shown => _withRow!(shown, change), sending);
+        _before?.Follow(new SentRowChange(change, sending) { Before = before }, State);
+        return following;
+    }
 
-    private Task SendAsync(Func<T, T> make, Func<Task> send)
+    private Task FollowSendingAsync(Func<T, T> make, Task sending)
     {
         T? before = Shown;
-        Task sending = State.SendAsync(make, send);
+        State.Follow(make, sending);
+        TellMade(before, sending);
+        return Task.WhenAny(sending);
+    }
+
+    private Task SendAsync(ShownChange<T> change, Func<Task> send)
+    {
+        T? before = Shown;
+        Task sending = State.SendAsync(change, send);
+        TellMade(before, sending);
+        return sending;
+    }
+
+    /// <summary>Tells of a change made to what showed as <paramref name="before" />, unless nothing did.</summary>
+    private void TellMade(T? before, Task sending)
+    {
         if (before is not null)
             onMade?.Invoke(new MadeChange<T>(before, Shown!, sending));
-
-        return sending;
     }
 
     /// <summary>Shows <paramref name="read" />, the read of which began at <paramref name="began" />, and keeps it.</summary>

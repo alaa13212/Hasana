@@ -14373,4 +14373,7 @@
   <data name="ChangeTakenBack" xml:space="preserve">
     <value>Your last change was not saved: {0}</value>
   </data>
+  <data name="NotUndone" xml:space="preserve">
+    <value>Your last change was not undone: {0}</value>
+  </data>
 </root>

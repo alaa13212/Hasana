@@ -866,7 +866,7 @@
         Make(TaskAssigned(form), () => _assignmentForms.AssignAsync(asked, () => SendAssignmentAsync(asked)));
     }
 
-    private TaskAssignment Asked(AssignTaskForm form) => new(Shown!.Name, form);
+    private TaskAssignment Asked(AssignTaskForm form) => new(Shown!.Name, form) { AssigneeName = form.PersonId is { } personId ? Candidates.NameOf(new AssigneeChoice(personId, form.TeamId)) : null };
 
     /// <summary>What assigning the task as <paramref name="form" /> asks makes of it.</summary>
     private Func<TaskDetail, TaskDetail> TaskAssigned(AssignTaskForm form)
@@ -876,7 +876,7 @@
         return task => task.AssignedTo(person, team);
     }
 
-    private Task SendAssignmentAsync(TaskAssignment asked) => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form));
+    private Task SendAssignmentAsync(TaskAssignment asked) => _assignmentForms.OfferIfRequiredAsync(asked, () => UndoableAssignments.AssignAsync(asked));
 
     /// <summary>What <paramref name="action" />, which asks for no answer, makes of the task.</summary>
     private Func<TaskDetail, TaskDetail> MadeBy(TaskAction action, TaskStanding standing) => action switch

@@ -12,7 +12,6 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -184,12 +183,11 @@ public sealed class IntakePageTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Undoing_an_assignment_puts_the_request_back_in_its_place()
+    public void Undoing_an_assignment_puts_the_request_back_in_its_place()
     {
         UseLanguage("en");
         AnswerTwoRequests();
-        List<UndoOffer> offers = [];
-        Services.GetRequiredService<IUndoOffers>().Offered += Collect;
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         Guid token = Guid.NewGuid();
         Server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), AssignmentChangeResult.NONE with { UndoToken = token });
         IRenderedComponent<IntakePage> page = Show();
@@ -198,16 +196,12 @@ public sealed class IntakePageTests : LocalisedContextBase
         Triage(page, "assign");
         Assert.Contains("5 open", page.Find("#member-load-1-7").TextContent);
 
-        Task undoing = page.InvokeAsync(Assert.Single(offers).PutBack!);
+        message.WaitForElement("#undo-button").Click();
 
         Assert.Equal(["intake-task-21", "intake-task-22"], page.FindAll("#intake-tasks-1 li[id^=intake-task-]").Select(row => row.Id));
         Assert.Contains("4 open", page.Find("#member-load-1-7").TextContent);
         reading.SetResult([TwoRequests()]);
-        await undoing;
-        Assert.Equal(token, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default))));
-        return;
-
-        void Collect(object? sender, UndoOffer made) => offers.Add(made);
+        message.WaitForAssertion(() => Assert.Equal(token, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default)))));
     }
 
     [Fact]
