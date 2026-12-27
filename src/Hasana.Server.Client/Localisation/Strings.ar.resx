@@ -14409,4 +14409,34 @@
   <data name="AskedForInRound" xml:space="preserve">
     <value>المطلوب في الجولة {0}</value>
   </data>
+  <data name="SearchPlaceDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="SearchPlaceComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="SearchPlaceAttachment" xml:space="preserve">
+    <value>مرفق</value>
+  </data>
+  <data name="SearchPlaceReview" xml:space="preserve">
+    <value>مراجعة</value>
+  </data>
+  <data name="SearchPlaceDecision" xml:space="preserve">
+    <value>قرار</value>
+  </data>
+  <data name="SearchPlaceField" xml:space="preserve">
+    <value>حقل</value>
+  </data>
+  <data name="SearchNearElsewhere" xml:space="preserve">
+    <value>لا شيء هنا يطابق «{0}». وُجد في أماكن أخرى:</value>
+  </data>
+  <data name="SearchNearSimilar" xml:space="preserve">
+    <value>لا شيء يطابق «{0}». هذه أقرب النتائج:</value>
+  </data>
+  <data name="SearchFindsNothing" xml:space="preserve">
+    <value>لم يُعثر على شيء. جرّب كلمات أقل.</value>
+  </data>
+  <data name="SearchEverywhere" xml:space="preserve">
+    <value>ابحث في مساحة العمل كلها</value>
+  </data>
 </root>

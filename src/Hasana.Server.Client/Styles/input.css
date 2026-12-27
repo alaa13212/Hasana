@@ -3884,6 +3884,12 @@
     }
 
     /* Under a task that a Report's number counts, each of its reviews counted. */
+    .list-row > .found-excerpt {
+        grid-area: 2 / 1 / auto / -1;
+        flex: 1 0 100%;
+        padding-inline-start: var(--item-indent, 1.8rem);
+    }
+
     .list-row > .reported-reviews {
         grid-area: 2 / 1 / auto / -1;
         flex: 1 0 100%;
@@ -8360,7 +8366,7 @@
         white-space: nowrap;
     }
 
-    .search-find.is-closed > .search-find-name {
+    .search-find.is-closed .search-find-name {
         opacity: 0.65;
     }
 
@@ -8370,6 +8376,46 @@
         margin-inline-start: auto;
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
+    }
+
+    .search-find-words {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    /* Where a task has a word that its name lacks, under the name. */
+    .found-excerpt {
+        display: flex;
+        gap: 0.5rem;
+        min-inline-size: 0;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .found-excerpt > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .found-excerpt mark {
+        border-radius: 0.2rem;
+        background: color-mix(in oklab, var(--color-warning) 35%, transparent);
+        color: var(--color-base-content);
+    }
+
+    .found-place {
+        flex: none;
+        font-weight: 500;
+    }
+
+    .search-find-near {
+        padding: 0.4rem 0.6rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
     }
 
     .search-find-kind {

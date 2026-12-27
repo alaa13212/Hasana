@@ -14409,4 +14409,34 @@
   <data name="AskedForInRound" xml:space="preserve">
     <value>Asked for in round {0}</value>
   </data>
+  <data name="SearchPlaceDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="SearchPlaceComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="SearchPlaceAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="SearchPlaceReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="SearchPlaceDecision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="SearchPlaceField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="SearchNearElsewhere" xml:space="preserve">
+    <value>Nothing here matches “{0}”. Found elsewhere:</value>
+  </data>
+  <data name="SearchNearSimilar" xml:space="preserve">
+    <value>Nothing matches “{0}”. These come closest:</value>
+  </data>
+  <data name="SearchFindsNothing" xml:space="preserve">
+    <value>Nothing found. Try fewer words.</value>
+  </data>
+  <data name="SearchEverywhere" xml:space="preserve">
+    <value>Search the whole workspace</value>
+  </data>
 </root>

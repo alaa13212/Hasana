@@ -69,4 +69,29 @@ public sealed class SearchFoldingTests
         Assert.Empty(SearchFolding.Terms("  ,, ؟ "));
         Assert.Empty(SearchFolding.Terms(null));
     }
+
+    [Theory]
+    [InlineData("Add the refund window", "refund", "refund")]
+    [InlineData("Two Refunds due", "refund", "Refunds")]
+    [InlineData("See /docs/unrefunded", "refund", "unrefunded")]
+    [InlineData("It was refunded", "refunding", "refunded")]
+    [InlineData("Meet at the CAFÉ later", "cafe", "CAFÉ")]
+    [InlineData("مراجعة المرتجعات اليوم", "مرتجعات", "المرتجعات")]
+    [InlineData("صفحة مرتجعات", "المرتجعات", "مرتجعات")]
+    [InlineData("Room ٤٥", "45", "٤٥")]
+    public void A_word_is_found_where_it_is_written(string text, string typed, string expected)
+    {
+        Range? found = SearchFolding.Find(text, SearchFolding.Terms(typed).Single());
+
+        Assert.Equal(expected, text[found!.Value]);
+    }
+
+    [Theory]
+    [InlineData("Add the window", "refund")]
+    [InlineData("Fire alarm", "re")]
+    [InlineData("", "refund")]
+    public void A_word_that_is_not_there_is_not_found(string text, string typed)
+    {
+        Assert.Null(SearchFolding.Find(text, SearchFolding.Terms(typed).Single()));
+    }
 }

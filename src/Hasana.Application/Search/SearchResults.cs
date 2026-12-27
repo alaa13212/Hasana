@@ -8,6 +8,7 @@ namespace Hasana.Application.Search;
 
 /// <summary>What a search found, by kind.</summary>
 /// <param name="Remainder">What the list behind a Report's number leaves out; null for a search from no Report.</param>
+/// <param name="Near">What the tasks are when nothing is what the search asked for; null when they are what it asked for.</param>
 public sealed record SearchResults(
     SearchGroup<TaskResult> Tasks,
     SearchGroup<ProjectSummary> Projects,
@@ -16,17 +17,21 @@ public sealed record SearchResults(
     SearchGroup<RecordedDecisionResult> RecordedDecisions,
     SearchGroup<GoalSummary> Goals,
     SearchGroup<FormResult> Forms,
-    ReportRemainder? Remainder)
+    ReportRemainder? Remainder,
+    NearMatch? Near)
 {
     /// <summary>Results with nothing found.</summary>
     public static SearchResults Empty { get; } = new(SearchGroup<TaskResult>.Empty, SearchGroup<ProjectSummary>.Empty, SearchGroup<TeamSummary>.Empty, SearchGroup<PersonSummary>.Empty,
-        SearchGroup<RecordedDecisionResult>.Empty, SearchGroup<GoalSummary>.Empty, SearchGroup<FormResult>.Empty, null);
+        SearchGroup<RecordedDecisionResult>.Empty, SearchGroup<GoalSummary>.Empty, SearchGroup<FormResult>.Empty, null, null);
 
     /// <summary>Whether nothing of any kind was found.</summary>
     public bool IsEmpty => Tasks.Total + Projects.Total + Teams.Total + People.Total + RecordedDecisions.Total + Goals.Total + Forms.Total == 0;
 
     /// <summary>What a search of tasks alone found.</summary>
     public static SearchResults Of(SearchGroup<TaskResult> tasks) => Empty with { Tasks = tasks };
+
+    /// <summary>The tasks nearest to a search that found nothing; nothing when <paramref name="tasks" /> is empty.</summary>
+    public static SearchResults NearestOf(NearMatch near, SearchGroup<TaskResult> tasks) => tasks.Items.Count == 0 ? Empty : Empty with { Tasks = tasks, Near = near };
 
     /// <summary>What a search of projects alone found.</summary>
     public static SearchResults Of(SearchGroup<ProjectSummary> projects) => Empty with { Projects = projects };
