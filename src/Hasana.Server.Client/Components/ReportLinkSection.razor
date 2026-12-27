@@ -2,19 +2,19 @@
 @using Hasana.Server.Client.Reports
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Reports.Count > 0)
+@if (Lead is not null || Reports.Count > 0)
 {
     <PageSection Id="@Id" Heading="@Heading">
-        <ItemTable TItem="ReportLink" Class="report-list" Label="@Heading" Columns="[]" Items="Reports" EmptyText="@string.Empty" ItemKey="report => report.Subject"
-                   ItemId="@(report => $"{Id}-{report.Key}")">
-            <ItemTemplate Context="report">
-                <span class="item-name">
-                    <NameTile ItemId="report.Subject.Id" Name="@report.Name" IsSmall="true"/>
-                    <a class="row-link font-medium" href="@report.Path" title="@report.Name"><UserText Text="@report.Name"/></a>
-                </span>
-                <span class="item-cell report-list-detail text-muted"><span class="truncate">@report.DetailIn(Localizer)</span></span>
-            </ItemTemplate>
-        </ItemTable>
+        <ul class="report-cards" aria-label="@Heading">
+            @Lead
+            @foreach (ReportLink report in Reports)
+            {
+                <ReportCard @key="report.Subject" Id="@($"{Id}-{report.Key}")" Href="@report.Path" Detail="@report.DetailIn(Localizer)">
+                    <Tile><NameTile ItemId="report.Subject.Id" Name="@report.Name"/></Tile>
+                    <ChildContent><UserText Text="@report.Name"/></ChildContent>
+                </ReportCard>
+            }
+        </ul>
     </PageSection>
 }
 
@@ -27,7 +27,11 @@
     [Parameter, EditorRequired]
     public string Heading { get; set; } = string.Empty;
 
-    /// <summary>The Reports it lists; the section is left out when there are none.</summary>
+    /// <summary>The Reports it lists; the section is left out when there are none and no <see cref="Lead" />.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ReportLink> Reports { get; set; } = [];
+
+    /// <summary>A card before those of the Reports; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
 }

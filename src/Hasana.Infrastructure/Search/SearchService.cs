@@ -30,7 +30,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, IReportNumberReader reportNumbers, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, ITaskAccess access, IReportNumberReader reportNumbers, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
     /// <summary>How many of the tasks behind a number of a Report are looked up at once.</summary>
     private const int REPORTED_PER_BATCH = 500;
@@ -153,9 +153,11 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
-        Dictionary<long, TaskRow> rows = (await taskRows.ReadRowsAsync(db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)), today, cancellationToken)).ToDictionary(row => row.Id);
+        IQueryable<TaskItem> found = db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id));
+        Dictionary<long, TaskRow> rows = (await taskRows.ReadRowsAsync(found, today, cancellationToken)).ToDictionary(row => row.Id);
+        IReadOnlySet<long> changeable = await access.FindChangeableAsync(found, cancellationToken);
         return shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id))
-            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id), tasks.Reported?[id]))).ToList();
+            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id), changeable.Contains(id), tasks.Reported?[id]))).ToList();
     }
 
     /// <summary>The projects the searcher may read that have every word and pass <paramref name="passing" />, null passing every one.</summary>

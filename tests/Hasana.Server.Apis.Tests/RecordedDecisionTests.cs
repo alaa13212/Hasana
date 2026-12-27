@@ -252,8 +252,11 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.False(tab.CanRecord);
         Assert.True((await TabAsync(_mona)).CanRecord);
         Assert.Equal([older], (await TabAsync(_omar, new ProjectDecisionsQuery { Text = "cheaper" })).Items.Select(entry => entry.Recorded!.Id));
-        Assert.Equal([older], (await TabAsync(_omar, new ProjectDecisionsQuery { DeciderId = _lina.Id })).Items.Where(entry => entry.Recorded is not null).Select(entry => entry.Recorded!.Id));
+        Assert.Equal([older], (await TabAsync(_omar, new ProjectDecisionsQuery { DeciderIds = [_lina.Id] })).Items.Where(entry => entry.Recorded is not null).Select(entry => entry.Recorded!.Id));
         Assert.Equal([newer], (await TabAsync(_omar, new ProjectDecisionsQuery { Source = "hero" })).Items.Where(entry => entry.Recorded is not null).Select(entry => entry.Recorded!.Id));
+        Assert.Contains(newer, (await TabAsync(_omar, new ProjectDecisionsQuery { Text = "hero" })).Items.Select(entry => entry.Recorded?.Id ?? 0));
+        Assert.Equal([newer, older], (await TabAsync(_omar, new ProjectDecisionsQuery { Origin = DecisionOrigin.Recorded })).Items.Select(entry => entry.Recorded!.Id));
+        Assert.NotNull(Assert.Single((await TabAsync(_omar, new ProjectDecisionsQuery { Origin = DecisionOrigin.Request })).Items).Asked);
         Assert.Equal(newer, (await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetOverviewAsync(_project, Ct)).Decisions[0].Recorded!.Id);
     }
 

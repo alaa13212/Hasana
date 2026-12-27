@@ -45,7 +45,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.Equal(fields, pane.Find(".task-fields").GetAttribute("aria-label"));
         Assert.Equal([tags, followers, projects, description, subtasks, attachments, activity], pane.FindAll("#task-pane h3").Select(heading => heading.TextContent.Trim()).SkipWhile(heading => heading != tags));
         Assert.Equal(follow, pane.Find("#follow-task").TextContent.Trim());
-        Assert.Equal(addToProject, pane.Find("#add-home-form button[type=submit]").TextContent);
+        Assert.Equal(addToProject, pane.Find("#add-home").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -132,30 +132,31 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Adding_the_task_to_a_project_offers_the_other_projects_and_their_sections()
+    public void Adding_the_task_to_a_project_offers_the_other_projects_and_adds_the_one_picked()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Equal(["Choose a project", "Launch"], pane.FindAll("#add-home-project option").Select(option => option.TextContent));
-        pane.Find("#add-home-project").Change("1");
-        Assert.Equal(["No section", "Polish"], pane.FindAll("#add-home-section option").Select(option => option.TextContent));
-        pane.Find("#add-home-section").Change("1");
-        pane.Find("#add-home-form").Submit();
+        Assert.Equal(["Launch"], pane.OptionsOf("add-home"));
+        pane.Pick("add-home", 0);
 
         AddHomeForm sent = Assert.Single(Server.Sent<ITaskHomeService, AddHomeForm>(service => service.AddHomeAsync(default!, default)));
-        Assert.Equal((21L, (long?)1, (long?)DefaultServerAnswers.SECTION), (sent.TaskId, sent.ProjectId, sent.SectionId));
+        Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH, (long?)null), (sent.TaskId, sent.ProjectId, sent.SectionId));
     }
 
     [Fact]
-    public void Adding_to_a_project_without_picking_one_is_refused_before_anything_is_sent()
+    public async Task A_project_the_task_is_added_to_shows_before_the_server_answers_and_goes_with_the_reason_when_refused()
     {
         UseLanguage("en");
+        TaskCompletionSource<object?> answer = Server.Hold<ITaskHomeService>(service => service.AddHomeAsync(default!, default));
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        pane.Find("#add-home-form").Submit();
+        pane.Pick("add-home", 0);
+        Assert.NotEmpty(pane.FindAll($"#task-home-{DefaultServerAnswers.LAUNCH}"));
+        await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.UnknownProject)));
 
-        Assert.Empty(Server.CallsTo<ITaskHomeService>(service => service.AddHomeAsync(default!, default)));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll($"#task-home-{DefaultServerAnswers.LAUNCH}")));
+        Assert.NotEmpty(pane.FindAll("#task-projects-section [role=alert]"));
     }
 
     [Fact]
@@ -167,7 +168,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        Assert.Empty(pane.FindAll("#add-home-form"));
+        Assert.Empty(pane.FindAll("#add-home"));
     }
 
     [Fact]
@@ -301,41 +302,42 @@ public sealed class TaskPaneTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add tag", "Add new")]
-    [InlineData("ar", "إضافة وسم", "إضافة جديد")]
-    public void The_tags_not_on_the_task_are_offered_with_add_new_at_the_end(string code, string add, string addNew)
+    [InlineData("en", "Add tag", "Find or create a tag", "Create tag “Villain”")]
+    [InlineData("ar", "إضافة وسم", "ابحث عن وسم أو أنشئه", "إنشاء الوسم «Villain»")]
+    public void The_tags_are_offered_with_those_on_the_task_marked_and_a_new_name_offers_a_new_tag(string code, string add, string find, string create)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
-        Assert.Equal(add, pane.Find("#add-tag-button").TextContent.Trim());
-        Assert.Empty(pane.FindAll("#tag-choices"));
+        Assert.Equal(add, pane.Find("#add-tag-button").GetAttribute("aria-label"));
         pane.Find("#add-tag-button").Click();
 
-        Assert.Equal(["Hero art"], pane.FindAll("#tag-choices > button[id^=add-tag-] .tag-chip").Select(chip => chip.TextContent.Trim()));
-        IElement last = pane.FindAll("#tag-choices > button").Last();
-        Assert.Equal(("new-tag-open", addNew), (last.Id, last.TextContent.Trim()));
+        Assert.Equal(find, pane.Find("#add-tag-button-search").GetAttribute("placeholder"));
+        Assert.Contains("Hero art", pane.FindAll("#add-tag-button-options [aria-selected=false]").Select(option => option.TextContent.Trim()));
+        Assert.Equal(pane.FindAll("#task-tags > .tag-chip").Select(chip => chip.TextContent.Trim()).Order(), pane.FindAll("#add-tag-button-options [aria-selected=true]").Select(option => option.TextContent.Trim()).Order());
+        pane.Find("#add-tag-button-search").Input("Villain");
+        Assert.Equal(create, Flat(pane.Find("#add-tag-button-new").TextContent).Trim());
         TaskTagQuery query = Server.Sent<ITagService, TaskTagQuery>(service => service.GetTaskTagChoicesAsync(default!, default))[^1];
         Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH), (query.TaskId, query.OpenedFromProjectId));
         AssertFitsAPhone(pane);
     }
 
     [Fact]
-    public void An_offered_tag_is_picked_and_a_new_one_is_added_by_name()
+    public void Several_tags_are_picked_in_one_go_and_Enter_makes_the_new_one_searched_for()
     {
         UseLanguage("en");
         IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
 
         pane.Find("#add-tag-button").Click();
-        pane.Find("#add-tag-2").Click();
-        pane.Find("#add-tag-button").Click();
-        pane.Find("#new-tag-name").Change("Villain");
-        pane.Find("#new-tag-form").Submit();
+        pane.FindAll("#add-tag-button-options button").Single(option => option.TextContent.Contains("Hero art")).Click();
+        pane.Find("#add-tag-button-search").Input("Villain");
+        pane.Find("#add-tag-button-search").KeyDown("Enter");
 
         AddTagForm picked = Assert.Single(Server.Sent<ITagService, AddTagForm>(service => service.AddTagAsync(default!, default)));
         Assert.Equal((21L, 2L), (picked.TaskId, picked.TagId));
         NewTaskTagForm added = Assert.Single(Server.Sent<ITagService, NewTaskTagForm>(service => service.AddNewTagAsync(default!, default)));
         Assert.Equal((21L, (long?)DefaultServerAnswers.LAUNCH, "Villain"), (added.TaskId, added.OpenedFromProjectId, added.Name));
+        Assert.NotEmpty(pane.FindAll("#add-tag-button-menu"));
     }
 
     [Fact]
@@ -346,9 +348,9 @@ public sealed class TaskPaneTests : LocalisedContextBase
             DefaultServerAnswers.TAG_CHOICES with { NewTagProject = null });
         IRenderedComponent<TaskPane> pane = Show(21);
 
-        pane.Find("#add-tag-button").Click();
+        pane.SearchFor("add-tag-button", "Villain");
 
-        Assert.Empty(pane.FindAll("#new-tag-open"));
+        Assert.Empty(pane.FindAll("#add-tag-button-new"));
         Server.Answer<ITagService, TaskTagChoices>(service => service.GetTaskTagChoicesAsync(default!, default),
             new TaskTagChoices([], null));
         Assert.Empty(Show(21).FindAll("#add-tag-button"));
@@ -428,7 +430,57 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.Find("#field-1").Change("x");
         pane.Find("#field-form-1").Submit();
 
-        Assert.Equal("This value does not fit the field.", pane.Find("#field-form-1 [role=alert]").TextContent.Trim());
+        Assert.Equal("This value does not fit the field.", pane.Find(".task-fields [role=alert]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task An_assignee_shows_before_the_server_answers_and_the_one_before_is_back_with_the_reason_when_refused()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [DefaultServerAnswers.OMAR]);
+        TaskCompletionSource<AssignmentChangeResult> answer = Server.HoldNext<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show(21);
+        string before = pane.Find("#task-assignee").TextContent.Trim();
+
+        pane.Find("#task-assignee").Click();
+        pane.FindAll("#task-assignee-options button").Single(option => option.TextContent.Contains(DefaultServerAnswers.OMAR.Name)).Click();
+        Assert.Contains(DefaultServerAnswers.OMAR.Name, pane.Find("#task-assignee").TextContent);
+
+        await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.UnknownPerson)));
+
+        pane.WaitForAssertion(() => Assert.Equal(before, pane.Find("#task-assignee").TextContent.Trim()));
+        Assert.NotEmpty(pane.FindAll(".task-pane-body [role=alert]"));
+    }
+
+    [Fact]
+    public void Taking_the_last_tag_off_in_the_open_list_keeps_the_list_open()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
+        Server.Hold<ITagService>(service => service.RemoveTagAsync(default!, default));
+
+        pane.Find("#add-tag-button").Click();
+        pane.Find("#add-tag-button-options [aria-selected=true] button").Click();
+
+        Assert.Empty(pane.FindAll("#task-tags > .tag-chip"));
+        Assert.NotEmpty(pane.FindAll("#add-tag-button-menu"));
+    }
+
+    [Fact]
+    public async Task A_tag_shows_before_the_server_answers_and_goes_when_refused()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<object?> answer = Server.Hold<ITagService>(service => service.AddNewTagAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show(21, DefaultServerAnswers.LAUNCH);
+
+        pane.SearchFor("add-tag-button", "Villain");
+        pane.Find("#add-tag-button-new").Click();
+        Assert.Contains("Villain", pane.Find("#task-tags").TextContent);
+
+        await pane.InvokeAsync(() => answer.SetException(new RefusedException(Refusal.UnknownTag)));
+
+        pane.WaitForAssertion(() => Assert.DoesNotContain("Villain", pane.Find("#task-tags").TextContent));
+        Assert.NotEmpty(pane.FindAll("#task-tags-section [role=alert]"));
     }
 
     [Fact]
@@ -439,7 +491,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Server.Refuse<ITagService>(service => service.AddTagAsync(default!, default), Refusal.UnknownTag);
 
         pane.Find("#add-tag-button").Click();
-        pane.Find("#add-tag-2").Click();
+        pane.FindAll("#add-tag-button-options button").Single(option => option.TextContent.Contains("Hero art")).Click();
 
         Assert.Equal("This tag is no longer offered. Reload the page.", pane.Find("#task-tags-section [role=alert]").TextContent.Trim());
     }

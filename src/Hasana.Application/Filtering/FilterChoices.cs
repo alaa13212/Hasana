@@ -24,4 +24,16 @@ public sealed record FilterChoices(
         Forms = offered.Forms,
         Fields = offered.Fields.Select(field => new FilterCustomField(field.Name, field.Kind, field.Options.Select(option => option.Name).ToList())).ToList(),
     };
+
+    /// <summary>What the thing of a <paramref name="type" /> with <paramref name="id" /> is called; null when it is none of these.</summary>
+    public string? NameOf(FilterValueType type, long id) => type switch
+    {
+        FilterValueType.Person => People.FirstOrDefault(person => person.Id == id)?.Name,
+        FilterValueType.Team => Teams.FirstOrDefault(team => team.Id == id)?.Name,
+        FilterValueType.Project => Projects.FirstOrDefault(project => project.Id == id)?.Name,
+        FilterValueType.Section => Sections.FirstOrDefault(section => section.Id == id)?.Name,
+        FilterValueType.Tag => Tags.FirstOrDefault(tag => tag.Id == id)?.Name,
+        FilterValueType.Form => Forms.FirstOrDefault(form => form.Id == id)?.Name,
+        _ => null,
+    };
 }

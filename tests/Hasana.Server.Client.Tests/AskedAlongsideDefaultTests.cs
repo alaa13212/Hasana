@@ -29,10 +29,12 @@ public sealed class AskedAlongsideDefaultTests : LocalisedContextBase
         _default = Server.Hold<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
     }
 
-    [Fact]
-    public void The_tasks_are_asked_for_once_and_before_the_default_arrives()
+    [Theory]
+    [InlineData("")]
+    [InlineData("?task=1")]
+    public void The_tasks_are_asked_for_once_and_before_the_default_arrives(string query)
     {
-        IRenderedComponent<ProjectPage> page = Show();
+        IRenderedComponent<ProjectPage> page = ShowAt(query);
         Assert.Single(ProjectLoads());
 
         AnswerDefault(null);
@@ -53,17 +55,31 @@ public sealed class AskedAlongsideDefaultTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("?task=1")]
     [InlineData("?view=board")]
     [InlineData("?sort=DueDate")]
-    [InlineData("?named=7")]
-    public void An_address_that_names_something_has_nothing_asked_for_ahead(string query)
+    public void An_address_no_default_shows_over_has_its_tasks_asked_for_once_and_ahead(string query)
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + query);
+        IRenderedComponent<ProjectPage> page = ShowAt(query);
+        Assert.Single(ProjectLoads());
 
-        Show();
+        AnswerDefault(new SavedViewSettings { Where = ReadyFilters.Of(ReadyFilter.Late) });
+
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("h1")));
+        Assert.Null(Assert.Single(ProjectLoads()).Where);
+    }
+
+    [Fact]
+    public void An_address_that_names_a_saved_view_has_nothing_asked_for_ahead()
+    {
+        ShowAt("?named=7");
 
         Assert.Empty(ProjectLoads());
+    }
+
+    private IRenderedComponent<ProjectPage> ShowAt(string query)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + query);
+        return Show();
     }
 
     private IRenderedComponent<ProjectPage> Show() => Render<ProjectPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));

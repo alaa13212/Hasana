@@ -19,6 +19,7 @@ import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSa
 import { cleanHtml, markOwn } from "./pastedHtml.js";
 import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
 import { deletePiece, deletePieceBefore } from "./pieces.js";
+import { postedHtml } from "./posted.js";
 import { goBelow, tableAt, tableEditsOf } from "./tables.js";
 import { fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, undoPlaces, uploads } from "./uploads.js";
 
@@ -283,6 +284,11 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(place.pos))));
     }
 
+    /** Puts the cursor after the last word. */
+    function goToEnd() {
+        view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+    }
+
     return {
         dom: view.dom,
         keeps,
@@ -304,7 +310,9 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         typeSign,
         table: () => tableAt(view),
         pointAt,
+        goToEnd,
         markdown,
+        html: () => postedHtml(view.state, settings),
         show,
         focus: () => view.focus(),
         refresh: () => view.updateState(view.state),

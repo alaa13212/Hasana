@@ -1,4 +1,5 @@
 @using System.Globalization
+@using Hasana.Application.People
 @using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -6,16 +7,26 @@
 @foreach (TeamSummary team in Teams.Where(team => team.ParentId == ParentId))
 {
     <li @key="team.Id" style="--team-depth: @Depth">
-        <a class="item-row" href="@TeamPage.RouteOf(team.Id)">
+        <div class="item-row row-linked">
             <span class="item-name team-name">
                 <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
-                <span class="item-words font-medium"><UserText Text="@team.Name"/></span>
+                @if (team.Id > 0)
+                {
+                    <a class="row-link item-words font-medium" href="@TeamPage.RouteOf(team.Id)"><UserText Text="@team.Name"/></a>
+                }
+                else
+                {
+                    <span class="item-words font-medium"><UserText Text="@team.Name"/></span>
+                }
                 <RetiredBadge Team="team"/>
             </span>
             <span class="item-cell team-lead">
-                @if (team.Leads is { Count: > 0 } leads)
+                @foreach (PersonSummary lead in team.Leads ?? [])
                 {
-                    <span class="truncate"><span class="cell-words">@Localizer["LedBy"]&nbsp;</span><UserTextList Texts="leads.Select(lead => lead.Name)"/></span>
+                    <a @key="lead.Id" class="team-lead-name link link-hover" href="@PersonLink.PathOf(lead.Id)" title="@lead.Name">
+                        <PersonAvatar PersonId="lead.Id" Name="@lead.Name" IsSmall="true"/>
+                        <UserText Text="@lead.Name"/>
+                    </a>
                 }
             </span>
             <span class="item-cell team-size">
@@ -29,7 +40,7 @@
                     @Localizer.Name(role)
                 }
             </span>
-        </a>
+        </div>
         @if (Teams.Any(child => child.ParentId == team.Id))
         {
             <ul>

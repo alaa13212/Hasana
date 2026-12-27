@@ -13,6 +13,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
@@ -155,7 +156,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         IRenderedComponent<RulePage> page = OpenAction("AddFollowers");
         Assert.Empty(page.FindAll("#rule-action-following-SetOffBy"));
 
-        page.Find("#rule-action-followers").Change("3");
+        page.Pick("rule-action-followers", 2);
         page.Find("#rule-action-following-Requester").Change(true);
 
         Assert.Contains(sentence, page.Find("#rule-action-0").TextContent);

@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using System.Globalization
 @using Hasana.Application.Extensions
 @using Hasana.Application.Tasks
@@ -22,14 +22,14 @@
                     <span class="label">@LabelOf(field)</span>
                     <PropertyPicker TValue="long?" Id="@($"field-{field.FieldId}")" Label="@LabelOf(field)" Items="OptionIds(field)"
                                     ItemText="@(optionId => OptionText(field, optionId))" Value="field.OptionId"
-                                    ValueChanged="@(optionId => SetAsync(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"/>
+                                    ValueChanged="@(optionId => Set(new SetFieldValueForm { TaskId = Detail.Id, FieldId = field.FieldId, OptionId = optionId }))"/>
                 </div>
             }
             else
             {
                 SetFieldValueForm answer = FormOf(field);
                 <RefusalForm @key="field.FieldId" Id="@($"field-form-{field.FieldId}")" Model="answer" Send="SendAsync" SubmitText="@Localizer["Save"]"
-                             OnAccepted="() => SentAsync(field.FieldId)" IsInline="true" Class="autosave">
+                             IsInline="true" Class="autosave">
                     <FormSection>
                         @if (field.Kind == CustomFieldKind.Number)
                         {
@@ -49,10 +49,6 @@
 @code {
     private readonly Dictionary<long, SetFieldValueForm> _values = new();
     private readonly LiveGuards<(string, decimal?)> _guards = new();
-
-    /// <summary>The task whose custom fields are shown.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
 
     /// <summary>The project whose fields are shown, under its row in the task's projects.</summary>
     [Parameter, EditorRequired]
@@ -93,13 +89,14 @@
     private string ValueText(TaskFieldView field) =>
         field.ReadAs(CultureInfo.CurrentCulture) ?? (field.Kind == CustomFieldKind.Dropdown ? Localizer["FieldNone"] : string.Empty);
 
-    private Task SendAsync(SetFieldValueForm form) => FieldService.SetFieldValueAsync(form, CancellationToken.None);
-
-    private Task SentAsync(long fieldId)
+    /// <summary>Saves the value typed, leaving alone what is typed next.</summary>
+    private Task SendAsync(SetFieldValueForm typed)
     {
-        _guards[fieldId].Forget();
-        return OnChanged.InvokeAsync();
+        SetFieldValueForm sent = new() { TaskId = typed.TaskId, FieldId = typed.FieldId, Text = typed.Text, Number = typed.Number };
+        _guards[sent.FieldId].Filled((sent.Text, sent.Number));
+        Set(sent);
+        return Task.CompletedTask;
     }
 
-    private Task SetAsync(SetFieldValueForm form) => ActAsync(() => FieldService.SetFieldValueAsync(form, CancellationToken.None));
+    private void Set(SetFieldValueForm form) => Change(task => task.Answering(form), () => FieldService.SetFieldValueAsync(form, CancellationToken.None));
 }

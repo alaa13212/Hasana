@@ -1,5 +1,5 @@
 @typeparam TValue
-@inherits PickerBase<TValue>
+@inherits FocusablePickerBase<TValue>
 
 <label class="@($"select {Class}")">
     <span class="@(IsLabelHidden ? "label sr-only" : "label")">@Label</span>
@@ -27,14 +27,6 @@
     /// <summary>Whether the label is read by screen readers only, where a heading beside the picker names it.</summary>
     [Parameter]
     public bool IsLabelHidden { get; set; }
-
-    /// <summary>Whether a dialog that holds the picker opens with it in focus.</summary>
-    [Parameter]
-    public bool IsFocused { get; set; }
-
-    /// <summary>Whether nothing can be picked now.</summary>
-    [Parameter]
-    public bool IsDisabled { get; set; }
 
     private int SelectedIndex => Items.ToList().FindIndex(item => EqualityComparer<TValue>.Default.Equals(item, Value));
 

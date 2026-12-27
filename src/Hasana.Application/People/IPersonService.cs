@@ -11,7 +11,7 @@ namespace Hasana.Application.People;
 [RemoteService]
 public interface IPersonService
 {
-    /// <summary>Every person in the workspace, deactivated ones included, ordered by name.</summary>
+    /// <summary>Every person in the workspace, deactivated ones included, with their teams, ordered by name.</summary>
     [Authorize]
     Task<IReadOnlyList<ListedPerson>> ListAsync(CancellationToken cancellationToken);
 

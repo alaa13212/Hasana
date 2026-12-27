@@ -92,7 +92,7 @@
     </div>
     @if (_contents.Unscheduled.Count > 0 && _isUnscheduledOpen)
     {
-        <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_contents.Unscheduled" LandingId="_landing?.Held.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
+        <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_contents.Unscheduled" LandingId="_landing?.Held.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
     }
 </div>
 <CalendarDragger @ref="_dragger" Tasks="_contents.Tasks.Concat(_contents.Unscheduled)" @bind-Landing="_landing" OnChanged="OnChanged"/>
@@ -183,10 +183,6 @@
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>Runs with the id of the task whose name is clicked.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
-
     /// <summary>Runs with a task and the status its check moves it to.</summary>
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
@@ -266,7 +262,7 @@
 
     private RenderFragment TaskIn(TaskPlace place) =>
         @<CalendarTask Task="place.Task" IdPrefix="@place.IdPrefix" Class="@place.Class" DialogId="@place.DialogId" IsInConflict="Source.TaskIdsInConflict.Contains(place.Task.Row.Id)"
-                       IsOpen="place.Task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName" OnStatus="OnStatus"/>;
+                       IsOpen="place.Task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus"/>;
 
     /// <summary>A task where it stands: in a week, or in the list of a day, whose dialog closes as the task opens.</summary>
     private sealed record TaskPlace(TimelineTask Task, string IdPrefix)

@@ -8,7 +8,7 @@
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["MyReport"]" Crumbs="@([new Crumb(ReportsPage.ROUTE, Localizer["Reports"], IsTyped: false)])"/>
-        <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" IsReading="IsReading" Refusal="Refusal">
             <PageSection Id="report-reviews" Heading="@Localizer["ReviewsAskedOfMe"]" Hint="@Localizer["ReviewsAskedOfMeHint"]">
                 @if (Report!.HasReviews)
                 {
@@ -22,7 +22,7 @@
                     <EmptyLine Id="report-reviews-empty" Text="@Localizer["ReviewsAskedOfMeEmpty"]"/>
                 }
             </PageSection>
-            <PageSection Id="report-tasks" Class="report" Heading="@Localizer["ReportMyTasks"]" Hint="@Localizer["ReportMyTasksHint"]">
+            <PageSection Id="report-tasks" Heading="@Localizer["ReportMyTasks"]" Hint="@Localizer["ReportMyTasksHint"]">
                 <ReportBody Report="Report!" Counted="Counted" HasReviews="false"/>
             </PageSection>
         </ReportSheet>

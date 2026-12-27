@@ -1,31 +1,26 @@
 using Bunit;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Teams;
-using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
 
 public sealed class TeamsPageTests : LocalisedContextBase
 {
-    private readonly StubBrowserElements _elements = new();
-
-    public TeamsPageTests() => Services.AddSingleton<IBrowserElements>(_elements);
-
     [Theory]
-    [InlineData("en", "Teams", "Team name", "Create team")]
-    [InlineData("ar", "الفرق", "اسم الفريق", "إنشاء فريق")]
-    public void Teams_speaks_its_language(string code, string title, string teamName, string create)
+    [InlineData("en", "Teams", "Find a team", "Add a team…")]
+    [InlineData("ar", "الفرق", "ابحث عن فريق", "أضف فريقًا…")]
+    public void Teams_speaks_its_language(string code, string title, string find, string add)
     {
         UseLanguage(code);
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal(teamName, page.Find("label[for=team-name]").TextContent);
-        Assert.Equal(create, page.Find("button[type=submit]").TextContent);
+        Assert.Equal(find, page.Find("#find-team").GetAttribute("placeholder"));
+        Assert.Equal(add, page.Find("#add-team").GetAttribute("placeholder"));
     }
 
     [Fact]
@@ -35,16 +30,16 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.team-tree > li > a .team-name bdi").Select(name => name.TextContent));
-        Assert.Equal("الشخصيات", page.Find("ul.team-tree > li > ul > li > a .team-name bdi[dir=auto]").TextContent);
-        Assert.Equal("Rigging", page.Find("ul.team-tree > li > ul > li > ul > li > a .team-name bdi").TextContent);
-        Assert.Equal("/teams/3", page.Find("ul.team-tree > li > ul > li > ul > li > a").GetAttribute("href"));
+        Assert.Equal(["Art", "Engineering"], page.FindAll("ul.team-tree > li > .item-row a bdi").Select(name => name.TextContent));
+        Assert.Equal("الشخصيات", page.Find("ul.team-tree > li > ul > li > .item-row a bdi[dir=auto]").TextContent);
+        Assert.Equal("Rigging", page.Find("ul.team-tree > li > ul > li > ul > li > .item-row a bdi").TextContent);
+        Assert.Equal("/teams/3", page.Find("ul.team-tree > li > ul > li > ul > li > .item-row a").GetAttribute("href"));
     }
 
     [Theory]
-    [InlineData("en", "Led by هدى الحربي", "Members: 4")]
-    [InlineData("ar", "يقوده هدى الحربي", "الأعضاء: 4")]
-    public void Each_team_says_who_leads_it_and_how_many_belong_to_it(string code, string leads, string members)
+    [InlineData("en", "Members: 4")]
+    [InlineData("ar", "الأعضاء: 4")]
+    public void Each_team_leads_to_who_leads_it_and_says_how_many_belong_to_it(string code, string members)
     {
         UseLanguage(code);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -52,7 +47,8 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal([leads, members], page.FindAll(".team-lead > span, .team-size > span:not([aria-hidden])").Select(text => text.TextContent.Replace('\u00a0', ' ').Trim()));
+        Assert.Equal((DefaultServerAnswers.HUDA.Name, PersonLink.PathOf(DefaultServerAnswers.HUDA.Id)), (page.Find(".team-lead a bdi").TextContent, page.Find(".team-lead a").GetAttribute("href")));
+        Assert.Equal(members, page.Find(".team-size > span:not([aria-hidden])").TextContent.Replace('\u00a0', ' ').Trim());
     }
 
     [Theory]
@@ -78,50 +74,75 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Empty(page.FindAll("#create-team, #create-team-open"));
+        Assert.Empty(page.FindAll("#add-team"));
     }
 
     [Fact]
-    public void Creating_a_team_sends_it_to_the_top_closes_the_dialog_and_clears_the_name()
+    public async Task A_team_is_added_at_the_top_by_its_name_alone_and_goes_back_into_the_box_when_refused()
     {
         UseLanguage("en");
+        TaskCompletionSource<object?> made = Server.Hold<ITeamService>(service => service.CreateTeamAsync(default!, default));
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        page.Find("#team-name").Change("Animation");
-        page.Find("#create-team-form").Submit();
+        page.Find("#add-team").Input(" Animation ");
+        page.Find("#add-team").KeyDown("Enter");
 
         NewTeamForm sent = Assert.Single(Server.Sent<ITeamService, NewTeamForm>(service => service.CreateTeamAsync(default!, default)));
         Assert.Equal(("Animation", (long?)null), (sent.Name, sent.ParentId));
-        Assert.Equal(["create-team"], _elements.ClosedDialogs);
-        Assert.Equal(string.Empty, page.Find("#team-name").GetAttribute("value"));
-    }
+        Assert.Contains("Animation", page.Find("#teams").TextContent, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, page.Find("#add-team").GetAttribute("value") ?? string.Empty);
 
-    [Theory]
-    [InlineData("en", "Enter the team's name.")]
-    [InlineData("ar", "أدخل اسم الفريق.")]
-    public void A_blank_name_is_refused_before_anything_is_sent(string code, string refusal)
-    {
-        UseLanguage(code);
-        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+        await page.InvokeAsync(() => made.SetException(new RefusedException(Refusal.TeamCreationNotAllowed)));
 
-        page.Find("#create-team-form").Submit();
-
-        Assert.Empty(Server.CallsTo<ITeamService>(service => service.CreateTeamAsync(default!, default)));
-        Assert.Equal(refusal, page.Find("#team-name-refusal").TextContent);
+        page.WaitForAssertion(() => Assert.Contains("Only a workspace admin", page.Find("[role=alert]").TextContent));
+        Assert.DoesNotContain("Animation", page.Find("#teams").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Animation", page.Find("#add-team").GetAttribute("value"));
     }
 
     [Fact]
-    public void A_refusal_from_the_server_shows_on_the_form()
+    public void A_blank_name_adds_nothing()
     {
-        UseLanguage("en");
-        Server.Refuse<ITeamService>(service => service.CreateTeamAsync(default!, default), Refusal.TeamCreationNotAllowed);
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        page.Find("#team-name").Change("Animation");
-        page.Find("#create-team-form").Submit();
+        page.Find("#add-team").Input("  ");
+        page.Find("#add-team").KeyDown("Enter");
 
-        Assert.Contains("Only a workspace admin", page.Find("form [role=alert]").TextContent);
-        Assert.Empty(_elements.ClosedDialogs);
+        Assert.Empty(Server.CallsTo<ITeamService>(service => service.CreateTeamAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "No team matches.")]
+    [InlineData("ar", "لا يوجد فريق مطابق.")]
+    public void A_team_is_found_by_its_name_or_its_lead_and_stands_under_the_teams_above_it(string code, string none)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TEAM_LIST with
+        {
+            Teams = [.. DefaultServerAnswers.TEAM_LIST.Teams.Select(team => team.Id == DefaultServerAnswers.ENGINEERING ? team with { Leads = [DefaultServerAnswers.HUDA] } : team)],
+        });
+        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+
+        page.Find("#find-team").Input("rigg");
+        Assert.Equal(["Art", "الشخصيات", "Rigging"], Names());
+        page.Find("#find-team").Input("هدى");
+        Assert.Equal(["Engineering"], Names());
+        page.Find("#find-team").Input("poster");
+        Assert.Equal(none, page.Find(".empty-line").TextContent.Trim());
+
+        IEnumerable<string> Names() => page.FindAll("#teams .team-name bdi").Select(name => name.TextContent);
+    }
+
+    [Fact]
+    public void My_teams_shows_only_the_teams_the_person_is_in_and_those_above()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.CHARACTERS ? new TeamRights(TeamRole.Member, TeamRight.None) : TeamRights.NONE));
+        IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
+
+        page.Find("#quick-my-teams").Click();
+        Assert.Equal(["Art", "الشخصيات"], page.FindAll("#teams .team-name bdi").Select(name => name.TextContent));
+        page.Find("#quick-my-teams").Click();
+        Assert.Equal(4, page.FindAll("#teams .team-name").Count);
     }
 
     [Theory]
@@ -134,7 +155,7 @@ public sealed class TeamsPageTests : LocalisedContextBase
 
         IRenderedComponent<TeamsPage> page = Render<TeamsPage>();
 
-        Assert.Equal(message, page.Find("p").TextContent);
+        Assert.Equal(message, page.Find("p").TextContent.Trim());
     }
 
     [Theory]

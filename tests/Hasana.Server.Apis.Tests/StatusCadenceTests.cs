@@ -69,7 +69,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         foreach (TestWorkspace.Member leader in new[] { _cast.Sami, _cast.Dina })
         {
             InboxItemView told = Assert.Single(await ActivityAsync(leader));
-            Assert.Equal((NoticeKind.StatusLate, _cast.ProjectId, $"The project {Isolated("Spring release")} is status late"), (told.Kind, told.ProjectId, told.Text));
+            Assert.Equal((NoticeKind.StatusLate, _cast.ProjectId, $"The status update for the project {Isolated("Spring release")} is late"), (told.Kind, told.ProjectId, told.Text));
         }
 
         await SpeakArabicAsync(_cast.Sami);
@@ -130,6 +130,17 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await CheckOnAsync(new DateOnly(2027, 1, 29));
 
         Assert.Equal(2, (await ActivityAsync(_cast.Sami)).Count(item => item.Kind == NoticeKind.StatusLate));
+    }
+
+    [Fact]
+    public async Task What_told_a_leader_of_a_late_update_is_dealt_with_once_the_owner_posts_one()
+    {
+        await CheckOnAsync(FIRST_DUE.AddDays(1));
+        Assert.False(Assert.Single(await ActivityAsync(_cast.Sami)).Standing.IsSettled);
+
+        await PostAsync(StatusUpdateValue.OnTrack);
+
+        Assert.True(Assert.Single(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate).Standing.IsSettled);
     }
 
     [Fact]

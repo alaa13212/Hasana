@@ -6,8 +6,8 @@
 
 <FormDialog Id="@($"add-portfolio-{Kind}")" Title="@Localizer[IsPortfolio ? "AddPortfolioToPortfolio" : "AddProjectToPortfolio"]" SubmitText="@Localizer["AddToPortfolio"]"
             Model="_form" Send="AddAsync" ButtonClass="@ButtonClass" OnOpening="ReadCandidatesAsync" OnAccepted="OnAccepted">
-    <OptionField TValue="long?" Id="@($"portfolio-{Kind}")" Label="@Localizer[IsPortfolio ? "Portfolio" : "Project"]" Items="Candidates" ItemText="TextOf"
-                 Value="_chosenId" ValueChanged="id => _chosenId = id" ValueExpression="() => _chosenId"/>
+    <NamedField TValue="long?" Id="@($"portfolio-{Kind}")" Kind="@(IsPortfolio ? NamedKind.Portfolio : NamedKind.Project)" Label="@Localizer[IsPortfolio ? "Portfolio" : "Project"]" Items="Candidates" ItemText="TextOf"
+                Value="_chosenId" ValueChanged="id => _chosenId = id" ValueExpression="() => _chosenId"/>
 </FormDialog>
 
 @code {

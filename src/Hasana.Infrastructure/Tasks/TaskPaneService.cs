@@ -33,6 +33,7 @@ internal sealed class TaskPaneService(
         {
             Task = task,
             Parent = task.ParentId is { } parentId ? await ReadAsync(true, () => tasks.GetTaskAsync(parentId, cancellationToken)) : null,
+            SubtaskRights = await ReadAsync(task.Subtasks.Count > 0, () => tasks.GetRowRightsAsync(TaskRowRightsQuery.OfSubtasks(task), cancellationToken)),
             Assignable = await ReadAsync(task.CanAssign, () => tasks.GetAssignableAsync(taskId, cancellationToken)),
             Destinations = await ReadAsync(task.CanAssign || task.CanReturn, () => tasks.GetDestinationsAsync(taskId, cancellationToken)),
             RecentAssignees = await ReadAsync(task.CanAssign, () => tasks.GetRecentAssigneesAsync(taskId, false, cancellationToken)),

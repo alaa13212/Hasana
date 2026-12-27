@@ -7,6 +7,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -81,10 +82,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
         IRenderedComponent<ImportPage> page = ShowAsAdmin("en");
 
-        Assert.Contains("Engineering", OfferedFor(SENT_BACK));
-        Assert.DoesNotContain("Engineering", OfferedFor(NO_TEAM));
-
-        IEnumerable<string> OfferedFor(ProjectMappingRow row) => page.FindAll($"#mapping-team-{row.ProjectId} option").Select(option => option.TextContent);
+        Assert.Contains("Engineering", page.OptionsOf($"mapping-team-{SENT_BACK.ProjectId}"));
+        Assert.DoesNotContain("Engineering", page.OptionsOf($"mapping-team-{NO_TEAM.ProjectId}"));
     }
 
     [Theory]
@@ -93,7 +92,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code);
 
-        page.Find("#mapping-team-3").Change("3");
+        page.Pick("mapping-team-3", 2);
         page.Find("#create-team-Brand").Click();
         page.Find("#arrival-10").Change("0");
 
@@ -135,10 +134,10 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW);
 
         Assert.Equal(Localise("Portfolios and teams", "المحافظ والفرق"), page.Find("#asana-portfolios h2").TextContent.Trim());
-        Assert.Equal("Art", page.Find("#portfolio-team-21 option[selected]").TextContent);
+        Assert.Equal("Art", page.PickedIn("portfolio-team-21"));
         Assert.Empty(page.FindAll("#portfolio-mapping-21 .badge-warning, #show-more-portfolios"));
         Assert.Equal(Localise("No team", "بلا فريق"), page.Find("#portfolio-mapping-22 .badge-warning").TextContent);
-        page.Find("#portfolio-team-22").Change("3");
+        page.Pick("portfolio-team-22", 2);
 
         PortfolioTeamChoice choice = Assert.Single(Server.Sent<IAsanaMappingService, PortfolioTeamChoice>(service => service.ChangePortfolioTeamAsync(default!, default)));
         Assert.Equal((22L, (long?)ENGINEERING), (choice.PortfolioId, choice.TeamId));
@@ -152,7 +151,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW);
         Server.Refuse<IAsanaMappingService, AsanaMappingView>(service => service.ChangePortfolioTeamAsync(default!, default), Refusal.ImportClosed);
 
-        page.Find("#portfolio-team-22").Change("3");
+        page.Pick("portfolio-team-22", 2);
 
         page.WaitForAssertion(() => Assert.NotEmpty(page.Find("[role=alert]").TextContent.Trim()));
     }
@@ -188,8 +187,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
         _import = _import with { Load = load };
         IRenderedComponent<ImportPage> running = ShowAsAdmin(code, PORTFOLIO_VIEW);
-        Assert.All(running.FindAll("#asana-portfolios select"), picker => Assert.True(picker.HasAttribute("disabled")));
-        Assert.Equal("Art", running.Find("#portfolio-team-21 option[selected]").TextContent);
+        Assert.All(running.FindAll("#asana-portfolios .property-button"), picker => Assert.True(picker.HasAttribute("disabled")));
+        Assert.Equal("Art", running.PickedIn("portfolio-team-21"));
 
         _import = _import with { HasBulkImport = true, Load = load with { State = ImportLoadState.Finished, IsKept = true } };
         Assert.Empty(ShowAsAdmin(code, PORTFOLIO_VIEW).FindAll("#asana-portfolios"));
@@ -202,12 +201,12 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, GOAL_VIEW with { GoalTeamCount = 3 });
 
         Assert.Equal(Localise("Goals and teams", "الأهداف والفرق"), page.Find("#asana-goal-teams h2").TextContent.Trim());
-        Assert.Equal("Art", page.Find("#goal-team-team-31 option[selected]").TextContent);
+        Assert.Equal("Art", page.PickedIn("goal-team-team-31"));
         Assert.Empty(page.FindAll("#goal-team-mapping-31 .badge-warning, #asana-portfolios"));
         Assert.Equal(Localise("No team", "بلا فريق"), page.Find("#goal-team-mapping-32 .badge-warning").TextContent);
         page.Find("#show-more-goal-teams").Click();
         Assert.Equal(2, Server.Sent<IAsanaMappingService, AsanaMappingQuery>(service => service.GetAsync(default!, default))[^1].GoalTeamPages);
-        page.Find("#goal-team-team-32").Change("3");
+        page.Pick("goal-team-team-32", 2);
 
         GoalTeamChoice choice = Assert.Single(Server.Sent<IAsanaMappingService, GoalTeamChoice>(service => service.ChangeGoalTeamAsync(default!, default)));
         Assert.Equal((32L, (long?)ENGINEERING), (choice.GoalTeamId, choice.TeamId));
@@ -222,7 +221,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
         _import = _import with { Load = load };
         IRenderedComponent<ImportPage> running = ShowAsAdmin(code, GOAL_VIEW);
-        Assert.All(running.FindAll("#asana-goal-teams select"), picker => Assert.True(picker.HasAttribute("disabled")));
+        Assert.All(running.FindAll("#asana-goal-teams .property-button"), picker => Assert.True(picker.HasAttribute("disabled")));
 
         _import = _import with { HasBulkImport = true, Load = load with { State = ImportLoadState.Finished, IsKept = true } };
         Assert.Empty(ShowAsAdmin(code, GOAL_VIEW).FindAll("#asana-goal-teams"));
@@ -236,7 +235,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
         Assert.Equal(
             [Localise("Team for the project Spring release", "فريق المشروع Spring release"), Localise("Team for the portfolio Launches", "فريق المحفظة Launches"), Localise("Team for the goals of Art", "الفريق الذي تذهب إليه أهداف Art")],
-            new[] { "mapping-team-1", "portfolio-team-21", "goal-team-team-31" }.Select(id => Plain(page.Find($"label:has(#{id}) .sr-only").TextContent)));
+            new[] { "mapping-team-1", "portfolio-team-21", "goal-team-team-31" }.Select(id => Plain(page.LabelOf(id))));
         Assert.Equal(Localise("Show more: Goals and teams", "عرض المزيد: الأهداف والفرق"), Plain(page.Find("#show-more-goal-teams").GetAttribute("aria-label")));
         string?[] names = page.FindAll("[id^=show-more-]").Select(button => button.GetAttribute("aria-label")).ToArray();
         Assert.Equal((4, 4), (names.Length, names.Distinct().Count()));

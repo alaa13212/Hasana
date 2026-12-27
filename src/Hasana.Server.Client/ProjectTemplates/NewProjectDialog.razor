@@ -32,9 +32,9 @@
             @if (Picked is { } template)
             {
                 <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" IsFocused="true" @bind-Value="_fromTemplate.Name"/>
-                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="WorkedTeams" ItemText="TeamText" @bind-Value="_fromTemplate.TeamId"
+                <NamedField TValue="long?" Id="project-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="WorkedTeams" ItemText="TeamText" @bind-Value="_fromTemplate.TeamId"
                              @bind-Value:after="ReadOwnersAsync"/>
-                <OptionField TValue="long?" Id="project-owner" Label="@Localizer["ProjectOwner"]" Items="Owners" ItemText="OwnerText" @bind-Value="_fromTemplate.OwnerId"/>
+                <NamedField TValue="long?" Id="project-owner" Kind="NamedKind.Person" Label="@Localizer["ProjectOwner"]" Items="Owners" ItemText="OwnerText" @bind-Value="_fromTemplate.OwnerId"/>
                 @if (template.Roles.Count > 0)
                 {
                     <fieldset id="project-roles" class="field-form">
@@ -55,7 +55,7 @@
             else
             {
                 <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" IsFocused="true" @bind-Value="_blank.Name"/>
-                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_blank.TeamId"/>
+                <NamedField TValue="long?" Id="project-team" Kind="NamedKind.Team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_blank.TeamId"/>
                 <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_blank.Kind"/>
                 <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_blank" People="_people"/>
             }

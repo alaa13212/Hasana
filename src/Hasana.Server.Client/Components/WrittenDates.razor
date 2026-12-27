@@ -1,7 +1,8 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
 
-<bdi class="whitespace-nowrap">@(Written.First is { } first ? first + WrittenRange.MARK : null)<span class="@(IsLate ? "text-error font-medium" : null)">@Written.Last</span></bdi>
+<bdi class="whitespace-nowrap">@(Written.First is { } first ? first + WrittenRange.MARK : null)<span class="@(IsLate ? "text-error font-medium" : null)">@(DayName ?? Written.Last)</span></bdi>
 
 @code {
     /// <summary>The dates shown as one text, in the direction of the interface's language.</summary>
@@ -12,9 +13,16 @@
     [Parameter]
     public bool IsLate { get; set; }
 
+    /// <summary>Whether a single day near today is written as a date too, not by its name, such as "Tomorrow".</summary>
+    [Parameter]
+    public bool IsExact { get; set; }
+
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The name of the single day shown; null for a range, a day further away or one shown as a date.</summary>
+    private string? DayName => !IsExact && Written.First is null && (Range.End ?? Range.Start) is { } day && Calendar?.Today is { } today ? Localizer.DayName(day, today) : null;
 
     private WrittenRange Written => WrittenRange.From(Range, Calendar?.Today);
 }

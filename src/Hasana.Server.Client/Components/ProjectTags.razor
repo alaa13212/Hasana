@@ -23,7 +23,7 @@
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
         <ProjectChangeNote Id="project-tags-note" Settings="Settings"/>
-        <ItemList TItem="ProjectTagView" Id="project-tags" Items="_tags" IsPlain="true" EmptyText="@Localizer["NoProjectTags"]">
+        <ItemList TItem="ProjectTagView" Id="project-tags" Items="_tags.Shown" IsPlain="true" EmptyText="@Localizer["NoProjectTags"]">
             <ItemTemplate Context="tag">
                 @{ EditTagForm edit = EditOf(tag.Id); }
                 <span class="list-col-grow min-w-0"><TagChip Name="@tag.Name" Colour="tag.Colour"/></span>
@@ -55,7 +55,7 @@
     private readonly NewProjectTagForm _new = new();
     private readonly Dictionary<long, EditTagForm> _edits = new();
     private readonly LiveGuards<(string, TagColour)> _guards = new();
-    private IReadOnlyList<ProjectTagView>? _tags;
+    private readonly ShownWithChanges<IReadOnlyList<ProjectTagView>> _tags;
     private RuleUseGuard _uses = null!;
 
     /// <summary>The id of the project whose tags are managed.</summary>
@@ -70,12 +70,14 @@
 
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.ProjectTags, ProjectId)];
 
+    public ProjectTags() => _tags = new ShownWithChanges<IReadOnlyList<ProjectTagView>>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _tags = await TagService.GetProjectTagsAsync(ProjectId, cancellationToken);
-        foreach (ProjectTagView tag in _tags)
+        await _tags.ReadAsync(() => TagService.GetProjectTagsAsync(ProjectId, cancellationToken));
+        foreach (ProjectTagView tag in _tags.Shown!)
             FillEdit(tag);
     }
 
@@ -135,5 +137,6 @@
     private Task EditAsync(EditTagForm form) => TagService.EditTagAsync(form, CancellationToken.None);
 
     private Task TakeOffAsync(ProjectTagView tag) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Of(RuleThing.Tag, tag.Id).In(ProjectId), tag.Name,
-        () => ActAsync(() => TagService.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ProjectId, TagId = tag.Id }, CancellationToken.None))));
+        ifUnused => ActAsync(() => _tags.TryMakeAsync(tags => tags.Without(other => other.Id == tag.Id),
+            () => ifUnused(() => TagService.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ProjectId, TagId = tag.Id }, CancellationToken.None))))));
 }

@@ -1,4 +1,6 @@
 @using Hasana.Application.Activity
+@using Hasana.Application.Projects
+@using Hasana.Application.Teams
 @using Hasana.Domain.Activity
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
@@ -33,24 +35,24 @@
         ActivityKind.Renamed => Localizer.WithUserText("ActivityRenamed", Entry.From!, Entry.To!),
         ActivityKind.DescriptionChanged => Words(Localizer["ActivityDescriptionChanged"]),
         ActivityKind.StatusChanged => Words(Localizer["ActivityStatusChanged", Localizer.Name(Enum.Parse<WorkStatus>(Entry.From!)), Localizer.Name(Enum.Parse<WorkStatus>(Entry.To!))]),
-        ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", Entry.Target!.Name),
-        ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Entry.To!),
+        ActivityKind.Assigned => Localizer.WithUserText("ActivityAssigned", LinkedText.Of(Entry.Target!)),
+        ActivityKind.AssignedToTeam => Localizer.WithUserText("ActivityAssignedToTeam", Named(Entry.To!)),
         ActivityKind.ReturnedToIntake => Localizer.WithUserText("ActivityReturnedToIntake", Entry.To!),
-        ActivityKind.ReturnedOnApproval => Localizer.WithUserText("ActivityReturnedOnApproval", Entry.Target!.Name),
+        ActivityKind.ReturnedOnApproval => Localizer.WithUserText("ActivityReturnedOnApproval", LinkedText.Of(Entry.Target!)),
         ActivityKind.ReturnedOnApprovalToIntake => Localizer.WithUserText("ActivityReturnedOnApprovalToIntake", Entry.To!),
-        ActivityKind.Forwarded => Localizer.WithUserText("ActivityForwarded", Entry.From!, Entry.To!),
-        ActivityKind.HandedOff => Localizer.WithUserText("ActivityHandedOff", Entry.From!, Entry.To!),
+        ActivityKind.Forwarded => Localizer.WithUserText("ActivityForwarded", Entry.From!, Named(Entry.To!)),
+        ActivityKind.HandedOff => Localizer.WithUserText("ActivityHandedOff", Entry.From!, Named(Entry.To!)),
         ActivityKind.AskedRequester => Words(Localizer["ActivityAskedRequester"]),
         ActivityKind.Declined => Localizer.WithUserText("ActivityDeclined", Entry.To!),
         ActivityKind.MergedInto when Entry.To is null => Words(Localizer["ActivityMergedInto", Localizer["PrivateTask"]]),
-        ActivityKind.MergedInto => Localizer.WithUserText("ActivityMergedInto", Entry.To),
+        ActivityKind.MergedInto => Localizer.WithUserText("ActivityMergedInto", Named(Entry.To)),
         ActivityKind.MergedFrom when Entry.To is null => Words(Localizer["ActivityMergedFrom", Localizer["PrivateTask"]]),
-        ActivityKind.MergedFrom => Localizer.WithUserText("ActivityMergedFrom", Entry.To),
+        ActivityKind.MergedFrom => Localizer.WithUserText("ActivityMergedFrom", Named(Entry.To)),
         ActivityKind.ReviewChanged => Words(Localizer["ActivityReviewChanged"]),
         ActivityKind.ReviewCancelled => Words(Localizer["ActivityReviewCancelled"]),
-        ActivityKind.ReviewRouted => Localizer.WithUserText("ActivityReviewRouted", Entry.From!, Entry.Target!.Name),
-        ActivityKind.DecisionRouted => Localizer.WithUserText("ActivityDecisionRouted", Entry.From!, Entry.Target!.Name),
-        ActivityKind.ReviewHanded => Localizer.WithUserText("ActivityReviewHanded", Entry.Target!.Name),
+        ActivityKind.ReviewRouted => Localizer.WithUserText("ActivityReviewRouted", Entry.From!, LinkedText.Of(Entry.Target!)),
+        ActivityKind.DecisionRouted => Localizer.WithUserText("ActivityDecisionRouted", Entry.From!, LinkedText.Of(Entry.Target!)),
+        ActivityKind.ReviewHanded => Localizer.WithUserText("ActivityReviewHanded", LinkedText.Of(Entry.Target!)),
         ActivityKind.ReviewDeclined => Localizer.WithUserText("ActivityReviewDeclined", Entry.To!),
         ActivityKind.AttachmentAdded => Localizer.WithUserText("ActivityAttachmentAdded", Entry.To!),
         ActivityKind.AttachmentRemoved => Localizer.WithUserText("ActivityAttachmentRemoved", Entry.From!),
@@ -60,27 +62,27 @@
         ActivityKind.ReviewAttachmentRestored => Localizer.WithUserText("ActivityReviewAttachmentRestored", Entry.To!),
         ActivityKind.DecisionChanged => Localizer.WithUserText("ActivityDecisionChanged", Entry.To!),
         ActivityKind.DecisionWithdrawn => Localizer.WithUserText("ActivityDecisionWithdrawn", Entry.To!),
-        ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Entry.To!),
-        ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Entry.To!),
+        ActivityKind.SubtaskAdded => Localizer.WithUserText("ActivitySubtaskAdded", Named(Entry.To!)),
+        ActivityKind.SubtaskMoved => Localizer.WithUserText("ActivitySubtaskMoved", Named(Entry.To!)),
         ActivityKind.SubtaskSectionAdded => Localizer.WithUserText("ActivitySubtaskSectionAdded", Entry.To!),
         ActivityKind.SubtaskSectionRenamed => Localizer.WithUserText("ActivitySubtaskSectionRenamed", Entry.From!, Entry.To!),
         ActivityKind.SubtaskSectionMoved => Localizer.WithUserText("ActivitySubtaskSectionMoved", Entry.To!),
         ActivityKind.SubtaskSectionRemoved => Localizer.WithUserText("ActivitySubtaskSectionRemoved", Entry.From!),
-        ActivityKind.SubtaskSectioned when Entry.To is null => Localizer.WithUserText("ActivitySubtaskUnsectioned", Entry.From!),
-        ActivityKind.SubtaskSectioned => Localizer.WithUserText("ActivitySubtaskSectioned", Entry.From!, Entry.To),
+        ActivityKind.SubtaskSectioned when Entry.To is null => Localizer.WithUserText("ActivitySubtaskUnsectioned", Named(Entry.From!)),
+        ActivityKind.SubtaskSectioned => Localizer.WithUserText("ActivitySubtaskSectioned", Named(Entry.From!), Entry.To),
         ActivityKind.FieldSet when Entry.Replaced is { } replaced => Localizer.WithUserText("ActivityFieldReplaced", Entry.From!, replaced, Entry.To!),
         ActivityKind.FieldSet => Localizer.WithUserText("ActivityFieldSet", Entry.From!, Entry.To!),
         ActivityKind.FieldCleared => Localizer.WithUserText("ActivityFieldCleared", Entry.From!),
         ActivityKind.TagAdded => Localizer.WithUserText("ActivityTagAdded", Entry.To!),
         ActivityKind.TagRemoved => Localizer.WithUserText("ActivityTagRemoved", Entry.From!),
-        ActivityKind.HomeAdded => Localizer.WithUserText("ActivityHomeAdded", Entry.To!),
-        ActivityKind.HomeRemoved => Localizer.WithUserText("ActivityHomeRemoved", Entry.From!),
-        ActivityKind.HomeMoved when Entry.To is null => Localizer.WithUserText("ActivityHomeMovedOut", Entry.From!),
-        ActivityKind.HomeMoved => Localizer.WithUserText("ActivityHomeMoved", Entry.From!, Entry.To),
+        ActivityKind.HomeAdded => Localizer.WithUserText("ActivityHomeAdded", Named(Entry.To!)),
+        ActivityKind.HomeRemoved => Localizer.WithUserText("ActivityHomeRemoved", Named(Entry.From!)),
+        ActivityKind.HomeMoved when Entry.To is null => Localizer.WithUserText("ActivityHomeMovedOut", Named(Entry.From!)),
+        ActivityKind.HomeMoved => Localizer.WithUserText("ActivityHomeMoved", Named(Entry.From!), Entry.To),
         ActivityKind.TaskDeleted => Words(Localizer["ActivityTaskDeleted"]),
         ActivityKind.TaskRestored => Words(Localizer["ActivityTaskRestored"]),
         ActivityKind.SubtaskDeleted => Localizer.WithUserText("ActivitySubtaskDeleted", Entry.From!),
-        ActivityKind.SubtaskRestored => Localizer.WithUserText("ActivitySubtaskRestored", Entry.To!),
+        ActivityKind.SubtaskRestored => Localizer.WithUserText("ActivitySubtaskRestored", Named(Entry.To!)),
         ActivityKind.RequestedDateChanged => DateChange("RequestedDate"),
         ActivityKind.DueDateChanged => DueDateChangeSentence(),
         ActivityKind.StartDateChanged => DateChange("StartDate"),
@@ -91,16 +93,16 @@
         ActivityKind.BlockedTaskTypeChanged => Dependency("ActivityBlockedTaskTypeChanged"),
         ActivityKind.BlockedTaskRemoved => Dependency("ActivityBlockedTaskRemoved"),
         ActivityKind.RelatedTaskAdded when Entry.To is null => Words(Localizer["ActivityRelatedTaskAdded", Localizer["PrivateTask"]]),
-        ActivityKind.RelatedTaskAdded => Localizer.WithUserText("ActivityRelatedTaskAdded", Entry.To),
+        ActivityKind.RelatedTaskAdded => Localizer.WithUserText("ActivityRelatedTaskAdded", Named(Entry.To)),
         ActivityKind.RelatedTaskRemoved when Entry.To is null => Words(Localizer["ActivityRelatedTaskRemoved", Localizer["PrivateTask"]]),
-        ActivityKind.RelatedTaskRemoved => Localizer.WithUserText("ActivityRelatedTaskRemoved", Entry.To),
+        ActivityKind.RelatedTaskRemoved => Localizer.WithUserText("ActivityRelatedTaskRemoved", Named(Entry.To)),
         ActivityKind.RepeatChanged when Entry.From is null => Words(Localizer["ActivityRepeatSet", Localizer.Name(Enum.Parse<RepeatKind>(Entry.To!))]),
         ActivityKind.RepeatChanged => Words(Localizer["ActivityRepeatChanged", Localizer.Name(Enum.Parse<RepeatKind>(Entry.From)), Localizer.Name(Enum.Parse<RepeatKind>(Entry.To!))]),
         ActivityKind.RepeatStopped => Words(Localizer["ActivityRepeatStopped"]),
         ActivityKind.CreatedByRepeat when Entry.To is null => Words(Localizer["ActivityCreatedByRepeat", Localizer["PrivateTask"]]),
-        ActivityKind.CreatedByRepeat => Localizer.WithUserText("ActivityCreatedByRepeat", Entry.To),
+        ActivityKind.CreatedByRepeat => Localizer.WithUserText("ActivityCreatedByRepeat", Named(Entry.To)),
         ActivityKind.NextCopyCreated when Entry.To is null => Words(Localizer["ActivityNextCopyCreated", Localizer["PrivateTask"]]),
-        ActivityKind.NextCopyCreated => Localizer.WithUserText("ActivityNextCopyCreated", Entry.To),
+        ActivityKind.NextCopyCreated => Localizer.WithUserText("ActivityNextCopyCreated", Named(Entry.To)),
         ActivityKind.RecordedDecisionLinked => Localizer.WithUserText("ActivityRecordedDecisionLinked", Entry.To!),
         ActivityKind.DueDateShifted => Shift("ActivityDueDateShifted"),
         ActivityKind.DueDateShiftedByLink => Shift("ActivityDueDateShiftedByLink"),
@@ -109,8 +111,8 @@
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
         ActivityKind.DueDateExtended => Localizer.WithUserText("ActivityDueDateExtended", Day(Entry.From), Day(Entry.To)),
         ActivityKind.WizardRoundAdded => Localizer.WithUserText("ActivityWizardRoundAdded", Entry.To!),
-        ActivityKind.WizardRoundAsked => Localizer.WithUserText("ActivityWizardRoundAsked", Entry.Target!.Name, Entry.To!),
-        ActivityKind.WizardRoundAskWithdrawn => Localizer.WithUserText("ActivityWizardRoundAskWithdrawn", Entry.Target!.Name, Entry.From!),
+        ActivityKind.WizardRoundAsked => Localizer.WithUserText("ActivityWizardRoundAsked", LinkedText.Of(Entry.Target!), Entry.To!),
+        ActivityKind.WizardRoundAskWithdrawn => Localizer.WithUserText("ActivityWizardRoundAskWithdrawn", LinkedText.Of(Entry.Target!), Entry.From!),
         ActivityKind.WizardRoundClosed => Localizer.WithUserText("ActivityWizardRoundClosed", Entry.To!),
         ActivityKind.WizardRoundReopened => Localizer.WithUserText("ActivityWizardRoundReopened", Entry.To!),
         ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
@@ -131,7 +133,7 @@
     /// <summary>A dependency change: the sentence naming the other task, "Private task" when the reader may not read it, and the dependency's type after it.</summary>
     private RenderFragment Dependency(string key) => builder =>
     {
-        RenderFragment words = Entry.To is null ? Words(Localizer[key, Localizer["PrivateTask"]]) : Localizer.WithUserText(key, Entry.To);
+        RenderFragment words = Entry.To is null ? Words(Localizer[key, Localizer["PrivateTask"]]) : Localizer.WithUserText(key, Named(Entry.To));
         words(builder);
         builder.AddContent(1, $" ({Localizer.Name(Enum.Parse<DependencyType>(Entry.From!))})");
     };
@@ -161,6 +163,16 @@
 
     /// <summary>The day <paramref name="isoDate" />, one a change of a date always has, as read today.</summary>
     private string Day(string? isoDate) => Localizer.ShortDate(isoDate!.ParseIsoDate(), Calendar);
+
+    /// <summary>The <paramref name="name" /> of the team, project or task the change names, linked to its page when the reader may open that.</summary>
+    private object Named(string name) => Entry.OpenTargetId is not { } id
+        ? name
+        : new LinkedText(name, Entry.Kind.Target() switch
+        {
+            ActivityTarget.Team => TeamLink.PathOf(id),
+            ActivityTarget.Project => ProjectLink.PathOf(id),
+            _ => Home.PathOf(id),
+        });
 
     private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
 }

@@ -2,7 +2,14 @@
 
 <span class="item-name">
     @Lead
-    <a class="row-link font-medium" href="@GoalLink.PathOf(Goal.Id)" title="@Goal.Name"><UserText Text="@Goal.Name"/></a>
+    @if (Goal.Id > 0)
+    {
+        <a class="row-link font-medium" href="@GoalLink.PathOf(Goal.Id)" title="@Goal.Name"><UserText Text="@Goal.Name"/></a>
+    }
+    else
+    {
+        <span class="item-words font-medium"><UserText Text="@Goal.Name"/></span>
+    }
     @if (!IsStatusElsewhere)
     {
         <GoalStatusBadges Goal="Goal"/>
@@ -11,7 +18,7 @@
 </span>
 
 @code {
-    /// <summary>The goal whose name, linked to its page, and standing fill the cell.</summary>
+    /// <summary>The goal whose name, linked to its page, and standing fill the cell; one still being made has no id above 0 and leads nowhere yet.</summary>
     [Parameter, EditorRequired]
     public GoalSummary Goal { get; set; } = null!;
 

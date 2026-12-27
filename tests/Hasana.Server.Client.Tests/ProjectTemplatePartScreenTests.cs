@@ -224,12 +224,12 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
             page.Find("#rule-filter-0-field").Change($"{Array.IndexOf(IN_PROJECT, field)}");
             page.Find("#rule-filter-0-values-button").Click();
             string next = field == FilterField.Assignee ? DefaultServerAnswers.HUDA.Name : "Art";
-            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", next], page.FindAll("#rule-filter-0-values-menu label").Select(item => Plain(item.TextContent).Trim()));
+            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", next], page.FindAll("#rule-filter-0-values-menu [role=option]").Select(item => Plain(item.TextContent).Trim()));
             page.Find("#rule-filter-0-values-button").Click();
         }
 
         page.Find("#rule-filter-0-values-button").Click();
-        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        page.Find("#rule-filter-0-values-menu [role=option]").Click();
         Assert.Contains(says, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
         AssertFitsAPhone(page);
         page.Find("#rule-filter-0-operator").Change("1");

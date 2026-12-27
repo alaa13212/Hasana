@@ -1,4 +1,4 @@
-<section id="@Id" class="@($"flex flex-col gap-2 {Class}")">
+<section id="@Id" class="@($"flex flex-col gap-2 {Class}")" hidden="@IsHidden">
     @if (Actions is null && Facts is null && Lead is null)
     {
         @HeadingView
@@ -52,6 +52,10 @@
     /// <summary>Classes added to the section, such as <c>task-section</c>.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Whether the section keeps its place in the page without showing.</summary>
+    [Parameter]
+    public bool IsHidden { get; set; }
 
     /// <summary>One line under the heading on what the section is for; null for none.</summary>
     [Parameter]

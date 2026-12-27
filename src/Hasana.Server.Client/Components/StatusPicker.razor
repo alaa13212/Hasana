@@ -1,0 +1,51 @@
+@typeparam TValue
+
+@if (CanEdit)
+{
+    <span class="cell-edit" @onclick:stopPropagation>
+        <PropertyPicker TValue="TValue" Id="@Id" Label="@Label" ButtonLabel="@ButtonLabel" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged">
+            <Leading Context="value"><span class="badge status-badge" data-update="@value"></span></Leading>
+            <Face>@ChildContent</Face>
+        </PropertyPicker>
+    </span>
+}
+else
+{
+    <span id="@Id">@ChildContent</span>
+}
+
+@code {
+    /// <summary>The element id of the status or of the button that changes it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What picking does, such as "Set the status".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The button's name, which tells whose status it is and how it stands.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonLabel { get; set; } = string.Empty;
+
+    /// <summary>The statuses to pick from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Items { get; set; } = [];
+
+    /// <summary>The words for a status.</summary>
+    [Parameter, EditorRequired]
+    public Func<TValue, string> ItemText { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public TValue Value { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    /// <summary>Whether the reader may change the status.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>The status as it shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

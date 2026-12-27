@@ -1,0 +1,58 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserStorage Storage
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="directory-tools">
+    <FindBox Id="@($"find-{Kind}")" Label="@FindText" Count="Count" Text="@Search" TextChanged="SearchChanged"/>
+    @if (Count > 1)
+    {
+        <ToggleField Id="@($"{Kind}s-by-team")" Class="toggle-sm" Label="@Localizer["GroupByTeam"]" Value="IsByTeam" ValueChanged="GroupAsync" ValueExpression="() => IsByTeam"/>
+    }
+</div>
+
+@code {
+    private const string BY_TEAM = "true";
+
+    /// <summary>What is listed, in the element ids and in what the browser remembers the grouping by: <c>project</c> or <c>portfolio</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>How many items there are before the search.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>What the search box asks for.</summary>
+    [Parameter, EditorRequired]
+    public string FindText { get; set; } = string.Empty;
+
+    /// <summary>What the person typed to find an item.</summary>
+    [Parameter]
+    public string Search { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> SearchChanged { get; set; }
+
+    /// <summary>Whether the items are listed team by team, which this browser remembers.</summary>
+    [Parameter]
+    public bool IsByTeam { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> IsByTeamChanged { get; set; }
+
+    private string StorageKey => $"hasana-{Kind}s-by-team";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Storage.GetAsync(StorageKey) is not null)
+            await IsByTeamChanged.InvokeAsync(true);
+    }
+
+    private async Task GroupAsync(bool isByTeam)
+    {
+        await IsByTeamChanged.InvokeAsync(isByTeam);
+        if (isByTeam)
+            await Storage.SetAsync(StorageKey, BY_TEAM);
+        else
+            await Storage.RemoveAsync(StorageKey);
+    }
+}

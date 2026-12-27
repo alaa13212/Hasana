@@ -139,10 +139,10 @@ public sealed class ActivityGridScreenTests : LocalisedContextBase
 
         Assert.Equal((heading, sentences[0], hidden), (grid.Find("h3").TextContent, Assert.Single(Sentences(grid)), grid.Find("#activity-grid-private").TextContent.Trim()));
         Assert.Equal("true", Square(grid, MONDAY).GetAttribute("aria-expanded"));
-        Assert.Equal("/projects/1?task=21", grid.Find("#activity-grid-items a").GetAttribute("href"));
+        Assert.Equal("/projects/1?task=21", grid.Find("#activity-grid-items a:not([href^='/people'])").GetAttribute("href"));
         grid.Find("#activity-grid-day-all").Click();
         Assert.Equal(sentences, Sentences(grid));
-        Assert.Single(grid.FindAll("#activity-grid-items a"));
+        Assert.Single(grid.FindAll("#activity-grid-items a:not([href^='/people'])"));
         Assert.Empty(grid.FindAll("#activity-grid-day-all"));
         Assert.Equal([(SUBJECT, MONDAY, false), (SUBJECT, MONDAY, true)],
             Server.Sent<IActivityGridService, ActivityGridDayQuery>(service => service.GetDayAsync(default!, default)).Select(query => (query.Subject, query.Day, query.IsWhole)));

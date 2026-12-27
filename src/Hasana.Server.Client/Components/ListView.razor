@@ -15,7 +15,7 @@
     <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
 }
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
-    <TaskRowEditing @ref="_editing" Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
+    <TaskRowEditing @ref="_editing" Source="Source" MakeAtOnce="ChangeRowAsync" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" ShouldAwaitRights="IsLong" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
 
     @foreach (SectionView section in ShownSections.Where(view => view.Id is null))
@@ -41,8 +41,8 @@
                 string key = SectionKeys.Of(sectionId);
                 bool isFolded = IsFolded(section);
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
-                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit"
-                                    IsFolded="isFolded" OnFold="() => TurnAsync(section)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
+                    <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit && !section.IsBeingAdded"
+                                    IsFolded="isFolded" OnFold="() => TurnAsync(section)" Rename="RenameSectionAsync"
                                     OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                         <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                         <Tools>
@@ -80,12 +80,12 @@
     @if (Detail.CanEdit)
     {
         <div class="task-table-foot">
-            <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
+            <AddSection Add="AddSectionAsync" OnAdded="OnChanged"/>
         </div>
     }
     </TaskRowEditing>
 </div>
-<RowHighlight @ref="Highlight" Place="Place" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     /// <summary>The most rows a list shows before what the reader may change of them is known; a longer list first waits for that a moment.</summary>
@@ -113,6 +113,9 @@
     private StoredNames _foldedDone = null!;
 
     private TaskRowEditing? _editing;
+
+    /// <summary>The read the rows came with, whatever was changed here since.</summary>
+    private object Source => Changes.Read ?? Detail;
 
     private bool IsLong => Detail.Sections.Sum(section => section.Tasks.Count) > MAX_ROWS_SHOWN_AT_ONCE;
 
@@ -188,7 +191,7 @@
     {
         IEnumerable<ShortcutTarget> open = ShownSections
             .Where(section => section.Tasks.Count > 0 && !IsFolded(section))
-            .SelectMany(section => section.Tasks.SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task)))).Select(row => row with { Group = SectionKeys.Of(section.Id) }));
+            .SelectMany(section => section.Tasks.Where(task => !task.IsBeingAdded).SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task)))).Select(row => row with { Group = SectionKeys.Of(section.Id) }));
         IEnumerable<ShortcutTarget> done = IsDoneFolded ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task))).Select(row => row with { Group = DONE_KEY });
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
@@ -227,9 +230,9 @@
         {
             <p class="task-table-note">@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoTasks"]</p>
         }
-        @if (Detail.CanEdit)
+        @if (Detail.CanEdit && !section.IsBeingAdded)
         {
-            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" OnAdded="OnChanged" OnOpen="OnOpen"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }
     };
 
@@ -238,13 +241,13 @@
         DateOnly? today = Calendar?.Today;
         @foreach (TaskRow task in ShownNow(tasks))
         {
-            TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Detail, OpenTaskId) : null };
-            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">
                             <span class="task-lane" @onclick:stopPropagation>
-                                @if (canDrag)
+                                @if (canDrag && !row.Task.IsBeingAdded)
                                 {
                                     <DragHandle Id="@HandleIdOf(row.Task)" Name="@row.Task.Name" OnNudged="places => NudgeItemAsync(row.Task, places)"/>
                                 }
@@ -253,14 +256,14 @@
                                     <ExpandButton Id="@($"task-expand-{row.Task.Id}")" IsExpanded="row.Subtasks is not null" AriaLabel="@Localizer["SubtasksOf", row.Task.Name.Isolated()]" OnClick="() => Toggle(row.Task)"/>
                                 }
                             </span>
-                            <CompletionCheck Task="row.Task" CanEdit="row.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((row.Task, CompletionCheck.StatusOf(isDone)))"/>
+                            <CompletionCheck Task="row.Task" CanEdit="row.CanComplete" OnToggle="isDone => OnStatus.InvokeAsync((row.Task, CompletionCheck.StatusOf(isDone)))"/>
                             <div class="task-name-line">
-                                <button id="@($"task-name-{row.Task.Id}")" type="button" class="task-name link" title="@row.Task.Name" @onclick="() => OnOpenName.InvokeAsync(row.Task.Id)" @onclick:stopPropagation>
+                                <button id="@($"task-name-{row.Task.Id}")" type="button" class="task-name link" title="@row.Task.Name" @onclick="() => OnOpen.InvokeAsync(row.Task.Id)" @onclick:stopPropagation>
                                     <UserText Text="@row.Task.Name"/>
                                 </button>
                                 @if (row.Task.SubtaskCount > 0)
                                 {
-                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", row.Task.SubtaskCount]</span>
+                                    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount".PluralKey(row.Task.SubtaskCount), row.Task.SubtaskCount]</span>
                                 }
                                 <TaskFlags Task="row.Task"/>
                                 <TaskRowLikes Id="@($"task-like-{row.Task.Id}")" Task="row.Task" OnChanged="OnChanged"/>
@@ -270,7 +273,7 @@
                     </div>
                     @if (row.Subtasks is not null)
                     {
-                        <SubtaskRows TaskId="row.Task.Id" Project="Detail" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
+                        <SubtaskRows TaskId="row.Task.Id" Source="Source" CanComplete="subtask => row.CanComplete || CanComplete(subtask)" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnStatus="OnStatus" OnRead="subtasks => _subtasks[row.Task.Id] = subtasks"/>
                     }
                 </RenderedOnChange>
             </li>
@@ -278,7 +281,7 @@
     };
 
     private string RowClass(TaskRow task) =>
-        $"task-item {(task.Id == OpenTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
+        $"task-item {(task.Id == OpenTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)} {(task.IsBeingAdded ? "is-being-added" : null)}".TrimEnd();
 
     private void Toggle(TaskRow task)
     {

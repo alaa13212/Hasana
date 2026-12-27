@@ -7,6 +7,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
@@ -16,6 +17,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
@@ -182,6 +184,24 @@ public sealed class SearchPageTests : LocalisedContextBase
         Assert.Equal(["Set up the rig", "Spring release", "To do"], page.Find("#search-task-21").QuerySelectorAll("a, .item-cell .truncate, .badge").Select(part => part.TextContent));
     }
 
+    [Fact]
+    public async Task Checking_a_task_off_shows_it_done_at_once_and_open_again_when_the_server_refuses()
+    {
+        UseLanguage("en");
+        TaskResult found = new(21, "Set up the rig", WorkStatus.ToDo, 1, "Spring release") { Row = new TaskRow(21, "Set up the rig", WorkStatus.ToDo, 0), CanChange = true };
+        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>([found], 1) });
+        TaskCompletionSource<object?> pending = Server.Hold<ITaskService>(service => service.SetStatusAsync(default!, default));
+        IRenderedComponent<SearchPage> page = Show(SearchAddress.Write(new SearchQuery("rig")));
+
+        Task clicked = page.Find("#search-check-21").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal(("Done", "Done"), (page.Find("#search-check-21").GetAttribute("data-status"), page.Find("#search-task-21 .badge").TextContent));
+        Assert.Contains("task-done", page.Find("#search-task-21").ClassList);
+        pending.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        await clicked;
+        Assert.Equal(("ToDo", "To do"), (page.Find("#search-check-21").GetAttribute("data-status"), page.Find("#search-task-21 .badge").TextContent));
+    }
+
     [Theory]
     [InlineData("en", "Showing the first 2 of 7.", "All results")]
     [InlineData("ar", "يظهر أول 2 من 7.", "كل النتائج")]
@@ -321,12 +341,13 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Typing_in_the_search_box_searches_once_typing_pauses_and_goes_on_searching_in_place()
+    public void Typing_in_the_search_box_of_the_search_page_searches_once_typing_pauses_and_goes_on_in_place()
     {
         UseLanguage("en");
         FakeTimeProvider clock = new();
         Services.AddSingleton<TimeProvider>(clock);
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo(SearchPage.ROUTE);
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
         box.Find("#search-box").Input("ri");
@@ -334,10 +355,9 @@ public sealed class SearchPageTests : LocalisedContextBase
         box.Find("#search-box").Input("rig & ٣");
         clock.Advance(TimeSpan.FromMilliseconds(250));
 
-        Assert.DoesNotContain("/search", navigation.Uri);
+        Assert.EndsWith("/search", navigation.Uri);
         clock.Advance(TimeSpan.FromMilliseconds(100));
         box.WaitForAssertion(() => Assert.EndsWith("/search?q=rig%20%26%20%D9%A3", navigation.Uri));
-        Assert.Single(navigation.History);
         const string longer = "rig & ٣ x";
         box.Find("#search-box").Input(longer);
         box.WaitForAssertion(() => Assert.Equal(longer, box.Find("#search-box").GetAttribute("value")));
@@ -345,6 +365,65 @@ public sealed class SearchPageTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.EndsWith("%20x", navigation.Uri));
         Assert.True(navigation.History.First().Options.ReplaceHistoryEntry);
         Assert.Equal(longer, box.Find("#search-box").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "All results for “rig”", "Projects", "Tasks", "Goals", "Teams", "Forms")]
+    [InlineData("ar", "كل النتائج عن «rig»", "المشاريع", "المهام", "الأهداف", "الفرق", "النماذج")]
+    public void Words_typed_on_another_page_list_what_they_find_to_open_at_once(string code, string all, params string[] kinds)
+    {
+        UseLanguage(code);
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        TypeRig(box, clock);
+
+        box.WaitForAssertion(() => Assert.Equal(all, box.Find("#search-see-all").TextContent.Trim().Replace("\u2068", string.Empty).Replace("\u2069", string.Empty)));
+        Assert.Equal(kinds, box.FindAll("#search-finds .search-find-kind").Select(kind => kind.TextContent));
+        Assert.Equal(["/projects/1", "/projects/1?task=21", "/search?q=rig&task=22", "/goals/51", "/goals/52", "/teams/3", $"/forms/{FORM_KEY}"],
+            box.FindAll("#search-finds a").Select(link => link.GetAttribute("href")));
+        AssertFitsAPhone(box);
+    }
+
+    [Fact]
+    public void The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        TypeRig(box, clock);
+        box.WaitForElement("#search-find-1");
+
+        box.Find("div.relative").KeyDown("ArrowDown");
+        box.Find("div.relative").KeyDown("ArrowDown");
+        Assert.Equal("true", box.Find("#search-find-1").GetAttribute("aria-current"));
+        box.Find("form").Submit();
+        Assert.EndsWith("/projects/1?task=21", navigation.Uri);
+        Assert.Empty(box.FindAll("#search-finds"));
+
+        TypeRig(box, clock);
+        box.WaitForElement("#search-see-all").Click();
+        Assert.EndsWith("/search?q=rig&scope=project%3A1", navigation.Uri);
+    }
+
+    [Fact]
+    public void Escape_and_emptying_the_box_close_what_was_found()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+        TypeRig(box, clock);
+        box.WaitForElement("#search-finds");
+        box.Find("div.relative").KeyDown("Escape");
+        Assert.Empty(box.FindAll("#search-finds"));
+
+        TypeRig(box, clock);
+        box.WaitForElement("#search-finds");
+        box.Find("#search-box").Input(string.Empty);
+        Assert.Empty(box.FindAll("#search-finds"));
     }
 
     [Fact]
@@ -393,5 +472,11 @@ public sealed class SearchPageTests : LocalisedContextBase
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);
         return Render<SearchPage>();
+    }
+
+    private static void TypeRig(IRenderedComponent<SearchBox> box, FakeTimeProvider clock)
+    {
+        box.Find("#search-box").Input("rig");
+        clock.Advance(TimeSpan.FromSeconds(1));
     }
 }

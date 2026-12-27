@@ -159,7 +159,7 @@ public sealed class GoalConnectionTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.Contains(sibling, goals);
         Assert.Empty(goals.Intersect([parent, _growth]));
-        Assert.Contains(new GoalItemChoice(_zeppelin, "Zeppelin", "Art"), projects);
+        Assert.Contains(new GoalItemChoice(_zeppelin, "Zeppelin", "Art") { IsDelivery = true }, projects);
         Assert.Empty(projects.Select(choice => choice.Id).Intersect([_release, secret, old]));
         IReadOnlyList<GoalItemChoice> delivery = await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.DeliveryProject, Ct);
         IReadOnlyList<GoalItemChoice> backlogs = await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.Backlog, Ct);

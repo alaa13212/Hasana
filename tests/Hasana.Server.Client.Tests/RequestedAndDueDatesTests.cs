@@ -144,8 +144,8 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         IRenderedComponent<ActivitySentence> sentence = RenderShift(ActivityKind.DueDateShiftedByLink, "Sketch the hero");
 
         Assert.Contains(because, TextOf(sentence));
-        Assert.Equal(Home.PathOf(7), sentence.Find("a.link").GetAttribute("href"));
-        Assert.Empty(RenderShift(ActivityKind.DueDateShiftedByLink, null).FindAll("a"));
+        Assert.Equal(Home.PathOf(7), sentence.FindAll("a.link")[1].GetAttribute("href"));
+        Assert.Single(RenderShift(ActivityKind.DueDateShiftedByLink, null).FindAll("a"));
     }
 
     private string ShiftSentence(string? blocking) => TextOf(RenderShift(ActivityKind.DueDateShifted, blocking));

@@ -6,10 +6,13 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Server.Client.Extensions
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@inject TimeProvider Clock
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="decision-@Decision.Id" class="deliverable">
+<div id="decision-@Decision.Id" class="deliverable" hidden="@(!Decision.IsOpen)">
     @if (Decision.TypeName.Length > 0)
     {
         <span class="badge badge-ghost badge-sm self-start"><UserText Text="@Decision.TypeName"/></span>
@@ -33,48 +36,50 @@
     </p>
     <DecisionDetails Round="Round" AreOptionsHidden="Decision is { IsWaiting: true, CanAnswer: true }"/>
     <AttachmentList Id="@($"decision-files-{Decision.Id}")" Items="Round.Attachments ?? []" OnChanged="OnChanged"/>
+    @if (Read.CanAnswer)
+    {
+        <div hidden="@(!Decision.CanAnswer)">
+            <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Read" Changes="Changes" OnAccepted="OnChanged"/>
+        </div>
+    }
     @if (!Decision.IsWaiting)
     {
         <DecisionAnswer Result="DecisionResult.From(Round)" IsExplained="true"/>
     }
-    else if (Decision.CanAnswer)
-    {
-        <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Decision" OnAccepted="OnChanged"/>
-    }
-    else
+    else if (!Decision.CanAnswer)
     {
         <p class="text-sm font-medium">@Localizer.WithUserText(Round.Team is not null ? "WaitingForTeamToRoute" : "WaitingForDecisionOf", Round.Decider?.Name ?? Round.Team?.Name ?? string.Empty)</p>
     }
     <RefusalAlert Refusal="Refusal"/>
-    <div class="review-actions">
-        @if (Decision.CanRoute)
+    <div class="review-actions" hidden="@IsSettling">
+        @if (Read.CanRoute)
         {
             <FormDialog Id="@($"route-decision-{Decision.Id}")" Title="@Localizer["RouteDecision"]" SubmitText="@Localizer["RouteAction"]" ButtonIcon="IconName.Person" ButtonClass="btn-primary btn-sm"
-                        Model="_routeForm" Send="RouteAsync" OnAccepted="OnChanged">
-                <OptionField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
+                        Model="_routeForm" IsClosedOnSend="true" Send="RouteAsync" OnAccepted="OnChanged">
+                <NamedField TValue="long?" Id="@($"route-decision-target-{Decision.Id}")" Kind="NamedKind.Person" Label="@Localizer["RouteTo"]" Items="RouteCandidateIds" ItemText="RouteCandidateText" @bind-Value="_routeForm.TargetId"/>
             </FormDialog>
         }
-        @if (Decision.CanAskAgain)
+        @if (Read.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
-                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
+                        Model="_form" IsClosedOnSend="true" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
                 <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
     </div>
-    <div class="review-asides">
-        @if (Decision.CanChange)
+    <div class="review-asides" hidden="@IsSettling">
+        @if (Read.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
-                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
+                        Model="_form" IsClosedOnSend="true" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
                 <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
-        @if (Decision.CanWithdraw)
+        @if (Read.CanWithdraw)
         {
-            <ActionButton Id="@($"withdraw-decision-{Decision.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["WithdrawDecision"]" OnClick="WithdrawAsync"/>
+            <ActionButton Id="@($"withdraw-decision-{Decision.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["WithdrawDecision"]" OnClick="Withdraw"/>
         }
-        @if (Decision.CanAttach)
+        @if (Read.CanAttach)
         {
             <AttachmentAdder Id="@($"decision-attach-{Decision.Id}")" IsCompact="true" OnChanged="OnChanged"
                              Place="@(new AttachmentPlace { TaskId = TaskId, DecisionRequestId = Decision.Id, Round = Round.Number })"/>
@@ -100,6 +105,14 @@
     [Parameter, EditorRequired]
     public DecisionRequestView Decision { get; set; } = null!;
 
+    /// <summary>The request as it was last read.</summary>
+    [Parameter, EditorRequired]
+    public DecisionRequestView Read { get; set; } = null!;
+
+    /// <summary>What shows the changes made here at once.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<TaskDetail> Changes { get; set; } = null!;
+
     /// <summary>The people who can be asked to decide, and the teams that can be asked to route the decision.</summary>
     [Parameter, EditorRequired]
     public ReviewRequestOptions Options { get; set; } = null!;
@@ -108,9 +121,15 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    protected override ReadSource LoadsFor => new(Decision, TaskId);
+    protected override ReadSource LoadsFor => new(Read, TaskId);
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     private DecisionRoundView Round => Decision.Rounds[^1];
+
+    /// <summary>Whether what the person did with the request shows but is not read back yet.</summary>
+    private bool IsSettling => (Decision.CanRoute, Decision.CanAskAgain, Decision.CanWithdraw) != (Read.CanRoute, Read.CanAskAgain, Read.CanWithdraw);
 
     private IReadOnlyList<long?> RouteCandidateIds => [null, .. _routeCandidates.Select(person => (long?)person.Id)];
 
@@ -121,25 +140,26 @@
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _routeCandidates = Decision.CanRoute ? await DecisionRequests.GetRouteCandidatesAsync(TaskId, Decision.Id, cancellationToken).OrIfRefusedAsync([]) : [];
+        _routeCandidates = Read.CanRoute ? await DecisionRequests.GetRouteCandidatesAsync(TaskId, Read.Id, cancellationToken).OrIfRefusedAsync([]) : [];
 
     private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
 
     /// <summary>Puts the request as it stands in the form, leaving what is being changed there.</summary>
     private void Fill()
     {
-        bool isDeciderOffered = Round.Decider is { } decider && Options.Candidates.Any(person => person.Id == decider.Id);
+        DecisionRoundView round = Read.Rounds[^1];
+        bool isDeciderOffered = round.Decider is { } decider && Options.Candidates.Any(person => person.Id == decider.Id);
         DecisionRequestForm standing = new()
         {
             TaskId = TaskId,
-            DecisionRequestId = Decision.Id,
-            Question = Round.Question,
-            Context = Round.Context,
-            Options = Round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
-            DeciderId = isDeciderOffered ? Round.Decider!.Id : null,
-            TeamId = Round.Team?.Id,
-            AnswerBy = Decision.IsWaiting ? Round.AnswerDue.Date : null,
-            IsRequired = Decision.IsRequired,
+            DecisionRequestId = Read.Id,
+            Question = round.Question,
+            Context = round.Context,
+            Options = round.Options.Select(option => new DecisionOptionForm { Name = option.Name, TradeOff = option.TradeOff }).ToList(),
+            DeciderId = isDeciderOffered ? round.Decider!.Id : null,
+            TeamId = round.Team?.Id,
+            AnswerBy = Read.IsWaiting ? round.AnswerDue.Date : null,
+            IsRequired = Read.IsRequired,
         };
         string print = Print(standing);
         string typed = Print(_form);
@@ -162,12 +182,35 @@
     {
         form.TaskId = TaskId;
         form.DecisionRequestId = Decision.Id;
-        return DecisionRequests.RouteAsync(form, CancellationToken.None);
+        PersonSummary? decider = _routeCandidates.FirstOrDefault(person => person.Id == form.TargetId);
+        return MakeAsync(decision => decider is null ? decision : decision.RoutedTo(decider), () => DecisionRequests.RouteAsync(form, CancellationToken.None));
     }
 
-    private Task ChangeAsync(DecisionRequestForm form) => DecisionRequests.ChangeAsync(form, CancellationToken.None);
+    private Task ChangeAsync(DecisionRequestForm form)
+    {
+        UnsentDecisionRequest asking = AskingOf(form);
+        return MakeAsync(decision => decision.Changed(form, asking), () => DecisionRequests.ChangeAsync(form, CancellationToken.None));
+    }
 
-    private Task AskAgainAsync(DecisionRequestForm form) => DecisionRequests.AskAsync(form, CancellationToken.None);
+    private Task AskAgainAsync(DecisionRequestForm form)
+    {
+        UnsentDecisionRequest asking = AskingOf(form);
+        return MakeAsync(decision => decision.AskedAgain(form, asking), () => DecisionRequests.AskAsync(form, CancellationToken.None));
+    }
+
+    /// <summary>What stands beside <paramref name="form" /> while it is sent.</summary>
+    private UnsentDecisionRequest AskingOf(DecisionRequestForm form) => new(PersonSummary.Named(Me?.Id ?? 0, Me?.Name ?? string.Empty), Clock.GetUtcNow())
+    {
+        Decider = Options.Candidates.FirstOrDefault(person => person.Id == form.DeciderId),
+        Team = Options.Teams.FirstOrDefault(team => team.Id == form.TeamId),
+    };
+
+    /// <summary>Shows what <paramref name="make" /> makes of the request at once and runs <paramref name="send" />, taking the change back when it is refused.</summary>
+    private Task MakeAsync(Func<DecisionRequestView, DecisionRequestView> make, Func<Task> send)
+    {
+        long decisionId = Decision.Id;
+        return Changes.MakeAsync(task => task.Deciding(decisionId, make), send);
+    }
 
     private Task ChangedAsync()
     {
@@ -175,6 +218,9 @@
         return OnChanged.InvokeAsync();
     }
 
-    private Task WithdrawAsync() =>
-        ActAsync(() => DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = TaskId, DecisionRequestId = Decision.Id }, CancellationToken.None));
+    private void Withdraw()
+    {
+        WithdrawDecisionRequestForm form = new() { TaskId = TaskId, DecisionRequestId = Decision.Id };
+        RunAside(() => ActAsync(() => MakeAsync(decision => decision.Withdrawn(), () => DecisionRequests.WithdrawAsync(form, CancellationToken.None)), shouldReload: false));
+    }
 }

@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 
@@ -27,22 +28,23 @@ public interface IIntakeService
     Task<StatusChangeResult> DeclineAsync(DeclineForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The tasks an Intake item is likely to repeat, newest first: the open ones of its project, of its team's projects
-    ///     and assigned to its team, that the caller may read; none when the caller may not triage it.
+    ///     The tasks an Intake item may repeat, those named most like it first: with words, the tasks the caller may read whose name has every one, open ones first and Rejected ones
+    ///     left out; with none, the open ones of its project, of its team's projects and assigned to its team. None when the caller may not triage it; refuses with
+    ///     <see cref="Refusal.UnknownTask" /> or <see cref="Refusal.SearchTooLong" />.
     /// </summary>
-    Task<IReadOnlyList<OriginalChoice>> GetOriginalsAsync(long taskId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SearchSuggestion>> FindOriginalsAsync(LinkableQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Merges an Intake item into the task it repeats, leaving it Rejected, and tells its Requester; refuses as
+    ///     Merges an Intake item into the task it repeats, leaving it Rejected, tells its Requester and answers the token that undoes it, but none when merging makes its next copy; refuses as
     ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.MergeIntoItself" /> or <see cref="Refusal.MergeIntoRejected" />.
     /// </summary>
-    Task MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken);
+    Task<StatusChangeResult> MergeAsync(MergeDuplicateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Moves an Intake item to another team's Intake, keeping its Suggested assignee and its Requester, whom the caller becomes when it has none; refuses as
+    ///     Moves an Intake item to another team's Intake, keeping its Suggested assignee and its Requester, whom the caller becomes when it has none, and answers the token that undoes it; refuses as
     ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> or <see cref="Refusal.AlreadyInThatIntake" />.
     /// </summary>
-    Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken);
+    Task<AssignmentChangeResult> ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Assigns an Intake item to the caller, a member of its team, when that team allows claiming; refuses with

@@ -64,7 +64,8 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<CompletionCheck> check = Render<CompletionCheck>(parameters => parameters
-            .Add(component => component.Task, new TaskRow(1, "Ship the beta", WorkStatus.ToDo, 0, IsMilestone: true)));
+            .Add(component => component.Task, new TaskRow(1, "Ship the beta", WorkStatus.ToDo, 0, IsMilestone: true))
+            .Add(component => component.CanEdit, true));
 
         Assert.Contains("is-milestone", check.Find("#check-1").ClassList);
         Assert.Equal(milestone, check.Find("#check-1").GetAttribute("aria-description"));
@@ -170,13 +171,17 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, DefaultServerAnswers.LAUNCH_DETAIL);
-        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
-            DefaultServerAnswers.LAUNCH_OVERVIEW with { Milestones = new ProjectMilestones(MilestoneProgress.None, []) });
         Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH));
 
-        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+        Assert.Empty(CardsWith(MilestoneProgress.None));
+        Assert.Single(CardsWith(new MilestoneProgress(1, 0, null)));
 
-        Assert.Single(page.FindAll("#project-milestones-card"));
+        IReadOnlyList<AngleSharp.Dom.IElement> CardsWith(MilestoneProgress progress)
+        {
+            Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
+                DefaultServerAnswers.LAUNCH_OVERVIEW with { Milestones = new ProjectMilestones(progress, []) });
+            return Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH)).FindAll("#project-milestones-card");
+        }
     }
 
     [Theory]

@@ -53,7 +53,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK], []));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         Assert.Equal("Art check", ask.Find("#ask-type-8").TextContent.Trim());
         ask.Find("#ask-type-8").Click();
@@ -108,7 +108,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
             .Add(component => component.Round, 1)
             .Add(component => component.Names, new VerdictNames { Approve = "Ship it", RequestChanges = "Again", IsRejectHidden = true }));
 
-        string[] choices = verdict.FindAll("button[type=submit]").Select(button => button.TextContent.Trim()).ToArray();
+        string[] choices = verdict.FindAll("button").Select(button => button.TextContent.Trim()).ToArray();
         Assert.Equal(3, choices.Length);
         Assert.Equal(["Ship it", "Again"], choices.Take(2));
         Assert.Empty(verdict.FindAll("#verdict-5-Reject"));
@@ -122,7 +122,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         OfferedReviewType budget = new(9, ReviewKind.DecisionRequest, "Budget call", "Art", 2, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, true, false);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [budget], []));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         ask.Find("#ask-type-9").Click();
         ask.Find("#request-approval-form").Submit();
@@ -157,11 +157,12 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [ART_CHECK], []));
         TaskDetail detail = Asked(DefaultServerAnswers.OMAR, DefaultServerAnswers.SAAD);
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
-        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddCascadingValue(me).AddTask(detail));
+        IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddCascadingValue(me).AddTask(detail));
 
         ask.Find("#ask-type-8").Click();
         ask.Find("#request-approval-form").Submit();
+        review.Find("#change-review-open").Click();
         review.Find("#change-review-form").Submit();
 
         Assert.Equal([DefaultServerAnswers.SAAD.Id], Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables[0].ReviewerIds);
@@ -175,7 +176,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK], []));
-        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, Asked(DefaultServerAnswers.OMAR)));
+        IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddTask(Asked(DefaultServerAnswers.OMAR, DefaultServerAnswers.SAAD)));
 
         ask.Find("#ask-type-8").Click();
 

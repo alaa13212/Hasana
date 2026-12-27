@@ -11,10 +11,10 @@ public sealed record UndoOffer
     /// <summary>The name of the task changed; null for a change of an arrangement.</summary>
     public string? TaskName { get; init; }
 
-    /// <summary>What the change of an arrangement or of a Selection did, in words; null for a change of a task.</summary>
+    /// <summary>What the change of an arrangement or of a Selection, or a merge, did, in words; null for another change of a task.</summary>
     public string? Words { get; init; }
 
-    /// <summary>Puts back what the change of an arrangement took away; null when it took nothing, and for a change of a task.</summary>
+    /// <summary>Puts back what the change of an arrangement took away, or undoes <see cref="UndoToken" /> on a list that shows it at once; null when the first took nothing, and for any other change of a task.</summary>
     public Func<Task>? PutBack { get; init; }
 
     /// <summary>The names of the person's own Rules that need fixing until the change is undone.</summary>
@@ -32,7 +32,7 @@ public sealed record UndoOffer
     /// <summary>The assignment made, when the change assigned the task.</summary>
     public AssignmentChangeResult? Assignment { get; init; }
 
-    /// <summary>The status given, when the change completed, reopened or declined the task.</summary>
+    /// <summary>The status given, when the change completed, reopened, declined or merged the task.</summary>
     public WorkStatus? Status { get; init; }
 
     /// <summary>Whether anything is offered to be undone.</summary>
@@ -58,7 +58,7 @@ public sealed record UndoOffer
     public static UndoOffer OfAssignment(string taskName, AssignmentChangeResult change) =>
         new() { TaskName = taskName, UndoToken = change.UndoToken, Assignment = change, Dates = change.Dates, IsReasonAsked = change.Dates?.IsPushedLater == true };
 
-    /// <summary>An offer for completing, reopening or declining a task.</summary>
+    /// <summary>An offer for completing, reopening, declining or merging a task.</summary>
     public static UndoOffer OfStatus(string taskName, StatusChangeResult change) =>
         new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status };
 

@@ -29,6 +29,6 @@
 
     private string FillPrivate(Match mention) =>
         Enum.TryParse(mention.Groups[1].Value, true, out MentionKind kind)
-            ? $"<span class=\"mention mention-private\" dir=\"auto\">{WebUtility.HtmlEncode(Localizer[$"Private{kind}"])}</span>"
+            ? $"<span class=\"mention mention-private\" data-kind=\"{mention.Groups[1].Value}\" dir=\"auto\">{WebUtility.HtmlEncode(Localizer[$"Private{kind}"])}</span>"
             : mention.Value;
 }

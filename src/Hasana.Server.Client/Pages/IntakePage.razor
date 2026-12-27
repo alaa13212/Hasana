@@ -8,6 +8,8 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Views
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Triage
 @inject IIntakeService Intake
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
@@ -18,7 +20,7 @@
         {
             <PageHeading Text="@Localizer["TeamNotFound"]"/>
         }
-        else if (_groups is null)
+        else if (_groups.Shown is not { } groups)
         {
             <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
         }
@@ -36,7 +38,7 @@
                         </div>
                     </Tools>
                     <Menu>
-                        <RequestWorkMenu TeamId="TeamId" PageRead="_groups"/>
+                        <RequestWorkMenu TeamId="TeamId" PageRead="_groups.Read"/>
                         <MoreActionsMenu Id="intake-actions" @bind-IsOpen="_isMenuOpen">
                             <a id="intake-rules" class="btn btn-ghost btn-sm justify-start" href="@RuleLink.ListPathOf(RuleHolder.OfIntake(TeamId))">
                                 <Icon Name="IconName.Bolt" Class="size-4"/>
@@ -46,21 +48,22 @@
                     </Menu>
                 </TeamHead>
             }
-            <PageTitle>@Localizer["IntakeOf", _groups[0].TeamName.Isolated()]</PageTitle>
+            <FilterBar Text="@Where" TextChanged="WriteFilter"/>
+            <PageTitle>@Localizer["IntakeOf", groups[0].TeamName.Isolated()]</PageTitle>
 
-            <IntakeTriage Groups="_groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="_groups.Count > 1" IsLoadShown="true"
+            <IntakeTriage Groups="groups" LinkOf="id => WithPageState(PathOf(TeamId, id))" OpenTaskId="TaskId" IsTeamNamed="groups.Count > 1" Change="ChangeAsync" OnOpenNext="OpenNext"
                           EmptyText="@Localizer[IsFiltered ? "NothingMatchesFilter" : "NoIntakeTasks"]" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+        <OpenTaskPane TaskId="TaskId" OnClose="Close" OnOpen="Open" OnMade="made => _groups.FollowAsync(groups => groups.Following(made), made.Sending)" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
 @code {
     private const string TASK_QUERY = "task";
 
-    private IReadOnlyList<IntakeGroup>? _groups;
+    private readonly ShownWithChanges<IReadOnlyList<IntakeGroup>> _groups;
     private IReadOnlyList<TeamSummary> _teams = [];
     private TeamSummary? _team;
     private bool _isMenuOpen;
@@ -74,26 +77,47 @@
     public long? TaskId { get; set; }
 
     protected override IEnumerable<LiveItem> Watching =>
-        _groups?.Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId)) ?? [];
+        _groups.Shown?.Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId)) ?? [];
 
     /// <summary>The address of a team's Intake with a task open beside it.</summary>
     public static string PathOf(long teamId, long taskId) => $"{IntakeLink.PathOf(teamId)}?{TASK_QUERY}={taskId}";
+
+    protected override bool IsReadAhead => NamedView is null;
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Intake, TeamId = TeamId };
 
     protected override SavedViewSettings Current => new() { Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending };
 
+    public IntakePage() => _groups = new ShownWithChanges<IReadOnlyList<IntakeGroup>>(StateHasChanged);
+
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
-        _groups = null;
+        _groups.Clear();
     }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
-        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
-        _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
+        Task<TeamList> teams = TeamService.GetTeamsAsync(cancellationToken);
+        await _groups.ReadAsync(async () =>
+        {
+            IReadOnlyList<IntakeGroup> groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
+            IReadOnlyList<TeamSummary> read = (await teams).Teams;
+            await WhenSettledAsync(cancellationToken);
+            _teams = read;
+            _team = _teams.FirstOrDefault(team => team.Id == TeamId);
+            return groups;
+        });
+    }
+
+    private Task ChangeAsync(IntakeChange change) => _groups.MakeAsync(change.Make, change.Send);
+
+    private void OpenNext(long? taskId)
+    {
+        if (taskId is { } next)
+            Open(next);
+        else
+            Close();
     }
 
     private void Open(long taskId) => Navigation.NavigateTo(WithPageState(PathOf(TeamId, taskId)));

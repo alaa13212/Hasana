@@ -169,7 +169,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
 
         home.FindAll("button.activity-day")[^1].Click();
 
-        Assert.Equal(Home.PathOf(TASK), home.Find("#finished-work-pane #activity-grid-items a").GetAttribute("href"));
+        Assert.Equal(Home.PathOf(TASK), home.Find("#finished-work-pane #activity-grid-items a:not([href^='/people'])").GetAttribute("href"));
         Assert.Empty(home.FindAll("#activity-grid-day"));
         Assert.Equal("true", home.FindAll("button.activity-day")[^1].GetAttribute("aria-expanded"));
         Assert.Equal(FinishedWorkPane.CLOSE_ID, _elements.Focused[^1]);
@@ -205,7 +205,7 @@ public sealed class HomeTeamWidgetScreenTests : LocalisedContextBase
         string[] lines = home.FindAll("#recent-items .recent-line > .activity-text").Select(line => string.Join(' ', line.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).ToArray();
         Assert.All(lines.Zip(told), pair => Assert.StartsWith(pair.Second[..^4], pair.First));
         Assert.Equal(told.Length, lines.Length);
-        Assert.Equal(Home.PathOf(TASK), home.Find("#recent-items a").GetAttribute("href"));
+        Assert.Equal(Home.PathOf(TASK), home.FindAll("#recent-items .activity-text a")[1].GetAttribute("href"));
 
         IElement button = home.Find("#recent-taskcompleted-5");
         Assert.Equal(buttonName, button.GetAttribute("aria-label")!.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));

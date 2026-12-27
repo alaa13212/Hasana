@@ -30,11 +30,11 @@
     @if (Detail.CanEdit)
     {
         <div class="board-add-section snap-start">
-            <AddSection ProjectId="Detail.Id" OnAdded="OnChanged"/>
+            <AddSection Add="AddSectionAsync" OnAdded="OnChanged"/>
         </div>
     }
 </div>
-<RowHighlight @ref="Highlight" Place="Place" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
@@ -48,14 +48,14 @@
         {
             DoneSplit split = Shown;
             IEnumerable<BoardColumn> sections = ShownSections
-                .Select(section => new BoardColumn(SectionKeys.Of(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true));
+                .Select(section => new BoardColumn(SectionKeys.Of(section.Id), section.Name, Localizer["NoSection"], section.Tasks, section.Id, true) { IsBeingAdded = section.IsBeingAdded });
             return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
         }
     }
 
     /// <summary>The cards, column by column.</summary>
     private List<ShortcutTarget> Cards() =>
-        Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key, Group = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
+        Columns.SelectMany(column => column.Tasks.Where(task => !task.IsBeingAdded).Select(task => CardOf(task) with { Column = column.Key, Group = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
 
     private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
 
@@ -70,8 +70,8 @@
             @if (column.IsNamed)
             {
                 long sectionId = column.SectionId!.Value;
-                <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
-                                HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
+                <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit && !column.IsBeingAdded"
+                                HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync"
                                 OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                     <Tools>@SelectMenu(column)</Tools>
@@ -91,9 +91,9 @@
                     @Card(task, today)
                 }
             </div>
-            @if (column.CanDrop && Detail.CanEdit)
+            @if (column is { CanDrop: true, IsBeingAdded: false } && Detail.CanEdit)
             {
-                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" OnAdded="OnChanged" OnOpen="OnOpen"/>
+                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" AddAtOnce="AddTaskAsync" OnAdded="OnChanged" OnOpen="OnOpen"/>
             }
         </section>
     };
@@ -104,10 +104,10 @@
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task, DateOnly? today) => __builder =>
     {
-        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OpenAsync(task)">
             <RenderedOnChange Inputs="InputsOf(task, today)" Context="card">
-                <TaskCard Task="card.Task" CanEdit="card.CanEdit" OnLiked="OnChanged" OnToggle="isDone => OnStatus.InvokeAsync((card.Task, CompletionCheck.StatusOf(isDone)))">
-                    <button id="@($"board-task-name-{card.Task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(card.Task.Id)" @onclick:stopPropagation>
+                <TaskCard Task="card.Task" CanEdit="card.CanComplete" OnLiked="OnChanged" OnToggle="isDone => OnStatus.InvokeAsync((card.Task, CompletionCheck.StatusOf(isDone)))">
+                    <button id="@($"board-task-name-{card.Task.Id}")" type="button" class="card-link link" @onclick="() => OnOpen.InvokeAsync(card.Task.Id)" @onclick:stopPropagation>
                         <UserText Text="@card.Task.Name"/>
                     </button>
                 </TaskCard>
@@ -116,12 +116,15 @@
     };
 
     private string CardClass(TaskRow task) =>
-        $"board-card {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
+        $"board-card {(task.Id == OpenTaskId ? "board-card-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)} {(task.IsBeingAdded ? "is-being-added" : null)}".TrimEnd();
 
     /// <summary>One column of the board: its heading (the section's name, or <c>Fallback</c> when it has none), its tasks, and the section a drop into it goes to when it takes drops.</summary>
     private sealed record BoardColumn(string Key, string? Name, string Fallback, IReadOnlyList<TaskRow> Tasks, long? SectionId, bool CanDrop)
     {
         /// <summary>Whether the column is a named section.</summary>
         public bool IsNamed => SectionId is not null;
+
+        /// <summary>Whether the section is still being added.</summary>
+        public bool IsBeingAdded { get; init; }
     }
 }

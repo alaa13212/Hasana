@@ -11,11 +11,17 @@ public sealed record TeamSummary(long Id, string Name, long? ParentId, TeamRight
 {
     public static TeamSummary From(Team team) => new(team.Id, team.Name, team.ParentId, TeamRights.NONE, IsRetired: team.IsRetired);
 
+    /// <summary>A team as <paramref name="form" /> makes it, before the server answers.</summary>
+    public static TeamSummary From(NewTeamForm form, long id) => new(id, form.Name, form.ParentId, TeamRights.NONE);
+
     /// <summary>The summary of <paramref name="team" /> with what <paramref name="readout" /> read beside it.</summary>
     public static TeamSummary From(Team team, TeamReadout readout) =>
         new(team.Id, team.Name, team.ParentId, readout.Rights, readout.Memberships.Count,
             readout.Memberships.Where(membership => membership.Role == TeamRole.Lead).Select(membership => PersonSummary.From(membership.Person))
                 .OrderBy(person => person.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), team.IsRetired);
+
+    /// <summary>The team under another parent; null for the top of the tree.</summary>
+    public TeamSummary Under(long? parentId) => this with { ParentId = parentId };
 
     public TeamNode ToNode() => new(Id, ParentId);
 }

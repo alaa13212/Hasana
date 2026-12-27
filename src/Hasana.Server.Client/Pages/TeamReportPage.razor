@@ -22,11 +22,9 @@ else
     <PaneLayout>
         <TeamHead Team="team" Teams="_teams" Selected="TeamView.Report"/>
         <PageTitle>@Localizer["ReportOf", team.Name.Isolated()]</PageTitle>
-        <div class="report">
-            <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
-                <ReportBody Report="Report!" Counted="Counted"/>
-            </ReportSheet>
-        </div>
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" IsReading="IsReading" Refusal="Refusal">
+            <ReportBody Report="Report!" Counted="Counted"/>
+        </ReportSheet>
     </PaneLayout>
 }
 

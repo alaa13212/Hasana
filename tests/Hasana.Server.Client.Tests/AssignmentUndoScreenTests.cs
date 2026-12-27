@@ -87,6 +87,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
         IRenderedComponent<IntakeTriage> triage = Render<IntakeTriage>(parameters => parameters
             .Add(component => component.Groups, [group])
+            .Add(component => component.Change, change => change.Send())
             .Add(component => component.LinkOf, id => $"/tasks/{id}"));
         triage.WaitForElement("#intake-assign-21");
 
@@ -107,6 +108,7 @@ public sealed class AssignmentUndoScreenTests : LocalisedContextBase
         };
         IRenderedComponent<TaskTriage> triage = Render<TaskTriage>(parameters => parameters
             .Add(component => component.Detail, waiting)
+            .Add(component => component.Changes, waiting.Shown())
             .Add(component => component.Teams, []));
         triage.WaitForElement("#accept-task-form");
         return triage;

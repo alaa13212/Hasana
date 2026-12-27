@@ -1,17 +1,33 @@
-@inherits ActingComponentBase
+@inherits TaskPartBase
 @using Hasana.Application.Search
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @inject IRelatedTaskService RelatedService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Related.Items.Count > 0 || (IsAdding && Detail.CanEdit))
+@if (IsAdding)
+{
+    <RefusalAlert Refusal="Refusal"/>
+    @if (Detail.CanEdit)
+    {
+        <TaskPicker Id="add-related" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["FindTask"]" ButtonClass="btn btn-ghost btn-sm" Find="FindAsync" OnPick="Relate">
+            <Face>@Localizer["RelatedTask"]</Face>
+        </TaskPicker>
+    }
+}
+else if (Related.Items.Count > 0 || Refusal is not null)
 {
     <PageSection Id="related-tasks-section" Heading="@Localizer["RelatedTasks"]" HeadingLevel="3">
         <Actions>
             @if (Related.ReadableCount > 0)
             {
                 <span id="related-progress" class="text-muted text-sm">@Localizer["RelatedTasksCompleted", Related.CompletedCount, Related.ReadableCount]</span>
+            }
+            @if (Detail.CanEdit)
+            {
+                <TaskPicker Id="related-picker" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["FindTask"]" ButtonClass="btn btn-ghost btn-sm btn-square" Find="FindAsync" OnPick="Relate">
+                    <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
+                </TaskPicker>
             }
         </Actions>
         <ChildContent>
@@ -38,40 +54,25 @@
                         @if (related.CanRemove)
                         {
                             <ActionButton Id="@($"related-remove-{related.LinkId}")" Class="btn-ghost btn-xs btn-square" Text="@Localizer["Remove"]" Icon="IconName.Close"
-                                          AriaLabel="@Localizer["RemoveRelatedTask", (related.Name ?? Localizer["PrivateTask"]).Isolated()]" OnClick="() => UnrelateAsync(related.LinkId)"/>
+                                          AriaLabel="@Localizer["RemoveRelatedTask", (related.Name ?? Localizer["PrivateTask"]).Isolated()]" OnClick="() => Unrelate(related.LinkId)"/>
                         }
                     </ItemTemplate>
                 </ItemList>
-            }
-            else
-            {
-                <p id="related-tasks-none" class="text-muted text-sm">@Localizer["NoRelatedTasks"]</p>
-            }
-            @if (Detail.CanEdit)
-            {
-                <TaskPicker Id="@PICKER_ID" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["AddRelatedTaskPlaceholder"]" Find="FindAsync" OnPick="RelateAsync"/>
             }
         </ChildContent>
     </PageSection>
 }
 
 @code {
-    /// <summary>The element id of the box the person types the name of a task to relate in.</summary>
-    public const string INPUT_ID = $"{PICKER_ID}-text";
-
-    private const string PICKER_ID = "related-picker";
-
     private const string RELATED_DONE = "task-done";
 
-    /// <summary>The task whose related tasks are listed.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
+    private long _lastAddingId;
 
     /// <summary>Runs with the id of the related task the person opens.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
-    /// <summary>Whether the person asked to relate a task, which shows the section even while it is empty.</summary>
+    /// <summary>Whether only the button that relates a task shows, in place of the list.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
 
@@ -80,9 +81,14 @@
     private Task<IReadOnlyList<SearchSuggestion>> FindAsync(string text) =>
         RelatedService.FindRelatableAsync(new RelatableQuery { TaskId = Detail.Id, Text = text }, CancellationToken.None);
 
-    private Task RelateAsync(SearchSuggestion picked) =>
-        ActAsync(() => RelatedService.RelateAsync(new RelateTaskForm { TaskId = Detail.Id, RelatedId = picked.Id }, CancellationToken.None));
+    private void Relate(SearchSuggestion picked)
+    {
+        RelatedTaskView added = RelatedTaskView.BeingAdded(--_lastAddingId, picked);
+        Change(task => task.Relating((task.RelatedTasks ?? RelatedTasksView.None).With(added)),
+            () => RelatedService.RelateAsync(new RelateTaskForm { TaskId = Detail.Id, RelatedId = picked.Id }, CancellationToken.None));
+    }
 
-    private Task UnrelateAsync(long linkId) =>
-        ActAsync(() => RelatedService.UnrelateAsync(new UnrelateTaskForm { TaskId = Detail.Id, LinkId = linkId }, CancellationToken.None));
+    private void Unrelate(long linkId) =>
+        Change(task => task.Relating((task.RelatedTasks ?? RelatedTasksView.None).Without(linkId)),
+            () => RelatedService.UnrelateAsync(new UnrelateTaskForm { TaskId = Detail.Id, LinkId = linkId }, CancellationToken.None));
 }

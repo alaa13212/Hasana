@@ -69,23 +69,23 @@ public sealed class MixedDirectionTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "مراجعة Q4 budget is not A, B", "Remove \u2068\u2068مراجعة Q4 budget\u2069 is not \u2068A\u2069, \u2068B\u2069\u2069", "Status: To do, Done")]
     [InlineData("ar", "مراجعة Q4 budget ليس A، B", "إزالة \u2068\u2068مراجعة Q4 budget\u2069 ليس \u2068A\u2069، \u2068B\u2069\u2069", "الحالة: للتنفيذ، تم")]
-    public void A_search_chip_isolates_typed_names_by_elements_on_the_page_and_by_marks_in_its_label(string code, string field, string label, string status)
+    public void A_filter_chip_isolates_typed_names_by_elements_on_the_page_and_by_marks_in_its_label(string code, string field, string label, string status)
     {
         UseLanguage(code);
         FilterGroup where = new()
         {
             Conditions =
             [
-                new FilterCondition { Field = FilterField.CustomField, CustomName = TYPED, CustomKind = CustomFieldKind.Text, Operator = FilterOperator.IsNot, Values = ["A", "B"] },
+                new FilterCondition { Field = FilterField.CustomField, CustomName = TYPED, CustomKind = CustomFieldKind.Dropdown, Operator = FilterOperator.IsNot, Values = ["A", "B"] },
                 new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.ToDo), nameof(WorkStatus.Done)] },
             ],
         };
 
-        IRenderedComponent<SearchChips> chips = Render<SearchChips>(parameters => parameters.Add(component => component.Where, where));
+        IRenderedComponent<FilterChips> chips = Render<FilterChips>(parameters => parameters.Add(component => component.Text, FilterAddress.Write(where)));
 
-        Assert.Equal([field, status], chips.FindAll(".search-chip-filter").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal([TYPED, "A", "B"], chips.FindAll(".search-chip-filter bdi").Select(name => name.TextContent));
-        Assert.Equal(label, chips.Find("button").GetAttribute("aria-label"));
+        Assert.Equal([field, status], chips.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim()));
+        Assert.Equal([TYPED, "A", "B"], chips.FindAll(".filter-chip-open bdi").Select(name => name.TextContent));
+        Assert.Equal(label, chips.Find("#filter-chip-0-remove").GetAttribute("aria-label"));
     }
 
     [Theory]

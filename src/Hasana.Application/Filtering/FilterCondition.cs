@@ -52,6 +52,15 @@ public sealed class FilterCondition
     [JsonIgnore]
     public bool IsHidden => Field == FilterField.CustomField && !IsUnavailable && CustomName is null;
 
+    /// <summary>Whether the comparison takes a value and the condition has none, so it narrows nothing.</summary>
+    [JsonIgnore]
+    public bool IsUnanswered => !FilterFields.IsUnary(Operator) && FilterFields.KindOf(this) switch
+    {
+        FilterFieldKind.Flag => false,
+        FilterFieldKind.Date => Date is null or { Kind: RelativeDay.On, On: null },
+        _ => Values.Count == 0,
+    };
+
     /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
     public long? OptionIdOf(string name) => OptionIds is { } ids && ids.TryGetValue(name, out long id) ? id : null;
 
@@ -77,6 +86,15 @@ public sealed class FilterCondition
         (Operator, IsNo) = (FilterOperator.IsNotEmpty, false);
         Values = new List<string>();
     }
+
+    /// <summary>Whether <paramref name="other" /> is on the same field, whatever it asks of it.</summary>
+    public bool IsOnFieldOf(FilterCondition other) =>
+        Field == other.Field && CustomKind == other.CustomKind && string.Equals(CustomName, other.CustomName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="other" /> asks the same, whatever the order of its values.</summary>
+    public bool AsksSameAs(FilterCondition other) =>
+        IsOnFieldOf(other) && Operator == other.Operator && IsNo == other.IsNo && Values.ToHashSet().SetEquals(other.Values)
+        && (Date?.Kind, Date?.Count, Date?.On) == (other.Date?.Kind, other.Date?.Count, other.Date?.On);
 
     /// <summary>A condition like this one that can be changed on its own.</summary>
     public FilterCondition Copy()

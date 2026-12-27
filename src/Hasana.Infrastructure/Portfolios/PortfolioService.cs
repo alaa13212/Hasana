@@ -1,14 +1,18 @@
+using Hasana.Application.Calendar;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
+using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Database;
@@ -19,20 +23,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Portfolios;
 
-internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, IPortfolioFieldReader fieldReader, IConnectedGoalReader goals, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IPortfolioService
+internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibility, IPortfolioAccess access, IPortfolioTree tree, IPortfolioProjectReader projectReader, IPortfolioFieldReader fieldReader, IConnectedGoalReader goals, INoticeProducer notices, IItemMembers members, IAccessRequestSettling accessRequests, ICurrentSession session, IWorkingCalendarService calendars, TimeProvider clock) : IPortfolioService
 {
     public async Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Portfolio> readable = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
             .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        IQueryable<Project> projects = db.Projects.Where(scope.Projects);
-        Dictionary<long, int> counts = await db.PortfolioItems
-            .Where(item => item.ProjectId != null && projects.Any(project => project.Id == item.ProjectId))
-            .GroupBy(item => item.PortfolioId)
-            .Select(items => new { PortfolioId = items.Key, Count = items.Count() })
-            .ToDictionaryAsync(listed => listed.PortfolioId, listed => listed.Count, cancellationToken);
-        return readable.Select(portfolio => PortfolioSummary.From(portfolio, counts.GetValueOrDefault(portfolio.Id))).ToList();
+        IReadOnlyDictionary<long, PortfolioRollup> rollups = await tree.ReadRollupsAsync(readable.Select(portfolio => portfolio.Id).ToList(), cancellationToken);
+        HashSet<long> yours = await CallersPortfolioIdsAsync(cancellationToken);
+        return readable.Select(portfolio => PortfolioSummary.From(portfolio, new PortfolioDirectoryEntry(rollups[portfolio.Id], yours.Contains(portfolio.Id)))).ToList();
     }
 
     public async Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken)
@@ -66,20 +66,32 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             .OrderBy(member => member.Person.Name).ThenBy(member => member.PersonId).Select(member => member.Person).ToListAsync(cancellationToken);
         IReadOnlyList<PortfolioFieldSummary> fields = await fieldReader.ReadAsync(portfolioId, cancellationToken);
         IQueryable<PortfolioItem> items = db.PortfolioItems.Where(item => item.PortfolioId == portfolioId);
-        List<PortfolioItem> listed = await items.AsNoTracking().Include(item => item.Values).ToListAsync(cancellationToken);
-        IQueryable<Project> projects = db.Projects.Where(scope.Projects).Where(project => items.Any(item => item.ProjectId == project.Id))
-            .OrderBy(project => items.Where(item => item.ProjectId == project.Id).Select(item => item.Id).First());
+        List<PortfolioItem> listed = await InOrder(items).AsNoTracking().Include(item => item.Values).ToListAsync(cancellationToken);
+        IQueryable<Project> projects = ProjectsListedIn(portfolioId, scope);
         IReadOnlyList<PortfolioProjectReadout> read = await projectReader.ReadAsync(projects, cancellationToken);
         IReadOnlyList<NestedPortfolioReadout> nested = await tree.ReadNestedAsync(portfolioId, cancellationToken);
         int hiddenCount = await access.HiddenItemsOf(portfolioId, scope).CountAsync(cancellationToken);
 
+        IReadOnlySet<long> worked = await access.ChangeableAmongAsync(read.Select(readout => readout.Project.TeamId), cancellationToken);
+        IReadOnlyDictionary<long, PortfolioRollup> rollups = await tree.ReadRollupsAsync([portfolioId], cancellationToken);
         ILookup<GoalItem, GoalSummary> goalsOf = await goals.ReadListedInAsync(portfolioId, cancellationToken);
 
         return PortfolioDetail.From(portfolio, new PortfolioReadout(await access.CanChangeAsync(portfolio.TeamId, cancellationToken),
             await access.CanDeleteAsync(portfolio.TeamId, cancellationToken), people.Select(PersonSummary.From).ToList(),
-            nested.Join(listed, readout => readout.Portfolio.Id, item => item.NestedPortfolioId, (readout, item) => NestedPortfolioRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Portfolio, readout.Portfolio.Id)].ToList()), readout)).ToList(),
-            read.Join(listed, readout => readout.Project.Id, item => item.ProjectId, (readout, item) => PortfolioProjectRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Project, readout.Project.Id)].ToList()), readout)).ToList(),
-            hiddenCount, fields, await goals.ReadAsync(new GoalItem(GoalItemKind.Portfolio, portfolioId), cancellationToken)));
+            listed.Join(nested, item => item.NestedPortfolioId, readout => readout.Portfolio.Id, (item, readout) => NestedPortfolioRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Portfolio, readout.Portfolio.Id)].ToList()), readout)).ToList(),
+            listed.Join(read, item => item.ProjectId, readout => readout.Project.Id, (item, readout) => PortfolioProjectRow.From(new PortfolioListing(item, goalsOf[new GoalItem(GoalItemKind.Project, readout.Project.Id)].ToList()) { CanEdit = worked.Contains(readout.Project.TeamId) }, readout)).ToList(),
+            hiddenCount, fields, await goals.ReadAsync(new GoalItem(GoalItemKind.Portfolio, portfolioId), cancellationToken), rollups[portfolioId]));
+    }
+
+    public async Task<IReadOnlyList<PortfolioMilestone>> GetMilestonesAsync(long portfolioId, CancellationToken cancellationToken)
+    {
+        await access.RequireReadAsync(portfolioId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<Project> projects = ProjectsListedIn(portfolioId, scope);
+        List<TaskItem> milestones = await db.Tasks.AsNoTracking().WhereStandingMilestone().Where(scope.Tasks)
+            .Where(task => task.DueDate != null && projects.Any(project => project.Id == task.ProjectId))
+            .OrderBy(task => task.DueDate).ThenBy(task => task.Id).ToListAsync(cancellationToken);
+        return PortfolioMilestone.ListOf(milestones, (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today);
     }
 
     public async Task<PortfolioSummary> GetPortfolioSummaryAsync(long portfolioId, CancellationToken cancellationToken) =>
@@ -115,6 +127,20 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
 
                 db.PortfolioItems.Add(new PortfolioItem { PortfolioId = portfolio.Id, NestedPortfolioId = nestedId });
             }
+        }, cancellationToken);
+
+    public Task MoveItemAsync(MovePortfolioItemForm form, CancellationToken cancellationToken) =>
+        access.ChangeAsync(form.PortfolioId, async portfolio =>
+        {
+            List<PortfolioItem> items = await InOrder(db.PortfolioItems.Where(item => item.PortfolioId == portfolio.Id)).ToListAsync(cancellationToken);
+            PortfolioItem moved = Find(items, form.ItemId);
+            PortfolioItem? before = form.BeforeItemId is { } beforeId ? Find(items, beforeId) : null;
+            if (before == moved)
+                return;
+
+            items.Remove(moved);
+            items.Insert(before is null ? items.Count : items.IndexOf(before), moved);
+            PositionedList.Number(items);
         }, cancellationToken);
 
     public async Task RenameAsync(PortfolioNameForm form, CancellationToken cancellationToken)
@@ -182,6 +208,26 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
             db.Portfolios.Remove(await ReadWithItemsAsync(portfolioId, cancellationToken));
             await db.SaveChangesAsync(cancellationToken);
         });
+
+    private static IOrderedQueryable<PortfolioItem> InOrder(IQueryable<PortfolioItem> items) => items.OrderBy(item => item.Position).ThenBy(item => item.Id);
+
+    /// <summary>The one of <paramref name="items" /> with <paramref name="itemId" />; refuses with <see cref="Refusal.PortfolioItemNotListed" />.</summary>
+    private static PortfolioItem Find(List<PortfolioItem> items, long itemId) => items.Find(item => item.Id == itemId) ?? throw new RefusedException(Refusal.PortfolioItemNotListed);
+
+    /// <summary>The projects the portfolio with <paramref name="portfolioId" /> lists itself that <paramref name="scope" /> may read.</summary>
+    private IQueryable<Project> ProjectsListedIn(long portfolioId, ReadScope scope) =>
+        db.Projects.Where(scope.Projects).Where(project => db.PortfolioItems.Any(item => item.PortfolioId == portfolioId && item.ProjectId == project.Id));
+
+    /// <summary>The ids of the portfolios the caller was added to, whose team they work in, or that list a project they own.</summary>
+    private async Task<HashSet<long>> CallersPortfolioIdsAsync(CancellationToken cancellationToken)
+    {
+        long callerId = session.RequirePersonId();
+        return await db.Portfolios
+            .Where(portfolio => portfolio.Members.Any(member => member.PersonId == callerId)
+                                || db.TeamMemberships.Any(membership => membership.TeamId == portfolio.TeamId && membership.PersonId == callerId)
+                                || portfolio.Items.Any(item => item.Project!.OwnerId == callerId))
+            .Select(portfolio => portfolio.Id).ToHashSetAsync(cancellationToken);
+    }
 
     /// <summary>
     ///     The portfolio with <paramref name="portfolioId" />, tracked with its items, the items listing it and its connections to goals, whose deletion beside it

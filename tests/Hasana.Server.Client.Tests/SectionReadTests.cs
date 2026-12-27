@@ -6,6 +6,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Sections;
@@ -31,7 +32,6 @@ public sealed class SectionReadTests : LocalisedContextBase
     private static readonly string[] SECTION_READS =
     [
         "DecisionRequestService/GetRouteCandidates",
-        "IntakeService/GetOriginals",
         "ProjectService/GetActiveProjects",
         "RecordedDecisionService/GetForTask",
         "ReviewService/GetHandCandidates",
@@ -134,15 +134,13 @@ public sealed class SectionReadTests : LocalisedContextBase
         Server.Refuse<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), Refusal.UnknownTask);
         Server.Refuse<IReviewService, IReadOnlyList<PersonSummary>>(service => service.GetHandCandidatesAsync(0, 0, default), Refusal.UnknownTask);
         Server.Refuse<IDecisionRequestService, IReadOnlyList<PersonSummary>>(service => service.GetRouteCandidatesAsync(0, 0, default), Refusal.UnknownTask);
-        Server.Refuse<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default), Refusal.UnknownTask);
+        Server.Refuse<IIntakeService, IReadOnlyList<SearchSuggestion>>(service => service.FindOriginalsAsync(default!, default), Refusal.UnknownTask);
 
         IRenderedComponent<TaskPane> pane = ShowPane();
 
-        Assert.Single(pane.FindAll($"#route-review-target-{DELIVERABLE} option"));
-        Assert.Single(pane.FindAll($"#hand-review-target-{DELIVERABLE} option"));
-        Assert.Single(pane.FindAll($"#route-decision-target-{DECISION} option"));
-        pane.Find("#triage-more-button").Click();
-        Assert.Single(pane.FindAll("#merge-original option"));
+        Assert.Empty(pane.OptionsOf($"route-review-{DELIVERABLE}"));
+        Assert.Empty(pane.OptionsOf($"hand-review-{DELIVERABLE}"));
+        Assert.Empty(pane.OptionsOf($"route-decision-target-{DECISION}"));
         Assert.Empty(pane.FindAll("#add-home-open, #add-tag-button, .task-pane-body [role=alert]"));
         Assert.Equal(DefaultServerAnswers.SETUP_TASK_DETAIL.Name, pane.Find("#task-name").GetAttribute("value"));
     }
@@ -154,9 +152,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = ShowPane();
         pane.EditDescription();
         pane.Pick("accept-assignee", 1);
-        pane.Find("#add-home-project").Change(DefaultServerAnswers.LAUNCH.ToString());
-        pane.Find($"#route-review-target-{DELIVERABLE}").Change("1");
-        pane.Find($"#route-decision-target-{DECISION}").Change("1");
+        pane.Pick($"route-decision-target-{DECISION}", 0);
         AssertPicksStand();
 
         pane.Find("#task-description").Input("Rig it");
@@ -169,9 +165,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         void AssertPicksStand()
         {
             Assert.Contains(DefaultServerAnswers.SARA.Name, pane.Find("#accept-assignee").TextContent);
-            Assert.NotEmpty(pane.FindAll("#add-home-section"));
-            Assert.Equal("1", pane.Find($"#route-review-target-{DELIVERABLE}").GetAttribute("value"));
-            Assert.Equal("1", pane.Find($"#route-decision-target-{DECISION}").GetAttribute("value"));
+            Assert.StartsWith(DefaultServerAnswers.OMAR.Name, pane.PickedIn($"route-decision-target-{DECISION}"), StringComparison.Ordinal);
         }
     }
 
@@ -226,8 +220,8 @@ public sealed class SectionReadTests : LocalisedContextBase
         await pane.InvokeAsync(() => late.SetResult(new TaskTagChoices([new TagSummary(99, "Stale", TagColour.Red)], null)));
         await pane.Find("#add-tag-button").ClickAsync();
 
-        Assert.NotEmpty(pane.FindAll("#add-tag-2"));
-        Assert.Empty(pane.FindAll("#add-tag-99"));
+        Assert.Contains("Hero art", pane.Find("#add-tag-button-options").TextContent);
+        Assert.DoesNotContain("Stale", pane.Find("#add-tag-button-options").TextContent);
     }
 
     [Fact]
@@ -237,7 +231,7 @@ public sealed class SectionReadTests : LocalisedContextBase
         {
             Sections = [new SectionView(null, null, [new TaskRow(DefaultServerAnswers.SETUP_TASK, "Set up the rig", WorkStatus.ToDo, 2)])],
         };
-        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Add(view => view.Detail, project));
+        IRenderedComponent<ListView> list = Render<ListView>(parameters => parameters.Showing(project));
         list.Find($"#task-expand-{DefaultServerAnswers.SETUP_TASK}").Click();
         Assert.Equal((1, 2), Reads());
 

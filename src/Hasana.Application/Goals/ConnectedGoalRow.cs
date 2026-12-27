@@ -13,6 +13,15 @@ public sealed record ConnectedGoalRow(GoalSummary Goal, int Weight, GoalStanding
     /// <summary>How many goals under the sub-goal the caller may read.</summary>
     public int SubgoalCount { get; init; }
 
+    /// <summary>The row once <paramref name="edit" /> is made, itself when that is of another goal.</summary>
+    public ConnectedGoalRow With(GoalEditBase edit) => edit.GoalId == Goal.Id ? this with { Goal = Goal.With(edit) } : this;
+
+    /// <summary>The row once its sub-goal has <paramref name="weight" />.</summary>
+    public ConnectedGoalRow Weighed(int weight) => this with { Weight = weight };
+
+    /// <summary>The row of <paramref name="subgoal" />, just made or connected, which counts for nothing yet.</summary>
+    public static ConnectedGoalRow From(GoalSummary subgoal) => new(subgoal, GoalConnection.DEFAULT_WEIGHT, null, GoalItemCounting.Related);
+
     /// <summary>The row of <paramref name="connection" />, whose sub-goal <paramref name="readout" /> sums up.</summary>
     public static ConnectedGoalRow From(GoalConnection connection, ConnectedGoalReadout readout) => new(readout.Goal, connection.Weight, readout.Standing, readout.Counting) { SubgoalCount = readout.SubgoalCount };
 }

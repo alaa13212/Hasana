@@ -1,4 +1,3 @@
-@using Hasana.Domain.Calendar
 @using Hasana.Application.Filtering
 @using Hasana.Application.Reports
 @using Hasana.Application.Search
@@ -27,40 +26,7 @@
     </SearchChip>
 }
 
-@if (Where is { Of: FilterOf.Projects })
-{
-    <SearchChip Class="badge-primary badge-soft" RemoveLabel="@Localizer["SearchChipRemove", Localizer.Name(FilterOf.Projects)]" OnRemove="OnClearSwitch">
-        <span id="search-chip-switch">@Localizer.Name(FilterOf.Projects)</span>
-    </SearchChip>
-}
-
-@if (Where is { IsEmpty: false } filter)
-{
-    @if (IsFlat(filter))
-    {
-        @for (int index = 0; index < filter.Conditions.Count; index++)
-        {
-            int at = index;
-            ConditionWords chip = Localizer.WordsOf(filter.Conditions[at], new ConditionNaming(NameOf, Calendar));
-            <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", PlainOf(chip).Isolated()]" OnRemove="() => OnRemoveCondition.InvokeAsync(at)">
-                <span class="search-chip-filter"><ConditionText Words="chip"/></span>
-            </SearchChip>
-        }
-    }
-    else
-    {
-        LocalizedString text = Localizer["SearchChipGroup", filter.AllConditions().Count()];
-        <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", text]" OnRemove="OnClearFilter">
-            <span id="search-chip-group">@text</span>
-        </SearchChip>
-    }
-}
-
 @code {
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
-
     /// <summary>The person signed in; null while the page is not theirs yet.</summary>
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -73,11 +39,7 @@
     [Parameter]
     public ReportCondition? Report { get; set; }
 
-    /// <summary>The filter whose conditions show as chips; null for none.</summary>
-    [Parameter]
-    public FilterGroup? Where { get; set; }
-
-    /// <summary>What the people, teams, projects, portfolios, sections and tags the chips point at are called; null while they are asked for.</summary>
+    /// <summary>What the places and people the chips point at are called; null while they are asked for.</summary>
     [Parameter]
     public SearchNames? Names { get; set; }
 
@@ -86,23 +48,6 @@
 
     [Parameter, EditorRequired]
     public EventCallback OnRemoveReport { get; set; }
-
-    /// <summary>Runs with the index of the condition whose chip was taken off.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback<int> OnRemoveCondition { get; set; }
-
-    /// <summary>Runs when the chip standing for a filter of groups is taken off.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback OnClearFilter { get; set; }
-
-    /// <summary>Runs when the chip of the switch to projects is taken off, which searches tasks again.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback OnClearSwitch { get; set; }
-
-    private static bool IsFlat(FilterGroup filter) => filter.Groups.Count == 0 && (!filter.IsAny || filter.Conditions.Count < 2);
-
-    /// <summary>What <paramref name="chip" /> says as plain text.</summary>
-    private string PlainOf(ConditionWords chip) => $"{(chip.IsFieldTyped ? chip.Field.Isolated() : chip.Field)}{chip.Words}{Localizer.ListOf(chip.Values.Select(value => value.Text))}";
 
     private string NameOf(FilterValueType type, long id) => Localizer.NamesIn(Names)(type, id);
 }

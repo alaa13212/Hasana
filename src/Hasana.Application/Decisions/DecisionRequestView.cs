@@ -1,3 +1,4 @@
+using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 
@@ -42,4 +43,31 @@ public sealed record DecisionRequestView(
             decision.SupersededBy.Count > 0,
             SupersedingDecisionView.From(decision, reading.ReadableProjectIds));
     }
+
+    /// <summary>The view of what <paramref name="form" /> asks for the first time, before it has an id, with what <paramref name="asking" /> holds.</summary>
+    public static DecisionRequestView Asked(DecisionRequestForm form, UnsentDecisionRequest asking) =>
+        new(0, 0, form.IsRequired, IsWaiting: true, IsOpen: true, IsDecided: false, [DecisionRoundView.Asked(form, asking)]);
+
+    /// <summary>The request once its reader answered it at <paramref name="at" /> as <paramref name="form" /> says.</summary>
+    public DecisionRequestView Answered(DecideForm form, DateTimeOffset at)
+    {
+        bool isDecided = DecisionRound.DECIDING_OUTCOMES.Contains(form.Outcome);
+        return WithLast(Rounds[^1].Answered(form, at)) with { IsWaiting = false, IsDecided = isDecided, IsOpen = !isDecided, IsLate = false, CanAnswer = false };
+    }
+
+    /// <summary>The request with <paramref name="person" /> to decide in place of the team asked to route it.</summary>
+    public DecisionRequestView RoutedTo(PersonSummary person) => !CanRoute ? this : WithLast(Rounds[^1].RoutedTo(person)) with { CanRoute = false };
+
+    /// <summary>The request asking what <paramref name="form" /> asks instead, with what <paramref name="asking" /> holds.</summary>
+    public DecisionRequestView Changed(DecisionRequestForm form, UnsentDecisionRequest asking) => WithLast(Rounds[^1].Changed(form, asking)) with { IsRequired = form.IsRequired };
+
+    /// <summary>The request sent back that asks again what <paramref name="form" /> asks, with what <paramref name="asking" /> holds.</summary>
+    public DecisionRequestView AskedAgain(DecisionRequestForm form, UnsentDecisionRequest asking) =>
+        !CanAskAgain ? this : this with { IsRequired = form.IsRequired, IsWaiting = true, IsLate = false, Rounds = [.. Rounds, Rounds[^1].Again(form, asking)], CanAskAgain = false };
+
+    /// <summary>The request taken back, which nobody answers.</summary>
+    public DecisionRequestView Withdrawn() =>
+        this with { IsWaiting = false, IsOpen = false, IsLate = false, CanAnswer = false, CanChange = false, CanAskAgain = false, CanWithdraw = false, CanAttach = false, CanRoute = false };
+
+    private DecisionRequestView WithLast(DecisionRoundView round) => this with { Rounds = [.. Rounds.SkipLast(1), round] };
 }

@@ -13,8 +13,6 @@ public sealed class ReportPicker : SearchPickerBase<ReportLink>
     [Inject]
     private IStringLocalizer<Strings> Localizer { get; set; } = null!;
 
-    protected override string KeyOf(ReportLink item) => item.Key;
-
     protected override string NameOf(ReportLink item) => item.Name;
 
     protected override string DetailOf(ReportLink item) => item.DetailIn(Localizer);

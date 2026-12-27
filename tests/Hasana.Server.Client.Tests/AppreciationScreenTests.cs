@@ -188,16 +188,19 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_refused_one_says_why_and_plays_nothing()
+    public void A_refused_one_says_why_and_is_taken_back()
     {
         IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET);
-        Server.Hold<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default)).SetException(new RefusedException(Refusal.TaskNotAppreciable));
+        TaskCompletionSource<object?> giving = Server.Hold<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default));
 
         pane.Find("#appreciate-button").Click();
         pane.Find("#appreciate-trophy").Click();
+        Assert.Equal([Celebration.Trophy], _celebrations.Played);
+        Assert.Single(pane.FindAll("button[id^=appreciation-]"));
+        giving.SetException(new RefusedException(Refusal.TaskNotAppreciable));
 
         pane.WaitForAssertion(() => Assert.Equal("Only a task closed as Done or Approved can be appreciated.", pane.Find("#task-status-line [role=alert]").TextContent));
-        Assert.Empty(_celebrations.Played);
+        Assert.Empty(pane.FindAll("button[id^=appreciation-]"));
     }
 
     [Fact]

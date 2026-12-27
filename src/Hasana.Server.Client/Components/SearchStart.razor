@@ -1,0 +1,104 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Palette
+@using Hasana.Application.SavedSearches
+@using Hasana.Application.Search
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Comments
+@using Hasana.Server.Client.Navigation
+@inject IPaletteService Palette
+@inject IRecentItems Recent
+@inject ISavedSearchService SavedSearches
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="search-start" class="search-start">
+    @if (AreFiltersOffered)
+    {
+        <PageSection Id="search-ready" Heading="@Localizer["ReadyFilters"]">
+            <ReadyFilterLinks Search="Search"/>
+        </PageSection>
+    }
+    @if (_opened.Count > 0)
+    {
+        <PageSection Id="search-opened" Heading="@Localizer["PaletteRecent"]">
+            <div class="search-start-links">
+                @foreach (PaletteItem item in _opened)
+                {
+                    PaletteEntry entry = PaletteEntry.OfItem(Localizer, item);
+                    <a @key="entry.Key" id="@($"search-opened-{entry.Key}")" class="search-find" href="@entry.Href">
+                        <Icon Name="entry.Icon" Class="size-4 shrink-0 opacity-60"/>
+                        <span class="search-find-name">@entry.Label</span>
+                        @if (item.Place is { } place)
+                        {
+                            <span class="search-find-detail"><UserText Text="@place"/></span>
+                        }
+                    </a>
+                }
+            </div>
+        </PageSection>
+    }
+    @if (_saved.Count > 0)
+    {
+        <PageSection Id="search-saved" Heading="@Localizer["SavedSearches"]">
+            <div class="search-start-links">
+                @foreach (SavedSearchListing saved in _saved)
+                {
+                    <a @key="saved.Id" id="@($"search-saved-{saved.Id}")" class="search-find" href="@SearchAddress.WriteSaved(saved.Id)">
+                        <Icon Name="IconName.Search" Class="size-4 shrink-0 opacity-60"/>
+                        <span class="search-find-name"><UserText Text="@saved.Name"/></span>
+                    </a>
+                }
+            </div>
+        </PageSection>
+    }
+    <PageSection Id="search-examples" Heading="@Localizer["SearchExamples"]">
+        <div class="search-examples">
+            @foreach (string example in EXAMPLES)
+            {
+                <a class="search-example" dir="ltr" href="@SearchAddress.Write(Search.WithWords(example))">@example</a>
+            }
+        </div>
+    </PageSection>
+</div>
+
+@code {
+    /// <summary>The most of what was opened last, and of the saved searches, that are listed.</summary>
+    private const int MAX_COUNT = 6;
+
+    private static readonly IReadOnlyList<string> EXAMPLES = ["assignee:me", "is:open", "due:today", "find:projects"];
+
+    private IReadOnlyList<PaletteItem> _opened = [];
+    private IReadOnlyList<SavedSearchListing> _saved = [];
+
+    /// <summary>The search the ready-made filters and the examples are put on.</summary>
+    [Parameter]
+    public SearchQuery Search { get; set; } = SearchQuery.EMPTY;
+
+    /// <summary>Whether the ready-made filters are listed; not where the page has its own quick filters.</summary>
+    [Parameter]
+    public bool AreFiltersOffered { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        Task<IReadOnlyList<SavedSearchListing>> saved = SavedSearches.GetSavedSearchesAsync(cancellationToken);
+        _opened = await ReadOpenedAsync(cancellationToken);
+        _saved = (await saved).Take(MAX_COUNT).ToList();
+    }
+
+    private async Task<IReadOnlyList<PaletteItem>> ReadOpenedAsync(CancellationToken cancellationToken)
+    {
+        if (Me is null)
+            return [];
+
+        IReadOnlyList<MentionLink> opened = await Recent.ReadAsync(Me.Id);
+        if (opened.Count == 0)
+            return [];
+
+        IReadOnlyList<PaletteItem> found = await Palette.FindAsync(new PaletteForm { Recent = opened }, cancellationToken);
+        return found.Where(item => item.Kind is PaletteKind.Task or PaletteKind.Project).Take(MAX_COUNT).ToList();
+    }
+}

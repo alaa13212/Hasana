@@ -34,6 +34,9 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     [JsonIgnore]
     public RuleHealth Health => RuleFault.HealthOf(Faults);
 
+    /// <summary>The view once the Rule is switched on, or off.</summary>
+    public RuleView Switched(bool isOn) => this with { IsOn = isOn };
+
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
     public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
 

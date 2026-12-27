@@ -35,11 +35,34 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
         added.Mentions.AddRange(links.Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);
-        MentioningTask mentioning = new(added.TaskId, links);
-        await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-        await notices.ProduceMentionsAsync(added, cancellationToken);
-        await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
+        await TakeUpMentionsAsync(added, links, cancellationToken);
         return added;
+    }
+
+    public EditedComment Read(EditCommentForm form, CancellationToken cancellationToken)
+    {
+        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown, cancellationToken);
+        return new EditedComment(body, body.Value.Mentions(cancellationToken));
+    }
+
+    public async Task EditAsync(Comment comment, EditedComment edited, CancellationToken cancellationToken)
+    {
+        List<MentionLink> before = comment.Mentions.Select(mention => new MentionLink(mention.Kind, mention.TargetId)).ToList();
+        List<MentionLink> added = edited.Mentions.Except(before).ToList();
+        comment.Edit(edited.Body, clock.GetUtcNow());
+        comment.Mentions.RemoveAll(mention => !edited.Mentions.Contains(new MentionLink(mention.Kind, mention.TargetId)));
+        comment.Mentions.AddRange(added.Select(link => link.ToMention()));
+        if (added.Count > 0)
+            await TakeUpMentionsAsync(comment, added, cancellationToken);
+    }
+
+    /// <summary>Has the people <paramref name="links" /> name follow the task of <paramref name="comment" /> and hear of it, and relates the tasks they name.</summary>
+    private async Task TakeUpMentionsAsync(Comment comment, IReadOnlyList<MentionLink> links, CancellationToken cancellationToken)
+    {
+        MentioningTask mentioning = new(comment.TaskId, links);
+        await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
+        await notices.ProduceMentionsAsync(comment, links, cancellationToken);
+        await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
     }
 
     /// <summary>Puts on the comment the files its author uploaded for it and its links.</summary>

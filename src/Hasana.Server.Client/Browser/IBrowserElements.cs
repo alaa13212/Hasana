@@ -39,7 +39,7 @@ public interface IBrowserElements
     /// </summary>
     Task<bool> PressAsync(string elementId);
 
-    /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it.</summary>
+    /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it, and leaves the page where it is.</summary>
     Task FocusIfLostAsync(string elementId);
 
     /// <summary>

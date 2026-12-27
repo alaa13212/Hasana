@@ -121,7 +121,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
 
         page.Find("#rule-conditions").Click();
         page.Find("#rule-filter-0-values-button").Click();
-        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        page.Find("#rule-filter-0-values-menu [role=option]").Click();
         page.Find("#rule-builder").Submit();
 
         RuleForm sent = Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default)));

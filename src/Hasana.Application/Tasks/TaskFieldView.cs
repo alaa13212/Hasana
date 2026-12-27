@@ -26,6 +26,10 @@ public sealed record TaskFieldView(
         new(field.Id, field.Name, field.Kind, field.Options.Select(CustomFieldOptionSummary.From).ToList(),
             readout.Value?.Text, readout.Value?.Number, readout.Value?.OptionId, readout.ProjectName, readout.ProjectId);
 
+    /// <summary>This field with <paramref name="answer" /> in place of the task's value.</summary>
+    public TaskFieldView Answered(FieldAnswerFormBase answer) =>
+        this with { Text = string.IsNullOrWhiteSpace(answer.Text) ? null : answer.Text.Trim(), Number = answer.Number, OptionId = answer.OptionId };
+
     /// <summary>What the task's value reads as, its number written for <paramref name="culture" />; null when it has none.</summary>
     public string? ReadAs(CultureInfo culture) => this.ReadAs(Options, culture);
 }

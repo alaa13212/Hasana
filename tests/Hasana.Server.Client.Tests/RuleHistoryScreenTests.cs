@@ -184,12 +184,12 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         PickAssignee(page);
         Assert.Empty(page.FindAll("#rule-matches"));
         page.Find("#rule-filter-0-values-button").Click();
-        Assert.Equal("Sara Haddad", page.Find("#rule-filter-0-values-menu").TextContent.Trim());
+        Assert.Equal("Sara Haddad", page.Find("#rule-filter-0-values-menu [role=option]").TextContent.Trim());
         page.Find("#rule-builder").Submit();
         Assert.Empty(Saved());
         Assert.Equal(missing, page.Find("#rule-conditions-refusal").TextContent.Trim());
 
-        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        page.Find("#rule-filter-0-values-menu [role=option]").Click();
         page.Find("#rule-filter-g0-remove").Click();
         page.Find("#rule-subtasks").Change(true);
         page.Find("#rule-chained").Change(true);

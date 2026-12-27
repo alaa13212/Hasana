@@ -159,8 +159,8 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         IRenderedComponent<MyReportPage> page = RenderPage();
 
         Assert.Equal(ReportPeriod.ThreeMonths, Assert.Single(_asked).Period);
-        Assert.Equal("1", page.Find("#report-period").GetAttribute("value"));
-        Assert.Equal(periods, page.FindAll("#report-period option").Select(option => option.TextContent.Trim()));
+        Assert.True(page.Find("#report-period-ThreeMonths").HasAttribute("checked"));
+        Assert.Equal(periods, page.FindAll("#report-period input").Select(period => period.GetAttribute("aria-label")));
         page.WaitForAssertion(() => Assert.Equal(dates, Plain(page.Find("#report-dates").TextContent)));
     }
 
@@ -187,11 +187,11 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         IRenderedComponent<MyReportPage> page = RenderPage();
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
-        page.Find("#report-period").Change("0");
+        page.Find("#report-period-FourWeeks").Change(true);
         string weeks = navigation.Uri;
-        page.Find("#report-period").Change("4");
+        page.Find("#report-period-OwnDates").Change(true);
         string own = navigation.Uri;
-        page.Find("#report-period").Change("1");
+        page.Find("#report-period-ThreeMonths").Change(true);
 
         Assert.EndsWith("/reports/me?period=4w", weeks);
         Assert.EndsWith("/reports/me?period=own&from=2026-09-09&to=2026-12-08", own);
@@ -242,8 +242,8 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Reports", "Cycle time of my tasks", "Tasks that were yours when they were completed in this period. Only you see these numbers.", "Cycle time, in days", new[] { "Typical cycle time", "Waiting for reviews", "Typical wait in Intake" })]
-    [InlineData("ar", "التقارير", "زمن إنجاز مهامي", "المهام التي كانت لديك عند اكتمالها في هذه الفترة. لا يرى هذه الأرقام أحد سواك.", "زمن الإنجاز بالأيام", new[] { "زمن الإنجاز المعتاد", "بانتظار المراجعة", "الانتظار المعتاد في طلبات الفريق" })]
+    [InlineData("en", "Reports", "Cycle time of my tasks", "Tasks that were yours when they were completed in this period. Only you see these numbers.", "Cycle time, in days", new[] { "Completed tasks", "Typical cycle time", "Waiting for reviews", "Typical wait in Intake" })]
+    [InlineData("ar", "التقارير", "زمن إنجاز مهامي", "المهام التي كانت لديك عند اكتمالها في هذه الفترة. لا يرى هذه الأرقام أحد سواك.", "زمن الإنجاز بالأيام", new[] { "المهام المكتملة", "زمن الإنجاز المعتاد", "بانتظار المراجعة", "الانتظار المعتاد في طلبات الفريق" })]
     public void The_Cycle_time_of_the_reader_s_own_tasks_stands_below_their_reviews(string code, string crumb, string heading, string hint, string chart, string[] names)
     {
         UseLanguage(code);

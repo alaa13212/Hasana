@@ -98,6 +98,18 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task My_Tasks_tells_that_a_task_the_reader_only_owes_an_answer_on_is_theirs_to_change_as_one_of_the_project()
+    {
+        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
+        await _huda.RequestApprovalAsync(task, _sara);
+
+        MyTaskRow owed = Assert.Single((await MineAsync(_sara)).YourMove);
+
+        Assert.True(Assert.Single((await MineAsync(_mona)).WaitingOnOthers).CanChange);
+        Assert.Equal((false, true), (owed.IsAssigned, owed.CanChange));
+    }
+
+    [Fact]
     public async Task A_cancelled_review_brings_no_back_mark_and_one_of_two_approvals_keeps_the_task_waiting()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Sketch");

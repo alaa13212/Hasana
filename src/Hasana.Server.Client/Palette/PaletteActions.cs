@@ -55,7 +55,7 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
         List<PaletteEntry> entries = [];
         if (all.Any(team => team.Rights.Has(TeamRight.WorkOnProjects)))
         {
-            entries.Add(PaletteEntry.OfWords(localizer, "CreateTask") with { Icon = IconName.Check, ActAsync = page.BeginTaskAsync });
+            entries.Add(PaletteEntry.OfWords(localizer, "CreateTask") with { Icon = IconName.Check, Shortcut = Shortcut.CreateTask, ActAsync = page.BeginTaskAsync });
             entries.Add(PaletteEntry.OfWords(localizer, "CreateProject") with { Icon = IconName.Projects, Href = DialogByAddress.PathOf(ProjectsPage.ROUTE) });
         }
 

@@ -25,9 +25,20 @@ public static class NearDayText
             1 => localizer.Name(RelativeDay.Tomorrow),
             -1 => localizer.Name(RelativeDay.Yesterday),
             _ when distance > NEAR_DAYS => null,
-            _ => localizer[(days > 0 ? "InDays" : "PastDays").PluralKey(distance), distance.ToString(CultureInfo.CurrentCulture)],
+            _ => localizer.DaysAway(days),
         };
     }
+
+    /// <summary><paramref name="day" /> by its name on <paramref name="today" />: "Yesterday", "Today", "Tomorrow" or the day of the week, such as "Thursday", of the days after; null when it is further away.</summary>
+    public static string? DayName(this IStringLocalizer<Strings> localizer, DateOnly day, DateOnly today) => (day.DayNumber - today.DayNumber) switch
+    {
+        >= -1 and <= 1 => localizer.NearDay(day, today),
+        > 1 and < NEAR_DAYS => day.ToWeekday(),
+        _ => null,
+    };
+
+    /// <summary>The day <paramref name="date" /> counts from today, such as "in 3 days" or "10 days ago".</summary>
+    public static string CountedDay(this IStringLocalizer<Strings> localizer, FilterDate date) => localizer.DaysAway(date.Kind == RelativeDay.DaysAgo ? -date.Count : date.Count);
 
     /// <summary>The project's dates in <paramref name="range" /> as read today by <paramref name="calendar" />: after the word for the one date they are, or alone when they are both.</summary>
     public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => range switch
@@ -38,20 +49,36 @@ public static class NearDayText
         _ => localizer.ShortDates(range, calendar),
     };
 
-    /// <summary>What heads the things of <paramref name="day" /> in a list by day: "Today", "Yesterday" or the date.</summary>
-    public static string DayHeading(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar calendar) => (calendar.Today.DayNumber - day.DayNumber) switch
+    /// <summary>
+    ///     What heads the things of <paramref name="day" /> in a list with the latest first: "Today", "Yesterday", "Earlier this week", "Last week" or the month. The
+    ///     further back, the more days share a heading.
+    /// </summary>
+    public static string PeriodHeading(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar calendar)
     {
-        0 => localizer.Name(RelativeDay.Today),
-        1 => localizer.Name(RelativeDay.Yesterday),
-        _ => localizer.ShortDate(day, calendar),
-    };
+        DateOnly today = calendar.Today;
+        DateOnly week = calendar.StartOfWeek(today);
+        return (today.DayNumber - day.DayNumber) switch
+        {
+            0 => localizer.Name(RelativeDay.Today),
+            1 => localizer.Name(RelativeDay.Yesterday),
+            _ when day >= week => localizer["EarlierThisWeek"],
+            _ when day >= week.AddDays(-WorkingCalendar.DAYS_IN_WEEK) => localizer["LastWeek"],
+            _ => day.ToMonth(today),
+        };
+    }
 
     /// <summary><paramref name="day" /> as read today by <paramref name="calendar" />; whole while the calendar is null, still being read.</summary>
     public static string ShortDate(this IStringLocalizer<Strings> localizer, DateOnly day, WorkingCalendar? calendar) => localizer.ShortDates(new DateRange(null, day), calendar);
 
     /// <summary>
-    ///     The days of <paramref name="range" /> on one line as read today by <paramref name="calendar" />, such as "24 Dec", "5 Jan 2027" or "24 – 29 Dec"; empty for
+    ///     The days of <paramref name="range" /> on one line as read today by <paramref name="calendar" />, such as "24 Dec", "5 Jan 2028" or "24 – 29 Dec"; empty for
     ///     none, and whole while the calendar is null, still being read.
     /// </summary>
     public static string ShortDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => WrittenRange.From(range, calendar?.Today).Text;
+
+    private static string DaysAway(this IStringLocalizer<Strings> localizer, int days)
+    {
+        int distance = Math.Abs(days);
+        return localizer[(days < 0 ? "PastDays" : "InDays").PluralKey(distance), distance.ToString(CultureInfo.CurrentCulture)];
+    }
 }

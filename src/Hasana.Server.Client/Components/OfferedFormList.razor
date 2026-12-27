@@ -1,6 +1,7 @@
 @using Hasana.Application.Forms
-@using Hasana.Domain.Names
+@using Hasana.Application.Teams
 @using Hasana.Server.Client.Extensions
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Forms.Count == 0)
@@ -9,21 +10,31 @@
 }
 else
 {
-    <input id="find-offered-form" type="search" class="input w-full" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Localizer["FindOfferedForm"]"
-           aria-label="@Localizer["FindOfferedForm"]" value="@_search" @oninput="Search"/>
     IReadOnlyList<IGrouping<long, OfferedForm>> teams = Forms.Where(IsMatch).GroupBy(form => form.TeamId).ToList();
-    @foreach (IGrouping<long, OfferedForm> team in teams)
-    {
-        string name = team.First().TeamName;
-        <section @key="team.Key" id="@($"offered-by-{team.Key}")" class="flex flex-col gap-2" aria-labelledby="@($"offering-team-{team.Key}")">
-            <h2 id="@($"offering-team-{team.Key}")" class="section-title"><UserText Text="@name"/></h2>
-            <ItemList TItem="OfferedForm" Label="@name" Items="team.ToList()" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")" EmptyText="@string.Empty">
-                <ItemTemplate Context="form">
-                    <a id="@($"offered-form-{form.Id}")" class="list-col-grow row-link font-medium wrap-anywhere" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
-                </ItemTemplate>
-            </ItemList>
-        </section>
-    }
+    <div class="view-toolbar">
+        <FindBox Id="find-offered-form" Label="@Localizer["FindOfferedForm"]" @bind-Text="_search" OnEnter="OpenFirst"/>
+    </div>
+    <div class="offered-teams">
+        @foreach (IGrouping<long, OfferedForm> team in teams)
+        {
+            string name = team.First().TeamName;
+            <section @key="team.Key" id="@($"offered-by-{team.Key}")" class="offered-team" aria-labelledby="@($"offering-team-{team.Key}")">
+                <h2 id="@($"offering-team-{team.Key}")" class="section-title"><a class="link link-hover" href="@TeamLink.PathOf(team.Key)"><UserText Text="@name"/></a></h2>
+                <ItemList TItem="OfferedForm" Label="@name" Items="team.ToList()" ItemKey="form => form.Id" IsPlain="true" ItemClass="@(_ => "row-linked")" EmptyText="@string.Empty">
+                    <ItemTemplate Context="form">
+                        <Icon Name="IconName.File" Class="size-5 shrink-0 opacity-60"/>
+                        <span class="list-col-grow offered-form">
+                            <a id="@($"offered-form-{form.Id}")" class="row-link font-medium wrap-anywhere" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
+                            @if (form.Introduction.Length > 0)
+                            {
+                                <span class="offered-form-about text-muted"><UserText Text="@form.Introduction"/></span>
+                            }
+                        </span>
+                    </ItemTemplate>
+                </ItemList>
+            </section>
+        }
+    </div>
     <p id="offered-form-search-status" class="text-muted" role="status">
         @if (teams.Count == 0)
         {
@@ -41,5 +52,10 @@ else
 
     private bool IsMatch(OfferedForm form) => _search.Trim() is not { Length: > 0 } words || form.Name.HoldsWords(words) || form.TeamName.HoldsWords(words);
 
-    private void Search(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+    /// <summary>Opens the first Form listed.</summary>
+    private void OpenFirst()
+    {
+        if (_search.Trim().Length > 0 && Forms.FirstOrDefault(IsMatch) is { } first)
+            Navigation.NavigateTo(FormLink.PathOf(first.LinkKey));
+    }
 }

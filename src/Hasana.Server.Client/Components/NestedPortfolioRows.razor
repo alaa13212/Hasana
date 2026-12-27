@@ -1,27 +1,27 @@
+@inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
-@using Hasana.Application.Refusals
+@using Hasana.Application.Projects
+@using Hasana.Server.Client.ProjectEdits
 @inject IPortfolioService PortfolioService
+@inject IProjectEditor Editor
 @inject IStringLocalizer<Strings> Localizer
 
-<LiveWatch Item="@(new LiveItem(LiveItemKind.Portfolio, PortfolioId))" OnChanged="LoadAsync"/>
-@if (_detail is { } detail)
+@if (_changes.Shown is { } detail && !IsMissing)
 {
-    @foreach (PortfolioProjectRow row in detail.Projects)
+    @if (Refusal is not null)
     {
-        <LiveWatch @key="row.ProjectId" Item="@(new LiveItem(LiveItemKind.Project, row.ProjectId))" OnChanged="LoadAsync"/>
+        <tr class="is-nested"><td colspan="@Shape.ColumnCount"><RefusalAlert Refusal="Refusal"/></td></tr>
     }
-    <PortfolioRows Detail="detail" OpenedFromIds="OpenedFromIds" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth"/>
+    <PortfolioRows Detail="detail" OpenedFromIds="OpenedFromIds" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth" OnEdit="EditAsync"/>
 }
 else
 {
-    <PortfolioNoteRow Shape="Shape" Depth="Depth" Text="@Localizer[_isMissing ? "PortfolioNotFound" : "Loading"]"/>
+    <PortfolioNoteRow Shape="Shape" Depth="Depth" Text="@Localizer[IsMissing ? "PortfolioNotFound" : "Loading"]"/>
 }
 
 @code {
-    private PortfolioDetail? _detail;
-    private long _loadedId;
-    private bool _isMissing;
+    private readonly ShownWithChanges<PortfolioDetail> _changes;
 
     /// <summary>The id of the nested portfolio whose items are listed in place.</summary>
     [Parameter, EditorRequired]
@@ -39,26 +39,14 @@ else
     [Parameter, EditorRequired]
     public int Depth { get; set; }
 
-    protected override async Task OnParametersSetAsync()
-    {
-        if (_loadedId == PortfolioId)
-            return;
+    protected override ReadSource LoadsFor => new(this, PortfolioId);
 
-        _loadedId = PortfolioId;
-        await LoadAsync();
-    }
+    protected override IEnumerable<LiveItem> Watching =>
+        [new(LiveItemKind.Portfolio, PortfolioId), .. (_changes.Shown?.Projects ?? []).Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
 
-    private async Task LoadAsync()
-    {
-        try
-        {
-            _detail = await PortfolioService.GetPortfolioAsync(PortfolioId, CancellationToken.None);
-            _isMissing = false;
-        }
-        catch (RefusedException)
-        {
-            _detail = null;
-            _isMissing = true;
-        }
-    }
+    public NestedPortfolioRows() => _changes = new ShownWithChanges<PortfolioDetail>(StateHasChanged);
+
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken));
+
+    private Task EditAsync(ProjectEditBase edit) => ActAsync(() => _changes.MakeAsync(detail => detail.With(edit), () => Editor.SendAsync(edit)));
 }

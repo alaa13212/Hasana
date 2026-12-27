@@ -5,6 +5,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <dl class="report-figures">
+    <ReportFigure Id="report-completed" Name="@Localizer["ReportCompleted"]" Now="Report.Tasks.Completed" Before="Report.TasksBefore.Completed" TextOf="ReportText.ToCountText" Href="@Counted.HrefOf(ReportNumber.Completed, Report.Tasks)"/>
     <ReportFigure Id="report-cycle" Name="@Localizer["ReportTypicalCycle"]" Now="Report.Tasks.Typical?.ToShownHours()" Before="Report.TasksBefore.Typical?.ToShownHours()"
                   TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@SlowestDetail"
                   Href="@Counted.HrefOf(ReportNumber.Completed, Report.Tasks)" DetailHref="@Counted.HrefOf(ReportNumber.SlowestTenth, Report.Tasks)"/>

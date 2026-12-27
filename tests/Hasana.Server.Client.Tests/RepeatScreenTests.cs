@@ -15,6 +15,9 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class RepeatScreenTests : LocalisedContextBase
 {
+    /// <summary>The place of the first way to repeat, after not repeating.</summary>
+    private const int FIRST_KIND = 1;
+
     private static readonly DateOnly DUE = new(2026, 12, 25);
 
     public RepeatScreenTests()
@@ -34,8 +37,7 @@ public sealed class RepeatScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Contains(words, pane.Find("button#task-repeat, #task-repeat").TextContent);
-        Assert.Single(pane.FindAll("#change-repeat-open"));
+        Assert.Contains(words, pane.Find("button#task-repeat").TextContent);
         AssertFitsAPhone(pane);
     }
 
@@ -47,10 +49,10 @@ public sealed class RepeatScreenTests : LocalisedContextBase
         UseLanguage(code);
         Answer(Detail(canEdit: true, null));
         IRenderedComponent<TaskPane> editor = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
-        Assert.Equal(offer, editor.Find("#task-addable #task-repeat").TextContent.Trim());
+        Assert.Equal(offer, editor.Find("#task-addable #add-repeat").TextContent.Trim());
 
         Answer(Detail(canEdit: false, null));
-        Assert.Empty(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("#task-repeat"));
+        Assert.Empty(Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1)).FindAll("#task-repeat, #add-repeat"));
     }
 
     [Fact]
@@ -61,34 +63,33 @@ public sealed class RepeatScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
         Assert.Equal("Every 2 months", pane.Find("span#task-repeat").TextContent);
-        Assert.Empty(pane.FindAll("#change-repeat-open"));
+        Assert.Empty(pane.FindAll("button#task-repeat"));
     }
 
     [Fact]
-    public void The_Repeat_dialog_asks_only_for_what_the_pattern_needs_and_sends_it()
+    public void Picking_a_way_to_repeat_sends_it_at_once_and_asks_below_the_list_only_for_what_it_needs()
     {
         Answer(Detail(canEdit: true, null));
+        Server.Hold<ITaskService>(service => service.ChangeRepeatAsync(default!, default));
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
-        Assert.Empty(pane.FindAll("#repeat-interval, #repeat-unit, #change-repeat-form input[type=checkbox]"));
+        pane.Find("#add-repeat").Click();
+        Assert.Empty(pane.FindAll(".repeat-details"));
 
-        pane.Find("#repeat-kind").Change("2");
-        Assert.Equal(7, pane.FindAll("#change-repeat-form input[type=checkbox]").Count);
-        Assert.Empty(pane.FindAll("#repeat-interval, #repeat-unit"));
+        pane.Find($"#add-repeat-option-{(int)RepeatKind.Weekly + FIRST_KIND}").Click();
+        Assert.Equal(7, pane.FindAll(".repeat-day").Count);
+        Assert.Empty(pane.FindAll("#repeat-interval, #repeat-unit-Day"));
 
-        pane.Find("#repeat-kind").Change("3");
+        pane.Find($"#add-repeat-option-{(int)RepeatKind.Monthly + FIRST_KIND}").Click();
         Assert.Single(pane.FindAll("#repeat-interval"));
-        Assert.Empty(pane.FindAll("#repeat-unit, #change-repeat-form input[type=checkbox]"));
+        Assert.Empty(pane.FindAll("#repeat-unit-Day, .repeat-day"));
 
-        pane.Find("#repeat-kind").Change("7");
-        Assert.Single(pane.FindAll("#repeat-unit"));
-        Assert.Single(pane.FindAll("#repeat-interval"));
-
-        Server.Answer<ITaskService>(service => service.ChangeRepeatAsync(default!, default));
+        pane.Find($"#add-repeat-option-{(int)RepeatKind.Custom + FIRST_KIND}").Click();
+        Assert.Single(pane.FindAll("#repeat-unit-Day"));
         pane.Find("#repeat-interval").Change("3");
-        pane.Find("#change-repeat-form").Submit();
 
+        Assert.Equal("3", pane.Find("#repeat-interval").GetAttribute("value"));
         RepeatForm sent = Assert.Single(Server.Sent<ITaskService, RepeatForm>(service => service.ChangeRepeatAsync(default!, default)));
-        Assert.Equal((1L, RepeatKind.Custom, 3), (sent.TaskId, sent.Kind, sent.Interval));
+        Assert.Equal((1L, (RepeatKind?)RepeatKind.Weekly), (sent.TaskId, sent.Kind));
     }
 
     [Theory]

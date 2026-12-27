@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Tasks;
 
@@ -14,8 +15,11 @@ internal interface IRelatedTaskLinks
     /// <summary>Takes the relation of the two tasks away, which changes nothing when they are not related.</summary>
     Task UnrelateAsync(long taskId, long otherId, CancellationToken cancellationToken);
 
-    /// <summary>Relates the tasks <paramref name="duplicateId" /> is related to to <paramref name="originalId" /> instead, leaving out those that may not be related to it, in a few queries however many there are.</summary>
-    Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken);
+    /// <summary>Relates the tasks the duplicate of <paramref name="merge" /> is related to to the original instead, leaving out those that may not be related to it, in a few queries however many there are, and notes both in it.</summary>
+    Task MergeAsync(MergeChange merge, CancellationToken cancellationToken);
+
+    /// <summary>Relates the duplicate of <paramref name="merge" /> again to what the merge took it from, and the original no longer; refuses with <see cref="Refusal.UndoChangedSince" /> when a relation may not be made any more.</summary>
+    Task UndoMergeAsync(MergeChange merge, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Relates each of <paramref name="pairs" /> that may be related and is not yet, in a few queries however many there are, leaving out a task and itself, a task and its own

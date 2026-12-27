@@ -1,0 +1,45 @@
+@inherits ActingComponentBase
+@using Hasana.Application.People
+@using Hasana.Application.Teams
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PropertyPicker TValue="long?" Id="@Id" Class="goal-item-picker" Label="@Text" Items="Choices" ItemText="NameOf" EmptyIcon="IconName.Plus" SearchLabel="@Localizer["FindPerson"]" EmptyText="@Localizer["NobodyToAdd"]"
+                IsReading="_people is null && Refusal is null" Value="null" OnOpening="ReadPeopleAsync" ValueChanged="AddAsync">
+    <Leading Context="personId"><PersonAvatar PersonId="personId!.Value" Name="@NameOf(personId)" IsSmall="true"/></Leading>
+</PropertyPicker>
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private IReadOnlyList<PersonSummary>? _people;
+
+    /// <summary>The element id of the button that lists the people.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The ids of the people who are in already, whom it does not offer.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<long> AddedIds { get; set; } = [];
+
+    /// <summary>Runs with the person to add.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<PersonSummary> OnAdd { get; set; }
+
+    private IReadOnlyList<long?> Choices => (_people ?? []).ExceptBy(AddedIds, person => person.Id).Select(person => (long?)person.Id).ToList();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _people = await TeamService.GetPeopleAsync(cancellationToken);
+
+    private Task ReadPeopleAsync()
+    {
+        _people = null;
+        return LoadAsync();
+    }
+
+    private string NameOf(long? personId) => _people?.FirstOrDefault(person => person.Id == personId)?.Name ?? Text;
+
+    private Task AddAsync(long? personId) => OnAdd.InvokeAsync(_people!.First(person => person.Id == personId));
+}
