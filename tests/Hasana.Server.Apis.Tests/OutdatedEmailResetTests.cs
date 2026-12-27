@@ -107,7 +107,7 @@ public sealed class OutdatedEmailResetTests(PostgresContainer postgres) : IAsync
     private Task SignInWithPasswordAsync(string password) =>
         Server.Api<ISignInService>(new CookieContainer()).SignInAsync(new PasswordSignIn { Email = KEPT, Password = password }, Ct);
 
-    private Task RequestAsync() => Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = KEPT }, Ct);
+    private Task RequestAsync() => Server.RequestPasswordResetAsync(KEPT);
 
     private Task ResetAsync() =>
         Server.Api<IPasswordResetService>(new CookieContainer()).ResetAsync(new PasswordResetForm { Token = Outbox.LastTokenTo(KEPT), Password = NEW_PASSWORD }, Ct);

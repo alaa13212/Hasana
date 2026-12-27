@@ -162,4 +162,4 @@ When teams come from the provider's groups (**Team source**), a workspace admin 
 
 ## Bigger installs
 
-The same image can run as web containers and worker containers (`Hasana__Role` set to `web` or `worker`; the default `all` does both). Jobs queue in PostgreSQL, so no broker is needed. Set `Hasana__Redis` when you run more than one web container or a separate worker, so live updates reach everyone, and use S3 or Azure Blob storage or a shared folder for files. Web and worker containers must share the same storage settings.
+The same image can run as web containers and worker containers (`Hasana__Role` set to `web` or `worker`; the default `all` does both). Jobs queue in PostgreSQL, so no broker is needed. Set `Hasana__Redis` when you run more than one web container or a separate worker, so live updates reach everyone, and use S3 or Azure Blob storage or a shared folder for files. Web and worker containers must share the same storage and email settings.

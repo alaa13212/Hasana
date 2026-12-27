@@ -278,7 +278,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>Configuration for a server whose install sends email, which each test finds in its own outbox.</summary>
     internal static void WebWithEmail(IWebHostBuilder builder)
     {
-        WebOnly(builder);
+        AllInOne(builder);
         builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(new WorldEmail(() => CallingTest.Current!.World.Outbox)));
     }

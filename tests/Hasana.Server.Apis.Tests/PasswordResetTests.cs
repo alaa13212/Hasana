@@ -1,11 +1,17 @@
 using System.Net;
+using System.Text.Json;
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
+using Hasana.Application.Jobs;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Jobs;
 using Hasana.Domain.Localisation;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.PasswordResets;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -35,7 +41,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ARABIC));
         Assert.True((await server.Api<ISignInService>().GetStateAsync(Ct)).CanResetPassword);
 
-        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
         CookieContainer browser = new();
         await server.Api<IPasswordResetService>(browser).ResetAsync(Reset(outbox.LastTokenTo(email)), Ct);
 
@@ -53,10 +59,9 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await using HasanaSession lease = server;
         string englishEmail = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         string arabicEmail = await AddMemberAsync(server, ("Huda Karim", Language.ARABIC));
-        IPasswordResetService reset = server.Api<IPasswordResetService>();
 
-        await reset.RequestAsync(new PasswordResetRequest { Email = englishEmail }, Ct);
-        await reset.RequestAsync(new PasswordResetRequest { Email = arabicEmail }, Ct);
+        await server.RequestPasswordResetAsync(englishEmail);
+        await server.RequestPasswordResetAsync(arabicEmail);
 
         IReadOnlyList<EmailMessage> englishSent = outbox.SentTo(englishEmail);
         IReadOnlyList<EmailMessage> arabicSent = outbox.SentTo(arabicEmail);
@@ -76,7 +81,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, (name, Language.Find(code)!));
 
-        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
 
         EmailMessage sent = outbox.SentTo(email)[^1];
         Assert.StartsWith(greeting, sent.Body, StringComparison.Ordinal);
@@ -96,7 +101,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await server.Api<IInviteService>(browser).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
 
         await server.Api<IPersonLanguageService>(browser).SaveAsync(Language.ARABIC, Ct);
-        await server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
 
         Assert.Equal("إعادة تعيين كلمة مرور Hasana", outbox.SentTo(email).Last().Subject);
     }
@@ -110,14 +115,43 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         string invitedEmail = UniqueEmail();
         string nobodyEmail = UniqueEmail();
         await server.Api<IInviteService>(postgres.NewAdminBrowser()).InviteAsync(InviteTests.Form(form => form.Email = invitedEmail), Ct);
-        IPasswordResetService reset = server.Api<IPasswordResetService>();
 
-        await reset.RequestAsync(new PasswordResetRequest { Email = nobodyEmail }, Ct);
-        await reset.RequestAsync(new PasswordResetRequest { Email = invitedEmail }, Ct);
+        await server.RequestPasswordResetAsync(nobodyEmail);
+        await server.RequestPasswordResetAsync(invitedEmail);
 
         Assert.Empty(outbox.SentTo(nobodyEmail));
         Assert.DoesNotContain(outbox.SentTo(invitedEmail), email => email.Subject.Contains("Reset", StringComparison.Ordinal));
         Assert.Single(outbox.SentTo(invitedEmail));
+    }
+
+    [Fact]
+    public async Task A_request_does_the_same_work_whether_or_not_the_email_has_a_password_account()
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
+        int sentBefore = server.Outbox.Sent.Count;
+        SentStatements statements = new();
+        server.Intercept(statements);
+
+        IReadOnlyList<string> known = await statements.OfAsync(() => AskAsync(server, email));
+        IReadOnlyList<string> unknown = await statements.OfAsync(() => AskAsync(server, UniqueEmail()));
+
+        Assert.NotEmpty(known);
+        Assert.Equal(known, unknown);
+        Assert.Equal(sentBefore, server.Outbox.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_queued_request_holds_the_email_alone()
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        string email = UniqueEmail();
+
+        await AskAsync(server, email);
+
+        await using HasanaDbContext db = server.OpenDatabase();
+        Job job = await db.Jobs.SingleAsync(queued => queued.Type == JobRunner<SendPasswordReset>.Type, Ct);
+        Assert.Equal(new Dictionary<string, string> { ["Email"] = email }, JsonSerializer.Deserialize<Dictionary<string, string>>(job.Payload));
     }
 
     [Fact]
@@ -128,10 +162,10 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         IPasswordResetService reset = server.Api<IPasswordResetService>();
-        await reset.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
         string used = outbox.LastTokenTo(email);
         await reset.ResetAsync(Reset(used), Ct);
-        await reset.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
         string expired = outbox.LastTokenTo(email);
 
         server.Clock.Advance(TimeSpan.FromHours(1));
@@ -148,7 +182,7 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         await using HasanaSession lease = server;
         string email = await AddMemberAsync(server, ("Omar Haddad", Language.ENGLISH));
         IPasswordResetService reset = server.Api<IPasswordResetService>();
-        await reset.RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+        await server.RequestPasswordResetAsync(email);
         string token = outbox.LastTokenTo(email);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => reset.ResetAsync(new PasswordResetForm { Token = token, Password = "13 characters" }, Ct));
@@ -156,6 +190,9 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
         Assert.Equal(Refusal.ShortPassword, refusal.Reason);
         await reset.ResetAsync(Reset(token), Ct);
     }
+
+    private static Task AskAsync(HasanaSession server, string email) =>
+        server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
 
     private async Task<string> AddMemberAsync(HasanaSession server, (string Name, Language Language) member)
     {

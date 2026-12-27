@@ -1,8 +1,15 @@
 using System.Net;
 using Hasana.Application.Invites;
+using Hasana.Application.Jobs;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
+using Hasana.Domain.PasswordResets;
+using Hasana.Domain.People;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.PasswordResets;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -12,6 +19,7 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     private const string NEW_PASSWORD = "a brand new passphrase";
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MOMENT = TimeSpan.FromSeconds(1);
+    private static readonly JobLane LANE = new([JobRunner<SendPasswordReset>.Type], false);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -22,8 +30,6 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     private HasanaSession Server => _workspace.Server;
 
     private Outbox Outbox => Server.Outbox;
-
-    private IPasswordResetService Resets => Server.Api<IPasswordResetService>();
 
     /// <summary>How many reset links were emailed.</summary>
     private int SentCount => Outbox.SentTo(_omar).Count - _sentBefore;
@@ -108,7 +114,7 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
         Task request = RequestAsync();
         await sending.Task.WaitAsync(LIMIT, Ct);
 
-        Server.Clock.Advance(PasswordResetService.SEND_LIMIT);
+        Server.Clock.Advance(SendPasswordResetHandler.SEND_LIMIT);
 
         await request.WaitAsync(LIMIT, Ct);
         Outbox.WhileSending = null;
@@ -117,27 +123,74 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task A_caller_who_leaves_does_not_stop_the_email()
+    public async Task While_a_link_is_on_its_way_no_other_is_sent()
     {
         TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource<bool> sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileSending = _ =>
+        {
+            sending.TrySetResult();
+            return answered.Task;
+        };
+        await QueueAsync();
+        await QueueAsync();
+        using JobWorker other = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
+        Task<bool> first = other.TryRunNextAsync(LANE, Ct);
+        await sending.Task.WaitAsync(LIMIT, Ct);
+
+        using JobWorker worker = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
+        Assert.True(await worker.TryRunNextAsync(LANE, Ct).WaitAsync(LIMIT, Ct));
+
+        answered.SetResult();
+        await first.WaitAsync(LIMIT, Ct);
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_link_whose_worker_stopped_while_sending_is_sent_by_the_next()
+    {
+        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         Outbox.WhileSending = async stopped =>
         {
             sending.SetResult();
-            await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, CancellationToken.None);
-            sent.SetResult(!stopped.IsCancellationRequested);
+            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stopped);
         };
-        Task request = Resets.RequestAsync(new PasswordResetRequest { Email = _omar }, caller.Token);
+        await QueueAsync();
+        using JobWorker worker = ActivatorUtilities.CreateInstance<JobWorker>(Server.Services);
+        Task<bool> run = worker.TryRunNextAsync(LANE, stopping.Token);
         await sending.Task.WaitAsync(LIMIT, Ct);
 
-        await caller.CancelAsync();
+        await stopping.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
-        Assert.True(await sent.Task.WaitAsync(LIMIT, Ct));
+        Outbox.WhileSending = null;
+        await Server.SendPasswordResetsAsync();
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
     }
 
-    private Task RequestAsync() => Resets.RequestAsync(new PasswordResetRequest { Email = _omar }, Ct);
+    [Fact]
+    public async Task A_link_whose_worker_was_killed_while_sending_is_sent_when_its_job_runs_again()
+    {
+        await using (HasanaDbContext db = Server.OpenDatabase())
+        {
+            long omar = await db.People.Where(person => person.Email == _omar).Select(person => person.Id).SingleAsync(Ct);
+            db.PasswordResets.Add(new PasswordReset { PersonId = omar, TokenHash = SecretToken.Create().Hash, ExpiresAt = Server.Clock.GetUtcNow() + PasswordResetLink.LIFETIME });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Server.Clock.Advance(JobLeases.LEASE);
+        await RequestAsync();
+
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    private Task QueueAsync() => Server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = _omar }, Ct);
+
+    private Task RequestAsync() => Server.RequestPasswordResetAsync(_omar);
 
     private Task ResetAsync(string token) =>
         Server.Api<IPasswordResetService>(new CookieContainer()).ResetAsync(new PasswordResetForm { Token = token, Password = NEW_PASSWORD }, Ct);

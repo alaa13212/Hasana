@@ -13,10 +13,10 @@ public sealed class PasswordReset : IPasswordLink
 
     public long PersonId { get; set; }
 
-    /// <summary>The <see cref="SecretToken.Hash" /> of the link last emailed.</summary>
+    /// <summary>The <see cref="SecretToken.Hash" /> of the last link.</summary>
     [StringLength(SecretToken.HASH_LENGTH)] public string TokenHash { get; set; } = string.Empty;
 
-    /// <summary>When the link was emailed, or null when sending the email failed.</summary>
+    /// <summary>When the link was emailed, or null while it is not.</summary>
     public DateTimeOffset? EmailedAt { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
