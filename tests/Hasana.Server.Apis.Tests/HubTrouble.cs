@@ -21,6 +21,9 @@ internal sealed class HubTrouble
     /// <summary>Runs before the hub reads the rights to a list, which fails when this does; given how many lists were asked for before.</summary>
     public Func<int, Task> OnList { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Whether everyone may watch every task and project, those that do not exist too.</summary>
+    public bool IsEveryItemReadable { get; init; }
+
     /// <summary>How many lists the hub was asked for.</summary>
     public int Asked => _asked;
 
@@ -44,14 +47,14 @@ internal sealed class HubTrouble
 
     private sealed class TroubledRights(IWatchRights rights, HubTrouble trouble) : IWatchRights
     {
-        public Task RequireTaskAsync(long taskId, CancellationToken cancellationToken) => rights.RequireTaskAsync(taskId, cancellationToken);
+        public Task RequireTaskAsync(long taskId, CancellationToken cancellationToken) => trouble.IsEveryItemReadable ? Task.CompletedTask : rights.RequireTaskAsync(taskId, cancellationToken);
 
-        public Task RequireProjectAsync(long projectId, CancellationToken cancellationToken) => rights.RequireProjectAsync(projectId, cancellationToken);
+        public Task RequireProjectAsync(long projectId, CancellationToken cancellationToken) => trouble.IsEveryItemReadable ? Task.CompletedTask : rights.RequireProjectAsync(projectId, cancellationToken);
 
         public async Task<IReadOnlySet<LiveItem>> WatchableAmongAsync(IReadOnlyCollection<LiveItem> items, CancellationToken cancellationToken)
         {
             await trouble.OnList(Interlocked.Increment(ref trouble._asked) - 1);
-            return await rights.WatchableAmongAsync(items, cancellationToken);
+            return trouble.IsEveryItemReadable ? items.ToHashSet() : await rights.WatchableAmongAsync(items, cancellationToken);
         }
     }
 
