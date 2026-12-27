@@ -47,6 +47,10 @@
             {
                 <Loading Shape="LoadingShape.Rows"/>
             }
+            @if (HasNoWork)
+            {
+                <HomeStart/>
+            }
             <WidgetGrid Arrangement="Arrangement" Marked="_marked" OnMove="MoveAsync" OnSize="SizeAsync" OnRemove="RemoveAsync"
                         OnTickTeams="TickTeamsAsync" OnUntickTeam="UntickTeamAsync" OnFollowOwnTeams="FollowOwnTeamsAsync" Context="kind">
                 @switch (kind)
@@ -68,7 +72,7 @@
                         <DraftsWidget @ref="_drafts"/>
                         break;
                     case WidgetKind.MyNumbers:
-                        <MyNumbersWidget @ref="_myNumbers"/>
+                        <MyNumbersWidget @ref="_myNumbers" OnRead="read => _mine = read"/>
                         break;
                     case WidgetKind.TeamNumbers:
                         <TeamNumbersWidget @ref="_teamNumbers"/>
@@ -128,6 +132,7 @@
     private PrivateNotesWidget? _privateNotes;
     private DraftsWidget? _drafts;
     private MyNumbersWidget? _myNumbers;
+    private MyNumbers? _mine;
     private TeamNumbersWidget? _teamNumbers;
     private ProjectsWidget? _projects;
     private DeadlinesWidget? _deadlines;
@@ -154,6 +159,10 @@
 
     /// <summary>Whether a Widget there lists what waits for the person.</summary>
     private bool ShowsAttention => Arrangement is { } arrangement && (arrangement.Holds(WidgetKind.TodayStrip) || arrangement.Holds(WidgetKind.UpNext));
+
+    /// <summary>Whether the page counted the person's work and found none, and nothing waits for them.</summary>
+    private bool HasNoWork => Arrangement is { } arrangement && arrangement.Holds(WidgetKind.MyNumbers) && _mine is { IsNone: true }
+                              && (!ShowsAttention || (_attention is { } attention && attention.TodayLines(Localizer).Count + attention.NextLines(Localizer).Count == 0));
 
     private DateTimeOffset Now => Clock.GetLocalNow();
 

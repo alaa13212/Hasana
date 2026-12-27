@@ -41,11 +41,13 @@
 
         @if (_contents.Shown is not { } contents)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+            <div class="inbox-loading">
+                <Loading Shape="LoadingShape.Rows" RowCount="8"/>
+            </div>
         }
         else
         {
-            <div class="view-bar">
+            <div class="view-bar inbox-bar">
                 <InboxTabs Queues="contents.Queues" Selected="Shown" IntakeCount="IntakeCount"/>
                 <div class="view-tools">
                     @if (IsFeed)

@@ -514,8 +514,8 @@ public sealed class InboxPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "A status update for Launch is due today")]
-    [InlineData("ar", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "تحديث حالة المشروع Launch مستحق اليوم")]
+    [InlineData("en", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "A status update for Launch is due")]
+    [InlineData("ar", NoticeKind.StatusUpdateDue, InboxQueue.AssignedToMe, InboxView.AssignedToMe, "تحديث حالة المشروع Launch مستحق")]
     [InlineData("en", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "The status update for the project Launch is late")]
     [InlineData("ar", NoticeKind.StatusLate, InboxQueue.Activity, InboxView.Activity, "تأخر تحديث حالة المشروع Launch")]
     public void Opening_a_Status_update_notice_goes_to_the_Overview_of_the_project(string code, NoticeKind kind, InboxQueue queue, InboxView view, string text)

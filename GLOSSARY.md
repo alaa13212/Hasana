@@ -457,7 +457,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them.
+A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them. A later reminder of the same thing takes the place of the earlier one.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.
@@ -481,7 +481,7 @@ What the member must act on among their My Tasks: tasks they owe a verdict, deci
 The tasks assigned to the member that wait on a reviewer, a decider, the Requester's answer or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Home page**:
-The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose.
+The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose. One with nothing to show stays in its place as a slim card, and a member without work first sees what they can begin with.
 _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Private note**:

@@ -201,7 +201,7 @@ public enum NoticeKind
     /// <summary>A comment on a Status update mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInStatusUpdateComment,
 
-    /// <summary>A Status update the recipient owes for a Delivery project is due today.</summary>
+    /// <summary>A Status update the recipient owes for a Delivery project is due.</summary>
     StatusUpdateDue,
 
     /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late.</summary>
@@ -302,4 +302,7 @@ public enum NoticeKind
 
     /// <summary>People gave the task an Appreciation that thanks the recipient, who was its assignee then.</summary>
     Appreciated,
+
+    /// <summary>A Delivery project of a team the recipient leads or dispatches for went Status late, and the recipient owes the Status update.</summary>
+    OwedStatusLate,
 }

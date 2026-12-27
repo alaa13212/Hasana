@@ -190,8 +190,8 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Pick teams", "You are in no team yet. Pick teams to see their numbers here.")]
-    [InlineData("ar", "اختر فرقًا", "لست في أي فريق بعد. اختر فرقًا لترى أرقامها هنا.")]
+    [InlineData("en", "Pick teams", "Pick any teams to see their numbers here.")]
+    [InlineData("ar", "اختر فرقًا", "اختر أي فرق لترى أرقامها هنا.")]
     public void Someone_in_no_team_is_asked_to_pick(string code, string choice, string words)
     {
         UseLanguage(code);

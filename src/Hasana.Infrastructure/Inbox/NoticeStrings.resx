@@ -304,7 +304,10 @@
     <value>{0} mentioned {2} in a comment on a status update of {7}</value>
   </data>
   <data name="StatusUpdateDue" xml:space="preserve">
-    <value>A status update for {7} is due today</value>
+    <value>A status update for {7} is due</value>
+  </data>
+  <data name="OwedStatusLate" xml:space="preserve">
+    <value>The status update you owe for {7} is late</value>
   </data>
   <data name="StatusLate" xml:space="preserve">
     <value>The status update for the project {7} is late</value>
@@ -805,7 +808,10 @@
     <value>{0} mentioned {1} in a comment on a status update of a private project</value>
   </data>
   <data name="StatusUpdateDueHidden" xml:space="preserve">
-    <value>A status update for a private project is due today</value>
+    <value>A status update for a private project is due</value>
+  </data>
+  <data name="OwedStatusLateHidden" xml:space="preserve">
+    <value>The status update you owe for a private project is late</value>
   </data>
   <data name="StatusLateHidden" xml:space="preserve">
     <value>A private project is status late</value>

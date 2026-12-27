@@ -1,0 +1,16 @@
+using Hasana.Application.Inbox;
+
+namespace Hasana.Infrastructure.Inbox;
+
+/// <summary>Puts a notice that Hasana repeats in the place of the earlier Inbox items about the same thing.</summary>
+internal interface IReplacedItems
+{
+    /// <summary>The ids of the items outside the Archive that <paramref name="told" /> may take the place of, to be held before <see cref="PlaceAsync" />.</summary>
+    Task<long[]> FindIdsAsync(IReadOnlyList<PersonalNotice> told, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Of <paramref name="delivered" />, those no later one of them replaces, each in the newest item outside the Archive it takes the place of among those with <paramref name="heldIds" />;
+    ///     the other items it replaces are deleted.
+    /// </summary>
+    Task<IReadOnlyList<DeliveredNotice>> PlaceAsync(IReadOnlyList<DeliveredNotice> delivered, long[] heldIds, CancellationToken cancellationToken);
+}

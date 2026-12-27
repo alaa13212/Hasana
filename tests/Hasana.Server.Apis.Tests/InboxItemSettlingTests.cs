@@ -66,10 +66,10 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal(("Flat or painted?", new InboxItemStanding(LATER)), await StandingAsync(lina, NoticeKind.TeamDecisionLate));
         Assert.Equal(("Layout", new InboxItemStanding(LATER)), await StandingAsync(lina, NoticeKind.TeamReviewLate));
 
+        Assert.DoesNotContain(await ItemsAsync(lina), item => item.Kind is NoticeKind.TeamDecisionDueSoon or NoticeKind.TeamReviewDueSoon);
+
         await RouteAsync(lina, _sara);
 
-        Assert.Equal(("Flat or painted?", SETTLED), await StandingAsync(lina, NoticeKind.TeamDecisionDueSoon));
-        Assert.Equal(("Layout", SETTLED), await StandingAsync(lina, NoticeKind.TeamReviewDueSoon));
         Assert.Equal(("Flat or painted?", SETTLED), await StandingAsync(lina, NoticeKind.TeamDecisionLate));
         Assert.Equal(("Layout", SETTLED), await StandingAsync(lina, NoticeKind.TeamReviewLate));
     }
