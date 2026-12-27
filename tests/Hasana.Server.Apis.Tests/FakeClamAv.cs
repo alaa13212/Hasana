@@ -22,10 +22,14 @@ internal sealed class FakeClamAv : IDisposable
     /// <summary>Content the fake answers with words no ClamAV says.</summary>
     public const string GARBLED = "GARBLED";
 
+    /// <summary>Content the fake hangs up on without an answer every time.</summary>
+    public const string CRASHING = "CRASHING";
+
     /// <summary>Content over a scan limit of a daemon that reports those.</summary>
     public const string OVER_SCAN_LIMIT = "DEEP";
 
-    private const string COMMAND = "zINSTREAM\0";
+    private const string SCAN_COMMAND = "zINSTREAM";
+    private const string PING_COMMAND = "zPING";
     private const string ERROR = "stream: Can't allocate memory ERROR";
 
     private readonly TaskCompletionSource _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -34,6 +38,9 @@ internal sealed class FakeClamAv : IDisposable
 
     /// <summary>Whether it hangs up without an answer, as an unreachable daemon.</summary>
     public bool IsDown { get; set; }
+
+    /// <summary>How many whole streams arrived.</summary>
+    public int Streams { get; private set; }
 
     /// <summary>How many of the next streams it fails to check.</summary>
     public int ErrorsLeft { get; set; }
@@ -91,17 +98,35 @@ internal sealed class FakeClamAv : IDisposable
                 return;
 
             NetworkStream stream = client.GetStream();
-            byte[] command = new byte[COMMAND.Length];
-            await stream.ReadExactlyAsync(command);
-            string reply = Encoding.ASCII.GetString(command) != COMMAND ? "UNKNOWN COMMAND"
-                : await ReadContentAsync(stream) is { } content ? await ReplyToAsync(Encoding.UTF8.GetString(content))
-                : "INSTREAM size limit exceeded. ERROR";
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(reply + "\0"));
+            string? reply = await ReadCommandAsync(stream) switch
+            {
+                PING_COMMAND => "PONG",
+                SCAN_COMMAND => await ReadContentAsync(stream) is { } content ? await ReplyToAsync(Encoding.UTF8.GetString(content)) : "INSTREAM size limit exceeded. ERROR",
+                _ => "UNKNOWN COMMAND",
+            };
+            if (reply is not null)
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(reply + "\0"));
         }
     }
 
-    private async Task<string> ReplyToAsync(string content)
+    private static async Task<string> ReadCommandAsync(NetworkStream stream)
     {
+        StringBuilder command = new();
+        byte[] next = new byte[1];
+        while (true)
+        {
+            await stream.ReadExactlyAsync(next);
+            if (next[0] == 0)
+                return command.ToString();
+
+            command.Append((char)next[0]);
+        }
+    }
+
+    /// <summary>What it says of <paramref name="content" />; null to hang up instead.</summary>
+    private async Task<string?> ReplyToAsync(string content)
+    {
+        Streams++;
         _received.TrySetResult();
         if (Held is { } held)
             await held.Task;
@@ -115,6 +140,7 @@ internal sealed class FakeClamAv : IDisposable
         return content.Contains(INFECTED) ? "stream: Eicar-Signature FOUND"
             : content.Contains(OVER_SCAN_LIMIT) ? "stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND"
             : content.Contains(FAILING) ? ERROR
+            : content.Contains(CRASHING) ? null
             : content.Contains(GARBLED) ? "HTTP/1.1 400 Bad Request"
             : "stream: OK";
     }

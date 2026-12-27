@@ -47,14 +47,14 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
         }
 
         bool isMarked = false;
-        await changes.ChangeEachHolderAsync(rows, async heldRows =>
+        await changes.ChangeEachHolderAsync(new EachHolderChange(rows, async heldRows =>
         {
             if (!await MarkAsync(heldRows, cancellationToken) || isMarked)
                 return;
 
             await jobs.EnqueueAtAsync(job, clock.GetUtcNow() + FOLLOW_UP_DELAY, cancellationToken);
             isMarked = true;
-        }, cancellationToken);
+        }), cancellationToken);
 
         if (!isMarked)
             await DeleteAsync(job.Key, cancellationToken);
