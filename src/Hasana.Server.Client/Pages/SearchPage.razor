@@ -212,7 +212,7 @@
         <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
-        <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnMade="made => _found.FollowAsync(results => results.WithRow(RowChange.From(made)), made.Sending)" OnChanged="ReloadAsync"/>
+        <OpenTaskPane @ref="_pane" TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnMade="made => _found.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -280,7 +280,7 @@
     /// <summary>What was last found, with the changes made here since; null while no results show.</summary>
     private SearchResults? Results => _found.Shown;
 
-    public SearchPage() => _found = new ShownWithChanges<SearchResults>(StateHasChanged);
+    public SearchPage() => _found = new ShownWithChanges<SearchResults>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
 
     private RenderFragment ShareTools =>
         @<text>
@@ -377,7 +377,10 @@
             return;
         }
 
-        _isLoading = true;
+        _isLoading = !_found.Resume(Before, address);
+        if (!_isLoading)
+            _resultsAddress = address;
+
         await LoadAsync();
         if (search != _searchCount)
             return;
@@ -459,7 +462,12 @@
         await ReadSavedAsync();
     }
 
-    private void SavedAsync(long savedId) => Navigation.NavigateTo(SearchAddress.Write(Query, savedId));
+    /// <summary>Shows the page as the search saved with <paramref name="savedId" />, unless the person has gone on to another page.</summary>
+    private void SavedAsync(long savedId)
+    {
+        if (!HasLeft)
+            Navigation.NavigateTo(SearchAddress.Write(Query, savedId));
+    }
 
     /// <summary>The results of <paramref name="results" /> that open something, in the order they stand on the page.</summary>
     private List<ShortcutTarget> RowsOf(SearchResults results) =>
@@ -501,7 +509,7 @@
         $"row-linked {(task.Id == _openTaskId ? "task-row-open" : null)} {(task.Status.IsClosed() ? "task-done" : null)}";
 
     private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => _pane!.FollowAsync(request, _found.MakeAsync(results => results.WithRow(RowChange.From(request)), () => UndoOffers.SetStatusAsync(TaskService, request))));
+        ActAsync(() => _pane!.FollowAsync(request, _found.MakeRowAsync(RowChange.From(request), () => UndoOffers.SetStatusAsync(TaskService, request))));
 
     private void Close() => Navigation.NavigateTo(AddressOf(Query));
 

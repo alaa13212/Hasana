@@ -41,10 +41,10 @@ else
             </div>
         }
 
-        <ItemList TItem="FormSummary" Id="forms" Label="@Localizer["Forms"]" Items="forms.Forms" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")"
+        <ItemList TItem="FormSummary" Id="forms" Label="@Localizer["Forms"]" Items="forms.Forms" ItemKey="form => form.Id" ItemClass="@(form => form.Id < 0 ? null : "row-linked")"
                   EmptyText="@Localizer[forms.CanChange ? "NoForms" : "NoOpenForms"]">
             <ItemTemplate Context="form">
-                <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" OnToggled="() => SetOpenAsync(form)" OnDuplicated="() => DuplicateAsync(form)"
+                <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" IsUnsaved="form.Id < 0" OnToggled="() => SetOpenAsync(form)" OnDuplicated="() => DuplicateAsync(form)"
                          OnCopiedElsewhere="() => _copying!.ShowAsync(form)" OnDeleted="() => DeleteAsync(form)"/>
             </ItemTemplate>
         </ItemList>
@@ -60,6 +60,9 @@ else
     private NewFormForm _newForm = new();
     private CopyFormDialog? _copying;
     private long _createdId;
+
+    /// <summary>The id of the Form shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
     private long _shownProjectId;
 
     /// <summary>The id of the project whose Forms the page lists.</summary>
@@ -79,6 +82,7 @@ else
         {
             _shownProjectId = ProjectId;
             _changes.Clear();
+            _changes.Resume(Before, ProjectId);
             _newForm = new NewFormForm { ProjectId = ProjectId };
         }
 
@@ -98,8 +102,12 @@ else
 
     private void OpenCreated() => Navigation.NavigateTo(ProjectLink.FormPathOf(ProjectId, _createdId));
 
-    private Task DuplicateAsync(FormSummary form) => ActAsync(() =>
-        FormService.CopyFormAsync(new CopyFormForm { FormId = form.Id, ProjectId = ProjectId, Name = Localizer.CopyNameOf(form.Name) }, CancellationToken.None));
+    private Task DuplicateAsync(FormSummary form)
+    {
+        CopyFormForm asked = new() { FormId = form.Id, ProjectId = ProjectId, Name = Localizer.CopyNameOf(form.Name) };
+        FormSummary copy = form.CopyAs(--_unsavedId, asked.Name);
+        return ChangeAsync(forms => [.. forms, copy], () => FormService.CopyFormAsync(asked, CancellationToken.None));
+    }
 
     /// <summary>Opens <paramref name="form" />, or closes it when it is open.</summary>
     private async Task SetOpenAsync(FormSummary form)

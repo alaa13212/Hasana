@@ -42,6 +42,13 @@ public sealed record GoalList(IReadOnlyList<GoalListRow> Goals, IReadOnlyList<Op
         Goals = Goals.Select(row => row.With(edit)).ToList(),
         Opened = Opened.Select(opened => opened with { Subgoals = opened.Subgoals.Select(row => row.With(edit)).ToList() }).ToList(),
     };
+
+    /// <summary>The list without the goal with <paramref name="goalId" />.</summary>
+    public GoalList Without(long goalId) => this with
+    {
+        Goals = Goals.Where(row => row.Goal.Id != goalId).ToList(),
+        Opened = Opened.Select(opened => opened with { Subgoals = opened.Subgoals.Where(row => row.Goal.Id != goalId).ToList() }).ToList(),
+    };
 }
 
 /// <summary>What a list of goals is made of: its top goals, those folded open with what connects them to the goals under them, and what it can be narrowed to.</summary>

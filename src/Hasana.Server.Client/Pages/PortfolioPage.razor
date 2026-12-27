@@ -40,7 +40,7 @@
                     @if (detail.CanEdit)
                     {
                         <AddToPortfolioDialog Detail="detail" IsPortfolio="true" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
-                        <NewPortfolioFieldDialog PortfolioId="PortfolioId" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
+                        <NewPortfolioFieldDialog PortfolioId="PortfolioId" Create="CreateFieldAsync" ButtonClass="btn-ghost btn-sm justify-start" OnAccepted="MenuDoneAsync"/>
                     }
                     <a id="portfolio-settings" class="btn btn-ghost btn-sm justify-start" href="@PortfolioSettingsPage.RouteOf(PortfolioId)">
                         <Icon Name="IconName.Settings" Class="size-4"/>
@@ -108,6 +108,9 @@
     private bool _isCompletedShown;
     private bool _isMenuOpen;
     private bool _isRenaming;
+
+    /// <summary>The id of the field shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The ids of the portfolios opened on the way to this nested one, the outermost first; the breadcrumb leads to the last. Null or empty for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.FROM_QUERY)]
@@ -239,6 +242,12 @@
 
         MovePortfolioItemForm move = ShapeOf(detail).MoveTo(detail, place);
         return ActAsync(() => Changes.MakeAsync(shown => shown.With(move), () => PortfolioService.MoveItemAsync(move, CancellationToken.None)));
+    }
+
+    private Task CreateFieldAsync(NewPortfolioFieldForm form)
+    {
+        PortfolioFieldSummary field = PortfolioFieldSummary.From(form, --_unsavedId);
+        return Changes.MakeAsync(detail => detail.With([.. detail.Fields, field]), () => FieldService.CreateFieldAsync(form, CancellationToken.None));
     }
 
     private Task SetValueAsync(PortfolioFieldValueForm form) =>

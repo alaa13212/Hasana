@@ -20,14 +20,14 @@
         {
             <MemberSection TMember="PersonSummary" TForm="PortfolioMemberForm" Kind="portfolio" Heading="@Localizer["PortfolioMembers"]" Intro="@Localizer["PortfolioMembersIntro"]"
                            EmptyText="@Localizer["NoPortfolioMembers"]" SubmitText="@Localizer["AddToPortfolio"]" CanEdit="detail.CanEdit" Read="ReadMembersAsync"
-                           PersonIdOf="PersonIdOf" NameOf="NameOf" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
+                           PersonIdOf="PersonIdOf" NameOf="NameOf" MemberOf="person => person" NewForm="NewMemberForm" Add="AddMemberAsync" Remove="RemoveMemberAsync"/>
         }
 
         <PageSection Id="portfolio-fields-section" Heading="@Localizer["PortfolioFields"]" Hint="@Localizer["PortfolioFieldsIntro"]">
             <Actions>
                 @if (detail.CanEdit)
                 {
-                    <NewPortfolioFieldDialog PortfolioId="PortfolioId" OnAccepted="ReloadAsync"/>
+                    <NewPortfolioFieldDialog PortfolioId="PortfolioId" Create="CreateFieldAsync" OnAccepted="ReloadAsync"/>
                 }
             </Actions>
             <ChildContent>
@@ -38,10 +38,13 @@
                 <FieldList TField="PortfolioFieldSummary" TEdit="EditPortfolioFieldForm" Id="portfolio-fields" Fields="detail.Fields" CanEdit="detail.CanEdit"
                            EmptyText="@Localizer["NoPortfolioFields"]" Edit="EditFieldAsync" OnEdited="ReloadAsync" OnMove="MoveFieldAsync">
                     <RowAction Context="field">
-                        <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["DeletePortfolioField"]" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
-                                       OnConfirm="() => DeleteFieldAsync(field.Id)">
-                            <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
-                        </ConfirmButton>
+                        @if (field.Id > 0)
+                        {
+                            <ConfirmButton Id="@($"delete-field-{field.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" AriaLabel="@Localizer["DeletePortfolioField"]" Text="@Localizer["DeletePortfolioField"]" Title="@Localizer["DeletePortfolioField"]"
+                                           OnConfirm="() => DeleteFieldAsync(field.Id)">
+                                <Message>@Localizer.WithUserText("DeletePortfolioFieldIntro", field.Name)</Message>
+                            </ConfirmButton>
+                        }
                     </RowAction>
                 </FieldList>
             </ChildContent>
@@ -50,7 +53,7 @@
         <PageSection Id="delete-portfolio-section" Class="danger-section" Heading="@Localizer["DeletePortfolio"]">
             @if (detail.CanDelete)
             {
-                <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline self-start" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="DeleteAsync">
+                <ConfirmButton Id="delete-portfolio" Class="btn-error btn-outline self-start" Text="@Localizer["DeletePortfolio"]" Title="@Localizer["DeletePortfolio"]" OnConfirm="Delete">
                         <Message>@Localizer.WithUserText("DeletePortfolioIntro", detail.Name)</Message>
                     </ConfirmButton>
             }
@@ -68,6 +71,9 @@
 
     private static readonly IReadOnlyList<ItemVisibility> VISIBILITIES = Enum.GetValues<ItemVisibility>();
 
+    /// <summary>The id of the field shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
+
     /// <summary>The settings page of the portfolio with <paramref name="portfolioId" />.</summary>
     public static string RouteOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/settings";
 
@@ -78,14 +84,26 @@
     ];
 
     private Task VisibilityAsync(ItemVisibility visibility) =>
-        ActAsync(() => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None));
+        ActAsync(() => Changes.MakeAsync(detail => detail.With(visibility), () => PortfolioService.SetVisibilityAsync(new PortfolioVisibilityForm { PortfolioId = PortfolioId, Visibility = visibility }, CancellationToken.None)));
 
-    private Task EditFieldAsync(EditPortfolioFieldForm form) => FieldService.EditFieldAsync(form, CancellationToken.None);
+    /// <summary>Shows what <paramref name="make" /> makes of the Portfolio fields at once and runs <paramref name="send" />.</summary>
+    private Task ChangeFieldsAsync(Func<IReadOnlyList<PortfolioFieldSummary>, IReadOnlyList<PortfolioFieldSummary>> make, Func<Task> send) =>
+        Changes.MakeAsync(detail => detail.With(make(detail.Fields)), send);
+
+    private Task CreateFieldAsync(NewPortfolioFieldForm form)
+    {
+        PortfolioFieldSummary field = PortfolioFieldSummary.From(form, --_unsavedId);
+        return ChangeFieldsAsync(fields => [.. fields, field], () => FieldService.CreateFieldAsync(form, CancellationToken.None));
+    }
+
+    private Task EditFieldAsync(EditPortfolioFieldForm form) =>
+        ChangeFieldsAsync(fields => fields.Changing(field => field.Id == form.FieldId, field => field.With(form)), () => FieldService.EditFieldAsync(form, CancellationToken.None));
 
     private Task MoveFieldAsync(FieldMove move) =>
-        ActAsync(() => FieldService.MoveFieldAsync(new MovePortfolioFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None));
+        ActAsync(() => ChangeFieldsAsync(fields => fields.Moving(field => field.Id == move.FieldId, move.Places),
+            () => FieldService.MoveFieldAsync(new MovePortfolioFieldForm { FieldId = move.FieldId, Places = move.Places }, CancellationToken.None)));
 
-    private Task DeleteFieldAsync(long fieldId) => ActAsync(() => FieldService.DeleteFieldAsync(fieldId, CancellationToken.None));
+    private Task DeleteFieldAsync(long fieldId) => ActAsync(() => ChangeFieldsAsync(fields => fields.Without(field => field.Id == fieldId), () => FieldService.DeleteFieldAsync(fieldId, CancellationToken.None)));
 
     private static long PersonIdOf(PersonSummary member) => member.Id;
 
@@ -100,10 +118,13 @@
 
     private Task RemoveMemberAsync(PortfolioMemberForm form) => PortfolioService.RemoveMemberAsync(form, CancellationToken.None);
 
-    private async Task DeleteAsync()
+    /// <summary>Opens the list of portfolios without the portfolio at once, which returns there when it is not deleted after all.</summary>
+    private void Delete()
     {
-        await ActAsync(() => PortfolioService.DeletePortfolioAsync(PortfolioId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
-            Navigation.NavigateTo(PortfoliosPage.ROUTE);
+        long portfolioId = PortfolioId;
+        Task deleting = PortfolioService.DeletePortfolioAsync(portfolioId, CancellationToken.None);
+        Before.Change(new KeptChange<IReadOnlyList<PortfolioSummary>>(PortfoliosPage.ROUTE, portfolios => portfolios.Without(portfolio => portfolio.Id == portfolioId), deleting));
+        RunAside(() => ActAsync(() => deleting, shouldReload: false));
+        Navigation.NavigateTo(PortfoliosPage.ROUTE);
     }
 }

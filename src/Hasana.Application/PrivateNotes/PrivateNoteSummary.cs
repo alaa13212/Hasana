@@ -9,4 +9,7 @@ public sealed record PrivateNoteSummary(long Id, string Title, string Excerpt)
 
     /// <summary>The summary of <paramref name="note" />, whose text starts with <paramref name="excerpt" />.</summary>
     public static PrivateNoteSummary From(ListedPrivateNote note, string excerpt) => new(note.Id, note.Title, excerpt);
+
+    /// <summary>A note still being added, told from the others by <paramref name="id" />, which is below zero.</summary>
+    public static PrivateNoteSummary BeingAdded(long id) => new(id, string.Empty, string.Empty);
 }

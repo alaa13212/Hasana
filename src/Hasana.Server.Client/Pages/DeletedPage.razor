@@ -42,6 +42,8 @@
 
     public DeletedPage() => _items = new ShownWithChanges<IReadOnlyList<DeletedItem>>(StateHasChanged);
 
+    protected override void OnInitialized() => _items.Resume(Before, ROUTE);
+
     protected override async Task ReadForAdminAsync(CancellationToken cancellationToken) =>
         await _items.ReadAsync(() => Deletion.GetDeletedAsync(cancellationToken));
 

@@ -14,6 +14,9 @@ public sealed record TeamSummary(long Id, string Name, long? ParentId, TeamRight
     /// <summary>A team as <paramref name="form" /> makes it, before the server answers.</summary>
     public static TeamSummary From(NewTeamForm form, long id) => new(id, form.Name, form.ParentId, TeamRights.NONE);
 
+    /// <summary>The team retired, or taking work again.</summary>
+    public TeamSummary Retired(bool isRetired) => this with { IsRetired = isRetired };
+
     /// <summary>The summary of <paramref name="team" /> with what <paramref name="readout" /> read beside it.</summary>
     public static TeamSummary From(Team team, TeamReadout readout) =>
         new(team.Id, team.Name, team.ParentId, readout.Rights, readout.Memberships.Count,

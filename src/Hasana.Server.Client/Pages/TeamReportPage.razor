@@ -15,7 +15,7 @@
 }
 else if (_teams.FirstOrDefault(item => item.Id == TeamId) is not { } team)
 {
-    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
 }
 else
 {

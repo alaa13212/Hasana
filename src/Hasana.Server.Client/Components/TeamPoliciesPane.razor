@@ -13,7 +13,7 @@
     <ChildContent>
         <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
             <RefusalAlert Refusal="Refusal"/>
-            @if (_policies is null)
+            @if (_policies.Shown is null)
             {
                 <Loading/>
             }
@@ -31,7 +31,7 @@
                         {
                             <div id="policy-dispatchers-readonly" class="flex flex-col gap-1">
                                 <p class="field-name">@Localizer.Name(TeamPolicy.Dispatchers)</p>
-                                @if (_policies.Dispatchers.Count == 0)
+                                @if (_policies.Shown.Dispatchers.Count == 0)
                                 {
                                     <p>@Localizer["NoDispatchers"]</p>
                                 }
@@ -65,19 +65,19 @@
                 {
                     <dl id="team-policies-readonly" class="fact-list">
                         <dt>@Localizer.Name(TeamPolicy.WhoAssignsInsideTeam)</dt>
-                        <dd>@(_policies.IsLeadOnly ? Localizer["WhoAssignsLeadsOnly"] : Localizer["WhoAssignsEveryone"])</dd>
+                        <dd>@(_policies.Shown.IsLeadOnly ? Localizer["WhoAssignsLeadsOnly"] : Localizer["WhoAssignsEveryone"])</dd>
                         <dt>@Localizer.Name(TeamPolicy.MembersMayClaim)</dt>
-                        <dd>@Localizer[_policies.IsClaimingAllowed ? "SettingOn" : "SettingOff"]</dd>
+                        <dd>@Localizer[_policies.Shown.IsClaimingAllowed ? "SettingOn" : "SettingOff"]</dd>
                         <dt>@Localizer.Name(TeamPolicy.FormRequirement)</dt>
                         <dd>
-                            @Localizer[_policies.IsFormRequired ? "SettingOn" : "SettingOff"]
+                            @Localizer[_policies.Shown.IsFormRequired ? "SettingOn" : "SettingOff"]
                             @FormRequirementIdle
                         </dd>
                         <dt>@Localizer.Name(TeamPolicy.TriageTarget)</dt>
-                        <dd>@Localizer["WorkingDaysCount", _policies.TriageTargetWorkingDays]</dd>
+                        <dd>@Localizer["WorkingDaysCount", _policies.Shown.TriageTargetWorkingDays]</dd>
                         <dt>@Localizer.Name(TeamPolicy.Dispatchers)</dt>
                         <dd>
-                            @if (_policies.Dispatchers.Count == 0)
+                            @if (_policies.Shown.Dispatchers.Count == 0)
                             {
                                 @Localizer["NoDispatchers"]
                             }
@@ -89,12 +89,12 @@
                     </dl>
                 }
 
-                <DeliverableKindsSection TeamId="TeamId" Kinds="_policies.DeliverableKinds" CanEdit="CanEdit" OnChanged="LoadAsync"/>
+                <DeliverableKindsSection TeamId="TeamId" Kinds="_policies.Shown.DeliverableKinds" CanEdit="CanEdit" Save="SaveKindAsync" OnChanged="LoadAsync"/>
 
-                <ReviewTypesSection TeamId="TeamId" Types="_policies.ReviewTypes" Kinds="_policies.DeliverableKinds" CanEdit="CanEdit" OnChanged="LoadAsync"/>
+                <ReviewTypesSection TeamId="TeamId" Types="_policies.Shown.ReviewTypes" Kinds="_policies.Shown.DeliverableKinds" CanEdit="CanEdit" Save="SaveTypeAsync" Remove="RemoveTypeAsync" OnChanged="LoadAsync"/>
 
                 <PageSection Id="team-policy-changes" Heading="@Localizer["ChangeList"]">
-                    <TeamPolicyChangeList Changes="_policies.Changes"/>
+                    <TeamPolicyChangeList Changes="_policies.Shown.Changes"/>
                 </PageSection>
             }
         </div>
@@ -102,11 +102,14 @@
 </SidePane>
 
 @code {
-    private TeamPolicies? _policies;
+    private readonly ShownWithChanges<TeamPolicies> _policies;
     private TeamPoliciesForm _form = new();
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TeamMember> _members = [];
     private bool _isSaved;
+
+    /// <summary>The id of what was added last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The id of the team whose policies are shown.</summary>
     [Parameter, EditorRequired]
@@ -129,38 +132,36 @@
     public EventCallback OnClose { get; set; }
 
     private IReadOnlyList<PersonSummary> DispatcherPeople =>
-        _policies!.Dispatchers.Select(PersonSummary.From).ToList();
+        _policies.Shown!.Dispatchers.Select(PersonSummary.From).ToList();
 
     private IReadOnlyList<PersonSummary> DispatcherCandidates =>
         _people.Where(person => _members.All(member => member.PersonId != person.Id || member.Role != TeamRole.Lead)).ToList();
 
     /// <summary>What the Form requirement does as the form stands.</summary>
     private string FormRequirementPreview =>
-        Localizer[!_form.IsFormRequired ? "PreviewFormRequiredOff" : _policies!.HasOpenForm ? "PreviewFormRequiredOn" : "PreviewFormRequiredIdle"];
+        Localizer[!_form.IsFormRequired ? "PreviewFormRequiredOff" : _policies.Shown!.HasOpenForm ? "PreviewFormRequiredOn" : "PreviewFormRequiredIdle"];
 
     /// <summary>What says that the Form requirement has no effect while the team offers no open Form.</summary>
     private RenderFragment FormRequirementIdle => @<text>
-        @if (!_policies!.HasOpenForm)
+        @if (!_policies.Shown!.HasOpenForm)
         {
             <p id="form-requirement-idle" class="field-hint">@Localizer["FormRequirementIdle"]</p>
         }
     </text>;
 
+    public TeamPoliciesPane() => _policies = new ShownWithChanges<TeamPolicies>(StateHasChanged);
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _policies = await TeamService.GetPoliciesAsync(TeamId, cancellationToken);
-        _form = _policies.ToForm();
+        bool isChoosing = CanEdit && !IsProviderSource;
+        Task<IReadOnlyList<PersonSummary>> people = isChoosing ? TeamService.GetPeopleAsync(cancellationToken) : Task.FromResult(_people);
+        Task<IReadOnlyList<TeamMember>> members = isChoosing ? TeamService.GetMembersAsync(TeamId, cancellationToken) : Task.FromResult(_members);
+        await Task.WhenAll(people, members, _policies.ReadAsync(() => TeamService.GetPoliciesAsync(TeamId, cancellationToken)));
+        _people = await people;
+        _members = await members;
+        _form = _policies.Read!.ToForm();
         if (IsProviderSource)
-        {
             _form.DispatcherIds = null;
-            return;
-        }
-
-        if (CanEdit)
-        {
-            _people = await TeamService.GetPeopleAsync(cancellationToken);
-            _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
-        }
     }
 
     private Task SaveAsync(TeamPoliciesForm form)
@@ -171,15 +172,29 @@
 
     private async Task SavedAsync()
     {
-        await LoadAsync();
         _isSaved = true;
-        await OnSaved.InvokeAsync();
+        await Task.WhenAll(LoadAsync(), OnSaved.InvokeAsync());
+    }
+
+    private Task SaveTypeAsync(ReviewTypeForm form)
+    {
+        ReviewTypeView type = _policies.Shown!.ReviewTypes.FirstOrDefault(own => own.Id == form.Id)?.With(form) ?? ReviewTypeView.From(form, --_unsavedId);
+        return _policies.MakeAsync(policies => policies.With(type), () => TeamService.SaveReviewTypeAsync(form, CancellationToken.None));
+    }
+
+    private Task RemoveTypeAsync(ReviewTypeView type) =>
+        ActAsync(() => _policies.MakeAsync(policies => policies.Without(type), () => TeamService.RemoveReviewTypeAsync(TeamId, type.Id, CancellationToken.None)));
+
+    private Task SaveKindAsync(DeliverableKindForm form)
+    {
+        DeliverableKindView kind = _policies.Shown!.DeliverableKinds.FirstOrDefault(own => own.Id == form.Id)?.With(form) ?? DeliverableKindView.From(form, --_unsavedId);
+        return _policies.MakeAsync(policies => policies.With(kind), () => TeamService.SaveDeliverableKindAsync(form, CancellationToken.None));
     }
 
     private RenderFragment DispatcherPreview()
     {
         IReadOnlyList<string> names = IsProviderSource
-            ? _policies!.Dispatchers.Select(dispatcher => dispatcher.Name).ToList()
+            ? _policies.Shown!.Dispatchers.Select(dispatcher => dispatcher.Name).ToList()
             : _form.DispatcherIds is { Count: > 0 } ids
                 ? _people.Where(person => ids.Contains(person.Id)).Select(person => person.Name).ToList()
                 : [];

@@ -74,11 +74,18 @@ else
                            ItemKey="rule => rule.Id" ItemClass="@(rule => rule.IsOn ? "row-linked" : "row-linked is-off")" DragId="@(rules.CanChange ? rule => rule.Id : null)" EmptyText="@string.Empty">
                     <ItemTemplate Context="rule">
                         <div class="item-name">
-                            @if (rules.CanChange)
+                            @if (rules.CanChange && rule.Id > 0)
                             {
                                 <DragHandle Id="@HandleId(rule.Id)" Name="@rule.Name" OnNudged="places => NudgeAsync(rule.Id, places)"/>
                             }
-                            <a id="@($"rule-{rule.Id}")" class="row-link font-medium" href="@RuleLink.PathOf(Holder, rule.Id)"><UserText Text="@rule.Name"/></a>
+                            @if (rule.Id > 0)
+                            {
+                                <a id="@($"rule-{rule.Id}")" class="row-link font-medium" href="@RuleLink.PathOf(Holder, rule.Id)"><UserText Text="@rule.Name"/></a>
+                            }
+                            else
+                            {
+                                <span class="font-medium"><UserText Text="@rule.Name"/></span>
+                            }
                             @if (rule.Health != RuleHealth.Works)
                             {
                                 <span id="@($"rule-fixing-{rule.Id}")" class="badge badge-soft badge-error badge-sm">@Localizer[rule.Health == RuleHealth.Stops ? "RuleNeedsFixingStopped" : "RuleNeedsFixing"]</span>
@@ -107,7 +114,7 @@ else
                             <RuleLastRun RuleId="rule.Id" Recent="rule.Recent"/>
                         </div>
                         <div class="item-cell rule-on">
-                            @if (rules.CanChange)
+                            @if (rules.CanChange && rule.Id > 0)
                             {
                                 <RuleSwitch @key="rule" Rule="rule" OnSwitched="isOn => SwitchAsync(rule.Id, isOn)"/>
                             }
@@ -119,8 +126,11 @@ else
                         @if (rules.CanChange)
                         {
                             <div class="item-cell is-tool">
-                                <RuleActionsMenu Rule="rule" Holder="Holder" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" IsFull="rules.Rules.Count >= Rule.MAX_PER_HOLDER" OnMoved="places => MoveAsync(rule.Id, places)"
-                                                 OnDuplicated="() => DuplicateAsync(rule)" OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
+                                @if (rule.Id > 0)
+                                {
+                                    <RuleActionsMenu Rule="rule" Holder="Holder" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" IsFull="rules.Rules.Count >= Rule.MAX_PER_HOLDER" OnMoved="places => MoveAsync(rule.Id, places)"
+                                                     OnDuplicated="() => DuplicateAsync(rule)" OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
+                                }
                             </div>
                         }
                     </ItemTemplate>
@@ -142,6 +152,9 @@ else
     private ElementReference _root;
     private RuleHolder _shown;
     private bool _isCopied;
+
+    /// <summary>The id of the Rule shown last before the server gave it one, going down from 0.</summary>
+    private long _unsavedId;
 
     /// <summary>The id of the project whose Rules the page lists; null for others.</summary>
     [Parameter]
@@ -177,6 +190,7 @@ else
         {
             _shown = Holder;
             _changes.Clear();
+            _changes.Resume(Before, Holder);
             _isCopied = false;
         }
 
@@ -217,11 +231,17 @@ else
         Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _changes.Shown!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
 
     /// <summary>Puts a copy of <paramref name="rule" /> below it and says that the copy starts switched off.</summary>
-    private Task DuplicateAsync(RuleView rule) => ChangeAsync(async () =>
+    private async Task DuplicateAsync(RuleView rule)
     {
-        await RuleService.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = rule.Id, Name = Localizer.CopyNameOf(rule.Name) }, CancellationToken.None);
+        DuplicateRuleForm form = new() { RuleId = rule.Id, Name = Localizer.CopyNameOf(rule.Name) };
+        RuleView copy = rule.CopyAs(--_unsavedId, form.Name);
+        Task sending = ChangeAsync(rules => rules.SelectMany(other => other.Id == rule.Id ? new[] { other, copy } : [other]).ToList(), () => RuleService.DuplicateRuleAsync(form, CancellationToken.None));
         _isCopied = true;
-    });
+        StateHasChanged();
+        await sending;
+        if (Refusal is not null)
+            _isCopied = false;
+    }
 
     /// <summary>Makes <paramref name="change" />, no longer telling of an earlier copy.</summary>
     private Task ChangeAsync(Func<Task> change)

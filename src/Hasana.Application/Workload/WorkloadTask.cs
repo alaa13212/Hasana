@@ -16,6 +16,12 @@ public sealed record WorkloadTask(long? TaskId, string? Name, string? ProjectNam
             : new WorkloadTask(readout.TaskId, readout.Name, readout.ProjectName, start, readout.DueDate, readout.Kind, readout.Value);
     }
 
+    /// <summary>The <paramref name="tasks" /> as a row lists them: earliest first.</summary>
+    public static IReadOnlyList<WorkloadTask> InOrder(IEnumerable<WorkloadTask> tasks) => tasks.OrderBy(task => task.StartDate).ThenBy(task => task.DueDate).ThenBy(task => task.TaskId).ToList();
+
+    /// <summary>The task with both dates <paramref name="days" /> later, earlier when below 0.</summary>
+    public WorkloadTask By(int days) => this with { StartDate = StartDate.AddDays(days), DueDate = DueDate.AddDays(days) };
+
     /// <summary>The task as the reader sees it: one they may not read keeps its dates and kind, and shows no value though its weeks sum it.</summary>
     public WorkloadTask AsShown() => Kind == WorkloadTaskKind.Private ? this with { Value = null } : this;
 }

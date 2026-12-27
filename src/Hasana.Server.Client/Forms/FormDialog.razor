@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
+            <RefusalForm @key="Model" Returned="@(_returned is var (answers, reason) && ReferenceEquals(answers, Model) ? reason : null)" Id="@($"{Id}-form")" Model="Model" Send="SendAsync" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -52,7 +52,16 @@
     private bool _isAccepted;
 
     /// <summary>Whether the dialog is being closed because its answers are on their way.</summary>
-    private bool _isSentAway;
+    private bool _isClosedToSend;
+
+    /// <summary>How many answers are on their way with the dialog closed.</summary>
+    private int _sentAwayCount;
+
+    /// <summary>Whether its button opened the dialog since answers were last sent.</summary>
+    private bool _isOpenedAgain;
+
+    /// <summary>The answers last refused after new ones took their place, with the reason; null for none.</summary>
+    private (TModel Answers, Refusal Reason)? _returned;
 
     /// <summary>The dialog's element id, which its button and title ids start with.</summary>
     [Parameter, EditorRequired]
@@ -65,6 +74,17 @@
     /// <summary>The answers; another model starts the form again.</summary>
     [Parameter, EditorRequired]
     public TModel Model { get; set; } = null!;
+
+    /// <summary>Runs with the answers that take the place of <see cref="Model" />.</summary>
+    [Parameter]
+    public EventCallback<TModel> ModelChanged { get; set; }
+
+    /// <summary>
+    ///     Makes the answers a dialog that <see cref="IsClosedOnSend" /> starts again with while those given are on their way, which return when they are refused;
+    ///     null for a dialog that waits for its answers before it takes more.
+    /// </summary>
+    [Parameter]
+    public Func<TModel>? Renew { get; set; }
 
     /// <summary>Sends answers that pass their rules to the server.</summary>
     [Parameter, EditorRequired]
@@ -154,7 +174,10 @@
     private Task OpeningAsync()
     {
         if (OffReason is not { } reason)
+        {
+            _isOpenedAgain = true;
             return OnOpening.InvokeAsync();
+        }
 
         Shortcuts.Say(reason);
         return Task.CompletedTask;
@@ -169,25 +192,50 @@
             return;
         }
 
-        _isSentAway = true;
+        _isClosedToSend = true;
+        _isOpenedAgain = false;
+        _sentAwayCount++;
+        if (Renew is not null)
+            await ModelChanged.InvokeAsync(Renew());
+
         await Elements.CloseDialogAsync(Id);
         try
         {
             await sending;
         }
-        catch (RefusedException)
+        catch (RefusedException refused)
         {
-            _isSentAway = false;
-            await Elements.ShowDialogAsync(Id);
+            _isClosedToSend = false;
+            _sentAwayCount--;
+            await ReturnAsync(model, refused.Reason);
             throw;
         }
     }
 
+    /// <summary>Opens the dialog with the refused <paramref name="answers" /> again, or only says the <paramref name="reason" /> when the person is giving others by now.</summary>
+    private async Task ReturnAsync(TModel answers, Refusal reason)
+    {
+        if (Renew is not null)
+        {
+            if (_isOpenedAgain)
+            {
+                Shortcuts.Say(Localizer["ChangeTakenBack", Localizer.Name(reason)]);
+                return;
+            }
+
+            _returned = (answers, reason);
+            await ModelChanged.InvokeAsync(answers);
+        }
+
+        await Elements.ShowDialogAsync(Id);
+    }
+
     private async Task AcceptedAsync()
     {
-        if (_isSentAway)
+        if (_sentAwayCount > 0)
         {
-            _isSentAway = false;
+            _isClosedToSend = false;
+            _sentAwayCount--;
             await OnClosed.InvokeAsync();
             await OnAccepted.InvokeAsync();
             return;
@@ -201,8 +249,13 @@
     /// <summary>Asks before answers are lost, the dialog opening again when the person stays.</summary>
     private Task ClosedAsync()
     {
-        if (_isSentAway)
+        if (_isClosedToSend)
+        {
+            _isClosedToSend = false;
             return Task.CompletedTask;
+        }
+
+        _isOpenedAgain = false;
 
         bool isAccepted = _isAccepted;
         _isAccepted = false;

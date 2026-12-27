@@ -28,4 +28,7 @@ public sealed record IntakeRow(long Id, string Name, WorkStatus Status, PersonSu
         Status = before.Status == after.Status ? Status : after.Status,
         RequestedDate = before.RequestedDate == after.RequestedDate ? RequestedDate : after.RequestedDate,
     };
+
+    /// <summary>The row with the name and status of <paramref name="row" />, the same task as another list shows it.</summary>
+    public IntakeRow With(TaskRow row) => this with { Name = row.Name, Status = row.Status, StatusName = row.StatusName };
 }

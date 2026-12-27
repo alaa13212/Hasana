@@ -14370,4 +14370,7 @@
   <data name="InboxSettledOther" xml:space="preserve">
     <value>{0} items no longer wait for anything.</value>
   </data>
+  <data name="ChangeTakenBack" xml:space="preserve">
+    <value>Your last change was not saved: {0}</value>
+  </data>
 </root>

@@ -8,7 +8,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["SignInProvider"]">
-    @if (_settings is null)
+    @if (_settings.Shown is null)
     {
         <LoadingOrRefusal Refusal="Refusal"/>
     }
@@ -16,7 +16,7 @@
     {
         <section class="flex flex-col gap-2">
             <p id="provider-status">
-                @if (_settings.Provider is { } provider)
+                @if (_settings.Shown.Provider is { } provider)
                 {
                     @Localizer.WithUserText("ProviderConnectedTo", new LeftToRightText(provider.Issuer))
                 }
@@ -25,7 +25,7 @@
                     @Localizer["ProviderNotConnected"]
                 }
             </p>
-            @if (_settings.Provider is { HasRefreshTokens: false })
+            @if (_settings.Shown.Provider is { HasRefreshTokens: false })
             {
                 <LeaverNotice/>
             }
@@ -43,7 +43,7 @@
                                Hint="@($"{Localizer["AllowedDomainsHint"]} {Localizer["AllowedDomainsRemovalHint"]}")" @bind-Value="_form.AllowedDomains"/>
                 </FormSection>
             </RefusalForm>
-            @if (_settings.Provider is not null)
+            @if (_settings.Shown.Provider is not null)
             {
                 <ProviderSignInButton Id="try-provider-sign-in" Text="@Localizer["TryProviderSignIn"]" CssClass="btn-outline"/>
             }
@@ -51,16 +51,16 @@
 
         <PageSection Id="password-sign-in" Heading="@Localizer["PasswordSignIn"]">
             <p id="password-sign-in-status">@Localizer[PasswordSignInStatus]</p>
-            @if (!_settings.IsPasswordSignInOn)
+            @if (!_settings.Shown.IsPasswordSignInOn)
             {
                 <ActionButton Id="turn-password-sign-in-on" Class="btn-outline" Text="@Localizer["TurnPasswordSignInOn"]"
                               OnClick="() => SwitchPasswordSignInAsync(true)"/>
             }
-            else if (_settings.Provider is not null)
+            else if (_settings.Shown.Provider is not null)
             {
                 <ActionButton Id="turn-password-sign-in-off" Class="btn-outline btn-error" Text="@Localizer["TurnPasswordSignInOff"]"
-                              IsDisabled="!_settings.CanTurnPasswordSignInOff" OnClick="() => SwitchPasswordSignInAsync(false)"/>
-                @if (!_settings.CanTurnPasswordSignInOff)
+                              IsDisabled="!_settings.Shown.CanTurnPasswordSignInOff" OnClick="() => SwitchPasswordSignInAsync(false)"/>
+                @if (!_settings.Shown.CanTurnPasswordSignInOff)
                 {
                     <p class="field-hint">@Localizer["TurnPasswordSignInOffHint"]</p>
                 }
@@ -80,31 +80,41 @@
     private const string DOMAIN_SEPARATOR = ", ";
 
     private readonly SignInProviderForm _form = new();
-    private SignInProviderSettings? _settings;
+    private readonly ShownWithChanges<SignInProviderSettings> _settings;
 
-    private string PasswordSignInStatus => _settings switch
+    private string PasswordSignInStatus => _settings.Shown switch
     {
         { IsPasswordSignInOn: false } => "PasswordSignInIsOff",
         { IsPasswordForAdminsOnly: true } => "PasswordSignInIsForAdmins",
         _ => "PasswordSignInIsOn",
     };
 
+    public SignInProviderPage() => _settings = new ShownWithChanges<SignInProviderSettings>(StateHasChanged);
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        Show(await ProviderService.GetSettingsAsync(cancellationToken));
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await _settings.ReadAsync(() => ProviderService.GetSettingsAsync(cancellationToken));
+        Fill(_settings.Read!);
+    }
 
     private async Task ConnectAsync(SignInProviderForm form) => Show(await ProviderService.ConnectAsync(form, CancellationToken.None));
 
     private void ForgetSecret() => _form.ClientSecret = string.Empty;
 
     private Task SwitchPasswordSignInAsync(bool isOn) =>
-        ActAsync(async () => _settings = await ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None), shouldReload: false);
+        ActAsync(() => _settings.ExchangeAsync(settings => settings.WithPasswordSignIn(isOn), () => ProviderService.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, CancellationToken.None)), shouldReload: false);
 
     /// <summary>Shows <paramref name="settings" /> and fills the form with the connected provider, its secret left out.</summary>
     private void Show(SignInProviderSettings settings)
     {
-        _settings = settings;
+        _settings.Take(settings);
+        Fill(settings);
+    }
+
+    private void Fill(SignInProviderSettings settings)
+    {
         if (settings.Provider is not { } provider)
             return;
 

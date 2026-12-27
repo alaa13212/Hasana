@@ -1,9 +1,13 @@
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Components;
 
@@ -54,13 +58,23 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     protected virtual ReadSource? LoadsFor => null;
 
     /// <summary>Whether something it shows for the first time is shown at once as this browser read it lately, until Hasana answers.</summary>
-    protected virtual bool ShouldShowRecent => false;
+    protected virtual bool ShouldShowRecent => true;
 
     [Inject]
     private IChangeFeed Feed { get; set; } = null!;
 
     [Inject]
     private IConnection Connection { get; set; } = null!;
+
+    [Inject]
+    private IShortcuts Toasts { get; set; } = null!;
+
+    [Inject]
+    private IStringLocalizer<Strings> Words { get; set; } = null!;
+
+    /// <summary>What screens showed lately.</summary>
+    [Inject]
+    protected IShownBefore Before { get; set; } = null!;
 
     [Inject]
     private TimeProvider Clock { get; set; } = null!;
@@ -139,7 +153,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, reads the changed data once and tells its parent.
+    ///     Runs <paramref name="change" />, keeps the reason it is refused for, if any, which is said on whatever page shows once the component has left, reads the changed data once and tells its parent.
     ///     With <paramref name="shouldReload" /> false, only a reload asked for meanwhile is made, after the change has returned.
     /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
@@ -160,7 +174,10 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             catch (RefusedException refused)
             {
                 Refusal = refused.Reason;
-                StateHasChanged();
+                if (_isDisposed)
+                    Toasts.Say(Words["ChangeTakenBack", Words.Name(refused.Reason)]);
+                else
+                    StateHasChanged();
             }
 
             _reading?.Forget();

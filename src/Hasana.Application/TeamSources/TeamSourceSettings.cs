@@ -9,4 +9,18 @@ public sealed record TeamSourceSettings(
     bool IsProviderConnected,
     IReadOnlyList<MappedGroup> Mappings,
     IReadOnlyList<string> UnmappedGroups,
-    IReadOnlyList<MemberlessTeam> MemberlessTeams);
+    IReadOnlyList<MemberlessTeam> MemberlessTeams)
+{
+    /// <summary>The settings with another Team source.</summary>
+    public TeamSourceSettings With(TeamSource source) => this with { Source = source };
+
+    /// <summary>The settings with the group of <paramref name="mapping" /> mapped.</summary>
+    public TeamSourceSettings With(MappedGroup mapping) => this with
+    {
+        Mappings = [.. Mappings, mapping],
+        UnmappedGroups = UnmappedGroups.Where(group => group != mapping.Group).ToList(),
+    };
+
+    /// <summary>The settings without the mapping that has <paramref name="mappingId" />.</summary>
+    public TeamSourceSettings Without(long mappingId) => this with { Mappings = Mappings.Where(mapping => mapping.Id != mappingId).ToList() };
+}

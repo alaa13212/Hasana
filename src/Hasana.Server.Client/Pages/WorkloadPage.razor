@@ -4,6 +4,7 @@
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
+@using Hasana.Application.SignIn
 @using Hasana.Application.Workload
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Calendar
@@ -24,17 +25,17 @@
 {
     <RefusalAlert Refusal="Refusal"/>
 }
-else if (_workload is not { } workload)
+else if (_workload.Shown is not { } workload)
 {
-    <Loading Shape="LoadingShape.Rows" RowCount="6" HasHeading="true" TabCount="@(TeamId is null ? 0 : TeamHead.TAB_COUNT)" HasToolbar="true"/>
+    <Loading Shape="LoadingShape.Rows" RowCount="6" HasHeading="true" TabCount="@(TeamId is null ? 0 : TeamHead.TAB_COUNT)" TileId="TeamId" HasToolbar="true"/>
 }
 else
 {
     <PaneLayout>
         <ChildContent>
-            @if (_team is { } team)
+            @if (Team is { } team)
             {
-                <TeamHead Team="team" Teams="_teams" Selected="TeamView.Workload"/>
+                <TeamHead Team="team" Teams="Teams" Selected="TeamView.Workload"/>
             }
             else
             {
@@ -100,9 +101,8 @@ else
 
     private const string FIELD_QUERY = "field";
 
-    private WorkloadDetail? _workload;
-    private IReadOnlyList<TeamSummary> _teams = [];
-    private TeamSummary? _team;
+    private readonly ShownWithChanges<WorkloadDetail> _workload;
+    private readonly ShownWithChanges<TeamList> _teams;
     private WorkloadWeekPick? _picked;
     private WorkloadIntakePick? _intakePicked;
     private SuggestedMove? _suggested;
@@ -124,6 +124,17 @@ else
     [Parameter, SupplyParameterFromQuery(Name = FIELD_QUERY)]
     public string? Field { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private IReadOnlyList<TeamSummary> Teams => _teams.Shown?.Teams ?? [];
+
+    private TeamSummary? Team => Teams.FirstOrDefault(team => team.Id == TeamId);
+
     /// <summary>The team or portfolio the address opens the Workload of, as the page shows it.</summary>
     private Place Shown => PortfolioId is { } portfolioId
         ? new Place(WorkloadScope.OfPortfolio(portfolioId), LiveItemKind.PortfolioWorkload, new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), PortfolioLink.PathOf(portfolioId))
@@ -131,12 +142,18 @@ else
 
     private WorkloadScope Scope => Shown.Scope;
 
-    private IReadOnlyList<Crumb> Crumbs => [Shown.Listing, new(Shown.PagePath, _workload!.Name, IsTyped: true)];
+    private IReadOnlyList<Crumb> Crumbs => [Shown.Listing, new(Shown.PagePath, _workload.Shown!.Name, IsTyped: true)];
 
     /// <summary>The days the weeks shown span.</summary>
-    private DateRange Range => new(_workload!.WeekStarts[0], WorkingCalendar.EndOfWeek(_workload.WeekStarts[^1]));
+    private DateRange Range => new(_workload.Shown!.WeekStarts[0], WorkingCalendar.EndOfWeek(_workload.Shown.WeekStarts[^1]));
 
     protected override IEnumerable<LiveItem> Watching => [new LiveItem(Shown.Watched, Scope.Id)];
+
+    public WorkloadPage()
+    {
+        _workload = new ShownWithChanges<WorkloadDetail>(StateHasChanged);
+        _teams = new ShownWithChanges<TeamList>(StateHasChanged);
+    }
 
     /// <summary>The address of a team's Workload.</summary>
     public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/workload";
@@ -160,23 +177,36 @@ else
 
         if (_loaded?.Scope != Scope)
         {
-            _workload = null;
+            _workload.Clear();
             ClosePane();
         }
 
         _loaded = (Scope, Week, Field);
+        _workload.Resume(Before, (Scope, Week, Field));
+        if (TeamId is not null)
+            _teams.Resume(Before, TeamsPage.ROUTE);
+
         await LoadAsync();
     }
 
     /// <summary>Reads the Workload, closing the Intake pane when its task no longer waits on the row.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        WorkloadDetail workload = await Workloads.GetAsync(
-            new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field)), cancellationToken);
-        _teams = TeamId is null ? [] : (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
-        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
-        _workload = workload;
-        if (_intakePicked is { } intake && workload.GroupOf(intake.TeamId)?.Intake?.Tasks.Any(task => task.TaskId == intake.TaskId) != true)
+        WorkloadQuery query = new WorkloadQuery { Scope = Scope, From = FromAddress() }.MeasuredIn(WeeklyCapacityMeasureText.MeasureOfAddress(Field));
+        Task teams = TeamId is null ? Task.CompletedTask : _teams.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
+        await _workload.ReadAsync(async () =>
+        {
+            WorkloadDetail workload = await Workloads.GetAsync(query, cancellationToken);
+            await teams;
+            return workload;
+        });
+        CloseLeftIntake();
+    }
+
+    /// <summary>Closes the Intake pane when its task no longer waits on the row.</summary>
+    private void CloseLeftIntake()
+    {
+        if (_intakePicked is { } intake && _workload.Shown?.GroupOf(intake.TeamId)?.Intake?.Tasks.Any(task => task.TaskId == intake.TaskId) != true)
             _intakePicked = null;
     }
 
@@ -210,11 +240,16 @@ else
     }
 
     /// <summary>Claims <paramref name="task" /> from its Intake for the reader and closes its pane.</summary>
-    private Task ClaimAsync(WorkloadTask task) => ActAsync(async () =>
+    private Task ClaimAsync(WorkloadTask task)
     {
-        await Intake.ClaimAsync(task.TaskId!.Value, CancellationToken.None);
+        WorkloadSeat? own = _intakePicked is { } intake && Me is { } me ? new WorkloadSeat(intake.TeamId, me.Id) : null;
+        WorkloadMoveForm claim = new() { Scope = Scope, TaskId = task.TaskId!.Value, Seat = own };
         _intakePicked = null;
-    });
+        return ActAsync(() => _workload.MakeAsync(workload => Moved(workload, claim), () => Intake.ClaimAsync(claim.TaskId, CancellationToken.None)));
+    }
+
+    /// <summary><paramref name="workload" /> once <paramref name="move" /> is made; the same one while the calendar is read.</summary>
+    private WorkloadDetail Moved(WorkloadDetail workload, WorkloadMoveForm move) => Calendar is { } calendar ? workload.With(move, calendar) : workload;
 
     /// <summary>
     ///     Makes <paramref name="move" />, offering to undo what it changed, and saying when it sent the task to an Intake instead of assigning it.
@@ -222,21 +257,28 @@ else
     private Task MoveAsync(WorkloadMove move) => ActAsync(async () =>
     {
         _suggested = null;
+        Task moving = _workload.MakeAsync(workload => Moved(workload, move.Form), () => SendAsync(move));
+        CloseLeftIntake();
+        await moving;
+    });
+
+    private async Task SendAsync(WorkloadMove move)
+    {
         WorkloadMoveResult result = await Moves.MoveAsync(move.Form, CancellationToken.None);
         WorkloadSeat? seat = move.Form.Seat;
-        WorkloadGroup? team = seat is null ? null : _workload?.GroupOf(seat.TeamId);
-        WorkloadMember? member = seat is null ? null : _workload?.MemberAt(seat);
+        WorkloadGroup? team = seat is null ? null : _workload.Shown?.GroupOf(seat.TeamId);
+        WorkloadMember? member = seat is null ? null : _workload.Shown?.MemberAt(seat);
         if (result.UndoToken is not null || result.Dates.Shifted.Count + result.Dates.Kept.Count > 0)
             UndoOffers.Offer(UndoOffer.OfWorkloadMove(move.TaskName, result));
 
         if (result.IsSuggested && team is not null && member is not null)
             _suggested = new SuggestedMove(move.TaskName, team.TeamName, member.Person.Name);
-    });
+    }
 
     /// <summary>Shows the weeks starting <paramref name="weeks" /> weeks from the first one shown.</summary>
     private Task Move(int weeks)
     {
-        DateOnly first = _workload!.WeekStarts[0].AddDays(weeks * WorkingCalendar.DAYS_IN_WEEK);
+        DateOnly first = _workload.Shown!.WeekStarts[0].AddDays(weeks * WorkingCalendar.DAYS_IN_WEEK);
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WEEK_QUERY, first.ToIsoDate()));
         return Task.CompletedTask;
     }

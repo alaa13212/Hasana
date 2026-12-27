@@ -33,6 +33,6 @@ public sealed class TimelineTasks(ProjectDetail detail)
         if (!_parents.TryGetValue(row.Id, out ParentTask? parent))
             return [Of(row)];
 
-        return [Of(row) with { Parent = parent }, .. parent.Subtasks.Select(subtask => Of(subtask) with { ParentName = row.Name, IsUnderParent = row.DueDate is not null })];
+        return [Of(row) with { Parent = parent }, .. (parent.IsExpanded ? parent.Subtasks : []).Select(subtask => Of(subtask) with { ParentName = row.Name, IsUnderParent = row.DueDate is not null })];
     }
 }

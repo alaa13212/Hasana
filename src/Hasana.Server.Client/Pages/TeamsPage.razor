@@ -48,7 +48,11 @@
 
     public TeamsPage() => _list = new ShownWithChanges<TeamList>(StateHasChanged);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _list.Resume(Before, ROUTE);
+        return LoadAsync();
+    }
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _list.ReadAsync(() => TeamService.GetTeamsAsync(cancellationToken));
 

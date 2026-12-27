@@ -77,7 +77,11 @@
 
     public ProjectsPage() => _projects = new ShownWithChanges<IReadOnlyList<ProjectSummary>>(StateHasChanged);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _projects.Resume(Before, ROUTE);
+        return LoadAsync();
+    }
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _projects.ReadAsync(() => ProjectService.GetProjectsAsync(cancellationToken));
 

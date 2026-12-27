@@ -7,4 +7,10 @@ public sealed record WeeklyCapacityLine(WeeklyCapacityMeasure Measure, decimal? 
 {
     /// <summary>The capacity that applies: the override, else the default; null when the member has none for this measure.</summary>
     public decimal? Effective => Override ?? Default;
+
+    /// <summary>The line with another Organisation default, null for none.</summary>
+    public WeeklyCapacityLine WithDefault(decimal? value) => this with { Default = value };
+
+    /// <summary>The line with another capacity of the member's own, null for the default.</summary>
+    public WeeklyCapacityLine WithOverride(decimal? value) => this with { Override = value };
 }

@@ -22,7 +22,7 @@
         }
         else if (_groups.Shown is not { } groups)
         {
-            <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TabCount="TeamHead.TAB_COUNT"/>
+            <Loading Shape="LoadingShape.Rows" RowCount="8" HasHeading="true" TileId="TeamId" TabCount="TeamHead.TAB_COUNT"/>
         }
         else
         {
@@ -88,13 +88,15 @@
 
     protected override SavedViewSettings Current => new() { Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending };
 
-    public IntakePage() => _groups = new ShownWithChanges<IReadOnlyList<IntakeGroup>>(StateHasChanged);
+    public IntakePage() => _groups = new ShownWithChanges<IReadOnlyList<IntakeGroup>>(StateHasChanged) { WithRow = TaskListChanges.WithRow };
 
     protected override void ShowAfresh()
     {
         base.ShowAfresh();
         _groups.Clear();
     }
+
+    protected override void ShowKept() => _groups.Resume(Before, KeptAs);
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {

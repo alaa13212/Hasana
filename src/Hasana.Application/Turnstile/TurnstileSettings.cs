@@ -7,4 +7,7 @@ public sealed record TurnstileSettings(string? SiteKey, TurnstileKeyState State,
 {
     /// <summary>What is told of <paramref name="keys" />, null for none, without the secret.</summary>
     public static TurnstileSettings From(TurnstileKeys? keys, bool isSecretReadable) => new(keys?.SiteKey, keys?.State ?? TurnstileKeyState.Unchecked, isSecretReadable);
+
+    /// <summary>The settings without keys.</summary>
+    public TurnstileSettings WithoutKeys() => new(null, TurnstileKeyState.Unchecked);
 }

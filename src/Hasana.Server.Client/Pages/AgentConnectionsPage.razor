@@ -4,12 +4,13 @@
 @using Hasana.Application.Agents
 @using Hasana.Server.Client.Extensions
 @inject IAgentConnectionService Connections
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["AgentConnections"]" IsWide="true">
     <AdminOnly Refused="Refusal">
 
-        <AgentConnectionList Connections="_agents?.Connections" ShouldShowPerson="true" OnRevoke="connection => ActAsync(() => Connections.RevokeAsync(connection.Id, CancellationToken.None))">
+        <AgentConnectionList Connections="_agents.Shown?.Connections" ShouldShowPerson="true" OnRevoke="RevokeAsync">
             <Actions Context="connection">
                 <ConfirmButton Id="@($"block-{connection.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["BlockClient"]" Title="@Localizer["BlockClient"]" OnConfirm="() => BlockAsync(connection.ClientId)">
                     <Message>@Localizer.WithUserText("BlockClientIntro", connection.ClientName)</Message>
@@ -17,7 +18,7 @@
             </Actions>
         </AgentConnectionList>
 
-        @if (_agents is { Former: [_, ..] former })
+        @if (_agents.Shown is { Former: [_, ..] former })
         {
             <PageSection Id="former-clients" Heading="@Localizer["FormerClients"]">
                 <AgentClientList Clients="former" EmptyText="@string.Empty">
@@ -31,10 +32,10 @@
         }
 
         <PageSection Id="blocked-clients" Heading="@Localizer["BlockedClients"]">
-            <AgentClientList Clients="_agents?.Blocked" EmptyText="@Localizer["NoBlockedClients"]">
+            <AgentClientList Clients="_agents.Shown?.Blocked" EmptyText="@Localizer["NoBlockedClients"]">
                 <Action Context="client">
                     <ActionButton Id="@($"unblock-{client.Id}")" Class="btn-sm" Text="@Localizer["Unblock"]"
-                                  OnClick="() => ActAsync(() => Connections.UnblockClientAsync(client.Id, CancellationToken.None))"/>
+                                  OnClick="() => UnblockAsync(client.Id)"/>
                 </Action>
             </AgentClientList>
         </PageSection>
@@ -45,10 +46,20 @@
     /// <summary>Where workspace admins see and revoke every connection and block clients.</summary>
     public const string ROUTE = "/agent-connections";
 
-    private AllAgentConnections? _agents;
+    private readonly ShownWithChanges<AllAgentConnections> _agents;
 
-    protected override async Task ReadForAdminAsync(CancellationToken cancellationToken) =>
-        _agents = await Connections.GetAllAsync(cancellationToken);
+    public AgentConnectionsPage() => _agents = new ShownWithChanges<AllAgentConnections>(StateHasChanged);
 
-    private Task BlockAsync(long clientId) => ActAsync(() => Connections.BlockClientAsync(clientId, CancellationToken.None));
+    protected override Task ReadForAdminAsync(CancellationToken cancellationToken) => _agents.ReadAsync(() => Connections.GetAllAsync(cancellationToken));
+
+    private Task RevokeAsync(AgentConnectionView connection) =>
+        ActAsync(() => _agents.MakeAsync(agents => agents.Without(connection.Id), () => Connections.RevokeAsync(connection.Id, CancellationToken.None)));
+
+    private Task BlockAsync(long clientId)
+    {
+        DateTimeOffset now = Clock.GetUtcNow();
+        return ActAsync(() => _agents.MakeAsync(agents => agents.Blocking(clientId, now), () => Connections.BlockClientAsync(clientId, CancellationToken.None)));
+    }
+
+    private Task UnblockAsync(long clientId) => ActAsync(() => _agents.MakeAsync(agents => agents.Unblocking(clientId), () => Connections.UnblockClientAsync(clientId, CancellationToken.None)));
 }

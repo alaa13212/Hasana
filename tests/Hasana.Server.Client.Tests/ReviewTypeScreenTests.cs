@@ -27,11 +27,16 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
     public void A_lead_adds_types_and_sees_inherited_ones_read_only(string code, string heading, string from)
     {
         UseLanguage(code);
-        Server.Answer<ITeamService>(service => service.SaveReviewTypeAsync(default!, default));
+        List<ReviewTypeForm> saved = [];
         IRenderedComponent<ReviewTypesSection> section = Render<ReviewTypesSection>(parameters => parameters
             .Add(component => component.TeamId, TEAM)
             .Add(component => component.CanEdit, true)
-            .Add(component => component.Types, new[] { Type((4, TEAM, "Art")), Type((5, 1, "Studio")) }));
+            .Add(component => component.Types, new[] { Type((4, TEAM, "Art")), Type((5, 1, "Studio")) })
+            .Add(component => component.Save, form =>
+            {
+                saved.Add(form);
+                return Task.CompletedTask;
+            }));
 
         Assert.Equal(heading, section.Find("h2").TextContent);
         Assert.NotNull(section.Find("#edit-review-type-4"));
@@ -41,7 +46,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         section.Find("#new-review-type-fields-name").Change("Brand check");
         section.Find("#new-review-type-form").Submit();
 
-        ReviewTypeForm sent = Assert.Single(Server.CallsTo<ITeamService>(service => service.SaveReviewTypeAsync(default!, default))).Argument<ReviewTypeForm>();
+        ReviewTypeForm sent = Assert.Single(saved);
         Assert.Equal((TEAM, (long?)null, "Brand check"), (sent.TeamId, sent.Id, sent.Name));
         AssertFitsAPhone(section);
     }

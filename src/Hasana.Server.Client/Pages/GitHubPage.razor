@@ -8,7 +8,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["GitHub"]">
-    @if (_settings is null)
+    @if (_settings.Shown is null)
     {
         <LoadingOrRefusal Refusal="Refusal"/>
     }
@@ -16,7 +16,7 @@
     {
         <RefusalAlert Refusal="Refusal"/>
         <section class="flex flex-col gap-2">
-            @if (_settings.App is { } app)
+            @if (_settings.Shown.App is { } app)
             {
                 <p id="github-status">@Localizer.WithUserText("GitHubConnectedTo", app.Slug, app.ServerAddress)</p>
                 <a id="github-install" class="btn btn-primary self-start" href="@app.InstallAddress" target="_blank" rel="noopener noreferrer">@Localizer["GitHubInstall"]</a>
@@ -34,7 +34,7 @@
 
         <div class="copy-block">
             <p class="field-hint">@Localizer["GitHubWebhookAddress"]</p>
-            <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.WebhookAddress</code>
+            <code id="github-webhook-address" class="code-line" dir="ltr">@_settings.Shown.WebhookAddress</code>
         </div>
 
         <PageSection Id="github-create" Heading="@Localizer["GitHubCreateApp"]">
@@ -71,7 +71,7 @@
 @code {
     private readonly GitHubManifestForm _manifestForm = new();
     private readonly GitHubKeysForm _keysForm = new();
-    private GitHubSettings? _settings;
+    private readonly ShownWithChanges<GitHubSettings> _settings;
     private GitHubManifest? _manifest;
 
     /// <summary>The code GitHub sends the browser back with once it creates the app.</summary>
@@ -82,25 +82,26 @@
     [Parameter, SupplyParameterFromQuery(Name = "state")]
     public string? State { get; set; }
 
+    public GitHubPage() => _settings = new ShownWithChanges<GitHubSettings>(StateHasChanged);
+
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        if (Code is { } code && State is { } state && _settings is not null)
+        if (Code is { } code && State is { } state && _settings.Shown is not null)
             await ActAsync(() => CompleteAsync(code, state), shouldReload: false);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _settings = await GitHub.GetSettingsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _settings.ReadAsync(() => GitHub.GetSettingsAsync(cancellationToken));
 
     private async Task CompleteAsync(string code, string state)
     {
-        _settings = await GitHub.CompleteManifestAsync(new GitHubManifestAnswer { Code = code, State = state }, CancellationToken.None);
+        _settings.Take(await GitHub.CompleteManifestAsync(new GitHubManifestAnswer { Code = code, State = state }, CancellationToken.None));
         Navigation.NavigateTo(GitHubRoutes.SETTINGS_PAGE, replace: true);
     }
 
     private async Task StartAsync(GitHubManifestForm form) => _manifest = await GitHub.StartManifestAsync(form, CancellationToken.None);
 
-    private async Task SaveKeysAsync(GitHubKeysForm form) => _settings = await GitHub.SaveKeysAsync(form, CancellationToken.None);
+    private async Task SaveKeysAsync(GitHubKeysForm form) => _settings.Take(await GitHub.SaveKeysAsync(form, CancellationToken.None));
 
     private void ForgetSecrets()
     {
@@ -109,8 +110,8 @@
     }
 
     private Task SwitchBotReviewsAsync(bool isOn) =>
-        ActAsync(async () => _settings = await GitHub.SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = isOn }, CancellationToken.None), shouldReload: false);
+        ActAsync(() => _settings.ExchangeAsync(settings => settings.CountingBotReviews(isOn), () => GitHub.SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = isOn }, CancellationToken.None)), shouldReload: false);
 
     private Task DisconnectAsync() =>
-        ActAsync(async () => _settings = await GitHub.DisconnectAsync(CancellationToken.None), shouldReload: false);
+        ActAsync(() => _settings.ExchangeAsync(settings => settings.Disconnected(), () => GitHub.DisconnectAsync(CancellationToken.None)), shouldReload: false);
 }

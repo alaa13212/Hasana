@@ -1,21 +1,24 @@
 @inherits ActingComponentBase
+@using Hasana.Server.Client.Extensions
 @using Hasana.Application.Capacity
 @using Hasana.Domain.Capacity
 @inject IWeeklyCapacityService CapacityService
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="weekly-capacity" Heading="@Localizer["WeeklyCapacity"]" Hint="@Localizer["WeeklyCapacityHint"]">
-    <WeeklyCapacityRows Id="weekly-capacity-defaults" Lines="_lines" Save="SaveAsync" OnChanged="ReloadAsync"/>
+    <WeeklyCapacityRows Id="weekly-capacity-defaults" Lines="_lines.Shown ?? []" Save="SaveAsync" OnChanged="ReloadAsync"/>
 </PageSection>
 
 @code {
-    private IReadOnlyList<WeeklyCapacityLine> _lines = [];
+    private readonly ShownWithChanges<IReadOnlyList<WeeklyCapacityLine>> _lines;
+
+    public WeeklyCapacityDefaults() => _lines = new ShownWithChanges<IReadOnlyList<WeeklyCapacityLine>>(StateHasChanged);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _lines = await CapacityService.GetDefaultsAsync(cancellationToken);
+    protected override Task ReadAsync(CancellationToken cancellationToken) => _lines.ReadAsync(() => CapacityService.GetDefaultsAsync(cancellationToken));
 
     private Task SaveAsync(WeeklyCapacityMeasure measure, decimal? value) =>
-        CapacityService.SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None);
+        _lines.MakeAsync(lines => lines.Changing(line => line.Measure == measure, line => line.WithDefault(value)),
+            () => CapacityService.SetDefaultAsync(new DefaultWeeklyCapacityForm { Kind = measure.Kind, FieldName = measure.FieldName, Value = value }, CancellationToken.None));
 }

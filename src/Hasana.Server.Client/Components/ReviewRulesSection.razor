@@ -11,10 +11,10 @@
 
 <PageSection Id="review-rules-section" Heading="@Localizer["ReviewRules"]" Hint="@(TemplateId is null ? null : Localizer["TemplateReviewRulesHint"].Value)">
     <Actions>
-        @if (_rules is { CanEdit: true })
+        @if (_rules.Shown is { CanEdit: true })
         {
             <FormDialog Id="edit-review-rules" Title="@Localizer["EditReviewRules"]" SubmitText="@Localizer["SaveReviewRules"]" ButtonIcon="IconName.Pencil" Model="_form"
-                        Send="SaveAsync" OnAccepted="ShowSavedAsync">
+                        IsClosedOnSend="true" Send="SaveAsync" OnAccepted="ShowSavedAsync">
                 <ToggleField Id="approval-completes" Label="@Localizer["ApprovalCompletesTask"]" @bind-Value="_form.ShouldCompleteOnApproval"/>
                 <ToggleField Id="stale-approvals-count" Label="@Localizer["StaleApprovalsCount"]" @bind-Value="_form.ShouldCountStaleApprovals"/>
                 <ToggleField Id="merge-required" Label="@Localizer["MustBeMerged"]" @bind-Value="_form.ShouldRequireMerge"/>
@@ -24,11 +24,11 @@
         }
     </Actions>
     <ChildContent>
-        @if (_rules is { CanEdit: false })
+        @if (_rules.Shown is { CanEdit: false })
         {
             <SettingNote Id="review-rules-note" Key="ReviewRulesChangeNote" TeamName="@TeamName"/>
         }
-        @if (_rules is { } rules)
+        @if (_rules.Shown is { } rules)
         {
             <ul id="review-rules" class="flex flex-col gap-1 text-sm">
                 <li>@Localizer[rules.ShouldCompleteOnApproval ? "ApprovalCompletesTask" : "ApprovalLeavesTaskOpen"]</li>
@@ -55,7 +55,7 @@
 
 @code {
     private readonly ReviewRulesForm _form = new();
-    private ProjectReviewRules? _rules;
+    private readonly ShownWithChanges<ProjectReviewRules> _rules;
     private ReviewRulesForm? _filledFrom;
     private IReadOnlyList<PersonSummary> _people = [];
 
@@ -71,25 +71,28 @@
     [Parameter, EditorRequired]
     public string TeamName { get; set; } = string.Empty;
 
+    public ReviewRulesSection() => _rules = new ShownWithChanges<ProjectReviewRules>(StateHasChanged);
+
     protected override IEnumerable<LiveItem> Watching => TemplateId is null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
     protected override ReadSource LoadsFor => new(this, ProjectId, TemplateId);
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        ProjectReviewRules rules = await (TemplateId is { } templateId ? Templates.GetReviewRulesAsync(templateId, cancellationToken) : ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken));
-        _people = await TeamService.GetPeopleAsync(cancellationToken);
-        _rules = rules;
-        ReviewRulesForm standing = ReviewRulesForm.Of(ProjectId, rules);
+        Task<IReadOnlyList<PersonSummary>> people = TeamService.GetPeopleAsync(cancellationToken);
+        await Task.WhenAll(people, _rules.ReadAsync(() => TemplateId is { } templateId ? Templates.GetReviewRulesAsync(templateId, cancellationToken) : ProjectService.GetReviewRulesAsync(ProjectId, cancellationToken)));
+        _people = await people;
+        ReviewRulesForm standing = ReviewRulesForm.Of(ProjectId, _rules.Read!);
         _form.Follow(_filledFrom ?? _form, standing);
         _filledFrom = standing;
     }
 
     private async Task SaveAsync(ReviewRulesForm form)
     {
-        await (TemplateId is { } templateId
-            ? Templates.SetReviewRulesAsync(new TemplateReviewRulesForm { TemplateId = templateId, Rules = form }, CancellationToken.None)
-            : ProjectService.SetReviewRulesAsync(form, CancellationToken.None));
+        ReviewRulesForm sent = ReviewRulesForm.Of(ProjectId, _rules.Shown!.With(form, _people));
+        await _rules.MakeAsync(rules => rules.With(sent, _people), () => TemplateId is { } templateId
+            ? Templates.SetReviewRulesAsync(new TemplateReviewRulesForm { TemplateId = templateId, Rules = sent }, CancellationToken.None)
+            : ProjectService.SetReviewRulesAsync(sent, CancellationToken.None));
         _filledFrom = null;
     }
 

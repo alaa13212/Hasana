@@ -44,6 +44,15 @@ public sealed record TeamPolicies(
         TriageTargetWorkingDays = TriageTargetWorkingDays,
         DispatcherIds = Dispatchers.Select(dispatcher => dispatcher.PersonId).ToList(),
     };
+
+    /// <summary>The policies with <paramref name="type" /> in place of the Review type with its id, or after the others when none has it.</summary>
+    public TeamPolicies With(ReviewTypeView type) => this with { ReviewTypes = ReviewTypes.Any(own => own.Id == type.Id) ? ReviewTypes.Select(own => own.Id == type.Id ? type : own).ToList() : [.. ReviewTypes, type] };
+
+    /// <summary>The policies with <paramref name="kind" /> in place of the deliverable kind with its id, or after the others when none has it.</summary>
+    public TeamPolicies With(DeliverableKindView kind) => this with { DeliverableKinds = DeliverableKinds.Any(own => own.Id == kind.Id) ? DeliverableKinds.Select(own => own.Id == kind.Id ? kind : own).ToList() : [.. DeliverableKinds, kind] };
+
+    /// <summary>The policies without <paramref name="type" />.</summary>
+    public TeamPolicies Without(ReviewTypeView type) => this with { ReviewTypes = ReviewTypes.Where(own => own.Id != type.Id).ToList() };
 }
 
 /// <summary>What is read beside a team for its policies: its Dispatchers, its policy changes, newest first, the Review types and deliverable kinds it offers, and whether it has an Offered form that takes answers.</summary>

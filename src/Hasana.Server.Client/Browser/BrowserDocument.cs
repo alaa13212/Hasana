@@ -16,6 +16,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string WATCH_SHOWN = "watchShown";
     private const string WATCH_PHONE = "watchPhone";
     private const string WHEN_DRAWN = "whenDrawn";
+    private const string WATCH_PRESSED_LINKS = "watchPressedLinks";
     private const string IS_NARROW = "isNarrow";
     private const string GO_BACK = "goBack";
     private const string GO_BACK_TO = "goBackTo";
@@ -41,6 +42,8 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     public Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed) => WatchAsync(WATCH_PHONE, new PhoneListener(changed));
 
     public Task WhenDrawnAsync() => AskAsync(WHEN_DRAWN);
+
+    public Task<IAsyncDisposable> WatchPressedLinksAsync(Action<string, string> pressed) => WatchAsync(WATCH_PRESSED_LINKS, new PressedLinkListener(pressed));
 
     public Task<bool> IsNarrowAsync() => AskAsync(IS_NARROW);
 

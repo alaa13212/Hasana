@@ -490,6 +490,8 @@
 
     protected override bool IsReadAhead => true;
 
+    protected override void ShowKept() => _contents.Resume(Before, Target);
+
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
         TurnToView();

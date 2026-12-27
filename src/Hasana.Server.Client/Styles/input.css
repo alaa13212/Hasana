@@ -2273,6 +2273,42 @@
     .avatar-initials[data-tone="5"] { --avatar-hue: 62; }
 
     /* Small controls keep readable words. */
+    /* A button whose answer only the server knows turns a ring in place of its words until it comes. */
+    .btn[aria-busy="true"] {
+        position: relative;
+        color: transparent;
+    }
+
+    .btn[aria-busy="true"] > * {
+        visibility: hidden;
+    }
+
+    .btn[aria-busy="true"]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        inline-size: 1.1em;
+        block-size: 1.1em;
+        border: 2px solid var(--color-base-content);
+        border-inline-end-color: transparent;
+        border-radius: 50%;
+        opacity: 0.7;
+        animation: busy-turn 0.7s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .btn[aria-busy="true"]::after {
+            animation-duration: 3s;
+        }
+    }
+
+    @keyframes busy-turn {
+        to {
+            transform: rotate(1turn);
+        }
+    }
+
     .btn:is(.btn-xs, .btn-sm),
     .select-sm,
     .input-sm,
@@ -14759,7 +14795,7 @@
         align-items: center;
         gap: 0 0.75rem;
         min-inline-size: 0;
-        min-block-size: 2rem;
+        min-block-size: 2.15rem;
     }
 
     .task-status-line > .btn {
@@ -15067,6 +15103,12 @@
         resize: none;
         margin-inline-start: -0.5rem;
         inline-size: calc(100% + 0.5rem);
+    }
+
+    /* A name that is only read stands where one that can be written does. */
+    .task-pane-title > p.task-title-input {
+        margin-inline-start: -0.5rem;
+        border: 1px solid transparent;
     }
 
     .textarea:focus {
@@ -17231,6 +17273,10 @@
             --property-row: 2.95rem;
         }
 
+        .task-pane .task-status-line {
+            min-block-size: 2.95rem;
+        }
+
         .task-pane :is(.task-pane-bar, .section-head, .task-followers, .assignee-property, .composer-files, .review-actions, .review-asides, .triage-actions, .task-status-line, .dependency-row, .task-home-head, .feed-comment) .btn:not(dialog *, .picker-menu *, .date-menu *),
         .task-pane .verdict-form .form-buttons > .btn,
         .task-property .date-picker .input,
@@ -17376,6 +17422,7 @@
         }
 
         #task-pane .task-status-line {
+            box-sizing: content-box;
             padding-block-end: 0.5rem;
         }
 

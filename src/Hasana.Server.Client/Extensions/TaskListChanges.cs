@@ -22,6 +22,13 @@ public static class TaskListChanges
     public static CalendarSource WithRow(this CalendarSource source, RowChange change) =>
         source.Holding(source.Tasks.Changing(task => task.Row.Id != change.TaskId ? task : change.IsRemoval ? null : task.With(change.Make(task.Row))));
 
+    /// <summary>The task with <paramref name="change" /> made to its subtask.</summary>
+    public static TaskDetail WithRow(this TaskDetail task, RowChange change) => task.Holding(task.SubtaskSections.WithRow(change));
+
+    /// <summary>The Intakes with <paramref name="change" /> made to its task.</summary>
+    public static IReadOnlyList<IntakeGroup> WithRow(this IReadOnlyList<IntakeGroup> groups, RowChange change) =>
+        groups.Select(group => change.IsRemoval ? group.Without(new HashSet<long> { change.TaskId }) : group.Changing(row => row.Id == change.TaskId ? row.With(change.Make(TaskRow.Of(row))) : row)).ToList();
+
     /// <summary>The Intakes with what <paramref name="made" /> of the open task changes of its row.</summary>
     public static IReadOnlyList<IntakeGroup> Following(this IReadOnlyList<IntakeGroup> groups, MadeChange<TaskDetail> made) =>
         groups.Select(group => made.After.IsBeingDeleted
