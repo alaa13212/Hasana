@@ -205,6 +205,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
         Assert.Equal(count, Server.Files.Keys.Count);
     }
 
+    /// <summary>Makes <paramref name="member" /> a Follower of a task straight in the database.</summary>
+    public async Task FollowDirectlyAsync(long taskId, Member member)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        db.TaskFollowers.Add(new TaskFollower { TaskId = taskId, PersonId = member.Id });
+        await db.SaveChangesAsync(Ct);
+    }
+
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>
     public async Task SetStatusDirectlyAsync(long taskId, WorkStatus status)
     {
