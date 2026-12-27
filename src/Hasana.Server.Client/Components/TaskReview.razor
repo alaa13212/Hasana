@@ -54,6 +54,7 @@
                     {
                         <p id="deliverable-asked-@deliverable.Id" class="@($"review-asked {(deliverable.IsLate ? "is-late" : null)}".TrimEnd())">@AskedWordsOf(deliverable)</p>
                     }
+                    <RoundWords Id="@($"round-words-{deliverable.Id}")" Deliverable="deliverable"/>
                     @if (deliverable.Kind is { } kind)
                     {
                         <DeliverableKindLine Id="@($"deliverable-kind-{deliverable.Id}")" Kind="kind" Link="@deliverable.Link"/>
@@ -351,12 +352,16 @@
                         Model="resubmitForm" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged">
                 <TextField Id="@($"resubmit-link-{deliverable.Id}")" Label="@Localizer["DeliverableLinkLabel"]" Kind="TextInputKind.Url" Direction="TextDirection.Ltr"
                            MaxLength="DeliverableLink.MAX_LENGTH" @bind-Value="resubmitForm.Link"/>
+                <TextField Id="@($"resubmit-note-{deliverable.Id}")" Label="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="resubmitForm.Note"/>
             </InlineForm>
+        }
+        else if (deliverable.CanResubmit && IsChoosingAfterRejection)
+        {
+            <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="btn-ghost btn-sm" Text="@Localizer["ResubmitReview"]" OnClick="() => Resubmit(deliverable.Id)"/>
         }
         else if (deliverable.CanResubmit)
         {
-            <ActionButton Id="@($"resubmit-review-{deliverable.Id}")" Class="@($"{ActionClass} btn-sm")" Text="@Localizer["ResubmitReview"]"
-                          OnClick="() => Resubmit(deliverable.Id)"/>
+            <AskAgain DeliverableId="deliverable.Id" Send="form => ResubmitAsync(deliverable.Id, form)" OnAccepted="OnChanged"/>
         }
     };
 
@@ -430,21 +435,21 @@
 
     private void Cancel() => Change(task => task.Review is { } review ? task.Reviewed(review.Cancelled()) : task, () => Reviews.CancelRequestAsync(Detail.Id, CancellationToken.None));
 
-    private void Resubmit(long deliverableId) => Change(Resubmitted(deliverableId),
+    private void Resubmit(long deliverableId) => Change(Resubmitted(deliverableId, string.Empty),
         () => Reviews.ResubmitAsync(new ResubmitForm { TaskId = Detail.Id, DeliverableId = deliverableId }, CancellationToken.None));
 
     private Task ResubmitAsync(long deliverableId, ResubmitForm form)
     {
         form.TaskId = Detail.Id;
         form.DeliverableId = deliverableId;
-        return Changes.MakeAsync(Resubmitted(deliverableId), () => Reviews.ResubmitAsync(form, CancellationToken.None));
+        return Changes.MakeAsync(Resubmitted(deliverableId, form.Note.Trim()), () => Reviews.ResubmitAsync(form, CancellationToken.None));
     }
 
-    /// <summary>What shows the deliverable asked about again.</summary>
-    private Func<TaskDetail, TaskDetail> Resubmitted(long deliverableId)
+    /// <summary>What shows the deliverable asked about again with <paramref name="note" />.</summary>
+    private Func<TaskDetail, TaskDetail> Resubmitted(long deliverableId, string note)
     {
         DateTimeOffset now = Clock.GetUtcNow();
-        return task => task.Reviewed(deliverableId, deliverable => deliverable.Resubmitted(deliverable.Rounds[^1].Again(Asker, now)));
+        return task => task.Reviewed(deliverableId, deliverable => deliverable.Resubmitted(deliverable.Rounds[^1].Again(Asker, now).Noting(note)));
     }
 
     private ResubmitForm ResubmitFormFor(DeliverableView deliverable) =>

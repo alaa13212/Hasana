@@ -577,6 +577,22 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_round_keeps_its_Authors_note()
+    {
+        RequestApprovalForm asked = Form(_cast.TaskId, _cast.Sara);
+        asked.Note = " Look at the headline ";
+        await _cast.Mona.Reviews.RequestApprovalAsync(asked, Ct);
+        await VerdictAsync(_cast.Sara, (Verdict.RequestChanges, "Shorter"));
+        ResubmitForm again = new() { TaskId = _cast.TaskId, DeliverableId = await DeliverableIdAsync(), Note = new string('a', ReviewRound.MAX_NOTE_LENGTH + 1) };
+        await TestWorkspace.AssertRefusedAsync(Refusal.VerdictCommentTooLong, () => _cast.Mona.Reviews.ResubmitAsync(again, Ct));
+        again.Note = "Half as long";
+
+        await _cast.Mona.Reviews.ResubmitAsync(again, Ct);
+
+        Assert.Equal(["Look at the headline", "Half as long"], Only(await DetailAsync()).Rounds.Select(round => round.Note));
+    }
+
+    [Fact]
     public async Task Lists_say_which_tasks_have_a_review()
     {
         long subtask = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _cast.TaskId, Name = "Pick colours" }, Ct);

@@ -132,6 +132,10 @@
                                 {
                                     <p class="text-muted text-sm">@Localizer["ReviewDueOn", Localizer.ShortDate(due, Calendar)]</p>
                                 }
+                                @if (step.Round.Note.Length > 0)
+                                {
+                                    <p class="round-note"><UserText Text="@step.Round.Note"/></p>
+                                }
                                 <AttachmentList Id="@($"feed-round-files-{step.Round.Number}-{entry.At.Ticks}")" Items="step.Round.Attachments ?? []" IsReadOnly="true"/>
                             }
                         </div>

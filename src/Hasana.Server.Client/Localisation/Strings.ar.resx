@@ -14400,4 +14400,13 @@
   <data name="TaskAddedFor" xml:space="preserve">
     <value>أُضيفت {0} إلى مهام {1}.</value>
   </data>
+  <data name="NoteToReviewers" xml:space="preserve">
+    <value>ملاحظة إلى المراجعين (اختياري)</value>
+  </data>
+  <data name="WhatChanged" xml:space="preserve">
+    <value>ما الذي تغيّر؟ (اختياري)</value>
+  </data>
+  <data name="AskedForInRound" xml:space="preserve">
+    <value>المطلوب في الجولة {0}</value>
+  </data>
 </root>

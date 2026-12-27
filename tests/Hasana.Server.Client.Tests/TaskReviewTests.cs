@@ -415,6 +415,46 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         Assert.Equal((TASK, DELIVERABLE), (sent.TaskId, sent.DeliverableId));
     }
 
+    [Fact]
+    public void What_changed_goes_with_the_next_round_and_shows_at_once()
+    {
+        UseLanguage("en");
+        Reviewed(Deliverable(ReviewOutcome.ChangesRequested) with { CanResubmit = true });
+        TaskCompletionSource<object?> asking = Server.Hold<IReviewService>(service => service.ResubmitAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = Show();
+
+        pane.Find("#resubmit-note-5").Change("The refund window is in now");
+        pane.Find("#ask-again-5").Submit();
+
+        Assert.Equal("The refund window is in now", Assert.Single(Server.Sent<IReviewService, ResubmitForm>(service => service.ResubmitAsync(default!, default))).Note);
+        Assert.Contains("The refund window is in now", pane.Find("#round-words-5").TextContent, StringComparison.Ordinal);
+
+        asking.SetException(new RefusedException(Refusal.ReviewStillPending));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("#round-words-5")));
+        Assert.Equal("The refund window is in now", pane.Find("#resubmit-note-5").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Asked for in round 1")]
+    [InlineData("ar", "المطلوب في الجولة 1")]
+    public void A_later_round_shows_its_note_and_what_was_asked_for_in_the_one_before(string code, string heading)
+    {
+        UseLanguage(code);
+        DeliverableView sentBack = Deliverable(ReviewOutcome.Pending);
+        ReviewRoundView first = sentBack.Rounds[^1];
+        VerdictView objection = new(DefaultServerAnswers.SARA, Verdict.RequestChanges, "<p>Add the refund window</p>", first.SubmittedAt);
+        ReviewRoundView before = first with { Verdicts = [objection] };
+        Reviewed(sentBack with { CanAnswer = true, IsPending = true, Rounds = [before, before.Again(first.Author, first.SubmittedAt).Noting("It is in now")] });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal("It is in now", pane.Find("#round-words-5 .round-note").TextContent.Trim());
+        Assert.Equal(heading, pane.Find("#round-words-5-before h5").TextContent);
+        Assert.Contains("Add the refund window", pane.Find("#round-words-5-before").TextContent, StringComparison.Ordinal);
+        AssertFitsAPhone(pane);
+    }
+
     [Theory]
     [InlineData("en", "Edit request", "Save request", "Cancel request")]
     [InlineData("ar", "تعديل الطلب", "حفظ الطلب", "إلغاء الطلب")]

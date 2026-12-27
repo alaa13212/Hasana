@@ -14400,4 +14400,13 @@
   <data name="TaskAddedFor" xml:space="preserve">
     <value>{0} was added for {1}.</value>
   </data>
+  <data name="NoteToReviewers" xml:space="preserve">
+    <value>Note to the reviewers (optional)</value>
+  </data>
+  <data name="WhatChanged" xml:space="preserve">
+    <value>What changed? (optional)</value>
+  </data>
+  <data name="AskedForInRound" xml:space="preserve">
+    <value>Asked for in round {0}</value>
+  </data>
 </root>

@@ -6610,6 +6610,30 @@
         color: var(--color-error);
     }
 
+    /* What the author says of a round, and what the reviewers asked for in the one before. */
+    .round-words {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-inline-start: 0.75rem;
+        border-inline-start: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
+        font-size: 0.9375rem;
+    }
+
+    .round-before {
+        border-inline-start-color: var(--color-base-300);
+        font-size: 0.875rem;
+    }
+
+    .round-note {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+
+    .review-actions > .ask-again {
+        flex: 1 1 100%;
+    }
+
     .wizard-ask .picker-none {
         font-size: 0.8125rem;
         max-inline-size: 20rem;
