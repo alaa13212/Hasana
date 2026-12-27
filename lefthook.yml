@@ -46,6 +46,10 @@ pre-commit:
       priority: 11
       glob: "{GLOSSARY.md,scripts/check-glossary*.sh}"
       run: sh scripts/check-glossary.sh && sh scripts/check-glossary.test.sh
+    check-tailwind-test:
+      priority: 12
+      glob: "{src/Hasana.Server.Client/Build/{check-tailwind.*,checksums.txt,tailwind.targets},scripts/check-tailwind.test.sh}"
+      run: sh scripts/check-tailwind.test.sh
 
 pre-push:
   piped: true
