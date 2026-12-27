@@ -62,5 +62,5 @@ internal sealed class OrganisationSecrets : IOrganisationSecrets
         return Encoding.UTF8.GetString(plain);
     }
 
-    private static byte[] BindingTo(SecretPlace place) => Encoding.UTF8.GetBytes(place.ToString());
+    private static byte[] BindingTo(SecretPlace place) => Encoding.UTF8.GetBytes(place.Binding);
 }

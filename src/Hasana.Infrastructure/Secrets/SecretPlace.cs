@@ -22,6 +22,9 @@ internal sealed record SecretPlace
     private readonly string _purpose;
     private readonly string _record;
 
+    /// <summary>The text secrets kept here are sealed with, unlike any other place's; a secret sealed with another text no longer opens.</summary>
+    public string Binding => _purpose + SEPARATOR + _record;
+
     private SecretPlace(string purpose, string record = "")
     {
         _purpose = purpose;
@@ -39,7 +42,4 @@ internal sealed record SecretPlace
 
     /// <summary>The refresh token given for the one whose <see cref="ProviderTokenTrade.TradedTokenHash" /> is <paramref name="tradedTokenHash" />.</summary>
     public static SecretPlace TokenGivenFor(string tradedTokenHash) => new("provider token given in a trade", tradedTokenHash);
-
-    /// <summary>The place in words, unlike any other's.</summary>
-    public override string ToString() => _purpose + SEPARATOR + _record;
 }
