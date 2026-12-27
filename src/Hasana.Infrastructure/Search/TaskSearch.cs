@@ -13,6 +13,17 @@ internal sealed class TaskSearch(HasanaDbContext db)
     /// <summary>How many places a word may be found in for the tasks holding it to be looked up by their ids.</summary>
     private const int RARE_LIMIT = 1000;
 
+    /// <summary>How many of the newest tasks have their names compared with a word that may be misspelled.</summary>
+    private const int LIKE_LIMIT = 20_000;
+
+    /// <summary>How many words of a search that found nothing are looked for on their own at most.</summary>
+    private const int MAX_NEAR_TERMS = 6;
+
+    private const int MIN_LIKE_LENGTH = 3;
+
+    /// <summary>How alike a word in a name and the word typed are at least, from 0 to 1, for one to count as the other misspelled.</summary>
+    private const double MIN_LIKENESS = 0.35;
+
     /// <summary>The ids of the tasks <see cref="Find" /> finds that <paramref name="request" /> shows, in order, and how many it finds in all.</summary>
     public async Task<FoundTasks> ReadAsync(SearchRequest request, CancellationToken cancellationToken)
     {
@@ -31,6 +42,21 @@ internal sealed class TaskSearch(HasanaDbContext db)
         }
 
         return new FoundTasks([.. shownIds], total);
+    }
+
+    /// <summary>The ids of the tasks nearest to what <paramref name="request" /> asks: those with at least half of its words or words like them, the most and most alike first.</summary>
+    public async Task<FoundTasks> ReadNearestAsync(SearchRequest request, CancellationToken cancellationToken)
+    {
+        SearchTerm[] terms = request.Terms.OrderByDescending(term => term.Variants[0].Length).Take(MAX_NEAR_TERMS).ToArray();
+        List<KeyValuePair<long, double>> found = new();
+        foreach (SearchTerm term in terms)
+            found.AddRange(await ReadLikenessAsync(term, request, cancellationToken));
+
+        long[] ids = found.GroupBy(task => task.Key, task => task.Value)
+            .Where(task => task.Count() * 2 >= terms.Length)
+            .OrderByDescending(task => task.Sum()).ThenByDescending(task => task.Key)
+            .Select(task => task.Key).Take(request.Take).ToArray();
+        return new FoundTasks(ids, ids.Length);
     }
 
     /// <summary>
@@ -71,24 +97,32 @@ internal sealed class TaskSearch(HasanaDbContext db)
     /// <summary>The ids of the tasks that have <paramref name="term" /> in one of their texts <paramref name="scope" /> may read, once for each such text.</summary>
     private IQueryable<long> IdsOfTasksWith(SearchTerm term, ReadScope scope)
     {
-        IQueryable<long> own = db.Tasks.Matching(task => task.SearchText, term).Select(task => task.Id);
-        IQueryable<long> comments = db.Comments.Where(comment => comment.DeletedAt == null).Matching(comment => comment.SearchText, term).Select(comment => comment.TaskId);
-        IQueryable<long> attachments = db.Attachments.Where(attachment => !attachment.IsDraft && attachment.TaskId != null && (attachment.Comment == null || attachment.Comment.DeletedAt == null)).Matching(attachment => attachment.SearchText, term).Select(attachment => attachment.TaskId!.Value);
-        IQueryable<long> verdicts = db.ReviewVerdicts.Matching(verdict => verdict.SearchText, term).Select(verdict => verdict.Round.Deliverable.Review.TaskId);
-        IQueryable<long> deliverables = db.Deliverables.Matching(deliverable => deliverable.SearchText, term).Select(deliverable => deliverable.Review.TaskId);
-        IQueryable<long> questions = db.DecisionRounds.Matching(round => round.SearchText, term).Select(round => round.Request.TaskId);
-        IQueryable<long> options = db.DecisionOptions.Matching(option => option.SearchText, term).Select(option => option.Round.Request.TaskId);
-        return own.Concat(comments).Concat(attachments).Concat(verdicts).Concat(deliverables).Concat(questions).Concat(options).Concat(FieldValues(term, scope));
+        TaskTexts texts = new(db, scope);
+        return texts.Within.Select(source => source.Texts).Prepend(texts.Own)
+            .Select(source => source.Matching(text => text.SearchText, term).Select(text => text.TaskId))
+            .Aggregate((all, one) => all.Concat(one));
     }
 
-    /// <summary>The ids of the tasks with <paramref name="term" /> in a text field the task pane shows to <paramref name="scope" />: one that is listed, of a project it may read that lists the task or a task above it.</summary>
-    private IQueryable<long> FieldValues(SearchTerm term, ReadScope scope)
+    /// <summary>The newest tasks that have <paramref name="term" />, each worth a whole word, and those with a word like it in their name, worth how alike it is.</summary>
+    private async Task<Dictionary<long, double>> ReadLikenessAsync(SearchTerm term, SearchRequest request, CancellationToken cancellationToken)
     {
-        return from value in db.TaskFieldValues.Matching(item => item.SearchText, term)
-               join field in db.CustomFields.Where(item => !item.IsOffList) on value.CustomFieldId equals field.Id
-               where db.Projects.Where(scope.Projects).Any(project => project.Id == field.ProjectId)
-                     && (db.TaskHomes.Any(home => home.TaskId == value.TaskId && home.ProjectId == field.ProjectId)
-                         || db.TaskAncestors.Any(above => above.TaskId == value.TaskId && db.TaskHomes.Any(home => home.TaskId == above.AncestorId && home.ProjectId == field.ProjectId)))
-               select value.TaskId;
+        string typed = term.Variants[0];
+        IQueryable<TaskItem> readable = db.Tasks.Where(request.Scope.Tasks).Where(request.Passes ?? (_ => true));
+        IQueryable<long> ids = IdsOfTasksWith(term, request.Scope);
+        List<long> having = await readable.Where(task => ids.Contains(task.Id)).OrderByDescending(task => task.Id).Take(RARE_LIMIT).Select(task => task.Id).ToListAsync(cancellationToken);
+        Dictionary<long, double> likeness = having.ToDictionary(id => id, _ => 1d);
+        if (typed.Length < MIN_LIKE_LENGTH)
+            return likeness;
+
+        var alike = await readable.OrderByDescending(task => task.Id).Take(LIKE_LIMIT)
+            .Select(task => new { task.Id, Likeness = EF.Functions.TrigramsWordSimilarity(SearchFunctions.Unaccent(typed), SearchFunctions.Unaccent(task.NameSearchText)) })
+            .Where(task => task.Likeness >= MIN_LIKENESS)
+            .OrderByDescending(task => task.Likeness).ThenByDescending(task => task.Id)
+            .Take(RARE_LIMIT)
+            .ToListAsync(cancellationToken);
+        foreach (var task in alike)
+            likeness.TryAdd(task.Id, task.Likeness);
+
+        return likeness;
     }
 }

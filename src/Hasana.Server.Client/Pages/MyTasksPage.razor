@@ -6,6 +6,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Selections
 @using Hasana.Application.TaskCalendars
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
 @using Hasana.Domain.Calendar
@@ -250,6 +251,9 @@
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
 
     /// <summary>The layout the address names, or the List in place of one My Tasks has none of; a phone shows lists for the Board.</summary>
@@ -334,6 +338,8 @@
         View = LayoutAddress.Write(settings.Layout);
         base.Show(settings);
     }
+
+    protected override bool IsShownOnceAdded(AddedTask task) => task.Assignee is null || task.Assignee.Id == Me?.Id;
 
     protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>
         CalendarSource.From(await TaskCalendars.GetMineAsync(query, cancellationToken));

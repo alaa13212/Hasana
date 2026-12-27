@@ -17,6 +17,9 @@ public readonly record struct RoundStart(long AuthorId, DateTimeOffset At, bool 
     /// <summary>Whether GitHub started the round.</summary>
     public bool IsStartedByGitHub { get; init; }
 
+    /// <summary>The Author's words to the reviewers; null for none.</summary>
+    public string? Note { get; init; }
+
     /// <summary>What GitHub says of the pull request as the round starts; null when it was not read.</summary>
     public PullRequestReading? Reading { get; init; }
 

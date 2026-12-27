@@ -6,7 +6,7 @@
 @inject IBrowserElements Elements
 
 <CalendarAddCard Adding="Adding">
-    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Adding.Day" BegunName="@Adding.Returned?.Form.Name" AddAtOnce="AddAsync" OnAdded="Adding.OnAdded"/>
+    <QuickAdd ProjectId="Detail.Id" SectionId="Section?.Id" SectionName="@Section?.Name" OwnDueDate="Adding.Day" AddAtOnce="Adding.AddAtOnce" FirstText="@(Adding.Refused?.Typed ?? string.Empty)" OnAdded="Adding.OnAdded"/>
 </CalendarAddCard>
 
 @code {
@@ -20,12 +20,6 @@
 
     /// <summary>The section the task goes in: the first shown; null for no section.</summary>
     private SectionView? Section => Detail.Sections.FirstShown();
-
-    private async Task<bool> AddAsync(AddedTask added)
-    {
-        await Adding.Add(new CalendarNewTask(added.Form));
-        return true;
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

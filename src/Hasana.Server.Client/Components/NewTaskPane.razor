@@ -2,7 +2,6 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Application.Teams
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITaskService Tasks
@@ -21,9 +20,9 @@
     <ChildContent>
         <div class="task-pane-body">
             <RefusalForm Id="new-task-form" Model="_form" Send="CreateAsync" SubmitText="@Localizer["CreateTask"]" Class="field-form new-task-form" IsMarkedOnSend="true">
+                <TaskNameField @ref="_name" Id="@NAME_ID" Label="@Localizer["TaskName"]" Placeholder="@Localizer["TaskName"]" TypedPlaceholder="@Localizer["AddTaskTypedPlaceholder"]" IsWrapping="true" InputClass="task-title-input"
+                               ReadReach="ReadReach" ReachOf="_form.ProjectId" NoReachText="@Localizer["PickProjectToName"]" @bind-Value="_form.Name"/>
                 <FormSection>
-                    <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" Placeholder="@Localizer["TaskName"]" IsWrapping="true" InputClass="task-title-input"
-                               MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
                     <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
                 </FormSection>
                 @Start?.Details
@@ -38,6 +37,7 @@
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectChoice>? _projects;
     private Task _reading = Task.CompletedTask;
+    private TaskNameField _name = null!;
 
     /// <summary>The id of the project picked at first, when the person may add a task to it; null for none.</summary>
     [Parameter]
@@ -58,6 +58,8 @@
     /// <summary>Runs with the id of the task once it is created.</summary>
     [Parameter, EditorRequired]
     public EventCallback<long> OnCreated { get; set; }
+
+    private Func<Task<NewTaskReach>>? ReadReach => _form.ProjectId is { } projectId ? () => Tasks.GetNewTaskReachAsync(projectId, CancellationToken.None) : null;
 
     protected override Task OnInitializedAsync()
     {
@@ -90,7 +92,10 @@
         if (form.ProjectId is null)
             throw new RefusedException(Refusal.MissingProject);
 
-        form.IsOwnWhereAllowed = IsOwn;
-        await OnCreated.InvokeAsync(await (Start?.Create(form) ?? Tasks.CreateTaskAsync(form, CancellationToken.None)));
+        if (await _name.ReadAsync() is not { } typed)
+            return;
+
+        NewTaskForm sent = new() { Name = typed.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = IsOwn, AssigneeId = typed.Assignee?.Id, DueDate = typed.Day?.Day };
+        await OnCreated.InvokeAsync(await (Start?.Create(sent) ?? Tasks.CreateTaskAsync(sent, CancellationToken.None)));
     }
 }

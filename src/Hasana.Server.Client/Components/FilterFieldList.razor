@@ -55,14 +55,36 @@
     /// <summary>The fields and values <paramref name="words" /> find, and tasks with those words in the name.</summary>
     private IReadOnlyList<FilterMenuItem> Find(string words)
     {
-        List<FilterMenuItem> found = _fields.Where(item => item.Text.HoldsWords(words)).ToList();
+        List<FilterMenuItem> found = _fields.Where(item => item.Text.HoldsWords(words) || IsLateNamed(item, words)).ToList();
+        found.AddRange(_fields.Where(item => item.Condition.Field == FilterField.Assignee).Select(NobodyItem).Where(item => item.Text.HoldsWords(words) || Localizer["FilterWordsUnassigned"].Value.HoldsWords(words)));
         found.AddRange(_fields.Where(item => SEARCHED_FIELDS.Contains(item.Condition.Field))
             .SelectMany(field => Localizer.ValuesOf(field.Condition, Setup).Where(value => value.Text.HoldsWords(words)).Select(value => ValueItem(field, value)))
             .Take(MAX_VALUES));
+        found.AddRange(_fields.Where(item => item.Condition.Field == FilterField.DueDate)
+            .SelectMany(field => FilterDateList.PRESETS.Where(date => Localizer.Name(date.Kind).HoldsWords(words)).Select(date => DueItem(field, date))));
         if (Setup.Of == FilterOf.Tasks && words.Length <= FilterRules.MAX_VALUE_LENGTH)
             found.Add(NameItem(words));
 
         return found;
+    }
+
+    /// <summary>Whether <paramref name="item" /> is the late condition and <paramref name="words" /> another name for it.</summary>
+    private bool IsLateNamed(FilterMenuItem item, string words) =>
+        item.Condition.Field is FilterField.Late or FilterField.ProjectLate && Localizer["FilterWordsLate"].Value.HoldsWords(words);
+
+    private FilterMenuItem NobodyItem(FilterMenuItem field)
+    {
+        FilterCondition condition = field.Condition.Copy();
+        condition.Operator = FilterOperator.IsEmpty;
+        return new FilterMenuItem(condition, IsWhole: true) { Key = $"{field.Key}-nobody", Text = Localizer["QuickFilterUnassigned"], Look = field.Look };
+    }
+
+    private FilterMenuItem DueItem(FilterMenuItem field, FilterDate date)
+    {
+        FilterCondition condition = field.Condition.Copy();
+        condition.Operator = FilterOperator.Is;
+        condition.Date = new FilterDate { Kind = date.Kind };
+        return new FilterMenuItem(condition, IsWhole: true) { Key = $"{field.Key}-{date.Kind}", Text = Localizer["FilterFieldValue", field.Text.Isolated(), Localizer.Name(date.Kind).Isolated()], Look = field.Look };
     }
 
     private FilterMenuItem ValueItem(FilterMenuItem field, ChecklistItem value)

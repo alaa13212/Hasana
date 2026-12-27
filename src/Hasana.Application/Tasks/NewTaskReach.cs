@@ -9,4 +9,7 @@ public sealed record NewTaskReach(IReadOnlyList<PersonSummary> People, bool CanD
 {
     /// <summary>Nobody to assign and no Due date to set.</summary>
     public static readonly NewTaskReach NONE = new([], false);
+
+    /// <summary>The reach for a task that has a day in any case, as the person with <paramref name="makerId" /> adds it: nobody else where they may date their own tasks alone.</summary>
+    public NewTaskReach ForDated(long? makerId) => CanDateAny ? this : this with { People = People.Where(person => person.Id == makerId).ToList() };
 }

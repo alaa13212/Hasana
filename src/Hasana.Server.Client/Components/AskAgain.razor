@@ -1,0 +1,34 @@
+@using Hasana.Application.Reviews
+@using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalForm Id="@($"ask-again-{DeliverableId}")" Model="_form" Send="Send" SubmitText="@Localizer["ResubmitReview"]" Class="field-form ask-again" OnAccepted="OnAccepted">
+    <Buttons Context="isSending">
+        <SubmitButton Id="@($"resubmit-review-{DeliverableId}")" Class="btn-primary btn-sm" Text="@Localizer["ResubmitReview"]" IsSending="isSending"/>
+    </Buttons>
+    <ChildContent>
+        <TextField Id="@NoteId" Label="@Localizer["WhatChanged"]" IsLabelHidden="true" Placeholder="@Localizer["WhatChanged"]" IsWrapping="true" MaxLength="ReviewRound.MAX_NOTE_LENGTH" @bind-Value="_form.Note"/>
+    </ChildContent>
+</RefusalForm>
+
+@code {
+    private readonly ResubmitForm _form = new();
+
+    /// <summary>The id of the deliverable asked about again.</summary>
+    [Parameter, EditorRequired]
+    public long DeliverableId { get; set; }
+
+    /// <summary>Asks for the next round, with the person's words to the reviewers.</summary>
+    [Parameter, EditorRequired]
+    public Func<ResubmitForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs once the server took the request.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    private string NoteId => $"resubmit-note-{DeliverableId}";
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Elements.SubmitOnEnterAsync(NoteId) : Task.CompletedTask;
+}

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.GitHub;
@@ -10,6 +11,8 @@ namespace Hasana.Domain.Reviews;
 [Index(nameof(DeliverableId), nameof(Number), IsUnique = true)]
 public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAskedRound
 {
+    public const int MAX_NOTE_LENGTH = 2_000;
+
     public long Id { get; set; }
 
     public long DeliverableId { get; set; }
@@ -21,6 +24,10 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAske
     public long AuthorId { get; set; }
 
     public DateTimeOffset SubmittedAt { get; set; }
+
+    /// <summary>The Author's words to the reviewers, such as what to look at or what changed since the round before; empty for none.</summary>
+    [StringLength(MAX_NOTE_LENGTH)]
+    public string Note { get; set; } = string.Empty;
 
     /// <summary>When a cancelled request or a status set by hand ended the round; null while it takes verdicts.</summary>
     public DateTimeOffset? EndedAt { get; set; }

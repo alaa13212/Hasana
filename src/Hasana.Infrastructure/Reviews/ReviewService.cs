@@ -55,7 +55,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             {
                 Deliverable deliverable = new() { KindId = request.KindOf.GetValueOrDefault(deliverableForm)?.Id };
                 deliverable.Apply(terms);
-                RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar));
+                RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: DueOf(deliverableForm, calendar)) { Note = form.Note.Trim() };
                 if (request.Links.TryGetValue(deliverableForm, out PullRequestLink? link))
                     start = await LinkAsync(deliverable, new Linking(link, read[link.Address], task, start), cancellationToken);
 
@@ -153,6 +153,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
 
     public async Task ResubmitAsync(ResubmitForm form, CancellationToken cancellationToken)
     {
+        RefusalRules.Enforce(form);
         PullRequestRead? read = await ReadLinkedAsync(form, cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
@@ -162,7 +163,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             long authorId = session.RequirePersonId();
             if (deliverable.IsMirrored)
             {
-                await ResubmitPullRequestAsync(new MirroredResubmission(task, state, deliverable, read), cancellationToken);
+                await ResubmitPullRequestAsync(new MirroredResubmission(task, state, deliverable, read) { Note = form.Note.Trim() }, cancellationToken);
                 return;
             }
 
@@ -177,7 +178,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(
                 deliverable,
                 new DeliverableTerms(deliverable.Name, deliverable.IsOptional, still, required, deliverable.Rule, approvalsAsked, Link: form.Link?.Trim()),
-                new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due)));
+                new RoundStart(authorId, clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: due) { Note = form.Note.Trim() }));
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await notices.ProduceReviewRequestedAsync(task, [new ReviewAsk(deliverable.CurrentRound, deliverable.WaitingOn.ToList())], cancellationToken);
@@ -342,7 +343,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         (TaskItem task, TaskReviewState state, Deliverable deliverable, PullRequestRead? read) = resubmission;
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         PullRequestReading? reading = read?.Snapshot is { } snapshot ? await pulls.ReadingOfAsync(snapshot, cancellationToken) : null;
-        RoundStart start = new RoundStart(session.RequirePersonId(), clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, deliverable.CurrentRound.DueWorkingDays))
+        RoundStart start = new RoundStart(session.RequirePersonId(), clock.GetUtcNow(), task.Project.ShouldCountStaleApprovals, Due: ReviewDue.Again(calendar, deliverable.CurrentRound.DueWorkingDays)) { Note = resubmission.Note }
             .MirroredIn(task.Project, reading);
         DeliverableTerms terms = new(deliverable.Name, deliverable.IsOptional, [], [], deliverable.Rule, deliverable.ApprovalsAsked);
         ReviewTransition transition = new ReviewedTask(task, state).Resubmit(new Resubmission(deliverable, terms, start));
@@ -389,7 +390,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         ReviewedTask reviewed = new(task, state);
         ReviewTransition transition;
         ReviewDue due = asked.DueDate is null ? DefaultDueOf(new TypedRound(type, existing), calendar) : DueOf(asked, calendar);
-        RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: due);
+        RoundStart start = new(authorId, now, task.Project.ShouldCountStaleApprovals, Due: due) { Note = form.Note.Trim() };
         Deliverable deliverable = existing ?? new Deliverable { TypeId = type.Id, TypeName = type.Name, Verdicts = type.Verdicts with { }, KindId = kindOf.GetValueOrDefault(asked)?.Id };
         if (existing is not null)
             transition = reviewed.Resubmit(new Resubmission(existing, terms, start));
@@ -743,7 +744,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     private readonly record struct Linking(PullRequestLink Link, PullRequestSnapshot Snapshot, TaskItem Task, RoundStart Start);
 
     /// <summary>A new round of a pull request, with what GitHub says of it now.</summary>
-    private readonly record struct MirroredResubmission(TaskItem Task, TaskReviewState Reviews, Deliverable Deliverable, PullRequestRead? Read);
+    private readonly record struct MirroredResubmission(TaskItem Task, TaskReviewState Reviews, Deliverable Deliverable, PullRequestRead? Read)
+    {
+        /// <summary>The Author's words to the reviewers; empty for none.</summary>
+        public string Note { get; init; } = string.Empty;
+    }
 
     /// <summary>Terms asked with a type, on a deliverable the review has or a new one.</summary>
     private readonly record struct OptionalAsking(WorkReview? Review, Deliverable? Existing, DeliverableTerms Terms);

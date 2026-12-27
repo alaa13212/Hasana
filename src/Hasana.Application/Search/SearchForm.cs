@@ -30,6 +30,9 @@ public sealed class SearchForm
     /// <summary>The number of a Report whose tasks to list, the longest first; when present, only tasks are searched and <see cref="Text" /> may be empty.</summary>
     public ReportCondition? Report { get; set; }
 
+    /// <summary>Whether to say where each task has a word its name lacks and, when nothing is what the words ask for, to show the nearest tasks, as <see cref="NearMatch" /> says.</summary>
+    public bool ShouldGuide { get; set; }
+
     /// <summary>The kind to show up to <see cref="MAX_COUNT" /> results of; null to show the first few of each kind.</summary>
     public SearchKind? Kind { get; set; }
 

@@ -531,7 +531,7 @@ A person named to give a verdict on a Deliverable, never its Author. Outside the
 A person a project requires on its Deliverables that are not optional, whose Approve is needed whatever the Approval rule says; never on their own submission, nor on a Pull request.
 
 **Round**:
-One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over.
+One submission of a Deliverable, or one asking of a Decision request, within a Review; numbered from 1, and asked for again once the previous one is decided or over. On a Deliverable's round the Author may write the reviewers a note, such as what changed.
 
 **Stale approval**:
 An Approve given on a round before the current one, or before an Attachment of the current round was put on or taken off, so for work that changed since. The project says whether it still counts. Objections never go stale.

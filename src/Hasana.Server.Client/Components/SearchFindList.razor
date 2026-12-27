@@ -7,6 +7,14 @@
         <Icon Name="IconName.Search" Class="search-find-mark size-4"/>
         <span class="search-find-name">@Localizer.WithUserText("SearchSeeAllFor", Finds.Words!)</span>
     </button>
+    @if (Finds.Near is { } near)
+    {
+        <p id="search-finds-near" class="search-find-near">@Localizer.WithUserText($"SearchNear{near}", Finds.Words!)</p>
+    }
+    else if (Finds.IsNothing)
+    {
+        <p id="search-finds-none" class="search-find-near">@Localizer["SearchFindsNothing"]</p>
+    }
     @for (int index = 0; index < Finds.Items.Count; index++)
     {
         FoundItem item = Finds.Items[index];
@@ -23,7 +31,13 @@
             {
                 <Icon Name="IconOf(item.Kind)" Class="search-find-mark size-4"/>
             }
-            <span class="search-find-name"><UserText Text="@item.Name"/></span>
+            <span class="search-find-words">
+                <span class="search-find-name"><UserText Text="@item.Name"/></span>
+                @if (item.Excerpt is { } excerpt)
+                {
+                    <FoundExcerpt Excerpt="excerpt"/>
+                }
+            </span>
             @if (item.Detail is { } detail)
             {
                 <span class="search-find-detail"><UserText Text="@detail"/></span>

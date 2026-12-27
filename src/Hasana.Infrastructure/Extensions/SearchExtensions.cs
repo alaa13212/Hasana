@@ -50,6 +50,10 @@ internal static class SearchExtensions
         return Expression.Lambda<Func<T, bool>>(Expression.Invoke(typed.Length < MIN_PART_LENGTH ? startsWord : startsOrHoldsWord, text.Body), text.Parameters);
     }
 
+    /// <summary>Whether the <paramref name="text" /> of a row has any of <paramref name="terms" />.</summary>
+    public static Expression<Func<T, bool>> MatchesAny<T>(Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) =>
+        terms.Select(term => Matches(text, term)).Aggregate((any, one) => Expression.Lambda<Func<T, bool>>(Expression.OrElse(any.Body, one.Body), text.Parameters));
+
     /// <summary>Whether the <paramref name="text" /> of a row has every one of <paramref name="terms" />.</summary>
     public static Expression<Func<T, bool>> MatchesAll<T>(Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) =>
         terms.Select(term => Matches(text, term)).Aggregate((all, one) => Expression.Lambda<Func<T, bool>>(Expression.AndAlso(all.Body, one.Body), text.Parameters));

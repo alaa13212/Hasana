@@ -586,11 +586,11 @@ else
             @Guard
         </text>;
 
-    /// <summary>Shows <paramref name="added" /> on its day at once and adds it; whether it was accepted.</summary>
-    private Task<bool> AddOnCalendarAsync(CalendarNewTask added)
+    /// <summary>Shows <paramref name="task" /> in the Calendar view at once and adds it; whether it was accepted.</summary>
+    private Task<bool> AddOnCalendarAsync(AddedTask task)
     {
-        TaskRow row = added.RowOf(--_lastAddingId, Me);
-        return IsAcceptedAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(added.Form.SectionId, row), () => TaskService.QuickAddAsync(added.Form, CancellationToken.None)));
+        TaskRow added = task.RowAs(--_lastAddingId);
+        return IsAcceptedAsync(() => _changes.MakeAsync(detail => detail.WithTaskAdded(task.Form.SectionId, added), () => TaskService.QuickAddAsync(task.Form, CancellationToken.None)));
     }
 
     private static RenderFragment<CalendarAdding> AddTo(ProjectDetail detail) => adding => @<CalendarAdd Detail="detail" Adding="adding"/>;

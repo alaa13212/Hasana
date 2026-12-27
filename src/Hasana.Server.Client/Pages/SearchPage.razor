@@ -85,13 +85,24 @@
                         {
                             @Localizer[NothingListedKey]
                         }
-                        else if (IsTasksOnly)
+                        else if (IsTasksOnly && (Query.Where is not null || Query.Text.Length == 0))
                         {
                             @Localizer["NoFilterResults"]
                         }
                         else
                         {
                             @Localizer.WithUserText("NoSearchResults", Query.Text)
+                        }
+                    </p>
+                }
+
+                @if (Results.Near is { } near)
+                {
+                    <p id="search-near" class="text-muted flex flex-wrap items-baseline gap-x-2">
+                        <span>@Localizer.WithUserText($"SearchNear{near}", Query.Text)</span>
+                        @if (Query.Scope is not null)
+                        {
+                            <a id="search-everywhere" class="link text-sm" href="@AddressOf(Query.In(null))">@Localizer["SearchEverywhere"]</a>
                         }
                     </p>
                 }
@@ -133,6 +144,10 @@
                         @if (task.Reported is { Reviews: { Count: > 0 } reviews })
                         {
                             <ReportedReviewLines Reviews="reviews"/>
+                        }
+                        @if (task.Excerpt is { } excerpt)
+                        {
+                            <FoundExcerpt Excerpt="excerpt"/>
                         }
                     </ItemTemplate>
                 </SearchSection>
@@ -393,7 +408,7 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         string address = SearchAddress.Write(Query);
-        SearchForm form = Query.ToForm();
+        SearchForm form = GuidedForm();
         int shown = form.Report is not null && _resultsAddress == address ? Results?.Tasks.Items.Count ?? 0 : 0;
         Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
         await _found.ReadAsync(async () =>
@@ -436,7 +451,7 @@
         {
             string? address = _resultsAddress;
             SearchGroup<TaskResult> shown = Results!.Tasks;
-            SearchResults longer = await WithNextTasksAsync(_found.Read!, Query.ToForm(), CancellationToken.None);
+            SearchResults longer = await WithNextTasksAsync(_found.Read!, GuidedForm(), CancellationToken.None);
             if (_resultsAddress != address)
                 return;
 
@@ -445,6 +460,14 @@
         }, shouldReload: false);
         if (hasChanged)
             await ReloadAsync();
+    }
+
+    /// <summary>The form of the search, asking also where each task was found and for the nearest when none is.</summary>
+    private SearchForm GuidedForm()
+    {
+        SearchForm form = Query.ToForm();
+        form.ShouldGuide = true;
+        return form;
     }
 
     private async Task ReadSavedAsync()

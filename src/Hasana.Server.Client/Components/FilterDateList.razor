@@ -10,7 +10,8 @@
 </div>
 
 @code {
-    private static readonly IReadOnlyList<FilterDate> PRESETS = new[]
+    /// <summary>The days and periods offered before a word is typed.</summary>
+    internal static readonly IReadOnlyList<FilterDate> PRESETS = new[]
     {
         RelativeDay.Today, RelativeDay.Tomorrow, RelativeDay.ThisWeek, RelativeDay.NextWeek, RelativeDay.ThisMonth, RelativeDay.NextMonth, RelativeDay.Yesterday, RelativeDay.LastWeek, RelativeDay.LastMonth,
     }.Select(kind => new FilterDate { Kind = kind }).ToList();

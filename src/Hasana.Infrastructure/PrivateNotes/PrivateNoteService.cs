@@ -105,7 +105,8 @@ internal sealed class PrivateNoteService(
         long taskId = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
-            taskId = await tasks.CreateTaskAsync(new NewTaskForm { Name = form.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = true }, cancellationToken);
+            NewTaskForm task = new() { Name = form.Name, ProjectId = form.ProjectId, IsOwnWhereAllowed = true, AssigneeId = form.AssigneeId, DueDate = form.DueDate };
+            taskId = await tasks.CreateTaskAsync(task, cancellationToken);
             await changes.ChangeTasksAsync([taskId], () => MoveAsync(form.NoteId, taskId, cancellationToken), cancellationToken);
             await mentions.SettleAsync([taskId], cancellationToken);
         }, cancellationToken);

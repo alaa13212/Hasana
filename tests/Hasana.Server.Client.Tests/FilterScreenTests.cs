@@ -128,6 +128,33 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal("false", page.Find("#filter-button").GetAttribute("aria-expanded"));
     }
 
+    [Theory]
+    [InlineData("en", "overdue", "Late (excluding review wait)", "late is true")]
+    [InlineData("en", "nobody", "No assignee", "assignee is empty")]
+    [InlineData("en", "this week", "Due date: This week", "due date this week")]
+    [InlineData("ar", "لا أحد", "غير مُسنَدة", "assignee is empty")]
+    [InlineData("ar", "هذا الأسبوع", "تاريخ الاستحقاق: هذا الأسبوع", "due date this week")]
+    public void Everyday_words_find_a_whole_condition(string code, string words, string offered, string expected)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        page.Find("#filter-button").Click();
+
+        page.Find("#filter-field-search").Input(words);
+        Assert.Equal(offered, Plain(page.Find("#filter-field-options .is-highlighted").TextContent));
+        page.Find("#filter-field-search").KeyDown("Enter");
+
+        FilterCondition condition = Assert.Single(Written()!.Conditions);
+        string written = condition switch
+        {
+            { Field: FilterField.Late } => "late is true",
+            { Field: FilterField.Assignee, Operator: FilterOperator.IsEmpty } => "assignee is empty",
+            { Field: FilterField.DueDate, Operator: FilterOperator.Is, Date.Kind: RelativeDay.ThisWeek } => "due date this week",
+            _ => condition.Field.ToString(),
+        };
+        Assert.Equal(expected, written);
+    }
+
     [Fact]
     public void The_arrow_keys_pick_several_values_and_Backspace_goes_back()
     {

@@ -3952,6 +3952,15 @@
     }
 
     /* Under a task that a Report's number counts, each of its reviews counted. */
+    .item-table .list-row > .found-excerpt {
+        grid-area: 2 / 1 / auto / -1;
+        flex: 1 0 100%;
+        min-block-size: 0;
+        margin-block-start: -0.45rem;
+        padding-block-end: 0.55rem;
+        padding-inline-start: var(--item-indent, 1.8rem);
+    }
+
     .list-row > .reported-reviews {
         grid-area: 2 / 1 / auto / -1;
         flex: 1 0 100%;
@@ -6678,6 +6687,30 @@
         color: var(--color-error);
     }
 
+    /* What the author says of a round, and what the reviewers asked for in the one before. */
+    .round-words {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-inline-start: 0.75rem;
+        border-inline-start: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
+        font-size: 0.9375rem;
+    }
+
+    .round-before {
+        border-inline-start-color: var(--color-base-300);
+        font-size: 0.875rem;
+    }
+
+    .round-note {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+
+    .review-actions > .ask-again {
+        flex: 1 1 100%;
+    }
+
     .wizard-ask .picker-none {
         font-size: 0.8125rem;
         max-inline-size: 20rem;
@@ -8404,7 +8437,7 @@
         white-space: nowrap;
     }
 
-    .search-find.is-closed > .search-find-name {
+    .search-find.is-closed .search-find-name {
         opacity: 0.65;
     }
 
@@ -8414,6 +8447,46 @@
         margin-inline-start: auto;
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
+    }
+
+    .search-find-words {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    /* Where a task has a word that its name lacks, under the name. */
+    .found-excerpt {
+        display: flex;
+        gap: 0.5rem;
+        min-inline-size: 0;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .found-excerpt > bdi {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .found-excerpt mark {
+        border-radius: 0.2rem;
+        background: color-mix(in oklab, var(--color-warning) 35%, transparent);
+        color: var(--color-base-content);
+    }
+
+    .found-place {
+        flex: none;
+        font-weight: 500;
+    }
+
+    .search-find-near {
+        padding: 0.4rem 0.6rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
     }
 
     .search-find-kind {
@@ -11279,6 +11352,11 @@
             padding-inline-start: 0;
         }
 
+        .item-table .list-row > .found-excerpt {
+            margin-block-start: 0;
+            padding: 0;
+        }
+
         .item-table.item-table .item-cell:has(> .avatar-initials) {
             min-block-size: 1.85rem;
         }
@@ -12015,6 +12093,50 @@
 
     .typed-other {
         font-weight: 400;
+    }
+
+    /* The people an "@" lists stand at the box, over whatever it scrolls in. */
+    .typed-task-box {
+        position: relative;
+        min-inline-size: 0;
+    }
+
+    .typed-people {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline-start: 0;
+        z-index: 40;
+        inline-size: min(18rem, 100vw - 2rem);
+        max-block-size: min(16rem, 50vh);
+        padding: 0.375rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    }
+
+    @supports (position-area: block-end) {
+        .typed-task-box:has(> .typed-people) {
+            anchor-name: --typed-people;
+        }
+
+        .typed-people {
+            position: fixed;
+            position-anchor: --typed-people;
+            position-area: block-end span-inline-end;
+            position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+            inset: auto;
+            margin-block: 0.25rem;
+        }
+
+        /* Over the box on a phone, whose keyboard covers what is under it. */
+        @media (width < 40rem) {
+            .typed-people {
+                position-area: block-start span-inline-end;
+            }
+        }
     }
 
     /* Room for the parts read in the name, which stand under it on a phone. */

@@ -53,6 +53,39 @@ public sealed class NewTaskReachTests(PostgresContainer postgres) : StudioTestsB
         Assert.Empty((await Cast.Lina.Tasks.GetNewTaskReachAsync(TestWorkspace.UNKNOWN_ID, Ct)).People);
     }
 
+    [Fact]
+    public async Task A_subtask_and_a_created_task_take_a_person_and_a_day_by_the_same_rules()
+    {
+        long parentId = await Cast.Lina.QuickAddAsync(new QuickAddForm { ProjectId = Cast.ProjectId, Name = "Poster" });
+        NewSubtaskForm wanted = new() { ParentId = parentId, Name = "Ink", AssigneeId = Cast.Huda.Id, DueDate = DUE };
+
+        TaskDetail subtask = await Cast.Lina.Tasks.GetTaskAsync(await Cast.Lina.Tasks.AddSubtaskAsync(wanted, Ct), Ct);
+        TaskDetail created = await CreateAsync(Cast.Lina, new NewTaskForm { AssigneeId = Cast.Huda.Id, DueDate = DUE, IsOwnWhereAllowed = true });
+        TaskDetail own = await CreateAsync(Cast.Mona, new NewTaskForm { DueDate = DUE, IsOwnWhereAllowed = true });
+
+        Assert.All([subtask, created], task => Assert.Equal((Cast.Huda.Id, DUE), (task.Assignee?.Id, task.DueDate)));
+        Assert.Equal((Cast.Mona.Id, DUE), (own.Assignee?.Id, own.DueDate));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => Cast.Mona.Tasks.AddSubtaskAsync(wanted, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => CreateAsync(Cast.Mona, new NewTaskForm { AssigneeId = Cast.Huda.Id, DueDate = DUE }));
+    }
+
+    [Fact]
+    public async Task The_reach_of_a_subtask_is_that_of_its_project_for_whoever_may_change_its_parent()
+    {
+        long parentId = await Cast.Lina.QuickAddAsync(new QuickAddForm { ProjectId = Cast.ProjectId, Name = "Poster" });
+
+        NewTaskReach reach = await Cast.Mona.Tasks.GetNewSubtaskReachAsync(parentId, Ct);
+
+        Assert.Equal(((await ReachOfAsync(Cast.Mona)).People.Count, false), (reach.People.Count, reach.CanDateAny));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Cast.Mona.Tasks.GetNewSubtaskReachAsync(TestWorkspace.UNKNOWN_ID, Ct));
+    }
+
+    private async Task<TaskDetail> CreateAsync(TestWorkspace.Member maker, NewTaskForm form)
+    {
+        (form.ProjectId, form.Name) = (Cast.ProjectId, "Ink");
+        return await maker.Tasks.GetTaskAsync(await maker.Tasks.CreateTaskAsync(form, Ct), Ct);
+    }
+
     private Task<NewTaskReach> ReachOfAsync(TestWorkspace.Member member) => member.Tasks.GetNewTaskReachAsync(Cast.ProjectId, Ct);
 
     /// <summary>Has <paramref name="maker" /> add a task named "Ink" to the project with the assignee and Due date of <paramref name="form" />.</summary>

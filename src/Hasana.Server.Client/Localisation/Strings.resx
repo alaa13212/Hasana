@@ -14790,4 +14790,58 @@
   <data name="ReportGlanceLateOther" xml:space="preserve">
     <value>{0} late reviews</value>
   </data>
+  <data name="PeopleToAssign" xml:space="preserve">
+    <value>People to assign</value>
+  </data>
+  <data name="PickProjectToName" xml:space="preserve">
+    <value>Pick the project to name a person or a day here.</value>
+  </data>
+  <data name="TaskAddedFor" xml:space="preserve">
+    <value>{0} was added for {1}.</value>
+  </data>
+  <data name="NoteToReviewers" xml:space="preserve">
+    <value>Note to the reviewers (optional)</value>
+  </data>
+  <data name="WhatChanged" xml:space="preserve">
+    <value>What changed? (optional)</value>
+  </data>
+  <data name="AskedForInRound" xml:space="preserve">
+    <value>Asked for in round {0}</value>
+  </data>
+  <data name="SearchPlaceDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="SearchPlaceComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="SearchPlaceAttachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="SearchPlaceReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="SearchPlaceDecision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="SearchPlaceField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="SearchNearElsewhere" xml:space="preserve">
+    <value>Nothing here matches “{0}”. Found elsewhere:</value>
+  </data>
+  <data name="SearchNearSimilar" xml:space="preserve">
+    <value>Nothing matches “{0}”. These come closest:</value>
+  </data>
+  <data name="SearchFindsNothing" xml:space="preserve">
+    <value>Nothing found. Try fewer words.</value>
+  </data>
+  <data name="SearchEverywhere" xml:space="preserve">
+    <value>Search the whole workspace</value>
+  </data>
+  <data name="FilterWordsLate" xml:space="preserve">
+    <value>overdue, past due, delayed</value>
+  </data>
+  <data name="FilterWordsUnassigned" xml:space="preserve">
+    <value>unassigned, nobody, no one</value>
+  </data>
 </root>
