@@ -24,7 +24,6 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     private static readonly DateOnly SECOND_DUE = new(2027, 1, 14);
     private static readonly DateOnly RESTARTED_ON = new(2027, 1, 26);
     private static readonly DateOnly RESTARTED_DUE = new(2027, 2, 18);
-    private static readonly TimeSpan HELD = TimeSpan.FromSeconds(1);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -426,7 +425,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR NO KEY UPDATE", Ct);
         await change(db);
         Task running = Task.WhenAll(Enumerable.Range(0, checks).Select(_ => _cast.Workspace.Server.RunCheckAsync<StatusCadenceWorker>()));
-        await Task.Delay(HELD, TimeProvider.System, Ct);
+        await _cast.Workspace.Server.LetQueueAsync(checks);
         await held.CommitAsync(Ct);
         await running;
     }

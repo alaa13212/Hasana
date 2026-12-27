@@ -14,7 +14,6 @@ using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -407,7 +406,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
     ///     The read is over before the page is served: a query still running when its request ends puts its connection back in
     ///     the pool mid-read, and the next user of it waits for ever.
     /// </summary>
-    [Fact(DisableParallelization = true)]
+    [Fact]
     public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
     {
         LingeringQueryStop queries = new();
@@ -417,11 +416,7 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
             builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(queries)));
         });
         await server.Api<ISetupService>(new CookieContainer()).SetUpAsync(SetupTests.Form(), Ct);
-        await using NpgsqlConnection holder = new(postgres.SharedDatabase);
-        await holder.OpenAsync(Ct);
-        await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Ct);
-        await using NpgsqlCommand hold = new("LOCK TABLE organisations IN ACCESS EXCLUSIVE MODE", holder, transaction);
-        await hold.ExecuteNonQueryAsync(Ct);
+        queries.IsSilent = true;
         using HttpClient visitor = server.CreateClient();
 
         using HttpResponseMessage response = await visitor.GetAsync("/sign-in", Ct);

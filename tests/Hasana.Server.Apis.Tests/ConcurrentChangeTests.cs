@@ -99,7 +99,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
         await db.ProjectTags.Where(listing => listing.ProjectId == _project).ExecuteDeleteAsync(Ct);
 
         Task edit = _omar.Tags.EditTagAsync(new EditTagForm { TagId = tag.Id, Name = "Later", Colour = tag.Colour }, Ct);
-        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await _workspace.WaitForBlockedAsync(1);
         await removal.CommitAsync(Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => edit);

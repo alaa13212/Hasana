@@ -27,7 +27,7 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
         long project = await lina.CreateProjectAsync("Spring release", art);
         _task = await lina.QuickAddAsync(project, "Zigzag page");
         await FillAsync(project);
-        _server = _workspace.Server.On(new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES }.ConnectionString, HasanaServer.WebOnly));
+        _server = _workspace.Server.On(new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES, Pooling = false }.ConnectionString, HasanaServer.WebOnly));
         _server.ReadAll();
     }
 
@@ -81,9 +81,6 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(indexes.Order(), before.Keys.Order());
 
         await read();
-
-        await using (NpgsqlConnection idle = new(_server.Database))
-            NpgsqlConnection.ClearPool(idle);
 
         await CodeWaits.UntilAsync(async () =>
         {

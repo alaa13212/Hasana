@@ -158,14 +158,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
     /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
     public Task WaitForBlockedAsync(int count) => Server.WaitForBlockedAsync(count);
 
-    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds for a second the rows <paramref name="holding" /> locks, so they queue for them in either order.</summary>
+    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds the rows <paramref name="holding" /> locks until they queue for them, in either order.</summary>
     public async Task WhileHeldAsync(FormattableString holding, params Func<Task>[] changes)
     {
         await using HasanaDbContext db = OpenDatabase();
         await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync(holding, Ct);
         Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
-        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        await Server.LetQueueAsync(changes.Length);
         await held.CommitAsync(Ct);
         await running;
     }
