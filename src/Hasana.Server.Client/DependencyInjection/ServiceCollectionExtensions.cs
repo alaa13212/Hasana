@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFirstReads, FirstReads>();
         services.AddScoped<ITaskPaneOpening, TaskPaneOpening>();
         services.AddScoped<IPageReads, PageReads>();
+        services.AddScoped<IPageCardReads, PageCardReads>();
         services.AddScoped<IReadingAhead, ReadingAhead>();
         services.AddScoped<IRemoteServiceInvoker>(provider =>
         {

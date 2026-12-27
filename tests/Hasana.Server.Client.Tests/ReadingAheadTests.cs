@@ -63,6 +63,22 @@ public sealed class ReadingAheadTests : TaskCalendarContextBase
         Assert.Empty(Server.Routes.Intersect(read));
     }
 
+    [Theory]
+    [InlineData("/projects/1/settings", 7)]
+    [InlineData("/portfolios/51", 3)]
+    public void A_press_also_reads_what_the_parts_of_the_page_ask(string address, int reads)
+    {
+        Ahead.Begin(address, isPressed: false);
+        Ahead.Begin(address, isPressed: true);
+        string[] read = [.. Server.Routes];
+        Assert.Equal(reads, read.Distinct().Count());
+        Server.ClearCalls();
+
+        Open(address);
+
+        Assert.Empty(Server.Routes.Intersect(read));
+    }
+
     [Fact]
     public void An_address_that_narrows_its_page_or_that_nobody_reads_ahead_is_left_alone()
     {
