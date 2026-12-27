@@ -22,6 +22,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

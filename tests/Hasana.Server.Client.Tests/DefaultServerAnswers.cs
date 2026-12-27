@@ -545,7 +545,7 @@ internal static class DefaultServerAnswers
         server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), Array.Empty<RecordedDecisionSummary>());
         server.Answer<IActivityGridService, ActivityGridView>(service => service.GetAsync(default!, default), new ActivityGridView(new DateOnly(2025, 12, 9), new DateOnly(2026, 12, 8), [], []));
         server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), LAUNCH_OVERVIEW);
-        server.Answer<IProjectOverviewService, IReadOnlyList<ProjectActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ProjectActivityView>());
+        server.Answer<IProjectOverviewService, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), new ActivityPage<ProjectActivityView>([], false));
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
         server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), NO_STATUS_UPDATES);
         server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default), new Dictionary<long, IReadOnlyList<CommentView>>());

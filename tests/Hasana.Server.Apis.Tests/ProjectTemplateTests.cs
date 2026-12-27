@@ -18,6 +18,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Projects;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

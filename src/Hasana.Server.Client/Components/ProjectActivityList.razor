@@ -8,7 +8,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ActivitySection TEntry="ProjectActivityView" Id="project-activity" Heading="@Localizer["ProjectActivity"]" EmptyText="@Localizer["NoProjectActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore"
-                 ReadAll="ReadAllAsync" At="entry => entry.At" RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
+                 ReadPage="ReadPageAsync" At="entry => entry.At" RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
     <Sentence Context="entry"><ActorName Actor="entry.Actor"/> @Change(entry)</Sentence>
 </ActivitySection>
 
@@ -21,7 +21,8 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    private Task<IReadOnlyList<ProjectActivityView>> ReadAllAsync(CancellationToken cancellationToken) => Overviews.GetActivityAsync(ProjectId, cancellationToken);
+    private Task<ActivityPage<ProjectActivityView>> ReadPageAsync(ProjectActivityView? before, CancellationToken cancellationToken) =>
+        Overviews.GetActivityAsync(new ProjectActivityQuery { ProjectId = ProjectId, Before = before is null ? null : new ProjectActivityPlace(before.At, before.Id) }, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Overviews.GetDescriptionChangesAsync(ProjectId, revisionId, cancellationToken);
 
