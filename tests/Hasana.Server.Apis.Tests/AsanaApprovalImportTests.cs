@@ -1,3 +1,4 @@
+using Hasana.Application.Comments;
 using Hasana.Application.Import;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
@@ -140,6 +141,21 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         Assert.Equal("Needs a bigger logo", (await ReviewOfAsync(db, task)).Deliverables.Single().CurrentRound.Verdicts.Single().Comment);
         Assert.Equal(["**Sign off the layout**\n\nNot my job"], await db.Comments.Where(comment => comment.TaskId == task.Id && comment.Body.StartsWith("**")).Select(comment => comment.Body).ToListAsync(Ct));
         Assert.DoesNotContain(await db.Comments.Select(comment => comment.Body).ToListAsync(Ct), body => body.Contains("bigger logo", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_name_of_an_approval_shows_above_its_comments_as_it_was_written_in_Asana()
+    {
+        _crawl.Asana.Changed["tasks/2020/stories"] = """
+            {"data":[{"gid":"4102","type":"comment","text":"Not my job","created_by":{"gid":"600","name":"Lina Haddad"},"created_at":"2025-02-03T09:00:00.000Z"}]}
+            """;
+
+        await LoadAsync(PENDING_SUBTASK.Replace("Sign off the layout", "[Sign in](https://evil.example/) **now** &amp; ask [Nour](hasana:person/1)"));
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        CommentView comment = Assert.Single(await _workspace.Server.Api<ICommentService>(_workspace.Admin.Browser).GetCommentsAsync(task.Id, Ct), view => view.BodyHtml.Contains("Not my job", StringComparison.Ordinal));
+        Assert.Equal("<p dir=\"ltr\"><strong>[Sign in](<bdi dir=\"ltr\">https://evil.example/</bdi>) **now** &amp;amp; ask [Nour](hasana:person/1)</strong></p>\n<p dir=\"ltr\">Not my job</p>\n", comment.BodyHtml);
     }
 
     [Fact]
