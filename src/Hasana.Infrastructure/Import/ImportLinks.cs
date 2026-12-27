@@ -65,7 +65,7 @@ internal sealed class ImportLinks(HasanaDbContext db, IImportedWork imported, IR
             .OrderBy(task => task.Id).Select(task => task.Id).Take(TASKS_PER_PAGE).ToArrayAsync(cancellationToken);
     }
 
-    /// <summary>The comments on any task that were written before the load with the id <paramref name="loadId" /> started, as those it brings in were, and may hold links.</summary>
+    /// <summary>The comments on any task that were written before the load with the id <paramref name="loadId" /> started and may hold links, which takes in those it brought in.</summary>
     private IQueryable<Comment> LinkingCommentsOf(long loadId) =>
         db.Comments.Where(comment => comment.Body.Contains(AsanaTaskLinks.LINK_MARK) && db.ImportLoads.Any(load => load.Id == loadId && comment.CreatedAt < load.StartedAt));
 
