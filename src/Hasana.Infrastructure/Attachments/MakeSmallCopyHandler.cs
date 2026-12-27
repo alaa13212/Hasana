@@ -15,9 +15,6 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     /// <summary>The largest file a small copy is made of.</summary>
     private const long MAX_BYTES = 50 * 1024 * 1024;
 
-    /// <summary>How long the storage may take over one request.</summary>
-    private static readonly TimeSpan STORAGE_LIMIT = TimeSpan.FromSeconds(60);
-
     /// <summary>How long the work on one picture may take once it is read.</summary>
     private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(10);
 
@@ -43,7 +40,7 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
                 return;
 
             using MemoryStream content = new(copy);
-            await InTimeAsync(token => storage.SaveAsync(job.Key.ToSmallCopyKey(), content, token), cancellationToken);
+            await clock.AskStorageAsync(token => storage.SaveAsync(job.Key.ToSmallCopyKey(), content, token), cancellationToken);
         }
 
         bool isMarked = false;
@@ -94,35 +91,18 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
     /// <summary>The content of <paramref name="picture" />; null when the storage has none.</summary>
     private async Task<byte[]?> ReadAsync(Attachment picture, CancellationToken cancellationToken)
     {
-        byte[]? content = null;
         try
         {
-            await InTimeAsync(async token => content = await storage.ReadContentAsync(picture, token), cancellationToken);
+            return await clock.AskStorageAsync(token => storage.ReadContentAsync(picture, token), cancellationToken);
         }
         catch (FileNotFoundException)
         {
             logger.LogWarning("Small copies: the content of a picture is missing from storage. Key={Key}", picture.StorageKey);
-        }
-
-        return content;
-    }
-
-    private Task DeleteAsync(string key, CancellationToken cancellationToken) => InTimeAsync(token => storage.DeleteAsync(key.ToSmallCopyKey(), token), cancellationToken);
-
-    /// <summary>Makes a request to the storage; throws when it takes longer than <see cref="STORAGE_LIMIT" />.</summary>
-    private async Task InTimeAsync(Func<CancellationToken, Task> request, CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource limit = new(STORAGE_LIMIT, clock);
-        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
-        try
-        {
-            await request(time.Token).WaitAsync(time.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new TimeoutException($"The storage did not answer within {STORAGE_LIMIT}.");
+            return null;
         }
     }
+
+    private Task DeleteAsync(string key, CancellationToken cancellationToken) => clock.AskStorageAsync(token => storage.DeleteAsync(key.ToSmallCopyKey(), token), cancellationToken);
 
     /// <summary>Marks the attachments among <paramref name="rows" /> as having the small copy; false when there are none.</summary>
     private static async Task<bool> MarkAsync(IQueryable<Attachment> rows, CancellationToken cancellationToken)

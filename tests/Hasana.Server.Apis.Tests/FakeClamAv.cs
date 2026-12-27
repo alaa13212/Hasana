@@ -25,6 +25,9 @@ internal sealed class FakeClamAv : IDisposable
     /// <summary>Content the fake hangs up on without an answer every time.</summary>
     public const string CRASHING = "CRASHING";
 
+    /// <summary>Content the fake takes and never answers for.</summary>
+    public const string HANGING = "HANGING";
+
     /// <summary>Content over a scan limit of a daemon that reports those.</summary>
     public const string OVER_SCAN_LIMIT = "DEEP";
 
@@ -38,6 +41,18 @@ internal sealed class FakeClamAv : IDisposable
 
     /// <summary>Whether it hangs up without an answer, as an unreachable daemon.</summary>
     public bool IsDown { get; set; }
+
+    /// <summary>Whether it takes a PING and never answers it.</summary>
+    public bool IsSilent { get; set; }
+
+    /// <summary>Whether it answers a PING and never a stream.</summary>
+    public bool IsStuck { get; set; }
+
+    /// <summary>Whether it answers a stream with an error before any content of it.</summary>
+    public bool IsGivingUp { get; set; }
+
+    /// <summary>How many PINGs and whole streams it took and never answered.</summary>
+    public int Unanswered { get; private set; }
 
     /// <summary>How many whole streams arrived.</summary>
     public int Streams { get; private set; }
@@ -98,10 +113,19 @@ internal sealed class FakeClamAv : IDisposable
                 return;
 
             NetworkStream stream = client.GetStream();
-            string? reply = await ReadCommandAsync(stream) switch
+            string command = await ReadCommandAsync(stream);
+            if (command == SCAN_COMMAND && IsGivingUp)
             {
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(ERROR + "\0"));
+                await stream.CopyToAsync(Stream.Null);
+                return;
+            }
+
+            string? reply = command switch
+            {
+                PING_COMMAND when IsSilent => await LeaveUnansweredAsync(stream),
                 PING_COMMAND => "PONG",
-                SCAN_COMMAND => await ReadContentAsync(stream) is { } content ? await ReplyToAsync(Encoding.UTF8.GetString(content)) : "INSTREAM size limit exceeded. ERROR",
+                SCAN_COMMAND => await ReadContentAsync(stream) is { } content ? await ReplyToAsync(stream, Encoding.UTF8.GetString(content)) : "INSTREAM size limit exceeded. ERROR",
                 _ => "UNKNOWN COMMAND",
             };
             if (reply is not null)
@@ -124,10 +148,13 @@ internal sealed class FakeClamAv : IDisposable
     }
 
     /// <summary>What it says of <paramref name="content" />; null to hang up instead.</summary>
-    private async Task<string?> ReplyToAsync(string content)
+    private async Task<string?> ReplyToAsync(NetworkStream stream, string content)
     {
         Streams++;
         _received.TrySetResult();
+        if (IsStuck || content.Contains(HANGING))
+            return await LeaveUnansweredAsync(stream);
+
         if (Held is { } held)
             await held.Task;
 
@@ -143,6 +170,14 @@ internal sealed class FakeClamAv : IDisposable
             : content.Contains(CRASHING) ? null
             : content.Contains(GARBLED) ? "HTTP/1.1 400 Bad Request"
             : "stream: OK";
+    }
+
+    /// <summary>Says nothing until the client hangs up.</summary>
+    private async Task<string?> LeaveUnansweredAsync(NetworkStream stream)
+    {
+        Unanswered++;
+        await stream.CopyToAsync(Stream.Null);
+        return null;
     }
 
     /// <summary>The streamed content; null once it is over <see cref="STREAM_LIMIT" />, with the rest left unread.</summary>

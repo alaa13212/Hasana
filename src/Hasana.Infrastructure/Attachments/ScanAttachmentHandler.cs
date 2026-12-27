@@ -18,6 +18,9 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     /// <summary>How often a file is tried before the scanner's failures or missing content leave it unscannable.</summary>
     private const int MAX_FAILURES = 3;
 
+    /// <summary>The number of failures from which the wait before the next try grows no more.</summary>
+    private const int LONGEST_WAIT_FAILURES = 5;
+
     /// <summary>The wait before a file is tried again while ClamAV or file storage is away, or scanning is off.</summary>
     private static readonly TimeSpan OUTAGE_DELAY = TimeSpan.FromMinutes(1);
 
@@ -65,7 +68,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     private Task RetryAfterFailureAsync(ScanAttachment job, CancellationToken cancellationToken)
     {
         int failures = job.Failures + 1;
-        return RetryAsync(job with { Failures = failures }, JobLeases.RetryDelay(Math.Min(failures, JobLeases.MAX_ATTEMPTS)), cancellationToken);
+        return RetryAsync(job with { Failures = failures }, JobLeases.RetryDelay(Math.Min(failures, LONGEST_WAIT_FAILURES)), cancellationToken);
     }
 
     private Task RetryAsync(ScanAttachment job, TimeSpan delay, CancellationToken cancellationToken) =>
@@ -86,7 +89,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
             return false;
 
         if (job.Answer == ScanState.Infected || found.Contains(ScanState.Infected))
-            await storage.DeleteAsync(job.Key, cancellationToken);
+            await clock.AskStorageAsync(token => storage.DeleteAsync(job.Key, token), cancellationToken);
 
         return true;
     }
@@ -95,7 +98,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
     {
         try
         {
-            await using Stream content = await storage.OpenAsync(job.Key, cancellationToken) ?? throw new ScanFailedException("The content is missing from storage.");
+            await using Stream content = await clock.AskStorageAsync(token => storage.OpenAsync(job.Key, token), cancellationToken) ?? throw new ScanFailedException("The content is missing from storage.");
             ScanState state = await scanner.ScanAsync(content, cancellationToken);
             if (state == ScanState.Unscannable)
                 logger.LogWarning("Malware scanning: ClamAV refused to check a file, which stays blocked. Key={Key}. Raise ClamAV's StreamMaxLength, MaxFileSize and MaxScanSize to at least Hasana__UploadCeilingMegabytes.", job.Key);
