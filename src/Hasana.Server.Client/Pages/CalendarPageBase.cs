@@ -3,6 +3,7 @@ using Hasana.Application.Views;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.CalendarViews;
 using Hasana.Server.Client.Extensions;
@@ -46,8 +47,20 @@ public abstract class CalendarPageBase : NamedViewPageBase
     /// <summary>Whether the page shows its Calendar view.</summary>
     protected abstract bool IsCalendar { get; }
 
+    /// <summary>Whether the screen is a phone's.</summary>
+    protected bool IsPhone { get; private set; }
+
     [Inject]
     protected IOrganisationCalendar OrganisationCalendar { get; set; } = null!;
+
+    [Inject]
+    private IBrowserDocument PhoneDocument { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        DisposeWithComponent(await PhoneDocument.WatchPhoneAsync(FitAsync));
+        await base.OnInitializedAsync();
+    }
 
     protected override void ShowAfresh()
     {
@@ -99,6 +112,12 @@ public abstract class CalendarPageBase : NamedViewPageBase
         if (await OrganisationCalendar.ReadAsync(CancellationToken.None) is { } calendar && IsCalendar)
             NavigateAfterRender(Navigation.GetUriWithQueryParameter(ProjectLink.DAY_QUERY, calendar.Today.ToIsoDate()));
     }
+
+    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
+    {
+        IsPhone = isPhone;
+        StateHasChanged();
+    });
 
     /// <summary><paramref name="filter" /> as a view that shows tasks by their dates takes it: one with a completion window becomes All.</summary>
     internal static TaskFilter? WithoutWindow(TaskFilter? filter) => filter is null or TaskFilter.Incomplete ? filter : TaskFilter.All;

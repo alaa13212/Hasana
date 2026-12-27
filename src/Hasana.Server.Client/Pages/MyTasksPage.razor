@@ -28,7 +28,6 @@
 @inject ISelectionService Selections
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
-@inject IBrowserDocument Document
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -53,7 +52,7 @@
         <div class="view-bar">
             <ViewTabs Id="view-tabs">
                 <ViewTab Id="view-list" IsSelected="!IsBoard && !IsCalendar" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
-                @if (!_isPhone)
+                @if (!IsPhone)
                 {
                     <ViewTab Id="view-board" IsSelected="IsBoard" Href="@ViewPath(ViewLayout.Board)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
                 }
@@ -138,7 +137,7 @@
             }
             else
             {
-                @if (_isPhone && groups.Count > 1)
+                @if (IsPhone && groups.Count > 1)
                 {
                     string picked = IsOnePicked(groups) ? _pickedKey! : EVERY_GROUP;
                     <ChoiceChips TValue="string" Id="my-groups" Class="group-chips" Label="@Localizer["GroupsShown"]" Items="@([EVERY_GROUP, .. groups.Where(group => group.Span != MyTaskSpan.Folded).Select(KeyOf)])"
@@ -232,7 +231,6 @@
     /// <summary>The filter <see cref="_closedHere" /> was closed under.</summary>
     private string? _closedUnder;
 
-    private bool _isPhone;
     private bool _isMenuOpen;
 
     /// <summary>The id of the person's own section whose name is being changed; null for none.</summary>
@@ -263,7 +261,7 @@
 
     protected override TaskFilter? OwnCompletionFilter => TaskFilter.Incomplete;
 
-    private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
+    private bool IsBoard => !IsPhone && Layout == ViewLayout.Board;
 
     private TaskSort ShownSort => Sort == TaskSort.DueDate ? TaskSort.DueDate : TaskSort.Position;
 
@@ -271,7 +269,7 @@
     private bool CanArrange => !IsFiltered && ShownSort == TaskSort.Position;
 
     /// <summary>Whether tasks are dragged into order, which they are not between groups they fall into by when they are due.</summary>
-    private bool CanDrag => CanArrange && !_isPhone && _grouped?.Groups.Any(group => group.Span is not null) != true;
+    private bool CanDrag => CanArrange && !IsPhone && _grouped?.Groups.Any(group => group.Span is not null) != true;
 
     /// <summary>The page as a Selection on it moves between the groups.</summary>
     private SelectionPlace Place => new(_sections);
@@ -280,12 +278,6 @@
 
     /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
-
-    protected override async Task OnInitializedAsync()
-    {
-        DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
-        await base.OnInitializedAsync();
-    }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
@@ -398,12 +390,6 @@
         [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,
     });
 
-    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
-    {
-        _isPhone = isPhone;
-        StateHasChanged();
-    });
-
     /// <summary>The groups the page shows, in the order it is sorted by: all of them, or while a filter is on those with a task that matches.</summary>
     private List<MyTaskGroup> GroupsOf(MyTasks mine) => (ShownSort == TaskSort.DueDate ? mine.ByDueDate() : mine).Groups
         .Where(group => !IsFiltered || group.YourMove.Count > 0 || FoldsOf(group).Any()).ToList();
@@ -416,7 +402,7 @@
 
     private bool IsOnePicked(IReadOnlyList<MyTaskGroup> groups) => groups.Count > 1 && groups.Any(IsPicked);
 
-    private bool IsPicked(MyTaskGroup group) => _isPhone && KeyOf(group) == _pickedKey;
+    private bool IsPicked(MyTaskGroup group) => IsPhone && KeyOf(group) == _pickedKey;
 
     private void Pick(string key)
     {
