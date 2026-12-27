@@ -89,8 +89,9 @@ await send("Page.navigate", { url: new URL(projectPath, address).href });
 await mustOpen(projectPath, TASK);
 await read("document.querySelector('.task-item a.task-name, .task-item [id^=task-name-]').click()");
 await mustSee("!!document.querySelector('#comment-body')", "The comment field of an opened task");
-await read("document.querySelector('#comment-body').focus()");
-await mustSee("!!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
+
+// The editor loads at the first focus after its script follows the field, so the field is focused again until it is there.
+await mustSee("document.activeElement.blur(), document.querySelector('#comment-body').focus(), !!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
 await read("document.querySelector('#comment-form [contenteditable=true]').focus()");
 await send("Input.insertText", { text: COMMENT });
 await read("document.querySelector('#comment-form [type=submit]').click()");
