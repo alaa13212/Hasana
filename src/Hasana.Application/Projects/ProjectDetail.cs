@@ -21,8 +21,7 @@ public sealed record ProjectDetail(
     DateOnly? Since,
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
-    TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false) : ProjectReaderFactsBase, INamed
+    TaskSort Sort = TaskSort.Position) : ProjectReaderFactsBase, INamed
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
@@ -39,7 +38,7 @@ public sealed record ProjectDetail(
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, facts.CanEdit, facts.Filter, facts.WindowDays, facts.Query.Since, facts.Sections,
-            facts.IsPinned, facts.Query.Sort, facts.Query.IsSortDescending)
+            facts.IsPinned, facts.Query.Sort)
         {
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
