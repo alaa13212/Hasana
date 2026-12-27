@@ -741,7 +741,7 @@ public enum Refusal
     /// <summary>The person had GitHub read too many pull requests in a short time, to link them or submit them again.</summary>
     TooManyPullRequestReads,
 
-    /// <summary>GitHub did not answer.</summary>
+    /// <summary>GitHub did not answer, or not in a form Hasana can read.</summary>
     GitHubUnreachable,
 
     /// <summary>GitHub does not accept the keys, or the code of the app it was asked to create.</summary>
