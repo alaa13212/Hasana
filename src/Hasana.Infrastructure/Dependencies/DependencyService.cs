@@ -19,8 +19,10 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
     public async Task<DateChangeResult> SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        long[] taskIds = new[] { form.TaskId, form.OtherTaskId!.Value }.Distinct().ToArray();
+        await tasks.RequireReadAllAsync(taskIds, cancellationToken);
         DateChangeResult result = DateChangeResult.NONE;
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId, form.OtherTaskId!.Value], () => Task.FromResult(true)), async downstream =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(true)), async downstream =>
         {
             result = DateChangeResult.NONE;
             if (await edits.SetAsync([form], cancellationToken) is not { Count: > 0 } links)

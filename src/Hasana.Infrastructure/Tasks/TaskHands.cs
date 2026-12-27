@@ -364,14 +364,11 @@ internal sealed class TaskHands(
     /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without.</summary>
     private async Task<bool> MayShiftDependentsAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
-        if (form.StartDate is not null)
-            return true;
-
-        if (form.DueDate is not { } due)
+        if (form.StartDate is null && form.DueDate is null)
             return false;
 
         DateOnly? current = (await tasks.RequireReadAsync(form.TaskId, cancellationToken)).DueDate;
-        return current is null || due > current;
+        return form.StartDate is not null || current is null || form.DueDate > current;
     }
 
     private async Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken)

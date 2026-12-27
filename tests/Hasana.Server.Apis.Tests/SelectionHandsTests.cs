@@ -7,7 +7,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Shifting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -145,7 +144,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     public async Task Accepting_a_task_that_moves_later_never_counts_the_dependents_of_one_that_stays()
     {
         await _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy }, Ct);
-        await AddLongChainAsync(_ink);
+        await _cast.Workspace.AddLongChainAsync(_ink, (Mona, _cast.ProjectId));
         long rig = await Mona.QuickAddAsync(_cast.ProjectId, "Rig");
         await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = rig, Date = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date).AddDays(7) }, Ct);
         await SendAsync(rig, _sketch);
@@ -272,20 +271,6 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     private Task AssignAsync(TestWorkspace.Member member, SelectionAssignmentForm form) => Of(member).AssignAsync(form, Ct);
 
     private Task DeclineAsync(string reason, params long[] taskIds) => Of(Lina).DeclineAsync(new SelectionDeclineForm { TaskIds = [.. taskIds], Reason = reason }, Ct);
-
-    /// <summary>Has more tasks wait on <paramref name="blockingId" />, one after another, than a shift follows.</summary>
-    private async Task AddLongChainAsync(long blockingId)
-    {
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
-        {
-            long next = await Mona.QuickAddAsync(_cast.ProjectId, $"Step {step}");
-            db.Dependencies.Add(new Dependency { BlockingTaskId = blockingId, BlockedTaskId = next, Type = DependencyType.FinishToStart });
-            blockingId = next;
-        }
-
-        await db.SaveChangesAsync(Ct);
-    }
 
     /// <summary>Has Mona ask Engineering for the tasks.</summary>
     private async Task SendAsync(params long[] taskIds)
