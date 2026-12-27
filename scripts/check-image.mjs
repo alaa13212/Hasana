@@ -28,6 +28,8 @@ on("Runtime.consoleAPICalled", ({ type, args }) => {
 });
 await send("Runtime.enable");
 await send("Page.enable");
+// Without this a browser whose window is not in front tells no element that it got the focus.
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
 
 function fail(message) {
@@ -47,7 +49,8 @@ async function call(method, ...args) {
 
 async function mustSee(expression, what) {
     if (!await until(expression, PAGE_MS))
-        fail(`${what} did not show within ${PAGE_MS / 1000} s. The page shows: ${await read("document.body.innerText.slice(0, 500)")}`);
+        fail(`${what} did not show within ${PAGE_MS / 1000} s. The page shows: ${await read("document.body.innerText.slice(0, 500)")}
+Focus: ${await read("document.hasFocus() + ' ' + (document.activeElement?.id || document.activeElement?.tagName)")}`);
 }
 
 /** Waits until a page has a heading, everything it reads and the text given. */
@@ -89,9 +92,8 @@ await send("Page.navigate", { url: new URL(projectPath, address).href });
 await mustOpen(projectPath, TASK);
 await read("document.querySelector('.task-item a.task-name, .task-item [id^=task-name-]').click()");
 await mustSee("!!document.querySelector('#comment-body')", "The comment field of an opened task");
-
-// The editor loads at the first focus after its script follows the field, so the field is focused again until it is there.
-await mustSee("document.activeElement.blur(), document.querySelector('#comment-body').focus(), !!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
+await read("document.querySelector('#comment-body').focus()");
+await mustSee("!!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
 await read("document.querySelector('#comment-form [contenteditable=true]').focus()");
 await send("Input.insertText", { text: COMMENT });
 await read("document.querySelector('#comment-form [type=submit]').click()");
