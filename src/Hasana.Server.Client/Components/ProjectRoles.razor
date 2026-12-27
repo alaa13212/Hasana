@@ -26,7 +26,7 @@
                         <span class="project-role text-muted text-sm">
                             <SectionName Id="@($"project-role-{role.Person.Id}")" Name="@role.Label" Rename="@(Overview.CanEdit ? label => GiveAsync(role.Person, label) : null)" MaxLength="ProjectRole.MAX_LABEL_LENGTH"
                                          BoxLabel="@Localizer["EditProjectRole", role.Person.Name.Isolated()]" RenameLabel="@Localizer["EditProjectRole", role.Person.Name.Isolated()]" Placeholder="@Localizer["ProjectRolePlaceholder"]"
-                                         IsRenaming="_namedId == role.Person.Id" IsRenamingChanged="isNaming => Name(role.Person.Id, isNaming)"/>
+                                         IsRenaming="_namedId == role.Person.Id" BegunName="@_returned" IsRenamingChanged="isNaming => Name(role.Person.Id, isNaming)"/>
                         </span>
                     </div>
                     @if (Overview.CanEdit && role.Label.Length > 0)
@@ -49,6 +49,9 @@
 
     /// <summary>The id of the person whose role is being typed; null for none.</summary>
     private long? _namedId;
+
+    /// <summary>The words refused last, which the open box begins with; null for none.</summary>
+    private string? _returned;
 
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
@@ -74,11 +77,13 @@
     {
         _new = person;
         _namedId = person.Id;
+        _returned = null;
     }
 
     /// <summary>Opens the box of a role, or closes it, after which a person given none leaves the list.</summary>
     private void Name(long personId, bool isNaming)
     {
+        _returned = null;
         if (isNaming)
         {
             _namedId = personId;
@@ -92,10 +97,16 @@
             _new = null;
     }
 
-    private Task GiveAsync(PersonSummary person, string label)
+    /// <summary>Gives <paramref name="person" /> the role <paramref name="label" /> says, its box opening again with those words when they are refused and no other is open.</summary>
+    private async Task GiveAsync(PersonSummary person, string label)
     {
         ProjectRoleForm form = new() { ProjectId = ProjectId, PersonId = person.Id, Label = label };
-        return ActAsync(() => Changes.MakeAsync(overview => overview.WithRole(ProjectRoleView.Of(person, label)), () => RoleService.SetRoleAsync(form, CancellationToken.None)), shouldReload: false);
+        if (await IsAcceptedAsync(() => Changes.MakeAsync(overview => overview.WithRole(ProjectRoleView.Of(person, label)), () => RoleService.SetRoleAsync(form, CancellationToken.None)), shouldReload: false) || _namedId is not null)
+            return;
+
+        Begin(person);
+        _returned = label;
+        StateHasChanged();
     }
 
     private Task RemoveAsync(long personId) =>

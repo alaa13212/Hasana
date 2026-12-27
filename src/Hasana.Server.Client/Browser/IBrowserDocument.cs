@@ -37,4 +37,10 @@ public interface IBrowserDocument
 
     /// <summary>Runs <paramref name="pressed" /> with the address on this site and the name of each link pressed that names one thing, before the page it leads to opens, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchPressedLinksAsync(Action<string, string> pressed);
+
+    /// <summary>
+    ///     Runs <paramref name="neared" /> with the address of each link of this site, and of each task that opens beside the page, that the pointer or focus rests on, or that is pressed, which it then
+    ///     says, until the returned handle is disposed; never for a person whose browser is to save data.
+    /// </summary>
+    Task<IAsyncDisposable> WatchNearedAsync(Action<string, bool> neared);
 }

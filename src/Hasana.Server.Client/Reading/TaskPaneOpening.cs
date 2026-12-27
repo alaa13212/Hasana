@@ -11,15 +11,33 @@ using Hasana.RemoteService;
 
 namespace Hasana.Server.Client.Reading;
 
-internal sealed class TaskPaneOpening(ITaskPaneService panes, IEarlyAnswers early) : ITaskPaneOpening
+internal sealed class TaskPaneOpening(ITaskPaneService panes, IEarlyAnswers early, TimeProvider clock) : ITaskPaneOpening
 {
     private static readonly string TASK = RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetTaskAsync));
     private static readonly string ROW_RIGHTS = RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetRowRightsAsync));
 
-    public void Begin(TaskPaneQuery query)
+    public void Begin(TaskPaneQuery query) => Begin(query, () => panes.GetPaneAsync(query, CancellationToken.None));
+
+    public long Begin(TaskPaneQuery query, Action onNewer)
+    {
+        RecentReading recent = new(clock.GetTimestamp()) { CanShowOlder = true, AheadSince = ReadingAhead.FreshSince(clock) };
+        Begin(query, () => recent.RunAsync(() => panes.GetPaneAsync(query, CancellationToken.None), ShowNewer));
+        return recent.WatchSince();
+
+        void ShowNewer(TaskPaneReading newer)
+        {
+            Begin(query, () => Task.FromResult(newer));
+            onNewer();
+        }
+    }
+
+    public void Forget() => early.Forget();
+
+    /// <summary>Has what the pane of <paramref name="query" /> reads next be answered from what <paramref name="ask" /> gives.</summary>
+    private void Begin(TaskPaneQuery query, Func<Task<TaskPaneReading>> ask)
     {
         EarlyBatch batch = early.Start();
-        Task<TaskPaneReading> reading = ReadAsync(query, batch);
+        Task<TaskPaneReading> reading = ReadAsync(ask, batch);
         reading.ContinueWith(failed => failed.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
         JsonElement[] task = [RemoteJson.ToElement(query.TaskId)];
@@ -39,12 +57,10 @@ internal sealed class TaskPaneOpening(ITaskPaneService panes, IEarlyAnswers earl
         void Offer(EarlyRead read, Func<TaskPaneReading, object?> part) => batch.Offer(read, async () => part(await reading));
     }
 
-    public void Forget() => early.Forget();
-
-    /// <summary>Reads what <paramref name="query" /> asks for, and offers the task above in <paramref name="batch" /> and the rights to its subtasks before anyone learns of them.</summary>
-    private async Task<TaskPaneReading> ReadAsync(TaskPaneQuery query, EarlyBatch batch)
+    /// <summary>Runs <paramref name="read" />, and offers the task above in <paramref name="batch" /> and the rights to its subtasks before anyone learns of them.</summary>
+    private async Task<TaskPaneReading> ReadAsync(Func<Task<TaskPaneReading>> read, EarlyBatch batch)
     {
-        TaskPaneReading pane = await panes.GetPaneAsync(query, CancellationToken.None);
+        TaskPaneReading pane = await read();
         if (pane.Parent is { } parent)
             batch.Offer(new EarlyRead(TASK, RemoteJson.ToElement(parent.Id)), () => Task.FromResult<object?>(parent));
 

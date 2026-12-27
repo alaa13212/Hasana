@@ -9,6 +9,6 @@ internal sealed class UndoableDependencies(IDependencyService dependencies, IUnd
         form.IsNoticeHeld = true;
         DateChangeResult change = await dependencies.SetDependencyAsync(form, CancellationToken.None);
         if (change.Shifted.Count + change.Kept.Count > 0)
-            offers.Offer(UndoOffer.OfDates(taskName, change));
+            offers.Offer(UndoOffer.OfDates(taskName, change) with { IsOfShiftsAlone = true });
     }
 }

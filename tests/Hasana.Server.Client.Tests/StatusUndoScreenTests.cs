@@ -60,6 +60,50 @@ public sealed class StatusUndoScreenTests : LocalisedContextBase
         Assert.Equal(TOKEN, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default))));
     }
 
+    [Fact]
+    public void Undo_pressed_while_the_change_is_on_its_way_shows_the_task_open_at_once_and_is_sent_once()
+    {
+        UseLanguage("en");
+        AnswerProject(WorkStatus.InProgress);
+        TaskCompletionSource<StatusChangeResult> changing = Server.Hold<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default));
+        TaskCompletionSource<object?> undoing = Server.Hold<ITaskUndoService>(service => service.UndoAsync(default, default));
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#task-21 .check-circle").Click();
+        Assert.Contains("task-done", page.Find("#task-21").ClassList);
+
+        message.WaitForElement("#undo-button").Click();
+
+        page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
+        Assert.Empty(message.FindAll("#undo-message"));
+        Assert.Empty(Server.CallsTo<ITaskUndoService>(service => service.UndoAsync(default, default)));
+
+        changing.SetResult(new StatusChangeResult { UndoToken = TOKEN, Status = WorkStatus.Done });
+        message.WaitForAssertion(() => Assert.Equal(TOKEN, Assert.Single(Server.Sent<ITaskUndoService, Guid>(service => service.UndoAsync(default, default)))));
+        Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList);
+        undoing.SetResult(null);
+        page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
+    }
+
+    [Fact]
+    public void A_refused_Undo_shows_the_task_completed_again_and_says_why()
+    {
+        UseLanguage("en");
+        AnswerProject(WorkStatus.InProgress);
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        AnswerProject(WorkStatus.Done);
+        page.Find("#task-21 .check-circle").Click();
+        TaskCompletionSource<object?> undoing = Server.Hold<ITaskUndoService>(service => service.UndoAsync(default, default));
+        message.WaitForElement("#undo-button").Click();
+        page.WaitForAssertion(() => Assert.DoesNotContain("task-done", page.Find("#task-21").ClassList));
+
+        undoing.SetException(new RefusedException(Refusal.UndoExpired));
+
+        page.WaitForAssertion(() => Assert.Contains("task-done", page.Find("#task-21").ClassList));
+        message.WaitForAssertion(() => Assert.NotEmpty(message.FindAll("#undo-message [role=alert]")));
+    }
+
     [Theory]
     [InlineData("en", "Marked complete")]
     [InlineData("ar", "حُدّدت المهمة كمكتملة")]

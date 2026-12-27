@@ -1,13 +1,19 @@
 using Hasana.Application.Tasks;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Undo;
 
 internal sealed class UndoableAssignments(ITaskService tasks, IUndoOffers offers) : IUndoableAssignments
 {
-    public async Task AssignAsync(string taskName, AssignTaskForm form)
+    public Task AssignAsync(TaskAssignment asked)
     {
-        AssignmentChangeResult assigned = await tasks.AssignTaskAsync(form, CancellationToken.None);
-        if (assigned.UndoToken is not null)
-            offers.Offer(UndoOffer.OfAssignment(taskName, assigned));
+        return offers.OfferAsync(asked.AssigneeName is { Length: > 0 } name ? UndoOffer.OfAssignment(asked.TaskName, AssignmentChangeResult.Expected(name)) : null, SendAsync());
+
+        async Task<UndoOffer?> SendAsync()
+        {
+            AssignmentChangeResult assigned = await tasks.AssignTaskAsync(asked.Form, CancellationToken.None);
+            return assigned.UndoToken is null ? null : UndoOffer.OfAssignment(asked.TaskName, assigned);
+        }
     }
 }

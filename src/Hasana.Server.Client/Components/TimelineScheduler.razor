@@ -18,7 +18,7 @@
     [Parameter, EditorRequired]
     public TimelineScale Scale { get; set; } = null!;
 
-    /// <summary>The task on its way onto the calendar, which the pointer carries or whose day is being saved; null for none.</summary>
+    /// <summary>The task on its way onto the calendar, which the pointer carries; null for none.</summary>
     [Parameter]
     public TimelineLanding? Landing { get; set; }
 
@@ -26,9 +26,9 @@
     [Parameter]
     public EventCallback<TimelineLanding?> LandingChanged { get; set; }
 
-    /// <summary>Runs a save of what was dropped at a place, saying there when it could not be saved.</summary>
+    /// <summary>Shows a task on its new dates at once and saves the change, saying at the place it was dropped when that could not be saved.</summary>
     [Parameter, EditorRequired]
-    public Func<Func<Task>, TimelinePoint, Task> Save { get; set; } = null!;
+    public Func<DatesChange, DateRange, TimelinePoint, Task> Save { get; set; } = null!;
 
     /// <summary>Runs with a task that stays still when someone tries to drag it.</summary>
     [Parameter]
@@ -45,24 +45,10 @@
 
         TimelineLanding landing = new(task, drag.Day is { } day ? Scale.NearestInReach(day) : null, drag.Stage == TimelineDragStage.Moved, drag.Point);
         bool isLanding = drag.Stage == TimelineDragStage.Dropped && landing.Due is not null;
-        await LandingChanged.InvokeAsync(landing.IsHeld || isLanding ? landing : null);
+        await LandingChanged.InvokeAsync(landing.IsHeld ? landing : null);
         if (isLanding)
-            await LandAsync(landing);
+            await Save(DatesChange.Of(task.Row, ChangeDatesForm.ForDueDate(task.Row.Id, landing.Due)), new DateRange(null, landing.Due), landing.At);
         else if (drag.Stage == TimelineDragStage.Refused)
             await OnRefused.InvokeAsync(landing);
-    }
-
-    /// <summary>Saves the day of <paramref name="landing" />, which stays marked until then.</summary>
-    private async Task LandAsync(TimelineLanding landing)
-    {
-        try
-        {
-            await Save(() => UndoableDates.ChangeAsync(landing.Task.Row.Name, ChangeDatesForm.ForDueDate(landing.Task.Row.Id, landing.Due)), landing.At);
-        }
-        finally
-        {
-            if (ReferenceEquals(Landing, landing))
-                await LandingChanged.InvokeAsync(null);
-        }
     }
 }

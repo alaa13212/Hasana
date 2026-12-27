@@ -150,7 +150,7 @@
 
         _isWatched = true;
         if (IsNew)
-            await Elements.FocusAsync(TITLE_ID);
+            await Elements.PutCaretBackAsync(TITLE_ID);
 
         DisposeWithComponent(await Document.WatchLeftAsync(_title.AbandonAsync));
         DisposeWithComponent(await Document.WatchHiddenAsync(_title.SaveAsync));

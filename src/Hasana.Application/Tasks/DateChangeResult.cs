@@ -42,6 +42,12 @@ public sealed record DateChangeResult
         IsMilestone = task.IsMilestone,
     };
 
+    /// <summary>What moving a task's own dates, is expected to give, before the server says what it shifts and what undoes it.</summary>
+    public static DateChangeResult Expected(DateMove start, DateMove due) => new() { Start = start, Due = due };
+
+    /// <summary>This change as that of a Milestone, or of a plain task.</summary>
+    public DateChangeResult Marked(bool isMilestone) => this with { IsMilestone = isMilestone };
+
     /// <summary>The result of a change that moved dependents alone.</summary>
     public static DateChangeResult OfShifts(DateShiftReadout shifts) => NONE.WithShifts(shifts);
 

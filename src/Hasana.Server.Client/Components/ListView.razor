@@ -233,7 +233,7 @@
         @foreach (TaskRow task in ShownNow(tasks))
         {
             TaskRowInputs inputs = InputsOf(task, today) with { Rights = _editing?.RightsTo(task), Subtasks = AreSubtasksShown(task) ? new ReadSource(Source, OpenTaskId) : null };
-            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OpenAsync(task)">
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" data-opens-task="@OpenedId(task)" @onclick="() => OpenAsync(task)">
                 <RenderedOnChange Inputs="inputs" Context="row">
                     <div class="list-row cursor-pointer">
                         <div class="task-cell-name">

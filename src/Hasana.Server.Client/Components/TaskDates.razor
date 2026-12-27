@@ -92,7 +92,7 @@ else
     /// <summary>Shows <paramref name="dates" /> at once, saves them as <paramref name="form" /> asks and offers to undo it.</summary>
     private void Send(ChangeDatesForm form, DateRange dates)
     {
-        string taskName = Detail.Name;
-        Change(task => task.Dated(dates.End is null ? null : dates.Start, dates.End), () => UndoableDates.ChangeAsync(taskName, form));
+        DatesChange change = new(Detail.Name, form, Dated.Dates, Detail.IsMilestone);
+        Change(task => task.Dated(dates.End is null ? null : dates.Start, dates.End), () => UndoableDates.ChangeAsync(change));
     }
 }

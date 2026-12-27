@@ -40,12 +40,12 @@
             {
                 @Messages
             }
-            <CalendarView Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+            <CalendarView MakeAtOnce="MakeOnCalendarAsync" Source="source" AddForm="@(team.Rights.Role is null ? null : MyCalendarAdd.FORM)" AddAtOnce="AddOnCalendarAsync" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
                           OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
         }
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
+        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" FindProject="CalendarProjectOf" OnClose="Close" OnOpen="Open" OnMade="FollowOnCalendarAsync" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 

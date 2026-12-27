@@ -14391,4 +14391,7 @@
   <data name="RowMenuNothing" xml:space="preserve">
     <value>Nothing to do here</value>
   </data>
+  <data name="NotUndone" xml:space="preserve">
+    <value>Your last change was not undone: {0}</value>
+  </data>
 </root>

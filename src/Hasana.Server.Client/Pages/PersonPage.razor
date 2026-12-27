@@ -121,7 +121,7 @@ else
             }
         </ChildContent>
         <Pane>
-            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
+            <OpenTaskPane @ref="_pane" TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" FindProject="ProjectOf" OnClose="Close" OnOpen="Open" OnMade="made => _page.FollowRowAsync(RowChange.From(made), made.Sending)" OnChanged="ReloadAsync"/>
         </Pane>
     </PaneLayout>
 }

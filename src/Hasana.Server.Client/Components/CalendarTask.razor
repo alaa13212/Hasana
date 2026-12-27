@@ -15,7 +15,7 @@
     {
         <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="Task.CanComplete" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
     }
-    <button id="@($"{IdPrefix}task-{Task.Key}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
+    <button id="@($"{IdPrefix}task-{Task.Key}")" type="button" data-opens-task="@(Task.Row.IsBeingAdded ? null : Task.Row.Id)" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
             commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
         <span class="calendar-task-text">
             <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>

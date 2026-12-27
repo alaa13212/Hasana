@@ -93,7 +93,8 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
 
         home.WaitForElement(TITLE);
         Assert.Equal([untitled], TitlesOf(home));
-        Assert.Contains(TITLE[1..], _elements.Focused);
+        Assert.Equal([TITLE[1..]], _elements.Focused.Where(id => id == TITLE[1..]));
+        Assert.Equal([TITLE[1..]], _elements.CaretsPutBack);
         AssertFitsAPhone(home);
     }
 

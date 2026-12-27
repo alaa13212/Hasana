@@ -86,7 +86,7 @@
 
     /// <summary>Changes the dates of <paramref name="task" /> to <paramref name="dates" /> as <paramref name="form" /> asks and offers to undo it.</summary>
     public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form, DateRange dates) =>
-        ActAsync(() => ShowAndSendAsync(new RowChange(task.Id, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(task.Name, form)), shouldReload: false);
+        ActAsync(() => ShowAndSendAsync(new RowChange(task.Id, row => row.Dated(dates.Start, dates.End)), () => UndoableDates.ChangeAsync(DatesChange.Of(task, form))), shouldReload: false);
 
     protected override void OnInitialized() => IsAwaitingRights = ShouldAwaitRights;
 
@@ -96,7 +96,7 @@
         return firstRender && IsAwaitingRights ? ShowWhenLateAsync() : Task.CompletedTask;
     }
 
-    private Task MakeAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => ShowAndSendAsync(new RowChange(asked.Form.TaskId, asked.RowOnceMade ?? (row => row)), () => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form))), shouldReload: false);
+    private Task MakeAsync(TaskAssignment asked) => ActAsync(() => _forms.OfferIfRequiredAsync(asked, () => ShowAndSendAsync(new RowChange(asked.Form.TaskId, asked.RowOnceMade ?? (row => row)), () => UndoableAssignments.AssignAsync(asked))), shouldReload: false);
 
     private Task ShowAndSendAsync(RowChange change, Func<Task> send) => MakeAtOnce is null ? send() : MakeAtOnce(change, send);
 

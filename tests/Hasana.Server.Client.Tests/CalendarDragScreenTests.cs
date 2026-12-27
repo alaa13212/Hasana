@@ -357,6 +357,41 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     }
 
     [Fact]
+    public async Task A_task_added_on_a_day_shows_there_before_the_server_answers_and_opens_only_then()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+
+        await AddOnTenthAsync(page, "Ink the hero");
+
+        Assert.Empty(page.FindAll(".calendar-adding"));
+        AngleSharp.Dom.IElement added = page.FindAll("#calendar .calendar-task").Single(task => task.TextContent.Contains("Ink the hero", StringComparison.Ordinal));
+        added.QuerySelector(".calendar-task-open")!.Click();
+        Assert.Empty(page.FindAll("#task-pane"));
+
+        adding.SetResult(50);
+        page.WaitForAssertion(() => Assert.DoesNotContain("Ink the hero", page.Find("#calendar").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_refused_task_leaves_its_day_and_gives_back_what_was_typed()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<long> adding = Server.Hold<ITaskService, long>(service => service.QuickAddAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(CALENDAR_PATH);
+        await AddOnTenthAsync(page, "Ink the hero");
+        Server.Hold<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+
+        adding.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+
+        page.WaitForAssertion(() => Assert.Equal("Ink the hero", page.Find(NEW_NAME).GetAttribute("value")));
+        Assert.Equal("--day: 4", page.Find(".calendar-adding").GetAttribute("style"));
+        Assert.DoesNotContain(page.FindAll("#calendar .calendar-task"), task => task.TextContent.Contains("Ink the hero", StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+    }
+
+    [Fact]
     public async Task Escape_and_turning_the_page_away_from_the_day_give_up_adding()
     {
         UseLanguage("en");
@@ -408,4 +443,11 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     private Task DragAsync(IRenderedComponent<ProjectPage> page, CalendarDrag drag) => page.InvokeAsync(() => _dragging.DragOnCalendarAsync(drag));
 
     private IReadOnlyList<ChangeDatesForm> Sent() => Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default));
+
+    private static async Task AddOnTenthAsync(IRenderedComponent<ProjectPage> page, string name)
+    {
+        await page.Find(ADD_TENTH).ClickAsync();
+        await page.Find(NEW_NAME).ChangeAsync(name);
+        await page.Find(".calendar-adding form").SubmitAsync();
+    }
 }

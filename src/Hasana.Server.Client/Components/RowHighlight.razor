@@ -14,7 +14,7 @@
     <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row is { IsTask: false, Actions.Count: > 0 }) ? "" : null)" data-selectable="@(Rows.Any(row => row.IsSelectable) ? "" : null)"></span>
 }
 <RowSelection @ref="_selection" Rows="Rows" Place="Place" MakeAtOnce="MakeAtOnce" PutAway="PutAway" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OpenMenuAsync="OpenMenuAsync" OnOne="ActOnOneAsync" OnChanged="OnChanged"/>
-<RowActions @ref="_actions" MakeAtOnce="MakeAtOnce" OnChanged="OnChanged"/>
+<RowActions @ref="_actions" OnChanged="OnChanged"/>
 <RowMenu @ref="_menu" Rows="this" OnDismissed="ReturnFocusAsync"/>
 
 @code {

@@ -101,7 +101,7 @@ public abstract class CalendarPageBase : NamedViewPageBase
     }
 
     /// <summary><paramref name="filter" /> as a view that shows tasks by their dates takes it: one with a completion window becomes All.</summary>
-    protected static TaskFilter? WithoutWindow(TaskFilter? filter) => filter is null or TaskFilter.Incomplete ? filter : TaskFilter.All;
+    internal static TaskFilter? WithoutWindow(TaskFilter? filter) => filter is null or TaskFilter.Incomplete ? filter : TaskFilter.All;
 
     /// <summary>Shows the tasks <paramref name="filter" /> lets through, which the address then holds in a Calendar view and wherever it held one before.</summary>
     protected virtual Task PickCompletionFilterAsync(TaskFilter filter)

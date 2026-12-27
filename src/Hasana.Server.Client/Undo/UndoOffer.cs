@@ -2,6 +2,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Workload;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Components;
 
 namespace Hasana.Server.Client.Undo;
 
@@ -14,7 +15,7 @@ public sealed record UndoOffer
     /// <summary>What the change of an arrangement or of a Selection, or a merge, did, in words; null for another change of a task.</summary>
     public string? Words { get; init; }
 
-    /// <summary>Puts back what the change of an arrangement took away, or undoes <see cref="UndoToken" /> on a list that shows it at once; null when the first took nothing, and for any other change of a task.</summary>
+    /// <summary>Puts back what the change of an arrangement took away; null when it took nothing, and for a change of a task.</summary>
     public Func<Task>? PutBack { get; init; }
 
     /// <summary>The names of the person's own Rules that need fixing until the change is undone.</summary>
@@ -35,11 +36,26 @@ public sealed record UndoOffer
     /// <summary>The status given, when the change completed, reopened, declined or merged the task.</summary>
     public WorkStatus? Status { get; init; }
 
+    /// <summary>The change as the screens show it, which shows as undone at once; null for one that shows as undone once it is read again.</summary>
+    public SentChange? Change { get; init; }
+
+    /// <summary>The offer as the server answers the change, null for none; null when it did already.</summary>
+    public Task<UndoOffer?>? Answer { get; init; }
+
+    /// <summary>Whether undoing leaves the change and only takes back the shifts it made, as of a dependency.</summary>
+    public bool IsOfShiftsAlone { get; init; }
+
+    /// <summary>Runs with the undoing as it begins, which fails when it is refused; null for nothing.</summary>
+    public Func<Task, Task>? OnUndo { get; init; }
+
     /// <summary>Whether anything is offered to be undone.</summary>
-    public bool CanUndo => UndoToken is not null || PutBack is not null;
+    public bool CanUndo => UndoToken is not null || PutBack is not null || Answer is not null;
 
     /// <summary>An offer for a change of how the person arranged their Home page or My Tasks, which <paramref name="putBack" /> undoes; null for one that changed nothing.</summary>
     public static UndoOffer OfArrangement(string words, Func<Task>? putBack) => new() { Words = words, PutBack = putBack };
+
+    /// <summary>What undoes the change on the server, once that answered it; null for an offer of nothing to undo.</summary>
+    public async Task<Guid?> ReadTokenAsync() => UndoToken ?? (Answer is null ? null : (await Answer)?.UndoToken);
 
     /// <summary>An offer for a Date change or dependency shift.</summary>
     public static UndoOffer OfDates(string taskName, DateChangeResult change) =>

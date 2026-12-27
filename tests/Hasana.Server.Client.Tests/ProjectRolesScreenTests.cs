@@ -116,7 +116,7 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_refused_role_goes_back_to_the_words_it_had()
+    public void A_refused_role_opens_its_box_with_the_words_typed_and_keeps_those_it_had()
     {
         Server.Refuse<IProjectRoleService>(service => service.SetRoleAsync(default!, default), Refusal.ProjectChangeNotAllowed);
         Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
@@ -124,8 +124,44 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
 
         page.Rename("project-role-9", "Direction");
 
-        Assert.Equal("Design", page.Find("#project-role-9").TextContent.Trim());
+        Assert.Equal("Direction", page.Find("#project-role-9-name").GetAttribute("value"));
         Assert.Single(page.FindAll("#project-roles-card [role=alert]"));
+        page.Find("#project-role-9-name").KeyDown("Escape");
+        Assert.Equal("Design", page.Find("#project-role-9").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_refused_new_role_opens_its_box_with_the_words_typed_which_can_be_sent_again()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        Server.Refuse<IProjectRoleService>(service => service.SetRoleAsync(default!, default), Refusal.ProjectChangeNotAllowed);
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [new ProjectRoleView(HUDA, "Design")] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+
+        page.EnterName("project-role-8-name", "Copy");
+
+        Assert.Contains("Mona", page.Find("#project-roles").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Copy", page.Find("#project-role-8-name").GetAttribute("value"));
+        page.EnterName("project-role-8-name", "Copy");
+        Assert.Equal(["Copy", "Copy"], Server.Sent<IProjectRoleService, ProjectRoleForm>(service => service.SetRoleAsync(default!, default)).Select(form => form.Label));
+    }
+
+    [Fact]
+    public void The_first_role_refused_later_opens_its_box_with_the_words_typed()
+    {
+        Server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), new[] { MONA });
+        TaskCompletionSource<object?> giving = Server.Hold<IProjectRoleService>(service => service.SetRoleAsync(default!, default));
+        Shows(DefaultServerAnswers.LAUNCH_OVERVIEW with { Roles = [] });
+        IRenderedComponent<ProjectPage> page = Show();
+        page.Pick("add-project-role", 0);
+        page.EnterName("project-role-8-name", "Copy");
+        Assert.Empty(page.FindAll("#project-role-8-name"));
+
+        giving.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+
+        page.WaitForAssertion(() => Assert.Equal("Copy", page.Find("#project-role-8-name").GetAttribute("value")));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#project-roles-card [role=alert]")));
     }
 
     [Theory]

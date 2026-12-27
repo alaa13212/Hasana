@@ -10,6 +10,7 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     private readonly List<Func<Task>> _leftWatchers = new();
     private readonly List<Func<Task>> _shownWatchers = new();
     private readonly List<Action<string, string>> _pressedLinkWatchers = new();
+    private readonly List<Action<string, bool>> _nearedWatchers = new();
     private readonly List<Func<bool, Task>> _phoneWatchers = new();
 
     public int Watchers => _watchers.Count + _leftWatchers.Count;
@@ -70,6 +71,12 @@ internal sealed class StubBrowserDocument : IBrowserDocument
     {
         _pressedLinkWatchers.Add(pressed);
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _pressedLinkWatchers.Remove(pressed)));
+    }
+
+    public Task<IAsyncDisposable> WatchNearedAsync(Action<string, bool> neared)
+    {
+        _nearedWatchers.Add(neared);
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _nearedWatchers.Remove(neared)));
     }
 
     public Task<bool> IsNarrowAsync() => Task.FromResult(IsNarrow);
