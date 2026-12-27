@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listen } from "../../wwwroot/js/selecting.js";
+import { listen, listenForMenus } from "../../wwwroot/js/selecting.js";
 
 const ROW = { id: "task-1", parentElement: null };
 
@@ -18,10 +18,12 @@ function rightClick(target, { shiftKey = false, pointerType = "mouse", beneath =
     globalThis.window = new EventTarget();
     globalThis.document = { querySelectorAll: () => [], elementsFromPoint: () => [target, ...beneath] };
     Object.defineProperty(globalThis, "navigator", { value: { platform: "Win32" }, configurable: true });
-    listen({ invokeMethodAsync: (_, place) => asked.push(place) }).mark([ROW.id], []);
+    const listener = listen({ invokeMethodAsync: (_, place) => asked.push(place) });
+    listener.mark([ROW.id], []);
     const event = Object.assign(new Event("contextmenu", { cancelable: true }), { shiftKey, pointerType, clientX: 7, clientY: 9 });
     Object.defineProperty(event, "target", { value: target });
     window.dispatchEvent(event);
+    listener.remove();
     return { asked, isShut: event.defaultPrevented };
 }
 
@@ -46,4 +48,70 @@ test("a right click beside an open row menu goes to the row under it, or closes 
     assert.equal(backdrop.clicks, 0);
     assert.deepEqual(rightClick(backdrop, { beneath: [elementIn([], null)] }), { asked: [], isShut: true });
     assert.equal(backdrop.clicks, 1);
+});
+
+/** Sends the window an event of a finger on the target; whether the page kept it from the browser. */
+function touch(type, target, clientY = 9) {
+    const event = Object.assign(new Event(type, { cancelable: true }), { pointerType: "touch", isPrimary: true, clientX: 7, clientY });
+    Object.defineProperty(event, "target", { value: target });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+}
+
+/** Listens for the menu of the row, with timers that the test moves on; what was asked for. */
+function listenToFinger(t) {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const asked = [];
+    globalThis.window = new EventTarget();
+    globalThis.document = { querySelectorAll: () => [] };
+    const listener = listen({ invokeMethodAsync: (_, place) => asked.push(place) });
+    listener.mark([ROW.id], []);
+    t.after(() => listener.remove());
+    return asked;
+}
+
+test("a finger that rests on a row asks for its menu, and lifting it opens nothing", t => {
+    const asked = listenToFinger(t);
+    const name = elementIn(["a", ".row-link"]);
+    touch("pointerdown", name);
+    t.mock.timers.tick(499);
+    assert.deepEqual(asked, []);
+    t.mock.timers.tick(1);
+    assert.deepEqual(asked, [{ elementId: "task-1", left: 7, top: 9 }]);
+    touch("pointerup", name);
+    assert.equal(touch("click", name), true);
+    assert.equal(touch("click", name), false);
+});
+
+test("a finger that taps, moves, scrolls or rests on the like button asks for no menu", t => {
+    const asked = listenToFinger(t);
+    const row = elementIn([]);
+    for (const [type, clientY] of [["pointerup", 9], ["pointermove", 30], ["scroll", 9], ["pointercancel", 9]]) {
+        touch("pointerdown", row);
+        touch(type, row, clientY);
+        t.mock.timers.tick(1000);
+    }
+
+    touch("pointerdown", elementIn([".like"]));
+    t.mock.timers.tick(1000);
+    assert.deepEqual(asked, []);
+});
+
+test("a right click on a task of a page without rows to select tells which task it is, and none outside what the page names", () => {
+    const task = { id: "timeline-task-7", dataset: { opensTask: "7" }, parentElement: null, contains: () => true, matches: () => false };
+    task.closest = selector => ["[data-opens-task]", "[id]"].includes(selector) ? task : null;
+    const askWithin = id => {
+        const asked = [];
+        globalThis.window = new EventTarget();
+        globalThis.document = { getElementById: named => named === "timeline-scroll" ? { contains: element => element === task } : null };
+        const listener = listenForMenus({ invokeMethodAsync: (_, place) => asked.push(place) }, [id]);
+        const event = Object.assign(new Event("contextmenu", { cancelable: true }), { shiftKey: false, pointerType: "mouse", clientX: 7, clientY: 9 });
+        Object.defineProperty(event, "target", { value: task });
+        window.dispatchEvent(event);
+        listener.remove();
+        return { asked, isShut: event.defaultPrevented };
+    };
+
+    assert.deepEqual(askWithin("timeline-scroll"), { asked: [{ elementId: "timeline-task-7", taskId: 7, left: 7, top: 9 }], isShut: true });
+    assert.deepEqual(askWithin("home"), { asked: [], isShut: false });
 });

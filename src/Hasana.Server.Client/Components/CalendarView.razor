@@ -127,10 +127,15 @@
 </Modal>
 <CalendarPhone IsFiltered="IsFiltered" IsReading="IsReading" Weeks="_weeks" Day="_place.Day" Unscheduled="AgendaEntry.ListOf(_contents.Unscheduled)" TaskIdsInConflict="Source.TaskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnOpen="OpenAsync"/>
 
+<TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="OpenAsync" OnChanged="OnChanged"/>
+
 @code {
     private const string DAY_DIALOG_ID = "calendar-day-list";
     private const string ADD_ID = "calendar-add";
     private const string UNSCHEDULED_ID = "calendar-unscheduled";
+
+    /// <summary>The element ids of what holds the tasks of the calendar, whether wide or on a phone.</summary>
+    private static readonly IReadOnlyList<string> MENUS_WITHIN = ["calendar", UNSCHEDULED_ID, CalendarPhone.ID];
 
     private static readonly IReadOnlyList<CalendarSpan> SPANS = Enum.GetValues<CalendarSpan>();
 
@@ -314,6 +319,12 @@
         _isListOpen = isOpen;
         return OnListOpen.InvokeAsync(isOpen);
     }
+
+    /// <summary>What the calendar tells of the task with <paramref name="taskId" />.</summary>
+    private ToldTask? FindTold(long taskId) =>
+        _contents.Tasks.Concat(_contents.Unscheduled).FirstOrDefault(task => task.Row.Id == taskId && task.Owed is null) is { } shown && ToldTask.Of(shown.Row, shown.ProjectId ?? Source.ProjectId) is { } told
+            ? told with { CanChange = shown.CanComplete }
+            : null;
 
     /// <summary>The name of the month shown, or the first and last days of the week.</summary>
     private string Heading(WorkingCalendar calendar) => IsWeek

@@ -643,10 +643,10 @@
                 await RequestStatusAsync(statusOf(standing));
                 return true;
             case { ControlId: null } when action.Is(TaskAction.COPY_LINK):
-                await QuickActions.RunAsync(action, standing);
+                await QuickActions.RunAsync(new AskedAction(action, standing));
                 return true;
             case { ControlId: null }:
-                Make(MadeBy(action, standing), () => QuickActions.RunAsync(action, standing));
+                Make(MadeBy(action, standing), () => QuickActions.RunAsync(new AskedAction(action, standing)));
                 return true;
             case { ControlId: GiveVerdict.FIELD_ID } when standing.AnswerableDeliverableId is { } deliverableId:
                 await Elements.FocusAsync(GiveVerdict.ApproveIdOf(deliverableId));

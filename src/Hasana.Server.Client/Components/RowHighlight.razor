@@ -120,7 +120,7 @@
         if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
         {
             if (TaskAction.Of(shortcut) is { } onTask && (!onTask.IsForOpenTaskOnly || Selection.Has(current)))
-                await _actions.ActAsync(current, onTask);
+                await ActOnRowAsync(current, onTask);
 
             return;
         }
@@ -202,7 +202,13 @@
     private Task ReturnFocusAsync() => Browser.HighlightAsync(_elementId, true);
 
     /// <summary>Runs <paramref name="shortcut" />, which works on one task at a time, on the only one selected.</summary>
-    private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? _actions.ActAsync(only, action) : Task.CompletedTask;
+    private Task ActOnOneAsync(Shortcut shortcut) => TaskAction.Of(shortcut) is { } action && Selection.Rows is [{ } only] ? ActOnRowAsync(only, action) : Task.CompletedTask;
+
+    /// <summary>Runs <paramref name="action" /> on the task of <paramref name="row" />, by what the row tells when that allows it.</summary>
+    private Task ActOnRowAsync(ShortcutTarget row, TaskAction action) =>
+        row.Told is { } told && action.IsToldBy(told) && TaskStanding.Of(told) is var standing && action.IsAllowed(standing)
+            ? _actions.ActAsync(row, action.NamedFor(standing), standing)
+            : _actions.ActAsync(row, action);
 
     /// <summary>Runs <paramref name="shortcut" /> on what is selected, and highlights the row that follows when that took all of it off the page.</summary>
     private async Task ActOnSelectedAsync(ISelectedRows selected, Shortcut shortcut)

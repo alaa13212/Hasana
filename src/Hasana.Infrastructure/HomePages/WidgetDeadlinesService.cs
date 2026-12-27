@@ -118,7 +118,7 @@ internal sealed class WidgetDeadlinesService(
         WidgetDeadline? ItemOf(Entry entry) => entry.Kind switch
         {
             DeadlineKind.Task or DeadlineKind.Milestone => taskRows.GetValueOrDefault(entry.ItemId) is { } row
-                ? WidgetDeadline.OfTask(row, new WidgetDeadlineTask(taskTeams.GetValueOrDefault(row.Id, string.Empty), pages.GetValueOrDefault(row.Id)?.PageProjectName, changeable.Contains(row.Id)))
+                ? WidgetDeadline.OfTask(row, new WidgetDeadlineTask(taskTeams.GetValueOrDefault(row.Id, string.Empty), pages.GetValueOrDefault(row.Id)?.PageProjectName, changeable.Contains(row.Id)) { ProjectId = pages.GetValueOrDefault(row.Id)?.PageProjectId })
                 : null,
             DeadlineKind.TargetFinish or DeadlineKind.ProjectStatusUpdate => projects.GetValueOrDefault(entry.ItemId) is { } project ? WidgetDeadline.Of(project, (entry.Kind, entry.Day)) : null,
             _ => goals.GetValueOrDefault(entry.ItemId) is { } goal ? WidgetDeadline.Of(goal, (entry.Kind, entry.Day)) : null,

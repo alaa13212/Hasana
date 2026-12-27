@@ -12,10 +12,10 @@ public interface IPaletteActions
     Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId);
 
     /// <summary>What is known at once of the actions on what is selected of <paramref name="rows" />, else on the highlighted one, with the others awaited.</summary>
-    PaletteGroup ListActsOn(IShortcutRows rows);
+    PaletteGroup ListActsOn(IMenuRows rows);
 
     /// <summary>Reads the actions that what is selected of <paramref name="rows" /> allows, else the highlighted one; the row's own are left when its task is refused.</summary>
-    Task<PaletteGroup> ReadActsOnAsync(IShortcutRows rows, long? personId);
+    Task<PaletteGroup> ReadActsOnAsync(IMenuRows rows, long? personId);
 
     /// <summary>Reads what the person may create.</summary>
     Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken);

@@ -77,10 +77,15 @@ public abstract class ShortcutContextBase : LocalisedContextBase
     }
 
     /// <summary>Shows the page of <paramref name="detail" />, or of the Launch project, with one task in it.</summary>
-    private protected IRenderedComponent<ProjectPage> ShowProject(ProjectDetail? detail = null)
+    private protected IRenderedComponent<ProjectPage> ShowProject(ProjectDetail? detail = null) => ShowProject(detail ?? DefaultServerAnswers.LAUNCH_DETAIL, new TaskRow(TASK, "Set up the rig", WorkStatus.ToDo, 0));
+
+    /// <summary>Shows the page of the Launch project with what <paramref name="change" /> makes of its one task.</summary>
+    private protected IRenderedComponent<ProjectPage> ShowProject(Func<TaskRow, TaskRow> change) => ShowProject(DefaultServerAnswers.LAUNCH_DETAIL, change(new TaskRow(TASK, "Set up the rig", WorkStatus.ToDo, 0)));
+
+    private IRenderedComponent<ProjectPage> ShowProject(ProjectDetail detail, TaskRow task)
     {
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            (detail ?? DefaultServerAnswers.LAUNCH_DETAIL) with { Sections = [new SectionView(null, null, [new TaskRow(TASK, "Set up the rig", WorkStatus.ToDo, 0)])] });
+            detail with { Sections = [new SectionView(null, null, [task])] });
         return Clicking(RenderSignedIn<ProjectPage>(ME, parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH)));
     }
 

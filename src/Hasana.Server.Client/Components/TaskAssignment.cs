@@ -10,4 +10,7 @@ public sealed record TaskAssignment(string TaskName, AssignTaskForm Form)
 
     /// <summary>The name of the person it goes to; null for none or when that is not known.</summary>
     public string? AssigneeName { get; init; }
+
+    /// <summary>Says, while the change shows already, whether it is still to be sent; null to send it at once.</summary>
+    public Func<Task<bool>>? ConfirmAsync { get; init; }
 }

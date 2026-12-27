@@ -7,6 +7,10 @@ namespace Hasana.Server.Client.Tests;
 internal sealed class StubBrowserSelecting : IBrowserSelecting
 {
     private ISelectableRows? _rows;
+    private IRowMenus? _menus;
+
+    /// <summary>The element ids of the lists and views whose tasks have a menu.</summary>
+    public IReadOnlyList<string> MenusWithin { get; private set; } = [];
 
     /// <summary>The element ids of the rows whose clicks are listened to.</summary>
     public IReadOnlyList<string> RowIds { get; private set; } = [];
@@ -18,6 +22,13 @@ internal sealed class StubBrowserSelecting : IBrowserSelecting
     {
         _rows = rows;
         return Task.FromResult<IRowMarks>(new Marks(this));
+    }
+
+    public Task<IAsyncDisposable> ListenForMenusAsync(IRowMenus menus, IReadOnlyList<string> within)
+    {
+        _menus = menus;
+        MenusWithin = within;
+        return Task.FromResult<IAsyncDisposable>(new Marks(this));
     }
 
     /// <summary>Clicks each row with Ctrl.</summary>
@@ -34,7 +45,7 @@ internal sealed class StubBrowserSelecting : IBrowserSelecting
     public Task ClickAsync() => _rows!.EndAsync();
 
     /// <summary>Clicks a row with the right button.</summary>
-    public Task AskMenuAsync(RowMenuPlace place) => _rows!.ShowMenuAsync(place);
+    public Task AskMenuAsync(RowMenuPlace place) => (_menus ?? _rows!).ShowMenuAsync(place);
 
     private sealed class Marks(StubBrowserSelecting mouse) : IRowMarks
     {

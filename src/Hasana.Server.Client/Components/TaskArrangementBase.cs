@@ -169,7 +169,15 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected bool CanComplete(TaskRow task) => !task.IsBeingAdded && (Detail.CanEdit || (Me is not null && task.Assignee?.Id == Me.Id));
 
     /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
-    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsTask = true, IsOpen = task.Id == OpenTaskId };
+    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id))
+    {
+        IsTask = true,
+        IsOpen = task.Id == OpenTaskId,
+        Told = ToldTask.Of(task, Detail.Id) is { } told ? told with { CanChange = CanComplete(task), Rights = RightsTo(task) } : null,
+    };
+
+    /// <summary>What the reader may change of the assignee and dates of <paramref name="task" />; null while that is not known.</summary>
+    protected virtual TaskRowRights? RightsTo(TaskRow task) => null;
 
     /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
     protected ShortcutTarget Movable(ShortcutTarget row) =>

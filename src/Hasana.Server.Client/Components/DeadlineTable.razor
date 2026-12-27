@@ -11,7 +11,7 @@
             @if (item is { Task: { } task })
             {
                 <CompletionCheck Task="task" IdPrefix="deadline-" CanEdit="item.CanChange" OnToggle="isDone => OnStatus.InvokeAsync(StatusRequest.From(task, CompletionCheck.StatusOf(isDone)))"/>
-                <a id="@LinkIdOf(item)" class="row-link" href="@Home.PathOf(item.ItemId)" title="@item.Name" aria-current="@(IsOpen(item) ? "true" : null)" @onclick="() => OnOpenTask.InvokeAsync(LinkIdOf(item))"><UserText Text="@item.Name"/></a>
+                <a id="@LinkIdOf(item)" class="row-link" data-opens-task="@item.ItemId" href="@Home.PathOf(item.ItemId)" title="@item.Name" aria-current="@(IsOpen(item) ? "true" : null)" @onclick="() => OnOpenTask.InvokeAsync(LinkIdOf(item))"><UserText Text="@item.Name"/></a>
             }
             else
             {

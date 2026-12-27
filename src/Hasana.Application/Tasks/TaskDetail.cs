@@ -91,6 +91,19 @@ public sealed record TaskDetail(
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
 
+    /// <summary>What <paramref name="told" /> says of its task, with no completing by hand where a review or a decision may stand in the way.</summary>
+    public static TaskDetail Of(ToldTask told)
+    {
+        TaskRow row = told.Row;
+        return new TaskDetail(row.Id, told.ProjectId, null, null, row.Name, string.Empty, string.Empty, row.Status, told.CanChange, [], row.Assignee, told.Rights is { CanAssign: true }, [], [], [], [],
+            IsFollowing: false, CanAddToProject: false, TaskDependencies.None with { OpenBlockingCount = row.OpenBlockingCount }, Review: row.IsReviewed ? WorkReviewView.Empty : null,
+            IsToReassign: row.IsToReassign, DueDate: row.DueDate, CanEditDueDate: told.Rights is { CanChangeDates: true }, IsLate: row.IsLate, StatusName: row.StatusName, StartDate: row.StartDate, IsMilestone: row.IsMilestone)
+        {
+            Likes = row.Likes,
+            CompletionRefusal = row.IsReviewed || row.Status.IsOnReviewPath() ? Refusal.ReviewOrDecisionOpen : null,
+        };
+    }
+
     /// <summary>The pane of <paramref name="task" />, whose people, assignee team and hand-offs are loaded, with what <paramref name="readout" /> holds.</summary>
     public static TaskDetail From(TaskItem task, TaskDetailReadout readout)
     {

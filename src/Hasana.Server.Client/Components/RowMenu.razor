@@ -15,16 +15,20 @@
 {
     <div class="row-menu" style="@(string.Create(CultureInfo.InvariantCulture, $"--pointer-left: {place.Left}px; --pointer-top: {place.Top}px"))">
         <MenuBackdrop IsOverPage="true" OnClick="DismissAsync"/>
-        <div id="@ID" popover="manual" data-closes-on-escape="true" class="dropdown-content action-menu" role="group" tabindex="-1" aria-label="@Label" aria-busy="@(_acts.AwaitedCount > 0 ? "true" : null)" @onkeydown="DismissOnEscapeAsync">
+        <div id="@ID" popover="manual" data-closes-on-escape="true" data-phone-sheet class="dropdown-content action-menu" role="group" tabindex="-1" aria-label="@Label" aria-busy="@(_acts.AwaitedCount > 0 ? "true" : null)" @onkeydown="DismissOnEscapeAsync">
             @if (_acts.Count is not null)
             {
                 <p class="menu-heading">@Label</p>
+            }
+            else if (_acts.ItemName is { } name)
+            {
+                <p class="sheet-menu-name"><UserText Text="@name"/></p>
             }
             @foreach (PaletteEntry entry in _acts.Entries.OrderBy(IsDanger))
             {
                 @if (entry.Href is { } href)
                 {
-                    <a @key="entry.Key" id="@IdOf(entry)" class="btn btn-ghost" href="@href" target="_blank" rel="noopener" @onclick="Close"><Icon Name="entry.Icon" Class="size-4"/>@entry.Label</a>
+                    <a @key="entry.Key" id="@IdOf(entry)" class="btn btn-ghost" href="@href" target="_blank" rel="noopener" @onclick="DismissAsync"><Icon Name="entry.Icon" Class="size-4"/>@entry.Label</a>
                 }
                 else
                 {
@@ -66,9 +70,9 @@
 
     /// <summary>The rows the menu acts on: what is selected of them, else the highlighted one.</summary>
     [Parameter, EditorRequired]
-    public IShortcutRows Rows { get; set; } = null!;
+    public IMenuRows Rows { get; set; } = null!;
 
-    /// <summary>Runs when the person closes the menu without picking anything.</summary>
+    /// <summary>Runs when the person closes the menu without picking anything, or opens the task in another tab.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnDismissed { get; set; }
 

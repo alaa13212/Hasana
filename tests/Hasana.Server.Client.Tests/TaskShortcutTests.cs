@@ -393,6 +393,18 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     }
 
     [Fact]
+    public async Task For_a_highlighted_row_a_key_shows_its_change_before_the_task_is_read()
+    {
+        Server.Hold<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        IRenderedComponent<ProjectPage> page = await ShowRowAsync();
+
+        _ = Keyboard.PressAsync(Shortcut.CompleteTask);
+
+        page.WaitForAssertion(() => Assert.Equal(nameof(WorkStatus.Done), page.Find($"#check-{TASK}").GetAttribute("data-status")));
+        Assert.Empty(Statuses());
+    }
+
+    [Fact]
     public async Task For_a_highlighted_row_that_waits_on_open_tasks_the_question_is_asked_in_the_pane()
     {
         Answer(MINE_TO_CHANGE with { Dependencies = Blocked() });

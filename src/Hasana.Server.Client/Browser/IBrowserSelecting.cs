@@ -8,7 +8,10 @@ public interface IBrowserSelecting
     /// <summary>
     ///     Tells <paramref name="rows" /> of a click with Ctrl, or Cmd on a Mac, or with Shift on a row or its name, which then opens nothing, and of
     ///     a plain click there while rows are marked. A finger never selects.
-    ///     A right click on a row asks for its menu, unless it lands on a link or a field, or Shift is held.
+    ///     A right click on a row, or the long press of a finger that drags nothing there, asks for its menu, unless it lands on a link or a field, or Shift is held.
     /// </summary>
     Task<IRowMarks> ListenAsync(ISelectableRows rows);
+
+    /// <summary>Tells <paramref name="menus" /> of a right click, or the long press of a finger, on a task inside the elements with the ids <paramref name="within" />, until the answer is disposed.</summary>
+    Task<IAsyncDisposable> ListenForMenusAsync(IRowMenus menus, IReadOnlyList<string> within);
 }

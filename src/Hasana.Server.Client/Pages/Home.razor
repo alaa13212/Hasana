@@ -23,7 +23,7 @@
 
 <PaneLayout>
     <ChildContent>
-        <div class="home">
+        <div id="@ID" class="home">
             <PageHeading Text="@Localizer["Home"]" Title="Greeting">
                 <Facts><p id="home-date">@Now.ToString(DATE_FORMAT, CultureInfo.CurrentCulture)</p></Facts>
                 <Actions>
@@ -92,6 +92,7 @@
                 }
             </WidgetGrid>
         </div>
+        <TaskMenus Within="MENUS_WITHIN" Find="FindTold" OnOpen="Open" OnChanged="RefreshAsync"/>
     </ChildContent>
     <Pane>
         <OpenTaskPane @ref="_pane" TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnMade="FollowAsync" OnChanged="RefreshAsync">
@@ -113,11 +114,15 @@
     /// <summary>Where the home page lives.</summary>
     public const string ROUTE = "/";
 
+    private const string ID = "home";
     private const string ADD_ID = "add-widget";
     private const string TASK_QUERY = "task";
     private const string DATE_FORMAT = "dddd, d MMMM";
     private const int AFTERNOON_HOUR = 12;
     private const int EVENING_HOUR = 17;
+
+    /// <summary>The element ids of what holds the tasks of the page.</summary>
+    private static readonly IReadOnlyList<string> MENUS_WITHIN = [ID];
 
     private readonly ShownWithChanges<WidgetArrangement> _changes;
     private StatusGuard _guard = null!;
@@ -385,6 +390,13 @@
         WidgetKind.WaitingOnOthers => _waiting?.Shown ?? [],
         _ => [],
     };
+
+    /// <summary>What the Widgets tell of the task with <paramref name="taskId" />; null when none tells enough.</summary>
+    private ToldTask? FindTold(long taskId)
+    {
+        IEnumerable<MyTaskRow> mine = [.. _attention?.Mine.YourMove ?? [], .. _waitingTasks?.Tasks.Select(task => task.Row) ?? []];
+        return mine.FirstOrDefault(row => row.Task.Id == taskId) is { } own && ToldTask.Of(own.Task, own.ProjectId) is { } told ? told with { CanChange = own.CanChange } : _deadlines?.FindTold(taskId);
+    }
 
     private void KeepLink(string linkId) => _openedLinkId = linkId;
 
