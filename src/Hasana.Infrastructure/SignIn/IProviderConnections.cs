@@ -23,8 +23,11 @@ internal interface IProviderConnections
     /// </summary>
     Task<OpenedProvider> OpenAsync(CancellationToken cancellationToken);
 
+    /// <summary>Opens <paramref name="provider" />, as <see cref="FindAsync" /> found it, as <see cref="OpenAsync(CancellationToken)" /> opens the connected one.</summary>
+    Task<OpenedProvider> OpenAsync(SignInProvider provider, CancellationToken cancellationToken);
+
     /// <summary>
-    ///     Opens the connected provider as <see cref="OpenAsync" /> does, with the configuration of <see cref="IStartConfiguration" />,
+    ///     Opens the connected provider as <see cref="OpenAsync(CancellationToken)" /> does, with the configuration of <see cref="IStartConfiguration" />,
     ///     to send a browser there.
     /// </summary>
     Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken);

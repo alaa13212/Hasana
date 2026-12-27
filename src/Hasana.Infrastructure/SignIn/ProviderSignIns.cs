@@ -72,7 +72,8 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        SessionSignIn signIn = new(SignInMethod.Provider, person.SessionVersion, identity.RefreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
+        ProviderRefreshToken? refreshToken = identity.RefreshToken is { } given ? new ProviderRefreshToken(opened.Provider.Issuer, given) : null;
+        SessionSignIn signIn = new(SignInMethod.Provider, person.SessionVersion, refreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
         if (ticket.Approval is { } asked && (asked.PersonId != person.Id || session.PersonId != person.Id))
             throw new RefusedException(Refusal.AgentSignInMismatch);
 

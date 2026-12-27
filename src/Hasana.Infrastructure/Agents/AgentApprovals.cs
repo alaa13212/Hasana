@@ -58,7 +58,8 @@ internal sealed class AgentApprovals(
             Resource = check.Resource,
             SignInMethod = signIn.Method,
             SessionVersion = signIn.Version,
-            EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null,
+            EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token.Value) : null,
+            ProviderIssuer = signIn.ProviderRefreshToken?.Issuer,
             GroupsReadAt = signIn.GroupsReadAt,
             ExpiresAt = now + AgentAuthorizationCode.LIFETIME,
         });

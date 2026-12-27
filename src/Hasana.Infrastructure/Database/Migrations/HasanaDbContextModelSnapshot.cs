@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227052611_NoteTaskVisits";
+    public override string LastMigrationId => "20261227164725_BindProviderTokensToIssuer";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -289,6 +289,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
 
+                b.Property<string>("ProviderIssuer")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("provider_issuer");
+
                 b.Property<string>("Resource")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -438,6 +443,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
+
+                b.Property<string>("ProviderIssuer")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("provider_issuer");
 
                 b.Property<string>("RefreshFamilyHash")
                     .IsRequired()

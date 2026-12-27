@@ -65,17 +65,23 @@ internal sealed class ProviderConnections(
     ///     refuses with <see cref="Refusal.NoSignInProvider" /> when none is connected and with <see cref="Refusal.ProviderSignInFailed" />
     ///     when the secret cannot be read.
     /// </summary>
-    public Task<OpenedProvider> OpenAsync(CancellationToken cancellationToken) => OpenWithAsync(client.DiscoverAsync, cancellationToken);
+    public async Task<OpenedProvider> OpenAsync(CancellationToken cancellationToken) => await OpenAsync(await RequireAsync(cancellationToken), cancellationToken);
+
+    /// <summary>Opens <paramref name="provider" />, as <see cref="FindAsync" /> found it, as <see cref="OpenAsync(CancellationToken)" /> opens the connected one.</summary>
+    public Task<OpenedProvider> OpenAsync(SignInProvider provider, CancellationToken cancellationToken) => OpenWithAsync(provider, client.DiscoverAsync, cancellationToken);
 
     /// <summary>
-    ///     Opens the connected provider as <see cref="OpenAsync" /> does, with the configuration of <see cref="IStartConfiguration" />,
+    ///     Opens the connected provider as <see cref="OpenAsync(CancellationToken)" /> does, with the configuration of <see cref="IStartConfiguration" />,
     ///     to send a browser there.
     /// </summary>
-    public Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken) => OpenWithAsync(startConfiguration.ReadAsync, cancellationToken);
+    public async Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken) =>
+        await OpenWithAsync(await RequireAsync(cancellationToken), startConfiguration.ReadAsync, cancellationToken);
 
-    private async Task<OpenedProvider> OpenWithAsync(Func<string, CancellationToken, Task<OpenIdConnectConfiguration>> readConfiguration, CancellationToken cancellationToken)
+    private async Task<SignInProvider> RequireAsync(CancellationToken cancellationToken) =>
+        await FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
+
+    private async Task<OpenedProvider> OpenWithAsync(SignInProvider provider, Func<string, CancellationToken, Task<OpenIdConnectConfiguration>> readConfiguration, CancellationToken cancellationToken)
     {
-        SignInProvider provider = await FindAsync(cancellationToken) ?? throw new RefusedException(Refusal.NoSignInProvider);
         string secret = SecretOf(provider);
         return new OpenedProvider(provider, await readConfiguration(provider.Issuer, cancellationToken), secret);
     }
