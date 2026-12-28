@@ -4,7 +4,6 @@
 @using Hasana.Application.Validation
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="template-fields-section" Heading="@Localizer["CustomFields"]">
@@ -24,7 +23,7 @@
         </FieldList>
         @if (IsFull)
         {
-            <p id="template-fields-full" class="field-hint">@Localizer.Name(ListLimit.OF_PROJECT_FIELDS.TooMany)</p>
+            <ListLimitNote Id="template-fields-full" Limit="ListLimit.OF_TEMPLATE_FIELDS"/>
         }
     </ChildContent>
 </PageSection>
@@ -34,7 +33,7 @@
     private IReadOnlyList<TemplateFieldForm>? _shown;
     private long _lastId;
 
-    private bool IsFull => _drafts.Count >= ListLimit.OF_PROJECT_FIELDS.MaxCount;
+    private bool IsFull => ListLimit.OF_TEMPLATE_FIELDS.IsReachedBy(_drafts.Count);
 
     /// <summary>The template's Custom fields, in the order they are offered.</summary>
     [Parameter, EditorRequired]

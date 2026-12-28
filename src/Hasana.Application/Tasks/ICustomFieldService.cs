@@ -23,8 +23,8 @@ public interface ICustomFieldService
     Task<long> CreateCustomFieldAsync(NewCustomFieldForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Copies a listed field's name, kind and options to the end of another project's list, without any task's value, and answers the copy's id; refuses as
-    ///     <see cref="CreateCustomFieldAsync" /> does.
+    ///     Copies a listed field's name, kind and options to the end of another project's list, without any task's value, and answers the copy's id; refuses with
+    ///     <see cref="Refusal.TooManyCustomFields" />, and keeps every option of a Dropdown.
     /// </summary>
     Task<long> CloneCustomFieldAsync(CloneFieldForm form, CancellationToken cancellationToken);
 

@@ -166,7 +166,7 @@ internal sealed class TemplateProjects(
         db.Sections.AddRange(sections.Values);
         Dictionary<ProjectTemplateField, CustomField> fields = template.Fields.ToDictionary(field => field, field => new CustomField { ProjectId = projectId, Name = field.Name, Kind = field.Kind, Position = field.Position });
         foreach ((ProjectTemplateField field, CustomField added) in fields)
-            added.OfferOptions(field.Options.Select(option => option.Name).ToList());
+            added.CopyOptions(field.Options.Select(option => option.Name).ToList());
 
         db.CustomFields.AddRange(fields.Values);
 

@@ -45,6 +45,20 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
+    public async Task A_condition_on_words_asks_for_every_one_however_many()
+    {
+        string[] words = Enumerable.Range(1, 25).Select(number => $"word{number}x").ToArray();
+        long field = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes" }, Ct);
+        long whole = await _mona.QuickAddAsync(_project, string.Join(' ', words));
+        long part = await _mona.QuickAddAsync(_project, string.Join(' ', words[..24]));
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = whole, FieldId = field, Text = string.Join(' ', words) }, Ct);
+        await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = part, FieldId = field, Text = string.Join(' ', words[..24]) }, Ct);
+
+        Assert.Equal([whole], await FindAsync(_mona, All(Says(FilterField.Name, string.Join(' ', words)))));
+        Assert.Equal([whole], await FindAsync(_mona, All(new FilterCondition { Field = FilterField.CustomField, Operator = FilterOperator.Contains, CustomName = "Notes", CustomKind = CustomFieldKind.Text, Values = [string.Join(' ', words)] })));
+    }
+
+    [Fact]
     public async Task And_and_or_groups_combine_conditions_and_a_condition_still_missing_its_value_is_ignored()
     {
         long cape = await TaskOfAsync(_mona, "Rig the cape");

@@ -30,7 +30,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             ];
         }
 
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(form.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(form.Text);
         if (terms.Count == 0)
             return [];
 
@@ -61,7 +61,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
 
     private static long[] IdsOf(IReadOnlyList<NamedCandidate> found) => found.Select(item => item.Id).ToArray();
 
-    /// <summary>The first few of <paramref name="items" /> whose name has every word, the open ones first and the best match first among each.</summary>
+    /// <summary>The first few of <paramref name="items" /> whose name has every one of <paramref name="words" />, the open ones first and the best match first among each.</summary>
     private static Task<List<T>> FirstOfAsync<T>(IQueryable<T> items, MentionWords words, CancellationToken cancellationToken) where T : NamedCandidate =>
         items.Rank(words)
             .OrderBy(ranked => ranked.Item.IsClosed)

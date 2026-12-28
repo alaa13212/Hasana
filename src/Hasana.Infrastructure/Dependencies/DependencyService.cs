@@ -44,7 +44,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
         RefusalRules.Enforce(query);
         TaskItem task = await tasks.RequireReadAsync(query.TaskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         IQueryable<TaskItem> found = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id);
         if (terms.Count > 0)
             found = found.MatchingAll(other => other.NameSearchText, terms);

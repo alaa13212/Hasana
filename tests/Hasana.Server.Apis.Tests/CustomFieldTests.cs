@@ -153,7 +153,7 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task A_Dropdown_has_five_hundred_options_at_most_however_it_gets_them()
+    public async Task A_Dropdown_gets_five_hundred_options_at_most_by_hand_and_a_copy_keeps_all_its_source_has()
     {
         await AssertRefusedAsync(Refusal.TooManyFieldOptions, new NewCustomFieldForm { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = Names(501) });
         long size = await CreateDropdownAsync((_spring, "Size"), Names(500));
@@ -171,7 +171,8 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal((501, "Imported"), ((await AnswersAsync()).Count, (await AnswersAsync())[0].Name));
         await RefusedEditAsync(Refusal.TooManyFieldOptions, new EditCustomFieldForm { FieldId = size, Name = "Size", Options = [.. await AnswersAsync(), new FieldOptionAnswer(null, "One more")] });
         long ideas = await _mona.CreateProjectAsync("Ideas", _art);
-        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyFieldOptions, () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = size }, Ct));
+        await _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = ideas, FieldId = size }, Ct);
+        Assert.Equal((await AnswersAsync()).Select(option => option.Name), Assert.Single(await FieldsOf(ideas)).Options.Select(option => option.Name));
 
         static string[] Names(int count) => Enumerable.Range(1, count).Select(number => $"Option {number}").ToArray();
 

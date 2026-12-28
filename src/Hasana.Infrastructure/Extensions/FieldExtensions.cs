@@ -9,18 +9,27 @@ namespace Hasana.Infrastructure.Extensions;
 
 internal static class FieldExtensions
 {
-    /// <summary>Gives a new field the options named <paramref name="names" />, in that order; refuses with <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, gets some, and with <see cref="Refusal.TooManyFieldOptions" />.</summary>
+    /// <summary>Gives a new field the options named <paramref name="names" />, as <see cref="CopyOptions{TOption}" /> does; refuses with <see cref="Refusal.TooManyFieldOptions" /> too.</summary>
     public static void OfferOptions<TOption>(this IValueField<TOption> field, IReadOnlyList<string> names) where TOption : IFieldOption, new()
     {
-        field.Kind.RequireOptionsFit(names.Count);
         ListLimit.OF_FIELD_OPTIONS.RequireRoom(0, names.Count);
+        field.CopyOptions(names);
+    }
+
+    /// <summary>
+    ///     Gives a new field the options of another, named <paramref name="names" />, in that order and however many; refuses with
+    ///     <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, gets some.
+    /// </summary>
+    public static void CopyOptions<TOption>(this IValueField<TOption> field, IReadOnlyList<string> names) where TOption : IFieldOption, new()
+    {
+        field.Kind.RequireOptionsFit(names.Count);
         for (int index = 0; index < names.Count; index++)
             field.Options.Add(new TOption { Name = names[index].Trim(), Position = index + 1 });
     }
 
     /// <summary>
     ///     Renames the field, whose options are loaded, and renames, reorders and adds to its options as <paramref name="form" /> gives them; refuses with
-    ///     <see cref="Refusal.InvalidFieldOptions" /> as <see cref="OfferOptions{TOption}" /> does and with <see cref="Refusal.FieldOptionRemoved" /> when one it has is missing, and with <see cref="Refusal.TooManyFieldOptions" /> when it adds options past the limit.
+    ///     <see cref="Refusal.InvalidFieldOptions" /> as <see cref="CopyOptions{TOption}" /> does and with <see cref="Refusal.FieldOptionRemoved" /> when one it has is missing, and with <see cref="Refusal.TooManyFieldOptions" /> when it adds options past the limit.
     /// </summary>
     public static void Edit<TOption>(this IValueField<TOption> field, EditFieldFormBase form) where TOption : class, IFieldOption, new()
     {

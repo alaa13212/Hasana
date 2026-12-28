@@ -143,8 +143,9 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void A_template_with_the_most_fields_it_may_have_takes_another_only_once_one_is_removed(string code)
+    [InlineData("en", "A template can have at most 100 custom fields.")]
+    [InlineData("ar", "لا يزيد القالب على 100 حقل مخصص.")]
+    public void A_template_with_the_most_fields_it_may_have_takes_another_only_once_one_is_removed(string code, string words)
     {
         UseLanguage(code);
         _template = _template with { Fields = Enumerable.Range(1, 99).Select(id => new TemplateFieldForm { Id = id, Name = $"Field {id}" }).ToList() };
@@ -153,7 +154,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         page.Find("#new-field-name").Change("The last");
         page.Find("#new-field-form").Submit();
 
-        Assert.Contains("100", page.Find("#template-fields-full").TextContent, StringComparison.Ordinal);
+        Assert.Equal(words, page.Find("#template-fields-full").TextContent);
         Assert.Empty(page.FindAll("#new-field-open"));
         AssertFitsAPhone(page);
         page.Find("[id^=remove-field-]").Click();

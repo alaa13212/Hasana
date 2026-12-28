@@ -41,7 +41,7 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
     {
         RefusalRules.Enforce(form);
         OpenableWork openable = await ReadOpenableAsync(cancellationToken);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(form.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(form.Text);
         return
         [
             .. (await FirstAsync(openable.Teams, ReportLink.FROM_TEAM)).Concat(await FirstAsync(openable.Projects, ReportLink.FROM_PROJECT))

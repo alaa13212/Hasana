@@ -61,7 +61,6 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
             CustomField source = await (await ReadableListedAsync(cancellationToken)).WithOptions<CustomField, CustomFieldOption>().AsNoTracking()
                                      .SingleOrDefaultAsync(field => field.Id == form.FieldId, cancellationToken)
                                  ?? throw new RefusedException(Refusal.UnknownField);
-            ListLimit.OF_FIELD_OPTIONS.RequireRoom(0, source.Options.Count);
             copy = new() { ProjectId = form.ProjectId, Name = source.Name, Kind = source.Kind };
             copy.Options.AddRange(source.Options.Select(option => new CustomFieldOption { Name = option.Name, Position = option.Position }));
             await AddToListAsync(copy, cancellationToken);

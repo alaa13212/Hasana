@@ -87,7 +87,7 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         long id = await Templates(Mona).CreateTemplateAsync(New("Launch"), Ct);
         ProjectTemplateForm form = await FormAsync(Mona, id);
         form.Fields = [.. Fields(100), Text("One more")];
-        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCustomFields, () => Templates(Mona).ChangeTemplateAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyTemplateFields, () => Templates(Mona).ChangeTemplateAsync(form, Ct));
         form.Fields = [Dropdown(501)];
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManyFieldOptions, () => Templates(Mona).ChangeTemplateAsync(form, Ct));
         form.Fields = [.. Fields(99), Dropdown(500)];
@@ -106,7 +106,7 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(("Big launch", 101), (form.Name, form.Fields.Count));
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCustomFields, () => Templates(Mona).CreateProjectAsync(Using(id, (Mona, _cast.ArtId)), Ct));
         form.Fields = [.. form.Fields, Text("One more")];
-        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCustomFields, () => Templates(Mona).ChangeTemplateAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyTemplateFields, () => Templates(Mona).ChangeTemplateAsync(form, Ct));
 
         static TemplateFieldForm Text(string name) => new() { Name = name, Kind = CustomFieldKind.Text };
 
@@ -115,27 +115,29 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         static TemplateFieldForm Dropdown(int count) => new() { Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = Enumerable.Range(1, count).Select(number => $"Option {number}").ToList() };
     }
 
-    [Theory]
-    [InlineData(101, 0, Refusal.TooManyCustomFields)]
-    [InlineData(1, 501, Refusal.TooManyFieldOptions)]
-    public async Task A_project_with_more_fields_or_options_than_one_may_have_is_not_saved_as_a_template(int fields, int options, Refusal expected)
+    [Fact]
+    public async Task A_project_with_more_listed_fields_than_a_template_may_have_is_not_saved_as_one()
     {
-        await using (HasanaDbContext db = Workspace.OpenDatabase())
-        {
-            db.CustomFields.AddRange(Enumerable.Range(1, fields).Select(number => new CustomField
-            {
-                ProjectId = _cast.ProjectId,
-                Name = $"Field {number}",
-                Kind = options > 0 ? CustomFieldKind.Dropdown : CustomFieldKind.Text,
-                Position = number,
-                Options = Enumerable.Range(1, options).Select(place => new CustomFieldOption { Name = $"Option {place}", Position = place }).ToList(),
-            }));
-            await db.SaveChangesAsync(Ct);
-        }
+        await ImportAsync(Enumerable.Range(1, 101).Select(number => new CustomField { Name = $"Field {number}", Position = number, IsOffList = number == 101 }));
+        await SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId));
+        await ImportAsync([new CustomField { Name = "One more", Position = 102 }]);
 
-        await TestWorkspace.AssertRefusedAsync(expected, () => SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyTemplateFields, () => SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId)));
 
-        Assert.Empty(await Templates(Mona).GetTemplatesAsync(Ct));
+        Assert.Single(await Templates(Mona).GetTemplatesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_imported_Dropdown_past_the_limit_keeps_all_its_options_in_a_template_and_in_the_project_made_from_it()
+    {
+        string[] names = Enumerable.Range(1, 501).Select(number => $"Option {number}").ToArray();
+        await ImportAsync([new CustomField { Name = "Size", Kind = CustomFieldKind.Dropdown, Position = 1, Options = names.Select((name, index) => new CustomFieldOption { Name = name, Position = index + 1 }).ToList() }]);
+
+        long template = await SaveAsync(_cast.ProjectId, (Mona, _cast.ArtId));
+        Assert.Equal(names, Assert.Single((await FormAsync(Mona, template)).Fields).OptionNames);
+
+        long made = (await Templates(Mona).CreateProjectAsync(Using(template, (Mona, _cast.ArtId)), Ct)).ProjectId;
+        Assert.Equal(names, Assert.Single(await Mona.Fields.GetProjectFieldsAsync(made, Ct)).Options.Select(option => option.Name));
     }
 
     [Fact]
@@ -654,6 +656,19 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
 
     private Task<long> SaveAsync(long projectId, (TestWorkspace.Member By, long TeamId) place) =>
         Templates(place.By).SaveProjectAsTemplateAsync(new ProjectAsTemplateForm { ProjectId = projectId, Name = "Launch", TeamId = place.TeamId }, Ct);
+
+    /// <summary>Gives the project of the cast <paramref name="fields" /> as the import from Asana does, past any limit.</summary>
+    private async Task ImportAsync(IEnumerable<CustomField> fields)
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        foreach (CustomField field in fields)
+        {
+            field.ProjectId = _cast.ProjectId;
+            db.CustomFields.Add(field);
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
 
     private Task<long> PortfolioAsync(TestWorkspace.Member lead, (string Name, long TeamId, ItemVisibility Visibility) asked) =>
         Portfolios(lead).CreatePortfolioAsync(new NewPortfolioForm { Name = asked.Name, TeamId = asked.TeamId, Visibility = asked.Visibility }, Ct);

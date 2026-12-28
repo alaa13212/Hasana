@@ -26,10 +26,10 @@ internal static class SearchExtensions
     public static IQueryable<T> NamedWith<T>(this IQueryable<T> rows, IReadOnlyList<SearchTerm> terms) where T : class, INamed, ISearchable =>
         (terms.Count == 0 ? rows : rows.MatchingAll(row => row.SearchText, terms)).OrderBy(row => row.Name).ThenBy(row => row.Id);
 
-    /// <summary>The tasks the <paramref name="scope" /> may read whose name has every word of <paramref name="text" />; with no words, all of them.</summary>
+    /// <summary>The tasks the <paramref name="scope" /> may read whose name has every word a search for <paramref name="text" /> looks for; with no words, all of them.</summary>
     public static IQueryable<TaskItem> ReadableNamed(this IQueryable<TaskItem> tasks, ReadScope scope, string text)
     {
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(text);
         IQueryable<TaskItem> readable = tasks.Where(scope.Tasks);
         return terms.Count == 0 ? readable : readable.MatchingAll(task => task.NameSearchText, terms);
     }

@@ -243,10 +243,7 @@ internal sealed class ProjectTemplateService(
         template.Sections = sections.Select((section, index) => new ProjectTemplateSection { Name = section.Name, Position = index + 1 }).ToList();
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>().Where(field => field.ProjectId == projectId && !field.IsOffList)
             .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
-        ListLimit.OF_PROJECT_FIELDS.RequireRoom(0, fields.Count);
-        foreach (CustomField field in fields)
-            ListLimit.OF_FIELD_OPTIONS.RequireRoom(0, field.Options.Count);
-
+        ListLimit.OF_TEMPLATE_FIELDS.RequireRoom(0, fields.Count);
         template.Fields = fields.Select((field, index) => new ProjectTemplateField { Name = field.Name, Kind = field.Kind, Position = index + 1, Options = ProjectTemplateFieldOption.ListOf(field.Options.Select(option => option.Name)) }).ToList();
         List<string> labels = await db.ProjectRoles.Where(role => role.ProjectId == projectId).OrderBy(role => role.Label).ThenBy(role => role.PersonId).Select(role => role.Label).ToListAsync(cancellationToken);
         template.Roles = labels.Distinct(StringComparer.OrdinalIgnoreCase).Select((label, index) => new ProjectTemplateRole { Name = label, Position = index + 1 }).ToList();
@@ -343,7 +340,7 @@ internal sealed class ProjectTemplateService(
     private async Task ReplaceFieldsAsync(ProjectTemplateForm form, CancellationToken cancellationToken)
     {
         List<ProjectTemplateField> current = await db.ProjectTemplateFields.Include(field => field.Options).Where(field => field.ProjectTemplateId == form.TemplateId).ToListAsync(cancellationToken);
-        ListLimit.OF_PROJECT_FIELDS.RequireRoom(current.Count, form.Fields.Count);
+        ListLimit.OF_TEMPLATE_FIELDS.RequireRoom(current.Count, form.Fields.Count);
         List<ProjectTemplateField> kept = new();
         foreach (TemplateFieldForm answer in form.Fields)
         {

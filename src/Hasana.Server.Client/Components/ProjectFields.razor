@@ -40,7 +40,7 @@
         </FieldList>
         @if (CanEdit && IsFull)
         {
-            <p id="project-fields-full" class="field-hint">@Localizer.Name(ListLimit.OF_PROJECT_FIELDS.TooMany)</p>
+            <ListLimitNote Id="project-fields-full" Limit="ListLimit.OF_PROJECT_FIELDS"/>
         }
         @if (CanEdit && Unlisted.Any())
         {
@@ -91,7 +91,7 @@
     private IEnumerable<CustomFieldSummary> Unlisted => Fields.Where(item => !item.IsListed);
 
     /// <summary>Whether the project has the most fields it may, those off its list counted and one still on its way there not.</summary>
-    private bool IsFull => Fields.Count(item => item.Id > 0) >= ListLimit.OF_PROJECT_FIELDS.MaxCount;
+    private bool IsFull => ListLimit.OF_PROJECT_FIELDS.IsReachedBy(Fields.Count(item => item.Id > 0));
 
     /// <summary>No field yet, then each one offered.</summary>
     private IReadOnlyList<long?> CloneableIds => [null, .. _cloneable.Select(item => (long?)item.Id)];

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-/// <summary>Finds the tasks a person may read that have every word of a search somewhere in their texts.</summary>
+/// <summary>Finds the tasks a person may read that have every word a search looks for somewhere in their texts.</summary>
 internal sealed class TaskSearch(HasanaDbContext db)
 {
     /// <summary>How many places a word may be found in for the tasks holding it to be looked up by their ids.</summary>

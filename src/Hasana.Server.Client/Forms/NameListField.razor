@@ -38,9 +38,9 @@
             </li>
         </ol>
     }
-    @if (Limit is { } limit && Value.Count >= limit.MaxCount)
+    @if (Limit is { } limit && limit.IsReachedBy(Value.Count))
     {
-        <p id="@($"{Id}-full")" class="field-hint">@Localizer.Name(limit.TooMany)</p>
+        <ListLimitNote Id="@($"{Id}-full")" Limit="limit"/>
     }
     else
     {
@@ -104,7 +104,7 @@
     [Parameter]
     public int? MaxLength { get; set; }
 
-    /// <summary>How many rows can be added, and what is said in place of the button once they are there; null for no limit.</summary>
+    /// <summary>The most rows the list may hold, and what is said in place of the button once they are there; null for no limit.</summary>
     [Parameter]
     public ListLimit? Limit { get; set; }
 

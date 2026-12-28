@@ -77,7 +77,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility,
         if (number is not null)
             found.Add(items.Tasks.Where(task => task.Id == number).Select(task => new RankedCandidate<MentionCandidate> { Item = task, Match = MentionMatch.Number }));
 
-        if (SearchFolding.Terms(text) is { Count: > 0 } terms)
+        if (SearchFolding.SearchTerms(text) is { Count: > 0 } terms)
         {
             MentionWords words = new(text.Trim(), terms);
             found.Add(items.Tasks.Where(task => number == null || task.Id != number).Rank(words));

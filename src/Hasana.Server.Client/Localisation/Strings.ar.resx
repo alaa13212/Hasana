@@ -14919,4 +14919,7 @@
   <data name="RefusalTooManyFieldOptions" xml:space="preserve">
     <value>لا تزيد القائمة المنسدلة على 500 خيار.</value>
   </data>
+  <data name="RefusalTooManyTemplateFields" xml:space="preserve">
+    <value>لا يزيد القالب على 100 حقل مخصص.</value>
+  </data>
 </root>
