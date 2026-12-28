@@ -108,7 +108,7 @@ internal static class AsanaKinds
             ZipPath = gid => $"tasks/{gid}/attachments.json",
             Find = attachments => attachments.Where(IsKeptByAsana).Select(FileOf),
         },
-        new(RawItemKind.File, AsanaScope.Found, AsanaReading.File, gid => Fields($"attachments/{gid}", "download_url")) { FileOf = AsanaFile.AttachedAs },
+        new(RawItemKind.File, AsanaScope.Found, AsanaReading.File, gid => Fields($"attachments/{gid}", "download_url")) { NamedFile = AsanaFile.AttachedAs },
         new(RawItemKind.Portfolio, AsanaScope.Found, AsanaReading.Record, gid => Fields($"portfolios/{gid}", PORTFOLIO_FIELDS)) { ZipPath = gid => $"shared/portfolios/{gid}/portfolio.json" },
         new(RawItemKind.PortfolioItems, AsanaScope.Found, AsanaReading.List, gid => Fields($"portfolios/{gid}/items", "name,resource_type,resource_subtype"))
         {
@@ -130,9 +130,8 @@ internal static class AsanaKinds
         new(RawItemKind.GoalStatusUpdates, AsanaScope.Found, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/status_updates.json" },
         new(RawItemKind.Photo, AsanaScope.Found, AsanaReading.File, gid => Fields($"users/{gid}", PHOTO_FIELDS))
         {
-            FileOf = AsanaFile.PhotoOf,
+            NamedFile = AsanaFile.PhotoOf,
             WhenRefused = WhenRefused.LeaveOut,
-            IsOptional = true,
         },
     ];
 

@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
+using Hasana.Application.People;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Infrastructure.Database;
@@ -25,6 +27,9 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
 
     /// <summary>How long one item may take to be fetched and stored.</summary>
     private static readonly TimeSpan ITEM_TIMEOUT = TimeSpan.FromMinutes(30);
+
+    /// <summary>How long the download of a photo may take, headers and content.</summary>
+    private static readonly TimeSpan PHOTO_TIMEOUT = TimeSpan.FromSeconds(15);
 
     public async Task HandleAsync(CrawlSlice job, CancellationToken cancellationToken)
     {
@@ -124,14 +129,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         catch (AsanaException unavailable) when (unavailable.Fault is AsanaFault.Unavailable or AsanaFault.NotInPlan || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).WhenRefused == WhenRefused.LeaveOut))
         {
             logger.LogWarning(unavailable, "Asana crawl: an item is left out. Reason={Reason} Item={Path} Project={ProjectId}", unavailable.Message, fetch.Item.Path, fetch.Item.ProjectId);
-            await LeaveOutAsync(fetch.Item, cancellationToken);
-            return true;
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && AsanaKinds.Of(fetch.Item.Kind).IsOptional && fetch.Import.Failures + 1 >= MAX_FAILURES)
-        {
-            logger.LogWarning(exception, "Asana crawl: an item could not be fetched and is left out. Item={Path}", fetch.Item.Path);
-            db.ChangeTracker.Clear();
-            await LeaveOutAsync(fetch.Item, cancellationToken);
+            await LeaveOutAsync(fetch, cancellationToken);
             return true;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -169,8 +167,8 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         if (kind.Reading == AsanaReading.File)
         {
             JsonObject record = await asana.ReadAsync(request, cancellationToken);
-            AsanaFile named = kind.FileOf(record) ?? throw new AsanaException(AsanaFault.Unavailable, "Asana gives no download address for the file.");
-            await using Stream content = await DownloadAsync(kind, named, cancellationToken);
+            AsanaFile named = kind.NamedFile(record) ?? throw new AsanaException(AsanaFault.Unavailable, "Asana gives no download address for the file.");
+            await using Stream content = item.Kind == RawItemKind.Photo ? await DownloadPhotoAsync(named, cancellationToken) : await asana.DownloadAsync(named.Address, cancellationToken);
             await StoreAsync(item, content, cancellationToken);
             return new Fetched([], null) { Version = named.Version };
         }
@@ -189,17 +187,23 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         return new Fetched(kind.Find(records.OfType<JsonObject>()).ToList(), item.Kind == RawItemKind.Projects ? records : null) { HasPlan = hasPlan };
     }
 
-    /// <summary>The content of <paramref name="file" />; a host that refuses an optional one or asks to wait counts as not answering.</summary>
-    private async Task<Stream> DownloadAsync(AsanaKind kind, AsanaFile file, CancellationToken cancellationToken)
+    /// <summary>The whole content of <paramref name="photo" />, asked for once; one that does not arrive within <see cref="PHOTO_TIMEOUT" /> or is larger than a Person picture may be is unavailable.</summary>
+    private async Task<Stream> DownloadPhotoAsync(AsanaFile photo, CancellationToken cancellationToken)
     {
+        using CancellationTokenSource timeout = new(PHOTO_TIMEOUT, clock);
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+        byte[]? read;
         try
         {
-            return await asana.DownloadAsync(file.Address, cancellationToken);
+            await using Stream content = await asana.DownloadAsync(photo.Address, limit.Token);
+            read = await content.ReadWithinAsync(PersonPictureForm.SIZE_LIMIT, limit.Token);
         }
-        catch (AsanaException exception) when (kind.IsOptional && exception.Fault is AsanaFault.TokenRefused or AsanaFault.Limited)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AsanaException(AsanaFault.Unreachable, exception.Message, exception);
+            throw new AsanaException(AsanaFault.Unavailable, $"The photo did not download: {exception.Message}", exception);
         }
+
+        return read is null ? throw new AsanaException(AsanaFault.Unavailable, "The photo is too large.") : new MemoryStream(read, false);
     }
 
     /// <summary>Every record of the item's list, going on from the page an earlier try reached and keeping the pages read when this one stops short.</summary>
@@ -321,12 +325,15 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         await db.SaveChangesAsync(cancellationToken);
     });
 
-    /// <summary>Has done with an item Asana does not share or Hasana refuses to download; one that is the project's own record leaves the whole project out.</summary>
-    private Task LeaveOutAsync(RawItem left, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    /// <summary>Has done with an item Asana does not share or Hasana does not download, which ends the failures in a row; one that is the project's own record leaves the whole project out.</summary>
+    private Task LeaveOutAsync(Fetch left, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
     {
-        RawItem? item = await db.RawItems.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == left.Id, cancellationToken);
+        RawItem? item = await db.RawItems.Include(row => row.Project).SingleOrDefaultAsync(row => row.Id == left.Item.Id, cancellationToken);
         if (item is null)
             return;
+
+        await db.AsanaImports.Where(import => import.Run == left.Job.Run)
+            .ExecuteUpdateAsync(set => set.SetProperty(import => import.Failures, 0).SetProperty(import => import.WaitsUntil, (DateTimeOffset?)null), cancellationToken);
 
         item.IsRefused = true;
         item.NextPage = null;

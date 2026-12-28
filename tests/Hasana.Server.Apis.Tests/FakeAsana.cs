@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -42,6 +43,9 @@ internal sealed class FakeAsana : HttpMessageHandler
 
     /// <summary>Where each download address that has moved redirects to.</summary>
     public ConcurrentDictionary<string, string> Moved { get; } = new();
+
+    /// <summary>The download addresses answered with headers whose content never comes.</summary>
+    public ConcurrentBag<string> Stalled { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
@@ -97,6 +101,9 @@ internal sealed class FakeAsana : HttpMessageHandler
 
             if (Errors.TryGetValue(address.AbsoluteUri, out HttpStatusCode refused))
                 return Reply(refused, """{"errors":[]}""");
+
+            if (Stalled.Contains(address.AbsoluteUri))
+                return new HttpResponseMessage { Content = new StreamContent(new Pipe().Reader.AsStream()) };
 
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null

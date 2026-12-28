@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Application.People;
@@ -19,33 +18,52 @@ internal sealed class KeepAsanaPhotoHandler(HasanaDbContext db, IAttachmentStora
 {
     public async Task HandleAsync(KeepAsanaPhoto job, CancellationToken cancellationToken)
     {
-        string? key = await db.RawItems.Where(item => item.Kind == RawItemKind.Photo && item.Gid == job.Gid && item.IsStored)
-            .OrderByDescending(item => item.Round).ThenByDescending(item => item.Id).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
-        if (key is null || await people.FindAsync(new AsanaPerson(job.Gid, null), cancellationToken) is not { } personId)
-            return;
+        while (await FindKeyAsync(job.Gid, cancellationToken) is { } key)
+        {
+            if (await TryGiveAsync(job.Gid, key, cancellationToken))
+                return;
+        }
+    }
+
+    /// <summary>The key of the photo the Raw crawl now holds of the user; null when it holds none.</summary>
+    private Task<string?> FindKeyAsync(string gid, CancellationToken cancellationToken) => db.RawItems.Where(item => item.Kind == RawItemKind.Photo && item.Gid == gid && item.IsStored)
+        .OrderByDescending(item => item.Round).ThenByDescending(item => item.Id).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>Gives the photo under <paramref name="key" /> to the person the user is, if there is one and they can use it; false when the Raw crawl held another photo of them by then.</summary>
+    private async Task<bool> TryGiveAsync(string gid, string key, CancellationToken cancellationToken)
+    {
+        if (await people.FindAsync(new AsanaPerson(gid, null), cancellationToken) is not { } personId)
+            return true;
 
         if (await clock.AskStorageAsync(token => ReadAsync(key, token), cancellationToken) is not { } content)
         {
-            logger.LogWarning("Asana import: a photo is too large, so the person goes without it. User={Gid} PersonId={PersonId}", job.Gid, personId);
-            return;
+            logger.LogWarning("Asana import: a photo is too large, so the person goes without it. User={Gid} PersonId={PersonId}", gid, personId);
+            return true;
         }
 
-        string hash = Convert.ToHexStringLower(SHA256.HashData(content));
-        if (await db.AsanaUsers.AnyAsync(user => user.Gid == job.Gid && user.PhotoHash == hash, cancellationToken)
-            && await db.PersonPictures.AnyAsync(picture => picture.PersonId == personId && picture.Source == PersonPictureSource.Asana, cancellationToken))
-            return;
+        string hash = TokenHashes.OfContent(content);
+        bool isGiven = false;
+        await db.ChangeHoldingPersonAsync(personId, async () => isGiven = await db.AsanaUsers.AnyAsync(user => user.Gid == gid && user.PhotoHash == hash, cancellationToken)
+            && await db.PersonPictures.AnyAsync(picture => picture.PersonId == personId && picture.Source == PersonPictureSource.Asana, cancellationToken));
+        if (isGiven)
+            return true;
 
         try
         {
-            await pictures.KeepAsync(new NewPersonPicture(personId, PersonPictureSource.Asana, content), cancellationToken);
+            return await pictures.KeepIfAsync(new NewPersonPicture(personId, PersonPictureSource.Asana, content), async () =>
+            {
+                if (await FindKeyAsync(gid, cancellationToken) != key)
+                    return false;
+
+                await db.AsanaUsers.Where(user => user.Gid == gid).ExecuteUpdateAsync(set => set.SetProperty(user => user.PhotoHash, hash), cancellationToken);
+                return true;
+            }, cancellationToken);
         }
         catch (RefusedException refused)
         {
-            logger.LogWarning("Asana import: a photo cannot be used, so the person goes without it. User={Gid} PersonId={PersonId} Refusal={Refusal}", job.Gid, personId, refused.Reason);
-            return;
+            logger.LogWarning("Asana import: a photo cannot be used, so the person goes without it. User={Gid} PersonId={PersonId} Refusal={Refusal}", gid, personId, refused.Reason);
+            return true;
         }
-
-        await db.AsanaUsers.Where(user => user.Gid == job.Gid).ExecuteUpdateAsync(set => set.SetProperty(user => user.PhotoHash, hash), cancellationToken);
     }
 
     /// <summary>The photo stored under <paramref name="key" />; null when it is larger than a Person picture may be.</summary>

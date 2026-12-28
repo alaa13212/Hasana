@@ -10,9 +10,8 @@ internal sealed class ImportPhotos(HasanaDbContext db, IJobQueue jobs) : IImport
     public async Task BringInAsync(CancellationToken cancellationToken)
     {
         IQueryable<RawItem> photos = db.RawItems.Where(item => item.Kind == RawItemKind.Photo && item.IsStored);
-        List<string> gids = await db.AsanaUsers.Where(user => (user.PersonId != null || user.Email == null) && photos.Any(photo => photo.Gid == user.Gid))
+        List<string> gids = await db.AsanaUsers.Where(user => photos.Any(photo => photo.Gid == user.Gid))
             .OrderBy(user => user.Id).Select(user => user.Gid).ToListAsync(cancellationToken);
-        foreach (string gid in gids)
-            await jobs.EnqueueAsync(new KeepAsanaPhoto(gid), cancellationToken);
+        await jobs.EnqueueAllAsync(gids.Select(gid => new KeepAsanaPhoto(gid)), cancellationToken);
     }
 }
