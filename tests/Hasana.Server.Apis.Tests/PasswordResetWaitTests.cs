@@ -143,6 +143,56 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task A_request_that_waits_for_a_link_on_its_way_is_sent_at_once_when_that_link_fails()
+    {
+        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileSending = _ =>
+        {
+            sending.TrySetResult();
+            return answered.Task;
+        };
+        await QueueAsync();
+        Task<bool> first = RunNextAsync();
+        await sending.Task.WaitAsync(LIMIT, Ct);
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+
+        answered.SetException(new InvalidOperationException("The test SMTP server is unreachable."));
+        await first.WaitAsync(LIMIT, Ct);
+        Outbox.WhileSending = null;
+
+        Assert.True(await RunNextAsync());
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_request_made_after_a_link_was_used_is_sent_though_the_email_server_confirms_that_link_only_then()
+    {
+        TaskCompletionSource delivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource confirmed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileConfirming = _ =>
+        {
+            delivered.TrySetResult();
+            return confirmed.Task;
+        };
+        await QueueAsync();
+        Task<bool> first = RunNextAsync();
+        await delivered.Task.WaitAsync(LIMIT, Ct);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+        Server.Clock.Advance(MOMENT);
+        await QueueAsync();
+
+        confirmed.SetResult();
+        await first.WaitAsync(LIMIT, Ct);
+        Outbox.WhileConfirming = null;
+
+        Assert.True(await RunNextAsync());
+        Assert.Equal(2, SentCount);
+    }
+
+    [Fact]
     public async Task A_link_whose_worker_stopped_while_sending_is_sent_by_the_next()
     {
         TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -292,7 +342,7 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
         FailingWrites? killed = null;
         Outbox.WhileConfirming = _ =>
         {
-            killed = FailingWrites.Of(Server, "WHERE j.id = ");
+            killed = FailingWrites.Of(Server, "WHERE j.id = @");
             return Task.CompletedTask;
         };
         await QueueAsync();

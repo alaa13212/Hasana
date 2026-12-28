@@ -1,6 +1,6 @@
 namespace Hasana.Infrastructure.PasswordResets;
 
-/// <summary>The waiting requests for a password reset link, at most one for each email.</summary>
+/// <summary>The requests for a password reset link, of which at most one waits for each email.</summary>
 internal interface IPasswordResetQueue
 {
     /// <summary>
@@ -9,6 +9,9 @@ internal interface IPasswordResetQueue
     /// </summary>
     Task EnqueueAsync(SendPasswordReset request, DateTimeOffset runAt, CancellationToken cancellationToken);
 
-    /// <summary>Removes every request for the normalised <paramref name="email" />, those a worker has claimed too, except those that ran out of attempts.</summary>
-    Task RemoveAllAsync(string email, CancellationToken cancellationToken);
+    /// <summary>Lets the request that waits for the normalised <paramref name="email" /> run now; does nothing when none waits.</summary>
+    Task HastenAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>Removes the requests for the normalised <paramref name="email" /> made until <paramref name="askedUntil" />, those a worker has claimed too, except those that ran out of attempts.</summary>
+    Task RemoveAsync(string email, DateTimeOffset askedUntil, CancellationToken cancellationToken);
 }

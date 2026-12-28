@@ -37,7 +37,7 @@ internal static class DbContextExtensions
     /// <summary>The class of the two-key advisory locks that keep two sendings of Outside requests from one connection apart.</summary>
     private const int VISITOR_CONNECTION_LOCK_CLASS = 0x48_41_53_56;
 
-    /// <summary>The class of the two-key advisory locks that keep two requests for a password reset link to one email apart.</summary>
+    /// <summary>The class of the two-key advisory locks that keep two changes to the requests for a password reset link to one email apart.</summary>
     private const int RESET_REQUEST_LOCK_CLASS = 0x48_41_53_52;
 
     /// <summary>What names the open change; null outside a transaction.</summary>
@@ -230,7 +230,7 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
 
-    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else queues a password reset link to the normalised <paramref name="email" />.</summary>
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the requests for a password reset link to the normalised <paramref name="email" />.</summary>
     public static Task ChangeHoldingResetRequestsAsync(this DbContext db, string email, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({RESET_REQUEST_LOCK_CLASS}, hashtext({email}))", change);
 

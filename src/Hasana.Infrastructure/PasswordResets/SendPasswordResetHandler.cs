@@ -47,31 +47,36 @@ internal sealed class SendPasswordResetHandler(
             if (!cancellationToken.IsCancellationRequested)
                 logger.LogError(exception, "Password reset email to PersonId={PersonId} failed", person.Id);
 
-            await db.PasswordResets.Where(reset => reset.TokenHash == token.Hash)
-                .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.EmailedAt, (DateTimeOffset?)null), CancellationToken.None);
+            await db.ChangeTogetherAsync(async () =>
+            {
+                await db.HoldEmailAsync(job.Email, CancellationToken.None);
+                await db.PasswordResets.Where(reset => reset.TokenHash == token.Hash)
+                    .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.EmailedAt, (DateTimeOffset?)null), CancellationToken.None);
+                await requests.HastenAsync(job.Email, CancellationToken.None);
+            });
             cancellationToken.ThrowIfCancellationRequested();
             return;
         }
 
-        await RecordHandedOverAsync(person, token);
+        await RecordHandedOverAsync(new SentLink(person, token, job));
     }
 
-    /// <summary>Records that the email server took the link with <paramref name="token" />, and removes the requests of <paramref name="person" />; logs a failure.</summary>
-    private async Task RecordHandedOverAsync(Person person, SecretToken token)
+    /// <summary>Records that the email server took <paramref name="link" />, and removes every request it serves: those of its person made until now or, once the link was used, until the one it answers; logs a failure.</summary>
+    private async Task RecordHandedOverAsync(SentLink link)
     {
         try
         {
             await db.ChangeTogetherAsync(async () =>
             {
-                await db.HoldEmailAsync(person.Email, CancellationToken.None);
-                await db.PasswordResets.Where(reset => reset.TokenHash == token.Hash)
-                    .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.IsHandedOver, true), CancellationToken.None);
-                await requests.RemoveAllAsync(person.Email, CancellationToken.None);
+                await db.HoldEmailAsync(link.Person.Email, CancellationToken.None);
+                bool isCurrent = await db.PasswordResets.Where(reset => reset.TokenHash == link.Token.Hash)
+                    .ExecuteUpdateAsync(update => update.SetProperty(reset => reset.IsHandedOver, true), CancellationToken.None) > 0;
+                await requests.RemoveAsync(link.Person.Email, isCurrent ? DateTimeOffset.MaxValue : link.Request.AskedAt, CancellationToken.None);
             });
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Password reset email to PersonId={PersonId} was sent but could not be recorded as handed over", person.Id);
+            logger.LogError(exception, "Password reset email to PersonId={PersonId} was sent but could not be recorded as handed over", link.Person.Id);
         }
     }
 
@@ -116,4 +121,7 @@ internal sealed class SendPasswordResetHandler(
         await db.SaveChangesAsync(cancellationToken);
         return person;
     }
+
+    /// <summary>A link emailed to <paramref name="Person" /> in answer to <paramref name="Request" />.</summary>
+    private sealed record SentLink(Person Person, SecretToken Token, SendPasswordReset Request);
 }
