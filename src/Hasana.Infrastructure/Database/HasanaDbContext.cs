@@ -548,7 +548,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return new TeamTree(nodes.Values);
     }
 
-    /// <summary>The memberships of the people with <paramref name="personIds" />, as the open change leaves them, what it has not saved yet included.</summary>
+    /// <summary>The memberships of the people with <paramref name="personIds" />, as the open change leaves them, what it has not saved yet included once <see cref="ChangeTracker.DetectChanges" /> has found it.</summary>
     public async Task<List<TeamMembership>> ReadMembershipsAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
         List<TeamMembership> memberships = await TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken);

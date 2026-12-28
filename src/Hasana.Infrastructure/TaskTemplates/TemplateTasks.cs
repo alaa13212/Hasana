@@ -89,7 +89,7 @@ internal sealed class TemplateTasks(
         return new MadeTasks(made.Select(item => item.Task.Id).ToList(), leftOut.ToLeftOut(), await ReadDivertedAsync(made, cancellationToken));
     }
 
-    /// <summary>Those of <paramref name="made" />, given to their assignees, that did not go as planned.</summary>
+    /// <summary>Those of <paramref name="made" />, given to their assignees, that did not go as planned. Has the changes looked for first, so that the teams it loads are set on the tasks.</summary>
     private async Task<IReadOnlyList<DivertedTask>> ReadDivertedAsync(IReadOnlyList<PlannedTask> made, CancellationToken cancellationToken)
     {
         db.ChangeTracker.DetectChanges();
