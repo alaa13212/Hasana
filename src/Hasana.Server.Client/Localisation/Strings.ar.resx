@@ -14883,6 +14883,9 @@
   <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
     <value>مهام هذه المهمة الفرعية أكثر من أن تُنسخ دفعة واحدة.</value>
   </data>
+  <data name="RefusalTooManyUnsentFiles" xml:space="preserve">
+    <value>يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه، أو حاول مرة أخرى بعد يوم.</value>
+  </data>
   <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
     <value>تغيّرت المهمة أثناء نسخها. حاول من جديد.</value>
   </data>

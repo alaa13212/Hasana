@@ -39,6 +39,12 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public const int MAX_URL_LENGTH = 2000;
 
+    /// <summary>How many unsent files one person has at most: uploads no comment, task, project or sent Form holds yet.</summary>
+    public const int MAX_UNSENT = 100;
+
+    /// <summary>How many times the size limit for one file the unsent files of one person come to at most.</summary>
+    public const int MAX_UNSENT_SIZE_LIMITS = 20;
+
     /// <summary>The length of a <see cref="StorageKey" />.</summary>
     public const int STORAGE_KEY_LENGTH = 32;
 

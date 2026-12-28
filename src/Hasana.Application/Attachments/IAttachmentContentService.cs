@@ -9,7 +9,7 @@ public interface IAttachmentContentService
     ///     Stores a file and attaches it where its place says: as <see cref="IAttachmentService.AddLinkAsync" /> allows, to an unposted
     ///     comment on a task the caller reads, or to unsent answers to an open Form that asks for files. The id of the attachment.
     /// </summary>
-    /// <exception cref="RefusedException">The file is over the attachment size limit, or the place does not take it from the caller.</exception>
+    /// <exception cref="RefusedException">The file is over the attachment size limit, the caller has too many unsent files, or the place does not take it from the caller.</exception>
     Task<long> AddAsync(NewAttachment file, CancellationToken cancellationToken);
 
     /// <summary>

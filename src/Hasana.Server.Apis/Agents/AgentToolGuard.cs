@@ -4,6 +4,7 @@ using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -13,7 +14,7 @@ namespace Hasana.Server.Apis.Agents;
 /// <summary>
 ///     What every tool call passes: a connection that may only read gets no tool that is not marked read only, and a
 ///     refusal reaches the agent as its reason, one of several tasks with each task in the way, one of a Form's answers with each question in the
-///     way, and one for want of a Form with the id of each Form of the team and a link to it.
+///     way, one of too many unsent files with the limit, and one for want of a Form with the id of each Form of the team and a link to it.
 /// </summary>
 internal static class AgentToolGuard
 {
@@ -47,6 +48,8 @@ internal static class AgentToolGuard
         AnswersRefusedException answers => $"{refused.Message} Nothing was sent. Each question in the way, with its reason:\n{string.Join('\n', answers.Answers.Select(LineOf))}",
         { Reason: Refusal.MoreReadersNotConfirmed } =>
             $"{refused.Message} Nothing was changed. Warning: this lists a private task where more people can read it or its subtasks. Ask your person, and call again with hasConfirmedReaders true if they agree.",
+        { Reason: Refusal.TooManyUnsentFiles } =>
+            $"{refused.Message} Nothing was changed. Your person can have at most {Attachment.MAX_UNSENT} files that are not sent yet, the files of this call included, together at most {Attachment.MAX_UNSENT_SIZE_LIMITS} times the size limit for one file. Send fewer files at once, or ask your person to send or remove some that wait in comments and forms.",
         _ => refused.Message,
     };
 

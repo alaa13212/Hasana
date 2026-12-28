@@ -138,7 +138,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             throw new RefusedException(Refusal.TextTakesPicturesOnly);
 
         FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
-        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, UploadOf(stored) with { Follow = follow }, cancellationToken), cancellationToken);
+        return await intake.StoreAsync(new UploadBatch([upload], session.RequirePersonId()), stored => AttachAsync(file.Place, UploadOf(stored[0]) with { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
@@ -223,6 +223,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         Func<Task> attach = async () =>
         {
             Spot spot = await RequirePlaceAsync(place, cancellationToken);
+            DateTimeOffset now = clock.GetUtcNow();
             Attachment added = new()
             {
                 TaskId = spot.Task?.Id,
@@ -234,7 +235,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 GoalId = place.GoalId,
                 ProjectTemplateId = place.ProjectTemplateId,
                 IsTextPicture = place.IsTextPicture,
-                LeftTextAt = place.IsTextPicture ? clock.GetUtcNow() : null,
+                LeftTextAt = place.IsTextPicture ? now : null,
                 Name = attachment.Name,
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
@@ -242,7 +243,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Scan = attachment.StorageKey is null ? ScanState.Ready : intake.FirstScanState,
                 IsDraft = place.IsForComment || !place.IsTextPicture && (place.FormId ?? place.TaskTemplateId) is not null,
                 AddedById = session.RequirePersonId(),
-                AddedAt = clock.GetUtcNow(),
+                AddedAt = now,
             };
             db.Attachments.Add(added);
             if (spot.Task is not null)

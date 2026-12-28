@@ -14883,6 +14883,9 @@
   <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
     <value>This task has too many subtasks to duplicate at once.</value>
   </data>
+  <data name="RefusalTooManyUnsentFiles" xml:space="preserve">
+    <value>You can have at most 100 files that are not sent yet, together at most 20 times the size limit for one file. Send or remove some of them, or try again in a day.</value>
+  </data>
   <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
     <value>The task changed while it was being duplicated. Try again.</value>
   </data>

@@ -1,13 +1,15 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentAttachments(IAttachmentService attachments, IAttachmentAdding adding, IUploadIntake intake, IWorkChanges changes) : IAgentAttachments
+internal sealed class AgentAttachments(IAttachmentService attachments, IAttachmentAdding adding, IUploadIntake intake, IWorkChanges changes, ICurrentSession session) : IAgentAttachments
 {
     private const int BASE64_CHARACTERS_PER_GROUP = 4;
     private const int BYTES_PER_GROUP = 3;
@@ -40,7 +42,7 @@ internal sealed class AgentAttachments(IAttachmentService attachments, IAttachme
     {
         long limit = await attachments.GetSizeLimitAsync(cancellationToken);
         List<FileIntake> uploads = files.Select(file => new FileIntake(file.Name, new MemoryStream(file.Content), file.Content.Length, limit)).ToList();
-        await intake.StoreAsync(uploads, async stored =>
+        await intake.StoreAsync(new UploadBatch(uploads, session.RequirePersonId()), async stored =>
         {
             await changes.ChangeTogetherAsync(() => steps(stored), cancellationToken);
             return stored.Count;
