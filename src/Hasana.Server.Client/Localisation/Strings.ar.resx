@@ -613,7 +613,7 @@
     <value>اذكر نطاق بريد واحدًا على الأقل، مثل example.com، وافصل بين النطاقات بفواصل.</value>
   </data>
   <data name="RefusalProviderUnreachable" xml:space="preserve">
-    <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها لا يبدأ بـ https://. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.</value>
+    <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها ليس عنوان https. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل أن يستطيع Hasana حفظ سرّ كهذا.</value>
