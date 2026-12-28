@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>Fetches the picture a person has at the sign-in provider and keeps it when it is another than before; one that cannot be had leaves what was kept.</summary>
+/// <summary>Fetches the picture a person has at the sign-in provider and keeps it when it is another than before; one that cannot be had leaves what was kept until the next sign-in.</summary>
 internal sealed class KeepProviderPictureHandler(
     HasanaDbContext db,
     IProviderClient provider,
@@ -33,6 +33,18 @@ internal sealed class KeepProviderPictureHandler(
     public static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(20);
 
     public async Task HandleAsync(KeepProviderPicture job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await FetchAsync(job, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Provider pictures: a picture could not be kept. PersonId={PersonId}", job.PersonId);
+        }
+    }
+
+    private async Task FetchAsync(KeepProviderPicture job, CancellationToken cancellationToken)
     {
         if (await TryFetchAsync(job, cancellationToken) is not { } content)
             return;

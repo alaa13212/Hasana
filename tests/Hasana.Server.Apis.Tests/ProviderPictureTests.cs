@@ -81,7 +81,11 @@ public sealed class ProviderPictureTests(PostgresContainer postgres) : IAsyncLif
         await SignInAsync(SARA);
 
         Assert.Equal(uploaded, await ShownAsync());
-        Assert.Equal(PersonPictureSource.Provider, Assert.Single(await Pictures.GetPickableAsync(Ct)).Source);
+        PickablePersonPicture hidden = Assert.Single(await Pictures.GetPickableAsync(Ct));
+        Assert.Equal(PersonPictureSource.Provider, hidden.Source);
+
+        await SignInAsync(SARA);
+        Assert.Equal(hidden, Assert.Single(await Pictures.GetPickableAsync(Ct)));
     }
 
     [Fact]
@@ -128,12 +132,26 @@ public sealed class ProviderPictureTests(PostgresContainer postgres) : IAsyncLif
         await SignInAsync(SARA);
         Host.Answers[ADDRESS] = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
         await SignInAsync(SARA);
+        Host.Answers[ADDRESS] = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri("//", UriKind.Relative) } });
+        await SignInAsync(SARA);
         Host.Put(ADDRESS, "Not a picture"u8.ToArray());
         await SignInAsync(SARA);
         Host.Put(ADDRESS, new byte[PersonPictureForm.SIZE_LIMIT + 1]);
         await SignInAsync(SARA);
 
         Assert.Equal(first, await ShownAsync());
+    }
+
+    [Fact]
+    public async Task A_picture_that_cannot_be_stored_waits_for_the_next_sign_in_and_keeps_no_access_token()
+    {
+        _workspace.Server.Provider.UserInfo = new { sub = SARA.Subject, picture = ADDRESS };
+        _workspace.Server.Files.SavesLeft = 0;
+        await SignInAsync(SARA_WITHOUT);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.Jobs.AnyAsync(job => job.Type == JobRunner<KeepProviderPicture>.Type, Ct));
+        Assert.Empty(await Pictures.GetPicturesAsync(Ct));
     }
 
     [Fact]
@@ -219,7 +237,7 @@ public sealed class ProviderPictureTests(PostgresContainer postgres) : IAsyncLif
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
         foreach (Job job in await db.Jobs.AsNoTracking().Where(job => job.Type == JobRunner<KeepProviderPicture>.Type).ToListAsync(Ct))
-            Assert.DoesNotContain("fake-access-token", job.Payload);
+            Assert.DoesNotContain(FakeSignInProvider.ACCESS_TOKEN, job.Payload);
     }
 
     /// <summary>The id of the picture everyone sees of Sara.</summary>

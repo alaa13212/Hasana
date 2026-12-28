@@ -3,7 +3,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration and redeems authorization codes and refresh tokens.</summary>
+/// <summary>Talks OpenID Connect to the sign-in provider: reads its configuration, redeems authorization codes and refresh tokens, and reads user info.</summary>
 internal interface IProviderClient
 {
     /// <summary>

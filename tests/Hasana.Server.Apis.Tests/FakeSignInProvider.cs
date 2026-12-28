@@ -25,7 +25,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     public const string CLIENT_ID = "hasana";
     public const string CLIENT_SECRET = "s3cret-the-provider-gave-hasana";
 
-    private const string ACCESS_TOKEN = "fake-access-token";
+    public const string ACCESS_TOKEN = "fake-access-token";
     private const string USER_INFO_PATH = "/userinfo";
     private const string CONFIGURATION_PATH = "/.well-known/openid-configuration";
 

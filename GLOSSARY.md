@@ -49,7 +49,7 @@ A person a workspace admin turned off: they can no longer sign in; their work an
 _Avoid_: Disabled, suspended, deleted, offboarded
 
 **Person picture**:
-The picture everyone in the workspace sees of a person in place of their initials. Only the person sets it; they or a workspace admin remove it, and then the initials show until the person chooses a picture again.
+The picture everyone in the workspace sees of a person in place of their initials. It is one the person uploaded, or else the one from their account at the sign-in provider, unless they pick another. They or a workspace admin remove it, and then the initials show until the person chooses a picture again.
 _Avoid_: Avatar, profile picture, photo
 
 ## Teams
