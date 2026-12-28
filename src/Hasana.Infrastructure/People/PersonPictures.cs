@@ -29,7 +29,7 @@ internal sealed class PersonPictures(HasanaDbContext db, IAttachmentStorage stor
         await db.ChangeHoldingPersonAsync(picture.PersonId, async () =>
         {
             await DropAsync(picture.PersonId, picture.Source, cancellationToken);
-            db.PersonPictures.Add(new PersonPicture { PersonId = picture.PersonId, Source = picture.Source, Key = key });
+            db.PersonPictures.Add(new PersonPicture { PersonId = picture.PersonId, Source = picture.Source, Key = key, FileHash = picture.FileHash });
             if (picture.Source == PersonPictureSource.Upload)
                 (await FindAsync(picture.PersonId, cancellationToken)).PickPicture(picture.Source);
 

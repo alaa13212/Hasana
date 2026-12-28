@@ -73,6 +73,8 @@ Workspace admins can make the server call internal addresses. The sign-in provid
 
 Files attached in Asana are downloaded straight from their public address, never through an outbound proxy such as one set in `HTTPS_PROXY`. An install that reaches the internet only through such a proxy cannot crawl them, and the crawl fails at the first one. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections, on port 443, itself while you [move from Asana](moving-from-asana.md).
 
+The pictures people have at the sign-in provider are downloaded the same way: only over HTTPS from a public address, and never through such a proxy. A picture that cannot be reached is left out, and signing in goes on without it.
+
 Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email. A person who thinks someone else is in their account resets their password: it signs their other browsers out within 30 minutes, and disconnects their agents and stops push messages in those browsers at once. Adding or removing an authenticator code does the same.
 
 ## Push messages

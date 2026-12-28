@@ -253,6 +253,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPersonPictureService, PersonPictureService>();
         services.AddScoped<IPersonPictureContentService, PersonPictureContentService>();
         services.AddJob<ReleasePersonPicture, ReleasePersonPictureHandler>();
+        services.AddScoped<IProviderPictures, ProviderPictures>();
+        services.AddHttpClient(KeepProviderPictureHandler.HTTP_CLIENT_NAME)
+            .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<IHostResolver>().CreatePublicHandler());
+        services.AddJob<KeepProviderPicture, KeepProviderPictureHandler>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ISearchSuggester, SearchSuggester>();
         services.AddScoped<ISearchNamer, SearchNamer>();

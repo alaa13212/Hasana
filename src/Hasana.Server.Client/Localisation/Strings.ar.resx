@@ -14965,7 +14965,7 @@
     <value>هل تريد إزالة صورة {0}؟</value>
   </data>
   <data name="RemovePictureOfNote" xml:space="preserve">
-    <value>تظهر الأحرف الأولى من الاسم مكانها، ولا يمكن لغير صاحب الصورة رفع صورة أخرى.</value>
+    <value>تظهر الأحرف الأولى من الاسم مكانها، ولا يمكن لغير صاحب الصورة اختيار صورة أخرى.</value>
   </data>
   <data name="PictureHint" xml:space="preserve">
     <value>صورة JPEG أو PNG أو WebP أو GIF أو BMP لا تتجاوز 15 ميغابايت. يراها كل من في مساحة العمل.</value>
@@ -14981,5 +14981,14 @@
   </data>
   <data name="Zoom" xml:space="preserve">
     <value>التكبير</value>
+  </data>
+  <data name="PersonPictureSourceUpload" xml:space="preserve">
+    <value>استخدم الصورة التي رفعتها</value>
+  </data>
+  <data name="PersonPictureSourceProvider" xml:space="preserve">
+    <value>استخدم الصورة من حساب تسجيل الدخول</value>
+  </data>
+  <data name="RefusalUnknownPersonPicture" xml:space="preserve">
+    <value>لم تعد هذه الصورة موجودة. اختر صورة أخرى.</value>
   </data>
 </root>

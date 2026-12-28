@@ -2,7 +2,9 @@
 @using Hasana.Application.People
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
+@using Hasana.Domain.People
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Pictures
 @inject IPersonPictureService PictureService
 @inject IPersonPictureAddresses Pictures
@@ -10,7 +12,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<PictureWatch OnChanged="StateHasChanged"/>
+<PictureWatch OnChanged="ReloadAsync"/>
 <PageSection Id="preferences-picture" Heading="@Localizer["PersonPicture"]">
     <div class="own-picture">
         <PersonAvatar PersonId="Me.Id" Name="@Me.Name"/>
@@ -18,7 +20,7 @@
             <label class="btn btn-sm picture-pick">
                 <Icon Name="IconName.Paperclip" Class="size-4"/>
                 <span>@Localizer[HasPicture ? "ChangePicture" : "UploadPicture"]</span>
-                <input id="picture-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" aria-describedby="picture-hint" @ref="_input" @onchange="PickAsync"/>
+                <input id="@FILE_ID" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" aria-describedby="picture-hint" @ref="_input" @onchange="PickAsync"/>
             </label>
             @if (HasPicture)
             {
@@ -27,6 +29,13 @@
                 </ConfirmButton>
             }
             <p id="picture-hint" class="field-hint">@Localizer["PictureHint"]</p>
+            @foreach (PickablePersonPicture pickable in _pickable)
+            {
+                <ActionButton @key="pickable.Source" Id="@($"pick-picture-{pickable.Source}")" Class="btn-ghost picture-choice" Text="@Localizer.Name(pickable.Source)" OnClick="() => PickKeptAsync(pickable.Source)">
+                    <img src="@PersonPictureRoutes.PathOf(pickable.PictureId, PersonPictureSize.Small)" alt="" decoding="async" draggable="false"/>
+                    <span>@Localizer.Name(pickable.Source)</span>
+                </ActionButton>
+            }
         </div>
     </div>
     @if (!_isCropping)
@@ -57,10 +66,14 @@
 
 @code {
     private const string DIALOG_ID = "picture-crop";
+    private const string FILE_ID = "picture-file";
 
     private ElementReference _input;
     private ElementReference _stage;
     private bool _isCropping;
+
+    /// <summary>The person's pictures that do not show, each of which they may pick.</summary>
+    private IReadOnlyList<PickablePersonPicture> _pickable = [];
 
     /// <summary>Why the file picked last cannot be used; null when it can.</summary>
     private Refusal? _pickRefusal;
@@ -70,6 +83,20 @@
     private SignedInPerson Me { get; set; } = null!;
 
     private bool HasPicture => Pictures.Find(Me.Id, PersonPictureSize.Large) is not null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _pickable = await PictureService.GetPickableAsync(cancellationToken);
+
+    /// <summary>Shows the picture kept from <paramref name="source" />, and moves focus on once its button is gone.</summary>
+    private async Task PickKeptAsync(PersonPictureSource source)
+    {
+        _pickRefusal = null;
+        await ActAsync(() => PictureService.PickAsync(source, CancellationToken.None), shouldReload: false);
+        await Pictures.ReloadAsync();
+        await ReloadAsync();
+        await Elements.FocusIfLostAsync(FILE_ID);
+    }
 
     /// <summary>Puts the picked file in the dialog, or says why it cannot be used.</summary>
     private async Task PickAsync()

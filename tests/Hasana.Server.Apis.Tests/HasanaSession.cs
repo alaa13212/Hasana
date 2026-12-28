@@ -46,6 +46,8 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public FakeSignInProvider Provider => World.Provider;
 
+    public FakePictureHost ProviderPictures => World.ProviderPictures;
+
     public FakeGitHub GitHub => World.GitHub;
 
     public FakeTurnstile Turnstile => World.Turnstile;

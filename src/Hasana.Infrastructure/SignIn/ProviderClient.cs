@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -31,6 +32,8 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     private const string EMAIL_CLAIM = "email";
     private const string EMAIL_VERIFIED_CLAIM = "email_verified";
     private const string NAME_CLAIM = "name";
+    private const string PICTURE_CLAIM = "picture";
+    private const string BEARER_SCHEME = "Bearer";
     private const string CODE_CHALLENGE_PARAMETER = "code_challenge";
     private const string CODE_CHALLENGE_METHOD_PARAMETER = "code_challenge_method";
     private const string CODE_CHALLENGE_METHOD = "S256";
@@ -116,7 +119,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
         }
 
-        if (Uri.TryCreate(configuration.TokenEndpoint, UriKind.Absolute, out Uri? tokenEndpoint) && tokenEndpoint.Scheme == Uri.UriSchemeHttps)
+        if (configuration.TokenEndpoint.AsHttpsAddress() is not null)
             return configuration;
 
         logger.LogWarning("Sign-in provider at Issuer={Issuer} states no https token endpoint, TokenEndpoint={TokenEndpoint}", expected, configuration.TokenEndpoint);
@@ -149,7 +152,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        return IdentityOf(token, tokens.RefreshToken);
+        return IdentityOf(token, tokens);
     }
 
     /// <summary>
@@ -171,7 +174,20 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when a check fails.
     /// </summary>
     public async Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh) =>
-        refresh.IdToken is { } idToken ? IdentityOf(await CheckAsync(provider, idToken), refresh.RefreshToken) : null;
+        refresh.IdToken is { } idToken ? IdentityOf(await CheckAsync(provider, idToken), new TokenResponse(idToken, refresh.RefreshToken, null)) : null;
+
+    /// <summary>The address <paramref name="userInfo" /> gives for the account's picture; null when it refuses the access token, is of another account or names none.</summary>
+    public async Task<string?> ReadPictureAddressAsync(ProviderUserInfo userInfo, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, userInfo.Endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue(BEARER_SCHEME, userInfo.AccessToken);
+        using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        UserInfoResponse? answer = JsonSerializer.Deserialize<UserInfoResponse>(await response.Content.ReadAsByteArrayAsync(cancellationToken));
+        return answer?.Subject == userInfo.Subject ? answer.Picture : null;
+    }
 
     /// <summary>
     ///     Whether <paramref name="provider" />'s token endpoint answers and takes Hasana's client id and secret, tried without a person signing in.
@@ -245,9 +261,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         return (from is null || from <= now) && until is { } end && now < end;
     }
 
-    private static ProviderIdentity IdentityOf(JsonWebToken token, string? refreshToken) =>
-        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), refreshToken, GroupsOf(token),
-            new DateTimeOffset(token.IssuedAt, TimeSpan.Zero));
+    private static ProviderIdentity IdentityOf(JsonWebToken token, TokenResponse tokens) =>
+        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), tokens.RefreshToken, GroupsOf(token),
+            new DateTimeOffset(token.IssuedAt, TimeSpan.Zero), PayloadText(token, PICTURE_CLAIM), tokens.AccessToken);
 
     private static string? PayloadText(JsonWebToken token, string claim) =>
         token.TryGetPayloadValue(claim, out string? value) ? value : null;
@@ -358,5 +374,11 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
     /// <summary>The part of a token endpoint's answer Hasana reads.</summary>
     private sealed record TokenResponse(
         [property: JsonPropertyName("id_token")] string? IdToken,
-        [property: JsonPropertyName("refresh_token")] string? RefreshToken);
+        [property: JsonPropertyName("refresh_token")] string? RefreshToken,
+        [property: JsonPropertyName("access_token")] string? AccessToken);
+
+    /// <summary>The part of the user info Hasana reads.</summary>
+    private sealed record UserInfoResponse(
+        [property: JsonPropertyName("sub")] string? Subject,
+        [property: JsonPropertyName("picture")] string? Picture);
 }

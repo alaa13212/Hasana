@@ -2,6 +2,7 @@ using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Domain.People;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -97,6 +98,55 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Use the picture you uploaded", "Use the picture from your sign-in account")]
+    [InlineData("ar", "استخدم الصورة التي رفعتها", "استخدم الصورة من حساب تسجيل الدخول")]
+    public void Someone_sees_their_pictures_that_do_not_show_and_picks_one(string code, string uploaded, string provided)
+    {
+        UseLanguage(code);
+        AnswerPictures();
+        AnswerPickable(new PickablePersonPicture(PersonPictureSource.Upload, 41), new PickablePersonPicture(PersonPictureSource.Provider, 42));
+        Server.Answer<IPersonPictureService, PersonPictureSource>(service => service.PickAsync(default, default), _ =>
+        {
+            AnswerPictures((ME, 42));
+            AnswerPickable(new PickablePersonPicture(PersonPictureSource.Upload, 41));
+        });
+        IRenderedComponent<PreferencesPage> page = RenderSignedIn<PreferencesPage>(DefaultServerAnswers.ADMIN);
+        Assert.Equal([uploaded, provided], page.FindAll(".picture-choice").Select(choice => choice.TextContent.Trim()));
+        Assert.Equal("/api/v1/people/pictures/42/Small", page.Find("#pick-picture-Provider img").GetAttribute("src"));
+        AssertFitsAPhone(page);
+
+        page.Find("#pick-picture-Provider").Click();
+
+        Assert.Equal([PersonPictureSource.Provider], Server.Sent<IPersonPictureService, PersonPictureSource>(service => service.PickAsync(default, default)));
+        Assert.Equal("/api/v1/people/pictures/42/Large", page.Find(".own-picture > .avatar-initials img").GetAttribute("src"));
+        Assert.Equal(uploaded, Assert.Single(page.FindAll(".picture-choice")).TextContent.Trim());
+    }
+
+    [Fact]
+    public void Someone_without_another_picture_is_offered_none()
+    {
+        AnswerPictures((ME, 31));
+
+        Assert.Empty(RenderSignedIn<PreferencesPage>(DefaultServerAnswers.ADMIN).FindAll(".picture-choice"));
+    }
+
+    [Fact]
+    public void A_picture_that_is_gone_says_so_and_is_offered_no_more()
+    {
+        UseLanguage("en");
+        AnswerPictures();
+        AnswerPickable(new PickablePersonPicture(PersonPictureSource.Provider, 42));
+        Server.Refuse<IPersonPictureService>(service => service.PickAsync(default, default), Refusal.UnknownPersonPicture);
+        IRenderedComponent<PreferencesPage> page = RenderSignedIn<PreferencesPage>(DefaultServerAnswers.ADMIN);
+
+        AnswerPickable();
+        page.Find("#pick-picture-Provider").Click();
+
+        Assert.Equal("This picture is no longer here. Choose another one.", page.Find("#preferences-picture [role=alert]").TextContent);
+        Assert.Empty(page.FindAll(".picture-choice"));
+    }
+
+    [Theory]
     [InlineData("en", Refusal.InvalidPersonPicture, "Hasana cannot read this file as a picture. Choose a JPEG, PNG, WebP, GIF or BMP.")]
     [InlineData("en", Refusal.SvgPersonPicture, "An SVG cannot be your picture. Choose a JPEG, PNG, WebP, GIF or BMP.")]
     [InlineData("en", Refusal.PersonPictureTooLarge, "This file is too large. A picture is at most 15 MB.")]
@@ -163,6 +213,9 @@ public sealed class PersonPictureScreenTests : LocalisedContextBase
 
     private IRenderedComponent<PersonAvatar> RenderAvatar(long personId, bool isSmall) =>
         Render<PersonAvatar>(avatar => avatar.Add(shown => shown.PersonId, personId).Add(shown => shown.Name, "Sara Al-Qahtani").Add(shown => shown.IsSmall, isSmall));
+
+    private void AnswerPickable(params PickablePersonPicture[] pickable) =>
+        Server.Answer<IPersonPictureService, IReadOnlyList<PickablePersonPicture>>(service => service.GetPickableAsync(default), pickable);
 
     private void AnswerPictures(params (long PersonId, long PictureId)[] pictures) =>
         Server.Answer<IPersonPictureService, IReadOnlyList<ShownPersonPicture>>(service => service.GetPicturesAsync(default),

@@ -11,6 +11,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Import;
 using Hasana.Application.Jobs;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -517,7 +518,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         AsanaImportView done = await UntilAsync(CrawlState.Finished);
 
         Assert.Equal(2, done.Crawl.RefusedItems);
-        Assert.Equal(AsanaClient.MAX_DOWNLOAD_REDIRECTS + 1, Asana.TimesAsked(FIRST_DOWNLOAD));
+        Assert.Equal(HostResolverExtensions.MAX_REDIRECTS + 1, Asana.TimesAsked(FIRST_DOWNLOAD));
     }
 
     [Fact]

@@ -25,6 +25,8 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     public const string CLIENT_ID = "hasana";
     public const string CLIENT_SECRET = "s3cret-the-provider-gave-hasana";
 
+    private const string ACCESS_TOKEN = "fake-access-token";
+    private const string USER_INFO_PATH = "/userinfo";
     private const string CONFIGURATION_PATH = "/.well-known/openid-configuration";
 
     private static readonly TimeSpan TOKEN_LIFETIME = TimeSpan.FromMinutes(5);
@@ -75,6 +77,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
     /// <summary>The account the ID token of a refresh answer names, or null when a refresh answers no ID token.</summary>
     public ProviderAccount? RefreshedAccount { get; set; }
+
+    /// <summary>What the user info endpoint answers to an access token; null for a provider without one.</summary>
+    public object? UserInfo { get; set; }
 
     /// <summary>Changes the ID token of a refresh answer before it is signed.</summary>
     public Action<SecurityTokenDescriptor>? ChangeRefreshedIdToken { get; set; }
@@ -143,6 +148,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             CONFIGURATION_PATH => await ConfigurationAsync(cancellationToken),
             "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(SIGNING_KEY) } }),
             "/token" => await SendTokensAsync(request, cancellationToken),
+            USER_INFO_PATH => AnswerUserInfo(request),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
     }
@@ -186,6 +192,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         authorization_endpoint = $"{ISSUER}/authorize",
         token_endpoint = TokenEndpoint,
         jwks_uri = $"{ISSUER}/jwks",
+        userinfo_endpoint = UserInfo is null ? null : ISSUER + USER_INFO_PATH,
         response_types_supported = new[] { "code" },
         subject_types_supported = new[] { "public" },
         id_token_signing_alg_values_supported = new[] { "RS256" },
@@ -223,7 +230,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
         return Json(new
         {
-            access_token = "fake-access-token",
+            access_token = ACCESS_TOKEN,
             token_type = "Bearer",
             expires_in = 300,
             id_token = IdTokenOf(grant.Account, token => token.Claims["nonce"] = grant.Nonce),
@@ -242,6 +249,8 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             ["email_verified"] = ShouldSendEmailVerifiedAsText ? account.IsEmailVerified.ToString().ToLowerInvariant() : account.IsEmailVerified,
             ["name"] = account.Name ?? account.Email,
         };
+        if (account.Picture is { } picture)
+            claims["picture"] = picture;
         if (account.Groups is { } groups)
             claims["groups"] = groups.ToArray();
 
@@ -259,6 +268,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(token);
     }
 
+    private HttpResponseMessage AnswerUserInfo(HttpRequestMessage request) =>
+        request.Headers.Authorization is { Scheme: "Bearer", Parameter: ACCESS_TOKEN } && UserInfo is { } said ? Json(said) : new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
     private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)
     {
         if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.TryRemove(refreshToken, out string? subject))
@@ -269,7 +281,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             _refreshTokens[refreshToken] = subject;
 
         string? idToken = RefreshedAccount is { } account ? IdTokenOf(account, ChangeRefreshedIdToken) : null;
-        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IsGoogle ? null : IssueRefreshToken(subject) });
+        return Json(new { access_token = ACCESS_TOKEN, token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IsGoogle ? null : IssueRefreshToken(subject) });
     }
 
     private string IssueRefreshToken(string subject)

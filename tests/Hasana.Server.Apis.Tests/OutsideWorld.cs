@@ -22,6 +22,8 @@ internal sealed class OutsideWorld
 
     public FakeSignInProvider Provider => _provider.Value;
 
+    public FakePictureHost ProviderPictures { get; } = new();
+
     public FakeGitHub GitHub { get; } = new();
 
     public FakeAsana Asana { get; } = new();

@@ -4,5 +4,8 @@ namespace Hasana.Domain.People;
 public enum PersonPictureSource
 {
     /// <summary>The person uploaded it.</summary>
-    Upload,
+    Upload = 0,
+
+    /// <summary>The person's account at the connected sign-in provider has it.</summary>
+    Provider = 1,
 }

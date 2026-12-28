@@ -31,6 +31,9 @@ internal interface IProviderClient
     /// </summary>
     Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh);
 
+    /// <summary>The address <paramref name="userInfo" /> gives for the account's picture; null when it refuses the access token, is of another account or names none.</summary>
+    Task<string?> ReadPictureAddressAsync(ProviderUserInfo userInfo, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Whether <paramref name="provider" />'s token endpoint answers and takes Hasana's client id and secret, tried without a person signing in.
     ///     An answer that settles neither counts as taken.
