@@ -60,8 +60,8 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Had no dates in Asana, so it was given a goal year|Now set by hand: Asana worked it out from its tasks, and it was at|Can no longer edit the goal")]
-    [InlineData("ar", "بلا تواريخ في Asana، فأُعطي سنة أهداف كاملة|صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهامه، وكان عند|فقد صلاحية تعديل الهدف")]
+    [InlineData("en", "Had no dates in Asana, so it was given a goal year|Now set by hand: Asana worked it out from its tasks, and it was at|Can no longer edit the goal|Had no team in Asana, so it became an Organisation goal")]
+    [InlineData("ar", "بلا تواريخ في Asana، فأُعطي سنة أهداف كاملة|صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهامه، وكان عند|فقد صلاحية تعديل الهدف|بلا فريق في Asana، فأصبح من أهداف المنظمة")]
     public void What_a_goal_lost_is_listed_under_its_name(string code, string kinds)
     {
         IReadOnlyList<ImportReportRow> entries =
@@ -69,6 +69,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
             new(1, ImportReportKind.GoalPeriodGiven, "6001", "Paint", null, null),
             new(2, ImportReportKind.GoalMeasuredByTasks, "6001", "Paint", "62%", null),
             new(3, ImportReportKind.GoalEditingLost, "6001", "Paint", "Omar Said", null),
+            new(4, ImportReportKind.GoalTeamMissing, "6001", "Paint", null, null),
         ];
 
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
