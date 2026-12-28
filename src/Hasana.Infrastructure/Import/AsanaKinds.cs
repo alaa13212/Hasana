@@ -15,8 +15,8 @@ internal static class AsanaKinds
     private const string FIELD_VALUES = "custom_fields,custom_fields.name,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,custom_fields.date_value.date,"
                                         + "custom_fields.date_value.date_time,custom_fields.enum_value.name,custom_fields.multi_enum_values.name";
 
-    /// <summary>The custom fields a project or a portfolio lists, with the type and options of each.</summary>
-    private const string FIELD_SETTINGS = "custom_field_settings.custom_field.name,custom_field_settings.custom_field.type,custom_field_settings.custom_field.resource_subtype,"
+    /// <summary>The custom fields a project or a portfolio lists, with the type, format and options of each.</summary>
+    private const string FIELD_SETTINGS = "custom_field_settings.custom_field.name,custom_field_settings.custom_field.type,custom_field_settings.custom_field.resource_subtype,custom_field_settings.custom_field.format,"
                                           + "custom_field_settings.custom_field.enum_options.name";
 
     private const string TASK_FIELDS = "name,resource_subtype,approval_status,notes,html_notes,assignee.name,completed,completed_at,completed_by.name,created_at,created_by,created_by.name,"
@@ -61,7 +61,7 @@ internal static class AsanaKinds
         new(RawItemKind.Users, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"users?workspace={gid}", "name,email,photo")) { ZipPath = _ => "shared/users.json" },
         new(RawItemKind.WorkspaceMemberships, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/workspace_memberships", "user.name,is_active,is_guest,is_admin"))
             { ZipPath = _ => "shared/workspace_memberships.json" },
-        new(RawItemKind.CustomFields, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/custom_fields", "name,type,description,enum_options.name,enum_options.color,enum_options.enabled,precision"))
+        new(RawItemKind.CustomFields, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/custom_fields", "name,type,format,description,enum_options.name,enum_options.color,enum_options.enabled,precision"))
             { ZipPath = _ => "shared/custom_fields.json" },
         new(RawItemKind.Tags, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"workspaces/{gid}/tags", "name,color")) { ZipPath = _ => "shared/tags.json" },
         new(RawItemKind.Portfolios, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"portfolios?workspace={gid}", PORTFOLIO_FIELDS))
