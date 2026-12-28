@@ -25,8 +25,11 @@ internal interface IPullRequests
     /// <summary>A snapshot as this moment takes it over.</summary>
     Task<PullRequestReading> ReadingOfAsync(PullRequestSnapshot snapshot, CancellationToken cancellationToken);
 
-    /// <summary>Reads pull requests of open tasks again and takes over what GitHub says.</summary>
-    Task RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Reads pull requests of open tasks again and takes over what GitHub says. Gives the ids of those it was
+    ///     down for.
+    /// </summary>
+    Task<IReadOnlyList<long>> RefreshAsync(IReadOnlyCollection<long> pullRequestIds, CancellationToken cancellationToken);
 
     /// <summary>Queues a read of the unmerged pull requests of a task that were last read over a minute ago.</summary>
     Task RequestRefreshAsync(long taskId, CancellationToken cancellationToken);
