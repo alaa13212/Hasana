@@ -9,7 +9,7 @@ internal enum AsanaFault
     /// <summary>The token is refused.</summary>
     TokenRefused,
 
-    /// <summary>The token may not have it, it is gone, or it is a file at an address Hasana refuses to download from.</summary>
+    /// <summary>The token may not have it, it is gone, it is a file at an address Hasana refuses to download from, or it is a photo that did not download.</summary>
     Unavailable,
 
     /// <summary>The plan of the Asana workspace does not offer it.</summary>

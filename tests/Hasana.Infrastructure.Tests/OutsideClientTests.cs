@@ -43,10 +43,12 @@ public sealed class OutsideClientTests : IAsyncDisposable
         Assert.False(_inside.Pending());
     }
 
-    [Fact]
-    public async Task The_client_for_Asanas_files_does_not_connect_to_an_internal_address()
+    [Theory]
+    [InlineData(AsanaClient.FILE_HTTP_CLIENT_NAME)]
+    [InlineData(KeepProviderPictureHandler.HTTP_CLIENT_NAME)]
+    public async Task A_client_for_downloads_does_not_connect_to_an_internal_address(string client)
     {
-        await Assert.ThrowsAsync<HttpRequestException>(() => ClientOf(AsanaClient.FILE_HTTP_CLIENT_NAME).GetAsync(Address, Ct));
+        await Assert.ThrowsAsync<HttpRequestException>(() => ClientOf(client).GetAsync(Address, Ct));
 
         Assert.False(_inside.Pending());
     }

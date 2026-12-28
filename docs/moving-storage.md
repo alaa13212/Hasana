@@ -1,6 +1,6 @@
 # Move files between storage backends
 
-Hasana keeps attachments with the small copies of pictures, logos and the Raw crawl in one storage: local disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`), chosen with `Hasana__Storage`. **Changing that setting moves no files.** The image's only commands are `migrate` and `admin-link`, so you copy the files with standard tools while Hasana is stopped.
+Hasana keeps attachments with the small copies of pictures, Person pictures, logos and the Raw crawl in one storage: local disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`), chosen with `Hasana__Storage`. **Changing that setting moves no files.** The image's only commands are `migrate` and `admin-link`, so you copy the files with standard tools while Hasana is stopped.
 
 ## How files are named
 
@@ -10,7 +10,7 @@ Every file has a 32-hexadecimal-digit key, recorded in the database. Its place i
 3f/3f9a1c0e5b7d4e2f8a6b9c1d0e2f3a4b
 ```
 
-The small copy of a picture lies beside it, its name ending in `.small`:
+The small copy of a picture, a Person picture included, lies beside it, its name ending in `.small`:
 
 ```
 3f/3f9a1c0e5b7d4e2f8a6b9c1d0e2f3a4b.small

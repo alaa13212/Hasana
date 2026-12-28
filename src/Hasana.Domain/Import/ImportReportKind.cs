@@ -134,4 +134,7 @@ public enum ImportReportKind
 
     /// <summary>The closed goal arrived closed at the import: Asana gave no closing day, and no status update that says its result.</summary>
     GoalClosingDayMissing,
+
+    /// <summary>The goal arrived as an Organisation goal: Asana gave it no team, though it was no company goal there.</summary>
+    GoalTeamMissing,
 }

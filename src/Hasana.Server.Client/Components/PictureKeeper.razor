@@ -1,0 +1,20 @@
+@implements IAsyncDisposable
+@using Hasana.Application.LiveUpdates
+@using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.Pictures
+@inject IPersonPictureAddresses Pictures
+@inject IChangeFeed Feed
+
+@code {
+    private LiveWatches _watches = null!;
+
+    public ValueTask DisposeAsync() => _watches.DisposeAsync();
+
+    /// <summary>Reads who has which picture as someone signed in opens the app, and again whenever one changes.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        _watches = new LiveWatches(Feed);
+        await _watches.AddAsync(LiveItem.PersonPictures, EventCallback.Factory.Create(this, Pictures.ReloadAsync));
+        await Pictures.ReloadAsync();
+    }
+}

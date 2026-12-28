@@ -13,6 +13,9 @@ internal sealed record AsanaShares(AsanaShare? Owner, IReadOnlyList<AsanaShare> 
     public static AsanaShares Of(JsonObject record, JsonNode? memberships)
     {
         AsanaShare? owner = AsanaShare.OfOwner(record);
+        if (memberships.RecordsOf().Any(membership => membership["member"].GidOf() == owner?.Member.Gid && AsanaShare.Of(membership) is null))
+            owner = null;
+
         IEnumerable<AsanaShare?> listed = memberships?.RecordsOf().Select(AsanaShare.Of) ?? (record["members"] ?? record["followers"]).RecordsOf().Select(AsanaShare.OfListed);
         return new AsanaShares(owner, listed.OfType<AsanaShare>().Where(share => share.Member.Gid != owner?.Member.Gid).DistinctBy(share => share.Member.Gid).ToList());
     }

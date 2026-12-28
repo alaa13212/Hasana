@@ -12,10 +12,13 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>What a list of this kind shows there is to read next.</summary>
     public Func<IEnumerable<JsonObject>, IEnumerable<FoundItem>> Find { get; init; } = _ => [];
 
+    /// <summary>The file that the record Asana answers for an item of this kind names; null when it names none.</summary>
+    public Func<JsonObject, AsanaFile?> NamedFile { get; init; } = _ => null;
+
     /// <summary>Whether what Asana answers shows it planned the project: dates of the project, a milestone or a status update.</summary>
     public Func<JsonNode, bool> HasPlan { get; init; } = _ => false;
 
-    /// <summary>The kinds of item found through a list of this kind, which stay from an earlier crawl while Asana refuses the list.</summary>
+    /// <summary>The kinds of item found through a list of this kind, which stay from an earlier crawl that read the list while Asana refuses it, but for the record of a portfolio that another list now gives.</summary>
     public IReadOnlyList<RawItemKind> KeptWithList { get; init; } = [];
 
     /// <summary>What the crawl does when Asana refuses or rejects the read.</summary>

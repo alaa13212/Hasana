@@ -77,4 +77,7 @@ public enum LiveItemKind
 
     /// <summary>The Rules of one person on their My Tasks and the runs of those, named by the person's id, which only that person watches.</summary>
     MyRules,
+
+    /// <summary>Which picture each person of the workspace has.</summary>
+    PersonPictures,
 }

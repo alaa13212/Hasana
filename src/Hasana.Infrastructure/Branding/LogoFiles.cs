@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using System.Xml;
 using Hasana.Application.Branding;
 using Hasana.Application.Refusals;
+using Hasana.Infrastructure.Attachments;
 
 namespace Hasana.Infrastructure.Branding;
 
@@ -12,8 +12,6 @@ internal static class LogoFiles
 
     public const string SVG = "image/svg+xml";
 
-    private const string SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-    private const string SVG_ROOT = "svg";
     private const ulong PNG_SIGNATURE = 0x89504E470D0A1A0A;
 
     /// <summary>The fewest bytes of a PNG: its signature and whole header chunk.</summary>
@@ -30,16 +28,13 @@ internal static class LogoFiles
 
     private const uint PNG_MAX_SIDE = 16_384;
 
-    /// <summary>The most characters an SVG's entities may expand to.</summary>
-    private const long SVG_ENTITY_LIMIT = LogoUpload.SIZE_LIMIT;
-
     /// <summary>The content type of <paramref name="content" />; refuses a file that is neither a PNG nor an SVG picture.</summary>
     public static string ContentTypeOf(byte[] content)
     {
         if (IsPng(content))
             return PNG;
 
-        return IsSvg(content) ? SVG : throw new RefusedException(Refusal.InvalidLogo);
+        return SvgReader.IsSvg(content) ? SVG : throw new RefusedException(Refusal.InvalidLogo);
     }
 
     /// <summary>Refuses a picture made from a logo that is too large or no PNG.</summary>
@@ -55,25 +50,4 @@ internal static class LogoFiles
         NumberAt(content, PNG_WIDTH_AT) is > 0 and <= PNG_MAX_SIDE && NumberAt(content, PNG_HEIGHT_AT) is > 0 and <= PNG_MAX_SIDE;
 
     private static uint NumberAt(byte[] content, int offset) => BinaryPrimitives.ReadUInt32BigEndian(content.AsSpan(offset));
-
-    private static bool IsSvg(byte[] content)
-    {
-        XmlReaderSettings settings = new() { DtdProcessing = DtdProcessing.Parse, XmlResolver = null, MaxCharactersFromEntities = SVG_ENTITY_LIMIT };
-        try
-        {
-            using XmlReader reader = XmlReader.Create(new MemoryStream(content), settings);
-            if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != SVG_ROOT || reader.NamespaceURI != SVG_NAMESPACE)
-                return false;
-
-            while (reader.Read())
-            {
-            }
-
-            return true;
-        }
-        catch (XmlException)
-        {
-            return false;
-        }
-    }
 }

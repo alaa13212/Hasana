@@ -3,6 +3,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["Preferences"]" Intro="@Localizer["SettingsAboutPreferences"]">
+    <PersonPictureSection/>
     <PageSection Id="preferences-language" Heading="@Localizer["Language"]">
         <PersonLanguagePicker/>
     </PageSection>

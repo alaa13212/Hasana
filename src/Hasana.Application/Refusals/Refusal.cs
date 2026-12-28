@@ -1701,4 +1701,16 @@ public enum Refusal
 
     /// <summary>The project template has more Custom fields than one may.</summary>
     TooManyTemplateFields,
+
+    /// <summary>The file is no picture Hasana can read.</summary>
+    InvalidPersonPicture,
+
+    /// <summary>The file is an SVG, which no Person picture may be.</summary>
+    SvgPersonPicture,
+
+    /// <summary>The file is larger than one for a Person picture may be.</summary>
+    PersonPictureTooLarge,
+
+    /// <summary>The person has no Person picture from the source they picked.</summary>
+    UnknownPersonPicture,
 }

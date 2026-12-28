@@ -40,6 +40,9 @@ internal sealed record SecretPlace
     /// <summary>The provider's refresh token held with the agent connection whose <see cref="AgentConnection.RefreshFamilyHash" /> is <paramref name="familyHash" />.</summary>
     public static SecretPlace ProviderTokenOfConnection(string familyHash) => new("provider token of an agent connection", familyHash);
 
+    /// <summary>The provider's access token held to read the user info of the account <paramref name="subject" />.</summary>
+    public static SecretPlace ProviderAccessTokenOf(string subject) => new("provider access token of a sign-in", subject);
+
     /// <summary>The refresh token given for the one whose <see cref="ProviderTokenTrade.TradedTokenHash" /> is <paramref name="tradedTokenHash" />.</summary>
     public static SecretPlace TokenGivenFor(string tradedTokenHash) => new("provider token given in a trade", tradedTokenHash);
 }

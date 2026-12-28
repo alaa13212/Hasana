@@ -4054,7 +4054,7 @@
     <value>جُلب {0} من {1} عنصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>عناصر لم يشاركها {0} أو رفض Hasana تنزيلها: {1}</value>
+    <value>عناصر لم يشاركها {0} أو لم ينزّلها Hasana: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>مشاريع لم يشاركها {0}:</value>
@@ -12766,7 +12766,13 @@
     <value>لم تشارك Asana قائمة الأهداف. يستخدم الاستيراد الأهداف التي قرأها جلب سابق، وإلا فلا يجلب أي هدف.</value>
   </data>
   <data name="AsanaRefusedListPortfolios" xml:space="preserve">
-    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وإلا فلا يجلب أي محفظة.</value>
+    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وتلك المشتركة مع صاحب الرمز أو التي ميّزها بنجمة، إن وُجدت.</value>
+  </data>
+  <data name="AsanaRefusedListSharedPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ المشتركة مع صاحب الرمز. قد يغيب بعضها عن الاستيراد.</value>
+  </data>
+  <data name="AsanaRefusedListStarredPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ التي ميّزها صاحب الرمز بنجمة. قد يغيب بعضها عن الاستيراد.</value>
   </data>
   <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
     <value>وصل بلا قياس: كانت Asana تحسبه من مهام مشاريعه ولم تعطِ بداية ومستهدفًا صالحين</value>
@@ -12989,6 +12995,9 @@
   </data>
   <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
     <value>أُغلق في يوم الاستيراد لأن Asana لم تعطِ يوم إغلاقه</value>
+  </data>
+  <data name="ImportReportKindGoalTeamMissing" xml:space="preserve">
+    <value>بلا فريق في Asana، فأصبح من أهداف المنظمة</value>
   </data>
   <data name="StatusUpdateMadeByImport" xml:space="preserve">
     <value>أنشأه الاستيراد</value>
@@ -14395,7 +14404,7 @@
     <value>اطّلع على كل الاختصارات، وشغّل اختصارات الحرف الواحد أو أوقفها.</value>
   </data>
   <data name="SettingsAboutPreferences" xml:space="preserve">
-    <value>لغة Hasana ومظهره لديك.</value>
+    <value>صورتك، ولغة Hasana ومظهره لديك.</value>
   </data>
   <data name="SettingsAboutNoticeChannels" xml:space="preserve">
     <value>أين تصلك الإشعارات خارج Hasana.</value>
@@ -14939,5 +14948,65 @@
   </data>
   <data name="RefusalTooManyTemplateFields" xml:space="preserve">
     <value>لا يزيد القالب على 100 حقل مخصص.</value>
+  </data>
+  <data name="RefusalInvalidPersonPicture" xml:space="preserve">
+    <value>لا يستطيع Hasana قراءة هذا الملف كصورة. اختر صورة JPEG أو PNG أو WebP أو GIF أو BMP.</value>
+  </data>
+  <data name="RefusalSvgPersonPicture" xml:space="preserve">
+    <value>لا يمكن أن تكون صورتك ملف SVG. اختر صورة JPEG أو PNG أو WebP أو GIF أو BMP.</value>
+  </data>
+  <data name="RefusalPersonPictureTooLarge" xml:space="preserve">
+    <value>هذا الملف كبير جدًا. حجم الصورة 15 ميغابايت على الأكثر.</value>
+  </data>
+  <data name="PersonPicture" xml:space="preserve">
+    <value>صورتك</value>
+  </data>
+  <data name="UploadPicture" xml:space="preserve">
+    <value>ارفع صورة</value>
+  </data>
+  <data name="ChangePicture" xml:space="preserve">
+    <value>تغيير الصورة</value>
+  </data>
+  <data name="RemovePicture" xml:space="preserve">
+    <value>إزالة الصورة</value>
+  </data>
+  <data name="RemovePictureTitle" xml:space="preserve">
+    <value>هل تريد إزالة صورتك؟</value>
+  </data>
+  <data name="RemoveOwnPictureNote" xml:space="preserve">
+    <value>تظهر الأحرف الأولى من اسمك مكانها.</value>
+  </data>
+  <data name="RemovePictureOfTitle" xml:space="preserve">
+    <value>هل تريد إزالة صورة {0}؟</value>
+  </data>
+  <data name="RemovePictureOfNote" xml:space="preserve">
+    <value>تظهر الأحرف الأولى من الاسم مكانها، ولا يمكن لغير صاحب الصورة اختيار صورة أخرى.</value>
+  </data>
+  <data name="PictureHint" xml:space="preserve">
+    <value>صورة JPEG أو PNG أو WebP أو GIF أو BMP لا تتجاوز 15 ميغابايت. يراها كل من في مساحة العمل.</value>
+  </data>
+  <data name="PositionPicture" xml:space="preserve">
+    <value>اضبط موضع صورتك</value>
+  </data>
+  <data name="PictureStage" xml:space="preserve">
+    <value>صورتك داخل الدائرة</value>
+  </data>
+  <data name="PictureStageHint" xml:space="preserve">
+    <value>اسحب لتحريك الصورة، ومرّر أو باعد بين إصبعيك لتكبيرها. ومن لوحة المفاتيح، استخدم الأسهم للتحريك و+ و− للتكبير والتصغير.</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>التكبير</value>
+  </data>
+  <data name="PersonPictureSourceUpload" xml:space="preserve">
+    <value>استخدم الصورة التي رفعتها</value>
+  </data>
+  <data name="PersonPictureSourceProvider" xml:space="preserve">
+    <value>استخدم الصورة من حساب تسجيل الدخول</value>
+  </data>
+  <data name="PersonPictureSourceAsana" xml:space="preserve">
+    <value>استخدم صورتك من Asana</value>
+  </data>
+  <data name="RefusalUnknownPersonPicture" xml:space="preserve">
+    <value>لم تعد هذه الصورة موجودة. اختر صورة أخرى.</value>
   </data>
 </root>
