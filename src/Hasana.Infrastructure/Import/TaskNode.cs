@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain.Attachments;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
@@ -15,6 +16,9 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGi
 
     /// <summary>The dependencies of the task on others and of others on it.</summary>
     public IReadOnlyList<AsanaDependency> Dependencies { get; init; } = [];
+
+    /// <summary>What the attachments built so far became, by their Asana ids.</summary>
+    public Dictionary<string, Attachment> ArrivedAttachments { get; } = new();
 
     /// <summary>The Asana id of the task.</summary>
     public string Gid => Task["gid"]!.GetValue<string>();
@@ -36,6 +40,9 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGi
 
     /// <summary>The tags Asana lists on the task itself.</summary>
     public IEnumerable<JsonObject> Tags => Task["tags"].RecordsOf();
+
+    /// <summary>The Asana users the notes and the comments of the task mention.</summary>
+    public IEnumerable<AsanaPerson> Mentioned() => Comments.Select(AsanaWriting.TextOf).Prepend(AsanaWriting.NotesOf(Task)).SelectMany(writing => writing.Mentioned);
 
     /// <summary>The Asana users the task itself names: its assignee, followers and likers, and the authors and likers of its stories.</summary>
     public IEnumerable<AsanaPerson> People()

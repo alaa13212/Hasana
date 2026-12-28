@@ -12,18 +12,19 @@ internal sealed partial record AsanaStatusText(string CurrentProgress, string Ne
     private static readonly HashSet<string> HEADINGS = ["summary", "what we've accomplished", "what's blocked", NEXT_STEPS];
 
     /// <summary>
-    ///     The parts of <paramref name="text" />, which Asana keeps as rich text in <paramref name="html" /> too. Each section follows its heading, a line that holds one of Asana's headings alone or is
-    ///     wholly bold: what stands under Next steps is what is next, and all else is the current progress, each other section with its heading in bold. One of Asana's headings with nothing under
-    ///     it and the lines of dashes between sections are left out.
+    ///     The parts of <paramref name="writing" />, its mentions of people as <see cref="AsanaText.ToMarkdown(AsanaWriting, IReadOnlyDictionary{string, long})" /> writes them. Each section
+    ///     follows its heading, a line that holds one of Asana's headings alone or is wholly bold: what stands under Next steps is what is next, and all else is the current progress, each other
+    ///     section with its heading in bold. One of Asana's headings with nothing under it and the lines of dashes between sections are left out.
     /// </summary>
-    public static AsanaStatusText Of(string? text, string? html)
+    public static AsanaStatusText Of(AsanaWriting writing, IReadOnlyDictionary<string, long> people)
     {
+        MarkedMentions marked = MarkedMentions.In(writing);
         List<string> current = new();
         List<string> next = new();
         string? heading = null;
         List<string> lines = new();
-        Queue<AsanaHtmlLine> unread = new(AsanaHtmlLine.ListOf(html));
-        foreach (string line in (text ?? string.Empty).ReplaceLineEndings("\n").Split('\n'))
+        Queue<AsanaHtmlLine> unread = new(AsanaHtmlLine.ListOf(writing.Html));
+        foreach (string line in marked.Text.ReplaceLineEndings("\n").Split('\n'))
         {
             if (Separator().IsMatch(line))
                 continue;
@@ -44,7 +45,7 @@ internal sealed partial record AsanaStatusText(string CurrentProgress, string Ne
 
         void Close()
         {
-            string body = AsanaText.ToMarkdown(string.Join('\n', lines));
+            string body = marked.Write(AsanaText.ToMarkdown(string.Join('\n', lines)), people);
             lines.Clear();
             if (heading is not null && KeyOf(heading) == NEXT_STEPS)
             {
