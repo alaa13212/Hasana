@@ -118,6 +118,8 @@ public sealed class NamedItemsTests
         [typeof(AppreciationView)] = Of((nameof(AppreciationView.Name), PEOPLE), (nameof(AppreciationView.ThankedName), PEOPLE)),
         [typeof(TeamChoice)] = Of((nameof(TeamChoice.Name), TEAMS)),
         [typeof(CommentView)] = Of((nameof(CommentView.BodyHtml), MENTIONS), (nameof(CommentView.Markdown), MARKDOWN)),
+        [typeof(LatestTaskActivity)] = Of(),
+        [typeof(ActivityPage<ActivityView>)] = Of(),
         [typeof(ActivityView)] = Of((nameof(ActivityView.From), "ActivityView.ProjectId or RelatedTaskId, or something of the task itself."), (nameof(ActivityView.To), "ActivityView.ProjectId or RelatedTaskId, or something of the task itself."), (nameof(ActivityView.Reason), "ActivityView.ReasonTaskId, or what somebody wrote on the task itself."), (nameof(ActivityView.Replaced), OF_COPY)),
         [typeof(RecordedDecisionSummary)] = Of((nameof(RecordedDecisionSummary.What), "RecordedDecisionSummary.ProjectId for a task; the project itself otherwise.")),
         [typeof(RecordedDecisionTaskView)] = Of((nameof(RecordedDecisionTaskView.Name), "RecordedDecisionTaskView.Id")),

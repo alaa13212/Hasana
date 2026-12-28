@@ -72,7 +72,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         IRenderedComponent<TaskFeed> list = ShowComments();
 
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ActivityView>());
+        Server.AnswerActivity([]);
         list.Render(parameters => parameters.Add(component => component.TaskId, TASK + 1));
 
         Assert.Equal("No comments yet.", list.Find("p.text-muted").TextContent);
@@ -394,8 +394,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-        [
+        Server.AnswerActivity([
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", null, null),
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeMoved, "Launch", "Review", null),
             new ActivityView(mona.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.HomeRemoved, "Ideas", null, null),
@@ -556,6 +555,89 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Empty(list.FindAll("#task-feed-more"));
     }
 
+    [Theory]
+    [InlineData("en", "Show earlier changes")]
+    [InlineData("ar", "عرض التغييرات الأقدم")]
+    public void Earlier_changes_are_offered_where_they_are_missing_and_read_page_by_page(string code, string offer)
+    {
+        UseLanguage(code);
+        StubBrowserElements elements = new();
+        Services.AddSingleton<IBrowserElements>(elements);
+        AnswerLongHistory();
+
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        Assert.Equal(["feed-comment", "feed-earlier", .. Enumerable.Repeat("feed-change", 20), "feed-comment"], KindsOf(list));
+        Assert.Equal(offer, list.Find("#task-feed-earlier").TextContent.Trim());
+        AssertFitsAPhone(list);
+
+        list.Find("#task-feed-earlier").Click();
+        Assert.Equal(["feed-comment", "feed-earlier", .. Enumerable.Repeat("feed-change", 40), "feed-comment"], KindsOf(list));
+        list.Find("#task-feed-earlier").Click();
+        Assert.Equal([.. Enumerable.Repeat("feed-change", 5), "feed-comment", .. Enumerable.Repeat("feed-change", 40), "feed-comment"], KindsOf(list));
+        Assert.Empty(list.FindAll("#task-feed-earlier"));
+        Assert.Equal([(FeedMode.Comments, 26L), (FeedMode.Comments, 6L)], PagesAsked());
+        Assert.Equal(["task-feed-earlier", "activity-1"], elements.FocusedIfLost);
+    }
+
+    [Fact]
+    public async Task What_was_shown_of_earlier_changes_stays_when_the_feed_is_read_again()
+    {
+        UseLanguage("en");
+        AnswerLongHistory();
+        IRenderedComponent<TaskFeed> list = ShowComments();
+        list.Find("#task-feed-earlier").Click();
+
+        await list.InvokeAsync(list.Instance.RefreshAsync);
+
+        Assert.Equal(40, list.FindAll("#task-feed .feed-change").Count);
+        Assert.Equal([(FeedMode.Comments, 26L), (FeedMode.Comments, 26L)], PagesAsked());
+    }
+
+    [Fact]
+    public void Earlier_changes_that_are_refused_leave_the_feed_as_it_is_with_the_reason()
+    {
+        UseLanguage("en");
+        AnswerLongHistory();
+        Server.Refuse<ITaskActivityService, ActivityPage<ActivityView>>(service => service.GetActivityAsync(default!, default), Refusal.NoConnection);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        list.Find("#task-feed-earlier").Click();
+
+        list.WaitForAssertion(() => Assert.NotEmpty(list.FindAll("#task-feed-section [role=alert]")));
+        Assert.Equal(20, list.FindAll("#task-feed .feed-change").Count);
+        Assert.Single(list.FindAll("#task-feed-earlier"));
+    }
+
+    [Fact]
+    public void The_reviews_show_their_changes_however_many_others_came_since()
+    {
+        UseLanguage("en");
+        ActivityView review = DefaultServerAnswers.ACTIVITY[^1] with { Id = 1, Kind = ActivityKind.ReviewChanged };
+        Server.AnswerActivity([.. Enumerable.Range(0, 30).Select(index => DefaultServerAnswers.ACTIVITY[^1] with { Id = 40 - index, At = review.At.AddMinutes(60 - index) }), review]);
+        IRenderedComponent<TaskFeed> list = ShowComments();
+
+        list.Find("#feed-mode-Reviews").Change("on");
+
+        Assert.Equal(["feed-change"], KindsOf(list));
+        Assert.Empty(list.FindAll("#task-feed-earlier"));
+        Assert.Empty(PagesAsked());
+    }
+
+    private IEnumerable<(FeedMode, long?)> PagesAsked() =>
+        Server.Sent<ITaskActivityService, TaskActivityQuery>(service => service.GetActivityAsync(default!, default)).Select(query => (query.Mode, query.Before?.EntryId));
+
+    /// <summary>Answers a history of 45 changes a minute apart, a comment after the fifth and one after the last.</summary>
+    private void AnswerLongHistory()
+    {
+        Server.AnswerActivity(Enumerable.Range(0, 45).Select(index => DefaultServerAnswers.ACTIVITY[^1] with { Id = 45 - index, At = DefaultServerAnswers.POSTED.AddMinutes(45 - index) }).ToList());
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+        [
+            DefaultServerAnswers.COMMENTS[0] with { Id = 1, CreatedAt = DefaultServerAnswers.POSTED.AddMinutes(5.5) },
+            DefaultServerAnswers.COMMENTS[0] with { Id = 2, CreatedAt = DefaultServerAnswers.POSTED.AddMinutes(50) },
+        ]);
+    }
+
     private static IEnumerable<string> BodiesOf(int first, int last) => Enumerable.Range(first, last - first + 1).Select(id => $"Comment {id}.");
 
     private static IEnumerable<string> ShownBodiesOf(IRenderedComponent<TaskFeed> list) => list.FindAll("#task-feed > li .rich-text").Select(body => body.TextContent);
@@ -566,7 +648,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
     /// <summary>Answers a feed of <paramref name="count" /> comments, a second apart, and no changes.</summary>
     private void AnswerComments(int count)
     {
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), Array.Empty<ActivityView>());
+        Server.AnswerActivity([]);
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
             Enumerable.Range(1, count).Select(id => DefaultServerAnswers.COMMENTS[0] with { Id = id, BodyHtml = $"<p>Comment {id}.</p>", CreatedAt = DefaultServerAnswers.POSTED.AddSeconds(id) }).ToList());
     }

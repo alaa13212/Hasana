@@ -6,7 +6,7 @@
 @inject IGoalService Goals
 @inject IStringLocalizer<Strings> Localizer
 
-<ActivitySection TEntry="GoalActivityView" Id="goal-activity" Heading="@Localizer["GoalActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore" ReadPage="ReadPageAsync" At="entry => entry.At"
+<ActivitySection TEntry="GoalActivityView" Id="goal-activity" Heading="@Localizer["GoalActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore" ReadPage="ReadPageAsync"
                  RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
     <Sentence Context="entry"><UserText Text="@entry.Actor.Name"/> @Change(entry)</Sentence>
 </ActivitySection>
@@ -20,9 +20,8 @@
     [Parameter, EditorRequired]
     public DateOnly Today { get; set; }
 
-    /// <summary>The goal's whole activity.</summary>
-    private async Task<ActivityPage<GoalActivityView>> ReadPageAsync(GoalActivityView? before, CancellationToken cancellationToken) =>
-        new(await Goals.GetActivityAsync(GoalId, cancellationToken), false);
+    private Task<ActivityPage<GoalActivityView>> ReadPageAsync(ActivityPlace? before, CancellationToken cancellationToken) =>
+        Goals.GetActivityAsync(new ActivityQuery { ItemId = GoalId, Before = before }, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Goals.GetDescriptionChangesAsync(GoalId, revisionId, cancellationToken);
 

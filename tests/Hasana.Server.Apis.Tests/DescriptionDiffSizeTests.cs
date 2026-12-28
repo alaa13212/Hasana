@@ -1,6 +1,7 @@
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 using Hasana.Application.Activity;
 using Hasana.Domain.Teams;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

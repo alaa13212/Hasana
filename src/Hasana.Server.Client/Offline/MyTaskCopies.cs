@@ -24,7 +24,7 @@ public sealed class MyTaskCopies(IDeviceCopies copies, IBrowserOffline browser, 
     private static readonly (string Route, string Part)[] PARTS =
     [
         (RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync)), NameOf(nameof(CopiedTask.Comments))),
-        (RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync)), NameOf(nameof(CopiedTask.Activity))),
+        (RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync)), NameOf(nameof(CopiedTask.Activity))),
         (RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync)), NameOf(nameof(CopiedTask.RecordedDecisions))),
         (TASK_ROUTE, NameOf(nameof(CopiedTask.Task))),
     ];

@@ -5,6 +5,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -396,7 +397,7 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
         Assert.EndsWith(named, Sentence(entry));
         Assert.EndsWith(hidden, Sentence(entry with { To = null }));
         Assert.EndsWith(replaced, Sentence(entry with { Kind = ActivityKind.FieldSet, From = "Channel", To = "Web", Replaced = "Print" }));
-        Assert.True(FeedEntry.Of(entry).IsMain);
+        Assert.Contains(entry.Kind, ActivityKindExtensions.MAIN_KINDS);
 
         string Sentence(ActivityView told) =>
             Flat(Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, told)).Find("*").ParentElement!.TextContent).TrimEnd();

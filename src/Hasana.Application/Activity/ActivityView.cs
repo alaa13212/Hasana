@@ -16,7 +16,7 @@ public sealed record ActivityView(
     PersonSummary? Target,
     string? Reason = null,
     long? RevisionId = null,
-    long? ReasonTaskId = null)
+    long? ReasonTaskId = null) : IActivityEntry
 {
     /// <summary>The id of the entry.</summary>
     public long Id { get; init; }

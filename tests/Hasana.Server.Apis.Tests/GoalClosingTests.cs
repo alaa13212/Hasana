@@ -2,6 +2,7 @@ using Hasana.Application.Goals;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 

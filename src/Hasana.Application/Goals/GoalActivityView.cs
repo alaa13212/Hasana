@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
@@ -8,8 +9,10 @@ namespace Hasana.Application.Goals;
 /// <summary>One entry of a goal's activity.</summary>
 /// <param name="Actor">Who made the change.</param>
 /// <param name="RevisionId">The id to ask <see cref="IGoalService.GetDescriptionChangesAsync" /> by, for a description change.</param>
-public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, GoalActivityKind Kind, long? RevisionId = null)
+public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, GoalActivityKind Kind, long? RevisionId = null) : IActivityEntry
 {
+    public long Id { get; init; }
+
     /// <summary>The name before a name change.</summary>
     public string? FromName { get; init; }
 
@@ -68,6 +71,7 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
     public static GoalActivityView From(GoalActivity entry, GoalActivityReadout readout) =>
         new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, readout.RevisionId)
         {
+            Id = entry.Id,
             FromName = entry.FromName,
             ToName = entry.ToName,
             FromOwner = SummaryOf(entry.FromOwner),

@@ -1,5 +1,6 @@
 using Hasana.Server.Client.Browser;
 using Bunit;
+using Hasana.Application.Activity;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
@@ -451,19 +452,27 @@ public sealed class GoalScreenTests : LocalisedContextBase
             page.FindAll("#goal-activity .activity-text").Select(sentence => Flat(sentence.TextContent).Trim()));
     }
 
-    [Fact]
-    public void Showing_earlier_changes_reads_the_whole_activity()
+    [Theory]
+    [InlineData("en", "Show earlier changes")]
+    [InlineData("ar", "عرض التغييرات الأقدم")]
+    public void Showing_earlier_changes_reads_the_activity_page_by_page(string code, string earlier)
     {
-        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { HasMoreActivity = true });
-        Server.Answer<IGoalService, IReadOnlyList<GoalActivityView>>(service => service.GetActivityAsync(0, default),
-            Enumerable.Range(0, 12).Select(index => new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED.AddDays(-index), GoalActivityKind.DescriptionChanged, index + 1)).ToArray());
+        UseLanguage(code);
+        GoalActivityView[] all = Enumerable.Range(0, 25).Select(index => new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED.AddDays(-index), GoalActivityKind.DescriptionChanged, index + 1) { Id = 25 - index }).ToArray();
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { LatestActivity = all.Take(10).ToArray(), HasMoreActivity = true });
+        Server.Answer<IGoalService, ActivityQuery, ActivityPage<GoalActivityView>>(service => service.GetActivityAsync(default!, default),
+            query => query.Before is { } before ? new(all.Where(entry => entry.Id < before.EntryId).ToArray(), false) : new(all.Take(20).ToArray(), true));
         IRenderedComponent<GoalPage> page = Show();
 
+        Assert.Equal(earlier, page.Find("#goal-activity-earlier").TextContent.Trim());
+        page.Find("#goal-activity-earlier").Click();
+        Assert.Equal(20, page.FindAll("#goal-activity li").Count);
         page.Find("#goal-activity-earlier").Click();
 
-        Assert.Equal(12, page.FindAll("#goal-activity li").Count);
+        Assert.Equal(25, page.FindAll("#goal-activity li").Count);
         Assert.Empty(page.FindAll("#goal-activity-earlier"));
-        Assert.NotEmpty(page.FindAll("#description-changes-1"));
+        Assert.NotEmpty(page.FindAll("#description-changes-25"));
+        Assert.Equal([null, 6L], Server.Sent<IGoalService, ActivityQuery>(service => service.GetActivityAsync(default!, default)).Select(query => query.Before?.EntryId));
     }
 
     [Theory]

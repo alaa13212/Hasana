@@ -1,26 +1,27 @@
+using Hasana.Application.Activity;
 using Hasana.Application.Goals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
 internal sealed class GoalActivityReader(HasanaDbContext db, IVisibility visibility) : IGoalActivityReader
 {
-    public async Task<IReadOnlyList<GoalActivityView>> ReadAsync(long goalId, int? count, CancellationToken cancellationToken)
+    public async Task<ActivityPage<GoalActivityView>> ReadAsync(ActivityQuery query, int size, CancellationToken cancellationToken)
     {
-        IQueryable<GoalActivity> newestFirst = db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner)
-            .Where(entry => entry.GoalId == goalId)
-            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id);
-        List<GoalActivity> entries = await (count is { } take ? newestFirst.Take(take) : newestFirst).ToListAsync(cancellationToken);
-        long[] ids = entries.Select(entry => entry.Id).ToArray();
+        ActivityPage<GoalActivity> page = await db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner)
+            .Where(entry => entry.GoalId == query.ItemId)
+            .ReadPageAsync(query.Before, size, cancellationToken);
+        long[] ids = page.Items.Select(entry => entry.Id).ToArray();
         Dictionary<long, long> revisions = await db.GoalDescriptionRevisions.Where(revision => ids.Contains(revision.ActivityId))
             .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
         Dictionary<long, string> itemNames = await ReadItemNamesAsync(ids, cancellationToken);
-        return entries.Select(entry => GoalActivityView.From(entry,
-            new GoalActivityReadout(revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null, itemNames.GetValueOrDefault(entry.Id)))).ToList();
+        return page.As(entry => GoalActivityView.From(entry,
+            new GoalActivityReadout(revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null, itemNames.GetValueOrDefault(entry.Id))));
     }
 
     /// <summary>The names of the connected items the caller may read, each by the id of the entry about it, among the entries with <paramref name="entryIds" />.</summary>

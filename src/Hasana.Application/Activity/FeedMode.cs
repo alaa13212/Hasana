@@ -1,4 +1,4 @@
-namespace Hasana.Server.Client.Components;
+namespace Hasana.Application.Activity;
 
 /// <summary>How much of a task's feed shows.</summary>
 public enum FeedMode

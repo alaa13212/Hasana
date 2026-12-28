@@ -3,11 +3,13 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -277,6 +279,98 @@ public sealed class ActivityTests(PostgresContainer postgres) : IAsyncLifetime
         await Assert.ThrowsAsync<RemoteServiceException>(() => _activity.GetActivityAsync(id, Ct));
     }
 
+    [Fact]
+    public async Task A_history_comes_in_pages_of_twenty_that_together_hold_every_entry_once_newest_first()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await SeedAsync(id, Enumerable.Range(0, 40).Select(index => new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(1 + index / 15) }));
+
+        ActivityPage<ActivityView> first = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All });
+        ActivityPage<ActivityView> second = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All, Before = ActivityPlace.Of(first.Items[^1]) });
+        ActivityPage<ActivityView> last = await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All, Before = ActivityPlace.Of(second.Items[^1]) });
+
+        Assert.Equal([(20, true), (20, true), (1, false)], new[] { first, second, last }.Select(page => (page.Items.Count, page.HasMore)));
+        ActivityView[] all = [.. first.Items, .. second.Items, .. last.Items];
+        Assert.Equal([.. Enumerable.Range(0, 40).Reverse().Select(index => $"Sketch {index}"), null], all.Select(entry => entry.To));
+        Assert.Equal(41, all.Select(entry => entry.Id).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(ActivityTarget.Project)]
+    [InlineData(ActivityTarget.CustomField)]
+    [InlineData(ActivityTarget.Tag)]
+    public async Task What_a_reader_may_not_see_makes_no_page_shorter_and_never_says_that_there_is_more(ActivityTarget hidden)
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        long secret = await _mona.CreateProjectAsync("Reorganisation", (_art, ItemVisibility.Private));
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
+        (ActivityKind kind, long targetId) = hidden switch
+        {
+            ActivityTarget.Project => (ActivityKind.HomeAdded, secret),
+            ActivityTarget.CustomField => (ActivityKind.FieldSet, TestWorkspace.UNKNOWN_ID),
+            _ => (ActivityKind.TagAdded, TestWorkspace.UNKNOWN_ID),
+        };
+        TaskActivity Hidden(int index) => new() { Kind = kind, TargetId = targetId, From = "Size", To = "Reorganisation", At = HasanaServer.START.AddMinutes(index) };
+        await SeedAsync(id, Enumerable.Range(0, 30).Select(index => Hidden(-60 + index)));
+        await SeedAsync(id, Enumerable.Range(0, 38).Select(index => index % 2 == 0 ? new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(1 + index) } : Hidden(1 + index)));
+
+        ActivityPage<ActivityView> page = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetActivityAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.All }, Ct);
+        LatestTaskActivity latest = await _workspace.Server.Api<ITaskActivityService>(omar.Browser).GetLatestActivityAsync(id, Ct);
+
+        Assert.Equal((20, false), (page.Items.Count, page.HasMore));
+        Assert.Equal(19, page.Items.Count(entry => entry.Kind == ActivityKind.Renamed));
+        Assert.Equal((20, false), (latest.All.Items.Count, latest.All.HasMore));
+        Assert.DoesNotContain(page.Items, entry => entry.Kind == kind);
+    }
+
+    [Fact]
+    public async Task Each_part_of_the_feed_finds_its_changes_however_many_others_came_since()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await SeedAsync(id, Enumerable.Range(0, 3).Select(index => new TaskActivity { Kind = index == 0 ? ActivityKind.ReviewChanged : ActivityKind.StatusChanged, From = nameof(WorkStatus.ToDo), To = index == 1 ? nameof(WorkStatus.InProgress) : nameof(WorkStatus.InReview), At = HasanaServer.START.AddMinutes(1 + index) }));
+        await SeedAsync(id, Enumerable.Range(0, 25).Select(index => new TaskActivity { Kind = ActivityKind.Renamed, From = "Sketch", To = $"Sketch {index}", At = HasanaServer.START.AddMinutes(10 + index) }));
+
+        LatestTaskActivity latest = await _activity.GetLatestActivityAsync(id, Ct);
+
+        Assert.Equal([(ActivityKind.StatusChanged, nameof(WorkStatus.InProgress)), (ActivityKind.Created, null)], latest.Main.Items.Select(entry => (entry.Kind, entry.To)));
+        Assert.Equal([ActivityKind.ReviewChanged], latest.Reviews.Items.Select(entry => entry.Kind));
+        Assert.Equal((false, false, true), (latest.Main.HasMore, latest.Reviews.HasMore, latest.All.HasMore));
+        Assert.Equal(latest.Main.Items.Select(entry => entry.Id), (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments })).Items.Select(entry => entry.Id));
+        Assert.Equal([ActivityKind.Created], (await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Comments, Before = ActivityPlace.Of(latest.Main.Items[0]) })).Items.Select(entry => entry.Kind));
+        Assert.Empty((await ReadAsync(new TaskActivityQuery { ItemId = id, Mode = FeedMode.Reviews, Before = ActivityPlace.Of(latest.Reviews.Items[0]) })).Items);
+    }
+
+    [Fact]
+    public async Task What_agents_did_is_listed_however_many_later_entries_the_reader_may_not_see()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        await SeedAsync(id, Enumerable.Range(0, 101).Select(index => new TaskActivity
+        {
+            ActorKind = ActorKind.Agent,
+            Kind = index == 0 ? ActivityKind.Renamed : ActivityKind.HomeAdded,
+            TargetId = index == 0 ? null : TestWorkspace.UNKNOWN_ID,
+            From = "Sketch",
+            To = "Reorganisation",
+            At = HasanaServer.START.AddMinutes(index),
+        }));
+
+        Assert.Equal(ActivityKind.Renamed, Assert.Single(await _activity.GetByAgentsAsync(new AgentActivityQuery(), Ct)).Change?.Kind);
+    }
+
     private async Task<IReadOnlyList<ActivityKind>> KindsAsync(long taskId) =>
         (await _activity.GetActivityAsync(taskId, Ct)).Select(entry => entry.Kind).ToList();
+
+    private Task<ActivityPage<ActivityView>> ReadAsync(TaskActivityQuery query) => _activity.GetActivityAsync(query, Ct);
+
+    /// <summary>Adds <paramref name="entries" /> by Mona to the task's history, one after the other.</summary>
+    private async Task SeedAsync(long taskId, IEnumerable<TaskActivity> entries)
+    {
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        foreach (TaskActivity entry in entries)
+        {
+            (entry.TaskId, entry.ActorId) = (taskId, _mona.Id);
+            db.TaskActivities.Add(entry);
+            await db.SaveChangesAsync(Ct);
+        }
+    }
 }

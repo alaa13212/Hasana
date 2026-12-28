@@ -387,7 +387,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         ActivityView submitted = DefaultServerAnswers.ACTIVITY[0] with { Kind = ActivityKind.StatusChanged, From = nameof(WorkStatus.InProgress), To = nameof(WorkStatus.InReview) };
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [submitted, submitted with { From = nameof(WorkStatus.ToDo), To = nameof(WorkStatus.InProgress) }]);
+        Server.AnswerActivity([submitted, submitted with { From = nameof(WorkStatus.ToDo), To = nameof(WorkStatus.InProgress) }]);
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
         Reviewed(Deliverable(ReviewOutcome.Pending));
 

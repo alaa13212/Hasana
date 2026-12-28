@@ -12,7 +12,7 @@ public sealed record CopiedTask
 
     public required IReadOnlyList<CommentView> Comments { get; init; }
 
-    public required IReadOnlyList<ActivityView> Activity { get; init; }
+    public required LatestTaskActivity Activity { get; init; }
 
     public required IReadOnlyList<RecordedDecisionSummary> RecordedDecisions { get; init; }
 }

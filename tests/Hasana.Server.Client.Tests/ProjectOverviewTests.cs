@@ -524,14 +524,14 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Equal(shown, page.FindAll("#project-activity li").Count));
     }
 
-    private IReadOnlyList<ProjectActivityQuery> ActivityReads() => Server.Sent<IProjectOverviewService, ProjectActivityQuery>(service => service.GetActivityAsync(default!, default));
+    private IReadOnlyList<ActivityQuery> ActivityReads() => Server.Sent<IProjectOverviewService, ActivityQuery>(service => service.GetActivityAsync(default!, default));
 
     /// <summary>Answers with an activity of <paramref name="count" /> entries, the newest with the highest id, in pages of twenty.</summary>
     private void AnswerActivity(int count)
     {
         ProjectActivityView[] all = Enumerable.Range(0, count).Select(index => Entry(index) with { Id = count - index }).ToArray();
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Activity = all.Take(10).ToArray(), HasMoreActivity = true });
-        Server.Answer<IProjectOverviewService, ProjectActivityQuery, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), query =>
+        Server.Answer<IProjectOverviewService, ActivityQuery, ActivityPage<ProjectActivityView>>(service => service.GetActivityAsync(default!, default), query =>
         {
             ProjectActivityView[] earlier = all.Where(entry => query.Before is null || entry.Id < query.Before.EntryId).ToArray();
             return new ActivityPage<ProjectActivityView>(earlier.Take(20).ToArray(), earlier.Length > 20);

@@ -51,7 +51,7 @@ internal sealed class TaskPaneOpening(ITaskPaneService panes, IEarlyAnswers earl
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IProjectService), nameof(IProjectService.GetActiveProjectsAsync))), pane => pane.Projects);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync)), task), pane => pane.RecordedDecisions);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync)), task), pane => pane.Comments);
-        Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync)), task), pane => pane.Activity);
+        Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync)), task), pane => pane.Activity);
         Offer(new EarlyRead(RemoteRoutes.RouteOf(nameof(IDraftService), nameof(IDraftService.GetDraftAsync)), RemoteJson.ToElement(DraftPlace.OfComment(query.TaskId))), pane => pane.Draft);
 
         void Offer(EarlyRead read, Func<TaskPaneReading, object?> part) => batch.Offer(read, async () => part(await reading));

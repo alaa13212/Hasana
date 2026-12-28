@@ -18,11 +18,12 @@
 
 @{
     IReadOnlyList<FeedEntry>? shown = Shown;
-    _news = FeedNews.Of(shown ?? [], _sight);
+    _news = _isReadingBack ? FeedNews.NONE : FeedNews.Of(shown ?? [], _sight);
+    ActivityView? earliest = _changes.Read is { HasMore: true, Items: [.., { } last] } ? last : null;
 }
 <PageSection Id="task-feed-section" Heading="@Localizer["Activity"]" HeadingLevel="3">
     <Actions>
-        <ChoiceChips TValue="FeedMode" Id="feed-mode" Class="is-segmented" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="mode => _mode = mode"/>
+        <ChoiceChips TValue="FeedMode" Id="feed-mode" Class="is-segmented" Label="@Localizer["Activity"]" Items="MODES" ItemText="Localizer.Name" IsPicked="mode => mode == _mode" ValueChanged="ShowAsync"/>
     </Actions>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
@@ -59,17 +60,17 @@
         }
         <ListWindow TItem="FeedEntry" ListId="task-feed" Items="shown" IsNewestLast="true" ItemsOf="(_readTaskId, _mode)" KeptPlace="PlaceOf(shown, _news.First)" Context="drawn">
             <ItemList TItem="FeedEntry" Id="task-feed" Items="drawn" IsPlain="true" EmptyText="@Localizer[_mode == FeedMode.Reviews ? "NoReviewActivity" : "NoComments"]"
-                      ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf"
+                      ItemClass="@(entry => entry.Change is null ? "feed-comment" : "feed-change")" ItemKey="KeyOf" BeforeItem="@(entry => earliest is not null && ReferenceEquals(entry.Change, earliest) ? EarlierOffer : null)" BeforeItemClass="feed-earlier"
                       ItemId="entry => ReferenceEquals(entry, _news.FirstUnreached) ? FIRST_NEW_ID : null" ItemHeading="@(entry => ReferenceEquals(entry, _news.First) ? Localizer["New"].Value : null)">
                 <ItemTemplate Context="entry">
                     @if (entry.Change is { } change)
                     {
                         <span class="feed-mark" aria-hidden="true"></span>
                         <span class="list-col-grow">
-                            <span id="@($"activity-{change.Id}")"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span> <DescriptionChanges Entry="change" TaskId="TaskId"/>
+                            <span id="@RowIdOf(change)" tabindex="-1"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span> <DescriptionChanges Entry="change" TaskId="TaskId"/>
                             @if (change.SetOffBy is { } starter)
                             {
-                                <RuleStarter Id="@($"rule-starter-{change.Id}")" EntryId="@($"activity-{change.Id}")" Actor="starter"/>
+                                <RuleStarter Id="@($"rule-starter-{change.Id}")" EntryId="@RowIdOf(change)" Actor="starter"/>
                             }
                         </span>
                     }
@@ -194,6 +195,9 @@
     /// <summary>The element id of the first new entry that the person has not come to.</summary>
     public const string FIRST_NEW_ID = "task-feed-first-new";
 
+    /// <summary>The element id of the button that shows earlier changes.</summary>
+    private const string EARLIER_ID = "task-feed-earlier";
+
     private static readonly IReadOnlyList<FeedMode> MODES = Enum.GetValues<FeedMode>();
 
     private long _loaded;
@@ -202,10 +206,21 @@
     private long _readTaskId;
 
     private FeedMode _mode = FeedMode.Comments;
-    private IReadOnlyList<FeedEntry> _history = [];
+
+    /// <summary>The newest changes for each mode; null before any are read.</summary>
+    private LatestTaskActivity? _latest;
+
+    /// <summary>The changes read that the mode shows.</summary>
+    private ActivityPages<ActivityView> _changes;
+
+    /// <summary>Whether earlier pages are being read until every new change is.</summary>
+    private bool _isReadingBack;
 
     /// <summary>The element id of a comment to bring into sight once it shows; null for none.</summary>
     private string? _toReveal;
+
+    /// <summary>The element id that takes the focus once it shows, if what had it went; null for none.</summary>
+    private string? _toFocusIfLost;
 
     /// <summary>What the person has seen of the feed.</summary>
     private FeedSight _sight = new(0, null);
@@ -256,7 +271,7 @@
     public IReadOnlyList<DecisionRequestView> DecisionRequests { get; set; } = [];
 
     /// <summary>Every entry that Hasana told of or that the person is sending, in no order.</summary>
-    private IEnumerable<FeedEntry> Entries => _history
+    private IEnumerable<FeedEntry> Entries => (_changes.Read?.Items ?? []).Reverse().Select(FeedEntry.Of)
         .Concat((_comments.Shown ?? []).Select(FeedEntry.Of))
         .Concat(Review is null ? [] : FeedEntry.Of(Review))
         .Concat(FeedEntry.Of(DecisionRequests));
@@ -264,16 +279,17 @@
     private IReadOnlyList<FeedEntry>? Shown => IsMissing
         ? []
         : _comments.Shown is null ? null : Entries
-            .Where(entry => _mode switch
-            {
-                FeedMode.All => true,
-                FeedMode.Reviews => entry.IsOfReview,
-                _ => entry.IsMain,
-            })
+            .Where(entry => _mode != FeedMode.Reviews || entry.Change is not null || entry.IsStep)
             .OrderBy(entry => entry.At)
             .ToList();
 
-    public TaskFeed() => _comments = new ShownComments(StateHasChanged);
+    private RenderFragment EarlierOffer => @<ActionButton Id="@EARLIER_ID" Class="btn-ghost btn-sm -ms-3" Text="@Localizer["ShowEarlierActivity"]" OnClick="ShowEarlierAsync"/>;
+
+    public TaskFeed()
+    {
+        _comments = new ShownComments(StateHasChanged);
+        _changes = ChangesOf(0, _mode);
+    }
 
     /// <summary>The element id of the card that pins a decision above the feed.</summary>
     public static string PinnedIdOf(long decisionId) => $"decision-pinned-{decisionId}";
@@ -294,7 +310,7 @@
     public Task AddAsync(WrittenWords written, Func<Task<long>> send)
     {
         if (_mode == FeedMode.Reviews)
-            _mode = FeedMode.Comments;
+            RunAside(() => ShowAsync(FeedMode.Comments));
 
         if (Me is null)
             return send();
@@ -324,6 +340,12 @@
             await OnNewCounted.InvokeAsync(_toldCount);
         }
 
+        if (_toFocusIfLost is { } wanted)
+        {
+            _toFocusIfLost = null;
+            await Elements.FocusIfLostAsync(wanted);
+        }
+
         if (_toReveal is not { } shown)
             return;
 
@@ -334,20 +356,77 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         long taskId = TaskId;
-        Task<IReadOnlyList<ActivityView>> changesRead = History.GetActivityAsync(taskId, cancellationToken);
-        ShownComments comments = taskId == _readTaskId ? _comments : new ShownComments(StateHasChanged);
-        IReadOnlyList<ActivityView> changes = [];
+        FeedMode mode = _mode;
+        bool isSameTask = taskId == _readTaskId;
+        Task<LatestTaskActivity> latestRead = History.GetLatestActivityAsync(taskId, cancellationToken);
+        ShownComments comments = isSameTask ? _comments : new ShownComments(StateHasChanged);
+        ActivityPages<ActivityView> changes = isSameTask ? _changes : ChangesOf(taskId, mode);
+        LatestTaskActivity? latest = null;
         await comments.ReadAsync(async () =>
         {
             IReadOnlyList<CommentView> read = await Comments.GetCommentsAsync(taskId, cancellationToken);
-            changes = await changesRead;
+            latest = await latestRead;
+            await changes.ReadAgainAsync(latest.PageOf(mode), cancellationToken);
             return read;
         });
         _comments = comments;
-        _history = changes.Reverse().Select(FeedEntry.Of).ToList();
+        _latest = latest;
+        _changes = changes;
         _readTaskId = taskId;
         _sight = _sight.TaskId == taskId ? _sight with { IsUnknown = false } : new FeedSight(taskId, Me?.Id);
+        if (mode != _mode)
+            RunAside(() => ShowAsync(_mode));
     }
+
+    private ActivityPages<ActivityView> ChangesOf(long taskId, FeedMode mode) => new(
+        (before, cancellationToken) => History.GetActivityAsync(new TaskActivityQuery { ItemId = taskId, Mode = mode, Before = before }, cancellationToken),
+        () => _sight.TaskId == taskId ? _sight.SeenUntil : null);
+
+    /// <summary>Shows what <paramref name="mode" /> does of the feed, from its newest changes on.</summary>
+    private Task ShowAsync(FeedMode mode)
+    {
+        _mode = mode;
+        if (_latest is null)
+            return Task.CompletedTask;
+
+        _changes = ChangesOf(_readTaskId, mode);
+        _changes.StartFrom(_latest.PageOf(mode));
+        return ReadBackAsync();
+    }
+
+    private async Task ShowEarlierAsync()
+    {
+        await ReadMoreAsync(_changes.ReadNextAsync);
+        _toFocusIfLost = _changes.Read is { HasMore: false, Items: [.., { } earliest] } ? RowIdOf(earliest) : EARLIER_ID;
+    }
+
+    /// <summary>Reads earlier pages until every new change is read, or one cannot be.</summary>
+    private async Task ReadBackAsync()
+    {
+        if (_isReadingBack || !_changes.IsShort)
+            return;
+
+        _isReadingBack = true;
+        try
+        {
+            while (!HasLeft && _changes.IsShort)
+                await _changes.ReadNextAsync();
+        }
+        catch (Exception exception) when (IsUnanswered(exception))
+        {
+        }
+        finally
+        {
+            _isReadingBack = false;
+        }
+
+        if (!HasLeft)
+            StateHasChanged();
+    }
+
+    private static string RowIdOf(ActivityView change) => $"activity-{change.Id}";
+
+    private static bool IsUnanswered(Exception exception) => exception is HttpRequestException or RemoteServiceException or RefusedException;
 
     /// <summary>Learns at the first time which entries the person had not seen before, and notes all as seen once they have come to the new ones.</summary>
     private async Task NoteVisitAsync()
@@ -357,7 +436,7 @@
             return;
 
         bool isFirst = sight.SeenUntil is null;
-        if (!isFirst && (_news.FirstUnreached is not null || latest <= sight.NotedUntil))
+        if (!isFirst && (_changes.IsShort || _news.FirstUnreached is not null || latest <= sight.NotedUntil))
             return;
 
         _isNoting = true;
@@ -366,7 +445,7 @@
         {
             before = await Visits.VisitAsync(new TaskVisitForm { TaskId = sight.TaskId, SeenUntil = isFirst ? null : latest }, CancellationToken.None);
         }
-        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        catch (Exception exception) when (IsUnanswered(exception))
         {
         }
         finally
@@ -382,11 +461,13 @@
                 : isFirst ? _sight with { SeenUntil = before.SeenUntil ?? latest, NotedUntil = before.SeenUntil }
                 : _sight with { NotedUntil = latest };
 
+        Task readingBack = ReadBackAsync();
         StateHasChanged();
+        await readingBack;
     }
 
     /// <summary>When the latest entry was made that Hasana told of; null for none.</summary>
-    private DateTimeOffset? LatestAt() => Entries.Where(entry => entry.Comment is not { Id: < 0 }).Max(entry => (DateTimeOffset?)entry.At);
+    private DateTimeOffset? LatestAt() => Entries.Where(entry => entry.Comment is not { Id: < 0 }).Select(entry => (DateTimeOffset?)entry.At).Append(_latest?.All.Items.FirstOrDefault()?.At).Max();
 
     /// <summary>Waits until the first new entry that the person has not come to is in sight, and counts all that show as reached then.</summary>
     private async Task AwaitNewsAsync()

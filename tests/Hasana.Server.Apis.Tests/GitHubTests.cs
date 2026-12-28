@@ -21,6 +21,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Server.Apis.Extensions;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
