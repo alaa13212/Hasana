@@ -290,7 +290,7 @@ internal sealed class TaskHands(
     /// <summary>The ids of the teams where <paramref name="isAllowed" /> says yes to an attempt of the Actor to assign, with nobody named.</summary>
     private async Task<IReadOnlyList<long>> ReadTeamsWhereAsync(Func<AssignmentAttempt, bool> isAllowed, CancellationToken cancellationToken)
     {
-        TeamTree tree = await reads.ReadTeamTreeAsync(db, cancellationToken);
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         WorkspaceStanding standing = await actor.ReadStandingAsync(cancellationToken);
         List<long> leadOnly = await db.Teams.Where(team => team.IsLeadOnly).Select(team => team.Id).ToListAsync(cancellationToken);
         return tree.TeamIds.Where(id => isAllowed(new AssignmentAttempt(tree.RightsIn(id, standing), leadOnly.Contains(id), null))).ToArray();
@@ -718,19 +718,12 @@ internal sealed class TaskHands(
         return true;
     }
 
-    /// <summary>Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open change ends, and has what may have changed during the wait, such as the Actor's standing or a team's policies, read again.</summary>
-    private Task HoldPersonAsync(long personId, CancellationToken cancellationToken) => reads.OnceAsync(personId, async () =>
-    {
-        await db.HoldPersonSharedAsync(personId, cancellationToken);
-        reads.ForgetAllBut<PersonHold>();
-        return new PersonHold();
-    });
+    /// <summary>Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open change ends.</summary>
+    private Task HoldPersonAsync(long personId, CancellationToken cancellationToken) =>
+        reads.HoldOnceAsync((nameof(Person), personId), () => db.HoldPersonSharedAsync(personId, cancellationToken));
 
-    private Task RequireTeamInUseAsync(long teamId, CancellationToken cancellationToken) => reads.OnceAsync((nameof(Team), teamId), async () =>
-    {
-        await db.RequireTeamInUseAsync(teamId, cancellationToken);
-        return true;
-    });
+    private Task RequireTeamInUseAsync(long teamId, CancellationToken cancellationToken) =>
+        reads.HoldOnceAsync((nameof(Team), teamId), () => db.RequireTeamInUseAsync(teamId, cancellationToken));
 
     private Task<bool> IsRetiredAsync(long teamId, CancellationToken cancellationToken) =>
         reads.OnceAsync((nameof(Team.IsRetired), teamId), () => db.IsTeamRetiredAsync(teamId, cancellationToken));
@@ -788,9 +781,6 @@ internal sealed class TaskHands(
 
     /// <summary>A team placement with the trace recording what an undoable assignment changes.</summary>
     private readonly record struct IntakeArrival(AssignmentPlacement Placement, AssignmentTrace? Trace = null);
-
-    /// <summary>That a person is held until the open change ends.</summary>
-    private readonly record struct PersonHold;
 
     /// <summary>Whether a person is active, whether they have a seat in the teams looked in, and where a task for them goes; null for nowhere.</summary>
     private readonly record struct PersonPlace(bool IsActive, bool HasSeat, AssignmentPlacement? Placement);

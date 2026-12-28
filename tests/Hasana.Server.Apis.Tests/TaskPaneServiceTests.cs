@@ -5,7 +5,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -98,8 +97,8 @@ public sealed class TaskPaneServiceTests(PostgresContainer postgres) : QueryCoun
     public async Task What_steps_share_ends_with_them_and_is_kept_apart_by_person()
     {
         await AddCastAsync();
-        SharedReads reads = new();
         await using HasanaDbContext db = Workspace.OpenDatabase();
+        SharedReads reads = new(db);
         await using HasanaDbContext elsewhere = Workspace.OpenDatabase();
 
         await reads.ShareAsync(async () =>
@@ -112,12 +111,14 @@ public sealed class TaskPaneServiceTests(PostgresContainer postgres) : QueryCoun
 
         await reads.ShareAsync(async () =>
         {
-            WorkspaceStanding standing = await reads.ReadStandingAsync(db, _sara.Id, Ct);
+            WorkspaceStanding standing = await StandingAsync(_sara);
             Assert.Equal((true, false), (standing.IsWorkspaceAdmin, standing.Roles.ContainsKey(_studio)));
         });
 
+        Task<WorkspaceStanding> StandingAsync(TestWorkspace.Member member) => reads.RightsOnceAsync(member.Id, () => db.ReadStandingAsync(member.Id, Ct));
+
         async Task<bool> LeadsStudioAsync(TestWorkspace.Member member) =>
-            (await reads.ReadStandingAsync(db, member.Id, Ct)).Roles.GetValueOrDefault(_studio, TeamRole.Member) == TeamRole.Lead;
+            (await StandingAsync(member)).Roles.GetValueOrDefault(_studio, TeamRole.Member) == TeamRole.Lead;
     }
 
     private async Task SetAdminAsync(long personId, bool isAdmin)

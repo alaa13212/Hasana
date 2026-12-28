@@ -46,7 +46,7 @@ public abstract class AsanaImportTestsBase(PostgresContainer postgres) : IAsyncL
         await rival.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE asana_gid = {gid} FOR UPDATE", Ct);
         using CancellationTokenSource kill = new();
         Task running = Crawl.RunSliceAsync(load, kill.Token);
-        await Workspace.WaitForBlockedAsync(1);
+        await Workspace.Server.WaitForBlockedByAsync(rival);
         await kill.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
     }

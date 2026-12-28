@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Extensions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;

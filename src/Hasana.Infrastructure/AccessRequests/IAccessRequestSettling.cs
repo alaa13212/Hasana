@@ -21,7 +21,7 @@ internal interface IAccessRequestSettling
     /// <summary>Notes whose standing the save about to be made may grow: by a team membership it adds or changes, a workspace admin it names or a team it moves.</summary>
     void Note();
 
-    /// <summary>Closes the open requests of the people noted for items they may now read. False when nobody was noted.</summary>
+    /// <summary>Closes the open requests of the people noted for items they may now read. Answers whether it closed any.</summary>
     Task<bool> SettleNotedAsync(CancellationToken cancellationToken);
 
     /// <summary>Forgets who was noted, for a save that failed.</summary>

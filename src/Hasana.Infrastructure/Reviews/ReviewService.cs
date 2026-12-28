@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Extensions;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;

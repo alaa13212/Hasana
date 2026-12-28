@@ -16,6 +16,7 @@ internal sealed class RuleQueue(HasanaDbContext db, IJobQueue jobs) : IRuleQueue
 
         long[] taskIds = starts.Select(start => start.TaskId).Distinct().ToArray();
         Dictionary<long, long> owners = await db.Tasks.Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, task => task.ProjectId, cancellationToken);
+        List<RunRules> queued = [];
         foreach (IGrouping<long, RuleStart> task in starts.GroupBy(start => start.TaskId).OrderBy(task => task.Key))
         {
             Rule[] rules = task.Select(start => start.Rule)
@@ -24,13 +25,14 @@ internal sealed class RuleQueue(HasanaDbContext db, IJobQueue jobs) : IRuleQueue
             RuleDateRun[] dateRuns = task.Select(start => start.DateRun).OfType<RuleDateRun>().ToArray();
             RuleProgress progress = new() { Id = Guid.NewGuid() };
             db.RuleProgress.Add(progress);
-            RunRules job = new(task.Key, rules.Select(rule => rule.Id).ToArray(), cause with { Id = cause.Id ?? db.ChangeId() ?? progress.Id }, progress.Id)
+            queued.Add(new RunRules(task.Key, rules.Select(rule => rule.Id).ToArray(), cause with { Id = cause.Id ?? db.ChangeId() ?? progress.Id }, progress.Id)
             {
                 Triggers = rules.Select(rule => rule.Trigger).ToArray(),
                 DateRuns = dateRuns,
                 Subjects = task.SelectMany(start => start.Subjects ?? []).ToArray(),
-            };
-            await jobs.EnqueueAsync(job, cancellationToken);
+            });
         }
+
+        await jobs.EnqueueAllAsync(queued, cancellationToken);
     }
 }

@@ -201,6 +201,16 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
     public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count, TestContext.Current.CancellationToken);
 
+    /// <summary>Waits until a call waits for a lock that the open transaction of <paramref name="holder" /> holds.</summary>
+    public async Task WaitForBlockedByAsync(HasanaDbContext holder)
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        int holderId = await holder.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync(cancellationToken);
+        await using HasanaDbContext db = OpenDatabase();
+        IQueryable<bool> isBlocking = db.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND {holderId} = ANY(pg_blocking_pids(pid))) AS \"Value\"");
+        await PollUntilAsync(() => isBlocking.SingleAsync(cancellationToken), cancellationToken);
+    }
+
     /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock, for a second at most, as some may end or wait for another before they reach one.</summary>
     public async Task LetQueueAsync(int count)
     {
@@ -299,7 +309,12 @@ internal sealed class HasanaSession : IAsyncDisposable
     private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough, CancellationToken cancellationToken)
     {
         await using HasanaDbContext db = OpenDatabase();
-        while (!isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(cancellationToken)))
+        await PollUntilAsync(async () => isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(cancellationToken)), cancellationToken);
+    }
+
+    private static async Task PollUntilAsync(Func<Task<bool>> isReached, CancellationToken cancellationToken)
+    {
+        while (!await isReached())
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, cancellationToken);
     }
 

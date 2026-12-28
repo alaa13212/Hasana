@@ -2,6 +2,7 @@ using Hasana.Application.Activity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Extensions;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -9,7 +10,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Changes;
-using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Tasks;
 

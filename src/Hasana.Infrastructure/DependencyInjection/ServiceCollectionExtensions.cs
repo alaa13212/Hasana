@@ -34,6 +34,7 @@ using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
+using Hasana.Application.Reading;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Visibility;
@@ -165,7 +166,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(new RetiredTeamInterceptor(), new DepartureInterceptor(), new NoticeDeliveryInterceptor(), new ChangePublishingInterceptor(), new AccessRequestSettlingInterceptor(),
-                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor()), CONTEXT_POOL_SIZE);
+                new MyTaskLeavingInterceptor(), new RuleStartingInterceptor(), new RuleCheckingInterceptor(), new PictureShowingInterceptor(), new SharedReadsInterceptor()), CONTEXT_POOL_SIZE);
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -373,6 +374,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWatchRights, WatchRights>();
         services.AddScoped<IWorkChanges, WorkChanges>();
         services.AddScoped<ISharedReads, SharedReads>();
+        services.AddScoped<IReadSharing>(provider => provider.GetRequiredService<ISharedReads>());
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<IDraftClearing, DraftClearing>();
         services.AddScoped<IDraftPlaces, DraftPlaces>();

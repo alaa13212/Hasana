@@ -1,9 +1,9 @@
 using System.Reflection;
 using Hasana.Application.Activity;
 using Hasana.Application.MyWork;
+using Hasana.Application.Reading;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
-using Hasana.Server.Client.Reading;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -18,14 +18,17 @@ public sealed class ReadRoutesTests
         "InviteService/List",
         "MentionService/Find",
         "MentionService/Suggest",
+        "OrganisationSettingsService/CountFormsOpenToAnyone",
         "PaletteService/Find",
         "PersonService/List",
         "RelatedTaskService/FindRelatable",
         "ReportListService/Find",
+        "RuleService/CountMatches",
         "RuleUseService/FindRulesUsing",
         "SearchService/Name",
         "SearchService/Search",
         "SearchService/Suggest",
+        "TeamRemovalService/Check",
     ];
 
     [Fact]

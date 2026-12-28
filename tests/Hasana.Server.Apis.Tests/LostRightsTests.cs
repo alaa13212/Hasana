@@ -1,11 +1,13 @@
 using System.Net;
 using Hasana.Application.AccessRequests;
+using Hasana.Application.Forms;
 using Hasana.Application.GitHub;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 using Hasana.Application.Teams;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
@@ -151,6 +153,36 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Null(await db.People.Where(person => person.Id == _workspace.Admin.Id).Select(person => person.DeactivatedAt).SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_lead_who_may_copy_a_form_until_the_copy_waits_for_its_project_copies_nothing()
+    {
+        long project = await _lina.CreateProjectAsync("Spring release", _art);
+        IFormService forms = _workspace.Server.Api<IFormService>(_lina.Browser);
+        long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = project, Name = "Banner request" }, Ct);
+
+        Assert.Equal(Refusal.FormChangeNotAllowed, await OutcomeAfterAsync(Leaving($"SELECT 1 FROM projects WHERE id = {project} FOR UPDATE", (_art, _lina)),
+            () => forms.CopyFormAsync(new CopyFormForm { FormId = form, ProjectId = project, Name = "Copy" }, Ct)));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal(1, await db.Forms.CountAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lead_removed_while_their_assignment_holds_the_task_and_waits_for_the_assignee_assigns_nobody(bool isInSelection)
+    {
+        long task = await _lina.QuickAddAsync(await _lina.CreateProjectAsync("Spring release", _art), "Sketch");
+        Func<Task> assign = isInSelection
+            ? () => _workspace.Server.Api<ISelectionService>(_lina.Browser).AssignAsync(new SelectionAssignmentForm { TaskIds = [task], PersonId = _dina.Id }, Ct)
+            : () => _lina.AssignAsync(task, _dina.Id);
+
+        await OutcomeAfterAsync(Leaving(PersonHeld(_dina), (_art, _lina)), assign);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Null((await db.Tasks.SingleAsync(item => item.Id == task, Ct)).AssigneeId);
     }
 
     [Fact]
