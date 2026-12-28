@@ -99,6 +99,8 @@ On a pull request, CI checks only the projects the changes can break: the change
 
 Pull requests merge to `development`. A release happens when `development` is merged into `master` by a pull request: a `vX.Y.Z` tag, the `ghcr.io/alaa13212/hasana` image tagged `X.Y.Z`, `X.Y` and `X`, and a GitHub release with generated notes. It bumps the patch; label that pull request `semver:minor` or `semver:major` to bump more. Until `v1.0.0` is tagged by hand, a major bump becomes a minor one.
 
+The images a release is built from are pinned by digest, so their security updates do not arrive by themselves. Before a release, raise the base images in `Dockerfile` and BuildKit in `.github/workflows/release.yml`; a comment in each file gives the command that prints the new digest.
+
 ## Contributing
 
 Until the first stable release we are not accepting pull requests. To suggest a change, open an issue instead:
