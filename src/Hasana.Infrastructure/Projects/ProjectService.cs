@@ -51,11 +51,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
-        await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
         {
+            await access.RequireCreateAsync(teamId, cancellationToken);
             await db.HoldActivePeopleAsync(memberIds, cancellationToken);
             Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow(), StatusCadenceSetAt = clock.GetUtcNow(), OwnerId = session.RequirePersonId(), ShiftMode = Project.DefaultShiftModeOf(form.Kind) };
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));

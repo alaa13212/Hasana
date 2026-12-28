@@ -51,6 +51,8 @@ internal sealed class TemplateProjects(
             ProjectTemplate template = await templates.RequireReadAsync(
                 db.ProjectTemplates.AsNoTracking().WithSetup().Include(item => item.Views).Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), form.TemplateId, cancellationToken);
             ListLimit.OF_PROJECT_FIELDS.RequireRoom(0, template.Fields.Count);
+            await projects.RequireCreateAsync(form.TeamId!.Value, cancellationToken);
+            await HoldNamedAsync(form, cancellationToken);
             Project project = await AddProjectAsync(form, template, cancellationToken);
             Dictionary<long, TemplateRoleFill> fills = await RequireFillsAsync(form.Roles, template, cancellationToken);
             (bool hasUsualReviewRules, List<string> leftOutReviewers) = await SetReviewRulesAsync(project, template, cancellationToken);
@@ -78,10 +80,18 @@ internal sealed class TemplateProjects(
         return made!;
     }
 
+    /// <summary>Holds the portfolios of the template <paramref name="form" /> names, then the template's members, the owner and who fills a role.</summary>
+    private async Task HoldNamedAsync(ProjectFromTemplateForm form, CancellationToken cancellationToken)
+    {
+        long[] portfolioIds = await db.ProjectTemplatePortfolios.Where(item => item.ProjectTemplateId == form.TemplateId).Select(item => item.PortfolioId).ToArrayAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM portfolios WHERE id = ANY({portfolioIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        List<long> memberIds = await db.ProjectTemplateMembers.Where(member => member.ProjectTemplateId == form.TemplateId).Select(member => member.PersonId).ToListAsync(cancellationToken);
+        await db.HoldPeopleAsync([form.OwnerId!.Value, .. memberIds, .. form.Roles.Select(fill => fill.PersonId).OfType<long>()], cancellationToken);
+    }
+
     private async Task<Project> AddProjectAsync(ProjectFromTemplateForm form, ProjectTemplate template, CancellationToken cancellationToken)
     {
         long teamId = form.TeamId!.Value;
-        await projects.RequireCreateAsync(teamId, cancellationToken);
         await owners.RequireAsync(form.OwnerId!.Value, teamId, cancellationToken);
         if (form.StartDate is not null || form.TargetFinish is not null)
             template.Kind.RequireDates();
@@ -121,7 +131,6 @@ internal sealed class TemplateProjects(
 
         long[] personIds = fills.Select(fill => fill.PersonId).OfType<long>().Distinct().ToArray();
         long[] teamIds = fills.Select(fill => fill.TeamId).OfType<long>().Distinct().ToArray();
-        await db.HoldPeopleAsync(personIds, cancellationToken);
         await db.HoldTeamTreeAsync(cancellationToken);
         if (fills.DistinctBy(fill => fill.RoleId).Count() != fills.Count || fills.Any(fill => fill is { PersonId: not null, TeamId: not null })
                                                                          || await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Length
@@ -209,7 +218,6 @@ internal sealed class TemplateProjects(
     private async Task<(List<string> LeftOut, int PrivateCount)> JoinPortfoliosAsync(long projectId, long templateId, CancellationToken cancellationToken)
     {
         long[] wantedIds = await db.ProjectTemplatePortfolios.Where(item => item.ProjectTemplateId == templateId).Select(item => item.PortfolioId).ToArrayAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM portfolios WHERE id = ANY({wantedIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Portfolio> readable = await db.Portfolios.AsNoTracking().Where(scope.Portfolios).Where(portfolio => wantedIds.Contains(portfolio.Id))
             .OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).ToListAsync(cancellationToken);

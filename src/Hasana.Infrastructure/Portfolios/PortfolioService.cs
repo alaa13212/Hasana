@@ -39,11 +39,11 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
-        await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
         Portfolio? made = null;
         await db.ChangeTogetherAsync(async () =>
         {
+            await access.RequireCreateAsync(teamId, cancellationToken);
             await db.HoldActivePeopleAsync(memberIds, cancellationToken);
             made = new Portfolio { Name = form.Name.Trim(), TeamId = teamId, Visibility = form.Visibility, CreatedAt = clock.GetUtcNow() };
             made.Members.AddRange(memberIds.Select(personId => new PortfolioMember { PersonId = personId }));

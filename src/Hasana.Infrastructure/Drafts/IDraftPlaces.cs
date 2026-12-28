@@ -13,6 +13,6 @@ internal interface IDraftPlaces
     /// <summary>What <paramref name="place" /> belongs to; refuses, such as with <see cref="Refusal.UnknownTask" />, when the caller may not read it.</summary>
     Task<DraftItem> RequireReadAsync(DraftPlace place, CancellationToken cancellationToken);
 
-    /// <summary>Changes the draft in <paramref name="place" />, holding the row that posting its text holds; one whose item is gone is changed holding none.</summary>
+    /// <summary>Changes the draft in <paramref name="place" />, holding the row that posting its text holds; one whose item is gone is changed holding none. The caller is held before a goal.</summary>
     Task ChangeAsync(DraftPlace place, Func<Task> decide, CancellationToken cancellationToken);
 }

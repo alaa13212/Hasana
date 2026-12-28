@@ -52,12 +52,12 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         Goal? made = null;
         await db.ChangeTogetherAsync(async () =>
         {
-            await db.HoldPeopleSharedAsync([makerId, .. memberIds], cancellationToken);
-            await db.HoldTeamTreeAsync(cancellationToken);
-            await RequireActiveAsync(makerId, cancellationToken);
             if (form.TeamId is { } teamId)
                 await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
+            await db.HoldPeopleSharedAsync([makerId, .. memberIds], cancellationToken);
+            await db.HoldTeamTreeAsync(cancellationToken);
+            await RequireActiveAsync(makerId, cancellationToken);
             if (!(await access.ReadRightsAsync(makerId, cancellationToken)).CanMake(form.TeamId))
                 throw new RefusedException(Refusal.GoalCreationNotAllowed);
 

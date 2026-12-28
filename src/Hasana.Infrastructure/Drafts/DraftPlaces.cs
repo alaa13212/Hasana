@@ -1,5 +1,6 @@
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Visibility;
@@ -9,7 +10,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Drafts;
 
-internal sealed class DraftPlaces(HasanaDbContext db, IWorkChanges changes, IVisibility visibility) : IDraftPlaces
+internal sealed class DraftPlaces(HasanaDbContext db, IWorkChanges changes, IVisibility visibility, ICurrentSession session) : IDraftPlaces
 {
     public async Task<IReadOnlyDictionary<DraftPlace, DraftItem>> ReadAsync(IReadOnlyCollection<DraftPlace> places, CancellationToken cancellationToken)
     {
@@ -35,11 +36,11 @@ internal sealed class DraftPlaces(HasanaDbContext db, IWorkChanges changes, IVis
         DraftHold held = DraftKindFacts.Find(place.Kind) is { } facts ? await facts.FindHeldAsync(db, place.ItemId, cancellationToken) : default;
         if (held.GoalId is { } goalId)
         {
-            await db.ChangeHoldingGoalAsync(goalId, async () =>
+            await db.ChangeHoldingPersonAsync(session.RequirePersonId(), () => db.ChangeHoldingGoalAsync(goalId, async () =>
             {
                 await decide();
                 await db.SaveChangesAsync(cancellationToken);
-            });
+            }));
         }
         else if (held.ProjectId is { } projectId)
             await changes.ChangeOnProjectAsync(projectId, decide, cancellationToken);

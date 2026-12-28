@@ -175,6 +175,9 @@ internal sealed class SessionRechecks(
             return null;
         }
 
+        if (isGroupsSource && identity?.Groups is not null)
+            await db.HoldProjectsOwnedByAsync([person.Id], CancellationToken.None);
+
         if (identity?.Email is not null)
             await NoteEmailAsync(person, identity);
 
