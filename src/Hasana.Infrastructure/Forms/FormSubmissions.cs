@@ -22,6 +22,7 @@ internal sealed class FormSubmissions(
     IFormTasks formTasks,
     INewTaskMentions mentions,
     IOutsideLimits limits,
+    ISenderLimit senderLimit,
     IDraftClearing drafts,
     IWorkingCalendarService calendar,
     IChangeActor actor,
@@ -62,6 +63,10 @@ internal sealed class FormSubmissions(
             await limits.RequireNotFullAsync(first.Form.Id, cancellationToken);
             read = ReadFromOutside(first, today, cancellationToken);
         }
+        else
+        {
+            await senderLimit.RequirePlaceAsync((await OpenAsync(submission, sender)).Form.Id, cancellationToken);
+        }
 
         SentForm? sent = null;
         await changes.ChangeOnProjectAsync(projectId, async () =>
@@ -69,6 +74,8 @@ internal sealed class FormSubmissions(
             OpenedForm opened = await OpenAsync(submission, sender);
             if (sender.IsOutside)
                 await limits.TakePlaceAsync(opened.Form, cancellationToken);
+            else
+                await senderLimit.CountAsync(opened.Form, cancellationToken);
 
             FormContent content = read ?? new FormContent(Receive(opened, today));
             sent = new SentForm(await formTasks.MakeAsync(opened.Form, content, cancellationToken), opened.Form.AfterSending);

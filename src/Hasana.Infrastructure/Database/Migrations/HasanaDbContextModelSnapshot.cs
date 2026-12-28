@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227164725_BindProviderTokensToIssuer";
+    public override string LastMigrationId => "20261228005348_CountFormSendings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1075,6 +1075,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_drafts_one_place", "num_nonnulls(task_id, project_id, goal_id, status_update_id, deliverable_id, form_id) = 1");
                     });
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.CountedSending", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_counted_sendings");
+
+                b.HasIndex("At")
+                    .HasDatabaseName("ix_counted_sendings_at");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_counted_sendings_person_id");
+
+                b.HasIndex("FormId", "PersonId", "At")
+                    .HasDatabaseName("ix_counted_sendings_form_id_person_id_at");
+
+                b.ToTable("counted_sendings");
             });
 
         modelBuilder.Entity("Hasana.Domain.Forms.FilledForm", b =>
@@ -10427,6 +10463,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("StatusUpdate");
 
                 b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.CountedSending", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_counted_sendings_forms_form_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_counted_sendings_people_person_id");
+
+                b.Navigation("Form");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Forms.FilledForm", b =>

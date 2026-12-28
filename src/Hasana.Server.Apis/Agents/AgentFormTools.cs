@@ -29,6 +29,7 @@ internal sealed class AgentFormTools(IAgentForms forms)
                  "Each answer names its questionId and gives only what the question's kind takes: text (one line, or Markdown for a LongText), number, date (yyyy-MM-dd), optionIds for a choice or YesNo, or files (name and Base64 content) and http or https links, under the size limit and the malware scan of the app. " +
                  AgentToolText.WRITTEN_MARKDOWN +
                  "An answer to a question that is not shown does not count. Wrong or missing answers are refused with each question named, and a form changed since as FormChanged; nothing is made then. " +
+                 "Your person and their agents send one form at most 60 times an hour, not counting forms filled in on a task; more is refused as FormSentTooOften, so try again later. " +
                  "MoreReadersNotConfirmed warns that more people could read a private task: tell your person, and call again with hasConfirmedReaders true only if they agree.")]
     public Task<SentForm> SendFormAsync(AgentFormSending form, CancellationToken cancellationToken) => forms.SendAsync(form, cancellationToken);
 }

@@ -67,7 +67,7 @@ public interface IFormService
 
     /// <summary>
     ///     Makes a task of the answers and sends it where the Form says. Refuses with <see cref="Refusal.FormChanged" /> answers to an
-    ///     earlier version, and with an <see cref="AnswersRefusedException" /> answers that are missing or wrong.
+    ///     earlier version, with <see cref="Refusal.FormSentTooOften" /> a Form the person and their agents sent too many times within the last hour, and with an <see cref="AnswersRefusedException" /> answers that are missing or wrong.
     /// </summary>
     Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken);
 }

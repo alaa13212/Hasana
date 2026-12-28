@@ -198,6 +198,25 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "You have sent this form too many times in the last hour. Try again later.")]
+    [InlineData("ar", "أرسلت هذا النموذج مرات كثيرة خلال الساعة الماضية. حاول مرة أخرى لاحقًا.")]
+    public void A_form_sent_too_often_says_to_try_later_and_keeps_the_answers_for_that(string code, string told)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormPage> page = Show();
+        Fill(page);
+        Server.Refuse<IFormService, SentForm>(service => service.SendAsync(default!, default), Refusal.FormSentTooOften);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Find("#fill-form [role=alert]").TextContent));
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+        Server.Answer<IFormService, SentForm>(service => service.SendAsync(default!, default), new SentForm(44, string.Empty));
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#form-sent")));
+    }
+
+    [Theory]
     [InlineData("en", "This form is closed and takes no answers now.")]
     [InlineData("ar", "هذا النموذج مغلق ولا يستقبل إجابات الآن.")]
     public void A_form_closed_meanwhile_says_so_and_keeps_the_answers_and_a_closed_one_shows_that_line_alone(string code, string closed)

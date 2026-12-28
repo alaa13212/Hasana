@@ -192,6 +192,27 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
     }
 
     [Fact]
+    public async Task A_form_sent_too_often_is_refused_before_its_files_are_stored()
+    {
+        long id = await OpenAskingAsync();
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            db.CountedSendings.AddRange(Enumerable.Range(0, CountedSending.MAX_PER_PERSON)
+                .Select(_ => new CountedSending { FormId = id, PersonId = Cast.Omar.Id, At = Cast.Workspace.Server.Clock.GetUtcNow() }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        McpClient omar = await OpenAsync(Cast.Omar);
+        AgentFormDetail form = await omar.ReadAsync<AgentFormDetail>("get_form", new { formId = id });
+
+        string refused = await RefusedAsync(omar, SendingOf(form, new { questionId = QuestionOf(form, "How many?").Id, number = 3 },
+            new { questionId = QuestionOf(form, "Any pictures?").Id, files = new[] { FileOf("hero.txt", "clean") } }));
+
+        Assert.StartsWith("Refused: FormSentTooOften.", refused);
+        await AssertNothingKeptAsync();
+    }
+
+    [Fact]
     public async Task An_agent_held_for_a_form_sends_one_of_those_named_and_the_task_is_assigned()
     {
         (TestWorkspace.Member huda, long task) = await AddStoreTaskAsync();
