@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Extensions;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Microsoft.Extensions.Logging;
@@ -170,6 +171,9 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
                              || (response.Headers.TryGetValues("x-ratelimit-remaining", out IEnumerable<string>? remaining) && remaining.FirstOrDefault() == "0");
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity or HttpStatusCode.UnavailableForLegalReasons && !isLimited)
                 throw Refused($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
+
+            if (response.StatusCode.IsRedirect())
+                throw new GitHubException(Refusal.InvalidGitHubAddress, $"GitHub answered {request.RequestUri?.AbsolutePath} with a redirect, which Hasana does not follow.");
 
             if (!response.IsSuccessStatusCode)
                 throw Unanswered($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");

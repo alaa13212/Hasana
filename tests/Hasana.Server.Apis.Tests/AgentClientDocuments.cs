@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Network;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;

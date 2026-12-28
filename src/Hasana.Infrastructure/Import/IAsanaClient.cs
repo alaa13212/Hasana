@@ -14,6 +14,6 @@ internal interface IAsanaClient
     /// <summary>The one record the request names.</summary>
     Task<JsonObject> ReadAsync(AsanaRequest request, CancellationToken cancellationToken);
 
-    /// <summary>The content at a download address Asana handed out, which takes no token.</summary>
+    /// <summary>The content at a download address Asana handed out, which takes no token; also throws for an address that is not https, is not public or redirects too many times.</summary>
     Task<Stream> DownloadAsync(Uri address, CancellationToken cancellationToken);
 }

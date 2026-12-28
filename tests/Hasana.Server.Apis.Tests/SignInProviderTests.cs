@@ -242,6 +242,22 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     }
 
     [Theory]
+    [InlineData("http://login.alnoor.example/token")]
+    [InlineData("/token")]
+    [InlineData(null)]
+    public async Task A_provider_that_names_no_https_token_endpoint_is_not_connected(string? tokenEndpoint)
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        server.Provider.TokenEndpoint = tokenEndpoint;
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => ConnectAsync(server, admin));
+
+        Assert.Equal(Refusal.ProviderUnreachable, refusal.Reason);
+        Assert.Null((await server.Api<ISignInProviderService>(admin).GetSettingsAsync(Ct)).Provider);
+    }
+
+    [Theory]
     [InlineData("http://login.alnoor.example", "c", "s", "alnoor.example", Refusal.InvalidIssuer)]
     [InlineData(FakeSignInProvider.ISSUER, " ", "s", "alnoor.example", Refusal.MissingClientId)]
     [InlineData(FakeSignInProvider.ISSUER, "c", "", "alnoor.example", Refusal.MissingClientSecret)]
