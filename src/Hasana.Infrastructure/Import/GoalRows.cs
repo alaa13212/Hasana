@@ -40,7 +40,7 @@ internal sealed class GoalRows(HasanaDbContext db, IRawCrawl crawl, IAsanaTeams 
 
         AsanaGoalTeam? TeamOf(JsonObject record)
         {
-            if (GoalFacts.IsCompanyGoal(record) || record["team"].GidOf() is not { } gid)
+            if (GoalFacts.IsWorkspaceLevel(record) || record["team"].GidOf() is not { } gid)
                 return null;
 
             if (goalTeams.TryGetValue(gid, out AsanaGoalTeam? met))

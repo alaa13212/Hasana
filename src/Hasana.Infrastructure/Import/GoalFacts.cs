@@ -39,7 +39,7 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
     public string Gid => Record.GidOf()!;
 
     /// <summary>Whether Asana gave the goal no team, though it is no company goal there.</summary>
-    public bool IsTeamMissing => !IsCompanyGoal(Record) && Record["team"].GidOf() is null;
+    public bool IsTeamlessInAsana => !IsWorkspaceLevel(Record) && Record["team"].GidOf() is null;
 
     /// <summary>The goal's name, or its Asana id when it has none.</summary>
     public string Name => Record["name"].AsName(DisplayName.MAX_LENGTH) is { Length: > 0 } name ? name : Gid;
@@ -53,7 +53,7 @@ internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnl
     public DateTimeOffset? NewestUpdateAt => StatusUpdates.Max(update => update["created_at"].AsMoment());
 
     /// <summary>Whether the goal <paramref name="record" /> holds is one of the whole Asana workspace rather than of a team.</summary>
-    public static bool IsCompanyGoal(JsonObject record) => record["is_workspace_level"].AsFlag() ?? false;
+    public static bool IsWorkspaceLevel(JsonObject record) => record["is_workspace_level"].AsFlag() ?? false;
 
     /// <summary>
     ///     The goal's notes, cut where they would be too long, and under them a line for each custom field with a value, as Markdown, times being those of
