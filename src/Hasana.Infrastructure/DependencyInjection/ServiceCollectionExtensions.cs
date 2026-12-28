@@ -484,6 +484,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWizardAnswering, WizardRoundService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
+        services.AddScoped<IUnsentUploads, UnsentUploads>();
         services.AddScoped<IUploadIntake, UploadIntake>();
         services.AddScoped<ITextPictures, TextPictures>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();

@@ -8,11 +8,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Drops the file, with its small copy, of an upload nobody posted or sent and no draft holds, and of a purged attachment once no attachment row refers to it.</summary>
+/// <summary>Drops the file, with its small copy, of an upload nobody posted or sent and no draft holds, and of a purged attachment once no attachment row refers to it; the upload counts as being received no more.</summary>
 internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage) : IJobHandler<ReleaseAttachmentContent>
 {
     public async Task HandleAsync(ReleaseAttachmentContent job, CancellationToken cancellationToken)
     {
+        await db.UploadsInProgress.Where(upload => upload.StorageKey == job.Key).ExecuteDeleteAsync(cancellationToken);
         IQueryable<Attachment> uploads = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey == job.Key && attachment.IsDraft && attachment.DraftId == null);
         List<AttachmentHolder> holders = await uploads.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
         if (holders.Count > 0)

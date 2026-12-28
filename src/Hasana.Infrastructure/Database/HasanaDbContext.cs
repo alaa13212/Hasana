@@ -369,6 +369,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    public DbSet<UploadInProgress> UploadsInProgress => Set<UploadInProgress>();
+
     public DbSet<Draft> Drafts => Set<Draft>();
 
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();

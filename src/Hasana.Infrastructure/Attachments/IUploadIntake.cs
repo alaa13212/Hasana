@@ -10,16 +10,11 @@ internal interface IUploadIntake
     ScanState FirstScanState { get; }
 
     /// <summary>
-    ///     Stores <paramref name="file" /> and answers what <paramref name="attach" />, which saves its attachment, does, deleting what was stored when that fails and saved no attachment; an upload no attachment holds for good is
-    ///     deleted after a day. Refuses with <see cref="Refusal.AttachmentTooLarge" /> a file over its limit. Throws inside an open transaction.
+    ///     Stores all files of <paramref name="batch" /> and answers what <paramref name="attach" />, which saves their attachments, does, deleting all of them when one or <paramref name="attach" /> fails and saved no
+    ///     attachment; an upload no attachment holds for good is deleted after a day. Refuses with <see cref="Refusal.AttachmentTooLarge" /> a file over its limit, and with
+    ///     <see cref="Refusal.TooManyUnsentFiles" /> files that make too many unsent ones of their person, storing nothing. Throws inside an open transaction.
     /// </summary>
-    Task<T> StoreAsync<T>(FileIntake file, Func<StoredFile, Task<T>> attach, CancellationToken cancellationToken);
-
-    /// <summary>
-    ///     As <see cref="StoreAsync{T}(FileIntake, Func{StoredFile, Task{T}}, CancellationToken)" />, storing all <paramref name="files" /> before <paramref name="attach" /> runs and deleting all of them
-    ///     when one of them or <paramref name="attach" /> fails.
-    /// </summary>
-    Task<T> StoreAsync<T>(IReadOnlyList<FileIntake> files, Func<IReadOnlyList<StoredFile>, Task<T>> attach, CancellationToken cancellationToken);
+    Task<T> StoreAsync<T>(UploadBatch batch, Func<IReadOnlyList<StoredFile>, Task<T>> attach, CancellationToken cancellationToken);
 
     /// <summary>Has <paramref name="added" />, a new file or link, scanned or, once nothing needs scanning, shrunk to a small copy.</summary>
     Task FollowUpAsync(Attachment added, CancellationToken cancellationToken);

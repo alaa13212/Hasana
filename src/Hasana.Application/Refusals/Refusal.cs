@@ -1686,4 +1686,7 @@ public enum Refusal
 
     /// <summary>The task moved to another place while it was being duplicated.</summary>
     TaskChangedMeanwhile,
+
+    /// <summary>The person has as many unsent files as one may have, or as large ones together.</summary>
+    TooManyUnsentFiles,
 }

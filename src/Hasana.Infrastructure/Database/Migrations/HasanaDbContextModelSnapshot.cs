@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228005348_CountFormSendings";
+    public override string LastMigrationId => "20261228005454_LimitUnsentUploads";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -683,6 +683,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id, private_note_id, goal_id, project_template_id) = 1");
                     });
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Attachments.UploadInProgress", b =>
+            {
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("storage_key");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.HasKey("StorageKey")
+                    .HasName("pk_uploads_in_progress");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_uploads_in_progress_person_id");
+
+                b.ToTable("uploads_in_progress");
             });
 
         modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityDefault", b =>
@@ -10280,6 +10304,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TaskTemplate");
 
                 b.Navigation("TaskTemplateTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Attachments.UploadInProgress", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_uploads_in_progress_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
