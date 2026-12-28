@@ -12,11 +12,14 @@ public interface IPortfolioFieldService
 {
     /// <summary>
     ///     Creates a field after a portfolio's others and answers its id; refuses with <see cref="Refusal.UnknownPortfolio" />, with
-    ///     <see cref="Refusal.InvalidFieldOptions" /> and with <see cref="Refusal.DuplicateFieldName" /> for a name another of its fields has.
+    ///     <see cref="Refusal.InvalidFieldOptions" />, with <see cref="Refusal.TooManyFieldOptions" /> and with <see cref="Refusal.DuplicateFieldName" /> for a name another of its fields has.
     /// </summary>
     Task<long> CreateFieldAsync(NewPortfolioFieldForm form, CancellationToken cancellationToken);
 
-    /// <summary>Renames a field and renames, reorders and adds to a Dropdown's options; refuses with <see cref="Refusal.FieldOptionRemoved" />.</summary>
+    /// <summary>
+    ///     Renames a field and renames, reorders and adds to a Dropdown's options; refuses with <see cref="Refusal.FieldOptionRemoved" /> and, when it adds
+    ///     options past the limit, with <see cref="Refusal.TooManyFieldOptions" />.
+    /// </summary>
     Task EditFieldAsync(EditPortfolioFieldForm form, CancellationToken cancellationToken);
 
     /// <summary>Moves a field earlier or later among its portfolio's fields.</summary>

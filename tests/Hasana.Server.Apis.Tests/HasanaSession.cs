@@ -1,10 +1,13 @@
 using System.Collections.Concurrent;
 using System.Net;
+using Hasana.Application.Jobs;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.PasswordResets;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -251,6 +254,22 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     /// <summary>Sends the notices that are due to Push devices, as the background worker does every second.</summary>
     public Task SendDueNoticesAsync() => RunAsync(() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken));
+
+    /// <summary>Asks for a password reset link for <paramref name="email" /> and runs the job that emails it.</summary>
+    public async Task RequestPasswordResetAsync(string email)
+    {
+        await Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, TestContext.Current.CancellationToken);
+        await SendPasswordResetsAsync();
+    }
+
+    /// <summary>Runs the queued jobs that email password reset links.</summary>
+    public async Task SendPasswordResetsAsync()
+    {
+        using DueJobs due = new(this, JobRunner<SendPasswordReset>.Type);
+        while (await due.TryRunNextAsync())
+        {
+        }
+    }
 
     /// <summary>Runs <c>admin-link</c> with <paramref name="answers" /> as the image would, for this test's install and with this session's clock.</summary>
     public async Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers)

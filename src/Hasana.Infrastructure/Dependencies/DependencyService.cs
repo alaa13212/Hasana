@@ -19,8 +19,10 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
     public async Task<DateChangeResult> SetDependencyAsync(DependencyForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        long[] taskIds = new[] { form.TaskId, form.OtherTaskId!.Value }.Distinct().ToArray();
+        await tasks.RequireReadAllAsync(taskIds, cancellationToken);
         DateChangeResult result = DateChangeResult.NONE;
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId, form.OtherTaskId!.Value], () => Task.FromResult(true)), async downstream =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(true)), async downstream =>
         {
             result = DateChangeResult.NONE;
             if (await edits.SetAsync([form], cancellationToken) is not { Count: > 0 } links)
@@ -44,7 +46,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
         RefusalRules.Enforce(query);
         TaskItem task = await tasks.RequireReadAsync(query.TaskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         IQueryable<TaskItem> found = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id);
         if (terms.Count > 0)
             found = found.MatchingAll(other => other.NameSearchText, terms);

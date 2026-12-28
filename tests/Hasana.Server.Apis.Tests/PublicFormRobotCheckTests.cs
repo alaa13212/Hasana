@@ -88,7 +88,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         await SaveKeysAsync();
         long id = await OpenToAnyoneAsync();
         await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-            await db.TurnstileKeys.ExecuteUpdateAsync(keys => keys.SetProperty(key => key.EncryptedSecret, $"v1:{Convert.ToBase64String(new byte[64])}"), Ct);
+            await db.TurnstileKeys.ExecuteUpdateAsync(keys => keys.SetProperty(key => key.EncryptedSecret, $"v2:{Convert.ToBase64String(new byte[64])}"), Ct);
 
         Assert.False((await Keys().GetSettingsAsync(Ct)).IsSecretReadable);
         await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckUnreachable, () => SendCheckedAsync(id));

@@ -167,6 +167,52 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
     }
 
     [Fact]
+    public async Task The_files_of_two_answers_are_all_attached_and_a_sending_that_fails_leaves_none()
+    {
+        long id = await Forms.OpenAsync(content =>
+        {
+            content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?"));
+            content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any texts?"));
+        });
+        McpClient omar = await OpenAsync(Cast.Omar);
+        AgentFormDetail form = await omar.ReadAsync<AgentFormDetail>("get_form", new { formId = id });
+        object sending = SendingOf(form,
+            new { questionId = QuestionOf(form, "Any pictures?").Id, files = new[] { FileOf("one.txt", "clean"), FileOf("two.txt", "clean") } },
+            new { questionId = QuestionOf(form, "Any texts?").Id, files = new[] { FileOf("three.txt", "clean") } });
+
+        SentForm sent = await omar.ReadAsync<SentForm>("send_form", new { form = sending });
+        FailingCommits commits = new("INSERT INTO tasks");
+        Cast.Workspace.Server.Intercept(commits);
+        CallToolResult failed = await CallAsync(omar, sending);
+
+        Assert.Equal((true, 1), (failed.IsError, commits.Count));
+        Assert.Equal(3, Cast.Workspace.Server.Files.Keys.Count);
+        TaskDetail made = await Cast.Dina.Tasks.GetTaskAsync(sent.TaskId, Ct);
+        Assert.Equal(["one.txt", "three.txt", "two.txt"], made.Attachments!.Select(attachment => attachment.Name).Order());
+    }
+
+    [Fact]
+    public async Task A_form_sent_too_often_is_refused_before_its_files_are_stored()
+    {
+        long id = await OpenAskingAsync();
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            db.CountedSendings.AddRange(Enumerable.Range(0, CountedSending.MAX_PER_PERSON)
+                .Select(_ => new CountedSending { FormId = id, PersonId = Cast.Omar.Id, At = Cast.Workspace.Server.Clock.GetUtcNow() }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        McpClient omar = await OpenAsync(Cast.Omar);
+        AgentFormDetail form = await omar.ReadAsync<AgentFormDetail>("get_form", new { formId = id });
+
+        string refused = await RefusedAsync(omar, SendingOf(form, new { questionId = QuestionOf(form, "How many?").Id, number = 3 },
+            new { questionId = QuestionOf(form, "Any pictures?").Id, files = new[] { FileOf("hero.txt", "clean") } }));
+
+        Assert.StartsWith("Refused: FormSentTooOften.", refused);
+        await AssertNothingKeptAsync();
+    }
+
+    [Fact]
     public async Task An_agent_held_for_a_form_sends_one_of_those_named_and_the_task_is_assigned()
     {
         (TestWorkspace.Member huda, long task) = await AddStoreTaskAsync();

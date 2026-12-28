@@ -255,6 +255,21 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
         await AssertReachesAsync(signal, () => Fields(_mona).DeleteFieldAsync(risk, Ct));
     }
 
+    [Fact]
+    public async Task A_Dropdown_of_a_portfolio_has_five_hundred_options_at_most()
+    {
+        string[] names = Enumerable.Range(1, 501).Select(number => $"Option {number}").ToArray();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyFieldOptions, () => DropdownAsync("Size", names));
+
+        long size = await DropdownAsync("Size", names[..500]);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyFieldOptions, async () =>
+        {
+            IReadOnlyList<CustomFieldOptionSummary> options = (await ReadAsync(_mona)).Fields.Single(field => field.Id == size).Options;
+            await Fields(_mona).EditFieldAsync(new EditPortfolioFieldForm { FieldId = size, Name = "Size", Options = [.. options.Select(option => new FieldOptionAnswer(option.Id, option.Name)), new FieldOptionAnswer(null, names[^1])] }, Ct);
+        });
+    }
+
     private static async Task AssertReachesAsync(ChangeSignal signal, Func<Task> change)
     {
         await signal.DrainAsync();

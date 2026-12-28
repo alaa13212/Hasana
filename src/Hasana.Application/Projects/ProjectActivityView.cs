@@ -9,6 +9,8 @@ namespace Hasana.Application.Projects;
 /// <param name="RevisionId">The id to ask <see cref="IProjectOverviewService.GetDescriptionChangesAsync" /> by, for a description change.</param>
 public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, ProjectActivityKind Kind, ItemVisibility? FromVisibility, ItemVisibility? ToVisibility, long? RevisionId = null, PersonSummary? FromOwner = null, PersonSummary? ToOwner = null)
 {
+    public long Id { get; init; }
+
     /// <summary>The Status cadence before a cadence change.</summary>
     public StatusCadence? FromCadence { get; init; }
 
@@ -41,6 +43,7 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
         new(ActorSummary.OfEntry(entry, readout.IsRuleKnown), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, readout.RevisionId,
             entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
         {
+            Id = entry.Id,
             RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),
             FromCadence = entry.FromCadence,
             ToCadence = entry.ToCadence,

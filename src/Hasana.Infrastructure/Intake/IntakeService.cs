@@ -128,7 +128,7 @@ internal sealed class IntakeService(
 
         long teamId = task.AssigneeTeamId!.Value;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(query.Text);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(query.Text);
         IQueryable<TaskItem> others = db.Tasks.AsNoTracking().Where(scope.Tasks).Where(other => other.Id != task.Id);
         IQueryable<TaskItem> found = terms.Count > 0
             ? others.Where(other => other.Status != WorkStatus.Rejected).MatchingAll(other => other.NameSearchText, terms)

@@ -9,7 +9,7 @@ internal enum ServerKind
     /// <summary>Pages and the API of an install with an https address, without background workers.</summary>
     WebOnHttps,
 
-    /// <summary>Pages and the API of an install that sends email, without background workers.</summary>
+    /// <summary>Pages and the API of an install that sends email, whose background workers do not run by themselves.</summary>
     WebWithEmail,
 
     /// <summary>Pages, the API and every background worker, as the all-in-one role runs them.</summary>

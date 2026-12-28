@@ -125,10 +125,12 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
             form.Version++;
     }
 
-    /// <summary>Adds a new field at the end of its project's list.</summary>
+    /// <summary>Adds a new field at the end of its project's list; refuses with <see cref="Refusal.TooManyCustomFields" /> when the project, with the fields off its list, has the most it may.</summary>
     private async Task AddToListAsync(CustomField field, CancellationToken cancellationToken)
     {
         await FieldsOf(field.ProjectId).RequireFreeNameAsync(field, field.Name, cancellationToken);
+        int count = await FieldsOf(field.ProjectId).CountAsync(cancellationToken);
+        ListLimit.OF_PROJECT_FIELDS.RequireRoom(count, count + 1);
         field.Position = await EndOfListAsync(field.ProjectId, cancellationToken);
         db.CustomFields.Add(field);
     }

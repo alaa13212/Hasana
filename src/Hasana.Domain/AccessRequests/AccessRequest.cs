@@ -100,7 +100,7 @@ public sealed class AccessRequest : IAccessItemReference
         Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
     }
 
-    /// <summary>Records that the request closed by itself at <paramref name="at" />, as its requester may read the item another way or it is gone.</summary>
+    /// <summary>Records that the request closed by itself at <paramref name="at" />, as its requester may read the item another way, the item is gone or the requester is deactivated.</summary>
     public void CloseAsNoLongerNeeded(DateTimeOffset at)
     {
         State = AccessRequestState.NoLongerNeeded;

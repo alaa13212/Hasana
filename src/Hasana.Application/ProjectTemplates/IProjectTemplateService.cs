@@ -32,13 +32,13 @@ public interface IProjectTemplateService
     /// <summary>
     ///     Makes a project template of a project's setup, without its tasks, dates, Key resources, attached files or history, and answers its id. Its review rules come along when the template's
     ///     team is the project's or below it, or the caller may set them there. Refuses as
-    ///     <see cref="CreateTemplateAsync" /> does and with <see cref="Refusal.UnknownProject" /> for a project the caller may not read.
+    ///     <see cref="CreateTemplateAsync" /> does, with <see cref="Refusal.UnknownProject" /> for a project the caller may not read and with <see cref="Refusal.TooManyTemplateFields" />; a Dropdown keeps all its options.
     /// </summary>
     Task<long> SaveProjectAsTemplateAsync(ProjectAsTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Replaces what a project template holds but its description, and changes no project; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ProjectTemplateSavedMeanwhile" />
-    ///     when the template is at another version than the form names, and with <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownPortfolio" /> for a
+    ///     when the template is at another version than the form names, with <see cref="Refusal.TooManyTemplateFields" /> or <see cref="Refusal.TooManyFieldOptions" /> when it adds past a limit, and with <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownPortfolio" /> for a
     ///     deactivated person or an unreadable portfolio it adds; one the caller read in the template and that has gone from it since is left out instead.
     /// </summary>
     Task ChangeTemplateAsync(ProjectTemplateForm form, CancellationToken cancellationToken);
@@ -67,7 +67,7 @@ public interface IProjectTemplateService
     /// <summary>
     ///     Makes a project from a project template, tells its owner and members, and answers what was left out. Refuses with <see cref="Refusal.UnknownTemplateRole" />
     ///     for a role that is not of the template, with <see cref="Refusal.InvalidTemplateRoleFill" /> for whoever cannot fill one, with
-    ///     <see cref="Refusal.UnknownProjectTemplate" /> and as making a project, naming its Project owner and setting its dates do.
+    ///     <see cref="Refusal.UnknownProjectTemplate" />, with <see cref="Refusal.TooManyCustomFields" /> and as making a project, naming its Project owner and setting its dates do.
     /// </summary>
     Task<ProjectFromTemplate> CreateProjectAsync(ProjectFromTemplateForm form, CancellationToken cancellationToken);
 

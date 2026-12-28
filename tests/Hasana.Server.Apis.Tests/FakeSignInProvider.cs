@@ -64,6 +64,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>Whether the token endpoint refuses the callback address before it checks the client, as Google does for a host outside the public top-level domains.</summary>
     public bool IsCallbackRefused { get; set; }
 
+    /// <summary>The token endpoint the configuration names, or null for none.</summary>
+    public string? TokenEndpoint { get; set; } = $"{ISSUER}/token";
+
     /// <summary>What the configuration address answers in place of the configuration, or null for that.</summary>
     public Func<HttpResponseMessage>? AnswerConfiguration { get; set; }
 
@@ -181,7 +184,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     {
         issuer = StatedIssuer,
         authorization_endpoint = $"{ISSUER}/authorize",
-        token_endpoint = $"{ISSUER}/token",
+        token_endpoint = TokenEndpoint,
         jwks_uri = $"{ISSUER}/jwks",
         response_types_supported = new[] { "code" },
         subject_types_supported = new[] { "public" },

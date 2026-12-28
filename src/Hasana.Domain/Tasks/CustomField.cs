@@ -10,6 +10,10 @@ namespace Hasana.Domain.Tasks;
 public sealed class CustomField : IWorkRecord, IValueField<CustomFieldOption>
 {
     public const int MAX_TEXT_LENGTH = 2000;
+    public const int MAX_PER_PROJECT = 100;
+
+    /// <summary>The most options one Dropdown offers.</summary>
+    public const int MAX_OPTIONS = 500;
 
     public long Id { get; set; }
 

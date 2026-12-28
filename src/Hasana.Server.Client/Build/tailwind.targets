@@ -1,4 +1,6 @@
 <Project>
+  <!-- To raise a version, also replace its checksums in checksums.txt, which says where to read them, and run
+       scripts/third-party-notices.sh. The build stops at a version without checksums. -->
   <PropertyGroup>
     <TailwindVersion>v4.3.5</TailwindVersion>
     <DaisyUIVersion>v5.8.3</DaisyUIVersion>

@@ -68,6 +68,9 @@ internal interface IWorkChanges
     /// <summary>Runs <paramref name="steps" />, each a change of a service that joins one transaction, so a refusal in any leaves nothing of the others.</summary>
     Task ChangeTogetherAsync(Func<Task> steps, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="ChangeTogetherAsync(Func{Task}, CancellationToken)" />, failing once a row or lock stays held by another change for longer than <paramref name="maxWait" />.</summary>
+    Task ChangeTogetherAsync(TimeSpan maxWait, Func<Task> steps, CancellationToken cancellationToken);
+
     /// <summary>Saves what the open change has made so far, for a decision that needs it saved before it goes on.</summary>
     Task SaveSoFarAsync(CancellationToken cancellationToken);
 

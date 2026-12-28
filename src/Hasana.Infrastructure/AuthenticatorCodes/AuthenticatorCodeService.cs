@@ -56,7 +56,7 @@ internal sealed class AuthenticatorCodeService(
         if (form.IsPasswordAsked)
             await checks.AcceptPasswordAsync(person, form.Password, cancellationToken);
 
-        CheckedAuthenticator authenticator = new(secrets.Encrypt(text), step, form.IsPasswordAsked);
+        CheckedAuthenticator authenticator = new(secrets.Encrypt(text, SecretPlace.AuthenticatorOf(person)), step, form.IsPasswordAsked);
         await ChangeEndingAccessAsync(person, () => checks.AddAsync(person, authenticator, cancellationToken), cancellationToken);
     }
 

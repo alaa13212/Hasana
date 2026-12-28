@@ -6,13 +6,14 @@ Hasana is in early development and has no stable release yet.
 
 ## Run it
 
-Hasana is one container image plus PostgreSQL 16 or later. With Docker:
+Hasana is one container image plus PostgreSQL 16 or later. With Docker, choose a database password, keep it in a `.env` file next to `compose.yaml` and start both:
 
 ```sh
-POSTGRES_PASSWORD=change-me docker compose up
+echo "POSTGRES_PASSWORD=change-me" >> .env
+docker compose up
 ```
 
-Then open http://localhost:8080 (set `HASANA_PORT` to use another port) and finish setup before others can reach the server: the first visitor creates the first workspace admin. The port is published to the server itself only; `HASANA_BIND=0.0.0.0` publishes it to every machine that can reach the server. Migrations run on start; a container that finds a database schema newer than it knows refuses to start.
+Without `POSTGRES_PASSWORD` every `docker compose` command here refuses to run. Then open http://localhost:8080 (set `HASANA_PORT` to use another port) and finish setup before others can reach the server: the first visitor creates the first workspace admin. The port is published to the server itself only; `HASANA_BIND=0.0.0.0` publishes it to every machine that can reach the server. Migrations run on start; a container that finds a database schema newer than it knows refuses to start.
 
 Install configuration is set in the environment:
 
@@ -64,7 +65,7 @@ A background job makes a small copy of each PNG, JPG, GIF, WebP and BMP picture 
 
 ### Malware scanning
 
-With `Hasana__ClamAv` set, each new upload is blocked as scanning until a background job has had ClamAV check it; files uploaded before stay downloadable and are not scanned. Web and worker containers must use the same setting, and need `Hasana__Redis` for an open page to show a scan's answer without a reload. While ClamAV gives no answer the files wait and are tried every minute; a file it answers with an error for, or whose content is missing from storage, is tried three times and then stays blocked as "Could not be scanned", with the reason in the log. Scans run beside the other background jobs, and turning scanning off leaves waiting files blocked until it is on again. Set ClamAV's `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` to at least `Hasana__UploadCeilingMegabytes`: a file over the stream limit stays blocked as "Could not be scanned". Set `AlertExceedsMax yes` too, or ClamAV can call a file over its other limits clean without reading all of it.
+With `Hasana__ClamAv` set, each new upload is blocked as scanning until a background job has had ClamAV check it; files uploaded before stay downloadable and are not scanned. Web and worker containers must use the same setting, and need `Hasana__Redis` for an open page to show a scan's answer without a reload. While ClamAV cannot be reached or does not answer a `PING`, or file storage fails or does not answer in time, the files wait and are tried every minute, without a limit. A file is tried three times with a growing wait, and then stays blocked as "Could not be scanned" with the reason in the log, when its content is missing from storage, or when ClamAV answers with an error for it, hangs up on it, gives no usable answer or takes over 4 minutes, and right after that still scans a few clean bytes within 5 seconds. When ClamAV does not scan those either, the file or ClamAV may be at fault: the file keeps waiting, and each such try in a row doubles the wait before the next, from 1 minute to at most 1 day. Scans run beside the other background jobs, and turning scanning off leaves waiting files blocked until it is on again. Set ClamAV's `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` to at least `Hasana__UploadCeilingMegabytes`: a file over the stream limit stays blocked as "Could not be scanned". Set `AlertExceedsMax yes` too, or ClamAV can call a file over its other limits clean without reading all of it.
 
 People without an account can add files to a form only while scanning is on; see [Public forms](docs/install.md#public-forms).
 

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Extensions;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Reviews;
 using Microsoft.Extensions.Logging;
@@ -134,15 +135,23 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         for (int index = 0; index < query.Batch.Count; index++)
         {
             PullRequestAddress address = query.Batch[index];
-            JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
-            if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull)
+            try
             {
-                reads[address] = new PullRequestRead(SnapshotOf(pull, askedAt));
-                continue;
-            }
+                JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
+                if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull)
+                {
+                    reads[address] = new PullRequestRead(SnapshotOf(pull, askedAt));
+                    continue;
+                }
 
-            logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
-            reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
+                logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
+                reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or KeyNotFoundException or FormatException)
+            {
+                logger.LogWarning(exception, "GitHub's answer about pull request {Number} in {Owner}/{Repository} could not be read.", address.Number, address.Owner, address.Repository);
+                reads[address] = new PullRequestRead(null, Refusal.GitHubUnreachable);
+            }
         }
     }
 
@@ -162,6 +171,9 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
                              || (response.Headers.TryGetValues("x-ratelimit-remaining", out IEnumerable<string>? remaining) && remaining.FirstOrDefault() == "0");
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity or HttpStatusCode.UnavailableForLegalReasons && !isLimited)
                 throw Refused($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
+
+            if (response.StatusCode.IsRedirect())
+                throw new GitHubException(Refusal.InvalidGitHubAddress, $"GitHub answered {request.RequestUri?.AbsolutePath} with a redirect, which Hasana does not follow.");
 
             if (!response.IsSuccessStatusCode)
                 throw Unanswered($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
@@ -205,13 +217,15 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         }
     }
 
+    /// <summary>What GitHub says of <paramref name="pull" />; throws when it cannot be read, or when it holds a null review that may be the objection which decides the outcome.</summary>
     private static PullRequestSnapshot SnapshotOf(JsonElement pull, DateTimeOffset askedAt)
     {
-        List<SnapshotReview> reviews = pull.GetProperty("latestOpinionatedReviews").GetProperty("nodes").EnumerateArray()
+        JsonElement given = pull.GetProperty("latestOpinionatedReviews");
+        List<SnapshotReview> reviews = NodesOf(given)
             .Select(ReviewOf)
             .OfType<SnapshotReview>()
             .ToList();
-        List<string> requested = pull.GetProperty("reviewRequests").GetProperty("nodes").EnumerateArray()
+        List<string> requested = NodesOf(pull.GetProperty("reviewRequests"))
             .Select(node => node.GetProperty("requestedReviewer"))
             .Where(reviewer => reviewer.ValueKind == JsonValueKind.Object)
             .Select(reviewer => reviewer.TryGetProperty("login", out JsonElement login) ? login.GetString() : reviewer.TryGetProperty("name", out JsonElement name) ? name.GetString() : null)
@@ -230,8 +244,16 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             "REVIEW_REQUIRED" => ReviewDecision.ReviewRequired,
             _ => null,
         };
+        bool isDecidedByReviews = state == PullRequestState.Open && (decision is null or ReviewDecision.ChangesRequested);
+        if (isDecidedByReviews && NodesOf(given).Count() < given.GetProperty("nodes").GetArrayLength())
+            throw new InvalidOperationException("GitHub hides a review that may decide the outcome.");
+
         return new PullRequestSnapshot(pull.GetProperty("title").GetString() ?? string.Empty, state, pull.GetProperty("isDraft").GetBoolean(), decision, reviews, requested, askedAt);
     }
+
+    /// <summary>The nodes of a GraphQL connection, without its null ones.</summary>
+    private static IEnumerable<JsonElement> NodesOf(JsonElement connection) =>
+        connection.GetProperty("nodes").EnumerateArray().Where(node => node.ValueKind != JsonValueKind.Null);
 
     private static SnapshotReview? ReviewOf(JsonElement review)
     {

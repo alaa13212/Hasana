@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Search;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Search;
@@ -7,7 +8,7 @@ namespace Hasana.Application.Search;
 public interface ISearchService
 {
     /// <summary>
-    ///     Finds tasks and subtasks, projects, teams, people, Recorded decisions, goals and Forms taking answers having every word of the form; with a filter or a scope, only the tasks passing it, words or none. With a number of a Report, only the tasks the caller's own reading of it counts now, the longest first.
+    ///     Finds tasks and subtasks, projects, teams, people, Recorded decisions, goals and Forms taking answers having every word of the form, of which only the first <see cref="SearchFolding.MAX_SEARCH_TERMS" /> different ones count; with a filter or a scope, only the tasks passing it, words or none. With a number of a Report, only the tasks the caller's own reading of it counts now, the longest first.
     ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts; an Offered form is found whether or not the caller may read its project.
     ///     Refuses with <see cref="Refusal.SearchTooLong" />, <see cref="Refusal.InvalidFilter" />, <see cref="Refusal.ReportNumberNotShown" /> and as the Report does.
     /// </summary>
@@ -15,7 +16,7 @@ public interface ISearchService
 
     /// <summary>
     ///     What the typed value of an operator may mean: at most <see cref="SearchSuggestForm.MAX_COUNT" /> of the people, teams, projects,
-    ///     sections, tags or Forms whose name has the typed words, that the caller may read, in name order. Empty for an operator whose values need no lookup.
+    ///     sections, tags or Forms whose name has the typed words, counted as <see cref="SearchAsync" /> does, that the caller may read, in name order. Empty for an operator whose values need no lookup.
     ///     Refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
     Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken);

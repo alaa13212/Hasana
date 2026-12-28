@@ -12,7 +12,10 @@ public interface ICommentService
     /// </summary>
     Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text.</summary>
+    /// <summary>
+    ///     Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text. Refuses with
+    ///     <see cref="Refusal.TooManyCommentAttachments" />.
+    /// </summary>
     Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken);
 
     /// <summary>

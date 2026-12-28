@@ -33,9 +33,10 @@ internal static class AttachmentHolderExtensions
             : changes.ChangeTasksAsync(holders.Select(holder => holder.TaskId!.Value).Distinct().ToArray(), decide, cancellationToken);
     }
 
-    /// <summary>Makes a change to <paramref name="rows" />, whatever holds them: once, with those rows, for each kind of holder and each project held for one.</summary>
-    public static async Task ChangeEachHolderAsync(this IWorkChanges changes, IQueryable<Attachment> rows, Func<IQueryable<Attachment>, Task> decide, CancellationToken cancellationToken)
+    /// <summary>Makes a change to attachments, whatever holds them: once, with those rows, for each kind of holder and each project held for one. Fails once a holder stays held by another change for longer than <see cref="EachHolderChange.MaxWait" />; those changed before it keep the change.</summary>
+    public static async Task ChangeEachHolderAsync(this IWorkChanges changes, EachHolderChange change, CancellationToken cancellationToken)
     {
+        IQueryable<Attachment> rows = change.Rows;
         List<AttachmentHolder> holders = await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
         foreach (IGrouping<(bool IsOnProject, long? HeldProjectId, bool IsInTemplate, bool IsOnNote, bool IsOnGoal), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId, holder.ProjectTemplateId is not null, holder.NoteKeeperId is not null, holder.GoalId is not null)))
         {
@@ -48,7 +49,9 @@ internal static class AttachmentHolderExtensions
                 { IsOnProject: true } => rows.Where(attachment => attachment.ProjectId != null),
                 _ => rows.Where(attachment => attachment.TaskId != null),
             };
-            await changes.ChangeHoldersAsync(held.ToList(), () => decide(heldRows), cancellationToken);
+            await (change.MaxWait is { } limit ? changes.ChangeTogetherAsync(limit, ChangeAsync, cancellationToken) : ChangeAsync());
+
+            Task ChangeAsync() => changes.ChangeHoldersAsync(held.ToList(), () => change.Decide(heldRows), cancellationToken);
         }
     }
 
@@ -58,3 +61,7 @@ internal static class AttachmentHolderExtensions
             ? changes.ChangeProjectAsync(projectId, decide, cancellationToken)
             : changes.ChangeHoldersAsync([holder], decide, cancellationToken);
 }
+
+/// <summary>What <see cref="AttachmentHolderExtensions.ChangeEachHolderAsync" /> does to <paramref name="Rows" />.</summary>
+/// <param name="MaxWait">The longest wait for a holder that another change holds; null for no limit of its own.</param>
+internal readonly record struct EachHolderChange(IQueryable<Attachment> Rows, Func<IQueryable<Attachment>, Task> Decide, TimeSpan? MaxWait = null);

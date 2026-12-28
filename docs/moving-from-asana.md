@@ -17,16 +17,16 @@ Hasana reads Asana and never writes to it.
 
 - Create the teams, in the shape you want them in Hasana. Each crawled project's Project row names the Hasana team it goes to. Hasana pre-fills the team whose name best matches the project's Asana team, and lists the Asana teams that match none so you can make a top-level team for one. A team made that way has no members or lead yet, so workspace admins sign its rows.
 - Set `Hasana__SecretKey` ([why, in Install](install.md#start-it)); the Asana token is stored encrypted with it.
-- Make sure storage has room: the crawl keeps every file Asana shares, as the Raw crawl.
+- Make sure storage has room: the crawl keeps the files Asana shares, as the Raw crawl.
 - The Bulk import needs a workspace with **no tasks**, deleted tasks not counting. A Trial import can run in a workspace that already has tasks.
 
 ## 1. Crawl while people still work
 
-1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The crawl also reads portfolios, with their items and members, and each project's status updates, without the comments on them. For each task with dependencies it reads their types as well. **Asana lists a personal access token only the portfolios its owner owns** (a service account token lists all of them), and a portfolio it does not list arrives only when a listed one holds it. A plan without portfolios crawls and imports as usual, with none.
+1. On the import page, paste an Asana personal access token, created in the Asana developer console by someone who can see everything you want to move. It is stored encrypted. Choose the Asana workspace. A token sees only what its owner sees: what Asana did not share is counted, and the projects among it are named, so check that list. The count also holds files Hasana refused to download, because their address is not https, is not public or redirects too many times; the server's log gives the reason for each item left out. The crawl also reads portfolios, with their items and members, and each project's status updates, without the comments on them. For each task with dependencies it reads their types as well. **Asana lists a personal access token only the portfolios its owner owns** (a service account token lists all of them), and a portfolio it does not list arrives only when a listed one holds it. A plan without portfolios crawls and imports as usual, with none.
 2. **Skip projects by unticking them** in the Projects list **before the crawl**. A skipped project is neither crawled nor imported. Tick it and crawl again to bring it in later (see [Later projects](#later-projects)).
 3. **Start crawl.** It runs on the server at the pace Asana's rate limit allows and shows how many minutes are left; when Asana asks it to wait, it says until when. One crawl runs at a time, and any workspace admin may stop it. If it stops or fails, crawling again skips what is stored.
 
-The first crawl is the long one. It lets you do everything below while Asana is still in use, and it lets you see what Asana does not share. The Raw crawl can be downloaded project by project; keep it as your record.
+The first crawl is the long one. It lets you do everything below while Asana is still in use, and it lets you see what is left out. The Raw crawl can be downloaded project by project; keep it as your record.
 
 ## 2. Map, check and run a Trial import
 

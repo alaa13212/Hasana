@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
@@ -34,7 +35,21 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.DoesNotContain(FakeSignInProvider.CLIENT_SECRET, stored);
         OrganisationSecrets secrets = new(new ConfigurationBuilder()
             .AddInMemoryCollection([new(OrganisationSecrets.KEY_SETTING, HasanaServer.SECRET_KEY)]).Build());
-        Assert.Equal(FakeSignInProvider.CLIENT_SECRET, secrets.Decrypt(stored));
+        Assert.Equal(FakeSignInProvider.CLIENT_SECRET, secrets.Decrypt(stored, SecretPlace.PROVIDER_CLIENT_SECRET));
+    }
+
+    [Fact]
+    public async Task A_secret_kept_for_GitHub_is_never_sent_as_the_client_secret()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        await ConnectAsync(server, admin);
+        await server.Api<IGitHubService>(admin).SaveKeysAsync(GitHubTests.Keys(), Ct);
+        await using HasanaDbContext db = server.OpenDatabase();
+        string moved = (await db.GitHubConnections.SingleAsync(Ct)).PrivateKey;
+        await db.SignInProviders.ExecuteUpdateAsync(set => set.SetProperty(provider => provider.EncryptedClientSecret, moved), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderSignInFailed, () => HasanaServer.StartProviderSignInAsync(server.Api<ISignInService>()));
     }
 
     [Fact]
@@ -65,6 +80,19 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         Assert.False(sara?.IsWorkspaceAdmin);
     }
 
+    [Theory]
+    [InlineData("  Sara\u001b[2J Al-\u009bQahtani\r\n", "Sara[2J Al-Qahtani")]
+    [InlineData("\u001b\u0007 \u009b", "sara@alnoor.example")]
+    public async Task A_new_member_gets_the_providers_name_without_control_characters_or_else_their_email(string given, string expected)
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        await ConnectAsync(server, await SetUpAsync(server));
+
+        SignedInPerson? sara = await server.SignInThroughProviderAsync(new CookieContainer(), SARA with { Name = given });
+
+        Assert.Equal(expected, sara?.Name);
+    }
+
     [Fact]
     public async Task A_verified_email_sent_as_the_text_true_signs_in()
     {
@@ -78,6 +106,8 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     [Theory]
     [InlineData("sara@alnoor.example", false, false, Refusal.ProviderEmailNotVerified)]
     [InlineData("sara@alnoor.example", false, true, Refusal.ProviderEmailNotVerified)]
+    [InlineData("sa\u009bra@alnoor.example", true, false, Refusal.ProviderEmailNotVerified)]
+    [InlineData("\"sa\u001bra\"@alnoor.example", true, false, Refusal.ProviderEmailNotVerified)]
     [InlineData("sara@outsider.example", true, false, Refusal.ProviderEmailNotAllowed)]
     [InlineData("sara@sub.alnoor.example", true, false, Refusal.ProviderEmailNotAllowed)]
     public async Task Only_verified_emails_on_listed_domains_sign_in_through_the_provider(string email, bool isVerified, bool isText, Refusal expected)
@@ -209,6 +239,22 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
             server.Api<ISignInProviderService>(admin).ConnectAsync(Form(form => form.Issuer = "https://login.alnoor.example/tenant"), Ct));
 
         Assert.Equal(Refusal.ProviderUnreachable, refusal.Reason);
+    }
+
+    [Theory]
+    [InlineData("http://login.alnoor.example/token")]
+    [InlineData("/token")]
+    [InlineData(null)]
+    public async Task A_provider_that_names_no_https_token_endpoint_is_not_connected(string? tokenEndpoint)
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SetUpAsync(server);
+        server.Provider.TokenEndpoint = tokenEndpoint;
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => ConnectAsync(server, admin));
+
+        Assert.Equal(Refusal.ProviderUnreachable, refusal.Reason);
+        Assert.Null((await server.Api<ISignInProviderService>(admin).GetSettingsAsync(Ct)).Provider);
     }
 
     [Theory]

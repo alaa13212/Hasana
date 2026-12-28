@@ -24,6 +24,9 @@ public static class LiveUpdateMessages
     /// <summary>The most items that one <see cref="WATCH_ALL" /> or <see cref="UNWATCH_ALL" /> names.</summary>
     public const int MAX_ITEMS = 500;
 
+    /// <summary>The most items that one connection watches at once.</summary>
+    public const int MAX_WATCHED = 10_000;
+
     /// <summary>The message the hub sends with a <see cref="LiveItem" /> when an item changed.</summary>
     public const string CHANGED = "Changed";
 }

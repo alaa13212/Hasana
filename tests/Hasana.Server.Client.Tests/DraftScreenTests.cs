@@ -440,6 +440,36 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Equal(0, _page.Watchers);
     }
 
+    [Theory]
+    [InlineData("en", "A comment can have at most 100 files and links.")]
+    [InlineData("ar", "لا يزيد التعليق على 100 ملف ورابط.")]
+    public void A_comment_with_the_most_files_and_links_takes_no_more_and_one_past_it_is_not_sent(string code, string words)
+    {
+        UseLanguage(code);
+        Keep(WithLinks(98));
+        IRenderedComponent<CommentComposer> composer = ShowComposer();
+        Assert.Empty(composer.FindAll("#comment-files-full"));
+
+        composer.Find("#comment-attach-link-url").Change("https://example.com/last");
+        composer.Find("#comment-attach-link-form").Submit();
+
+        composer.WaitForAssertion(() => Assert.Equal(words, composer.Find("#comment-files-full").TextContent));
+        Assert.Empty(composer.FindAll("#comment-attach"));
+        AssertFitsAPhone(composer);
+
+        Keep(WithLinks(100));
+        IRenderedComponent<CommentComposer> past = ShowComposer();
+        past.Find("#comment-form").Submit();
+        Assert.Equal(words, past.Find("#comment-files-full.text-error").TextContent);
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+
+        past.Find("#comment-files li button").Click();
+        past.Find("#comment-form").Submit();
+        past.WaitForAssertion(() => Assert.Single(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default))));
+
+        static DraftView WithLinks(int count) => Comment("Look") with { Links = Enumerable.Range(1, count).Select(number => new DraftLinkView($"https://example.com/{number}", $"Link {number}")).ToList() };
+    }
+
     private static (string, long) Saved(SaveDraftForm form) => (form.Text, form.BaseVersion);
 
     private static bool IsLocked<TComponent>(IRenderedComponent<TComponent> screen, string field) where TComponent : IComponent =>

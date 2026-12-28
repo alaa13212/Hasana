@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Hasana.Infrastructure.Agents;
+using Hasana.Infrastructure.Network;
 
 namespace Hasana.Server.Apis.Tests;
 

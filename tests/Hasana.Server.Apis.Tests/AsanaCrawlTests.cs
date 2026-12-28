@@ -476,6 +476,51 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_file_whose_address_redirects_is_kept()
+    {
+        await ReadyAsync();
+        Asana.Moved[FIRST_DOWNLOAD] = "/moved/3001";
+        Asana.Moved["https://asanausercontent.example/moved/3001"] = "https://files.example/3001";
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(1, done.Crawl.RefusedItems);
+        Assert.Equal("a picture", (await ZipAsync("Spring release"))["files/3001/hero.png"]);
+    }
+
+    [Theory]
+    [InlineData("http://files.example/3001")]
+    [InlineData("https://127.0.0.1/3001")]
+    [InlineData("https://[fd00::1]/3001")]
+    public async Task A_file_that_is_not_at_a_public_https_address_is_left_out_and_never_asked_for(string address)
+    {
+        await ReadyAsync();
+        Asana.Changed["attachments/3001"] = $$$"""{"data":{"gid":"3001","download_url":"{{{address}}}"}}""";
+        Asana.Moved["https://asanausercontent.example/files/3003?signature=def"] = address;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(3, done.Crawl.RefusedItems);
+        Assert.Equal(0, Asana.TimesAsked(address));
+        Assert.DoesNotContain("files/3001/hero.png", (await ZipAsync("Spring release")).Keys);
+    }
+
+    [Fact]
+    public async Task A_file_whose_address_keeps_redirecting_is_left_out()
+    {
+        await ReadyAsync();
+        Asana.Moved[FIRST_DOWNLOAD] = FIRST_DOWNLOAD;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(2, done.Crawl.RefusedItems);
+        Assert.Equal(AsanaClient.MAX_DOWNLOAD_REDIRECTS + 1, Asana.TimesAsked(FIRST_DOWNLOAD));
+    }
+
+    [Fact]
     public async Task A_plan_without_portfolios_has_none()
     {
         await ReadyAsync();

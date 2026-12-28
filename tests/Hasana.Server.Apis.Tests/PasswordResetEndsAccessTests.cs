@@ -249,6 +249,6 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     private async Task GiveAuthenticatorCodeAsync()
     {
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        await db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.EncryptedAuthenticatorSecret, "v1:AAAA"), Ct);
+        await db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.EncryptedAuthenticatorSecret, "v2:AAAA"), Ct);
     }
 }

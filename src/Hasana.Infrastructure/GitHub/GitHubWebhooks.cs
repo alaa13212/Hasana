@@ -26,7 +26,7 @@ internal sealed class GitHubWebhooks(HasanaDbContext db, IOrganisationSecrets se
     public async Task<IReadOnlyList<long>?> FindTrackedAsync(GitHubDelivery delivery, CancellationToken cancellationToken)
     {
         GitHubConnection? connection = await db.GitHubConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        if (connection is null || !IsSigned(delivery, secrets.Decrypt(connection.WebhookSecret)))
+        if (connection is null || !IsSigned(delivery, secrets.Decrypt(connection.WebhookSecret, SecretPlace.GITHUB_WEBHOOK_SECRET)))
             return null;
 
         if (!TRACKED_EVENTS.Contains(delivery.Event) || AddressIn(delivery.Body) is not { } address)

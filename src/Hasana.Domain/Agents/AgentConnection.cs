@@ -61,6 +61,9 @@ public sealed class AgentConnection
     /// <summary>The sign-in provider's refresh token the connection is re-checked with, encrypted; null when it holds none.</summary>
     public string? EncryptedProviderToken { get; set; }
 
+    /// <summary>The issuer of the provider that gave <see cref="EncryptedProviderToken" />; null when the connection holds none or its giver is not on record.</summary>
+    [StringLength(SignInProvider.MAX_ISSUER_LENGTH)] public string? ProviderIssuer { get; set; }
+
     /// <summary>When the groups the person's roles were last set from were read, as the provider sent them for this connection or the session it was allowed from; null when they were not.</summary>
     public DateTimeOffset? GroupsReadAt { get; set; }
 
@@ -76,5 +79,6 @@ public sealed class AgentConnection
     {
         EndedAt ??= now;
         EncryptedProviderToken = null;
+        ProviderIssuer = null;
     }
 }

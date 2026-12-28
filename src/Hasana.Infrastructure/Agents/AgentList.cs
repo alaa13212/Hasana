@@ -5,8 +5,8 @@ using Hasana.Application.Selections;
 
 namespace Hasana.Infrastructure.Agents;
 
-/// <summary>A list an agent's call holds, with the name of the property it is in and how many entries it has, none when it is left out.</summary>
-internal readonly record struct AgentList(string Property, int? Count)
+/// <summary>A list an agent's call holds, with what a refusal calls it and how many entries it has, none when it is left out.</summary>
+internal readonly record struct AgentList(string Name, int? Count)
 {
     /// <summary>The most entries of a list with no limit of its own.</summary>
     public const int MAX_ENTRIES = 100;
@@ -34,7 +34,7 @@ internal readonly record struct AgentList(string Property, int? Count)
         foreach (AgentList list in lists)
         {
             if (list.Count > list.Max)
-                throw new AgentListTooLongException(JsonNamingPolicy.CamelCase.ConvertName(list.Property), list.Max);
+                throw new AgentListTooLongException(JsonNamingPolicy.CamelCase.ConvertName(list.Name), list.Max);
         }
     }
 }

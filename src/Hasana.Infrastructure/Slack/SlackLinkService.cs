@@ -166,7 +166,7 @@ internal sealed class SlackLinkService(
     {
         try
         {
-            return secrets.Decrypt(connection.EncryptedClientSecret);
+            return secrets.Decrypt(connection.EncryptedClientSecret, SecretPlace.SLACK_CLIENT_SECRET);
         }
         catch (Exception exception) when (UnreadableSecrets.Match(exception))
         {

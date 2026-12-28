@@ -40,12 +40,12 @@ internal sealed class OutsideFiles(
         Form form = await RequireFormAsync(file.Key, cancellationToken);
         await limits.RequireNotFullAsync(form.Id, cancellationToken);
         long limit = await FindSizeLimitAsync(cancellationToken) ?? throw new RefusedException(Refusal.OutsideFilesNotTaken);
-        return await intake.StoreAsync(new FileIntake(file.Name, file.Content, file.Length, limit), async stored =>
+        return await intake.StoreAsync(new UploadBatch([new FileIntake(file.Name, file.Content, file.Length, limit)], PersonId: null), async stored =>
         {
-            Attachment added = stored.Attachment;
+            Attachment added = stored[0].Attachment;
             await changes.ChangeOnProjectAsync(form.ProjectId, async () =>
             {
-                added = stored.Attachment.Copy();
+                added = stored[0].Attachment.Copy();
                 (added.FormId, added.IsDraft, added.Scan, added.AddedAt) = ((await RequireFormAsync(file.Key, cancellationToken)).Id, true, intake.FirstScanState, clock.GetUtcNow());
                 db.Attachments.Add(added);
                 await intake.FollowUpAsync(added, cancellationToken);

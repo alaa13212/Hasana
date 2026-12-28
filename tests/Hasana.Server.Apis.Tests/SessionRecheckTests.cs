@@ -241,6 +241,44 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_provider_session_ends_at_the_re_check_after_another_provider_is_connected_which_is_sent_nothing()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        CookieContainer sara = await SignedInThroughProviderAsync(server, admin);
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(server, admin);
+
+        await AssertEndsAskingNobodyAsync(server, sara);
+    }
+
+    [Fact]
+    public async Task A_provider_session_whose_refresh_token_was_just_traded_ends_too_once_another_provider_is_connected()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer admin = await SignInProviderTests.SetUpAsync(server);
+        CookieContainer sara = await SignedInThroughProviderAsync(server, admin);
+        CookieContainer saraAgain = new();
+        saraAgain.Add(sara.GetAllCookies());
+        server.Clock.Advance(RECHECK);
+        Assert.NotNull((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
+
+        await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(server, admin);
+
+        Assert.Null((await server.Api<ISignInService>(saraAgain).GetStateAsync(Ct)).Person);
+        Assert.Equal(1, server.Provider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task A_provider_session_with_no_record_of_who_gave_its_refresh_token_ends_at_its_re_check_and_sends_nothing()
+    {
+        await using HasanaSession server = HasanaServer.Start(postgres);
+        CookieContainer sara = await SignedInThroughProviderAsync(server);
+        Forget("hasana.provider-issuer", (server, sara));
+
+        await AssertEndsAskingNobodyAsync(server, sara);
+    }
+
+    [Fact]
     public async Task A_provider_without_refresh_tokens_leaves_the_re_check_to_the_account_state()
     {
         await using HasanaSession server = HasanaServer.Start(postgres);
@@ -347,6 +385,17 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         Assert.Equal(Refusal.PersonDeactivated, refusal.Reason);
     }
 
+    /// <summary>Fails unless the session in <paramref name="browser" /> ends at its next re-check with nothing sent to the provider.</summary>
+    private static async Task AssertEndsAskingNobodyAsync(HasanaSession server, CookieContainer browser)
+    {
+        int requestCount = server.Provider.RequestCount;
+
+        server.Clock.Advance(RECHECK);
+
+        Assert.Null((await server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
+        Assert.Equal(requestCount, server.Provider.RequestCount);
+    }
+
     /// <summary>Invites Omar through the workspace admin in <paramref name="admin" /> and signs him in; his email and browser.</summary>
     private async Task<(string Email, CookieContainer Browser)> AddOmarAsync(HasanaSession server, CookieContainer admin)
     {
@@ -363,10 +412,13 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         await people.DeactivateAsync(id, Ct);
     }
 
-    /// <summary>Connects the provider as the workspace admin and signs Sara in through it in a new browser; that browser.</summary>
-    private static async Task<CookieContainer> SignedInThroughProviderAsync(HasanaSession server)
+    private static async Task<CookieContainer> SignedInThroughProviderAsync(HasanaSession server) =>
+        await SignedInThroughProviderAsync(server, await SignInProviderTests.SetUpAsync(server));
+
+    /// <summary>Connects the provider as the workspace admin in <paramref name="admin" /> and signs Sara in through it in a new browser; that browser.</summary>
+    private static async Task<CookieContainer> SignedInThroughProviderAsync(HasanaSession server, CookieContainer admin)
     {
-        await SignInProviderTests.ConnectAsync(server, await SignInProviderTests.SetUpAsync(server));
+        await SignInProviderTests.ConnectAsync(server, admin);
         CookieContainer sara = new();
         Assert.Equal("Sara Al-Qahtani", (await server.SignInThroughProviderAsync(sara, SARA))?.Name);
         return sara;

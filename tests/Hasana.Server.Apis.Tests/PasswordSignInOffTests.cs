@@ -64,6 +64,18 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task A_request_still_queued_when_password_sign_in_is_turned_off_sends_nothing()
+    {
+        int sentBefore = Outbox.Sent.Count;
+        await _server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = MEMBER_EMAIL }, Ct);
+        await SwitchPasswordSignInAsync(false);
+
+        await _server.SendPasswordResetsAsync();
+
+        Assert.Equal(sentBefore, Outbox.Sent.Count);
+    }
+
+    [Fact]
     public async Task A_waiting_invite_is_not_accepted_until_password_sign_in_is_on_again()
     {
         SentInvite sent = await AdminInvites.InviteAsync(InviteTests.Form(), Ct);
@@ -97,8 +109,7 @@ public sealed class PasswordSignInOffTests(PostgresContainer postgres) : IAsyncL
     private static async Task AssertRefusedAsync(Func<Task> call) =>
         Assert.Equal(Refusal.PasswordSignInOff, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
 
-    private Task RequestResetAsync(string email) =>
-        _server.Api<IPasswordResetService>().RequestAsync(new PasswordResetRequest { Email = email }, Ct);
+    private Task RequestResetAsync(string email) => _server.RequestPasswordResetAsync(email);
 
     private Task SwitchPasswordSignInAsync(bool isOn) =>
         _server.Api<ISignInProviderService>(_admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = isOn }, Ct);

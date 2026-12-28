@@ -18,6 +18,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Shifting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -156,6 +157,20 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await db.SaveChangesAsync(Ct);
     }
 
+    /// <summary>Has more new tasks at <paramref name="place" /> wait on <paramref name="blockingId" />, one after another, than a shift follows.</summary>
+    public async Task AddLongChainAsync(long blockingId, (Member Maker, long ProjectId) place)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
+        {
+            long next = await place.Maker.QuickAddAsync(place.ProjectId, $"Step {step}");
+            db.Dependencies.Add(new Dependency { BlockingTaskId = blockingId, BlockedTaskId = next, Type = DependencyType.FinishToStart });
+            blockingId = next;
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
+
     /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
     public Task WaitForBlockedAsync(int count) => Server.WaitForBlockedAsync(count);
 
@@ -203,6 +218,14 @@ internal sealed class TestWorkspace : IAsyncDisposable
         }
 
         Assert.Equal(count, Server.Files.Keys.Count);
+    }
+
+    /// <summary>Makes <paramref name="member" /> a Follower of a task straight in the database.</summary>
+    public async Task FollowDirectlyAsync(long taskId, Member member)
+    {
+        await using HasanaDbContext db = OpenDatabase();
+        db.TaskFollowers.Add(new TaskFollower { TaskId = taskId, PersonId = member.Id });
+        await db.SaveChangesAsync(Ct);
     }
 
     /// <summary>Gives a task a status straight in the database, as a review, a decision or a closing action would.</summary>

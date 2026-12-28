@@ -8143,6 +8143,15 @@
         gap: 0.25rem;
     }
 
+    .section-head:has(.attach-buttons) > .section-title,
+    .section-head:has(.attach-buttons) > .section-name {
+        flex-shrink: 0;
+    }
+
+    .section-head .attach-buttons {
+        justify-content: flex-end;
+    }
+
     /* A reviewer's words, under their name rather than their picture. */
     .verdict-words {
         margin-inline-start: 2rem;

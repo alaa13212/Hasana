@@ -31,7 +31,7 @@ internal sealed class SlackConnectionService(HasanaDbContext db, ISlackClient cl
 
         string token = form.BotToken.Trim();
         SlackApp app = new(form.ClientId.Trim(), form.ClientSecret.Trim());
-        (string encryptedToken, string encryptedSecret) = (secrets.Encrypt(token), secrets.Encrypt(app.Secret));
+        (string encryptedToken, string encryptedSecret) = (secrets.Encrypt(token, SecretPlace.SLACK_TOKEN), secrets.Encrypt(app.Secret, SecretPlace.SLACK_CLIENT_SECRET));
         SlackTokenAnswer workspace = await CheckTokenAsync(token, cancellationToken);
         await CheckAppAsync(app, cancellationToken);
 

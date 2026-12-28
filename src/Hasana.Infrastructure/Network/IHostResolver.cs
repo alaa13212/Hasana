@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace Hasana.Infrastructure.Agents;
+namespace Hasana.Infrastructure.Network;
 
 /// <summary>Finds the addresses of a host name.</summary>
 internal interface IHostResolver

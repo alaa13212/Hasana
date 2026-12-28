@@ -96,9 +96,9 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         }
     }
 
-    /// <summary>Splits <paramref name="items" /> into those that one message names together.</summary>
+    /// <summary>Splits <paramref name="items" /> into those that one message names together; those named alone come first, so that lists beyond <see cref="LiveUpdateMessages.MAX_WATCHED" /> do not crowd them out.</summary>
     private static IEnumerable<LiveItem[]> InMessages(List<LiveItem> items) =>
-        items.Where(item => item.IsWatchedInLists()).Chunk(LiveUpdateMessages.MAX_ITEMS).Concat(items.Where(item => !item.IsWatchedInLists()).Select(item => new[] { item }));
+        items.Where(item => !item.IsWatchedInLists()).Select(item => new[] { item }).Concat(items.Where(item => item.IsWatchedInLists()).Chunk(LiveUpdateMessages.MAX_ITEMS));
 
     private async Task<IAsyncDisposable> WatchReadAsync(ReadItem read, Func<Task> onChanged)
     {
@@ -277,16 +277,17 @@ public sealed class ChangeFeed(Uri hubUrl, Func<HubConnection> connect, Action o
         await Task.WhenAll(_joins.Values);
     }
 
-    /// <summary>Asks the hub for the items that somebody began to watch since it was last told, and to leave those that nobody watches any more.</summary>
+    /// <summary>Asks the hub to leave the items that nobody watches any more, which makes room, and then for those that somebody began to watch since it was last told.</summary>
     private void TellHub()
     {
         (List<ReadItem> joining, List<LiveItem> leaving) = TakeDue();
-        Join(joining);
         foreach (LiveItem item in leaving)
             _joins.Remove(item);
 
         foreach (LiveItem[] together in InMessages(leaving))
             _ = TryLeaveAsync(together);
+
+        Join(joining);
     }
 
     /// <summary>Asks the hub again for what it failed to take in, ever less often, until it takes it in, nobody watches it any more or the connection breaks.</summary>

@@ -8,7 +8,7 @@ internal interface IStartConfiguration
 {
     /// <summary>
     ///     The configuration of the provider at <paramref name="issuer" />, at most <see cref="StartConfiguration.KEPT_FOR" /> old; refuses with
-    ///     <see cref="Refusal.ProviderUnreachable" /> when it cannot be read, or could not less than <see cref="StartConfiguration.FAILURE_KEPT_FOR" /> ago.
+    ///     <see cref="Refusal.ProviderUnreachable" /> when it cannot be read or gives no https token address, or did so less than <see cref="StartConfiguration.FAILURE_KEPT_FOR" /> ago.
     /// </summary>
     Task<OpenIdConnectConfiguration> ReadAsync(string issuer, CancellationToken cancellationToken);
 

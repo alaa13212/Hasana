@@ -1,6 +1,4 @@
 using System.Text;
-using Hasana.Application.Attachments;
-using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
@@ -13,6 +11,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -22,12 +21,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IWizardAsks wizardAsks, IWizardProgressReader progress, IActivityLog activity, INoticeProducer notices, IAttachmentStorage storage, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IWizardRoundService, IWizardAnswering
+internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IWizardAsks wizardAsks, IWizardProgressReader progress, IActivityLog activity, INoticeProducer notices, IUploadIntake intake, ICurrentSession session, TimeProvider clock) : IWizardRoundService, IWizardAnswering
 {
     private const string EXTENSION_PATTERN = "%.json";
-
-    /// <summary>How long the content of an answers file waits to be put on its task.</summary>
-    private static readonly TimeSpan UNUSED_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<IReadOnlyList<WizardRoundSummary>> GetRoundsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -100,7 +96,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
     public async Task<long> FinishAsync(long attachmentId, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
-        (Attachment attachment, StoredWizardFile stored) = await RequireRoundAsync(attachmentId, cancellationToken);
+        (Attachment attachment, StoredWizardFile answered) = await RequireRoundAsync(attachmentId, cancellationToken);
         WizardAnswerSet read = await FindMineAsync(attachmentId, cancellationToken) ?? new WizardAnswerSet();
         IQueryable<Attachment> mine = db.Attachments.Where(file => file.Answers!.RoundId == attachmentId && file.AddedById == me);
         if (read.FinishedRevision == read.Revision && await mine.Select(file => (long?)file.Id).SingleOrDefaultAsync(cancellationToken) is { } standing)
@@ -109,48 +105,49 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         WizardReplies replies = read.ToReplies();
         Person person = await db.People.AsNoTracking().SingleAsync(someone => someone.Id == me, cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
-        byte[] content = Encoding.UTF8.GetBytes(WizardAnswersWriter.Write(new WizardFinish(stored.File.Round!, replies, stored.Text) { PersonId = me, PersonName = person.Name, IsByAgent = session.IsAgent, At = now }));
-        string key = StorageKeyExtensions.NewStorageKey();
-        await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), now + UNUSED_LIFETIME, cancellationToken);
-        using (MemoryStream stream = new(content))
-            await storage.SaveAsync(key, stream, cancellationToken);
-
-        Attachment? kept = null;
-        await changes.ChangeTaskAsReaderAsync(attachment.TaskId!.Value, async task =>
+        byte[] content = Encoding.UTF8.GetBytes(WizardAnswersWriter.Write(new WizardFinish(answered.File.Round!, replies, answered.Text) { PersonId = me, PersonName = person.Name, IsByAgent = session.IsAgent, At = now }));
+        string name = WizardAnswersFile.NameFor(attachment.Name, me);
+        using MemoryStream stream = new(content);
+        UploadBatch upload = new([new FileIntake(name, stream, content.Length, content.Length)], PersonId: null);
+        return await intake.StoreAsync(upload, async stored =>
         {
-            await FindFileAsync(attachmentId, cancellationToken);
-            await RequireOpenAsync(task, attachmentId, cancellationToken);
-            WizardAnswerSet set = await FindMyTrackedSetAsync(attachmentId, cancellationToken) ?? AddSet(attachment);
-            kept = await mine.SingleOrDefaultAsync(cancellationToken);
-            bool isSameSet = set.Id == read.Id;
-            if (kept is not null && isSameSet && set.FinishedRevision >= read.Revision)
-                return;
-
-            kept?.Delete(me, now);
-            WizardAnswersFile record = WizardAnswersFile.Of(replies, replies.CountIn(stored.File.Round!));
-            record.RoundId = attachmentId;
-            record.IsByAgent = session.IsAgent;
-            if (set.Id == 0)
-                set.BringBack(record);
-            else
-                set.FinishedRevision = isSameSet ? read.Revision : 0;
-
-            kept = new Attachment
+            Attachment? kept = null;
+            await changes.ChangeTaskAsReaderAsync(attachment.TaskId!.Value, async task =>
             {
-                TaskId = task.Id,
-                Name = WizardAnswersFile.NameFor(attachment.Name, me),
-                StorageKey = key,
-                Size = content.Length,
-                Scan = ScanState.Ready,
-                AddedById = me,
-                AddedAt = now,
-                Answers = record,
-            };
-            db.Attachments.Add(kept);
-            await RecordFinishedAsync(task, await db.KeepWizardRoundAsync(attachment, stored.File.Round!, cancellationToken), cancellationToken);
-        }, cancellationToken);
+                await FindFileAsync(attachmentId, cancellationToken);
+                await RequireOpenAsync(task, attachmentId, cancellationToken);
+                WizardAnswerSet set = await FindMyTrackedSetAsync(attachmentId, cancellationToken) ?? AddSet(attachment);
+                kept = await mine.SingleOrDefaultAsync(cancellationToken);
+                bool isSameSet = set.Id == read.Id;
+                if (kept is not null && isSameSet && set.FinishedRevision >= read.Revision)
+                    return;
 
-        return kept!.Id;
+                kept?.Delete(me, now);
+                WizardAnswersFile record = WizardAnswersFile.Of(replies, replies.CountIn(answered.File.Round!));
+                record.RoundId = attachmentId;
+                record.IsByAgent = session.IsAgent;
+                if (set.Id == 0)
+                    set.BringBack(record);
+                else
+                    set.FinishedRevision = isSameSet ? read.Revision : 0;
+
+                kept = new Attachment
+                {
+                    TaskId = task.Id,
+                    Name = name,
+                    StorageKey = stored[0].Attachment.StorageKey,
+                    Size = content.Length,
+                    Scan = ScanState.Ready,
+                    AddedById = me,
+                    AddedAt = now,
+                    Answers = record,
+                };
+                db.Attachments.Add(kept);
+                await RecordFinishedAsync(task, await db.KeepWizardRoundAsync(attachment, answered.File.Round!, cancellationToken), cancellationToken);
+            }, cancellationToken);
+
+            return kept!.Id;
+        }, cancellationToken);
     }
 
     public async Task ChangeAskedAsync(WizardAskForm form, CancellationToken cancellationToken)

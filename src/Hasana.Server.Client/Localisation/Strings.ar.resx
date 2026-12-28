@@ -613,7 +613,7 @@
     <value>اذكر نطاق بريد واحدًا على الأقل، مثل example.com، وافصل بين النطاقات بفواصل.</value>
   </data>
   <data name="RefusalProviderUnreachable" xml:space="preserve">
-    <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.</value>
+    <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا، أو أن عنوان الرموز فيها ليس عنوان https. تحقّق من العنوان ومن إعدادات المزوّد ثم حاول مجددًا.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
     <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل أن يستطيع Hasana حفظ سرّ كهذا.</value>
@@ -3820,7 +3820,7 @@
     <value>لم يقبل GitHub مفاتيح التطبيق.</value>
   </data>
   <data name="RefusalInvalidGitHubAddress" xml:space="preserve">
-    <value>أدخل عنوان GitHub بادئًا بـ https://.</value>
+    <value>أدخل العنوان الذي يجيب عليه خادم GitHub نفسه، مثل https://github.example.com، دون أي شيء بعده. لا يصلح عنوان يحوّل إلى عنوان آخر، كالتحويل من http إلى https.</value>
   </data>
   <data name="RefusalMissingGitHubAppId" xml:space="preserve">
     <value>أدخل معرّف التطبيق.</value>
@@ -4048,7 +4048,7 @@
     <value>جُلب {0} من {1} عنصر</value>
   </data>
   <data name="AsanaRefused" xml:space="preserve">
-    <value>عناصر لم يشاركها {0}: {1}</value>
+    <value>عناصر لم يشاركها {0} أو رفض Hasana تنزيلها: {1}</value>
   </data>
   <data name="AsanaUnavailableProjects" xml:space="preserve">
     <value>مشاريع لم يشاركها {0}:</value>
@@ -5219,6 +5219,9 @@
   </data>
   <data name="ShowAllActivity" xml:space="preserve">
     <value>عرض الكل</value>
+  </data>
+  <data name="ShowEarlierActivity" xml:space="preserve">
+    <value>عرض التغييرات الأقدم</value>
   </data>
   <data name="ShowLatestActivity" xml:space="preserve">
     <value>عرض الأحدث فقط</value>
@@ -12483,6 +12486,9 @@
   <data name="RefusalFormFullToday" xml:space="preserve">
     <value>لا يستقبل هذا النموذج مزيدًا من الطلبات اليوم. حاول مرة أخرى غدًا.</value>
   </data>
+  <data name="RefusalFormSentTooOften" xml:space="preserve">
+    <value>أرسلت هذا النموذج مرات كثيرة خلال الساعة الماضية. حاول مرة أخرى لاحقًا.</value>
+  </data>
   <data name="RefusalFormNeedsSignIn" xml:space="preserve">
     <value>سجّل الدخول لتعبئة هذا النموذج.</value>
   </data>
@@ -14883,6 +14889,9 @@
   <data name="RefusalTooManySubtasksToDuplicate" xml:space="preserve">
     <value>مهام هذه المهمة الفرعية أكثر من أن تُنسخ دفعة واحدة.</value>
   </data>
+  <data name="RefusalTooManyUnsentFiles" xml:space="preserve">
+    <value>يمكن أن يكون لديك 100 ملف لم تُرسل بعد على الأكثر، بما فيها ملفات مسوداتك، على ألا يتجاوز مجموع أحجامها 20 ضعف الحد الأقصى لحجم الملف الواحد. أرسل بعضها أو احذفه.</value>
+  </data>
   <data name="RefusalTaskChangedMeanwhile" xml:space="preserve">
     <value>تغيّرت المهمة أثناء نسخها. حاول من جديد.</value>
   </data>
@@ -14909,5 +14918,17 @@
   </data>
   <data name="RemoveSectionShort" xml:space="preserve">
     <value>إزالة القسم</value>
+  </data>
+  <data name="RefusalTooManyCommentAttachments" xml:space="preserve">
+    <value>لا يزيد التعليق على 100 ملف ورابط.</value>
+  </data>
+  <data name="RefusalTooManyCustomFields" xml:space="preserve">
+    <value>لا يزيد المشروع على 100 حقل مخصص، ومنها ما هو خارج القائمة.</value>
+  </data>
+  <data name="RefusalTooManyFieldOptions" xml:space="preserve">
+    <value>لا تزيد القائمة المنسدلة على 500 خيار.</value>
+  </data>
+  <data name="RefusalTooManyTemplateFields" xml:space="preserve">
+    <value>لا يزيد القالب على 100 حقل مخصص.</value>
   </data>
 </root>
