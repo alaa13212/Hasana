@@ -26,7 +26,7 @@ public static class AgentEndpointExtensions
     private static readonly string[] STREAM_METHODS = [HttpMethods.Get, HttpMethods.Delete];
 
     /// <summary>
-    ///     Maps what an agent's client talks to: the metadata it discovers Hasana by, registration, tokens and the MCP
+    ///     Maps what an agent's client talks to: the metadata it discovers Hasana by, registration, tokens, revocation and the MCP
     ///     endpoint, which takes an agent's access token and nothing else.
     /// </summary>
     public static IEndpointRouteBuilder MapAgents(this IEndpointRouteBuilder endpoints)
@@ -37,6 +37,7 @@ public static class AgentEndpointExtensions
         endpoints.Map("/.well-known/{**path}", () => Results.NotFound()).AllowAnonymous();
         endpoints.MapPost(AgentAddresses.REGISTRATION_PATH, (Delegate)RegisterAsync).AllowAnonymous();
         endpoints.MapPost(AgentAddresses.TOKEN_PATH, (Delegate)TokenAsync).AllowAnonymous();
+        endpoints.MapPost(AgentAddresses.REVOCATION_PATH, (Delegate)RevokeAsync).AllowAnonymous();
         endpoints.MapMcp(AgentAddresses.MCP_PATH).RequireAuthorization(AgentPolicy.NAME);
         endpoints.MapMethods(AgentAddresses.MCP_PATH, STREAM_METHODS, () => Results.StatusCode(StatusCodes.Status405MethodNotAllowed)).AllowAnonymous();
         return endpoints;
@@ -63,6 +64,8 @@ public static class AgentEndpointExtensions
             ["issuer"] = root,
             ["authorization_endpoint"] = root + AgentAddresses.AUTHORIZE_PATH,
             ["token_endpoint"] = root + AgentAddresses.TOKEN_PATH,
+            ["revocation_endpoint"] = root + AgentAddresses.REVOCATION_PATH,
+            ["revocation_endpoint_auth_methods_supported"] = new[] { NO_SECRET },
             ["registration_endpoint"] = root + AgentAddresses.REGISTRATION_PATH,
             ["response_types_supported"] = new[] { CODE_RESPONSE },
             ["response_modes_supported"] = new[] { "query" },
@@ -121,6 +124,20 @@ public static class AgentEndpointExtensions
                 ["refresh_token"] = issued.RefreshToken,
                 ["scope"] = issued.Scope,
             });
+        }
+        catch (OAuthException refused)
+        {
+            return Fault(refused);
+        }
+    }
+
+    private static async Task<IResult> RevokeAsync(HttpContext http)
+    {
+        try
+        {
+            Dictionary<string, StringValues> form = await ReadFormAsync(http);
+            await http.RequestServices.GetRequiredService<IAgentTokenService>().RevokeAsync(new TokenRevocation(Field(form, "token"), Field(form, "client_id")), http.RequestAborted);
+            return Results.Ok();
         }
         catch (OAuthException refused)
         {

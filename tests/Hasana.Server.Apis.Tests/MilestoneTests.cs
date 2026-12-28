@@ -19,7 +19,6 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Projects;
-using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

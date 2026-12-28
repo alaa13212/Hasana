@@ -14,7 +14,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
-using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

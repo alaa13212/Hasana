@@ -1,7 +1,7 @@
 using Hasana.Application.Decisions;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Teams;
-using Hasana.Server.Apis.Agents;
+using Hasana.Application.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;

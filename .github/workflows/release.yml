@@ -1,6 +1,6 @@
 name: Release
 
-# Every merge to master (from development, by pull request) is a release: tag vX.Y.Z, image, and GitHub release with generated notes.
+# Every merge to master (from development, by pull request) is a release: tag vX.Y.Z, image, and GitHub release with generated notes and the CLI.
 # Label that pull request semver:minor or semver:major to bump more than the patch (see scripts/next-version.sh).
 on:
   push:
@@ -56,16 +56,45 @@ jobs:
             ${{ steps.version.outputs.image }}:${{ steps.version.outputs.minor }}
             ${{ steps.version.outputs.image }}:${{ steps.version.outputs.major }}
 
-  # The only job that can write the repository. It runs no action and checks nothing out.
-  release:
+  # The CLI as one file for each system, which needs no .NET installed.
+  cli:
     needs: image
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build and pack
+        env:
+          VERSION: ${{ needs.image.outputs.version }}
+        run: sh scripts/pack-cli.sh "$VERSION" cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli
+          path: cli/
+          if-no-files-found: error
+
+  # The only job that can write the repository. It runs no action and checks nothing out.
+  release:
+    needs: [image, cli]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
       contents: write
     steps:
+      - name: Get the CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name cli --dir cli
       - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.image.outputs.version }}
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes cli/*

@@ -12,7 +12,7 @@ public sealed class ParameterObjectAnalyzer : DiagnosticAnalyzer
 {
     private const int MAX_DATA_PARAMETERS = 2;
     private const string TEST_FRAMEWORK_NAMESPACE = "Xunit";
-    private const string AGENT_TOOL_ATTRIBUTE = "McpServerToolAttribute";
+    private const string AGENT_TOOL_ATTRIBUTE = "AgentToolAttribute";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.PARAMETER_OBJECT);
 

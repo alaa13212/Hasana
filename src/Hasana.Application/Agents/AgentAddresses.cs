@@ -10,6 +10,7 @@ public static class AgentAddresses
     public const string AUTHORIZE_PATH = "/oauth/authorize";
 
     public const string TOKEN_PATH = "/oauth/token";
+    public const string REVOCATION_PATH = "/oauth/revoke";
     public const string REGISTRATION_PATH = "/oauth/register";
     public const string RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
     public const string SERVER_METADATA_PATH = "/.well-known/oauth-authorization-server";

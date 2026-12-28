@@ -15,7 +15,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;

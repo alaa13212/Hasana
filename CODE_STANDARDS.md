@@ -57,7 +57,7 @@ List<Team> teams = new();
 
 ## Layers
 
-Each layer depends only on the layers below it: Domain, then Application, then Infrastructure and the server projects. The client depends on Application.
+Each layer depends only on the layers below it: Domain, then Application, then Infrastructure and the server projects. The client and the CLI depend on Application.
 
 | Layer | Holds | Never holds |
 |---|---|---|
@@ -66,6 +66,7 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 | `Hasana.Infrastructure` | Implementations of Domain, Application and its own interfaces, the `DbContext`, `IEntityTypeConfiguration<T>`, migrations, email, outside HTTP | Entities |
 | `Hasana.Server`, `Hasana.Server.Apis` | The host and HTTP glue, implementing interfaces from the layers below such as `ICurrentSession` | Entities |
 | `Hasana.Server.Client` | Pages, components and the browser seams it implements itself | Entities' persistence and server work |
+| `Hasana.Cli` | Signing in, and the commands made from the agents' tools | Features of its own |
 
 - Change an existing task or project, in bulk too, only through `IWorkChanges` in `Hasana.Infrastructure/Changes`: it holds the row, reads it fresh, saves and tries again after a lost race. A service gives it the decision and saves nothing itself (HSN0021, HSN0022). Some of its methods leave the caller's rights to the decision: read the comment of the one you call. Every entity that is a task or project, or part of one, implements `IWorkRecord`.
 - Register each service behind an interface from a layer the table below allows (HSN0019). Its constructor takes interfaces, not concrete classes (HSN0020).
@@ -88,6 +89,13 @@ Each layer depends only on the layers below it: Domain, then Application, then I
 - Each project has an `AssemblyMarker` type for assembly scanning (`typeof(AssemblyMarker).Assembly`), so scanning never depends on an unrelated type staying where it is.
 - Each project that registers services does it in `DependencyInjection/ServiceCollectionExtensions.cs`, one `Add<Layer>` method the host calls. The host never registers a layer's internals itself.
 - The HTTP API is declared as `[RemoteService]` interfaces in Application. The generator writes the client proxies and the `/api/v1` endpoints; nobody writes either by hand. Only what cannot be a remote service call is mapped by hand, in the `Map…` methods of `Hasana.Server.Apis/Extensions`: the bytes of files, logos and Person pictures, live updates, and protocols others define, such as OAuth, MCP and GitHub's webhooks.
+
+## Agents' Tools and the CLI
+
+The MCP server and the CLI have the same features, because both are made from `IAgentToolSets` in `Hasana.Application/Agents/Tools` (ADR 0018).
+
+- Add a feature as a method marked `[AgentTool]` and `[Description]` on an interface that `IAgentToolSets` names, and implement it in `Hasana.Server.Apis/Agents`. The build fails until it is implemented; the MCP tool and the CLI command, with its help, come by themselves.
+- Never declare an MCP tool elsewhere (HSN0032) or leave a method of a set unmarked (HSN0033). In the CLI, only `OAuthRequests` and `ToolCaller` send requests (HSN0034).
 
 ## Generics
 

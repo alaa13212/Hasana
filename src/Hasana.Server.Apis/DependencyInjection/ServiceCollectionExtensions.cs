@@ -1,5 +1,6 @@
 using System.Net;
 using Hasana.Application.Agents;
+using Hasana.Application.Agents.Tools;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Forms;
 using Hasana.Application.LiveUpdates;
@@ -103,19 +104,10 @@ public static class ServiceCollectionExtensions
     private static void AddAgentServer(IServiceCollection services)
     {
         services.AddScoped<IHasanaAddress, HttpHasanaAddress>();
+        services.AddScoped<IAgentToolSets, AgentToolSets>();
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<WhoamiTool>()
-            .WithTools<AgentReadTools>()
-            .WithTools<AgentWriteTools>()
-            .WithTools<AgentDecisionTools>()
-            .WithTools<AgentFormTools>()
-            .WithTools<AgentGoalTools>()
-            .WithTools<AgentPortfolioTools>()
-            .WithTools<AgentProjectTools>()
-            .WithTools<AgentRuleTools>()
-            .WithTools<AgentTemplateTools>()
-            .WithTools<AgentWizardTools>()
+            .WithTools(McpTools.All)
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 

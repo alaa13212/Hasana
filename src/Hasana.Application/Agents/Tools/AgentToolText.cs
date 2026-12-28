@@ -1,4 +1,4 @@
-namespace Hasana.Server.Apis.Agents;
+namespace Hasana.Application.Agents.Tools;
 
 /// <summary>What the descriptions of several tools say alike.</summary>
 internal static class AgentToolText

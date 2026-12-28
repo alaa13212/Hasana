@@ -38,6 +38,9 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor STATIC_IN_GENERIC = Create("HSN0029", "Move the static field '{0}' out of the generic type: each type argument gets its own copy");
     public static readonly DiagnosticDescriptor UNUSED_RAZOR_USING = CreateCompilationEnd("HSN0030", "Remove '@{0}': the component does not use it");
     public static readonly DiagnosticDescriptor REGION = Create("HSN0031", "Remove this #region: split the class into smaller types instead");
+    public static readonly DiagnosticDescriptor TOOL_OUTSIDE_SETS = Create("HSN0032", "Declare the tool '{0}' with [AgentTool] on an interface of IAgentToolSets, which gives it to the MCP server and the CLI alike");
+    public static readonly DiagnosticDescriptor UNMARKED_TOOL = Create("HSN0033", "Mark '{0}' with [AgentTool] and [Description]: every method of a tool set is a tool of the MCP server and a command of the CLI");
+    public static readonly DiagnosticDescriptor CLI_REQUEST = Create("HSN0034", "Do not use '{0}' here: the CLI reaches Hasana only by calling an AgentTool, which the MCP server has too");
 
     private static DiagnosticDescriptor Create(string id, string message) =>
         new(id, message, message, CATEGORY, DiagnosticSeverity.Warning, isEnabledByDefault: true);
