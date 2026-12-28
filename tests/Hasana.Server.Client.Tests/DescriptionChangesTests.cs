@@ -35,7 +35,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
 
     public DescriptionChangesTests()
     {
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [CHANGE, .. DefaultServerAnswers.ACTIVITY]);
+        Server.AnswerActivity([CHANGE, .. DefaultServerAnswers.ACTIVITY]);
         Server.Answer<ITaskActivityService, DescriptionDiff>(service => service.GetDescriptionChangesAsync(0, 0, default), DIFF);
     }
 
@@ -151,7 +151,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     public void An_earlier_entry_with_no_stored_snapshot_has_no_button_and_still_reads_cleanly()
     {
         UseLanguage("en");
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), DefaultServerAnswers.ACTIVITY);
+        Server.AnswerActivity(DefaultServerAnswers.ACTIVITY);
 
         IRenderedComponent<TaskFeed> feed = ShowActivity();
 
@@ -193,12 +193,12 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     {
         UseLanguage("en");
         ActivityView later = CHANGE with { Actor = HUDA.AsActor(), At = CHANGE.At.AddMinutes(10), RevisionId = REVISION + 1 };
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [CHANGE, later, .. DefaultServerAnswers.ACTIVITY]);
+        Server.AnswerActivity([CHANGE, later, .. DefaultServerAnswers.ACTIVITY]);
         IRenderedComponent<TaskFeed> feed = ShowActivity();
         feed.Find($"#description-changes-{REVISION}").Click();
         Assert.NotEmpty(feed.FindAll($"#description-changes-{REVISION}-dialog .description-diff"));
 
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [later, .. DefaultServerAnswers.ACTIVITY]);
+        Server.AnswerActivity([later, .. DefaultServerAnswers.ACTIVITY]);
         await feed.InvokeAsync(feed.Instance.RefreshAsync);
 
         feed.WaitForAssertion(() => Assert.Empty(feed.FindAll($"#description-changes-{REVISION}")));

@@ -195,6 +195,19 @@ public sealed class PasswordResetTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task Finding_the_request_that_waits_does_not_read_all_jobs()
+    {
+        await using HasanaSession server = postgres.EmailSession();
+        QueryCount queries = new();
+        server.Intercept(queries);
+
+        Assert.NotEqual(0, await queries.OfAsync(() => AskAsync(server, UniqueEmail())));
+
+        Assert.NotEqual(0, queries.OfTable("jobs"));
+        Assert.Empty(await queries.WholeReadsAsync(server.Database, "jobs"));
+    }
+
+    [Fact]
     public async Task A_reset_link_works_once_and_for_an_hour()
     {
         HasanaSession server = postgres.EmailSession();

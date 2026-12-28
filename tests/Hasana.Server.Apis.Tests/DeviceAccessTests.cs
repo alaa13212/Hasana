@@ -38,7 +38,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     private static readonly string DECISIONS = RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync));
     private static readonly string TASK = RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetTaskAsync));
     private static readonly string COMMENTS = RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync));
-    private static readonly string ACTIVITY = RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync));
+    private static readonly string ACTIVITY = RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync));
     private static readonly string INTAKE = RemoteRoutes.RouteOf(nameof(IIntakeService), nameof(IIntakeService.GetIntakeAsync));
     private static readonly string PINS = RemoteRoutes.RouteOf(nameof(IPinService), nameof(IPinService.GetPinsAsync));
 
@@ -232,7 +232,7 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     {
         await _device.Api<ITaskService>().GetTaskAsync(taskId, Ct);
         await _device.Api<ICommentService>().GetCommentsAsync(taskId, Ct);
-        await _device.Api<ITaskActivityService>().GetActivityAsync(taskId, Ct);
+        await _device.Api<ITaskActivityService>().GetLatestActivityAsync(taskId, Ct);
     }
 
     private Task CommentAsync(long taskId, string body) => _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = taskId, Body = body }, Ct);

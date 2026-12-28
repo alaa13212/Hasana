@@ -44,11 +44,48 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         Assert.Equal(heading, pane.Find("#task-dependencies-section h3").TextContent.Trim());
         Assert.Equal([blockedBy, blocking], pane.FindAll("#task-dependencies-section h4").Select(title => title.TextContent.Trim()));
         Assert.Equal("Sketch the hero", pane.Find("#blocked-by-open-7").TextContent.Trim());
-        Assert.Equal(privateTask, pane.Find("#blocked-by-private").TextContent.Trim());
+        Assert.Equal(privateTask, pane.Find("#task-blocked-by span.dependency-name").TextContent.Trim());
         Assert.Empty(pane.FindAll("#blocked-by-open-0"));
         Assert.Equal("Colour the hero", pane.Find("#blocking-open-9").TextContent.Trim());
         Assert.Contains(startToStart, pane.Find("#blocking-type-9").TextContent);
         AssertFitsAPhone(pane);
+    }
+
+    [Theory]
+    [InlineData("en", "Private task")]
+    [InlineData("ar", "مهمة خاصة")]
+    public void Two_private_dependencies_in_the_same_state_both_show(string code, string privateTask)
+    {
+        UseLanguage(code);
+        Answer(Detail(new TaskDependencies([SKETCH, PRIVATE_BLOCKING, PRIVATE_BLOCKING], [PRIVATE_BLOCKING, PRIVATE_BLOCKING], 1)));
+
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Answer(Detail(new TaskDependencies([PRIVATE_BLOCKING, PRIVATE_BLOCKING], [PRIVATE_BLOCKING, PRIVATE_BLOCKING], 0)));
+        pane.Find("#blocked-by-remove-7").Click();
+
+        pane.WaitForAssertion(() =>
+        {
+            Assert.Equal([privateTask, privateTask], pane.FindAll("#task-blocked-by .dependency-name").Select(name => name.TextContent.Trim()));
+            Assert.Equal([privateTask, privateTask], pane.FindAll("#task-blocking .dependency-name").Select(name => name.TextContent.Trim()));
+        });
+        string[] ids = pane.FindAll("#task-dependencies-section [id]").Select(element => element.Id!).ToArray();
+        Assert.Equal(ids.Distinct(), ids);
+    }
+
+    [Fact]
+    public void Adding_a_dependency_the_task_already_has_shows_it_once()
+    {
+        UseLanguage("en");
+        Answer(Detail(new TaskDependencies([SKETCH], [], 1)));
+        Server.Answer<IDependencyService, IReadOnlyList<SearchSuggestion>>(service => service.FindLinkableAsync(default!, default), [new SearchSuggestion(7, "Sketch the hero", "Release")]);
+        TaskCompletionSource<DateChangeResult> answer = Server.HoldNext<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default));
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        pane.Find("#add-dependency").Click();
+        pane.WaitForElement("#add-dependency-option-0").Click();
+
+        Assert.Single(pane.FindAll("#task-blocked-by .dependency-name"));
+        answer.SetResult(new DateChangeResult());
     }
 
     [Fact]

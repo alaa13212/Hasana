@@ -10,6 +10,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;

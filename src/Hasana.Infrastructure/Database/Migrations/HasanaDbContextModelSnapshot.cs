@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228041106_AddOtherPersonPictures";
+    public override string LastMigrationId => "20261228055530_RandomiseRelatedLinkIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -547,6 +547,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
+
+                b.Property<bool>("HasBeenShown")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_been_shown");
 
                 b.Property<bool>("HasSmallCopy")
                     .HasColumnType("boolean")
@@ -3719,6 +3723,13 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_jobs");
 
+                var index = b.HasIndex("Payload")
+                    .HasDatabaseName("ix_jobs_payload")
+                    .HasFilter("type = 'Hasana.Infrastructure.PasswordResets.SendPasswordReset'");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "jsonb_path_ops" });
+
                 b.HasIndex("RunAt")
                     .HasDatabaseName("ix_jobs_run_at");
 
@@ -3956,6 +3967,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<bool>("IsHandedOver")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_handed_over");
 
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
@@ -8805,12 +8820,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("related_id");
 
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
+                b.Property<long>("Id")
                     .HasColumnType("bigint")
                     .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.HasKey("TaskId", "RelatedId")
                     .HasName("pk_related_tasks");

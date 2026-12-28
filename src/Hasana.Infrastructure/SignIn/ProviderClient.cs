@@ -109,20 +109,20 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Sign-in provider configuration unreadable at Issuer={Issuer}", expected);
+            logger.LogWarning("Sign-in provider configuration unreadable at Issuer={Issuer} Reason={Reason}", expected, exception.AsLogText());
             throw ShowsNoProvider(exception) ? new ProviderFailingException(Refusal.ProviderUnreachable) : new RefusedException(Refusal.ProviderUnreachable);
         }
 
         if (configuration.Issuer?.TrimEnd('/') != expected)
         {
-            logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer);
+            logger.LogWarning("Sign-in provider at Issuer={Issuer} states another issuer, StatedIssuer={StatedIssuer}", expected, configuration.Issuer.AsLogText());
             throw string.IsNullOrEmpty(configuration.Issuer) ? new RefusedException(Refusal.ProviderUnreachable) : new ProviderFailingException(Refusal.ProviderUnreachable);
         }
 
         if (configuration.TokenEndpoint.AsHttpsAddress() is not null)
             return configuration;
 
-        logger.LogWarning("Sign-in provider at Issuer={Issuer} states no https token endpoint, TokenEndpoint={TokenEndpoint}", expected, configuration.TokenEndpoint);
+        logger.LogWarning("Sign-in provider at Issuer={Issuer} states no https token endpoint, TokenEndpoint={TokenEndpoint}", expected, configuration.TokenEndpoint.AsLogText());
         throw new ProviderFailingException(Refusal.ProviderUnreachable);
     }
 
@@ -223,7 +223,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         }
         catch (Exception exception) when (IsNoAnswer(exception, cancellationToken))
         {
-            logger.LogWarning(exception, "Sign-in provider token endpoint does not answer for Issuer={Issuer}", provider.Configuration.Issuer);
+            logger.LogWarning("Sign-in provider token endpoint does not answer for Issuer={Issuer} Reason={Reason}", provider.Configuration.Issuer, exception.AsLogText());
             return false;
         }
     }
@@ -243,7 +243,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         });
         if (!result.IsValid || result.SecurityToken is not JsonWebToken token)
         {
-            logger.LogWarning(result.Exception, "Sign-in provider ID token failed its checks for Issuer={Issuer}", provider.Configuration.Issuer);
+            logger.LogWarning("Sign-in provider ID token failed its checks for Issuer={Issuer} Reason={Reason}", provider.Configuration.Issuer, result.Exception.AsLogText());
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
@@ -299,7 +299,7 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             TokenError? error = JsonSerializer.Deserialize<TokenError>(await response.Content.ReadAsByteArrayAsync(cancellationToken));
             return new TokenRefusal(response.StatusCode, error?.Error, error?.EntraCodes);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return new TokenRefusal(response.StatusCode, null, null);
         }
@@ -348,9 +348,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
 
             logger.LogWarning("Sign-in provider refused the token request with Status={Status} for Issuer={Issuer}", (int)response.StatusCode, provider.Configuration.Issuer);
         }
-        catch (Exception exception) when (exception is JsonException || IsNoAnswer(exception, cancellationToken))
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException || IsNoAnswer(exception, cancellationToken))
         {
-            logger.LogWarning(exception, "Sign-in provider token endpoint unreachable for Issuer={Issuer}", provider.Configuration.Issuer);
+            logger.LogWarning("Sign-in provider token endpoint unreachable for Issuer={Issuer} Reason={Reason}", provider.Configuration.Issuer, exception.AsLogText());
         }
 
         throw new RefusedException(Refusal.ProviderSignInFailed);

@@ -47,10 +47,10 @@ internal static class JsonNodeExtensions
     /// <summary>The <c>gid</c> of an Asana <paramref name="record" />.</summary>
     public static string? GidOf(this JsonNode? record) => record?["gid"].AsText();
 
-    /// <summary>The normalised email of an Asana <paramref name="user" />; null when it has none or one too long to keep.</summary>
+    /// <summary>The normalised email of an Asana <paramref name="user" />; null when it has none that is a valid <see cref="EmailAddress" />.</summary>
     public static string? EmailOf(this JsonObject user)
     {
         string? email = user["email"].AsText();
-        return string.IsNullOrWhiteSpace(email) || EmailAddress.Normalise(email).Length > EmailAddress.MAX_LENGTH ? null : EmailAddress.Normalise(email);
+        return email is not null && EmailAddress.IsValid(email) ? EmailAddress.Normalise(email) : null;
     }
 }

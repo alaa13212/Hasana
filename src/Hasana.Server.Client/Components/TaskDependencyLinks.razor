@@ -36,7 +36,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0 || Refusal is 
                 <h4 class="dependency-heading">@Localizer.Name(group.Direction)</h4>
                 @foreach (DependencyView view in group.Views)
                 {
-                    <DependencyRow @key="@($"{group.Direction}-{view.TaskId}-{view.Name}-{view.IsOpen}")" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
+                    <DependencyRow @key="view.TaskId" View="view" IdPrefix="@group.IdPrefix" OnOpen="OnOpen"
                                    OnRetype="type => Retype(group.Direction, view, type)" OnRemove="() => Remove(group.Direction, view)"/>
                 }
             </div>
@@ -75,7 +75,7 @@ else if (Links.BlockingTasks.Count + Links.BlockedTasks.Count > 0 || Refusal is 
     private void Add(SearchSuggestion other)
     {
         DependencyView added = DependencyView.BeingAdded(other, DependencyType.FinishToStart);
-        ChangeSide(_direction, views => views.Append(added), () => SetAsync(_direction, added));
+        ChangeSide(_direction, views => views.Where(view => view.TaskId != added.TaskId).Append(added), () => SetAsync(_direction, added));
     }
 
     private void Retype(DependencyDirection direction, DependencyView view, DependencyType type)

@@ -38,7 +38,7 @@ public sealed record TaskPaneReading
 
     public required IReadOnlyList<CommentView>? Comments { get; init; }
 
-    public required IReadOnlyList<ActivityView>? Activity { get; init; }
+    public required LatestTaskActivity<ActivityView>? Activity { get; init; }
 
     /// <summary>The caller's draft of a comment on the task.</summary>
     public required FoundDraft? Draft { get; init; }

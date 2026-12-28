@@ -213,7 +213,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
                 _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         }
 
-        ActivityPage<ProjectActivityView> first = await _overviews.GetActivityAsync(new ProjectActivityQuery { ProjectId = _project }, Ct);
+        ActivityPage<ProjectActivityView> first = await _overviews.GetActivityAsync(new ActivityQuery { ItemId = _project }, Ct);
         ActivityPage<ProjectActivityView> second = await _overviews.GetActivityAsync(EarlierThan(first.Items[^1]), Ct);
         ActivityPage<ProjectActivityView> last = await _overviews.GetActivityAsync(EarlierThan(second.Items[^1]), Ct);
 
@@ -230,7 +230,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         for (int index = 0; index < 19; index++)
             await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = index % 2 == 0 ? ItemVisibility.Private : ItemVisibility.Public }, Ct);
 
-        ActivityPage<ProjectActivityView> page = await _overviews.GetActivityAsync(new ProjectActivityQuery { ProjectId = _project }, Ct);
+        ActivityPage<ProjectActivityView> page = await _overviews.GetActivityAsync(new ActivityQuery { ItemId = _project }, Ct);
 
         Assert.Equal((20, false), (page.Items.Count, page.HasMore));
     }
@@ -338,7 +338,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
 
     private IProjectOverviewService Overviews(TestWorkspace.Member person) => _workspace.Server.Api<IProjectOverviewService>(person.Browser);
 
-    private ProjectActivityQuery EarlierThan(ProjectActivityView entry) => new() { ProjectId = _project, Before = new ProjectActivityPlace(entry.At, entry.Id) };
+    private ActivityQuery EarlierThan(ProjectActivityView entry) => new() { ItemId = _project, Before = ActivityPlace.Of(entry) };
 
     private Task DescribeAsync(TestWorkspace.Member person, string description) =>
         Overviews(person).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = description, IsLeaving = true }, Ct);

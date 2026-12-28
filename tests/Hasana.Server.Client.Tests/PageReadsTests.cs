@@ -114,12 +114,12 @@ public sealed class PageReadsTests : LocalisedContextBase
     public void The_comments_and_the_changes_of_a_task_are_asked_for_at_once()
     {
         Server.Hold<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default));
-        Server.Hold<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default));
+        Server.Hold<ITaskActivityService, LatestTaskActivity<ActivityView>>(service => service.GetLatestActivityAsync(0, default));
 
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK));
 
         AssertAsked<ICommentService>(service => service.GetCommentsAsync(0, default));
-        AssertAsked<ITaskActivityService>(service => service.GetActivityAsync(0, default));
+        AssertAsked<ITaskActivityService>(service => service.GetLatestActivityAsync(0, default));
     }
 
     [Fact]

@@ -121,24 +121,59 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     [Fact]
     public async Task While_a_link_is_on_its_way_no_other_is_sent()
     {
-        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Outbox.WhileSending = _ =>
-        {
-            sending.TrySetResult();
-            return answered.Task;
-        };
-        await QueueAsync();
-        Task<bool> first = RunNextAsync();
-        await sending.Task.WaitAsync(LIMIT, Ct);
+        Task<bool> first = await StartSendingUntilAsync(answered.Task);
         await QueueAsync();
 
         Assert.True(await RunNextAsync());
 
         answered.SetResult();
         await first.WaitAsync(LIMIT, Ct);
+        await RunAllUntilAfterTheWaitAsync();
         Assert.Equal(1, SentCount);
         await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_request_that_waits_for_a_link_on_its_way_is_sent_at_once_when_that_link_fails()
+    {
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> first = await StartSendingUntilAsync(answered.Task);
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+
+        answered.SetException(new InvalidOperationException("The test SMTP server is unreachable."));
+        await first.WaitAsync(LIMIT, Ct);
+        Outbox.WhileSending = null;
+
+        Assert.True(await RunNextAsync());
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_request_made_after_a_link_was_used_is_sent_though_the_email_server_confirms_that_link_only_then()
+    {
+        TaskCompletionSource delivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource confirmed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileConfirming = _ =>
+        {
+            delivered.TrySetResult();
+            return confirmed.Task;
+        };
+        await QueueAsync();
+        Task<bool> first = RunNextAsync();
+        await delivered.Task.WaitAsync(LIMIT, Ct);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+        Server.Clock.Advance(MOMENT);
+        await QueueAsync();
+
+        confirmed.SetResult();
+        await first.WaitAsync(LIMIT, Ct);
+        Outbox.WhileConfirming = null;
+
+        Assert.True(await RunNextAsync());
+        Assert.Equal(2, SentCount);
     }
 
     [Fact]
@@ -265,6 +300,127 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
         Server.Clock.Advance(PasswordResetLink.LIFETIME + MOMENT);
         await RequestAsync();
         Assert.Equal(1, SentCount);
+    }
+
+    [Fact]
+    public async Task A_request_whose_worker_was_killed_before_making_a_link_is_served_by_the_link_of_a_later_one()
+    {
+        await QueueAsync();
+        await RunWorkerKilledAtStartAsync();
+        Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+        Assert.Equal(1, SentCount);
+
+        await RunAllUntilAfterTheWaitAsync();
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_link_whose_worker_was_killed_once_the_email_was_handed_over_is_not_sent_again(bool isUsed)
+    {
+        FailingWrites? killed = null;
+        Outbox.WhileConfirming = _ =>
+        {
+            killed = FailingWrites.Of(Server, "WHERE j.id = @");
+            return Task.CompletedTask;
+        };
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+        Outbox.WhileConfirming = null;
+        Assert.NotNull(killed);
+        killed.Dispose();
+        Assert.Equal(1, SentCount);
+        if (isUsed)
+            await ResetAsync(Outbox.LastTokenTo(_omar));
+
+        await RunAllUntilAfterTheWaitAsync();
+
+        Assert.Equal(1, SentCount);
+    }
+
+    [Fact]
+    public async Task A_link_the_database_could_not_count_as_handed_over_is_logged_and_not_sent_again()
+    {
+        await QueueAsync();
+        using (FailingWrites.Of(Server, "SET is_handed_over"))
+            Assert.True(await RunNextAsync());
+
+        Assert.True(Server.Log.Has("could not be recorded as handed over"));
+        await RunAllUntilAfterTheWaitAsync();
+        Assert.Equal(1, SentCount);
+    }
+
+    [Fact]
+    public async Task Requests_made_around_a_worker_killed_while_sending_send_one_link_after_the_wait()
+    {
+        await QueueAsync();
+        await RunKilledWorkerAsync(false);
+        Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+        Assert.Equal(0, SentCount);
+
+        await RunAllUntilAfterTheWaitAsync();
+
+        Assert.Equal(1, SentCount);
+        await ResetAsync(Outbox.LastTokenTo(_omar));
+    }
+
+    [Fact]
+    public async Task A_new_request_is_sent_at_once_while_a_failed_one_waits_to_run_again()
+    {
+        await QueueAsync();
+        using (FailingWrites.Of(Server, "INSERT INTO password_resets "))
+            Assert.True(await RunNextAsync());
+        Assert.False(await RunNextAsync());
+
+        await QueueAsync();
+        Assert.True(await RunNextAsync());
+
+        Assert.Equal(1, SentCount);
+        await RunAllUntilAfterTheWaitAsync();
+        Assert.Equal(1, SentCount);
+    }
+
+    /// <summary>Starts to send a link that the email server answers when <paramref name="answer" /> ends, and returns the running job once the email is on its way.</summary>
+    private async Task<Task<bool>> StartSendingUntilAsync(Task answer)
+    {
+        TaskCompletionSource sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Outbox.WhileSending = _ =>
+        {
+            sending.TrySetResult();
+            return answer;
+        };
+        await QueueAsync();
+        Task<bool> run = RunNextAsync();
+        await sending.Task.WaitAsync(LIMIT, Ct);
+        return run;
+    }
+
+    /// <summary>Runs the next job on a worker that is killed before it makes a link.</summary>
+    private async Task RunWorkerKilledAtStartAsync()
+    {
+        await using AsyncServiceScope scope = Server.Services.CreateAsyncScope();
+        Assert.NotNull(await scope.ServiceProvider.GetRequiredService<IJobLeases>().ClaimNextAsync(LANE, Ct));
+    }
+
+    /// <summary>Runs every job that comes due until well after the claims of killed workers and the wait for a new link have ended.</summary>
+    private async Task RunAllUntilAfterTheWaitAsync()
+    {
+        for (int minute = 0; minute < 15; minute++)
+        {
+            Server.Clock.Advance(TimeSpan.FromMinutes(1));
+            while (await RunNextAsync())
+            {
+            }
+        }
     }
 
     /// <summary>Runs the next job on a worker that is killed while it sends the email, just after or before the email is delivered.</summary>

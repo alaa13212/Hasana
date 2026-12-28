@@ -36,6 +36,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
     private async Task DeactivateAsync(long adminId, long personId, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
+        await db.HoldProjectsOwnedByAsync([personId], cancellationToken);
         await db.HoldPeopleForAsync(adminId, [personId], cancellationToken);
         Person person = await db.People.SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken)
                         ?? throw new RefusedException(Refusal.UnknownPerson);

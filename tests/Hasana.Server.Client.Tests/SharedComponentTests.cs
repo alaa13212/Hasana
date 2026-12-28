@@ -54,6 +54,21 @@ public sealed class SharedComponentTests : LocalisedContextBase
         AssertFitsAPhone(full);
     }
 
+    [Fact]
+    public void Every_item_of_a_list_may_have_a_row_before_it()
+    {
+        IRenderedComponent<ItemList<string>> list = Render<ItemList<string>>(parameters => parameters
+            .Add(component => component.Items, NAMES)
+            .Add(component => component.EmptyText, "Nobody yet")
+            .Add(component => component.ItemKey, name => name)
+            .Add(component => component.BeforeItem, name => builder => builder.AddContent(0, $"Before {name}"))
+            .Add(component => component.ItemTemplate, name => builder => builder.AddContent(0, name)));
+
+        list.Render(parameters => parameters.Add(component => component.Items, NAMES.Reverse().ToList()));
+
+        Assert.Equal(["Before Omar", "Omar", "Before Huda", "Huda"], list.FindAll("li").Select(row => row.TextContent));
+    }
+
     private IRenderedComponent<ItemList<string>> RenderList(IReadOnlyList<string>? items) =>
         Render<ItemList<string>>(parameters => parameters
             .Add(component => component.Items, items)

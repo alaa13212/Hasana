@@ -12,7 +12,7 @@ internal interface ITextPictures
 
     /// <summary>
     ///     <paramref name="texts" />, about to be written for <paramref name="owner" />, showing in place of each picture of anything else the copy that the owner has of it, which it is given when the
-    ///     caller may read the picture. Any other picture stays as it is. It comes before the change of the texts, which <see cref="FollowAsync" /> comes after.
+    ///     caller may read the picture. Any other picture stays as it is. Each Text picture a copy stands in for is recorded as shown. It comes before the change of the texts, which <see cref="FollowAsync" /> comes after.
     /// </summary>
     Task<IReadOnlyList<StoredText>> OwnAsync(TextOwner owner, IReadOnlyList<StoredText> texts, CancellationToken cancellationToken);
 
@@ -22,6 +22,6 @@ internal interface ITextPictures
     /// <summary>Gives the new owner of each of <paramref name="copies" />, which is saved, its own copies of the ready pictures the text shows, and answers the texts with them in place and without any other attachment.</summary>
     Task<IReadOnlyList<string>> CopyAsync(IReadOnlyList<TextCopy> copies, CancellationToken cancellationToken);
 
-    /// <summary>Those of <paramref name="pictureIds" /> that any text still shows, whatever it belongs to, also when that is Deleted.</summary>
-    Task<IReadOnlySet<long>> FindShownAsync(long[] pictureIds, CancellationToken cancellationToken);
+    /// <summary>Holds the pictures with <paramref name="pictureIds" /> until the open change ends, and answers which of them are still shown.</summary>
+    Task<ShownPictures> HoldAndFindShownAsync(long[] pictureIds, CancellationToken cancellationToken);
 }

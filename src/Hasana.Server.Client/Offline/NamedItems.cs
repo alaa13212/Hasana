@@ -45,8 +45,7 @@ public static class NamedItems
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetAssignableAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync))] = Nothing,
         [RemoteRoutes.RouteOf(nameof(ICommentService), nameof(ICommentService.GetCommentsAsync))] = In<IReadOnlyList<CommentView>>(comments => MentionedIn(comments.Select(comment => comment.BodyHtml).ToList())),
-        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetActivityAsync))] =
-            In<IReadOnlyList<ActivityView>>(entries => ListOf(entries.SelectMany(entry => new[] { entry.RelatedTaskId, entry.ReasonTaskId }), entries.Select(entry => entry.ProjectId))),
+        [RemoteRoutes.RouteOf(nameof(ITaskActivityService), nameof(ITaskActivityService.GetLatestActivityAsync))] = In<LatestTaskActivity<ActivityView>>(OfActivity),
         [RemoteRoutes.RouteOf(nameof(IRecordedDecisionService), nameof(IRecordedDecisionService.GetForTaskAsync))] =
             In<IReadOnlyList<RecordedDecisionSummary>>(decisions => ListOf(decisions.Select(decision => decision.FirstTask?.Id), decisions.Select(decision => (long?)decision.ProjectId))),
     };
@@ -68,6 +67,12 @@ public static class NamedItems
     /// <summary>The projects pinned and those of pinned views; null with a portfolio pinned, which a copy tells no id of.</summary>
     private static CopiedItems? OfPins(IReadOnlyList<PinListing> pins) =>
         pins.Any(pin => pin.Subject.Kind == PinKind.Portfolio) ? null : ListOf([], pins.Select(pin => pin.Subject.ProjectId ?? pin.ViewOf?.ProjectId));
+
+    private static CopiedItems OfActivity(LatestTaskActivity<ActivityView> latest)
+    {
+        IReadOnlyList<ActivityView> entries = latest.Each();
+        return ListOf(entries.SelectMany(entry => new[] { entry.RelatedTaskId, entry.ReasonTaskId }), entries.Select(entry => entry.ProjectId));
+    }
 
     private static CopiedItems OfProject(ProjectDetail project) =>
         ListOf(project.Sections.SelectMany(section => section.Tasks).Concat(project.Parents.SelectMany(parent => parent.Subtasks)).Concat(project.Dependencies.OutsideTasks).Select(row => (long?)row.Id), []);

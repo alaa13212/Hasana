@@ -14,4 +14,13 @@ public sealed record FeedSight(long TaskId, long? PersonId)
 
     /// <summary>When the latest entry was made that showed as they came to the new ones; null before that.</summary>
     public DateTimeOffset? ReachedUntil { get; init; }
+
+    /// <summary>When the earliest change was made that had been read as they came to the new ones, while earlier new ones had not; null when every new one had.</summary>
+    public DateTimeOffset? ReachedFrom { get; init; }
+
+    /// <summary>Whether they went on to the reviews without having come to everything new between the comments.</summary>
+    public bool HasSkipped { get; init; }
+
+    /// <summary>Whether they have come to <paramref name="entry" />.</summary>
+    public bool HasReached(FeedEntry entry) => entry.At <= ReachedUntil && (entry.Change is null || ReachedFrom is null || entry.At >= ReachedFrom);
 }

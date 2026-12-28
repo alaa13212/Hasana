@@ -7,6 +7,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Forms;
@@ -69,11 +70,10 @@ internal sealed class AgentForms(
         await attachments.ChangeWithFilesAsync(decoded.SelectMany(answer => answer.Files).ToList(), async stored =>
         {
             FormSubmission submission = new() { Key = sending.Key, Version = sending.Version };
-            int attached = 0;
-            foreach ((AgentFormAnswer answer, IReadOnlyList<DecodedFile> files) in decoded)
+            Dictionary<FileIntake, StoredFile> storedBySource = stored.ToDictionary(file => file.Source);
+            foreach ((AgentFormAnswer answer, IReadOnlyList<FileIntake> files) in decoded)
             {
-                IReadOnlyList<long> ids = await attachments.AttachAsync(new AttachmentPlace { FormId = formId }, stored.Skip(attached).Take(files.Count).ToList(), cancellationToken);
-                attached += files.Count;
+                IReadOnlyList<long> ids = await attachments.AttachAsync(new AttachmentPlace { FormId = formId }, files.Select(file => storedBySource[file]).ToList(), cancellationToken);
                 submission.Answers.Add(answer.ToSubmitted(files.Zip(ids, (file, id) => new AnswerFile(file.Name, id))));
             }
 
@@ -91,7 +91,7 @@ internal sealed class AgentForms(
     private async Task<(long FormId, IReadOnlySet<long> GivenIds)> RequireAcceptedAsync(AgentFormSending sending, IReadOnlyList<AgentFormAnswer> answers, CancellationToken cancellationToken)
     {
         FormSubmission submission = new() { Key = sending.Key, Version = sending.Version };
-        submission.Answers.AddRange(answers.Select(answer => answer.ToSubmitted((answer.Files ?? []).Select(file => new AnswerFile(file.Name, DecodedFile.NOT_STORED_ID)))));
+        submission.Answers.AddRange(answers.Select(answer => answer.ToSubmitted((answer.Files ?? []).Select(file => new AnswerFile(file.Name, IAgentAttachments.NOT_STORED_ID)))));
         if (sending.TaskId is { } taskId)
         {
             TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
@@ -120,5 +120,5 @@ internal sealed class AgentForms(
     }
 
     /// <summary>An answer with its files decoded.</summary>
-    private readonly record struct DecodedAnswer(AgentFormAnswer Answer, IReadOnlyList<DecodedFile> Files);
+    private readonly record struct DecodedAnswer(AgentFormAnswer Answer, IReadOnlyList<FileIntake> Files);
 }

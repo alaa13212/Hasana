@@ -232,6 +232,21 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         return await accepted.Task;
     }
 
+    /// <summary>Has <paramref name="read" /> read more of what is shown, and keeps the reason it is refused for, if any, beside what shows already.</summary>
+    protected async Task ReadMoreAsync(Func<Task> read)
+    {
+        Refusal = null;
+        _isLoadRefusal = false;
+        try
+        {
+            await read();
+        }
+        catch (RefusedException refused)
+        {
+            Refusal = refused.Reason;
+        }
+    }
+
     /// <summary>Runs <paramref name="work" /> without holding up what asked for it, such as a button that waits until its click is dealt with.</summary>
     protected void RunAside(Func<Task> work) => _ = RunAsideAsync(work);
 

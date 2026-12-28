@@ -78,6 +78,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>The account the ID token of a refresh answer names, or null when a refresh answers no ID token.</summary>
     public ProviderAccount? RefreshedAccount { get; set; }
 
+    /// <summary>Changes the ID token of a sign-in before it is signed.</summary>
+    public Action<SecurityTokenDescriptor>? ChangeIdToken { get; set; }
+
     /// <summary>What the user info endpoint answers to an access token; null for a provider without one.</summary>
     public object? UserInfo { get; set; }
 
@@ -233,7 +236,11 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             access_token = ACCESS_TOKEN,
             token_type = "Bearer",
             expires_in = 300,
-            id_token = IdTokenOf(grant.Account, token => token.Claims["nonce"] = grant.Nonce),
+            id_token = IdTokenOf(grant.Account, token =>
+            {
+                token.Claims["nonce"] = grant.Nonce;
+                ChangeIdToken?.Invoke(token);
+            }),
             refresh_token = grant.HasRefreshToken ? IssueRefreshToken(grant.Account.Subject) : null,
         });
     }

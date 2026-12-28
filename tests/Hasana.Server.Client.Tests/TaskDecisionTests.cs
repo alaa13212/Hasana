@@ -244,8 +244,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
     public void The_history_says_who_changed_and_withdrew_a_request(string code, string changed, string withdrawn)
     {
         UseLanguage(code);
-        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
-            [.. DefaultServerAnswers.ACTIVITY, Entry(ActivityKind.DecisionWithdrawn), Entry(ActivityKind.DecisionChanged)]);
+        Server.AnswerActivity([.. DefaultServerAnswers.ACTIVITY, Entry(ActivityKind.DecisionWithdrawn), Entry(ActivityKind.DecisionChanged)]);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#feed-mode-Reviews").Change(true);

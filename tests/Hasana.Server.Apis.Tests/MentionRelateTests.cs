@@ -1,4 +1,5 @@
 using Hasana.Infrastructure.Database;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Application.Comments;
 using Hasana.Application.Intake;

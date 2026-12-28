@@ -118,7 +118,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
             TeamMembership? existing = memberships.FirstOrDefault(membership => membership.PersonId == personId);
             if (existing is null)
             {
-                Person person = await db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId, cancellationToken)
+                Person person = await db.People.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == personId && candidate.DeactivatedAt == null, cancellationToken)
                                 ?? throw new RefusedException(Refusal.UnknownPerson);
                 AddMembership(new NewMembership(form.TeamId, person, form.Role, memberships));
             }
@@ -366,7 +366,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
     }
 
     /// <summary>
-    ///     Makes <paramref name="change" /> while holding its team, the Team source, the caller and its person, then saves what it changed; refuses unless the caller may manage
+    ///     Makes <paramref name="change" /> while holding its team, the Team source, the projects its person owns, the caller and the person, then saves what it changed; refuses unless the caller may manage
     ///     the team's members and Hasana keeps them.
     /// </summary>
     private async Task ChangeMembersAsync(MemberChange change, CancellationToken cancellationToken)
@@ -376,6 +376,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         await db.ChangeHoldingTeamAsync(change.TeamId, async () =>
         {
             await db.HoldTeamSourceAsync(cancellationToken);
+            await db.HoldProjectsOwnedByAsync([change.PersonId], cancellationToken);
             await db.HoldPeopleForAsync(CallerId, [change.PersonId], cancellationToken);
             await RefuseUnlessManagerAsync(change.TeamId, Refusal.MembershipChangeNotAllowed, cancellationToken);
             await RefuseWhileProviderManagesAsync(cancellationToken);
@@ -456,7 +457,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPol
         List<long> missingIds = update.DesiredIds.Where(id => update.Memberships.All(membership => membership.PersonId != id)).ToList();
         Dictionary<long, Person> addedPeople = missingIds.Count == 0
             ? []
-            : await db.People.AsNoTracking().Where(person => missingIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, cancellationToken);
+            : await db.People.AsNoTracking().Where(person => missingIds.Contains(person.Id) && person.DeactivatedAt == null).ToDictionaryAsync(person => person.Id, cancellationToken);
         if (addedPeople.Count != missingIds.Count)
             throw new RefusedException(Refusal.UnknownPerson);
 

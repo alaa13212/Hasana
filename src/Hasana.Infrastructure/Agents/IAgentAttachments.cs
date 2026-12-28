@@ -9,8 +9,11 @@ namespace Hasana.Infrastructure.Agents;
 /// <summary>Attaches what an agent sends, as the app would for its person.</summary>
 internal interface IAgentAttachments
 {
+    /// <summary>The attachment id that stands for a file not stored yet.</summary>
+    const long NOT_STORED_ID = 0;
+
     /// <summary>The files decoded and checked against the size limit, nothing stored yet; refuses with <see cref="Refusal.InvalidAgentFile" /> or <see cref="Refusal.AttachmentTooLarge" />.</summary>
-    Task<IReadOnlyList<DecodedFile>> DecodeAsync(IReadOnlyList<AgentFile> files, CancellationToken cancellationToken);
+    Task<IReadOnlyList<FileIntake>> DecodeAsync(IReadOnlyList<AgentFile> files, CancellationToken cancellationToken);
 
     /// <summary>Refuses unless each of <paramref name="links" /> can be attached and, for a <paramref name="place" /> that is there already, the caller may add to it.</summary>
     Task RequireAsync(AttachmentPlace? place, IReadOnlyList<AgentLink> links, CancellationToken cancellationToken);
@@ -19,7 +22,7 @@ internal interface IAgentAttachments
     ///     Stores <paramref name="files" />, then runs <paramref name="steps" /> on them as <see cref="IWorkChanges.ChangeTogetherAsync(Func{Task}, CancellationToken)" /> does; a change made again runs on the same stored files, and one
     ///     that fails leaves none.
     /// </summary>
-    Task ChangeWithFilesAsync(IReadOnlyList<DecodedFile> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken);
+    Task ChangeWithFilesAsync(IReadOnlyList<FileIntake> files, Func<IReadOnlyList<StoredFile>, Task> steps, CancellationToken cancellationToken);
 
     /// <summary>The ids of <paramref name="files" /> once attached at <paramref name="place" />.</summary>
     Task<IReadOnlyList<long>> AttachAsync(AttachmentPlace place, IReadOnlyList<StoredFile> files, CancellationToken cancellationToken);

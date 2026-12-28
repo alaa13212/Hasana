@@ -70,7 +70,7 @@
     {
         <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
     }
-    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" Limit="FileLimit" Count="FileCount" OnSent="PutFileAsync" OnScanned="RefreshFilesAsync"/>
+    <EditorFiles @ref="_files" Id="@($"{Id}-uploads")" Place="FilePlace" Limit="FileLimit" Count="FileCount" Put="PutFileAsync" OnSent="HandOnFileAsync" OnUnderWay="OnFilesUnderWay" OnScanned="RefreshFilesAsync"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
@@ -135,11 +135,15 @@
     [Parameter]
     public ListLimit? FileLimit { get; set; }
 
-    /// <summary>How many files, with whatever counts as one, stand with the text.</summary>
+    /// <summary>How many files, with whatever counts as one, stand with the text, those under way not counted.</summary>
     [Parameter]
     public int FileCount { get; set; }
 
-    /// <summary>Runs with each of those files that became an attachment, once the text shows it when it is a picture or audio.</summary>
+    /// <summary>Runs with how many files are under way whenever that changes: those offered that neither stand with the text nor failed.</summary>
+    [Parameter]
+    public EventCallback<int> OnFilesUnderWay { get; set; }
+
+    /// <summary>Runs with each of those files that became an attachment, once a picture or audio shows in the text or the editor failed to show it in time.</summary>
     [Parameter]
     public EventCallback<SentFile> OnFileSent { get; set; }
 
@@ -502,7 +506,7 @@
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
     }
 
-    /// <summary>Puts a picture or audio file in the place it was offered for, or at the end where the browser cannot, and hands on every file that became an attachment.</summary>
+    /// <summary>Puts a picture or audio file in the place it was offered for, or at the end where the browser cannot.</summary>
     private async Task PutFileAsync(OfferedFile offered, SentFile sent)
     {
         _isPuttingFile = true;
@@ -518,8 +522,7 @@
         {
             _isPuttingFile = false;
         }
-
-        if (sent.Id is not null)
-            await (_isGone ? OnFileLate : OnFileSent).InvokeAsync(sent);
     }
+
+    private Task HandOnFileAsync(SentFile sent) => (_isGone ? OnFileLate : OnFileSent).InvokeAsync(sent);
 }

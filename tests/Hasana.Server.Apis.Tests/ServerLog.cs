@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>What a server logs at <paramref name="lowest" /> or above.</summary>
+/// <summary>What a server logs at <paramref name="lowest" /> or above, each message followed by its exception, if any.</summary>
 internal sealed class ServerLog(LogLevel lowest) : ILoggerProvider
 {
     private readonly ConcurrentQueue<string> _messages = new();
@@ -12,6 +12,9 @@ internal sealed class ServerLog(LogLevel lowest) : ILoggerProvider
 
     /// <summary>Whether a message holds <paramref name="text" />.</summary>
     public bool Has(string text) => _messages.Any(message => message.Contains(text, StringComparison.Ordinal));
+
+    /// <summary>The one message that holds <paramref name="text" />.</summary>
+    public string Single(string text) => Assert.Single(_messages, message => message.Contains(text, StringComparison.Ordinal));
 
     public async Task WaitForAsync(string text, CancellationToken cancellationToken)
     {
@@ -34,7 +37,7 @@ internal sealed class ServerLog(LogLevel lowest) : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (IsEnabled(logLevel))
-                messages.Enqueue(formatter(state, exception));
+                messages.Enqueue(exception is null ? formatter(state, exception) : $"{formatter(state, exception)}{Environment.NewLine}{exception}");
         }
     }
 }

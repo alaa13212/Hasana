@@ -5,6 +5,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
+using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
