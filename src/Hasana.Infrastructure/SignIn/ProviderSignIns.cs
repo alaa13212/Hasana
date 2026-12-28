@@ -96,7 +96,7 @@ internal sealed class ProviderSignIns(
             clock.GetUtcNow() - ticket.StartedAt <= ProviderSignInTicket.LIFETIME)
             return ticket;
 
-        logger.LogWarning("Provider sign-in came back unusable: HasTicket={HasTicket} ProviderError={ProviderError}", ticket is not null, finish.Error);
+        logger.LogWarning("Provider sign-in came back unusable: HasTicket={HasTicket} ProviderError={ProviderError}", ticket is not null, finish.Error.AsLogText());
         throw new RefusedException(Refusal.ProviderSignInFailed);
     }
 
